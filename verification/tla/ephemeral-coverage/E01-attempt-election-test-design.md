@@ -1,8 +1,10 @@
 # E01 — ephemeral attempt-election model and test design
 
-Status: design for independent Astra 6.2 review; implementation not started.
-Source HEAD `3a6acffca6c010a258223dd3096e02a2beb6cb34`, master
-`960c0383c6eef477d97630d39cb55ef4844a1f36`, synced 2026-11-27.
+Status: design approved by independent Astra 6.2 review; implementation not started.
+Integrated source HEAD `2c45c9b1aa6c17f3864e0569c212406a13cc0106`, master
+`a8c89472d3f87c550b8489eebdb546d29893562b`, synced 2026-11-27.
+The merge changed durable recovery and runner provenance; E01 source/tests/contracts
+are byte-identical to initial tested HEAD `3a6acffca6c010a258223dd3096e02a2beb6cb34`.
 The [E00 inventory](E00-coverage-inventory.md) records current discovery/execution.
 
 ## Question and scope decision
@@ -18,6 +20,8 @@ step-outcome model describes stream CAS and cannot establish this local protocol
 Requirements: [adversarial runtime coverage](../../../openspec/specs/quality-and-verification/spec.md#requirement-runtime-concurrency-and-identity-invariants-have-adversarial-coverage),
 [timeout authoring and retry rules](../../../openspec/specs/workflow-authoring/spec.md#requirement-workflow-wait-and-step-timeouts-have-distinct-authoring-scopes),
 [deadline verification](../../../openspec/specs/quality-and-verification/spec.md#requirement-deadline-and-operation-identity-semantics-are-executable).
+Original/cause assertions also follow [typed success projections and original errors](../../../openspec/specs/workflow-contracts/spec.md#requirement-workflow-success-projections-and-output-waits-are-typed)
+and [typed state/output querying](../../../openspec/specs/management-and-querying/spec.md#requirement-typed-committed-root-state-and-output-are-queryable).
 Use the current owning requirements; any discovered contradiction is recorded before
 changing product semantics. No durable CAS, retry, resource-pool, host-shutdown or
 external-effect correctness claim belongs in E01. Those remain E02 onward.
@@ -70,18 +74,24 @@ and `profiles.json` under `verification/tla/ephemeral-attempt-election/`, implem
 in E01 using the existing pinned runner. Final names may change without semantics.
 
 Bound: one logical occurrence/attempt; one business observation OR one pre-observation
-wrapper-failure alternative; one timer invocation before deadline and at most one due
-invocation after an early rearm; finite UTC regions before/equal/after; one physical
+wrapper-failure alternative; zero/one early and zero/one due timer invocation independently,
+including first-ever due invocation with no early callback; finite UTC regions before/equal/after; one physical
 completion and one consumer result. No symmetry/liveness reduction. Initially ordered
 clock regions abstract clock movement; backward UTC is an explicit executable-only
 check below and is excluded from this first finite-model claim.
 
-Retain independently observable state: first-election record (immutable oracle with
-sample and source), current winner, elected outcome kind, timeout-hook entry/return,
+Retain independently observable state: raw gate-visit observations (source, clock
+region and payload/shape) and an immutable first-decisive-visit oracle, current winner,
+outcome kind, timeout-hook entry/return,
 decision-published value, observation/physical readiness, consumer verdict, committed
 marker/failure projection and timeout-dispatch count. Store original/late markers
 separately so an oracle never reads only the same winner variable the mutation changes.
-Do not encode correctness as an assumption about the next state.
+Derive the oracle from visits independently: a pre-deadline timer visit is nondecisive;
+the first business/wrapper visit before deadline requires Result; a first decisive
+visit at/after deadline requires Timeout. Assert both directions. Later gate visits
+cannot revise that oracle. The real gate stores result-vs-deadline only, not the
+payload/error cause; outcome/cause fields here are ghost observations. Source does
+not read UTC when it finds an existing winner. Do not assume a correct next state.
 
 Safety predicates:
 
@@ -89,22 +99,21 @@ Safety predicates:
 |---|---|
 | AE01 TypeAndReachability | Types, bounded counters, source-path exclusivity; no physical completion before that path's required hook/notification steps |
 | AE02 ImmutableElection | Once the first-election record exists, current winner and cause remain that decision; due timer cannot replace a timely result |
-| AE03 DeadlineEligibility | Result elected from the recorded UTC sample implies sample < deadline; sample == deadline is expired independent of timer dispatch |
+| AE03 DeadlineEligibility | First decisive visit before deadline iff Result is required; at/after iff Timeout is required. Early timer-only visit leaves no election. Neither premature timeout nor equality success is allowed |
 | AE04 CausePreserved | Consumer timeout/failure/result agrees with first-election record and original outcome. Wrapper fault/cancel cannot escape ahead of a pending elected timeout |
 | AE05 AuthorizedPublication | Successful marker comes only from a timely elected business success and correct completed wrapper; failed/timed-out attempt leaves prior committed marker and never runs downstream success path |
 | AE06 SingleTimeoutDispatch | At most one timeout hook is requested; publication never claims an outcome different from the elected one |
 
 AE01 source-path constraints are source correspondence checks, not fairness assumptions
-that remove unsafe schedules. TLC safety uses no fairness. Do not give a stuttering
-action to an unexpectedly stuck state; use enabled-work checking and explicit quiet
-terminal actions where required by TLC deadlock checking.
+that remove unsafe schedules. TLC safety uses no fairness. A pending external body
+with no timer delivery, a held external hook/wrapper, or a logically terminal projection
+with a physically running loser is legitimate. An explicit external-wait/terminal
+self-loop must require no enabled internal work; never mask an internal wedge with a
+blanket self-loop. Check internal enabledness independently from optional external input.
 
-Progress is optional and narrow: once a first decision exists, eventual hook return,
-wrapper return where needed and fair internal notification/consumption permit the
-consumer to finish. No timer arrival or user-return guarantee is inferred. If included,
-use positive restricted progress and separate no-hook-return/no-consumer-scheduling
-controls; expected counterexamples must name the sole temporal property. Do not make
-full workflow progress a normal E01 property.
+E01 is safety-only: no temporal or eventual workflow/consumer-completion claim. This
+keeps arbitrary user/callback return outside its obligation. Conditional liveness and
+assumption-removal controls can be designed in E02/E03 if needed; they are not E01 gates.
 
 ## Witnesses and mutations
 
@@ -122,6 +131,7 @@ credit. Verify mutant reachability before reporting it detected.
 | Late throw | Timer timeout first, business throw later; no original business exception replaces timeout |
 | Early timer | Before-deadline timer yields remaining time and elects nothing; later result wins or due rearm elects timeout |
 | `StrictGreaterExpiry` | Mutate >= to >: exact-equality no-timer trace violates AE03 |
+| `PrematureTimeout` | Elect Timeout on a first timely business/wrapper observation: independently derived AE03 rejects it, even if implementation winner/cause fields agree |
 | `OverwriteWinner` | Remove retained-winner guard: late due timer after timely election violates AE02; hold wrapper so the schedule exists |
 | `WrapperBypassesElection` | Treat absent notification as permission to propagate completed wrapper failure without Elect: timer-held gap violates AE04 (matches existing friend regression) |
 | `PublishLosingMarker` | Apply late/failed body's success marker regardless of selected timeout: AE05 |
@@ -154,16 +164,23 @@ Use distinct parent/child/late markers and recorded Then/Return/merge counts. Un
 WhenAll a failed only child suppresses merge; to inspect failure causes use the real
 failure projection/output wrapper, or a WhenAllOutcomes sibling control with a typed
 failure outcome. Ancestor workflow cancellation/deadline is excluded from these tests
-so it cannot masquerade as step timeout. Inspect typed timeout identity through the
-internal decision/result seam where the public projection deliberately hides it.
+so it cannot masquerade as step timeout. Capture runtime-created operation ID/ordinal
+from real StepContext if needed for single-attempt correspondence; public projections
+deliberately hide active coordinates. StepAttemptDecision returns bool, and
+TimedOutStepResult is private: do not claim either exposes StepAttemptTimeoutException
+metadata or invoke a private helper to invent a test seam. Full retry/typed coordinate
+qualification remains E02.
 
 ## Evidence and E01 completion criteria
 
 1. Sync master and recheck this design's source cuts; Astra reviews any material delta.
 2. Implement only the E01 module/profiles/crosswalk and missing assertion/schedule gaps.
    Use independent contract predicates. Record bounds and excluded clock movement.
-3. Run completed normal searches, named witnesses/mutations, and included progress
-   controls through Invoke-TlaModelCheck; preserve hashes, traces and result classes.
+   Extend runner input provenance for this module to hash its owning quality,
+   authoring and workflow-contract requirement files; the current default manifest
+   does not include all of them. CI wiring remains E08 unless needed for the case.
+3. Run completed normal safety searches and named witnesses/mutations through
+   Invoke-TlaModelCheck; preserve hashes, traces and result classes. No liveness credit.
 4. Run focused election and affected authored/ownership tests; confirm intended rows
    actually execute. Demonstrate that exact-equality and wrong-cause controls detect
    the modeled fault. No passing counterexample from an unrelated property counts.

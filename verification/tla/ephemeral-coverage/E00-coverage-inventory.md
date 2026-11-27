@@ -1,19 +1,30 @@
 # E00 — current ephemeral protocol coverage inventory
 
-Status: awaiting independent Astra 6.2 review. Date: 2026-11-27.
+Status: complete; independently approved by Astra 6.2. Date: 2026-11-27.
 This inventories E01–E07 and prepares E01; it does not implement or qualify a new model.
 
 ## Checked revision and fresh evidence
 
-Branch `codex/ephemeral-tla-coverage-plan`; checked HEAD
+Branch `codex/ephemeral-tla-coverage-plan`; initial checked HEAD
 `3a6acffca6c010a258223dd3096e02a2beb6cb34`. Master was fetched and merged before work;
 `origin/master` was `960c0383c6eef477d97630d39cb55ef4844a1f36`, already an ancestor.
-Product/test/model inputs at this HEAD are those of master; the extra commit adds
-the coverage plan. Current working edits for E00 are documentation/evidence only.
+Product/test/model inputs at this initial HEAD are those of that master; the extra
+commit adds the coverage plan. A required pre-review fetch then found master
+`a8c89472d3f87c550b8489eebdb546d29893562b` (durable lease-confirmation work, PR #45).
+Draft checkpoint `53f3f52` preserved local work, and merge `2c45c9b1aa6c17f3864e0569c212406a13cc0106`
+integrated master cleanly. Incoming changes touched durable recovery, the shared TLA
+runner's manifest inclusion, guard fixtures, and the verification index. Ephemeral,
+Core, Abstractions, their unit projects and the public behavior scenario drivers are
+byte-identical to the tested initial revision. The affected Guards lane was rebuilt
+and rerun on the integrated tree: 44 passed, 0 failed/skipped. Ephemeral's 477 results
+are retained against identical inputs, without an unnecessary repeat.
+Current E00 edits remain documentation/evidence only.
 
 [E00-baseline.json](E00-baseline.json) records source/test/model tree IDs, evaluated
 Compile counts and explicit exclusions, discovery counts, executed counters, and
-SHA-256 hashes of local evidence files. Raw logs/TRX/Compile JSON are local ignored
+SHA-256 hashes of local evidence files, and exact credited executed display identities.
+Its postSync section separately records integration and rerun identities; it does
+not relabel earlier runs. Raw logs/TRX/Compile JSON are local ignored
 files under `.codex-run/ephemeral-e00/`; the compact record survives this worktree.
 Local evidence hashes identify the runs; they are not hosted-CI results.
 
@@ -33,9 +44,9 @@ No SDK policy or system installation was changed.
 Reproduce from the repository root with an installed SDK matching `global.json`:
 
 ```powershell
-dotnet msbuild tests/OrcaCore.Engine.Ephemeral.Tests -nologo -getItem:Compile
-dotnet msbuild tests/OrcaCore.Core.Tests -nologo -getItem:Compile
-dotnet msbuild tests/OrcaCore.DeveloperSurface.Guards -nologo -getItem:Compile
+dotnet msbuild tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj -nologo -getItem:Compile
+dotnet msbuild tests/OrcaCore.Core.Tests/OrcaCore.Core.Tests.csproj -nologo -getItem:Compile
+dotnet msbuild tests/OrcaCore.DeveloperSurface.Guards/OrcaCore.DeveloperSurface.Guards.csproj -nologo -getItem:Compile
 dotnet test tests/OrcaCore.Engine.Ephemeral.Tests -c Release --list-tests
 dotnet test tests/OrcaCore.Core.Tests -c Release --list-tests
 dotnet test tests/OrcaCore.DeveloperSurface.Guards -c Release --list-tests
@@ -56,7 +67,7 @@ is supporting history, not a substitute for current evaluation/discovery.
 | R2 | [Deadline/operation identity verification](../../../openspec/specs/quality-and-verification/spec.md#requirement-deadline-and-operation-identity-semantics-are-executable); [saturation/physical capacity](../../../openspec/specs/runtime-resource-governance/spec.md#requirement-saturation-parks-the-exact-owner) | Adapter `ExecuteStepAsync`/`BlockForRetry`; retry wake rechecks exact fiber/block in owning lane; body lifetime, capacity-release continuation and callbacks have separate ownership |
 | R3 | [Admission closure](../../../openspec/specs/management-and-querying/spec.md#requirement-ephemeral-host-shutdown-closes-admission-atomically); [quiescence](../../../openspec/specs/management-and-querying/spec.md#requirement-completed-ephemeral-host-shutdown-proves-host-wide-quiescence); [incomplete stop](../../../openspec/specs/management-and-querying/spec.md#requirement-incomplete-ephemeral-host-shutdown-preserves-truthful-ownership) | `Hosting/EphemeralHostLifetime.cs`, instance lifetime and facade admission share host gate; last-release zero check/cleanup-lease acquisition is atomic; cleanup executes outside gate; observation interruption differs from shared stop |
 | R4 | [Resource wait yields its quantum](../../../openspec/specs/runtime-resource-governance/spec.md#requirement-resource-waits-do-not-retain-an-executing-fiber-quantum); saturation R2 | Adapter `.Resources.cs`: acquire outside instance lane; exact blocked obligation checked inside resume; local lease becomes stored grant or is returned; availability signal prompts a recheck |
-| R5 | [Public join authoring](../../../openspec/specs/workflow-authoring/spec.md#requirement-parallel-authoring-defines-deterministic-join-structure); [ForEach authoring](../../../openspec/specs/workflow-authoring/spec.md#requirement-foreach-authoring-uses-the-structured-scope-contract); [join/admission verification](../../../openspec/specs/quality-and-verification/spec.md#requirement-join-and-bounded-fan-out-semantics-are-executable) | Shared ScopeReducer/FiberScheduler plus ephemeral branch/ForEach/merge/limits adapter; child terminal and merge ordered by lane, parent token reacquired; path, admitted-item and physical-capacity ownership differ |
+| R5 | [Public join authoring](../../../openspec/specs/workflow-authoring/spec.md#requirement-parallel-authoring-defines-deterministic-join-structure); [ForEach authoring](../../../openspec/specs/workflow-authoring/spec.md#requirement-foreach-authoring-uses-the-structured-scope-contract); [join semantics](../../../openspec/specs/structured-fiber-execution/spec.md#requirement-join-policies-define-one-scope-outcome); [bounded ForEach](../../../openspec/specs/structured-fiber-execution/spec.md#requirement-bounded-root-foreach-uses-dynamic-isolated-item-fibers); [join/admission verification](../../../openspec/specs/quality-and-verification/spec.md#requirement-join-and-bounded-fan-out-semantics-are-executable) | Shared ScopeReducer/FiberScheduler plus ephemeral branch/ForEach/merge/limits adapter; child terminal and merge ordered by lane, parent token reacquired; path, admitted-item and physical-capacity ownership differ |
 | R6 | [Event matching](../../../openspec/specs/event-routing-and-waits/spec.md#requirement-waits-match-by-declared-event-identity-and-correlation); [wait-owner model contract](../../../openspec/specs/wait-ownership-model-verification/spec.md) | Instance lane commits exact-wait acceptance before executing successor; routing-index physical reservation survives turn; route lookup and cross-instance operations remain separate |
 | R7 | [Retirement unit](../../../openspec/specs/management-and-querying/spec.md#requirement-ephemeral-terminal-retention-retires-one-complete-ownership-unit); [key reuse](../../../openspec/specs/management-and-querying/spec.md#requirement-ephemeral-start-idempotency-expires-with-atomic-retirement); [physical settlement](../../../openspec/specs/management-and-querying/spec.md#requirement-ephemeral-physical-settlement-is-independently-observable) | Facade StartCoreAsync reserves/publishes under gate but executes Init outside; lifetime eligibility/pins and retention index select under gate; sampled monotonic age and commit ordinal differ; payload cleanup outside gate; passive receipt retains original identity |
 
@@ -86,12 +97,12 @@ All named ephemeral methods below appeared in current discovery and the passing 
 | I10 / E02 / R2 | `OriginalStepFailureTests.FinalRetry_SelectsActualObjectAndPreservesUserInvocationWrapper`: 12 scope/wrapper/retention rows; final original object selected. `ResourceGovernanceTests.StepTimeout_DoesNotRunWhileWaitingForNamedStepPermit` asserts acquisition precedes step deadline | Covered respective assertions; cancellation/physical release and exact two-attempt capacity ledger remain E02 design |
 | I11 / E03 / R3 | `ShutdownDrainTests.Closed_RetryBackoffCanAdmitAnotherAttempt_WithoutCancellation`, `Closed_AcceptsNewOutputWaits_AndLetsEventsAndDelayAttemptsDrain`; `ShutdownOwnershipTests.AdmittedInit_RemainsOwnedBeforeAnInstanceExists_AndOnlyStoppingAbortsIt` | Covered finite closure/drain schedules; future model must permit direct Open→Stopping |
 | I12 / E03 / R3 | `ShutdownOwnershipTests.CompletionHandoffs_AreJoinedAfterTheirLogicalOperationEnded`, `FirstCancellationDispatch_IsJoinedAcrossRepeatedRequests_EvenAfterBodyReturn`, `CancellationOfOneObserver_DoesNotCancelOtherObserversOrTheSharedJoin`; `ShutdownBoundaryTests.AccountingFailure_IsStickyAndRetainsAPositiveFaultObligation` | Covered selected handoffs/fault/local interruption; no dedicated finite stable-quiescence model. E03 audits reachable atomic transfer before adding one |
-| I13 / E04 / R4 | `ContinuationOwnershipTests.TerminalUnit_WaitsForRetryGrantOrTimerCompletion_ThenCannotBeResurrected` includes resource cancellation before grant; `SelectedRoot_ResourceGrantBackgroundFailureFailsInstanceObservably` covers resume failure | Partial: neither isolates a physically acquired grant waiting to transfer when terminal fence wins. E04 tests a real lane backlog if source reachability confirms |
+| I13 / E04 / R4 | `ContinuationOwnershipTests.TerminalUnit_WaitsForRetryGrantOrTimerCompletion_ThenCannotBeResurrected` includes resource cancellation before grant; `SelectedRoot_ResourceGrantBackgroundFailureFailsInstanceObservably` injects a business exception in the resumed step | Partial: neither isolates a physically acquired grant waiting to transfer when terminal fence wins; neither establishes infrastructure resume/disposal failure. E04 tests real lane backlog if source reachability confirms |
 | I14 / E04 / R4 | `SelectedParallel_SaturatedPoolReleasesTurnForRunnableSiblingAndResumesOwner`, `HostGovernanceExecutionTests.ExactNamedStepThrottle_IsSharedAcrossInstances`, `ExactCaseSensitiveTransientPool_IsSharedAcrossInstances` | Covered lane release and shared capacity examples; no durable lease/FIFO inference |
 | I15 / E05 / R5 | `PublicParallel_ReferenceModelCompletionPermutationsProduceOneOrderedMerge` (4 branches) and `PublicForEach_ReferenceModelCompletionPermutationsProduceOneIndexedMerge` (6 items) each sample 3 seeded orders under WhenAll | Covered sampled ordering; not exhaustive permutations or WhenAllOutcomes reference-model qualification |
 | I16 / E05 / R5 | `SelectedParallel_WhenAllFailureStillRunsEveryAuthoredSibling`, `SelectedParallel_WhenAllExceptionStillRunsEveryAuthoredSibling`, `SelectedParallel_WhenAllOutcomesMergesOrderedSuccessAndFailureData`, `FailedBranchWaitsForItsParkedSiblingAndSkipsTheMergeAndContinuation`; `OriginalStepFailureTests.TrueAggregate_HasOnlyOrderedDetachedTypedCauses` | Covered sibling barrier/outcome examples and ordinary ordered causes; reversed-failure scenario in Guards is durable-only. E05 checks terminal/last-child and residual-work combinations without assuming a gap inside a single lane turn |
 | I17 / E05 / R5 | `SelectedForEach_MaxConcurrencyLimitsAdmittedNonterminalFibers`, `SelectedForEach_HostPathCeilingTightensNodeAdmissionAndParkedItemKeepsSlot`, `SelectedForEach_EmptySnapshotMergesExactlyOnceUnderBothJoins` | Covered finite admission/empty examples; E05 combines parked, completing and pending item with explicit slot/token conservation |
-| I18 / E05 / R5 | Executed Guards Section6 task `3.6/ancestor-terminal-suppresses-merge` invokes StructuredFanoutScenarioHost including 4 ephemeral Parallel/ForEach × join-policy deadline schedules; Section5 `3.6/foreach-lower-limit-and-admitted-slots` and `3.6/parent-release-child-queue-merge-reacquire` are mode-specific per body | Covered ephemeral subcases explicitly executed; no general claim from fixture name. Step vs wait vs workflow deadline remain distinct |
+| I18 / E05 / R5 | Executed Guards Section6 task `3.6/ancestor-terminal-suppresses-merge` invokes StructuredFanoutScenarioHost including 4 ephemeral Parallel/ForEach × join-policy deadline schedules; Section5 `3.6/foreach-lower-limit-and-admitted-slots` and `3.6/parent-release-child-queue-merge-reacquire` are durable-only | Covered only the explicit ephemeral subcases; no ephemeral admission/token credit from those two durable Section5 scenarios. Step vs wait vs workflow deadline remain distinct |
 | I19 / E05 / R5 | Public WhenFirst/WhenAny, nested fan-out and obsolete interpreter tests | Unsupported: builders expose only WhenAll/WhenAllOutcomes. Excluded core reducer/reference tests supply historical design input only |
 | I20 / E06 / R6 | `WaitOwnershipModelTests` 13 rows: committed successor/caller cancellation, exact predecessor release, escaping continuation retry, duplicate, stale timer, 4 full-key differences; `DeliveryRecoveryTests` 9 rows; `TimerEventRaceTests` 3 rows | Covered named executable schedules; comprehensive current-source projection/interface audit remains E06 |
 | I21 / E06 / R6 | Existing compositional wait model: 12 completed literal observer/profile searches at historical bounds; source .tla/.cfg unchanged since qualification | Partial for current-source claim: #43 removed interpreter/changed engine, adapter, instance, resume/scheduler and retention callers. Do not inherit the old source mapping without E06 audit |
@@ -103,7 +114,8 @@ All named ephemeral methods below appeared in current discovery and the passing 
 Abbreviated method names in a row inherit the first named class unless another class
 is supplied. `Selected*`/`Public*` methods in I13–I17 are in
 `Execution/StructuredFiberExecutionPublicTests.cs`. Current baseline class counts and
-exact exclusions are in the JSON; E01 names all 16 existing election display rows.
+exact exclusions are in the JSON, including actual display arguments for all 16
+existing election rows and the other credited methods. E01 summarizes those rows.
 
 ## Historical model evidence and drift
 
@@ -127,7 +139,8 @@ child-marker observability, late/error cause and backward-UTC rearm assertions p
 See [E01 design](E01-attempt-election-test-design.md) for the bounded model, source
 mapping, witnesses, mutations and executable schedule assertions.
 
-Completion requires Astra's approval of this inventory and E01 design. Record the
-exact reviewed hashes in [the review](../../../docs/review/tla-ephemeral-e00-astra-review-2026-11-27.md),
-sync master before committing, and update the [area ledger](../../../docs/implementation/tla-verification-coverage-plan-2026-11-27.md).
+Astra approved this inventory and the E01 design on the integrated source. The
+exact final artifact hashes and limits are in [the review](../../../docs/review/tla-ephemeral-e00-astra-review-2026-11-27.md).
+The [area ledger](../../../docs/implementation/tla-verification-coverage-plan-2026-11-27.md)
+records E00 complete; sync master again before committing or resuming E01.
 E01 remains unimplemented; no lower-priority case starts as part of E00.

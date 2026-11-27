@@ -1,6 +1,7 @@
 # Engine protocol verification coverage plan
 
-Created: 2026-11-27. Status: planning; no new runtime qualification claimed.
+Created: 2026-11-27. Status: E00 complete; E01 design approved, implementation pending.
+No new model/runtime qualification claimed.
 
 Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
 `960c0383c6eef477d97630d39cb55ef4844a1f36`. The dedicated worktree is
@@ -118,8 +119,8 @@ No existing results are newly rerun merely by writing this plan.
 
 | Order | Case | Status | Next deliverable |
 |---|---|---|---|
-| 0 | E00 — current-source and executable-coverage inventory | Pending | Reviewed requirements/source/test/model matrix |
-| 1 | E01 — attempt deadline election and publication | Pending | Small election model/test design, or justified existing-coverage closure |
+| 0 | E00 — current-source and executable-coverage inventory | Complete; Astra reviewed | [Inventory and current evidence](../../verification/tla/ephemeral-coverage/E00-coverage-inventory.md) |
+| 1 | E01 — attempt deadline election and publication | Design approved; implementation pending | [Reviewed model/test design](../../verification/tla/ephemeral-coverage/E01-attempt-election-test-design.md) |
 | 2 | E02 — retry authority and physical capacity | Pending | Two-attempt schedule and ownership evidence |
 | 3 | E03 — shutdown admission and stable quiescence | Pending | Shutdown ownership model/test design |
 | 4 | E04 — queued resource grant versus terminal cancellation | Pending | Gap decision relative to E02/E03; exact-obligation test design |
@@ -389,9 +390,10 @@ questions. Only then mark the ephemeral area complete and draft the durable-area
 
 ## Current handoff
 
-Only this planning document and its review are being prepared. E00 is the next action.
-Model/test/runtime implementation has not started. Subsequent work follows the
-case order and the owning change's requirements.
+E00 inventory and E01 test design are complete and independently reviewed by Astra 6.2.
+Master `a8c89472` was merged at `2c45c9b1`; the affected behavior lane passed again.
+E01 model/test/runtime implementation has not started. Resume E01 from its reviewed
+design after checking master; subsequent work follows the case order.
 Keep completion evidence in the ledger rather than replacing this file with a new plan.
 
 Initial plan review: the [historical Sol review](../review/tla-ephemeral-plan-sol-review-2026-11-27.md)
