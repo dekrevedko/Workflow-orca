@@ -1,7 +1,7 @@
 # Engine protocol verification coverage plan
 
-Created: 2026-11-27. Status: E00 complete; E01 design approved, implementation pending.
-No new model/runtime qualification claimed.
+Created: 2026-11-27. Status: E00 and E01 complete; E02 is next.
+Qualification is limited to the recorded finite bounds and local executable schedules.
 
 Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
 `960c0383c6eef477d97630d39cb55ef4844a1f36`. The dedicated worktree is
@@ -120,7 +120,7 @@ No existing results are newly rerun merely by writing this plan.
 | Order | Case | Status | Next deliverable |
 |---|---|---|---|
 | 0 | E00 — current-source and executable-coverage inventory | Complete; Astra reviewed | [Inventory and current evidence](../../verification/tla/ephemeral-coverage/E00-coverage-inventory.md) |
-| 1 | E01 — attempt deadline election and publication | Design approved; implementation pending | [Reviewed model/test design](../../verification/tla/ephemeral-coverage/E01-attempt-election-test-design.md) |
+| 1 | E01 — attempt deadline election and publication | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E01-implementation-evidence.md) |
 | 2 | E02 — retry authority and physical capacity | Pending | Two-attempt schedule and ownership evidence |
 | 3 | E03 — shutdown admission and stable quiescence | Pending | Shutdown ownership model/test design |
 | 4 | E04 — queued resource grant versus terminal cancellation | Pending | Gap decision relative to E02/E03; exact-obligation test design |
@@ -390,10 +390,12 @@ questions. Only then mark the ephemeral area complete and draft the durable-area
 
 ## Current handoff
 
-E00 inventory and E01 test design are complete and independently reviewed by Astra 6.2.
-Master `a8c89472` was merged at `2c45c9b1`; the affected behavior lane passed again.
-E01 model/test/runtime implementation has not started. Resume E01 from its reviewed
-design after checking master; subsequent work follows the case order.
+E00 and E01 are complete and independently reviewed by Astra 6.2. E01 implementation
+checkpoint `bbdfae5a` passed all 17 model profiles, 542 ephemeral tests and 20 guards;
+the two isolated C# negative controls failed exactly their intended cases. Production
+engine code is unchanged. Master remains `a8c89472` after periodic fetches.
+Resume E02's retry-authority/physical-capacity inventory and test design after syncing
+master, then use Astra 6.2 for its case-entry review. E02 implementation has not started.
 Keep completion evidence in the ledger rather than replacing this file with a new plan.
 
 Initial plan review: the [historical Sol review](../review/tla-ephemeral-plan-sol-review-2026-11-27.md)

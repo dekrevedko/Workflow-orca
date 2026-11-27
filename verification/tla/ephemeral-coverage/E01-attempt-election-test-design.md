@@ -1,6 +1,8 @@
 # E01 — ephemeral attempt-election model and test design
 
-Status: design approved by independent Astra 6.2 review; implementation not started.
+Status: historical Astra-approved design, now implemented. See the
+[E01 evidence record](E01-implementation-evidence.md) for execution and closeout review.
+The design below retains its original pre-implementation bounds and scope.
 Integrated source HEAD `2c45c9b1aa6c17f3864e0569c212406a13cc0106`, master
 `a8c89472d3f87c550b8489eebdb546d29893562b`, synced 2026-11-27.
 The merge changed durable recovery and runner provenance; E01 source/tests/contracts
