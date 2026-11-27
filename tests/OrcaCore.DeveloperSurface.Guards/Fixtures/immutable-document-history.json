@@ -3019,6 +3019,16 @@
       "path": "docs/review/sqlserver-pkcs-advisory-remediation-independent-review-verdict-2026-10-14.md",
       "bytes": 8812,
       "sha256": "617c6db0357b6613faaa5d289197390d5e8fdce69b48100ff967b01fa6f4e512"
+    },
+    {
+      "path": "docs/review/tla-ephemeral-e00-astra-review-2026-11-27.md",
+      "bytes": 3821,
+      "sha256": "10865212a53f06549eb211084d0b37b710591b13319aff1a52441868e22949ec"
+    },
+    {
+      "path": "docs/review/tla-ephemeral-plan-sol-review-2026-11-27.md",
+      "bytes": 3620,
+      "sha256": "2e39fcc014e610476319d228360b5ef6bfa1d54171df0cc64fc041244ab495dc"
     }
   ]
 }

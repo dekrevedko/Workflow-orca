@@ -7,7 +7,7 @@ using Xunit;
 namespace OrcaCore.Engine.Ephemeral.Tests.Execution;
 
 [Trait("AC", "AC-325")]
-public sealed class StepDeadlineElectionTests
+public sealed partial class StepDeadlineElectionTests
 {
     private static readonly TimeSpan Guard = TimeSpan.FromSeconds(10);
 
@@ -26,15 +26,20 @@ public sealed class StepDeadlineElectionTests
         });
         var timer = Task.Run(() => decision.OnTimer(), TestContext.Current.CancellationToken);
         Task<bool>? pending = null;
+        Task? attempt = null;
         try
         {
             await elected.Task.WaitAsync(Guard, TestContext.Current.CancellationToken);
-            var attempt = cancelled ? Task.FromCanceled(new CancellationToken(true))
+            attempt = cancelled ? Task.FromCanceled(new CancellationToken(true))
                 : Task.FromException(new InvalidOperationException("Wrapper failure after timeout election."));
             pending = decision.WaitForResultAsync(attempt);
             Assert.False(pending.IsCompleted);
         }
-        finally { release.Set(); }
+        finally
+        {
+            release.Set();
+            if (attempt is not null) await Assert.ThrowsAnyAsync<Exception>(() => attempt);
+        }
         await timer.WaitAsync(Guard, TestContext.Current.CancellationToken);
         Assert.False(await pending!.WaitAsync(Guard, TestContext.Current.CancellationToken));
     }
@@ -170,7 +175,9 @@ public sealed class StepDeadlineElectionTests
         finally { release.TrySetResult(); }
         await handle!.WaitForSettlementAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(Guard, TestContext.Current.CancellationToken);
         Assert.Equal(17, (await handle.GetStateAsync<State>(TestContext.Current.CancellationToken)).Value);
-        Assert.Equal(WorkflowInstanceStatus.Failed, (await handle.GetSnapshotAsync(TestContext.Current.CancellationToken)).Status);
+        var snapshot = await handle.GetSnapshotAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(WorkflowInstanceStatus.Failed, snapshot.Status);
+        Assert.Equal("WF-STEP-TIMEOUT", snapshot.Failure!.Code);
     }
 
     private sealed class DeferredTimerClock(FakeTimeProvider clock) : TimeProvider

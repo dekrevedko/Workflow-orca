@@ -138,6 +138,7 @@ public sealed class SettlementReceiptTests
             var instance = (await start.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).GetHandleOrThrow();
             var unavailable = await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(async () => await instance.WaitForOutputAsync(TestContext.Current.CancellationToken));
             unavailable.InnerException.Should().BeNull();
+            unavailable.Failure!.Code.Should().Be("WF-STEP-TIMEOUT");
             var settlement = instance.WaitForSettlementAsync(TestContext.Current.CancellationToken).AsTask();
             settlement.IsCompleted.Should().BeFalse();
             release.TrySetResult();
@@ -145,6 +146,11 @@ public sealed class SettlementReceiptTests
             var after = await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(async () => await instance.WaitForOutputAsync(TestContext.Current.CancellationToken));
             after.InnerException.Should().BeNull();
             after.Failure!.Code.Should().Be(unavailable.Failure!.Code);
+            after.Failure.AuthoredLocation.Should().BeEquivalentTo(unavailable.Failure.AuthoredLocation);
+            after.Failure.Occurrence.Should().BeEquivalentTo(unavailable.Failure.Occurrence);
+            after.Failure.Message.Should().Be(unavailable.Failure.Message);
+            after.Failure.ExceptionType.Should().Be(unavailable.Failure.ExceptionType);
+            after.Failure.Causes.Should().BeEquivalentTo(unavailable.Failure.Causes);
         }
         finally { release.TrySetResult(); }
     }
