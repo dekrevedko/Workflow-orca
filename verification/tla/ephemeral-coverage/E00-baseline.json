@@ -1,0 +1,759 @@
+{
+  "case": "E00",
+  "date": "2026-11-27",
+  "branch": "codex/ephemeral-tla-coverage-plan",
+  "checkedHead": "3a6acffca6c010a258223dd3096e02a2beb6cb34",
+  "master": "a8c89472d3f87c550b8489eebdb546d29893562b",
+  "sourceTree": "93121d173abb9ac9bd5552f517ec87bdb69e9feb",
+  "testTree": "107d9965f65eef1ffd2c143f3b669337fee68584",
+  "verificationTree": "1ec2c76255decd259d683a62efe865cecc9211ac",
+  "sdk": "10.0.403",
+  "sdkPath": "X:/oc-e-sdk/dotnet.exe",
+  "projects": [
+    {
+      "project": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
+      "evaluatedCompileItemCount": 33,
+      "discoveredDisplayRows": 477,
+      "excludedPaths": [
+        "Diagnostics/EphemeralDiagnosticsTests.cs",
+        "Execution/CoreRuntimeScenarioTests.cs",
+        "Execution/DeadlineExecutionTests.cs",
+        "Execution/EphemeralRoutingIndexTests.cs",
+        "Execution/ExecutionLaneTests.cs",
+        "Execution/InterpreterControlFlowTests.cs",
+        "Execution/InterpreterTests.cs",
+        "Execution/MailboxTests.cs",
+        "Execution/RoutingTests.cs",
+        "Execution/RuntimeTimerRecordTests.cs",
+        "Execution/StructuredFiberExecutionTests.cs",
+        "Execution/WaitMatchingTests.cs",
+        "Execution/YieldTests.cs",
+        "Execution/YieldContinuationSchedulerTests.cs",
+        "Lifecycle/LifecycleEventTests.cs",
+        "Management/EvictTests.cs",
+        "Management/ManagementQueryTests.cs",
+        "Management/StuckDetectionTests.cs",
+        "Management/TerminalCommandTests.cs",
+        "Policies/RetryPolicyTests.cs",
+        "Policies/TimeoutPolicyTests.cs",
+        "Registration/DefinitionRegistrationTests.cs",
+        "Sagas/EphemeralSagaTests.cs"
+      ],
+      "classes": [
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.EphemeralOperatorStatisticsTelemetryTests",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.DeliveryRecoveryTests",
+          "discoveredRows": 9
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.LoopWaitTests",
+          "discoveredRows": 5
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.NamedStepDependencyInjectionTests",
+          "discoveredRows": 4
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.StepContextContractsContractTests",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.StepContextPublicContractTests",
+          "discoveredRows": 6
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests",
+          "discoveredRows": 16
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests",
+          "discoveredRows": 41
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.WaitOwnershipModelTests",
+          "discoveredRows": 13
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Facade.ConcurrentStartTests",
+          "discoveredRows": 7
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Facade.EphemeralWorkflowCatalogTests",
+          "discoveredRows": 11
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Facade.EphemeralWorkflowFacadeTests",
+          "discoveredRows": 7
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Failures.OriginalStepFailureTests",
+          "discoveredRows": 36
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Governance.HostGovernanceExecutionTests",
+          "discoveredRows": 3
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Governance.HostGovernanceOptionsTests",
+          "discoveredRows": 3
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGovernanceTests",
+          "discoveredRows": 4
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Ownership.ContinuationOwnershipTests",
+          "discoveredRows": 19
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Ownership.PhysicalOwnershipTests",
+          "discoveredRows": 74
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Ownership.SettlementReceiptTests",
+          "discoveredRows": 17
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Retention.RetentionInterleavingTests",
+          "discoveredRows": 21
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Retention.RetentionSweepTests",
+          "discoveredRows": 17
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Retention.TerminalRetentionPolicyTests",
+          "discoveredRows": 15
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Retention.TerminalRetentionTests",
+          "discoveredRows": 3
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests",
+          "discoveredRows": 83
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests",
+          "discoveredRows": 14
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownDrainTests",
+          "discoveredRows": 8
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests",
+          "discoveredRows": 30
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Timers.EphemeralTimerTests",
+          "discoveredRows": 5
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Timers.TimerEventRaceTests",
+          "discoveredRows": 3
+        }
+      ]
+    },
+    {
+      "project": "tests/OrcaCore.Core.Tests/OrcaCore.Core.Tests.csproj",
+      "evaluatedCompileItemCount": 40,
+      "discoveredDisplayRows": 366,
+      "excludedPaths": [
+        "Building/DagBuilderTests.cs",
+        "Building/PartitionerTests.cs",
+        "Building/SagaBuilderTests.cs",
+        "Compilation/DefinitionCompilerTests.cs",
+        "Contracts/StrongValueContractTests.cs",
+        "Definitions/DefinitionModelTests.cs",
+        "Durable/SagaContractTests.cs",
+        "Execution/BranchIsolationTests.cs",
+        "Execution/FiberIdentityTests.cs",
+        "Hosting/StructuredExecutionHostOptionsTests.cs",
+        "Lifecycle/SagaLifecycleTests.cs",
+        "Execution/ForEachScopeReducerTests.cs",
+        "Execution/JoinPolicyReducerTests.cs",
+        "Execution/LinearFiberInterpreterTests.cs",
+        "Execution/ReferenceLinearFiberInterpreter.cs",
+        "Execution/ScopeMergeAdapterTests.cs",
+        "Execution/ScopeReducerTests.cs",
+        "Execution/StructuredExecutionReferenceModelTests.cs",
+        "Primitives/ValidationTests.cs"
+      ],
+      "classes": [
+        {
+          "class": "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests",
+          "discoveredRows": 20
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Building.BranchContractTests",
+          "discoveredRows": 4
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Building.ModeFirstWorkflowBuilderTests",
+          "discoveredRows": 12
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests",
+          "discoveredRows": 22
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Building.WorkflowBuilderTests",
+          "discoveredRows": 24
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Building.WorkflowPolicyBuilderTests",
+          "discoveredRows": 3
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Compilation.OutcomeFingerprintTests",
+          "discoveredRows": 10
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests",
+          "discoveredRows": 15
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Concurrency.InstanceLaneTests",
+          "discoveredRows": 5
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Contracts.CoreAssemblyBoundaryTests",
+          "discoveredRows": 3
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Contracts.EventEnvelopeContractTests",
+          "discoveredRows": 6
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Contracts.IdContractTests",
+          "discoveredRows": 6
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Contracts.PublicWorkflowValueContractTests",
+          "discoveredRows": 10
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Contracts.ReadOnlyStateSnapshotContractTests",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Contracts.StepContextContractTests",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Contracts.StepResultContractTests",
+          "discoveredRows": 4
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Contracts.WorkflowDiagnosticCatalogContractTests",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Contracts.WorkflowEventContractTests",
+          "discoveredRows": 4
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Contracts.WorkflowInstanceSnapshotContractTests",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Contracts.WorkflowStreamIdentityTests",
+          "discoveredRows": 4
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests",
+          "discoveredRows": 38
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Durable.DurableContractTests",
+          "discoveredRows": 4
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Execution.ExecutionStatusDeriverTests",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Execution.FailureProvenanceTests",
+          "discoveredRows": 8
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Execution.FiberReducerTests",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Execution.FiberSchedulerTests",
+          "discoveredRows": 3
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests",
+          "discoveredRows": 64
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Primitives.OptionTests",
+          "discoveredRows": 5
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Primitives.ResultTests",
+          "discoveredRows": 7
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Providers.ProviderPortContractTests",
+          "discoveredRows": 5
+        },
+        {
+          "class": "OrcaCore.Core.Tests.RepositoryGuardTests",
+          "discoveredRows": 19
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests",
+          "discoveredRows": 18
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Serialization.DurableExecutionEnvelopeV2Tests",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Serialization.FixedWorkflowValueCodecCollectionTests",
+          "discoveredRows": 6
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests",
+          "discoveredRows": 5
+        },
+        {
+          "class": "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests",
+          "discoveredRows": 18
+        },
+        {
+          "class": "OrcaCore.Core.Tests.TestSupport.AsyncSignalCounterTests",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.Core.Tests.TestSupport.ClockTests",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.Core.Tests.TestSupport.RaceCoordinatorTests",
+          "discoveredRows": 2
+        }
+      ]
+    },
+    {
+      "project": "tests/OrcaCore.DeveloperSurface.Guards/OrcaCore.DeveloperSurface.Guards.csproj",
+      "evaluatedCompileItemCount": 50,
+      "discoveredDisplayRows": 337,
+      "excludedPaths": [
+        "CompileFixtures/**/*.cs",
+        "PackageFixtures/**/*.cs"
+      ],
+      "classes": [
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.ApplicationJourneyInfrastructureGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.ApplicationJourneyProductGuards",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.AuthoringContractInfrastructureGuards",
+          "discoveredRows": 5
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.CodecMemberCorrectionGuards",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.DagAuthoringBehaviorGuards",
+          "discoveredRows": 13
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.DagContractInfrastructureGuards",
+          "discoveredRows": 3
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.DagInternalMemberReferenceGuards",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.DagPackageProductGuards",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.DagPumpSliceGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.DagRuntimeViewBoundaryGuards",
+          "discoveredRows": 4
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.DagStreamIdentitySliceGuards",
+          "discoveredRows": 5
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.DeadlineRetryInfrastructureGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.EphemeralFailureSettlementSourceGuards",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.EphemeralFailureSettlementTransitionGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.EphemeralOwnershipEvidenceGuards",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownSurfaceGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards",
+          "discoveredRows": 5
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.ExecutableBehaviorExpectedRedGuards",
+          "discoveredRows": 14
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.ExecutableBehaviorInfrastructureGuards",
+          "discoveredRows": 89
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.FacadeHostingInfrastructureGuards",
+          "discoveredRows": 8
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.FacadeHostingProductSurfaceGuards",
+          "discoveredRows": 9
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.FixedCodecClosureContractGuards",
+          "discoveredRows": 4
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.InfrastructureGuards",
+          "discoveredRows": 9
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.LeaseAuthoringAndExitInfrastructureGuards",
+          "discoveredRows": 3
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.LeaseAuthoringAndExitProductGuards",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.LeaseDiscoveryAndGovernanceInfrastructureGuards",
+          "discoveredRows": 3
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.LeaseDiscoveryAndGovernanceProductGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.NativeMetadataApiGuards",
+          "discoveredRows": 43
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.NativePublishingAssessmentGuards",
+          "discoveredRows": 3
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.NativeSupportTransitionGuards",
+          "discoveredRows": 8
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.NormativeContractInfrastructureGuards",
+          "discoveredRows": 10
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.NormativeContractProductGuards",
+          "discoveredRows": 6
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards",
+          "discoveredRows": 16
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.OperationalTelemetryContractGuards",
+          "discoveredRows": 3
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.PackageConsumerInfrastructureGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.PackageConsumerProductGuards",
+          "discoveredRows": 3
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.PortableAuthoringIntersectionGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.ProductAuthoringGreenGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.ProductionDeletionLedgerInfrastructureGuards",
+          "discoveredRows": 6
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.ProviderAuthorInfrastructureGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.ProviderAuthorProductGuards",
+          "discoveredRows": 1
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.PublicApiBaselineInfrastructureGuards",
+          "discoveredRows": 14
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.RuntimeCorrectnessDeclarationGuards",
+          "discoveredRows": 4
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.Section7BSemanticValueGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.SqlServerProviderContractGuards",
+          "discoveredRows": 6
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.StateAndCodecGreenGuards",
+          "discoveredRows": 3
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.StateAndCodecInfrastructureGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.StructuredFanoutInfrastructureGuards",
+          "discoveredRows": 2
+        },
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.TaskAccountingGuards",
+          "discoveredRows": 2
+        }
+      ]
+    }
+  ],
+  "executions": [
+    {
+      "report": "ephemeral.trx",
+      "total": 477,
+      "passed": 477,
+      "failed": 0,
+      "notExecuted": 0,
+      "testRows": [
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.EphemeralOperatorStatisticsTelemetryTests",
+          "count": 2
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.DeliveryRecoveryTests",
+          "count": 9
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.LoopWaitTests",
+          "count": 5
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.NamedStepDependencyInjectionTests",
+          "count": 4
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.StepContextContractsContractTests",
+          "count": 1
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.StepContextPublicContractTests",
+          "count": 6
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests",
+          "count": 16
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests",
+          "count": 41
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Execution.WaitOwnershipModelTests",
+          "count": 13
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Facade.ConcurrentStartTests",
+          "count": 7
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Facade.EphemeralWorkflowCatalogTests",
+          "count": 11
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Facade.EphemeralWorkflowFacadeTests",
+          "count": 7
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Failures.OriginalStepFailureTests",
+          "count": 36
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Governance.HostGovernanceExecutionTests",
+          "count": 3
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Governance.HostGovernanceOptionsTests",
+          "count": 3
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGovernanceTests",
+          "count": 4
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Ownership.ContinuationOwnershipTests",
+          "count": 19
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Ownership.PhysicalOwnershipTests",
+          "count": 74
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Ownership.SettlementReceiptTests",
+          "count": 17
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Retention.RetentionInterleavingTests",
+          "count": 21
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Retention.RetentionSweepTests",
+          "count": 17
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Retention.TerminalRetentionPolicyTests",
+          "count": 15
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Retention.TerminalRetentionTests",
+          "count": 3
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests",
+          "count": 83
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests",
+          "count": 14
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownDrainTests",
+          "count": 8
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests",
+          "count": 30
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Timers.EphemeralTimerTests",
+          "count": 5
+        },
+        {
+          "class": "OrcaCore.Engine.Ephemeral.Tests.Timers.TimerEventRaceTests",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "report": "behavior.trx",
+      "total": 44,
+      "passed": 44,
+      "failed": 0,
+      "notExecuted": 0,
+      "testRows": [
+        {
+          "class": "OrcaCore.DeveloperSurface.Guards.ExecutableBehaviorInfrastructureGuards",
+          "count": 44
+        }
+      ]
+    }
+  ],
+  "evidenceFiles": [
+    {
+      "file": "behavior-tests.log",
+      "sha256": "bd5e789384a2834a7e88e217514fe41571ab0736e1720c238b60281a100da9e9",
+      "bytes": 434
+    },
+    {
+      "file": "behavior.trx",
+      "sha256": "68bdcb09ed40ed3eda4cc9f7a808227ef518fa7be6b90deadabf72e68b231dd5",
+      "bytes": 78245
+    },
+    {
+      "file": "core-discovery.log",
+      "sha256": "04540692ecc38281d9bcfd9ed8de517034ed8b75c9f80699dacdac33cfcc4180",
+      "bytes": 48329
+    },
+    {
+      "file": "dotnet-info.log",
+      "sha256": "f74a4099419131056b32a520aacde087130a89a3abd7565f46bc1559cd51c54e",
+      "bytes": 2330
+    },
+    {
+      "file": "ephemeral-discovery.log",
+      "sha256": "bd728f0ca60c75b85804fbc14a91f513862e3d5a47d8e3220b72d8ca98ecc192",
+      "bytes": 80812
+    },
+    {
+      "file": "ephemeral-tests.log",
+      "sha256": "7f04cb27dad43fec6644a9bb48ce5660da729c61cf72686e3bffc61d29838d1d",
+      "bytes": 435
+    },
+    {
+      "file": "ephemeral.trx",
+      "sha256": "04c13ede3ca0d9f754d1af5710302f23dceee1d7ba254fc66345281efa76f48d",
+      "bytes": 760304
+    },
+    {
+      "file": "guards-discovery.log",
+      "sha256": "b593134fb024ed4f7aa408eefffe7a0b1256055aad0e5cd2e60672f85b75f8fd",
+      "bytes": 56899
+    },
+    {
+      "file": "OrcaCore.Core.Tests-compile.json",
+      "sha256": "f5c46b7b0c32889a138d12f4d8ac0ddb5ab239014c9529cfee89534d173f852b",
+      "bytes": 36671
+    },
+    {
+      "file": "OrcaCore.DeveloperSurface.BehaviorScenarios-compile.json",
+      "sha256": "566607c922b0024b61f0e5cad35129603325a5d819961383c32eccb4b4f7361d",
+      "bytes": 11855
+    },
+    {
+      "file": "OrcaCore.DeveloperSurface.Guards-compile.json",
+      "sha256": "6ea2fd1024dcbfd94ce68ff4481a102237404c6c943e4214371b05e46e8436e8",
+      "bytes": 44815
+    },
+    {
+      "file": "OrcaCore.Engine.Ephemeral.Tests-compile.json",
+      "sha256": "85487b5536c465699a36ab5577d18e7b0e2b120e2d904e5d528218e12456fed6",
+      "bytes": 30827
+    }
+  ]
+}

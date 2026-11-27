@@ -2,7 +2,7 @@
 
 Use TLA+ when a requirement depends on the order of operations across callers, locks, queues, or retries. Start with a question that can be answered by exploring a small finite model. For example, can a waiter start a different instance after the first caller has already published its result?
 
-The [engine coverage plan](../../docs/implementation/tla-verification-coverage-plan-2026-11-27.md) tracks sequential follow-up by area, starting with the ephemeral engine, including Sol reviews and periodic master synchronization.
+The [engine coverage plan](../../docs/implementation/tla-verification-coverage-plan-2026-11-27.md) tracks sequential follow-up by area, starting with the ephemeral engine, including Astra 6.2 reviews and periodic master synchronization.
 
 | Protocol | Question | Local evidence |
 |---|---|---|

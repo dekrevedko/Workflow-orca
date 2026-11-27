@@ -7,7 +7,7 @@ Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
 `X:/oc-ephemeral-tla-plan`; use the branch and this document to resume elsewhere.
 
 The owner requested important cases one at a time, organized by engine area,
-starting with the ephemeral engine. A **Sol agent reviews plans and test design**.
+starting with the ephemeral engine. An **Astra 6.2 agent reviews plans and test design** (owner correction, 2026-11-27).
 The owner also has parallel work: keep checking master and reconcile changes as
 described below. This document records the execution order and the remaining
 questions; canonical OpenSpec requirements remain the source of product semantics.
@@ -17,7 +17,7 @@ questions; canonical OpenSpec requirements remain the source of product semantic
 1. Read this document, the case ledger, and the last evidence/review record. Inspect
    branch status and worktrees before editing. Resume the first open ephemeral case.
 2. Fetch `origin master` on resume, before starting each case, before handing a case
-   to Sol for review, and before committing it. During longer active work, check at
+   to Astra for review, and before committing it. During longer active work, check at
    least every 30 minutes. These are work-session checks, not a background automation.
 3. Record the fetched master SHA and the current branch SHA in the case record.
    Inspect incoming changes to the engine, shared core, contracts, tests, models,
@@ -58,7 +58,7 @@ existing owning change or a focused OpenSpec change when required.
   Use existing authoring/facade paths where available. Internal ingress evidence
   must remain labeled internal; the selected ephemeral packages do not export a
   general live event-delivery/resumption API.
-* **Use Sol.** Request a separate `gpt-6.2-sol` agent to review each case's plan and
+* **Use Astra.** Request a separate `gpt-6.2-astra` agent to review each case's plan and
   test design before implementing it. Provide the exact tree, requirements,
   assumptions, bounds, properties, schedule assertions and mutation expectations.
   Resolve blocking findings in the design. Record the verdict and limitations.
@@ -86,7 +86,7 @@ existing owning change or a focused OpenSpec change when required.
   Use the existing owning change, or create a focused OpenSpec change if needed;
   do not weaken the property to make the implementation pass.
 * **Close one case.** Run appropriate focused checks and affected regressions; run
-  broader suites when shared behavior changes. Have Sol review final correspondence
+  broader suites when shared behavior changes. Have Astra review final correspondence
   and evidence. Record exact revisions, actual test identities/counts, outcomes,
   limits and review. Commit a coherent case before starting the next. A planning
   review does not establish runtime correctness or completion of any case.
@@ -94,7 +94,7 @@ existing owning change or a focused OpenSpec change when required.
 Each case record belongs under `verification/tla/ephemeral-coverage/` once case
 execution starts. Use `E01-...md` etc.; include: status, last master sync, checked
 tree/diff hash, requirement anchors, source/actions, compiled test names, gap
-decision, bounds/fairness, commands/results, controls/witnesses, Sol review and
+decision, bounds/fairness, commands/results, controls/witnesses, Astra review and
 next action. Reuse current runner manifests and ignored `.codex-run` outputs;
 retain compact reviewed evidence rather than copying large state databases.
 
@@ -148,7 +148,7 @@ the old evidence SHA, the current SHA, and relevant source changes separately.
 Do not award execution credit to excluded `DeadlineExecutionTests`,
 `StructuredFiberExecutionTests`, `WaitMatchingTests` or other excluded files.
 
-**Done when:** Sol has reviewed the matrix and E01's test design, the first gap has
+**Done when:** Astra has reviewed the matrix and E01's test design, the first gap has
 an explicit question, and no baseline claim depends only on a test file's presence.
 
 ### E01 — attempt deadline election and publication
@@ -247,7 +247,7 @@ Mutations: release predecessor before recording successor, ignore entered callba
 let observer cancellation stop the shared operation, clear sticky fault. Progress
 requires owned work/callbacks to return and cleanup to run; retain Incomplete witnesses.
 
-**Done when:** Sol confirms the stable-zero argument matches the actual shared gate,
+**Done when:** Astra confirms the stable-zero argument matches the actual shared gate,
 and compiled tests assert ownership before and after the handoff.
 
 ### E04 — queued resource grant versus terminal cancellation
@@ -380,7 +380,7 @@ jobs where necessary. Do not silently shrink bounds to fit a timeout. Check that
 test discovery matches the credited names and that zero/skipped tests cannot satisfy
 an intended case.
 
-Review final coverage with Sol after syncing master. Every E00–E07 row must have a
+Review final coverage with Astra after syncing master. Every E00–E07 row must have a
 case record, final status, exact evidence and limitations. A justified existing-coverage
 closure is valid; unresolved safety gaps or incomplete required searches remain open.
 Run affected engine/core regressions on the final integrated tree. Record latest master
@@ -394,6 +394,8 @@ Model/test/runtime implementation has not started. Subsequent work follows the
 case order and the owning change's requirements.
 Keep completion evidence in the ledger rather than replacing this file with a new plan.
 
-Plan review: see the [independent Sol review](../review/tla-ephemeral-plan-sol-review-2026-11-27.md)
-for the exact draft hash, verdict and limitations. Implementation/test-design reviews
+Initial plan review: the [historical Sol review](../review/tla-ephemeral-plan-sol-review-2026-11-27.md)
+applies to its recorded original draft. The owner subsequently selected Astra 6.2.
+See the [E00 inventory and E01 design review](../review/tla-ephemeral-e00-astra-review-2026-11-27.md)
+for the current inventory/design hashes, verdict and limitations. Implementation/test-design reviews
 remain required at each case entry because the implementation base can change in parallel.
