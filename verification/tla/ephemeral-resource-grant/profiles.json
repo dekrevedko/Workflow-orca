@@ -1,0 +1,164 @@
+[
+  {
+    "name": "Safety-Single",
+    "kind": "normal",
+    "config": "Safety-Single.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Replacement",
+    "kind": "normal",
+    "config": "Safety-Replacement.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Consecutive",
+    "kind": "normal",
+    "config": "Safety-Consecutive.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Positive-DropOuterCheck",
+    "kind": "positive-control",
+    "config": "Positive-DropOuterCheck.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Witness-WakeOnly",
+    "kind": "witness",
+    "config": "Witness-WakeOnly.cfg",
+    "expected": "NoWakeOnly"
+  },
+  {
+    "name": "Witness-QueuedPrivate",
+    "kind": "witness",
+    "config": "Witness-QueuedPrivate.cfg",
+    "expected": "NoQueuedPrivate"
+  },
+  {
+    "name": "Witness-LiveTransfer",
+    "kind": "witness",
+    "config": "Witness-LiveTransfer.cfg",
+    "expected": "NoLiveTransfer"
+  },
+  {
+    "name": "Witness-TerminalReject",
+    "kind": "witness",
+    "config": "Witness-TerminalReject.cfg",
+    "expected": "NoTerminalReject"
+  },
+  {
+    "name": "Witness-TokenReject",
+    "kind": "witness",
+    "config": "Witness-TokenReject.cfg",
+    "expected": "NoTokenReject"
+  },
+  {
+    "name": "Witness-ReplacedReject",
+    "kind": "witness",
+    "config": "Witness-ReplacedReject.cfg",
+    "expected": "NoReplacedReject"
+  },
+  {
+    "name": "Witness-MissingReject",
+    "kind": "witness",
+    "config": "Witness-MissingReject.cfg",
+    "expected": "NoMissingReject"
+  },
+  {
+    "name": "Witness-LaterMap",
+    "kind": "witness",
+    "config": "Witness-LaterMap.cfg",
+    "expected": "NoLaterMap"
+  },
+  {
+    "name": "Witness-Payload",
+    "kind": "witness",
+    "config": "Witness-Payload.cfg",
+    "expected": "NoPayload"
+  },
+  {
+    "name": "Witness-ResumeFailure",
+    "kind": "witness",
+    "config": "Witness-ResumeFailure.cfg",
+    "expected": "NoResumeFailure"
+  },
+  {
+    "name": "Witness-ReceiptWithHolder",
+    "kind": "witness",
+    "config": "Witness-ReceiptWithHolder.cfg",
+    "expected": "NoReceiptWithHolder"
+  },
+  {
+    "name": "ConsumeEventEarly",
+    "kind": "mutation",
+    "config": "ConsumeEventEarly.cfg",
+    "expected": "EventPreserved"
+  },
+  {
+    "name": "ValueEquality",
+    "kind": "mutation",
+    "config": "ValueEquality.cfg",
+    "expected": "CapacityProtection"
+  },
+  {
+    "name": "ForeignFinally",
+    "kind": "mutation",
+    "config": "ForeignFinally.cfg",
+    "expected": "MapLeaseRetained"
+  },
+  {
+    "name": "LeakPrivate",
+    "kind": "mutation",
+    "config": "LeakPrivate.cfg",
+    "expected": "GrantConservation"
+  },
+  {
+    "name": "WakeIsGrant",
+    "kind": "mutation",
+    "config": "WakeIsGrant.cfg",
+    "expected": "CapacityProtection"
+  },
+  {
+    "name": "SkipLaneFence",
+    "kind": "mutation",
+    "config": "SkipLaneFence.cfg",
+    "expected": "TerminalFencing"
+  },
+  {
+    "name": "SkipBothFences",
+    "kind": "mutation",
+    "config": "SkipBothFences.cfg",
+    "expected": "BusinessTerminalFence"
+  },
+  {
+    "name": "PrematureReceipt",
+    "kind": "mutation",
+    "config": "PrematureReceipt.cfg",
+    "expected": "SettlementSound"
+  },
+  {
+    "name": "Witness-PrequeueCancel",
+    "kind": "witness",
+    "config": "Witness-PrequeueCancel.cfg",
+    "expected": "NoPrequeueCancel"
+  },
+  {
+    "name": "Witness-OuterPrivate",
+    "kind": "witness",
+    "config": "Witness-OuterPrivate.cfg",
+    "expected": "NoOuterPrivate"
+  },
+  {
+    "name": "Witness-CheckQueueGap",
+    "kind": "witness",
+    "config": "Witness-CheckQueueGap.cfg",
+    "expected": "NoCheckQueueGap"
+  },
+  {
+    "name": "Witness-DroppedOuter",
+    "kind": "witness",
+    "config": "Witness-DroppedOuter.cfg",
+    "expected": "NoDroppedOuter"
+  }
+]

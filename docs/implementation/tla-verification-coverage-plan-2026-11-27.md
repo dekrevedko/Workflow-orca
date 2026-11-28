@@ -1,6 +1,6 @@
 # Engine protocol verification coverage plan
 
-Created: 2026-11-27. Status: E00–E03 complete; E04 is next.
+Created: 2026-11-27. Status: E00–E03 complete; E04 implementation in progress.
 Qualification is limited to the recorded finite bounds and local executable schedules.
 
 Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
@@ -127,7 +127,7 @@ No existing results are newly rerun merely by writing this plan.
 | 1 | E01 — attempt deadline election and publication | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E01-implementation-evidence.md) |
 | 2 | E02 — retry authority and physical capacity | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E02-implementation-evidence.md) |
 | 3 | E03 — shutdown admission and stable quiescence | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E03-implementation-evidence.md) |
-| 4 | E04 — queued resource grant versus terminal cancellation | Pending | Gap decision relative to E02/E03; exact-obligation test design |
+| 4 | E04 — queued resource grant versus terminal cancellation | In progress; design approved | [Exact-grant regression design](../../verification/tla/ephemeral-coverage/E04-resource-grant-test-design.md) |
 | 5 | E05 — structured joins, item admission and residual work | Pending | Public-policy model/reference tests with late-work schedules |
 | 6 | E06 — wait/timer handover against current execution | Pending | Updated correspondence/composition audit; extend only remaining seams |
 | 7 | E07 — start, retention and settlement seams | Pending | Remaining-gap decision and lifecycle schedules |
@@ -328,6 +328,12 @@ serialization. Progress assumes fair eligible turns and required external work r
 support the same join/admission rules, including the non-progress exclusions.
 
 ### E06 — wait/timer handover against current execution
+
+E04 audit carry-forward: canonical `workflow-contracts` requires resumed causation
+identity, but the current public `EventEnvelope` has no CausationEventId member.
+E04 asserts only exposed metadata/payload. E06 must resolve this contract/surface
+discrepancy with source/consumer evidence and Astra review before area closeout;
+do not infer causation coverage from the ordinary resumed-event tests.
 
 Audit the existing wait model/crosswalk against current compiled execution, including
 structured/dynamic waits, acceptance before successor, exact release, caller versus

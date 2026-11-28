@@ -35,6 +35,8 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         CorrelationId correlationId) => routingIndex.FindUniqueOwner(definitionId, eventContract, correlationId);
     internal EphemeralRetentionCoordinator Retention => retention;
     internal EphemeralHostLifetime HostLifetime { get; }
+
+    internal IReadOnlyList<GovernanceDebugSnapshot> GovernanceSnapshot() => governance.Snapshot();
     internal Func<InstanceId, ValueTask>? OperationPinAcquired => options.OperationPinAcquired;
     internal event Action? GovernanceWaitStarting
     {

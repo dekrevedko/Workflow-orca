@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 435,
-    "physicalDeclarations": 1810,
-    "activeFiles": 279,
-    "activeDeclarations": 1122,
+    "physicalFiles": 436,
+    "physicalDeclarations": 1815,
+    "activeFiles": 280,
+    "activeDeclarations": 1127,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -1810,6 +1810,12 @@
       "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
       "status": "active",
       "declarations": 4
+    },
+    {
+      "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Governance/ResourceGrantAuthorityTests.cs",
+      "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
+      "status": "active",
+      "declarations": 5
     },
     {
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Lifecycle/LifecycleEventTests.cs",

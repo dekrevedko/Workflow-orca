@@ -28,25 +28,27 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         };
         _ = AwaitResourceGrantAndResumeAsync(
             fiber.Id,
-            obligationId,
+            blockedFiber.Blocked!,
             instruction.StepType,
             instruction.Policy.TransientPoolKey,
             instance);
         return new StepTransition(blockedState, InstanceTerminated: false);
     }
 
-    private Task AwaitResourceGrantAndResumeAsync(FiberId fiberId, string obligationId, Type? exactStepType, string? poolKey, WorkflowInstance<TState> instance) =>
+    private Task AwaitResourceGrantAndResumeAsync(FiberId fiberId, FiberBlock expectedBlock, Type? exactStepType, string? poolKey, WorkflowInstance<TState> instance) =>
         instance.Lifetime.RunAsync(EphemeralWorkKind.ResourceContinuation,
-            () => RunResourceContinuationAsync(fiberId, obligationId, exactStepType, poolKey, instance));
+            () => RunResourceContinuationAsync(fiberId, expectedBlock, exactStepType, poolKey, instance));
 
     private async Task RunResourceContinuationAsync(
         FiberId fiberId,
-        string obligationId,
+        FiberBlock expectedBlock,
         Type? exactStepType,
         string? poolKey,
         WorkflowInstance<TState> instance)
     {
+        var obligationId = expectedBlock.ObligationId;
         GovernanceLease? lease = null;
+        Exception? releaseFailure = null;
         try
         {
             using var instanceCancellation = instance.CreateLinkedExecutionToken(CancellationToken.None);
@@ -56,6 +58,8 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
                 exactStepType,
                 poolKey,
                 waitingCancellation.Token).ConfigureAwait(false);
+            if (options.ResourceGrantObserved is { } acquired)
+                await acquired(instance.InstanceId, EphemeralResourceGrantStage.Acquired, instanceCancellation.Token).ConfigureAwait(false);
             if (instance.Lifetime.IsTerminal) return;
 
             await yieldContinuationScheduler.ResumeAsync(
@@ -67,22 +71,37 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
                     if (execution is null ||
                         !execution.Fibers.TryGetValue(fiberId, out var blocked) ||
                         blocked.Phase != FiberPhase.Blocked ||
-                        blocked.Blocked != new FiberBlock(FiberBlockedReason.Resource, obligationId))
+                        !ReferenceEquals(blocked.Blocked, expectedBlock))
                     {
                         return;
                     }
 
-                    grantedStepLeases[fiberId] = lease;
-                    lease = null;
-                    activeExecution = execution with
+                    try
                     {
-                        Fibers = new Dictionary<FiberId, FiberRecord>(execution.Fibers)
+                        grantedStepLeases[fiberId] = lease;
+                        lease = null;
+                        if (options.ResourceGrantObserved is { } transferred)
+                            await transferred(instance.InstanceId, EphemeralResourceGrantStage.Transferred, cancellationToken).ConfigureAwait(false);
+                        activeExecution = execution with
                         {
-                            [fiberId] = FiberReducer.Resume(blocked)
-                        },
-                        Scheduler = FiberScheduler.EnqueueResumed(execution.Scheduler, [fiberId])
-                    };
-                    await RunUntilBoundaryAsync(cancellationToken).ConfigureAwait(false);
+                            Fibers = new Dictionary<FiberId, FiberRecord>(execution.Fibers)
+                            {
+                                [fiberId] = FiberReducer.Resume(blocked)
+                            },
+                            Scheduler = FiberScheduler.EnqueueResumed(execution.Scheduler, [fiberId])
+                        };
+                        await RunUntilBoundaryAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        // The map belongs to this lane turn. A later turn may install
+                        // another grant before this continuation's producer returns.
+                        if (grantedStepLeases.Remove(fiberId, out var unconsumed))
+                        {
+                            try { await unconsumed.DisposeAsync().ConfigureAwait(false); }
+                            catch (Exception exception) { releaseFailure = exception; }
+                        }
+                    }
                 },
                 onSnapshotCommitted,
                 instanceCancellation.Token).ConfigureAwait(false);
@@ -107,19 +126,18 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
                 {
                     await lease.DisposeAsync().ConfigureAwait(false);
                 }
-
-                if (grantedStepLeases.Remove(fiberId, out var unconsumed))
-                {
-                    await unconsumed.DisposeAsync().ConfigureAwait(false);
-                }
             }
             catch (Exception exception)
+            {
+                releaseFailure ??= exception;
+            }
+            if (releaseFailure is { } failure)
             {
                 HandleBackgroundResumeFailure(
                     instance,
                     fiberId,
                     $"{obligationId}:release",
-                    exception);
+                    failure);
             }
         }
     }

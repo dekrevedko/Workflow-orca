@@ -43,13 +43,16 @@ if ($ModuleName -eq 'LeaseConfirmationRace') {
 if ($ModuleName -eq 'DurableStepOutcome') {
     $sourceFiles += @('.github/workflows/durable-step-outcome.yml', 'openspec/specs/workflow-contracts/spec.md')
 }
-if ($ModuleName -in @('EphemeralAttemptElection','EphemeralRetryCapacity','EphemeralShutdown')) {
+if ($ModuleName -in @('EphemeralAttemptElection','EphemeralRetryCapacity','EphemeralShutdown','EphemeralResourceGrant')) {
     $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- openspec/specs/quality-and-verification openspec/specs/workflow-authoring openspec/specs/workflow-contracts openspec/specs/structured-fiber-execution openspec/specs/runtime-resource-governance docs/implementation/tla-verification-coverage-plan-2026-11-27.md)
     $sourceFiles += @('tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs', 'tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json', 'tests/OrcaCore.DeveloperSurface.Guards/Fixtures/immutable-document-history.json', 'openspec/changes/reshape-developer-facing-interfaces/tasks.md')
 }
 if ($ModuleName -eq 'EphemeralShutdown') {
     $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- openspec/changes/add-ephemeral-host-shutdown tests/OrcaCore.DeveloperSurface.Guards/CompileFixtures/EphemeralShutdownConstruction)
     $sourceFiles += @('tests/OrcaCore.DeveloperSurface.Guards/EphemeralShutdownSurfaceGuards.cs', 'tests/OrcaCore.DeveloperSurface.Guards/EphemeralShutdownTransitionGuards.cs')
+}
+if ($ModuleName -eq 'EphemeralResourceGrant') {
+    $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- tests/OrcaCore.DeveloperSurface.Guards/PackageSourceProvenance.cs tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json tests/OrcaCore.DeveloperSurface.Guards/capture-package-source-provenance.ps1 tests/OrcaCore.DeveloperSurface.Guards/pack-exact-package-feed.ps1 tests/OrcaCore.DeveloperSurface.Guards/PublicApiBaselineGuards.cs)
 }
 if ($ModuleName -eq 'ResourceGrant') {
     $sourceFiles += @('.github/workflows/durable-resource-grant.yml', 'docs/specs/10-provider-model-and-extensibility.md', 'docs/specs/12-acceptance-criteria.md', 'docs/implementation/00-stack-decisions.md')

@@ -391,7 +391,6 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         StepResult result;
         Exception? originalStepFailure = null;
         var updatedFiber = fiber;
-        var resumedEvent = resumedEvents.Remove(fiber.Id, out var envelope) ? envelope : null;
         if (!grantedStepLeases.Remove(fiber.Id, out var governanceLease) &&
             !governance.TryEnterStep(
                 instruction.StepType,
@@ -402,6 +401,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         }
 
         await using var ownedGovernanceLease = governanceLease;
+        var resumedEvent = resumedEvents.Remove(fiber.Id, out var envelope) ? envelope : null;
         var timedOut = 0;
         using var timeoutCancellation = instance.Lifetime.CreateCancellationScope(cancellationToken);
         var decision = instruction.Policy.Timeout is { } duration
