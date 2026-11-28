@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "names": [
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.PostgreSqlProcessRestart(loseAcknowledgement: False, maxAttempts: 1)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.PostgreSqlProcessRestart(loseAcknowledgement: False, maxAttempts: 2)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.PostgreSqlProcessRestart(loseAcknowledgement: True, maxAttempts: 1)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.PostgreSqlProcessRestart(loseAcknowledgement: True, maxAttempts: 2)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.SqlServerProcessRestart(loseAcknowledgement: False, maxAttempts: 1)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.SqlServerProcessRestart(loseAcknowledgement: False, maxAttempts: 2)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.SqlServerProcessRestart(loseAcknowledgement: True, maxAttempts: 1)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.SqlServerProcessRestart(loseAcknowledgement: True, maxAttempts: 2)"
+  ],
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.ProcessRestart.cs",
+      "sha256": "12547730e990320cbd4322fd5754b7694ced9c3d3347aa344da31248e1248db9"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.Scenarios.cs",
+      "sha256": "5441f345b5f46458361f0f02c3867b24fbacd3c6e072a3e58f1cbc76f3e9af88"
+    }
+  ]
+}

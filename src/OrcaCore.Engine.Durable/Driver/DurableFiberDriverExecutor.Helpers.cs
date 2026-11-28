@@ -219,6 +219,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         var timeoutOwnership = new object();
         var timeoutDisposed = false;
         Task? timeoutCancellationWork = null;
+        Task? physicalCompletion = null;
         var timedOut = 0;
         try
         {
@@ -286,6 +287,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     ownedObligations,
                     decision,
                     policyToken).AsTask();
+                physicalCompletion = executionTask;
                 if (decision is not null)
                 {
                     if (!await decision.WaitForResultAsync(executionTask).ConfigureAwait(false))
@@ -385,14 +387,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 {
                     if (timeoutCancellation is { } source)
                     {
-                        if (cancellationWork is null || cancellationWork.IsCompleted)
+                        // Callback completion does not imply physical author return. The issued
+                        // token (including WaitHandle) belongs to that invocation until it settles.
+                        var settled = Task.WhenAll(cancellationWork ?? Task.CompletedTask, physicalCompletion ?? Task.CompletedTask);
+                        if (settled.IsCompleted)
                         {
-                            _ = cancellationWork?.Exception;
+                            _ = settled.Exception;
                             source.Dispose();
                         }
                         else
                         {
-                            _ = cancellationWork.ContinueWith(completed =>
+                            _ = settled.ContinueWith(completed =>
                             {
                                 _ = completed.Exception;
                                 source.Dispose();

@@ -65,3 +65,6 @@ cases and records the killed PID, replacement PID, final status, state and recov
 dotnet run -c Release --project tests/OrcaCore.Hosting.Tests -- -explicit only -method OrcaCore.Hosting.Tests.DurableStepOutcomeTests.PostgreSqlProcessRestart -showLiveOutput -xml postgres.xml
 dotnet run -c Release --project tests/OrcaCore.Hosting.Tests -- -explicit only -method OrcaCore.Hosting.Tests.DurableStepOutcomeTests.SqlServerProcessRestart -showLiveOutput -xml sqlserver.xml
 ```
+
+
+D04 extends the model with selection-time ghost evidence. TimelyBusinessSelection checks success selection against the actual attempt deadline in both local and committed state; it permits a timely decision to commit later. LateBusinessElection removes only the selection guard, leaving CAS intact, and must violate exactly that invariant. There are now16 profiles. The D04 runtime matrix directly covers absolute clock boundaries, early timer notification, slow capture in all three adapters, requested cancellation, late physical slot/token ownership and timer cleanup. Historical SQL and model executions above are not current-tree qualification; see durable-coverage/D04-evidence.json when finalized.

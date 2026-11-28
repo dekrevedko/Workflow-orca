@@ -33,7 +33,7 @@ public sealed class DurableDeadlineWinnerRaceTests
             // The actual timeout is already elected, but its notification is still held.
             // A completed wrapper and a clock rollback cannot grant a second election.
             var selection = selector.WaitForResultAsync(execution.Task);
-            selection.IsCompleted.Should().BeFalse(); publish.Set();
+            selection.IsCompleted.Should().BeFalse("[D04.single-winner] elected timeout cannot be replaced before notification publication"); publish.Set();
             (await selection).Should().BeFalse("[D04.single-winner] selected timeout survives a completed wrapper before publication");
             timeoutCalls.Should().Be(1);
         }

@@ -91,6 +91,19 @@ jobs:
             python3 verification/tla/durable-coverage/probes/D03/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/continuation-controls"
             if ($LASTEXITCODE -ne 0) { throw 'D03 source controls failed.' }
           } finally { git worktree remove $control }
+      - name: Exact step-outcome runtime qualification
+        shell: pwsh
+        run: ./scripts/verification/Invoke-DurableOutcomeRuntimeQualification.ps1 -OutputDirectory .codex-run/durable-ci/step-outcome
+      - name: Nine outcome source controls
+        shell: pwsh
+        run: |
+          $control = Join-Path $env:RUNNER_TEMP 'durable-d04-controls'
+          git worktree add --detach $control HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Control worktree creation failed.' }
+          try {
+            python3 verification/tla/durable-coverage/probes/D04/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/outcome-controls"
+            if ($LASTEXITCODE -ne 0) { throw 'D04 source controls failed.' }
+          } finally { git worktree remove $control }
       - name: All execution model profiles
         shell: pwsh
         run: ./scripts/verification/Invoke-DurableExecutionModelQualification.ps1 -OutputDirectory $PWD/.codex-run/durable-ci/models
@@ -172,5 +185,28 @@ jobs:
             .codex-run/durable-ci/**/*.cfg
             .codex-run/durable-ci/**/*.tla
             .codex-run/durable-ci/**/*.patch
+          include-hidden-files: true
+          if-no-files-found: error
+
+  step-outcome-processes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Eight exact live-provider application-process cases
+        run: python3 verification/tla/durable-coverage/probes/D04/RunProcessQualification.py --output .codex-run/durable-ci/outcome-processes
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: durable-outcome-processes
+          path: |
+            .codex-run/durable-ci/**/*.json
+            .codex-run/durable-ci/**/*.xml
+            .codex-run/durable-ci/**/*.log
           include-hidden-files: true
           if-no-files-found: error
