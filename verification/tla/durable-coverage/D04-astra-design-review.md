@@ -1,0 +1,5 @@
+# D04 initial test design review
+
+APPROVE initial test design for freeze. Commissioned Astra6.2 `astra_d00_review`, same-authoring-session technical review, 2026-11-28. Reviewed proposed draft SHA-256 `96b446ff8af4ff99a551f5941a234d63184fb3da0c4767f1c025aed2be2e1d91` on e9200e19. Incorporated Required-mode real start/admission cut, actual before-author-return timing, required early-notification/rearm case, genuine prepared-append positive and distinct capture/election boundary.
+
+Minimum10 new local schedules,15 reused exact model profiles and8 fresh explicit relational process cases. Existing exhaustive E01 matrix is ephemeral-specific; shared CR-018/019 plus durable OpenSpec independently govern absolute deadline/identity/late-state behavior. A demonstrable durable after-deadline return with callback withheld is a conformance defect candidate, not an owner policy-waiver question. Reproduce before product source, then separately approve exact irreversible election/callback/capture semantics. No implementation or evidence approval yet; initial public API/persistence budget zero. Hosted/owner/external approval remains separate.
