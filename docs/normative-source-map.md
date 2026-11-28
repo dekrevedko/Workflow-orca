@@ -50,6 +50,8 @@ an unclassified hit blocks synchronization.
 | `structured-fiber-execution` | `04`, `08` | `CR`, `CP` |
 | `event-routing-and-waits` | `05`; current cross-capability occurrences also exist in `01`, `03`, `06`, `09`, `10`, `12`, `13`, `14`, `16`, and `17-matrix` | `EV` |
 | `durable-runtime` | `06`, `16` | `DU`, `DR` |
+| `durable-resume-metadata` | `16` (DR-062–065), `12` (AC-643–646), `13` §13.4 | `DR`, `AC` |
+| `ephemeral-continuation-ownership` | `12` (AC-639–642), `17-matrix` | `AC` |
 | `durable-persistence-and-outbox` | `06`, `10` | `DU`, `PR` |
 | `management-and-querying` | `09`, `15` | `MG`, `OB` |
 | `saga-orchestration` | `07` | `SG` |

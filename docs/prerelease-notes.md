@@ -1,3 +1,27 @@
+## Unreleased — durable resumed metadata and continuation conformance
+
+The candidate preserves accepted original occurrence and nullable causation through
+durable match/replay/checkpoint into the first consuming StepContext, separately
+from the matched fact's own time and identity. New dynamic waits retain an awaited
+nominal payload verifier and reject same-header wrong-type materialization after
+process replacement. Public persisted DTOs gain optional members; existing
+constructors remain. Positive retry backoff records exact old-resume consumption
+before parking; ordinary pre-consumer Delay retains the envelope.
+
+**Upgrade boundary:** legacy dynamic active/pending waits have no trustworthy
+awaited payload proof. Drain them using the compatible previous build or qualify
+a separate migration before upgrading. Missing original fields retain deterministic
+null-cause/match-time fallback. This is not a mixed-version/rolling, CLR/assembly
+rename materialization, native or released-version qualification.
+
+The inherited ephemeral E04/E06 changes also include user-visible runtime/API
+conformance: exact resource-grant ownership, resumed-event retention and nullable
+CausationEventId, timer rollback/manual dispatch cancellation, and structural
+wait timeout inside Parallel/ForEach joining as the child's outcome under the
+existing contract. They are not merely verification additions. Actual local,
+hosted and owner/external review status remains with the corresponding evidence
+and supplied-review follow-up; same-session technical agents are labeled as such.
+
 ## Unreleased — addressed DAG wakes
 
 A pending DAG observer keeps its first deliverable notice until its subscription

@@ -1,8 +1,8 @@
 ## 1. Freeze the implementation contract
 
 - [x] 1.1 Capture actual old-writer matched facts, checkpoint runtime JSON and format-2 execution bytes at the unchanged D00 source, with command/source/assembly hashes.
-- [ ] 1.2 Obtain Astra 6.2 same-session technical approval of G1 persistence/compatibility and G2 obligation-based nominal binding, strict mode and legacy behavior; preserve owner/external review policy separately.
-- [ ] 1.3 Freeze the amendment, numbered requirements, phase/prerelease/source-map edits and exact delta/canonical synchronization, then pass strict validation before product source.
+- [x] 1.2 Obtain Astra 6.2 same-session technical approval of G1 persistence/compatibility and G2 obligation-based nominal binding, strict mode and legacy behavior; preserve owner/external review policy separately.
+- [x] 1.3 Freeze the amendment, numbered requirements, phase/prerelease/source-map edits and exact delta/canonical synchronization, then pass strict validation before product source.
 
 ## 2. Reproduce and repair
 

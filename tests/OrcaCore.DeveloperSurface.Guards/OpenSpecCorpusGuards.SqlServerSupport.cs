@@ -58,6 +58,7 @@ public sealed partial class OpenSpecCorpusGuards
     // projecting either. This is an exact integration pin, not an edit exemption.
     internal static string BeforeSqlContinuationIntegration(string root, string path, string current, bool removeSql)
     {
+        current = BeforeDurableMetadata(root, path, current);
         var combinedHash = path switch
         {
             "docs/specs/12-acceptance-criteria.md" => "0bda32ee26c40eb7a31240562d4b3d2c06d994e9e2089d09fb37fcdad05d0e93",

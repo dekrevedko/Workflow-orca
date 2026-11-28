@@ -47,12 +47,17 @@ public sealed class DagStreamIdentitySliceGuards
         var data = fixture.RootElement;
         data.GetProperty("canonicalContentRecordFormat").GetString().Should().Be(
             "path\\tLF-normalized UTF-8 bytes\\tSHA-256; ordinal path order, LF rows and one final LF");
-        actual.Should().HaveCount(16);
+        actual.Should().HaveCount(17);
         data.GetProperty("canonicalContentCount").GetInt32().Should().Be(actual.Length);
         data.GetProperty("canonicalContentBytes").GetInt32().Should().Be(Encoding.UTF8.GetByteCount(record));
-        Hash(record).Should().Be("3092a5c99ea02142647a91a08663ba1daea63bc8d78970b4720540197a4e91ce",
+        Hash(record).Should().Be("b073aa229e017e7d793b59481890a9a92022318fd7ea767b3e95965ea1e346ac",
             "whole canonical text is pinned for this owner-authorized review candidate; unrelated edits remain forbidden");
-        data.GetProperty("canonicalContentSha256").GetString().Should().Be("3092a5c99ea02142647a91a08663ba1daea63bc8d78970b4720540197a4e91ce");
+        data.GetProperty("canonicalContentSha256").GetString().Should().Be("b073aa229e017e7d793b59481890a9a92022318fd7ea767b3e95965ea1e346ac");
+        const string metadata = "openspec/specs/durable-resume-metadata/spec.md";
+        actual.Single(row => row.Path == metadata).Sha256.Should().Be("860b9641033e9a960428520293db45087249352bf5bd0ea4a34f0f1cef1cbc72");
+        actual = actual.Where(row => row.Path != metadata).ToArray();
+        expected = expected.Where(row => row.Path != metadata).ToArray();
+        Hash(ContentRecord(actual)).Should().Be("3092a5c99ea02142647a91a08663ba1daea63bc8d78970b4720540197a4e91ce");
         const string continuation = "openspec/specs/ephemeral-continuation-ownership/spec.md";
         actual.Single(row => row.Path == continuation).Should().Be(Content(continuation,
             DagFacadeApprovedHistory.TextAt(root, "efc2694ceb93e2bf2a9fe56c544301a1ac9a9142", continuation)));

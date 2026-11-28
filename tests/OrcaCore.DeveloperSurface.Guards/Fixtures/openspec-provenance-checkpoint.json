@@ -2,17 +2,11 @@
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
   "recordCount": 262,
-  "recordBytes": 70237,
-  "recordSha256": "a703f94ec82f40923b6a662b7bfc04eec08cfdac5075dbb47a10f3ff67323f7c",
+  "recordBytes": 70421,
+  "recordSha256": "76f1990d348dbc49dca6b9eb8b51cd844355c3fa80b31018b9220073639af223",
   "semanticApprovalEligible": true,
   "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
-    {
-      "capability": "durable-resume-metadata",
-      "count": 4,
-      "disposition": "Unapproved D01 proposal; G1/G2 technical gates and canonical synchronization remain pending. Inventory eligibility is not approval.",
-      "evidence": "openspec/changes/repair-durable-resume-metadata/design.md"
-    },
     {
       "capability": "spec-driven-planning",
       "count": 3,
@@ -36,6 +30,14 @@
       "disposition": "Separately reviewed E06 continuation ownership amendment; exact predecessor reconstruction and eight actual execution stages are checked independently.",
       "postGateAmendmentId": "repair-ephemeral-continuation-commit-boundaries",
       "evidence": "openspec/changes/repair-ephemeral-continuation-commit-boundaries/artifacts/amendment.json"
+    },
+    {
+      "change": "repair-durable-resume-metadata",
+      "capability": "durable-resume-metadata",
+      "count": 4,
+      "disposition": "Astra 6.2 approved G1/G2 same-session technical design, exact canonical/document sync checked separately from implementation and merge approval.",
+      "postGateAmendmentId": "repair-durable-resume-metadata",
+      "evidence": "openspec/changes/repair-durable-resume-metadata/artifacts/amendment.json"
     }
   ],
   "historicalCanonicalSourceCommit": "ba2478e995023b0712c44705174c2b0e3262f213",
@@ -120,13 +122,13 @@
     }
   ],
   "canonicalCapabilityRecordFormat": "repository-relative openspec/specs/*/ path with forward slashes and one trailing slash",
-  "canonicalCapabilityCount": 16,
-  "canonicalCapabilityBytes": 646,
-  "canonicalCapabilitySha256": "ee93ac139973a906e62aa7957e7ee36fa79e03ab8d0ff3710e405896d2ed42e0",
+  "canonicalCapabilityCount": 17,
+  "canonicalCapabilityBytes": 686,
+  "canonicalCapabilitySha256": "0163103eb1f0e1575f1134caf60f59e790df4941833a96f6ffc5d890a5ed51d6",
   "canonicalPreambleRecordFormat": "capability\\tnormalized canonical preamble SHA-256, sorted by capability with LF and one final LF",
-  "canonicalPreambleCount": 16,
-  "canonicalPreambleBytes": 1430,
-  "canonicalPreambleSha256": "aa90e80301dc1d2d47478e7d2dd4eac878b56eef27c03b357964acee86c1d774",
+  "canonicalPreambleCount": 17,
+  "canonicalPreambleBytes": 1519,
+  "canonicalPreambleSha256": "8aed087881c134451f456696458ac550c2f15951cf1f59200165e1bfd003e53e",
   "canonicalPreambles": [
     {
       "capability": "developer-facing-surface",
@@ -135,6 +137,10 @@
     {
       "capability": "durable-persistence-and-outbox",
       "normalizedSha256": "f0f78b70c39608b2c4c87c757022d56858b245237d865fd115745530112db18d"
+    },
+    {
+      "capability": "durable-resume-metadata",
+      "normalizedSha256": "9c87c4e9c203f0945d5d561e618b90bc7fade40825c0db9486763680ed4bb2b6"
     },
     {
       "capability": "durable-runtime",
@@ -197,8 +203,8 @@
   "capabilityDirectoryCount": 63,
   "capabilityDirectoryBytes": 5075,
   "capabilityDirectorySha256": "2d2c9857721831feb69d4755cddd95ef9d975ac2917b70ebfd6d429749f75cbd",
-  "artifactPath": "openspec/changes/repair-durable-resume-metadata/artifacts/master-integration-openspec-provenance-2026-11-28.md",
-  "artifactNormalizedSha256": "778fbeceda4604d8f326fa1792d4a46ff9182761595f1caf1d28ddba7c8e8dcf",
+  "artifactPath": "openspec/changes/repair-durable-resume-metadata/artifacts/sync-openspec-provenance-2026-11-28.md",
+  "artifactNormalizedSha256": "0fc8ea1f38c764116e0bfa01242b843b9e64d8ed42474ff385108ed8ef95156c",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",
@@ -209,6 +215,11 @@
       "path": "openspec/specs/durable-persistence-and-outbox/spec.md",
       "bytes": 25649,
       "sha256": "d1dfe4a14658b4bab16632ea1d4552bc7530ff02d8d0175017b1daa2e81359c3"
+    },
+    {
+      "path": "openspec/specs/durable-resume-metadata/spec.md",
+      "bytes": 6024,
+      "sha256": "860b9641033e9a960428520293db45087249352bf5bd0ea4a34f0f1cef1cbc72"
     },
     {
       "path": "openspec/specs/durable-runtime/spec.md",
@@ -282,7 +293,7 @@
     }
   ],
   "canonicalContentRecordFormat": "path\\tLF-normalized UTF-8 bytes\\tSHA-256; ordinal path order, LF rows and one final LF",
-  "canonicalContentCount": 16,
-  "canonicalContentBytes": 1889,
-  "canonicalContentSha256": "3092a5c99ea02142647a91a08663ba1daea63bc8d78970b4720540197a4e91ce"
+  "canonicalContentCount": 17,
+  "canonicalContentBytes": 2006,
+  "canonicalContentSha256": "b073aa229e017e7d793b59481890a9a92022318fd7ea767b3e95965ea1e346ac"
 }
