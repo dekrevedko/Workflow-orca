@@ -557,6 +557,7 @@ public sealed class ContinuationCommitTests
             .Then<GateStep>().Wait(Ready, state => CorrelationId.Create(state.Value.Role)).End().Build();
         var first = await host.Start(definition, "first");
         var second = await host.Start(definition, "second");
+        clock.LiveServiceTimers.Should().Be(2);
         clock.Advance(TimeSpan.FromSeconds(1));
         using var observer = CancellationTokenSource.CreateLinkedTokenSource(Token);
         Task? earlier = null;
@@ -600,12 +601,16 @@ public sealed class ContinuationCommitTests
 #pragma warning restore xUnit1051
         }
         (await outcome!.WaitAsync(Guard, Token)).Should().BeAssignableTo<OperationCanceledException>();
+        clock.LiveServiceTimers.Should().Be(afterEntry ? 1 : 2,
+            "completed callbacks must dispose their service timer before local observation cancellation");
         var remaining = await host.Engine.FireDueTimersAsync(Token).WaitAsync(Guard, Token);
         if (afterEntry)
             remaining.Should().ContainSingle().Which.InstanceId.Should().Be(second.InstanceId);
         else remaining.Select(snapshot => snapshot.InstanceId).Should().BeEquivalentTo([first.InstanceId, second.InstanceId]);
         gate.Calls.Count(role => role == "first").Should().Be(1);
         gate.Calls.Count(role => role == "second").Should().Be(1);
+        clock.LiveServiceTimers.Should().Be(0,
+            "claimed records cannot hide a leaked clock timer while both workflows remain waiting");
         (await host.Engine.FireDueTimersAsync(Token).WaitAsync(Guard, Token)).Should().BeEmpty(
             "successful timers must already be discharged, including a callback whose observer cancelled");
         foreach (var (instance, role) in new[] { (first, "first"), (second, "second") })
@@ -811,16 +816,24 @@ public sealed class ContinuationCommitTests
     private sealed class PassiveClock : TimeProvider
     {
         private DateTimeOffset now = Now.ToUniversalTime();
+        private int liveServiceTimers;
+        internal int LiveServiceTimers => Volatile.Read(ref liveServiceTimers);
         public override DateTimeOffset GetUtcNow() => now;
         public override long GetTimestamp() => now.UtcTicks;
         public override long TimestampFrequency => TimeSpan.TicksPerSecond;
         internal void Advance(TimeSpan amount) => now += amount;
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => new PassiveTimer();
-        private sealed class PassiveTimer : ITimer
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
+            if (state is not global::OrcaCore.Engine.Ephemeral.Timers.EphemeralTimerService) return new PassiveTimer(null);
+            Interlocked.Increment(ref liveServiceTimers);
+            return new PassiveTimer(() => Interlocked.Decrement(ref liveServiceTimers));
+        }
+        private sealed class PassiveTimer(Action? onDispose) : ITimer
+        {
+            private int disposed;
             public bool Change(TimeSpan dueTime, TimeSpan period) => true;
-            public void Dispose() { }
-            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+            public void Dispose() { if (Interlocked.Exchange(ref disposed, 1) == 0) onDispose?.Invoke(); }
+            public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
         }
     }
 
