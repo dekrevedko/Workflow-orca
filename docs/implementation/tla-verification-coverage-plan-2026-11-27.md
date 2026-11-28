@@ -1,6 +1,6 @@
 # Engine protocol verification coverage plan
 
-Created: 2026-11-27. Status: E00–E04 complete; E05 implementation in progress.
+Created: 2026-11-27. Status: E00–E05 complete; E06 next.
 Qualification is limited to the recorded finite bounds and local executable schedules.
 
 Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
@@ -128,7 +128,7 @@ No existing results are newly rerun merely by writing this plan.
 | 2 | E02 — retry authority and physical capacity | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E02-implementation-evidence.md) |
 | 3 | E03 — shutdown admission and stable quiescence | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E03-implementation-evidence.md) |
 | 4 | E04 — queued resource grant versus terminal cancellation | Complete; Astra reviewed | [Exact-grant fixes and evidence](../../verification/tla/ephemeral-coverage/E04-implementation-evidence.md) |
-| 5 | E05 — structured joins, item admission and residual work | In progress; design approved | [Public join/admission design](../../verification/tla/ephemeral-coverage/E05-structured-join-test-design.md) |
+| 5 | E05 — structured joins, item admission and residual work | Complete; Astra reviewed | [Public joins and evidence](../../verification/tla/ephemeral-coverage/E05-implementation-evidence.md) |
 | 6 | E06 — wait/timer handover against current execution | Pending | Updated correspondence/composition audit; extend only remaining seams |
 | 7 | E07 — start, retention and settlement seams | Pending | Remaining-gap decision and lifecycle schedules |
 | 8 | E08 — CI, evidence and area closeout | Pending | Reviewed coverage/limitations record and resumable next-area entry |
@@ -400,19 +400,18 @@ questions. Only then mark the ephemeral area complete and draft the durable-area
 
 ## Current handoff
 
-E00–E04 are complete and independently reviewed by Astra 6.2. E04's tested checkpoint
-`10713b02`, tree `b308202d`, integrates master `2e1afcc2` (periodic and closeout
-fetches). All 27 E04 model profiles satisfy their expected criteria; the full
-625 ephemeral tests, 408 core tests and 28 selected guards pass. Three deterministic
-runtime defects were reproduced twice before repair and challenged again by final
-production mutations. The [E04 report](../../verification/tla/ephemeral-coverage/E04-implementation-evidence.md)
-and [independent review](../../verification/tla/ephemeral-coverage/E04-astra-review.md)
-retain exact finite bounds, source correspondence, portable evidence and the
-initial stale-package diagnostic. No liveness or unbounded composition claim is made.
-Earlier qualifications remain historical; current full suites include their runtime tests.
-Continue automatically with E05's public structured joins and item admission audit
-and obtain design review before implementing coverage. E06 must also resolve the
-recorded causation identity contract/surface discrepancy.
+E00–E05 are complete and independently reviewed by Astra 6.2. E05's tested checkpoint
+`7a18589d`, tree `291c81f0`, includes master `2e1afcc2` (entry, implementation and
+closeout fetches). Its 24 model profiles satisfy their expected criteria, the full
+659 ephemeral tests and 27 selected guards pass, and three C# mutations yield 14
+intended failures and 37 adjacent passing controls. E05 adds 34 runtime rows and
+an independent finite join/admission model; it requires no production repair.
+The [E05 report](../../verification/tla/ephemeral-coverage/E05-implementation-evidence.md)
+and [review](../../verification/tla/ephemeral-coverage/E05-astra-review.md) retain the
+source cuts, exact identities, portable evidence and scope limits. E04's three
+runtime repairs remain covered by the full suite. Earlier model qualifications
+remain historical. Continue automatically with E06's current-source wait/timer
+correspondence and causation identity discrepancy, obtaining design review first.
 Keep completion evidence in the ledger rather than replacing this file with a new plan.
 
 Initial plan review: the [historical Sol review](../review/tla-ephemeral-plan-sol-review-2026-11-27.md)

@@ -1,6 +1,9 @@
 # E05 — public structured joins and item admission
 
-Date: 2026-11-27. Status: awaiting Astra 6.2 design review; implementation has not started.
+Date: 2026-11-27. Status: implemented and independently reviewed by Astra 6.2.
+The [original and supplemental design approvals](E05-astra-design-review.md) retain
+their pre-implementation hashes; [final evidence](E05-implementation-evidence.md)
+records actual counts, oracle refinements and finite limits.
 Entry HEAD `41436fcec6ae3fbce23c5a8bdfc5fbdbaf78d0d0` includes fetched master
 `2e1afcc2f70e71e6554074a785984c8ccb64b121`. E00–E04 are reviewed and committed.
 

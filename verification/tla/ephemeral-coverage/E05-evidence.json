@@ -1,0 +1,1156 @@
+{
+  "case": "E05",
+  "date": "2026-11-27",
+  "implementationCommit": "7a18589d8e6fb6a20e4039b4e0094d81afabbd0d",
+  "implementationTree": "291c81f08a76a329cd298b609a945d04bdb2b6e0",
+  "master": "2e1afcc2",
+  "masterFull": "2e1afcc2f70e71e6554074a785984c8ccb64b121",
+  "initialMaster": "2e1afcc2f70e71e6554074a785984c8ccb64b121",
+  "modelDirtyDiffSha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+  "sdk": "10.0.403",
+  "safetyOnly": true,
+  "sourceManifestPaths": 879,
+  "archive": {
+    "path": "verification/tla/ephemeral-coverage/evidence/2026-11-27-E05.zip",
+    "sha256": "09797a022e42ffbd70b639c0075ac75dd5593ebf02fea9c518b7ed82171e8178",
+    "bytes": 381223
+  },
+  "modelProfiles": [
+    {
+      "profile": "Safety-Parallel-All",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "127 states generated, 55 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-ForEach-All-1",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "96 states generated, 45 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-ForEach-All-2",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "731 states generated, 278 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-Empty-All",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "5 states generated, 3 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-Parallel-Outcomes",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "147 states generated, 65 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-ForEach-Outcomes-1",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "110 states generated, 52 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-ForEach-Outcomes-2",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "835 states generated, 330 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-Empty-Outcomes",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "5 states generated, 3 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Witness-ReverseFailure",
+      "kind": "witness",
+      "expected": "NoReverseFailure",
+      "status": "expected-counterexample",
+      "stateCounts": "64 states generated, 40 distinct states found, 18 states left on queue",
+      "violatedProperties": [
+        "NoReverseFailure"
+      ]
+    },
+    {
+      "profile": "Witness-MixedOutcome",
+      "kind": "witness",
+      "expected": "NoMixedOutcome",
+      "status": "expected-counterexample",
+      "stateCounts": "335 states generated, 175 distinct states found, 78 states left on queue",
+      "violatedProperties": [
+        "NoMixedOutcome"
+      ]
+    },
+    {
+      "profile": "Witness-FailureWithParked",
+      "kind": "witness",
+      "expected": "NoFailureWithParked",
+      "status": "expected-counterexample",
+      "stateCounts": "34 states generated, 25 distinct states found, 11 states left on queue",
+      "violatedProperties": [
+        "NoFailureWithParked"
+      ]
+    },
+    {
+      "profile": "Witness-ParkedPending",
+      "kind": "witness",
+      "expected": "NoParkedPending",
+      "status": "expected-counterexample",
+      "stateCounts": "46 states generated, 28 distinct states found, 13 states left on queue",
+      "violatedProperties": [
+        "NoParkedPending"
+      ]
+    },
+    {
+      "profile": "Witness-FailureRefill",
+      "kind": "witness",
+      "expected": "NoReplacement",
+      "status": "expected-counterexample",
+      "stateCounts": "48 states generated, 30 distinct states found, 15 states left on queue",
+      "violatedProperties": [
+        "NoReplacement"
+      ]
+    },
+    {
+      "profile": "Witness-CapOnePark",
+      "kind": "witness",
+      "expected": "NoCapOnePark",
+      "status": "expected-counterexample",
+      "stateCounts": "5 states generated, 5 distinct states found, 1 states left on queue",
+      "violatedProperties": [
+        "NoCapOnePark"
+      ]
+    },
+    {
+      "profile": "Witness-TerminalBeforeFinal",
+      "kind": "witness",
+      "expected": "NoTerminalBeforeFinal",
+      "status": "expected-counterexample",
+      "stateCounts": "21 states generated, 15 distinct states found, 7 states left on queue",
+      "violatedProperties": [
+        "NoTerminalBeforeFinal"
+      ]
+    },
+    {
+      "profile": "Witness-Completed",
+      "kind": "witness",
+      "expected": "NoCompleted",
+      "status": "expected-counterexample",
+      "stateCounts": "81 states generated, 44 distinct states found, 16 states left on queue",
+      "violatedProperties": [
+        "NoCompleted"
+      ]
+    },
+    {
+      "profile": "Witness-Empty",
+      "kind": "witness",
+      "expected": "NoEmptyMerge",
+      "status": "expected-counterexample",
+      "stateCounts": "2 states generated, 2 distinct states found, 0 states left on queue",
+      "violatedProperties": [
+        "NoEmptyMerge"
+      ]
+    },
+    {
+      "profile": "Witness-CallbackFailure",
+      "kind": "witness",
+      "expected": "NoCallbackFailure",
+      "status": "expected-counterexample",
+      "stateCounts": "10 states generated, 9 distinct states found, 5 states left on queue",
+      "violatedProperties": [
+        "NoCallbackFailure"
+      ]
+    },
+    {
+      "profile": "Mutant-CompletionOrder",
+      "kind": "mutation",
+      "expected": "OrderedResult",
+      "status": "expected-counterexample",
+      "stateCounts": "253 states generated, 130 distinct states found, 56 states left on queue",
+      "violatedProperties": [
+        "OrderedResult"
+      ]
+    },
+    {
+      "profile": "Mutant-EarlyFailure",
+      "kind": "mutation",
+      "expected": "AllBeforeJoin",
+      "status": "expected-counterexample",
+      "stateCounts": "8 states generated, 8 distinct states found, 4 states left on queue",
+      "violatedProperties": [
+        "AllBeforeJoin"
+      ]
+    },
+    {
+      "profile": "Mutant-ReleaseOnPark",
+      "kind": "mutation",
+      "expected": "AdmissionBound",
+      "status": "expected-counterexample",
+      "stateCounts": "19 states generated, 14 distinct states found, 7 states left on queue",
+      "violatedProperties": [
+        "AdmissionBound"
+      ]
+    },
+    {
+      "profile": "Mutant-RepeatMerge",
+      "kind": "mutation",
+      "expected": "SingleJoin",
+      "status": "expected-counterexample",
+      "stateCounts": "81 states generated, 44 distinct states found, 16 states left on queue",
+      "violatedProperties": [
+        "SingleJoin"
+      ]
+    },
+    {
+      "profile": "Mutant-SkipMerge",
+      "kind": "mutation",
+      "expected": "PolicyDecision",
+      "status": "expected-counterexample",
+      "stateCounts": "39 states generated, 27 distinct states found, 12 states left on queue",
+      "violatedProperties": [
+        "PolicyDecision"
+      ]
+    },
+    {
+      "profile": "Mutant-RecoverAllFailure",
+      "kind": "mutation",
+      "expected": "PolicyDecision",
+      "status": "expected-counterexample",
+      "stateCounts": "40 states generated, 28 distinct states found, 13 states left on queue",
+      "violatedProperties": [
+        "PolicyDecision"
+      ]
+    }
+  ],
+  "runtime": {
+    "total": 659,
+    "passed": 659,
+    "failed": 0,
+    "skipped": 0,
+    "creditedDisplayNames": [
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.ConsumedWait_AllowsTheSameKeyToRegisterAndRouteAgain",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.DuplicateWaitAfterAcceptance_FailsBeforeParkingTheSecondWait(dynamicWait: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.DuplicateWaitAfterAcceptance_FailsBeforeParkingTheSecondWait(dynamicWait: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.FailedBranchWaitsForItsParkedSiblingAndSkipsTheMergeAndContinuation",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.LoopResumesAfterEmptyAndSkippedBranchesWithoutRepeatingTheirPredecessors",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicForEach_EncodedValueLimitRejectsBeforeAnyItemStateIsMaterialized",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicForEach_MaxItemsRejectsBeforeAnyItemStateIsMaterialized",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicForEach_OrdinaryFailureRefillsItsSlotWhileAnotherItemRemainsParked(outcomes: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicForEach_OrdinaryFailureRefillsItsSlotWhileAnotherItemRemainsParked(outcomes: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicForEach_ReferenceModelCompletionPermutationsProduceOneIndexedMerge",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicForEach_TaggedFlatteningPreservesGroupIdentityAndFlatAggregationOrder",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicForEach_WhenAllTerminationSuppressesMergeAndClearsItemWaits",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"012\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"021\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"102\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"120\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"201\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"210\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"012\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"021\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"102\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"120\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"201\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"210\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"012\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"021\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"102\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"120\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"201\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"210\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"012\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"021\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"102\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"120\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"201\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"210\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: False, terminate: False, completedFirst: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: False, terminate: False, completedFirst: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: False, terminate: True, completedFirst: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: False, terminate: True, completedFirst: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: True, terminate: False, completedFirst: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: True, terminate: False, completedFirst: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: True, terminate: True, completedFirst: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: True, terminate: True, completedFirst: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicParallel_ReferenceModelCompletionPermutationsProduceOneOrderedMerge",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicParallel_WhenAllOutcomesCancellationSuppressesMergeAndClearsChildWaits",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedForEach_ContinueWithPartialFailuresMergesEveryOutcome",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedForEach_EmptySnapshotMergesExactlyOnceUnderBothJoins(collectOutcomes: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedForEach_EmptySnapshotMergesExactlyOnceUnderBothJoins(collectOutcomes: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedForEach_HostPathCeilingTightensNodeAdmissionAndParkedItemKeepsSlot",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedForEach_ItemStateMaterializationBreaksParentAliases",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedForEach_MaterializesIsolatedItemsAndMergesOutcomesByIndex",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedForEach_MaxConcurrencyLimitsAdmittedNonterminalFibers",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedForEach_WaitAllThenFailWaitsForEveryAdmittedItem",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedParallel_CeilingOneAdmitsAuthoredOrderWithDistinctWaits",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedParallel_ExecutesIsolatedBranchesAndMergesInAuthoredOrder",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedParallel_RemainsRunningWhileSiblingWaitsAndAnotherFiberExecutes",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedParallel_SaturatedPoolReleasesTurnForRunnableSiblingAndResumesOwner",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedParallel_ThrowingBranchReturnProjectorFailsInstanceObservably",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedParallel_ThrowingMergeFailsInstanceObservably",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedParallel_WhenAllExceptionStillRunsEveryAuthoredSibling",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedParallel_WhenAllFailureStillRunsEveryAuthoredSibling",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedParallel_WhenAllOutcomesMergesOrderedSuccessAndFailureData",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedParallel_ZeroBackoffRetryRunsSiblingBeforeNextAttempt",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedRoot_DelayedRetryBackgroundFailureFailsInstanceObservably",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedRoot_ResourceGrantBackgroundFailureFailsInstanceObservably",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedRootScopeWithNestedIf_UsesCompiledControlFlowContinuations",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedStep_UserNotSupportedExceptionFailsThroughStepBoundary",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedStraightLineStep_ExecutesThroughCompiledPlan",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedStructuralWait_ResumesOwningFiberAndProvidesEventToNextStep",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedWait_ResumesOwningFiberAndProvidesEventToNextStep",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedWait_ThrowingCorrelationSelectorAfterResumeFailsInstanceObservably",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.TypedInitFailureReturnsOneDiagnosticAndLeavesTheKeyAvailableForAnUnnamedTypedEnd",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.UnrecognizedReturnedResultRejectsTheStartAndReleasesTheParkedSiblingWait",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.WideFixedParallel_CompletesWithoutACompilerOwnedFiberCeiling"
+    ],
+    "newDisplayNames": [
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicForEach_OrdinaryFailureRefillsItsSlotWhileAnotherItemRemainsParked(outcomes: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicForEach_OrdinaryFailureRefillsItsSlotWhileAnotherItemRemainsParked(outcomes: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"012\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"021\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"102\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"120\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"201\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"210\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"012\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"021\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"102\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"120\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"201\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"210\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"012\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"021\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"102\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"120\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"201\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"210\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"012\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"021\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"102\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"120\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"201\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"210\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: False, terminate: False, completedFirst: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: False, terminate: False, completedFirst: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: False, terminate: True, completedFirst: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: False, terminate: True, completedFirst: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: True, terminate: False, completedFirst: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: True, terminate: False, completedFirst: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: True, terminate: True, completedFirst: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(items: True, terminate: True, completedFirst: True)"
+    ]
+  },
+  "guards": {
+    "total": 27,
+    "passed": 27,
+    "failed": 0,
+    "skipped": 0,
+    "creditedDisplayNames": [
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownSurfaceGuards.ExternalConsumer_CannotConstructOrSubclassRuntimeShutdownResults",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownSurfaceGuards.SevenShutdownDeclarations_HaveTheExactOwnerConstructionAndClosedResultShape",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.CanonicalAndSourceApprovals_BindTheirCheckpointsAndSoleVerdictChildrenThroughGit",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.ContractApproval_BindsExactCheckpointAndVerdictThroughGit",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.CorrectedBlocks_AppendExactlyAndPreserveTheSevenDeclarations",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.EveryOriginalOccurrence_HasAnAccountableIndividualResolution",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.SourceApproved_EarlierRecordsStayExact_AndApprovedSourceScopeIsPreserved",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.CanonicalSynchronizationGate_EnumeratesCapabilitiesDeltasAndRequirementOwners",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.DagRunRegistryTransition_ResolutionWithdrawalAndArchivalFailClosed",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.ReviewCheckpointProvenance_BlocksTask52CheckpointUntilTask51ApprovalExists",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.ReviewManifests_PreserveRawGitOrderOrDiscloseSetOnlyEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task53_ReshapeSolelyOwnsFriendTopologyAndDurableGovernanceAggregate",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task61_CoreRuntimeDocumentsAuthoringSessionLifecycleAndExecutableEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task62_CoreRuntimeDocumentsWorkflowFailureProvenanceAndExecutableEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task63_AcceptanceCriteriaMapLifecycleAndFailureProvenanceBidirectionally",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task64_MaxActiveFibersMentionsAreHistoricalOrExplicitlyNegative",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task65_PublicAuthoringCompanionRemainsUnchangedAndLifecycleInternalsStayNonPublic",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task66_FutureCapabilityRegistryUsesOneCrossTreeNameAndSeparatesRemovedConcepts",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task71_ActiveGuidesContainNoPositiveRemovedOrDeferredApiCalls",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task72_ArchivedAndReviewRecordsAreImmutableAndNewRecordsAreClassified",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task73_ActiveDocumentationMatchesTheApprovedSection7BContract",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task74_OrleansFutureBoundaryIsSingularCurrentAndArchivePinned",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task75_ActiveTreeRejectsRemovedDeferredCallsAndStaleSection7BClaims",
+      "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.GuardDocumentationInputs_ExcludeHistoricalArchiveAndRecursiveDocsScans",
+      "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.TestSourceInventory_AndEveryRetiredDeclarationHaveExactNonCreditedDispositions",
+      "OrcaCore.DeveloperSurface.Guards.TaskAccountingGuards.ChangeTaskLedger_CountsLetterSuffixedIdsAndHasNoDuplicates",
+      "OrcaCore.DeveloperSurface.Guards.TaskAccountingGuards.Task720CompletionNote_MatchesTheExecutableCrosswalkAccounting"
+    ]
+  },
+  "csharpMutations": [
+    {
+      "name": "ReverseItems",
+      "source": "src/OrcaCore.Core/Execution/ScopeMergeAdapter.cs",
+      "originalSha256": "C12E1B2E6B0C19F93C60096FB118F62A9F5BBC24A6D74AA9F3CDD541F526E994",
+      "mutantSha256": "4233C51AD07382C231E9101787FBD47FDD7F61DF1565F4331FEFA83FF6897370",
+      "testSourceSha256": "543BAA37570122461F61C41AE97B9565D1F62B2B54DEC19055F225C761E47525",
+      "filter": "FullyQualifiedName~PublicJoins_AllMixedFailurePermutations",
+      "total": 24,
+      "failed": 6,
+      "passed": 18,
+      "exitCode": 1,
+      "diagnostic": "index 0.",
+      "failures": [
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"210\")",
+          "message": "Expected (instance.GetStateAsync<ParentState>(TestContext.Current.CancellationToken)).Results to be equal to {\"0:failure-0\", \"1:success:1\", \"2:failure-2\"}, but {\"2:failure-2\", \"1:success:1\", \"0:failure-0\"} differs at index 0."
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"102\")",
+          "message": "Expected (instance.GetStateAsync<ParentState>(TestContext.Current.CancellationToken)).Results to be equal to {\"0:failure-0\", \"1:success:1\", \"2:failure-2\"}, but {\"2:failure-2\", \"1:success:1\", \"0:failure-0\"} differs at index 0."
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"120\")",
+          "message": "Expected (instance.GetStateAsync<ParentState>(TestContext.Current.CancellationToken)).Results to be equal to {\"0:failure-0\", \"1:success:1\", \"2:failure-2\"}, but {\"2:failure-2\", \"1:success:1\", \"0:failure-0\"} differs at index 0."
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"012\")",
+          "message": "Expected (instance.GetStateAsync<ParentState>(TestContext.Current.CancellationToken)).Results to be equal to {\"0:failure-0\", \"1:success:1\", \"2:failure-2\"}, but {\"2:failure-2\", \"1:success:1\", \"0:failure-0\"} differs at index 0."
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"201\")",
+          "message": "Expected (instance.GetStateAsync<ParentState>(TestContext.Current.CancellationToken)).Results to be equal to {\"0:failure-0\", \"1:success:1\", \"2:failure-2\"}, but {\"2:failure-2\", \"1:success:1\", \"0:failure-0\"} differs at index 0."
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"021\")",
+          "message": "Expected (instance.GetStateAsync<ParentState>(TestContext.Current.CancellationToken)).Results to be equal to {\"0:failure-0\", \"1:success:1\", \"2:failure-2\"}, but {\"2:failure-2\", \"1:success:1\", \"0:failure-0\"} differs at index 0."
+        }
+      ],
+      "passingNames": [
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"012\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"120\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"021\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"012\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"210\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"102\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"201\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"120\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"201\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"210\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"021\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"102\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"210\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"021\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"102\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"120\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"201\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"012\")"
+      ]
+    },
+    {
+      "name": "ReleasePark",
+      "source": "src/OrcaCore.Core/Execution/ScopeReducer.cs",
+      "originalSha256": "77AE63054B5BECF38240A5444CB6B3F0BDC36C0C65868497C461FCFB726B6CE4",
+      "mutantSha256": "B8B77323BEE9A45ED9FF30ED76020227679BF2035B43CE87623CBEDF4E0AE57B",
+      "testSourceSha256": "543BAA37570122461F61C41AE97B9565D1F62B2B54DEC19055F225C761E47525",
+      "filter": "FullyQualifiedName~SelectedForEach_MaxConcurrencyLimitsAdmittedNonterminalFibers|FullyQualifiedName~SelectedForEach_HostPathCeilingTightensNodeAdmissionAndParkedItemKeepsSlot|FullyQualifiedName~SelectedStraightLineStep_ExecutesThroughCompiledPlan",
+      "total": 3,
+      "failed": 2,
+      "passed": 1,
+      "exitCode": 1,
+      "diagnostic": "",
+      "failures": [
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedForEach_HostPathCeilingTightensNodeAdmissionAndParkedItemKeepsSlot",
+          "message": "Expected collection to contain a single item, but found\r\n{\r\n    OrcaCore.ActiveWaitSnapshot\r\n    {\r\n        AuthoredLocation = workflow:$/n:00000001/foreach:body/n:00000000,\r\n        CorrelationId = item-0,\r\n        Deadline = <null>,\r\n        EventContract = OrcaCore.WorkflowEventContract\r\n        {\r\n            EventName = structured-continue,\r\n            Version = 1\r\n        },\r\n        RegisteredAt = <2026-11-28 02:46:24.4953962 +0h>,\r\n        WaitId = 01a2200b-f5f0-792f-a4a5-5d956de514c6\r\n    },\r\n    OrcaCore.ActiveWaitSnapshot\r\n    {\r\n        AuthoredLocation = workflow:$/n:00000001/foreach:body/n:00000000,\r\n        CorrelationId = item-1,\r\n        Deadline = <null>,\r\n        EventContract = OrcaCore.WorkflowEventContract\r\n        {\r\n            EventName = structured-continue,\r\n            Version = 1\r\n        },\r\n        RegisteredAt = <2026-11-28 02:46:24.501784 +0h>,\r\n        WaitId = 01a2200b-f5f5-778b-9224-934052986482\r\n    },\r\n    OrcaCore.ActiveWaitSnapshot\r\n    {\r\n        AuthoredLocation = workflow:$/n:00000001/foreach:body/n:00000000,\r\n        CorrelationId = item-2,\r\n        Deadline = <null>,\r\n        EventContract = OrcaCore.WorkflowEventContract\r\n        {\r\n            EventName = structured-continue,\r\n            Version = 1\r\n        },\r\n        RegisteredAt = <2026-11-28 02:46:24.5026923 +0h>,\r\n        WaitId = 01a2200b-f5f6-7442-8f05-2d70210cf368\r\n    }\r\n}."
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedForEach_MaxConcurrencyLimitsAdmittedNonterminalFibers",
+          "message": "Expected initial.ActiveWaits.Select(wait => wait.CorrelationId.Value) to be a collection with 2 item(s), but {\"item-0\", \"item-1\", \"item-2\"}\r\ncontains 1 item(s) more than\r\n{\"item-0\", \"item-1\"}.\r\n\r\nWith configuration:\r\n- Prefer the declared type of the members\r\n- Compare enums by value\r\n- Compare tuples by their properties\r\n- Compare anonymous types by their properties\r\n- Compare records by their members\r\n- Include non-browsable members\r\n- Include all non-private properties\r\n- Include all non-private fields\r\n- Match member by name (or throw)\r\n- Be strict about the order of items in byte arrays\r\n- Without automatic conversion.\r\n"
+        }
+      ],
+      "passingNames": [
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.SelectedStraightLineStep_ExecutesThroughCompiledPlan"
+      ]
+    },
+    {
+      "name": "RepeatMerge",
+      "source": "src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.Merge.cs",
+      "originalSha256": "F2FD4B2017D207F02C2AD46897F3719F37733C2289EB296DFBC72AB80D8DFB96",
+      "mutantSha256": "141B17E42AB476D6AB73BDA555763AF94CADF9ACA477B994A1CDCFF56AC89916",
+      "testSourceSha256": "543BAA37570122461F61C41AE97B9565D1F62B2B54DEC19055F225C761E47525",
+      "filter": "FullyQualifiedName~PublicJoins_AllMixedFailurePermutations",
+      "total": 24,
+      "failed": 6,
+      "passed": 18,
+      "exitCode": 1,
+      "diagnostic": "Expected merges to be 1",
+      "failures": [
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"210\")",
+          "message": "Expected merges to be 1, but found 2."
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"021\")",
+          "message": "Expected merges to be 1, but found 2."
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"012\")",
+          "message": "Expected merges to be 1, but found 2."
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"201\")",
+          "message": "Expected merges to be 1, but found 2."
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"120\")",
+          "message": "Expected merges to be 1, but found 2."
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: True, order: \"102\")",
+          "message": "Expected merges to be 1, but found 2."
+        }
+      ],
+      "passingNames": [
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"120\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"120\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"210\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"210\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"102\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"021\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"012\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"012\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"012\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"021\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"120\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"021\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"201\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: True, order: \"210\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"201\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"201\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: False, outcomes: False, order: \"102\")",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StructuredFiberExecutionPublicTests.PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(items: True, outcomes: False, order: \"102\")"
+      ]
+    }
+  ],
+  "retainedFiles": [
+    {
+      "path": "baselines/structured.log",
+      "sha256": "6394ffe2a16f2a51543c2e3e4a5bb942d460f71295030da565742986f2cc547c",
+      "bytes": 1350
+    },
+    {
+      "path": "baselines/structured.trx",
+      "sha256": "f00c803b5df01000485be7d87ed8bafb502d763563bf0fa8354364f2978ca2cf",
+      "bytes": 65926
+    },
+    {
+      "path": "controls/mutation-results.json",
+      "sha256": "3f1c5c32c5b8f78584fe7cfe69815aa2e2becf290a232c640caf2077930a6413",
+      "bytes": 17906
+    },
+    {
+      "path": "controls/ReleasePark/negative.trx",
+      "sha256": "7f6389e252f1cef2e460cb100c13d24094e3a8ea883681f4478bd89bae86936d",
+      "bytes": 17870
+    },
+    {
+      "path": "controls/ReleasePark/test.log",
+      "sha256": "363c8f850ae51f243426f8224720ffabc1b8d0871a37438040c6fa1d217c9e78",
+      "bytes": 6258
+    },
+    {
+      "path": "controls/RepeatMerge/negative.trx",
+      "sha256": "b9de29813fb51b33e35787266016b46292522dee580f149a57f0a4b1e29bf8a4",
+      "bytes": 58549
+    },
+    {
+      "path": "controls/RepeatMerge/test.log",
+      "sha256": "841c14291047fcee080ab17c762fd6c0cf4989a0694f5e8d04427406eb600ed6",
+      "bytes": 8891
+    },
+    {
+      "path": "controls/ReverseItems/negative.trx",
+      "sha256": "e14a37c4e5c1ad7bb587139fde3e95dafab893d331eeb08f5dffa5dada552a52",
+      "bytes": 75433
+    },
+    {
+      "path": "controls/ReverseItems/test.log",
+      "sha256": "aa58da6bc88d322086a02bde644f25a6e8987bc902efd8c1064f4f4dca0016db",
+      "bytes": 16266
+    },
+    {
+      "path": "controls/run-production-mutations.ps1",
+      "sha256": "4c38eec19cb7f37829f085811399d323fa0af3f4c3024078f02c184d443e697f",
+      "bytes": 5805
+    },
+    {
+      "path": "diagnostics/initial-terminal-oracle.log",
+      "sha256": "50af4f8c3e359e67eab071946fc110bd49388f2a3f3c03dbb83fa77bb29d908e",
+      "bytes": 23792
+    },
+    {
+      "path": "diagnostics/initial-terminal-oracle.trx",
+      "sha256": "b6ccf2f79e018317246f2035ad8920b29e4f2169fc17e617f68f138db28bb346",
+      "bytes": 102955
+    },
+    {
+      "path": "guards/guards.log",
+      "sha256": "7b717582751f07b6cca8c6a66de705a3741b46be60f65be3fa1213cb0dffb72b",
+      "bytes": 2668
+    },
+    {
+      "path": "guards/guards.trx",
+      "sha256": "cc8dfe3d6462867828605d57e81d66df2bdbc7f16517205ebdc2689140afedc3",
+      "bytes": 42674
+    },
+    {
+      "path": "model/crosswalk.md",
+      "sha256": "4facd3fb8f771e7b9d297fb82cf535fc9bc444111b18317dc64bbb40969121e3",
+      "bytes": 3301
+    },
+    {
+      "path": "model/Mutant-CompletionOrder/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Mutant-CompletionOrder/Mutant-CompletionOrder.cfg",
+      "sha256": "d0dee7c3e40086cb05fb0fed6047f6b72e42bf36723b113f6103884bd5900aeb",
+      "bytes": 167
+    },
+    {
+      "path": "model/Mutant-CompletionOrder/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Mutant-CompletionOrder/tlc.log",
+      "sha256": "6278ce9164bbf86d9da786278a61ba188bca7e5ad9dde5934a6dc6885d7f6ff2",
+      "bytes": 5113
+    },
+    {
+      "path": "model/Mutant-EarlyFailure/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Mutant-EarlyFailure/Mutant-EarlyFailure.cfg",
+      "sha256": "77c3e0c409a5bfe36912975b627db6500f31cf7af339bafeaba19de6cc7b76ff",
+      "bytes": 160
+    },
+    {
+      "path": "model/Mutant-EarlyFailure/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Mutant-EarlyFailure/tlc.log",
+      "sha256": "9c8d1fcc344893b95bafdd8bb9dd9fb319bd0142c37b0e400eb7206a57032c26",
+      "bytes": 3319
+    },
+    {
+      "path": "model/Mutant-RecoverAllFailure/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Mutant-RecoverAllFailure/Mutant-RecoverAllFailure.cfg",
+      "sha256": "0206c4725173f6d34b53bad8f20d984c662035846d36c986e37d570e40f9eb3b",
+      "bytes": 166
+    },
+    {
+      "path": "model/Mutant-RecoverAllFailure/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Mutant-RecoverAllFailure/tlc.log",
+      "sha256": "4e7bb398f5b92c0c733ebadd3e393ba70b46912b4c7c5d8fb939cd2e22c6f845",
+      "bytes": 4176
+    },
+    {
+      "path": "model/Mutant-ReleaseOnPark/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Mutant-ReleaseOnPark/Mutant-ReleaseOnPark.cfg",
+      "sha256": "907f0bb19b895bd480e3106da4c51d5e8a96b86ecf74f6ac3e6172f102ff71c4",
+      "bytes": 161
+    },
+    {
+      "path": "model/Mutant-ReleaseOnPark/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Mutant-ReleaseOnPark/tlc.log",
+      "sha256": "5669d72740f9e9e31f3bb163fabf19da215fe65b3835fc7632328b508a809bac",
+      "bytes": 3743
+    },
+    {
+      "path": "model/Mutant-RepeatMerge/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Mutant-RepeatMerge/Mutant-RepeatMerge.cfg",
+      "sha256": "b9f6ada656ca308c6120e37f5f31cfca43d6df39e8d3452d2a72ee0927722ffb",
+      "bytes": 161
+    },
+    {
+      "path": "model/Mutant-RepeatMerge/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Mutant-RepeatMerge/tlc.log",
+      "sha256": "c27eda78f24eacb2061b15a8388f1a4cba6675cdd12bfccb681264fcbbe117fc",
+      "bytes": 4623
+    },
+    {
+      "path": "model/Mutant-SkipMerge/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Mutant-SkipMerge/Mutant-SkipMerge.cfg",
+      "sha256": "9b128763c8fb735d38f3330d1068e96df07a13f6cf0845fa741df2d35ef09b0f",
+      "bytes": 158
+    },
+    {
+      "path": "model/Mutant-SkipMerge/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Mutant-SkipMerge/tlc.log",
+      "sha256": "4cfc404dcf577bbbbf5cfde2ac8eadb51ee7e400f9558edc2daf7d261b9ce5c5",
+      "bytes": 4065
+    },
+    {
+      "path": "model/profiles.json",
+      "sha256": "91a7d8d317721f6acd43ec644afc12f6a1921c9a2ac261ec757206de8216b32b",
+      "bytes": 3357
+    },
+    {
+      "path": "model/README.md",
+      "sha256": "1addb6bf44f742803ccf1b0b3468a3e458295dc3966dd3ad3f871eefbb3f6c1c",
+      "bytes": 2104
+    },
+    {
+      "path": "model/results.json",
+      "sha256": "57b902c51c4e451e09fa768ebfad96c0d4d287e732db9c718f9656e5c58d0007",
+      "bytes": 33740
+    },
+    {
+      "path": "model/Safety-Empty-All/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Safety-Empty-All/Safety-Empty-All.cfg",
+      "sha256": "72d972b4b29cb7b819e6d4ed696863bdbed6267eb12c3cb19bdc8660445c2e6a",
+      "bytes": 264
+    },
+    {
+      "path": "model/Safety-Empty-All/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Safety-Empty-All/tlc.log",
+      "sha256": "820cb8ea04edfea8a1bdd7c2b598e16dd09aef8c4b411fb650dc0b543cb24f11",
+      "bytes": 1918
+    },
+    {
+      "path": "model/Safety-Empty-Outcomes/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Safety-Empty-Outcomes/Safety-Empty-Outcomes.cfg",
+      "sha256": "415c06c1d8391d85457e9fed6be27da7e7e913952dc657e853d9f2a9907e9f08",
+      "bytes": 269
+    },
+    {
+      "path": "model/Safety-Empty-Outcomes/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Safety-Empty-Outcomes/tlc.log",
+      "sha256": "9f8477e7551a30fdb720d514864e8f501fb90bbd6b6af1eaf28ca6efffd785b3",
+      "bytes": 1948
+    },
+    {
+      "path": "model/Safety-ForEach-All-1/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Safety-ForEach-All-1/Safety-ForEach-All-1.cfg",
+      "sha256": "9ebc81e506e8127daed659202615cd2ce5123d86259b21346f13b7ec6ba9ccf7",
+      "bytes": 264
+    },
+    {
+      "path": "model/Safety-ForEach-All-1/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Safety-ForEach-All-1/tlc.log",
+      "sha256": "d41459afccba9e023b98c89db402caa05626e8952fa176fed1b88e0fb6e4ddce",
+      "bytes": 1944
+    },
+    {
+      "path": "model/Safety-ForEach-All-2/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Safety-ForEach-All-2/Safety-ForEach-All-2.cfg",
+      "sha256": "cf246245ec810c73800ccf6d129a2f507d93f8e29c9d34504540ec71b44a7ec8",
+      "bytes": 264
+    },
+    {
+      "path": "model/Safety-ForEach-All-2/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Safety-ForEach-All-2/tlc.log",
+      "sha256": "d3251539bca424f448d389ac34371e8d2d545952884c8224b9428ac44b780d66",
+      "bytes": 1947
+    },
+    {
+      "path": "model/Safety-ForEach-Outcomes-1/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Safety-ForEach-Outcomes-1/Safety-ForEach-Outcomes-1.cfg",
+      "sha256": "c4524ea83af10e5ac0163bc27bd3a261e2dd8ca87bbd9955027f22e6eec18457",
+      "bytes": 269
+    },
+    {
+      "path": "model/Safety-ForEach-Outcomes-1/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Safety-ForEach-Outcomes-1/tlc.log",
+      "sha256": "25922f20c6a3cf240288072c2feb19ab37ee460b6d2cd024ff56dfbccc97a64e",
+      "bytes": 1975
+    },
+    {
+      "path": "model/Safety-ForEach-Outcomes-2/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Safety-ForEach-Outcomes-2/Safety-ForEach-Outcomes-2.cfg",
+      "sha256": "c1f3836a187de47a270fcfb847970eecf130c71237a178ec5f6082bbd791e0e4",
+      "bytes": 269
+    },
+    {
+      "path": "model/Safety-ForEach-Outcomes-2/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Safety-ForEach-Outcomes-2/tlc.log",
+      "sha256": "caf251886540d6500240275542d3ba30fd9012ad19b22e0b27d207a73a2ca0f4",
+      "bytes": 1977
+    },
+    {
+      "path": "model/Safety-Parallel-All/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Safety-Parallel-All/Safety-Parallel-All.cfg",
+      "sha256": "ab97c2914a3aac78953a748ea7c3efb35eb5f58f9c102bdf7d52a45df4d29e21",
+      "bytes": 265
+    },
+    {
+      "path": "model/Safety-Parallel-All/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Safety-Parallel-All/tlc.log",
+      "sha256": "cd131a6d2b2eb0a215f5f406ef3d90bf21f14052f597884b0d44dc5f33515be5",
+      "bytes": 1939
+    },
+    {
+      "path": "model/Safety-Parallel-Outcomes/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Safety-Parallel-Outcomes/Safety-Parallel-Outcomes.cfg",
+      "sha256": "231a0ceb8d4e64c95847c545585fddefe8560e141848db640b60a69c96e2597f",
+      "bytes": 270
+    },
+    {
+      "path": "model/Safety-Parallel-Outcomes/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Safety-Parallel-Outcomes/tlc.log",
+      "sha256": "9cf2d2fb1dee3cfc20d138529257546ed126b7624307b7173a7ddd05c7bb707e",
+      "bytes": 1970
+    },
+    {
+      "path": "model/source-manifest.json",
+      "sha256": "cc8a4699b89b1eb387bda73adba8e76f7e43de398382e5cd790dcd3df411b227",
+      "bytes": 151425
+    },
+    {
+      "path": "model/Witness-CallbackFailure/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Witness-CallbackFailure/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Witness-CallbackFailure/tlc.log",
+      "sha256": "4ccb6f9428e60a556880f17f37a8fc5d155e29b68517a056583a35b23abaf559",
+      "bytes": 3344
+    },
+    {
+      "path": "model/Witness-CallbackFailure/Witness-CallbackFailure.cfg",
+      "sha256": "b6f8e227b6dda4d5eda2300dcb2d802e437a1a9144177dafb9239fd92a8b39a0",
+      "bytes": 161
+    },
+    {
+      "path": "model/Witness-CapOnePark/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Witness-CapOnePark/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Witness-CapOnePark/tlc.log",
+      "sha256": "e69a6fd1f377897150542ac84b023ec30d735f649d228781e45a2bd91170abc2",
+      "bytes": 3322
+    },
+    {
+      "path": "model/Witness-CapOnePark/Witness-CapOnePark.cfg",
+      "sha256": "aa9032d5cc7d2cd869690a1aa42407074c89d361a052a0b73c4933cccfba95ab",
+      "bytes": 150
+    },
+    {
+      "path": "model/Witness-Completed/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Witness-Completed/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Witness-Completed/tlc.log",
+      "sha256": "06187b93c765f075e86a8f5626fa18fbb060e853181e40e6126f27e94d8aa37d",
+      "bytes": 4617
+    },
+    {
+      "path": "model/Witness-Completed/Witness-Completed.cfg",
+      "sha256": "b0faaadcba65f34718b8ef4347867c22563414576c643963fae4716b20061dd3",
+      "bytes": 155
+    },
+    {
+      "path": "model/Witness-Empty/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Witness-Empty/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Witness-Empty/tlc.log",
+      "sha256": "afb33944a42f10f8f391ad5d78005b24354ac477643ec697137a89586057bc5a",
+      "bytes": 2323
+    },
+    {
+      "path": "model/Witness-Empty/Witness-Empty.cfg",
+      "sha256": "23ebc42573e789df0030cc3addde0d8d69970226f57fb36fc4b77071b32ad7f6",
+      "bytes": 155
+    },
+    {
+      "path": "model/Witness-FailureRefill/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Witness-FailureRefill/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Witness-FailureRefill/tlc.log",
+      "sha256": "1bbb3c685f38801d0e7553297727c1d09e34f8a84f3014257e06b2a1bba3a7b2",
+      "bytes": 4141
+    },
+    {
+      "path": "model/Witness-FailureRefill/Witness-FailureRefill.cfg",
+      "sha256": "1e863d34e7b4e66a86af2cae16ee7fa68ffd223f661fa86bd50e9ec903e89531",
+      "bytes": 151
+    },
+    {
+      "path": "model/Witness-FailureWithParked/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Witness-FailureWithParked/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Witness-FailureWithParked/tlc.log",
+      "sha256": "4e02ad36b0d4c46a5d5459dd8fdac7c7f64a75eb93456780e5232cd5d32b25d9",
+      "bytes": 4105
+    },
+    {
+      "path": "model/Witness-FailureWithParked/Witness-FailureWithParked.cfg",
+      "sha256": "af48e674cd5ab421dce0a22350ee3a0ec03d3c27442715923499a5a9c9466678",
+      "bytes": 158
+    },
+    {
+      "path": "model/Witness-MixedOutcome/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Witness-MixedOutcome/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Witness-MixedOutcome/tlc.log",
+      "sha256": "3b9ac8d72f82efdd854ee832efc33926878a91c368951e82066540bbb426b936",
+      "bytes": 5089
+    },
+    {
+      "path": "model/Witness-MixedOutcome/Witness-MixedOutcome.cfg",
+      "sha256": "aa49d2991d689f3936d23f14059f1e1ca177bad8657aabcfb0af6e543d06d33c",
+      "bytes": 157
+    },
+    {
+      "path": "model/Witness-ParkedPending/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Witness-ParkedPending/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Witness-ParkedPending/tlc.log",
+      "sha256": "2ac5d725de74f10173a659d89ca7a5fe0ef7dfa27b17030291d6a1bce6af3dcc",
+      "bytes": 4142
+    },
+    {
+      "path": "model/Witness-ParkedPending/Witness-ParkedPending.cfg",
+      "sha256": "5718b40ee264d2d7aad5a0e53c5ef06bf17305108c8f70ca43490f82c0b67219",
+      "bytes": 153
+    },
+    {
+      "path": "model/Witness-ReverseFailure/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Witness-ReverseFailure/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Witness-ReverseFailure/tlc.log",
+      "sha256": "54691f7def89a18a1c4fcb45a2ecc6b13e95df2ad96fc14a90679e55cdab91a0",
+      "bytes": 4151
+    },
+    {
+      "path": "model/Witness-ReverseFailure/Witness-ReverseFailure.cfg",
+      "sha256": "66ead197b33a4624e0cb0919d53bdea6188c8c19c83ed943903420406394a6bd",
+      "bytes": 155
+    },
+    {
+      "path": "model/Witness-TerminalBeforeFinal/EphemeralStructuredJoin.tla",
+      "sha256": "81316946f5b05fbbb90ac9c5b14ae9ecc6dd89dacfd0836f0d53d15ecae9c408",
+      "bytes": 5790
+    },
+    {
+      "path": "model/Witness-TerminalBeforeFinal/StructuredJoinContract.tla",
+      "sha256": "432f0fb71ec3ea865d9d2838c652e4d363569183c6da9151f9184bc937e9f991",
+      "bytes": 1617
+    },
+    {
+      "path": "model/Witness-TerminalBeforeFinal/tlc.log",
+      "sha256": "cdb79f999557e29377e0bcce5bd2d526bbabaab83ec03718bd0e304d74c00bf0",
+      "bytes": 3740
+    },
+    {
+      "path": "model/Witness-TerminalBeforeFinal/Witness-TerminalBeforeFinal.cfg",
+      "sha256": "2260d26e491d0593f9f0598f1e71216ac4528865a51ecef0235f58155d2e8752",
+      "bytes": 165
+    },
+    {
+      "path": "runner/Initialize-TlaTools.ps1",
+      "sha256": "3530147de6ded6f1a0feef7682ba5fe2aedc96ce09d972c9d94a4728e0f9ecc4",
+      "bytes": 1967
+    },
+    {
+      "path": "runner/Invoke-TlaModelCheck.ps1",
+      "sha256": "f68a5d9b72e0ba54706831bf69eefb85548f3212c665f3ce5859e546fa184f72",
+      "bytes": 13157
+    },
+    {
+      "path": "runtime/ephemeral.log",
+      "sha256": "d46542fbdd70f6c0964e7442010f640bda27e6cde5ecddd099629fba5db48c2b",
+      "bytes": 1354
+    },
+    {
+      "path": "runtime/ephemeral.trx",
+      "sha256": "29d302c48b8a9ef3b62d85dcbbca928968cc03ddda822f7641460678ae5514d3",
+      "bytes": 1061428
+    },
+    {
+      "path": "runtime/new-focused.log",
+      "sha256": "57be4ce74de020d6c65835ccd7127d7256c7f364c0e91ffca35f3a7f35d7f2f4",
+      "bytes": 1351
+    },
+    {
+      "path": "runtime/new-focused.trx",
+      "sha256": "6d8dc05148de51e5b642c5930e973d4278a9e3a7a74ca078031728317f735d0d",
+      "bytes": 59487
+    },
+    {
+      "path": "runtime/StructuredFiberExecutionPublicTests.cs",
+      "sha256": "543baa37570122461f61c41ae97b9565d1f62b2b54dec19055f225c761e47525",
+      "bytes": 105891
+    }
+  ]
+}
