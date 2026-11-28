@@ -272,11 +272,17 @@ public static class DurableLifecycleOwnershipCertification
                 "[D06.drain.retryable] host cancellation releases the exact original claim without inventing policy failure");
             var cut = await b.Port.Inner.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, token);
             cut.OfType<WorkflowStepFailedEvent>().Should().BeEmpty(); cut.OfType<WorkflowTerminalEvent>().Should().BeEmpty(); cut.OfType<WorkflowCancellationRequestedEvent>().Should().BeEmpty();
+            var dispatched = NewSignal();
+            b.Outbox.AfterMark = (recordId, attempt, state, applied) =>
+            {
+                if (recordId == original.OutboxRecordId && attempt == original.DispatchAttempt + 1 && state == OutboxRecordState.Dispatched && applied) dispatched.TrySetResult();
+            };
             var survivor = b.Service(); await survivor.StartAsync(token);
             try
             {
                 var reopened = await b.Facade.Register(definition).GetHandleOrThrow().GetInstanceAsync(id, token);
                 (await CompleteOutput(reopened, clock, token)).Should().Be(99);
+                await dispatched.Task.WaitAsync(token);
                 b.Recorder.Entries.Should().ContainSingle().Which.Should().Be(physical, "[D06.drain.identity] recovery reuses the admitted logical operation and ordinal");
                 var reclaimed = b.Outbox.Claims.Where(v => v.OutboxRecordId == original.OutboxRecordId).Should().ContainSingle().Which;
                 reclaimed.Payload.Should().Equal(original.Payload); reclaimed.DispatchAttempt.Should().Be(original.DispatchAttempt + 1);
@@ -441,6 +447,7 @@ public static class DurableLifecycleOwnershipCertification
     {
         internal bool Stopping;
         internal int PostStopClaims;
+        internal Action<OutboxRecordId, int, OutboxRecordState, bool>? AfterMark;
         internal ConcurrentQueue<OutboxWrite> Claims { get; } = new();
         public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(int count, CancellationToken token) => ClaimAsync(new OutboxClaimRequest(count, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1)), token);
         public async Task<IReadOnlyList<OutboxWrite>> ClaimAsync(OutboxClaimRequest request, CancellationToken token)
@@ -451,7 +458,10 @@ public static class DurableLifecycleOwnershipCertification
             return rows;
         }
         public Task<Option<OutboxRecordState>> GetStateAsync(OutboxRecordId id, CancellationToken token) => store.GetStateAsync(id, token);
-        public Task<bool> MarkAsync(OutboxRecordId id, int attempt, OutboxRecordState state, CancellationToken token) => store.MarkAsync(id, attempt, state, token);
+        public async Task<bool> MarkAsync(OutboxRecordId id, int attempt, OutboxRecordState state, CancellationToken token)
+        {
+            var applied = await store.MarkAsync(id, attempt, state, token); AfterMark?.Invoke(id, attempt, state, applied); return applied;
+        }
         public Task<bool> MarkPoisonedAsync(OutboxRecordId id, int attempt, string code, string? detail, CancellationToken token) => store.MarkPoisonedAsync(id, attempt, code, detail, token);
         public Task<bool> ReleaseAsync(OutboxRecordId id, int attempt, CancellationToken token) => store.ReleaseAsync(id, attempt, token);
     }
