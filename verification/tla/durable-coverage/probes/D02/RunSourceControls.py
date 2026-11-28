@@ -10,6 +10,9 @@ source=git('rev-parse','HEAD');out.mkdir(parents=True)
 fixture=json.loads((repo/'verification/tla/durable-coverage/probes/D02/expected-InMemory.json').read_text(encoding='utf-8-sig'))
 expected=set(fixture['names'])
 if len(expected)!=6 or len(fixture['names'])!=6:raise RuntimeError('Exact reviewed six-case inventory required')
+for value in fixture['sourceInputs']:
+ text=(repo/value['path']).read_bytes().replace(b'\r\n',b'\n')
+ if hashlib.sha256(text).hexdigest()!=value['sha256']:raise RuntimeError(('Reviewed source differs',value['path']))
 selector='FullyQualifiedName~DurableEventTimeout_ReusedKey|FullyQualifiedName~DurableHandoff_IndependentOwners'
 def run(name,failed_names=set(),marker=None):
  folder=out/name;folder.mkdir();trx=folder/'result.trx'

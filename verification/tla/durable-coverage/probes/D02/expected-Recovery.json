@@ -34,5 +34,15 @@
     "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.WaitingInstance_RehydrateAfterRestart_RemainsResumable"
   ],
   "sourceTestPath": "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableRecoveryTests.cs",
-  "sourceTestSha256": "d01cfaa09aaaaf977113f0175bf3148f4ba895ae1efac9bee9f755d1181ee379"
+  "sourceTestSha256": "d01cfaa09aaaaf977113f0175bf3148f4ba895ae1efac9bee9f755d1181ee379",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Events/DurableCoherentLoadTests.cs",
+      "sha256": "ae68e76d8a2a83fd7b6acc241073cb0c206d5d679b1350a2eed3e295113efdd2"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableRecoveryTests.cs",
+      "sha256": "d01cfaa09aaaaf977113f0175bf3148f4ba895ae1efac9bee9f755d1181ee379"
+    }
+  ]
 }

@@ -7,7 +7,9 @@ if ((Get-Location).Path -cne $repo) { throw 'Run qualification from the reposito
 $revision=Assert-EphemeralRepositoryClean $repo
 $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,$repo))
 $registry=Get-Content (Join-Path $repo 'verification/tla/durable-coverage/probes/D02/runtime-suites.json') -Raw | ConvertFrom-Json
+$expectedSuites=@{InMemory=6;PostgreSQL=6;SQLServer=6;Recovery=30}
 if ($registry.schemaVersion -ne 1 -or @($registry.suites).Count -ne 4 -or @($registry.suites.id | Sort-Object -Unique).Count -ne 4) { throw 'Exact four-suite runtime registry required.' }
+foreach($suite in $registry.suites){if(!$expectedSuites.ContainsKey([string]$suite.id) -or $expectedSuites[$suite.id] -ne $suite.count){throw 'Unknown/changed required backend or case count'}}
 $commands=@();$results=@()
 foreach ($suite in $registry.suites) {
     $expectation=Get-Content (Join-Path $repo $suite.expectation) -Raw | ConvertFrom-Json
@@ -15,6 +17,12 @@ foreach ($suite in $registry.suites) {
     $text=[IO.File]::ReadAllText((Join-Path $repo $expectation.sourceTestPath)).Replace("`r`n","`n").Replace("`r","`n")
     $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text))).ToLowerInvariant()
     if ($hash -cne $expectation.sourceTestSha256) { throw 'Reviewed test source changed without exact inventory review.' }
+    if(@($expectation.names | Sort-Object -Unique).Count -ne $suite.count -or @($expectation.sourceInputs).Count -lt 2){throw 'Unique exact names and all contributing sources required'}
+    foreach($input in $expectation.sourceInputs){
+        $text=[IO.File]::ReadAllText((Join-Path $repo $input.path)).Replace("`r`n","`n")
+        $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text))).ToLowerInvariant()
+        if($hash -cne $input.sha256){throw "Reviewed contributing source changed: $($input.path)"}
+    }
     $directory=Join-Path $output $suite.id
     New-Item -ItemType Directory -Path $directory | Out-Null
     $build=@('build',$suite.project,'-c','Release','-warnaserror','--nologo')
@@ -25,6 +33,7 @@ foreach ($suite in $registry.suites) {
     $code=Invoke-EphemeralNative 'dotnet' $arguments $repo (Join-Path $directory 'runtime.log') 1200
     $commands+=[ordered]@{suite=$suite.id;stage='test';arguments=$arguments;nativeExit=$code}
     $summary=Assert-EphemeralTrx (Join-Path $directory 'runtime.trx') ([string[]]$expectation.names) $code
+    if($summary.total -ne $suite.count -or $summary.extraPassed -ne 0){throw 'Exact suite count required; extra passing rows are not accepted'}
     $results+=[ordered]@{id=$suite.id;passed=$summary.passed;expectation=$suite.expectation;expectationSha256=(Get-FileHash (Join-Path $repo $suite.expectation)).Hash.ToLowerInvariant();trxSha256=(Get-FileHash (Join-Path $directory 'runtime.trx')).Hash.ToLowerInvariant()}
     Write-Output "$($suite.id) passed its exact$($suite.count) names, with no skipped/empty credit."
 }

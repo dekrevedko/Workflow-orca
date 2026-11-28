@@ -25,6 +25,7 @@ foreach ($suite in $registry.suites) {
     $code=Invoke-EphemeralNative 'dotnet' $arguments $repo (Join-Path $directory 'runtime.log') 1200
     $commands+=[ordered]@{suite=$suite.id;stage='test';arguments=$arguments;nativeExit=$code}
     $summary=Assert-EphemeralTrx (Join-Path $directory 'runtime.trx') ([string[]]$expectation.names) $code
+    if($summary.total -ne $suite.count -or $summary.extraPassed -ne 0){throw 'Exact suite count required; extra passing rows are not accepted'}
     $results+=[ordered]@{id=$suite.id;passed=$summary.passed;expectation=$suite.expectation;expectationSha256=(Get-FileHash (Join-Path $repo $suite.expectation)).Hash.ToLowerInvariant();trxSha256=(Get-FileHash (Join-Path $directory 'runtime.trx')).Hash.ToLowerInvariant()}
     Write-Output "$($suite.id) passed its exact$($suite.count) names, with no skipped/empty credit."
 }

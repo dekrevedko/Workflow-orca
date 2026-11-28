@@ -140,8 +140,10 @@ public static class DurableHandoffCertification
         finally
         {
             releaseA.TrySetResult(); releaseB.TrySetResult();
-            if (a is not null) { try { await a; } catch (IOException) { } }
-            if (b is not null) await b;
+            // Both tasks were asserted above on the success path. During assertion failure,
+            // observe every released task without replacing the original oracle failure.
+            if (a is not null) { try { await a; } catch (Exception) { } }
+            if (b is not null) { try { await b; } catch (Exception) { } }
         }
         var matched = (await History()).OfType<WorkflowWaitMatchedEvent>().Should().ContainSingle().Which;
         matched.WaitId.Should().Be(wait.WaitId);
