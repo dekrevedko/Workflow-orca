@@ -1,0 +1,5 @@
+# D03 initial test design review
+
+APPROVE test design with incorporated source-level clarifications. Commissioned Astra 6.2 agent `astra_d01_sync_review`, 2026-11-28, same-authoring-session technical review. Initial draft SHA-256 bd813087c4dbdf1b5a077f85f9e1179220a8a7543d4658523e5e2ba0683be1f0. The frozen design retains real admission/outbox identity, separate actor processors/contexts, exact claim-vector accounting, true before-/after-mark exceptions, actual stale append Result and physical StepContext identity. The reviewer confirmed operation/attempt fields belong to DurableStepCompletedCommand, not the persisted step fact or batch; no invented assertion or new instrumentation is needed.
+
+Delayed-failure attribution remains a hypothesis. This initial approval authorizes regression reproduction, not a product change: retain actual red evidence and separately review the minimum conformance/persistence/API design before a fix. Existing same-position failure accounting and within-drive checkpoint movement must remain correct. No outside-session owner or merge approval is implied; implementation/evidence and hosted qualification remain pending.

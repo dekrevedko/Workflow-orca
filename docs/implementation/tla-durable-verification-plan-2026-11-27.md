@@ -1,6 +1,6 @@
 # Durable protocol verification: next-area entry plan
 
-Status (2026-11-28): D00 complete; D01 locally complete with final Astra review; D02 is locally complete with final Astra review; D03 is next. Hosted area closeout remains D07.
+Status (2026-11-28): D00 complete; D01 locally complete with final Astra review; D02 is locally complete with final Astra review; D03 is in progress with approved test design. Hosted area closeout remains D07.
 The owner authorized automatic sequential D01–D07 completion on this branch.
 D02–D07 have not started. Branch: `codex/durable-tla-coverage-plan`,
 worktree `X:/oc-durable-tla-plan`. Its base is the reviewed ephemeral closeout
