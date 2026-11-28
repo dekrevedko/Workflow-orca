@@ -1,6 +1,6 @@
 # Engine protocol verification coverage plan
 
-Created: 2026-11-27. Status: E00–E07 complete; E08 next.
+Created: 2026-11-27. Status: E00–E07 complete; E08 design approved.
 Qualification is limited to the recorded finite bounds and local executable schedules.
 
 Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
@@ -131,7 +131,7 @@ No existing results are newly rerun merely by writing this plan.
 | 5 | E05 — structured joins, item admission and residual work | Complete; Astra reviewed | [Public joins and evidence](../../verification/tla/ephemeral-coverage/E05-implementation-evidence.md) |
 | 6 | E06 — wait/timer handover against current execution | Complete | [Implementation/evidence](../../verification/tla/ephemeral-coverage/E06-implementation-evidence.md) and [Astra review](../../verification/tla/ephemeral-coverage/E06-astra-review.md) |
 | 7 | E07 — start, retention and settlement seams | Complete | [Implementation/evidence](../../verification/tla/ephemeral-coverage/E07-implementation-evidence.md) and [Astra review](../../verification/tla/ephemeral-coverage/E07-astra-review.md) |
-| 8 | E08 — CI, evidence and area closeout | Pending | Reviewed coverage/limitations record and resumable next-area entry |
+| 8 | E08 — CI, evidence and area closeout | In progress; design approved | [CI/closeout design](../../verification/tla/ephemeral-coverage/E08-ci-closeout-test-design.md) and [Astra approval](../../verification/tla/ephemeral-coverage/E08-astra-design-review.md) |
 
 ### E00 — establish the actual coverage baseline
 
