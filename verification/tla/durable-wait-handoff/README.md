@@ -19,3 +19,9 @@ Both normal profiles completed at 116 distinct states. The lost-handoff mutant v
 ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/durable-wait-handoff -ModuleName DurableWaitHandoff
 dotnet test tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj -c Release --filter "FullyQualifiedName~FailedInlineConsumption_IsLaterAppliedWithoutBrokerResubmission|FullyQualifiedName~CallbackOnlyAcceptance_CommitsHandoffAndCompetingDefinitionOwnersResumeOnce"
 ```
+
+## D02 qualification
+
+The preceding recovery-test count records the original in-memory qualification. D02 adds two real independently prepared handoff cuts on InMemory, PostgreSQL and SQL Server, plus separate seed/fault/recover application processes for each cut on both databases. It checks actual match-generated continuation IDs and independently held stale consuming appends. See [D02 closeout](../durable-coverage/D02-closeout.md) for exact executed source, provider versions and process boundaries.
+
+The profile set is now seven. `NoWorker.cfg` uses ordinary Spec and sole PROPERTY Recovered, removing the weak-fair worker assumption. It produces a completed zero-queue temporal counterexample with pending Applied work and a stuttering trace; this demonstrates the progress assumption, not a safety failure. The maintained execution qualifier enables end-of-search liveness and validates the exact complete profile set. Hosted qualification is tracked separately at D07.

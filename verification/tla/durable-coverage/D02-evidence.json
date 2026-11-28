@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "status": "qualified-local; Astra technical review approved",
+  "sourceRevision": "bd32a9697c6af5d3a685fc6b4bdb93dc0bdd8d41",
+  "sourceTree": "1f28c66f129960b1569a32ef7bca68348de8efe6",
+  "master": "ed1caad9de2a0af3f74abbedd7661f8d9c0f6671",
+  "reviewKind": "commissioned Astra 6.2 same-authoring-session technical peer review",
+  "hostedCI": "pending D07",
+  "outsideSessionOwnerApproval": false,
+  "productDelta": {
+    "changedFiles": 0,
+    "publicApiDelta": 0,
+    "persistenceFormatDelta": 0,
+    "sourceEqualsD01": "1acf0ed2"
+  },
+  "runtime": [
+    {
+      "project": "OrcaCore.ProviderCertification",
+      "total": 164,
+      "passed": 164,
+      "nativeExit": 0,
+      "trxSha256": "9af78644416c773e593eaabfbaf67a76c1885a303dc2c7e51761854bdf5701e5",
+      "namesSha256": "7290f08bec7151cfa80e356ba7981674c069bca66aa91840269507366ffd8088"
+    },
+    {
+      "project": "OrcaCore.Engine.Durable.Tests",
+      "total": 204,
+      "passed": 204,
+      "nativeExit": 0,
+      "trxSha256": "a1f4190379c29744164f2ef4348211b284337854ae3dec5226d5c69a7d86d984",
+      "namesSha256": "d7cc435b1b2c7cf92b58a1213dfd77991bc6aa16ee2facc76c8e505d8f629893"
+    },
+    {
+      "project": "OrcaCore.DeveloperSurface.Guards",
+      "total": 324,
+      "passed": 324,
+      "nativeExit": 0,
+      "trxSha256": "79894914e01bc67df8e1e765aae964d41408c54439961f77138ee2de2b26dfe4",
+      "namesSha256": "e5072f2f7f3bd932509e3d65bcc2ff8b7e3694f88b1b8470abce7cffe24adc83"
+    }
+  ],
+  "exactTargeted": {
+    "total": 48,
+    "counts": [
+      6,
+      6,
+      6,
+      30
+    ],
+    "qualificationSha256": "e4712f4a6198ea7bc151fb7e2d3ee9ad9ed789a91c76cc379120a251523d478f"
+  },
+  "models": {
+    "count": 41,
+    "kinds": {
+      "normal": 9,
+      "mutation": 11,
+      "witness": 18,
+      "assumption": 3
+    },
+    "noWorker": "245 generated /116 distinct /0 queue; applied pending then stutter; exit13 Recovered temporal violation only",
+    "qualificationSha256": "928798b12cd20fd633959d54d047dede93fb19db35c8a64c25f98647a34224c3"
+  },
+  "sourceControls": {
+    "count": 3,
+    "failedCounts": [
+      2,
+      1,
+      3
+    ],
+    "flankingPositiveCounts": [
+      6,
+      6
+    ],
+    "qualificationSha256": "2c7cdbbf1e45306ce4756afea3738c3072665f3eb8cf82f578f883f688b9eb11"
+  },
+  "providers": [
+    {
+      "provider": "PostgreSQL",
+      "cut": "AfterMatchApplyBeforeReply",
+      "processIds": [
+        24696,
+        76256,
+        32316
+      ],
+      "candidateId": "01a2220b-59a1-7e30-9dea-205494bec2d9",
+      "winningId": "01a2220b-59a1-7e30-9dea-205494bec2d9",
+      "workerSha256": "61b514662f9f384efbc0100440e340a9b5a96f0832d4fcba1ab21e803116cb79",
+      "providerSha256": "3e7d18bbca942dc3a0b990b01a35154f2d87b2b0b11edfae128d7e8f6f620522",
+      "qualificationSha256": "6f09f2dc4a262325c85046c68711406d36ae3143c87f0310cc2e8d299da93141"
+    },
+    {
+      "provider": "PostgreSQL",
+      "cut": "BeforeMatchApply",
+      "processIds": [
+        44160,
+        59076,
+        85304
+      ],
+      "candidateId": "01a2220b-3c7c-733e-a5f0-e667f7eb0d1d",
+      "winningId": "01a2220b-3eae-7137-bff8-2e35108a3178",
+      "workerSha256": "fd0e6aa5693b8b8d6dce7d72113c70ac626b27ec9b5fbbd183176c28b48d336b",
+      "providerSha256": "3e7d18bbca942dc3a0b990b01a35154f2d87b2b0b11edfae128d7e8f6f620522",
+      "qualificationSha256": "59cfa004e1ccc4cbfe86db354b16c486eafdae62f0ca5428bb950ac95db5da00"
+    },
+    {
+      "provider": "SQLServer",
+      "cut": "AfterMatchApplyBeforeReply",
+      "processIds": [
+        83408,
+        54440,
+        84268
+      ],
+      "candidateId": "01a2220b-885e-7c70-bb8c-7b00b24c4629",
+      "winningId": "01a2220b-885e-7c70-bb8c-7b00b24c4629",
+      "workerSha256": "3867964db37f1636e9e3753e0f6e600ceb3c8d6c87d7eae52bd7fef15231c08b",
+      "providerSha256": "2086822b5de06f940372e3771cd296e2e58be6652c9bc8b023ef6a0f7ba2e9f5",
+      "qualificationSha256": "b9514d2ea6aa65f2389c9a0ee2d317be9f63383a9a491c97a7f3eb754b9c77c4"
+    },
+    {
+      "provider": "SQLServer",
+      "cut": "BeforeMatchApply",
+      "processIds": [
+        8304,
+        63620,
+        4648
+      ],
+      "candidateId": "01a2220b-6db6-7bbc-83e4-90bef8166dda",
+      "winningId": "01a2220b-7002-700c-8cd0-872a198d32cd",
+      "workerSha256": "f0a569a8d977e1e4dc0a73cc13d33484788095b5885ee7f8a0763aa6f7c26a67",
+      "providerSha256": "2086822b5de06f940372e3771cd296e2e58be6652c9bc8b023ef6a0f7ba2e9f5",
+      "qualificationSha256": "7ce0300720eec7ed5b782a8bf770393a453a15d04bcec104614f73aa22636760"
+    }
+  ],
+  "compiledAccounting": {
+    "physicalFiles": 448,
+    "physicalDeclarations": 1852,
+    "activeFiles": 292,
+    "activeDeclarations": 1164,
+    "retiredDeclarations": 866
+  },
+  "strictOpenSpec": "native exit0; all strict checks",
+  "rejectedQualificationRuns": [
+    "full-b used nonexistent Infrastructure.Tests project (MSB1009)",
+    "initial Category=Infrastructure selector produced zero rows; excluded",
+    "08abccef Infra323/324 exposed ledger encoding corruption; corrected bd32a969 uses exact324"
+  ],
+  "packageBoundary": "No product/API/package source changed since D01; D07 refreshes final package and hosted lanes.",
+  "qualificationBoundary": "Executed exact frozenbd32a969 using runner complete input manifests, not later evidence/status commits. Simulated before-apply/lost-reply exception followed by genuine separate application processes, not abrupt OS kill/database-server restart. No broker replay on recovery; no physical exactly-once claim. Invariant counterexamples may stop early; normal and temporal searches empty queue.",
+  "archive": {
+    "path": "verification/tla/durable-coverage/evidence/2026-11-28-D02.zip",
+    "bytes": 663265,
+    "sha256": "d34aafb05d6d3de1d61b510d60df55551f809ca524090ff690c604ffdade92f5",
+    "entries": 223,
+    "indexSha256": "1545dc4167f9f97817c9a3ea55c6e035f1021c985fbf477f6afeb9a5142e4d25"
+  },
+  "reviewRecord": "verification/tla/durable-coverage/D02-astra-implementation-review.md"
+}
