@@ -74,20 +74,20 @@ public sealed class DurableResumeMetadataTests
         if (!beforeEnvelope.Fibers.Any(f => f.ResumeFromWaitId != null && f.AttemptInFlight))
             await runtime.DriveAsync(begun.InstanceId, token);
         recorder.Seen.Should().BeEmpty("one-command attempt admission must checkpoint before business entry");
-        recorder.Attempts.Should().BeEmpty("no consuming business invocation precedes the admitted checkpoint");
+        recorder.Attempts.Should().BeEmpty("[D01.admission.no-body] no consuming business invocation precedes the admitted checkpoint");
         var pending = (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value;
         (await store.LoadTailAsync(new WorkflowStreamId(begun.InstanceId), pending.StreamVersion, token)).Should().BeEmpty("explicit materialized zero-tail cut");
         var pendingRow = pending.RuntimeState.PendingResumes.Single();
-        pendingRow.OriginalOccurredAt.Should().Be(Original.ToUniversalTime());
+        pendingRow.OriginalOccurredAt.Should().Be(Original.ToUniversalTime(), "[D01.occurrence.pending]");
         pendingRow.OriginalOccurredAt!.Value.Offset.Should().Be(TimeSpan.Zero);
-        pendingRow.OriginalCausationEventId.Should().Be(cause ? CauseId : null);
+        pendingRow.OriginalCausationEventId.Should().Be(cause ? CauseId : null, "[D01.cause.pending]");
         var pendingEnvelope = DurableExecutionEnvelopeV2.Deserialize(pending.Payload);
         var owner = pendingEnvelope.OwnedObligations.Single(o => o.ObligationId == pendingRow.WaitId.ToString());
         owner.Kind.Should().Be(DurableOwnedObligationKind.PendingResume);
         var expectedBinding = typed ? "orcacore-resume-payload-v1:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(typeof(Payload).AssemblyQualifiedName!))) : "orcacore-resume-payload-v1:none";
         owner.PayloadTypeBinding.Should().Be(expectedBinding);
         var admitted = pendingEnvelope.Fibers.Single(f => f.FiberId == owner.FiberId);
-        admitted.ResumeFromWaitId.Should().Be(pendingRow.WaitId.ToString());
+        admitted.ResumeFromWaitId.Should().Be(pendingRow.WaitId.ToString(), "[D01.admission.resume-reference]");
         admitted.AttemptInFlight.Should().BeTrue();
         admitted.RetryAttempt.Should().Be(1);
         var matched = (await Events(store, begun.InstanceId)).OfType<WorkflowWaitMatchedEvent>().Single();
@@ -107,13 +107,13 @@ public sealed class DurableResumeMetadataTests
         envelope.EventContract.Version.Should().Be(new EventContractVersion(7));
         envelope.OccurredAt.Should().Be(Original.ToUniversalTime());
         envelope.OccurredAt.Offset.Should().Be(TimeSpan.Zero);
-        envelope.CausationEventId.Should().Be(cause ? CauseId : null);
+        envelope.CausationEventId.Should().Be(cause ? CauseId : null, "[D01.cause.consumer]");
         recorder.Following.Should().Equal(false);
         if (typed)
         {
             recorder.Value.Should().Be("independent");
             recorder.SecondValue.Should().Be("independent", "repeated fixed-codec materializations are detached");
-            recorder.WrongType.Should().BeOfType<ArgumentException>("a JSON-compatible nominally distinct type must reject");
+            recorder.WrongType.Should().BeOfType<ArgumentException>("[D01.type.wrong] a JSON-compatible nominally distinct type must reject");
         }
         else
         {
@@ -156,7 +156,7 @@ public sealed class DurableResumeMetadataTests
         recorder.Attempts.Should().NotBeEmpty("the entered consumer must run");
         if (seconds > 0) recorder.Attempts.Should().ContainSingle("the timer is still in the future");
         var checkpoint = (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value;
-        checkpoint.RuntimeState.PendingResumes.Should().BeEmpty("retry must consume before timer advancement");
+        checkpoint.RuntimeState.PendingResumes.Should().BeEmpty("[D01.retry.pending-empty] retry must consume before timer advancement");
         var committedMatches = (await Events(store, begun.InstanceId)).OfType<WorkflowWaitMatchedEvent>().ToArray();
         var consumed = (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle().Subject;
         consumed.WaitId.Should().Be(committedMatches.Single().WaitId);
@@ -328,14 +328,14 @@ public sealed class DurableResumeMetadataTests
             (await store.AppendAsync(new ProviderCommitBatch { StreamId = new WorkflowStreamId(envelope.InstanceId), ExpectedVersion = version, Events = [matched] }, token)).IsSuccess.Should().BeTrue();
         (await store.LoadTailAsync(new WorkflowStreamId(envelope.InstanceId), version, token)).Should().HaveCount(materialized ? 0 : 1);
         await Until(() => Task.FromResult(observation.Calls == 1), runtime, envelope.InstanceId);
-        observation.Envelope.Should().NotBeNull("legacy first consumer must own its matched envelope");
+        observation.Envelope.Should().NotBeNull("[D01.legacy.resume-envelope] legacy first consumer must own its matched envelope");
         var seen = observation.Envelope!;
         seen.EventId.Should().Be(EventId.Create("legacy-" + label + "-E"));
-        seen.OccurredAt.Should().Be(Matched);
+        seen.OccurredAt.Should().Be(Matched, "[D01.legacy.occurrence]");
         seen.OccurredAt.Offset.Should().Be(TimeSpan.Zero);
         seen.CausationEventId.Should().BeNull();
         if (label == "structural") { observation.Value.Should().Be("legacy-value"); observation.Error.Should().BeNull(); }
-        else { observation.Value.Should().BeNull(); observation.Error.Should().BeOfType<ArgumentException>().Which.Message.Should().Contain("durable awaited binding"); }
+        else { observation.Value.Should().BeNull("[D01.legacy.dynamic-payload]"); observation.Error.Should().BeOfType<ArgumentException>().Which.Message.Should().Contain("durable awaited binding"); }
         (await Events(store, envelope.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle().Which.WaitId.Should().Be(matched.WaitId);
         (await Aggregate(store, envelope.InstanceId)).WaitState.PendingResumes.Should().BeEmpty();
     }

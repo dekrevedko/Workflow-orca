@@ -56,14 +56,14 @@ def expected_failure(control, name):
     }[control]
 base = 'src/OrcaCore.Engine.Durable/'
 controls = [
- ('active-cause', base+'Aggregates/DurableWaitTimerCommandHandler.cs', '                OriginalCausationEventId = command.Envelope.CausationEventId,', '', method, 'pendingRow.OriginalCausationEventId.Should().Be(cause ? CauseId : null);'),
- ('buffered-occurrence', base+'Aggregates/DurableWaitTimerCommandHandler.cs', 'OriginalOccurredAt = pendingEnvelope.OccurredAt.ToUniversalTime(),', 'OriginalOccurredAt = command.RequestedAt,', method, 'pendingRow.OriginalOccurredAt.Should().Be(Original.ToUniversalTime());'),
- ('checkpoint-reload-cause', base+'Execution/DurableCheckpointMapper.cs', '                    OriginalCausationEventId = pending.OriginalCausationEventId,', '', method, 'pendingRow.OriginalCausationEventId.Should().Be(cause ? CauseId : null);'),
- ('old-five-argument-factory', base+'Driver/StepContextContracts.cs', 'new(eventId, eventContract, correlationId, occurredAt, payload, causationEventId, payloadTypeBinding, strictDurableBinding: true);', 'new(eventId, eventContract, correlationId, occurredAt, payload);', method, 'envelope.CausationEventId.Should().Be(cause ? CauseId : null);'),
- ('dynamic-strict-binding', base+'Driver/StepContextContracts.cs', 'strictDurableBinding: true', 'strictDurableBinding: false', method, 'recorder.WrongType.Should().BeOfType<ArgumentException>("a JSON-compatible nominally distinct type must reject");'),
- ('positive-retry-consumption', base+'Driver/DurableFiberDriverExecutor.cs', '                                            ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),', '', retry, 'checkpoint.RuntimeState.PendingResumes.Should().BeEmpty("retry must consume before timer advancement");'),
- ('pre-body-resume-handover', base+'Driver/DurableFiberDriverExecutor.cs', 'var admittedFiber = fiber with\n                        {', 'var admittedFiber = fiber with\n                        {\n                            ResumeFromWaitId = null,', method, 'admitted.ResumeFromWaitId.Should().Be(pendingRow.WaitId.ToString());'),
- ('legacy-current-clock-fallback', base+'Driver/DurableFiberDriverExecutor.Utilities.cs', 'pending.OriginalOccurredAt ?? pending.MatchedAt,', 'pending.OriginalOccurredAt ?? DateTimeOffset.UtcNow,', legacy, 'seen.OccurredAt.Should().Be(Matched);')
+ ('active-cause', base+'Aggregates/DurableWaitTimerCommandHandler.cs', '                OriginalCausationEventId = command.Envelope.CausationEventId,', '', method, '[D01.cause.pending]'),
+ ('buffered-occurrence', base+'Aggregates/DurableWaitTimerCommandHandler.cs', 'OriginalOccurredAt = pendingEnvelope.OccurredAt.ToUniversalTime(),', 'OriginalOccurredAt = command.RequestedAt,', method, '[D01.occurrence.pending]'),
+ ('checkpoint-reload-cause', base+'Execution/DurableCheckpointMapper.cs', '                    OriginalCausationEventId = pending.OriginalCausationEventId,', '', method, '[D01.cause.pending]'),
+ ('old-five-argument-factory', base+'Driver/StepContextContracts.cs', 'new(eventId, eventContract, correlationId, occurredAt, payload, causationEventId, payloadTypeBinding, strictDurableBinding: true);', 'new(eventId, eventContract, correlationId, occurredAt, payload);', method, '[D01.cause.consumer]'),
+ ('dynamic-strict-binding', base+'Driver/StepContextContracts.cs', 'strictDurableBinding: true', 'strictDurableBinding: false', method, '[D01.type.wrong]'),
+ ('positive-retry-consumption', base+'Driver/DurableFiberDriverExecutor.cs', '                                            ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),', '', retry, '[D01.retry.pending-empty]'),
+ ('pre-body-resume-handover', base+'Driver/DurableFiberDriverExecutor.cs', 'var admittedFiber = fiber with\n                        {', 'var admittedFiber = fiber with\n                        {\n                            ResumeFromWaitId = null,', method, '[D01.admission.resume-reference]'),
+ ('legacy-current-clock-fallback', base+'Driver/DurableFiberDriverExecutor.Utilities.cs', 'pending.OriginalOccurredAt ?? pending.MatchedAt,', 'pending.OriginalOccurredAt ?? DateTimeOffset.UtcNow,', legacy, '[D01.legacy.occurrence]')
 ]
 records = []
 def run(name, selected, negative=False, target=None, assertion=None):
@@ -92,23 +92,25 @@ def run(name, selected, negative=False, target=None, assertion=None):
         expected_failed={value for value in expected_names if expected_failure(name,value)}
         if result.returncode != 1 or not failed or not passed or {v.get('testName') for v in failed} != expected_failed:
             raise RuntimeError((name,'Wrong exit or exact failed/passed schedule set.'))
-        allowed={target:[line(target,assertion)]}
+        allowed={target:[assertion]}
+        line(target,assertion)
         if name in ['old-five-argument-factory','dynamic-strict-binding']:
-            allowed.setdefault(method,[]).append(line(method,'recorder.WrongType.Should().BeOfType<ArgumentException>("a JSON-compatible nominally distinct type must reject");'))
-            allowed[legacy]=[line(legacy,'else { observation.Value.Should().BeNull();')]
+            allowed.setdefault(method,[]).append('[D01.type.wrong]')
+            allowed[legacy]=['[D01.legacy.dynamic-payload]']
         if name=='checkpoint-reload-cause':
-            allowed[method].append(line(method,'envelope.CausationEventId.Should().Be(cause ? CauseId : null);'))
+            allowed[method].append('[D01.cause.consumer]')
         if name=='pre-body-resume-handover':
-            allowed[method].append(line(method,'recorder.Attempts.Should().BeEmpty("no consuming business invocation precedes the admitted checkpoint");'))
-            allowed[legacy]=[line(legacy,'observation.Envelope.Should().NotBeNull("legacy first consumer must own its matched envelope");')]
+            allowed[method].append('[D01.admission.no-body]')
+            allowed[legacy]=['[D01.legacy.resume-envelope]']
         for row in failed:
             stack=row.find('.//{*}StackTrace')
             matching=[method_name for method_name in allowed if '.'+method_name+'(' in row.get('testName','')]
-            if len(matching)!=1 or stack is None or not any(f'DurableResumeMetadataTests.cs:line {n}' in (stack.text or '') for n in allowed[matching[0]]):
+            message=row.find('.//{*}Message')
+            if len(matching)!=1 or stack is None or message is None or matching[0]+'(' not in (stack.text or '') or not any(marker in (message.text or '') for marker in allowed[matching[0]]):
                 raise RuntimeError((name,'Unrelated failure instead of approved assertion',row.get('testName')))
             targeted.append(row.get('testName'))
     elif result.returncode != 0 or failed or set(names)!=required_names: raise RuntimeError((name,'Exact46 positive names required.'))
-    record=dict(name=name,sourceRevision=source,command=command,nativeExit=result.returncode,total=len(rows),passed=len(passed),failed=len(failed),targetAssertionLines=allowed if negative else {},targetedFailingNames=targeted,executedNames=names,trxSha256=hashlib.sha256(trx.read_bytes()).hexdigest())
+    record=dict(name=name,sourceRevision=source,command=command,nativeExit=result.returncode,total=len(rows),passed=len(passed),failed=len(failed),targetAssertionMarkers=allowed if negative else {},targetedFailingNames=targeted,executedNames=names,trxSha256=hashlib.sha256(trx.read_bytes()).hexdigest())
     (folder/'result.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     return record
 records.append(run('positive-before','FullyQualifiedName~DurableResumeMetadataTests'))
