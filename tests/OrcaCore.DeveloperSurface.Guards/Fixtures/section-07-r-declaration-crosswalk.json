@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 438,
-    "physicalDeclarations": 1828,
-    "activeFiles": 282,
-    "activeDeclarations": 1140,
+    "physicalFiles": 439,
+    "physicalDeclarations": 1829,
+    "activeFiles": 283,
+    "activeDeclarations": 1141,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -1899,6 +1899,12 @@
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Registration/DefinitionRegistrationTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
       "status": "compile-excluded",
+      "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Retention/RetentionInterleavingTests.Generations.cs",
+      "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
+      "status": "active",
       "declarations": 1
     },
     {
