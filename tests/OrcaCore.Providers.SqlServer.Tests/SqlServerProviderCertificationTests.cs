@@ -45,6 +45,12 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
     }
 
     [Theory]
+    [ClassData<DurableContinuationCertification.Schedules>]
+    public Task DurableContinuation_StaleOwner(DurableContinuationCertification.Schedule schedule) =>
+        DurableContinuationCertification.RunAsync(() => new SqlServerProviderCertificationFixture(
+            new SqlServerWorkflowStore(new SqlServerStateDocumentStore(container.ConnectionString, certificationDocuments!.Schema), TimeProvider.System)), schedule);
+
+    [Theory]
     [ClassData<DurableHandoffCertification.Cuts>]
     public Task DurableHandoff_IndependentOwners(DurableHandoffCertification.Cut cut) =>
         DurableHandoffCertification.RunAsync(() => new SqlServerProviderCertificationFixture(

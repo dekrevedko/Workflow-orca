@@ -9,6 +9,14 @@ namespace OrcaCore.ProviderCertification;
 public sealed class InMemoryProviderCertificationTests : ContinueAsNewCertificationTests
 {
     [Theory]
+    [ClassData<DurableContinuationCertification.Schedules>]
+    public async Task DurableContinuation_StaleOwner(DurableContinuationCertification.Schedule schedule)
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await DurableContinuationCertification.RunAsync(() => new InMemoryProviderCertificationFixture(provider), schedule);
+    }
+
+    [Theory]
     [ClassData<DurableHandoffCertification.Cuts>]
     public async Task DurableHandoff_IndependentOwners(DurableHandoffCertification.Cut cut)
     {
