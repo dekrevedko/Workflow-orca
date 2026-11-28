@@ -1,6 +1,6 @@
 # Engine protocol verification coverage plan
 
-Created: 2026-11-27. Status: E00–E06 complete; E07 design approved.
+Created: 2026-11-27. Status: E00–E07 complete; E08 next.
 Qualification is limited to the recorded finite bounds and local executable schedules.
 
 Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
@@ -130,7 +130,7 @@ No existing results are newly rerun merely by writing this plan.
 | 4 | E04 — queued resource grant versus terminal cancellation | Complete; Astra reviewed | [Exact-grant fixes and evidence](../../verification/tla/ephemeral-coverage/E04-implementation-evidence.md) |
 | 5 | E05 — structured joins, item admission and residual work | Complete; Astra reviewed | [Public joins and evidence](../../verification/tla/ephemeral-coverage/E05-implementation-evidence.md) |
 | 6 | E06 — wait/timer handover against current execution | Complete | [Implementation/evidence](../../verification/tla/ephemeral-coverage/E06-implementation-evidence.md) and [Astra review](../../verification/tla/ephemeral-coverage/E06-astra-review.md) |
-| 7 | E07 — start, retention and settlement seams | In progress; design approved | [Reviewed lifecycle design](../../verification/tla/ephemeral-coverage/E07-start-retention-test-design.md) and [Astra approval](../../verification/tla/ephemeral-coverage/E07-astra-design-review.md) |
+| 7 | E07 — start, retention and settlement seams | Complete | [Implementation/evidence](../../verification/tla/ephemeral-coverage/E07-implementation-evidence.md) and [Astra review](../../verification/tla/ephemeral-coverage/E07-astra-review.md) |
 | 8 | E08 — CI, evidence and area closeout | Pending | Reviewed coverage/limitations record and resumable next-area entry |
 
 ### E00 — establish the actual coverage baseline
@@ -400,22 +400,24 @@ questions. Only then mark the ephemeral area complete and draft the durable-area
 
 ## Current handoff
 
-E00–E06 are complete and independently reviewed by Astra 6.2. E06's tested checkpoint
-`a8ae303d`, tree `607520c7`, includes master `2e1afcc2` (entry, periodic, review and
-closeout fetches). Its 42 new model profiles, 28 fresh wait-pilot controls and six
-runner classifications meet their expected criteria; 690 ephemeral, 408 core and
-47 selected guards pass. Fifteen actual source controls yield 31 intended assertion
-failures and 434 adjacent passes, followed by restored31/31. The portable evidence
-contains727 hash-verified entries. See the [E06 report](../../verification/tla/ephemeral-coverage/E06-implementation-evidence.md)
-and [final review](../../verification/tla/ephemeral-coverage/E06-astra-review.md).
-The eight actual amendment stages are complete and bind that verdict; the immutable
-proposal and historical predecessor pins remain separate. Causation is preserved
-on the ephemeral path; the retained five-argument durable friend constructor still
-supplies null, so durable pending-resume causation/timestamp qualification stays in
-the next-area entry plan. Historical wait full-bound target proof retains its old
-revision and the six original joint searches remain inconclusive. Continue
-automatically with E07, synchronize master first and retain Astra design/final review.
-No durable implementation, push or PR belongs to the current area scope.
+E00–E07 are complete and independently reviewed by Astra 6.2. E07's tested checkpoint
+`ec8f1575`, tree `37d123a7`, includes master `2e1afcc2` (entry, periodic, review and
+closeout fetches). All24 new eligibility and18 existing start/retirement profiles
+meet their expected criteria;691 ephemeral,408 core and47 selected guards pass.
+The new public-authored three-generation row retains exact ledger/clock-handle and
+receipt identity over two delayed old-cleanup intervals. Both actual collateral
+cleanup controls fail its intended assertion with six adjacent passes; restored7/7.
+No production repair or API change was needed. See the [E07 report](../../verification/tla/ephemeral-coverage/E07-implementation-evidence.md)
+and [final review](../../verification/tla/ephemeral-coverage/E07-astra-review.md), with
+239 hash-verified portable entries. Current inventory is439 physical files/1,829
+declarations and283 active files/1,141 declarations;866 retired dispositions remain.
+E06's eight amendment stages and causation/runtime repairs remain qualified by the
+inherited full suite; its durable five-argument friend still supplies null, so the
+durable pending-resume cause/timestamp gap stays in the next-area plan. Historical
+wait full-bound target proof retains its old revision and the six original joint
+searches remain inconclusive. Continue automatically with E08 CI and area closeout,
+synchronize master first, obtain Astra design/final review and draft the durable
+entry plan. No durable implementation, push or PR belongs to this area scope.
 
 Initial plan review: the [historical Sol review](../review/tla-ephemeral-plan-sol-review-2026-11-27.md)
 applies to its recorded original draft. The owner subsequently selected Astra 6.2.
