@@ -1,14 +1,23 @@
 # Durable protocol verification: next-area entry plan
 
-Status: planned; implementation has not started. Planning anchor: the reviewed
-ephemeral branch `codex/ephemeral-tla-coverage-plan`, with integrated master
-`2e1afcc2f70e71e6554074a785984c8ccb64b121`. Re-fetch at entry; this SHA is historical.
+Status (2026-11-28): D00 complete, independently reviewed by Astra 6.2;
+D01–D07 implementation has not started. Branch: `codex/durable-tla-coverage-plan`,
+worktree `X:/oc-durable-tla-plan`. Its base is the reviewed ephemeral closeout
+`8e49d57b5ea3e2e61f6cbc7271415079d87664d8`, which already includes master
+`131cfbd01e225c942ddc6d920839f812c0a3cbef`. Entry and periodic fetches found no
+newer master. The initial planning anchor `2e1afcc2` is historical; re-fetch at
+each case entry rather than assuming either SHA remains current.
 The [ephemeral coverage ledger](tla-verification-coverage-plan-2026-11-27.md) and
 [area record](../../verification/tla/ephemeral-coverage/area-coverage-2026-11-27.md)
 retain that area's actual qualification and limits.
 
-This file is the handoff for a later authorized durable task. Complete D00 and
-obtain Astra 6.2 design approval before implementing D01. Do not infer durable,
+The owner authorized D00 on this separate branch. The [coverage inventory](../../verification/tla/durable-coverage/D00-coverage-inventory.md),
+[raw baseline](../../verification/tla/durable-coverage/D00-evidence.json) and
+[D01 test design](../../verification/tla/durable-coverage/D01-resumed-metadata-test-design.md)
+are approved in the [independent D00 review](../../verification/tla/durable-coverage/D00-astra-review.md).
+Before implementing D01, resolve its explicit metadata/persistence and dynamic
+descriptor recovery design gates and obtain the required implementation-design
+approval. Do not infer durable,
 provider, migration or native qualification from the ephemeral tests or peer build.
 
 ## Entry and dependencies
@@ -31,7 +40,7 @@ provider, migration or native qualification from the ephemeral tests or peer bui
 
 | Case | First question and existing foundation | Closure evidence to design at entry |
 |---|---|---|
-| D00 — current inventory | Which claims are actually compiled, provider-backed and current? Audit durable driver/aggregate/protocol/hosting code and provider projects against existing models and CI. | File-based covered/partial/missing decisions, source cuts and excluded claims; approved D01 design. |
+| D00 — current inventory | Complete; Astra reviewed. | [Actual coverage](../../verification/tla/durable-coverage/D00-coverage-inventory.md), [evidence](../../verification/tla/durable-coverage/D00-evidence.json), [D01 test design](../../verification/tla/durable-coverage/D01-resumed-metadata-test-design.md) and [review](../../verification/tla/durable-coverage/D00-astra-review.md). |
 | D01 — resumed event metadata | Does an accepted event's original metadata survive pending resume, checkpoint/reload, retry, yield and actual step admission? Reuse event/timeout and wait-handoff models before adding a metadata state space. | Deterministic null/present cause, original occurrence vs match/fact time, descriptor/version, correlation, payload detachment and one-use schedules; restart/provider evidence where storage changes. |
 | D02 — event/timeout occurrence authority | Can an old timer or redelivery consume a successor, or can an acknowledged/committed resume be lost on recovery? Reuse durable-event-timeout and durable-wait-handoff. | Current correspondence, fresh complete normal/control searches, two-owner crash/restart schedules, exact occurrence IDs and committed dispositions. |
 | D03 — continuation lease and stale owner | Which position/lease/receipt authorizes a replacement and fences a resumed stale worker? Reuse durable-continuation-lease. | Independent stores sharing one provider, takeover before/after dispatch, lost acknowledgement, stale completion and terminal replay. |
@@ -85,3 +94,26 @@ the actual risk, an independent property and a deterministic runtime oracle.
 Safety must not rely on fairness. Progress must state external-return/storage/
 scheduler assumptions and retain positive plus assumption-removal controls.
 Exactly one committed outcome does not imply exactly one external side effect.
+
+## Current handoff
+
+D00's unchanged product/model source cut is `8e49d57b`, tree `cbdf5fde`, with
+master `131cfbd0` integrated. Fresh local results: 158 durable-engine, 408 core,
+162 InMemory provider-certification and four inventory/accounting guard cases
+pass; eight actual Compile/discovery inventories match their maintained active
+sets. All 40 existing execution-model profiles meet their expected criteria.
+Strict OpenSpec passes all 37 items. Container projects/explicit restart lanes
+were discovered but not executed; Docker readiness is not provider proof.
+
+The D01 design separates original cause from the consumed event's own ID and fact
+causation, both active/buffered metadata writers, matched-tail versus materialized
+pending checkpoints, dynamic payload binding after cold process restart, and
+exact consumption before positive retry backoff. The missing reverse dynamic
+descriptor catalog is an explicit implementation-design decision, not an assumed
+existing capability. D00 adds no product, C# test, model, bound or CI change.
+
+D00 is complete under the [independent inventory/TEST-design verdict](../../verification/tla/durable-coverage/D00-astra-review.md).
+Its reviewed records retain the frozen baseline identity. D01 implementation
+remains a later task; its G1/G2 gates precede source
+changes. Refresh master and this inventory when resuming, retain the primary
+certification worktree untouched, and preserve every prior immutable verdict.
