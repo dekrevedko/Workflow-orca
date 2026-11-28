@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 434,
-    "physicalDeclarations": 1808,
-    "activeFiles": 278,
-    "activeDeclarations": 1120,
+    "physicalFiles": 435,
+    "physicalDeclarations": 1810,
+    "activeFiles": 279,
+    "activeDeclarations": 1122,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -1948,6 +1948,12 @@
       "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
       "status": "active",
       "declarations": 10
+    },
+    {
+      "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Shutdown/StableQuiescenceTests.cs",
+      "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
+      "status": "active",
+      "declarations": 2
     },
     {
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Support/EphemeralEventRouterTestExtensions.cs",

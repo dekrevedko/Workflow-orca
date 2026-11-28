@@ -1,0 +1,176 @@
+[
+  {
+    "name": "Safety-Start",
+    "kind": "normal",
+    "config": "Safety-Start.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Start-Fault",
+    "kind": "normal",
+    "config": "Safety-Start-Fault.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Physical",
+    "kind": "normal",
+    "config": "Safety-Physical.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Physical-Fault",
+    "kind": "normal",
+    "config": "Safety-Physical-Fault.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Callback",
+    "kind": "normal",
+    "config": "Safety-Callback.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Callback-Fault",
+    "kind": "normal",
+    "config": "Safety-Callback-Fault.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Witness-ClosedAcceptance",
+    "kind": "witness",
+    "config": "Witness-ClosedAcceptance.cfg",
+    "expected": "NoClosedAcceptance"
+  },
+  {
+    "name": "Witness-DirectStop",
+    "kind": "witness",
+    "config": "Witness-DirectStop.cfg",
+    "expected": "NoDirectStop"
+  },
+  {
+    "name": "Witness-PreInstance",
+    "kind": "witness",
+    "config": "Witness-PreInstance.cfg",
+    "expected": "NoPreInstance"
+  },
+  {
+    "name": "Witness-AcceptedBeforeStop",
+    "kind": "witness",
+    "config": "Witness-AcceptedBeforeStop.cfg",
+    "expected": "NoAcceptedBeforeStop"
+  },
+  {
+    "name": "Witness-LateBodyEntry",
+    "kind": "witness",
+    "config": "Witness-LateBodyEntry.cfg",
+    "expected": "NoLateBodyEntry"
+  },
+  {
+    "name": "Witness-EnteredCallback",
+    "kind": "witness",
+    "config": "Witness-EnteredCallback.cfg",
+    "expected": "NoEnteredCallback"
+  },
+  {
+    "name": "Witness-SuccessorLast",
+    "kind": "witness",
+    "config": "Witness-SuccessorLast.cfg",
+    "expected": "NoSuccessorLast"
+  },
+  {
+    "name": "Witness-ZeroCleanup",
+    "kind": "witness",
+    "config": "Witness-ZeroCleanup.cfg",
+    "expected": "NoZeroCleanup"
+  },
+  {
+    "name": "Witness-ObserverCleanup",
+    "kind": "witness",
+    "config": "Witness-ObserverCleanup.cfg",
+    "expected": "NoObserverCleanup"
+  },
+  {
+    "name": "Witness-ReportZeroCleanup",
+    "kind": "witness",
+    "config": "Witness-ReportZeroCleanup.cfg",
+    "expected": "NoReportZeroCleanup"
+  },
+  {
+    "name": "Witness-ObserverIsolation",
+    "kind": "witness",
+    "config": "Witness-ObserverIsolation.cfg",
+    "expected": "NoObserverIsolation"
+  },
+  {
+    "name": "Witness-CompletedPrecedence",
+    "kind": "witness",
+    "config": "Witness-CompletedPrecedence.cfg",
+    "expected": "NoCompletedPrecedence"
+  },
+  {
+    "name": "Witness-HeldIncomplete",
+    "kind": "witness",
+    "config": "Witness-HeldIncomplete.cfg",
+    "expected": "NoHeldIncomplete"
+  },
+  {
+    "name": "Witness-StickyFault",
+    "kind": "witness",
+    "config": "Witness-StickyFault.cfg",
+    "expected": "NoStickyFault"
+  },
+  {
+    "name": "GapHandoff",
+    "kind": "mutation",
+    "config": "GapHandoff.cfg",
+    "expected": "StableQuiescence"
+  },
+  {
+    "name": "IgnoreCallback",
+    "kind": "mutation",
+    "config": "IgnoreCallback.cfg",
+    "expected": "StableQuiescence"
+  },
+  {
+    "name": "PrematureTimerDone",
+    "kind": "mutation",
+    "config": "PrematureTimerDone.cfg",
+    "expected": "StableQuiescence"
+  },
+  {
+    "name": "CancelShared",
+    "kind": "mutation",
+    "config": "CancelShared.cfg",
+    "expected": "ObserverDecisions"
+  },
+  {
+    "name": "CrossCancel",
+    "kind": "mutation",
+    "config": "CrossCancel.cfg",
+    "expected": "ObserverDecisions"
+  },
+  {
+    "name": "InventDeadline",
+    "kind": "mutation",
+    "config": "InventDeadline.cfg",
+    "expected": "ObserverDecisions"
+  },
+  {
+    "name": "ClearFault",
+    "kind": "mutation",
+    "config": "ClearFault.cfg",
+    "expected": "StickyProof"
+  },
+  {
+    "name": "AcceptAfterStop",
+    "kind": "mutation",
+    "config": "AcceptAfterStop.cfg",
+    "expected": "AcceptanceAuthority"
+  },
+  {
+    "name": "CallbackAfterStop",
+    "kind": "mutation",
+    "config": "CallbackAfterStop.cfg",
+    "expected": "AdmissionSafety"
+  }
+]

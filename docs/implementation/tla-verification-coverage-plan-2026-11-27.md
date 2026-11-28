@@ -1,6 +1,6 @@
 # Engine protocol verification coverage plan
 
-Created: 2026-11-27. Status: E00–E02 complete; E03 is next.
+Created: 2026-11-27. Status: E00–E02 complete; E03 implementation in qualification.
 Qualification is limited to the recorded finite bounds and local executable schedules.
 
 Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
@@ -12,6 +12,10 @@ starting with the ephemeral engine. An **Astra 6.2 agent reviews plans and test 
 The owner also has parallel work: keep checking master and reconcile changes as
 described below. This document records the execution order and the remaining
 questions; canonical OpenSpec requirements remain the source of product semantics.
+On 2026-11-27 the owner authorized automatic sequential completion of the remaining
+ephemeral cases E03–E08 without pausing between cases. Keep each design/review gate,
+master synchronization, validation and committed evidence; do not begin durable
+implementation as part of this authorization.
 
 ## Resume and synchronize
 
@@ -122,7 +126,7 @@ No existing results are newly rerun merely by writing this plan.
 | 0 | E00 — current-source and executable-coverage inventory | Complete; Astra reviewed | [Inventory and current evidence](../../verification/tla/ephemeral-coverage/E00-coverage-inventory.md) |
 | 1 | E01 — attempt deadline election and publication | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E01-implementation-evidence.md) |
 | 2 | E02 — retry authority and physical capacity | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E02-implementation-evidence.md) |
-| 3 | E03 — shutdown admission and stable quiescence | Pending | Shutdown ownership model/test design |
+| 3 | E03 — shutdown admission and stable quiescence | In qualification; design approved | [Reviewed design](../../verification/tla/ephemeral-coverage/E03-shutdown-quiescence-test-design.md) |
 | 4 | E04 — queued resource grant versus terminal cancellation | Pending | Gap decision relative to E02/E03; exact-obligation test design |
 | 5 | E05 — structured joins, item admission and residual work | Pending | Public-policy model/reference tests with late-work schedules |
 | 6 | E06 — wait/timer handover against current execution | Pending | Updated correspondence/composition audit; extend only remaining seams |
