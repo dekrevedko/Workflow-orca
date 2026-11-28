@@ -78,7 +78,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     execution.Scheduler,
                     [fiber.Id])
             };
-            var committed = await context.Processor.ProcessAsync(
+            var committed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 new DurableYieldCommand(
                     CommandId.New(),
                     context.InstanceId,
@@ -88,7 +88,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 {
                     ExpectedStreamVersion = currentVersion
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken)).ConfigureAwait(false);
             if (committed.Outcome != DurableCommandOutcome.Committed)
             {
                 return new NoRunnableResolution(

@@ -24,7 +24,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
     {
         if (!IsQuiescentRootRollover(execution, fiber, ownedObligations))
         {
-            var rejected = await context.Processor.ProcessAsync(
+            var rejected = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 new DurableFailCommand(
                     CommandId.New(),
                     context.InstanceId,
@@ -35,7 +35,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     ExpectedStreamVersion = currentVersion,
                     PreserveOwnership = true
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken)).ConfigureAwait(false);
             return rejected.Outcome == DurableCommandOutcome.Committed
                 ? DurableSegmentResult.Terminal
                 : Conflict(rejected);
@@ -63,7 +63,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             WorkflowDeadlineTimerId = workflowDeadlineTimerId
         };
         var serialized = context.Serializer.Serialize(state);
-        var rollover = await context.Processor.ProcessAsync(
+        var rollover = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new ContinueAsNewCommand
             {
                 CommandId = CommandId.New(),
@@ -75,7 +75,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 Envelope = BuildEnvelope(context, execution, state, []),
                 ExpectedStreamVersion = currentVersion
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)).ConfigureAwait(false);
         return rollover.Outcome == DurableCommandOutcome.Committed
             ? DurableSegmentResult.ContinuedAsNew
             : Conflict(rollover);
@@ -89,7 +89,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         bool preserveOwnership)
     {
         var exception = global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WorkflowDeadline(deadline);
-        var timedOut = await context.Processor.ProcessAsync(
+        var timedOut = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableTimeoutCommand(
                 CommandId.New(),
                 context.InstanceId,
@@ -100,7 +100,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 ExpectedStreamVersion = currentVersion,
                 PreserveOwnership = preserveOwnership
             },
-            CancellationToken.None).ConfigureAwait(false);
+            CancellationToken.None)).ConfigureAwait(false);
         return timedOut.Outcome == DurableCommandOutcome.Committed
             ? DurableSegmentResult.Terminal
             : Conflict(timedOut);
@@ -144,7 +144,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         var outcomeName = instruction.ResolveOutcome(state);
         RemoveConsumedObligation(ownedObligations, consumedWaitId);
         var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations);
-        var completion = await context.Processor.ProcessAsync(
+        var completion = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableCompleteCommand(
                 CommandId.New(),
                 context.InstanceId,
@@ -159,7 +159,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 TerminalFiberIds = cleanup.TerminalFiberIds,
                 PreserveOwnership = HasQuarantinedCapacity(ownedObligations)
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)).ConfigureAwait(false);
         return completion.Outcome == DurableCommandOutcome.Committed
             ? DurableSegmentResult.Terminal
             : Conflict(completion);

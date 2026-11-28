@@ -146,7 +146,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             }
 
             var waitId = WaitId.Parse(queuedLease.ObligationId);
-            var promoted = await context.Processor.ProcessAsync(
+            var promoted = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 new AcquireResourcePoolCommand
                 {
                     CommandId = CommandId.New(),
@@ -169,7 +169,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     Envelope = BuildEnvelope(context, execution, state, ownedObligations),
                     ExpectedStreamVersion = currentVersion
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken)).ConfigureAwait(false);
             if (promoted.Outcome != DurableCommandOutcome.Committed)
             {
                 return new SuspensionRecoveryResult(
@@ -216,7 +216,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             }
         }
 
-        var recovered = await context.Processor.ProcessAsync(
+        var recovered = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableStepCompletedCommand(
                 CommandId.New(),
                 context.InstanceId,
@@ -226,7 +226,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 ExpectedStreamVersion = currentVersion
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)).ConfigureAwait(false);
         if (recovered.Outcome != DurableCommandOutcome.Committed)
         {
             return new SuspensionRecoveryResult(
@@ -319,7 +319,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         DurableSegmentResult result;
         if (RootFailed(execution))
         {
-            commit = await context.Processor.ProcessAsync(
+            commit = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 new DurableStepFailedCommand(
                     CommandId.New(),
                     context.InstanceId,
@@ -333,12 +333,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     CancelTimerIds = cleanup.TimerIds,
                     TerminalFiberIds = cleanup.TerminalFiberIds
                 },
-                CancellationToken.None).ConfigureAwait(false);
+                CancellationToken.None)).ConfigureAwait(false);
             result = DurableSegmentResult.Terminal;
         }
         else
         {
-            commit = await context.Processor.ProcessAsync(
+            commit = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 new DurableFiberFailedCommand(
                     CommandId.New(),
                     context.InstanceId,
@@ -352,7 +352,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     CancelTimerIds = cleanup.TimerIds,
                     TerminalFiberIds = cleanup.TerminalFiberIds
                 },
-                CancellationToken.None).ConfigureAwait(false);
+                CancellationToken.None)).ConfigureAwait(false);
             result = DurableSegmentResult.Yielded;
         }
 
@@ -372,7 +372,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         StreamVersion currentVersion,
         CancellationToken cancellationToken)
     {
-        return context.Processor.ProcessAsync(
+        return context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableStepCompletedCommand(
                 CommandId.New(),
                 context.InstanceId,
@@ -382,7 +382,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 ExpectedStreamVersion = currentVersion
             },
-            cancellationToken);
+            cancellationToken));
     }
 
     private sealed record InitializationResult(

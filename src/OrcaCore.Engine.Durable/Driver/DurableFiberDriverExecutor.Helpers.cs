@@ -933,7 +933,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         });
         var timeoutTimerId = instruction.WaitTimeout is not null ? TimerId.New() : (TimerId?)null;
         var now = context.TimeProvider.GetUtcNow();
-        var registered = await context.Processor.ProcessAsync(
+        var registered = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableWaitRegisteredCommand(
                 CommandId.New(),
                 context.InstanceId,
@@ -957,7 +957,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),
                 InboxMatch = inboxMatch
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)).ConfigureAwait(false);
         return new OwnedWaitRegistration(execution, registered, inboxMatch?.PendingEvent is not null);
     }
 

@@ -36,9 +36,16 @@ internal sealed class DurableWorkflowDriver(
         return DriveAsync(instanceId, DurableDriveMode.Opportunistic, cancellationToken);
     }
 
+    internal Task<DurableSegmentResult> DriveAsync(
+        InstanceId instanceId,
+        DurableDriveMode mode,
+        CancellationToken cancellationToken) =>
+        DriveAsync(instanceId, mode, failureCursor: null, cancellationToken);
+
     internal async Task<DurableSegmentResult> DriveAsync(
         InstanceId instanceId,
         DurableDriveMode mode,
+        DurableDriveFailureCursor? failureCursor,
         CancellationToken cancellationToken)
     {
         var conflictRetries = 0;
@@ -50,6 +57,8 @@ internal sealed class DurableWorkflowDriver(
             var loaded = await aggregateLoader.LoadExecutionStateAsync(instanceId, cancellationToken).ConfigureAwait(false);
             var checkpointOption = loaded.Checkpoint;
             var aggregate = loaded.Aggregate;
+            if (!loaded.NeedsPositionReload)
+                failureCursor?.Observe(aggregate.StreamVersion);
             if (aggregate.Status is null)
             {
                 return new DurableSegmentResult(
@@ -182,7 +191,8 @@ internal sealed class DurableWorkflowDriver(
                 processor,
                 serializer,
                 timeProvider,
-                budget);
+                budget,
+                failureCursor);
             var segmentElapsed = Stopwatch.StartNew();
             var result = await executor.RunSegmentAsync(context, cancellationToken).ConfigureAwait(false);
             segmentElapsed.Stop();

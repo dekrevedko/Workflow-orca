@@ -35,7 +35,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 fiber.Id,
                 requeueSelected: true)
         };
-        var commit = await context.Processor.ProcessAsync(
+        var commit = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableYieldCommand(
                 CommandId.New(),
                 context.InstanceId,
@@ -45,7 +45,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 ExpectedStreamVersion = currentVersion
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)).ConfigureAwait(false);
         return commit.Outcome == DurableCommandOutcome.Committed
             ? DurableSegmentResult.PolicyBoundary
             : Conflict(commit);

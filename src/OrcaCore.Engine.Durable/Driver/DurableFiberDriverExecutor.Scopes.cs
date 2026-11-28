@@ -72,7 +72,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             var cleanup = RemoveTerminalFiberObligations(
                 execution,
                 ownedObligations);
-            var failedJoin = await context.Processor.ProcessAsync(
+            var failedJoin = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 new DurableStepFailedCommand(
                     CommandId.New(),
                     context.InstanceId,
@@ -86,7 +86,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     CancelTimerIds = cleanup.TimerIds,
                     TerminalFiberIds = cleanup.TerminalFiberIds
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken)).ConfigureAwait(false);
             return new NoRunnableResolution(
                 execution,
                 state,
@@ -124,7 +124,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             var cleanup = RemoveTerminalFiberObligations(
                 execution,
                 ownedObligations);
-            var failedMerge = await context.Processor.ProcessAsync(
+            var failedMerge = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 new DurableStepFailedCommand(
                     CommandId.New(),
                     context.InstanceId,
@@ -138,7 +138,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     CancelTimerIds = cleanup.TimerIds,
                     TerminalFiberIds = cleanup.TerminalFiberIds
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken)).ConfigureAwait(false);
             return new NoRunnableResolution(
                 execution,
                 state,
@@ -149,7 +149,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     : Conflict(failedMerge));
         }
 
-        var merge = await context.Processor.ProcessAsync(
+        var merge = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableStepCompletedCommand(
                 CommandId.New(),
                 context.InstanceId,
@@ -159,7 +159,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 ExpectedStreamVersion = currentVersion
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)).ConfigureAwait(false);
         if (merge.Outcome != DurableCommandOutcome.Committed)
         {
             return new NoRunnableResolution(

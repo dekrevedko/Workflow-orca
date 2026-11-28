@@ -141,6 +141,7 @@ internal sealed class DurableContinuationPump(
         CancellationToken cancellationToken)
     {
         DurableSegmentResult result;
+        var failureCursor = new DurableDriveFailureCursor();
         try
         {
             var before = await aggregateLoader.LoadAsync(instanceId, cancellationToken).ConfigureAwait(false);
@@ -151,7 +152,7 @@ internal sealed class DurableContinuationPump(
             }
 
             result = await runtime
-                .DriveAsync(instanceId, DurableDriveMode.Required, cancellationToken)
+                .DriveAsync(instanceId, DurableDriveMode.Required, failureCursor, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -162,7 +163,7 @@ internal sealed class DurableContinuationPump(
         }
         catch (Exception exception)
         {
-            return await HandleDriveFailureAsync(instanceId, claims, exception).ConfigureAwait(false);
+            return await HandleDriveFailureAsync(instanceId, claims, exception, failureCursor).ConfigureAwait(false);
         }
 
         if (result.Outcome == DurableSegmentOutcome.Conflict)
@@ -226,9 +227,9 @@ internal sealed class DurableContinuationPump(
                 .ConfigureAwait(false);
             throw;
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            await HandleDriveFailureAsync(instanceId, claims, exception).ConfigureAwait(false);
+            await RetryUnattributedFailureAsync(claims).ConfigureAwait(false);
             return null;
         }
     }
@@ -266,24 +267,40 @@ internal sealed class DurableContinuationPump(
     private async Task<int> HandleDriveFailureAsync(
         InstanceId instanceId,
         IReadOnlyList<OutboxWrite> claims,
-        Exception exception)
+        Exception exception,
+        DurableDriveFailureCursor failureCursor)
     {
-        DurableWorkflowAggregate aggregate;
-        Option<CheckpointWrite> checkpoint;
+        DurableLoadedExecutionState? failureState = null;
         try
         {
-            aggregate = await aggregateLoader.LoadAsync(instanceId, CancellationToken.None).ConfigureAwait(false);
-            checkpoint = await processor.EventStore
-                .LoadCheckpointAsync(instanceId, CancellationToken.None)
-                .ConfigureAwait(false);
+            // The recovery read classifies origin; it never grants a failed worker new authority.
+            if (failureCursor.ObservedThrough is { } observedThrough)
+            {
+                var loaded = await aggregateLoader.LoadExecutionStateAsync(instanceId, CancellationToken.None).ConfigureAwait(false);
+                var current = loaded.Aggregate;
+                var checkpointVersion = loaded.Checkpoint.HasValue ? (StreamVersion?)loaded.Checkpoint.Value.StreamVersion : null;
+                var sameGeneration = !loaded.NeedsPositionReload && !current.IsTerminal && current.Status is not null &&
+                    current.ParkReason is null && current.StreamVersion.Value >= observedThrough.Value &&
+                    (checkpointVersion is null || checkpointVersion.Value.Value <= observedThrough.Value);
+                if (sameGeneration && current.StreamVersion != observedThrough)
+                {
+                    var suffix = await processor.EventStore.LoadTailAsync(new WorkflowStreamId(instanceId),
+                        observedThrough, CancellationToken.None).ConfigureAwait(false);
+                    sameGeneration = suffix.Count == current.StreamVersion.Value - observedThrough.Value &&
+                        suffix.All(fact => fact is WorkflowContinuationAttemptResetEvent ||
+                            fact is WorkflowContinuationAttemptFailedEvent failed && failed.PositionStreamVersion == checkpointVersion);
+                }
+                if (sameGeneration) failureState = loaded;
+            }
         }
         catch
         {
-            await MarkAllAsync(claims, OutboxRecordState.Retryable, CancellationToken.None)
-                .ConfigureAwait(false);
-            return 0;
+            // Unknown origin/read failure retains the original claim; disposition is outside this catch.
         }
-
+        if (failureState is null)
+            return await RetryUnattributedFailureAsync(claims).ConfigureAwait(false);
+        var aggregate = failureState.Aggregate;
+        var checkpoint = failureState.Checkpoint;
         var positionStreamVersion = checkpoint.HasValue
             ? (StreamVersion?)checkpoint.Value.StreamVersion
             : null;
@@ -335,6 +352,12 @@ internal sealed class DurableContinuationPump(
             : OutboxRecordState.Poisoned;
         await MarkAllAsync(claims, parkedDisposition, CancellationToken.None)
             .ConfigureAwait(false);
+        return 0;
+    }
+
+    private async Task<int> RetryUnattributedFailureAsync(IReadOnlyList<OutboxWrite> claims)
+    {
+        await MarkAllAsync(claims, OutboxRecordState.Retryable, CancellationToken.None).ConfigureAwait(false);
         return 0;
     }
 

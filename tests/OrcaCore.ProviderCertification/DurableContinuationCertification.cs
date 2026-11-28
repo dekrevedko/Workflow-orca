@@ -20,7 +20,7 @@ public static class DurableContinuationCertification
 {
     public enum Schedule { Takeover, AckBeforeApply, AckAfterApply, ExpiredWithoutReclaim,
         ChangedPositionPark, ChangedPositionBackoff, SamePositionPark, SamePositionBackoff,
-        ChangedTailTimer, SamePositionBookkeeping, OwnProgressFailure }
+        ChangedTailTimer, SamePositionBookkeeping, OwnProgressFailure, RetryMarkLostReply, StaleSuccessReset, StaleSuccessResetSameCheckpoint }
     public sealed class Schedules : TheoryData<Schedule> { public Schedules() => AddRange(Enum.GetValues<Schedule>()); }
     private sealed class Clock : TimeProvider
     {
@@ -53,7 +53,11 @@ public static class DurableContinuationCertification
             Fixture = fixture;
             Services = new ServiceCollection().AddSingleton(new Counter(name, calls)).AddTransient<CountingStep>()
                 .AddTransient<FollowingStep>().BuildServiceProvider();
-            Port = new DurableHandoffPortProbe(fixture) { Inner = fixture.EventStore };
+            Port = new DurableHandoffPortProbe(fixture)
+            {
+                Inner = fixture.EventStore,
+                AfterCheckpointRead = async token => { if (AfterCheckpointRead is { } read) await read(token); }
+            };
             Port.Append = async (batch, token) =>
             {
                 Candidates.Enqueue(batch);
@@ -79,6 +83,7 @@ public static class DurableContinuationCertification
         internal ConcurrentQueue<ProviderCommitBatch> Candidates { get; } = new();
         internal ConcurrentQueue<(ProviderCommitBatch Batch, Result<AppendEventsResult> Result)> Appends { get; } = new();
         internal Func<ProviderCommitBatch, CancellationToken, Task>? BeforeAppend { get; set; }
+        internal Func<CancellationToken, Task>? AfterCheckpointRead { get; set; }
         public void Dispose() => Services.Dispose();
     }
     private sealed record Mark(OutboxRecordId Id, int Attempt, OutboxRecordState State, bool Applied);
@@ -115,7 +120,8 @@ public static class DurableContinuationCertification
         deadline.CancelAfter(TimeSpan.FromSeconds(90)); var token = deadline.Token;
         var clock = new Clock(); var calls = new ConcurrentQueue<Observation>(); var actors = new List<Actor>();
         var fault = schedule is Schedule.ChangedPositionPark or Schedule.ChangedPositionBackoff or Schedule.SamePositionPark or Schedule.SamePositionBackoff
-            or Schedule.ChangedTailTimer or Schedule.SamePositionBookkeeping or Schedule.OwnProgressFailure;
+            or Schedule.ChangedTailTimer or Schedule.SamePositionBookkeeping or Schedule.OwnProgressFailure or Schedule.StaleSuccessReset or Schedule.StaleSuccessResetSameCheckpoint;
+        var resetResearch = schedule is Schedule.StaleSuccessReset or Schedule.StaleSuccessResetSameCheckpoint;
         var tailChanged = schedule == Schedule.ChangedTailTimer;
         var ownProgress = schedule == Schedule.OwnProgressFailure;
         var bookkeeping = schedule == Schedule.SamePositionBookkeeping;
@@ -149,10 +155,70 @@ public static class DurableContinuationCertification
             seedSignals.Should().Contain(target);
             (await seed.Fixture.OutboxStore.GetStateAsync(target, token)).Value.Should().Be(OutboxRecordState.Pending);
             var expected = new StreamVersion((await History()).Count);
-            var a = New("A"); var b = New("B", fault ? 1 : 20);
+            var a = New("A", resetResearch ? 1 : 20); var b = New("B", resetResearch ? 20 : fault ? 1 : 20);
             OutboxClaimRequest Request() => new(100, clock.Now, TimeSpan.FromSeconds(5))
                 { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) };
 
+            if (resetResearch)
+            {
+                var enteredReset = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var heldRead = 0;
+                a.AfterCheckpointRead = async ct =>
+                {
+                    if (a.Appends.Any(x => x.Result.IsSuccess && x.Batch.Events.Any(e => e is WorkflowStepCompletedEvent)) &&
+                        Interlocked.Exchange(ref heldRead, 1) == 0)
+                    {
+                        enteredReset.TrySetResult(); await release.Task.WaitAsync(ct);
+                    }
+                };
+                original = a.Pump.PumpOnceAsync(Request(), token);
+                await enteredReset.Task.WaitAsync(token);
+                var p2 = (await seed.Fixture.EventStore.LoadCheckpointAsync(id, token)).Value;
+                p2.StreamVersion.Should().NotBe(checkpoint.StreamVersion);
+                clock.Now = clock.Now.AddSeconds(5);
+                b.BeforeAppend = (batch, _) => batch.Events.Any(e => schedule == Schedule.StaleSuccessResetSameCheckpoint
+                    ? e is WorkflowExecutionPositionChangedEvent : e is WorkflowStepCompletedEvent)
+                    ? Task.FromException(new IOException("D03 replacement failed at P3")) : Task.CompletedTask;
+                (await b.Pump.PumpOnceAsync(Request(), token)).Should().Be(0);
+                var failedPosition = await new DurableAggregateLoader(seed.Fixture.EventStore).LoadAsync(id, token);
+                var p3 = (await seed.Fixture.EventStore.LoadCheckpointAsync(id, token)).Value;
+                if (schedule == Schedule.StaleSuccessResetSameCheckpoint) p3.StreamVersion.Should().Be(p2.StreamVersion);
+                else p3.StreamVersion.Should().NotBe(p2.StreamVersion);
+                b.Outbox.Claims.Should().ContainSingle(c => c.OutboxRecordId == target && c.DispatchAttempt == 2);
+                failedPosition.ContinuationFailureCount.Should().Be(1);
+                failedPosition.ContinuationFailurePositionStreamVersion.Should().Be(p3.StreamVersion);
+                var beforeReset = await History();
+                release.TrySetResult(); (await original).Should().Be(0);
+                var afterReset = await new DurableAggregateLoader(seed.Fixture.EventStore).LoadAsync(id, token);
+                afterReset.ContinuationFailureCount.Should().Be(1, "[D03.reset.position] an old success cannot clear P3 failure accounting");
+                afterReset.ContinuationRetryNotBefore.Should().Be(failedPosition.ContinuationRetryNotBefore);
+                a.Outbox.Marks.Should().HaveCount(seedSignals.Count).And.OnlyContain(m =>
+                    !m.Applied && m.Attempt == 1 && m.State == OutboxRecordState.Retryable);
+                (await History()).Select(e => e.EventId).Should().Equal(beforeReset.Select(e => e.EventId));
+                return;
+            }
+            if (schedule == Schedule.RetryMarkLostReply)
+            {
+                a.AfterCheckpointRead = _ => throw new IOException("D03 provider read before origin established");
+                var markCalls = 0;
+                a.Outbox.BeforeMark = async (record, attempt, state, ct) =>
+                {
+                    var applied = await a.Outbox.ApplyMark(record, attempt, state, ct);
+                    if (record == target && state == OutboxRecordState.Retryable)
+                    {
+                        Interlocked.Increment(ref markCalls); applied.Should().BeTrue();
+                        throw new IOException("D03 intentional lost retry mark reply");
+                    }
+                    return applied;
+                };
+                Func<Task> action = async () => await a.Pump.PumpOnceAsync(Request(), token);
+                (await action.Should().ThrowAsync<IOException>("[D03.retry.mark-once] retry mark transport failure must propagate"))
+                    .Which.Message.Should().Be("D03 intentional lost retry mark reply");
+                markCalls.Should().Be(1);
+                a.Outbox.Marks.Should().ContainSingle(m => m.Id == target && m.Applied);
+                (await History()).OfType<WorkflowContinuationAttemptFailedEvent>().Should().BeEmpty();
+                return;
+            }
             if (schedule == Schedule.Takeover || fault)
             {
                 var entered = new TaskCompletionSource<ProviderCommitBatch>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -174,6 +240,9 @@ public static class DurableContinuationCertification
                     prepared.ExpectedVersion.Should().Be(failedCheckpoint.StreamVersion);
                     prepared.ExpectedVersion.Should().NotBe(expected);
                     calls.Should().HaveCount(2);
+                    var failedFiber = DurableExecutionEnvelopeV2.Deserialize(failedCheckpoint.Payload).Fibers.Single();
+                    calls.Last().Should().Be(new Observation("A", failedFiber.LogicalOperationKey!, failedFiber.RetryAttempt));
+                    failedFiber.LogicalOperationKey.Should().NotBe(fiber.LogicalOperationKey);
                 }
                 else prepared.ExpectedVersion.Should().Be(expected);
                 var path = prepared.Events.OfType<WorkflowStepCompletedEvent>().Should().ContainSingle().Which.StepPath;
@@ -205,6 +274,12 @@ public static class DurableContinuationCertification
                     }, token)).Outcome.Should().Be(DurableCommandOutcome.Committed);
                     (await seed.Fixture.EventStore.LoadCheckpointAsync(id, token)).Value.StreamVersion.Should().Be(checkpoint.StreamVersion);
                     winning = await History(); winning.OfType<WorkflowTimerFiredEvent>().Should().ContainSingle();
+                    (await new DurableAggregateLoader(seed.Fixture.EventStore).LoadAsync(id, token)).ContinuationFailureCount.Should().Be(0);
+                    var wakeVersion = new StreamVersion(winning.Count);
+                    (await b.Processor.ProcessAsync(new DurableContinuationAttemptFailedCommand(CommandId.New(), id, clock.Now,
+                        "D03 incumbent wake generation failure", checkpoint.StreamVersion, clock.Now.AddSeconds(1), wakeVersion), token))
+                        .Outcome.Should().Be(DurableCommandOutcome.Committed);
+                    winning = await History();
                 }
                 if (bookkeeping)
                 {
@@ -228,12 +303,16 @@ public static class DurableContinuationCertification
                     var after = await History();
                     if (changed || tailChanged)
                     {
-                        afterFault.ContinuationFailureCount.Should().Be(0, "[D03.failure.position] delayed P1 fault cannot charge healthy P2");
+                        afterFault.ContinuationFailureCount.Should().Be(beforeFault.ContinuationFailureCount, "[D03.failure.position] delayed P1 fault cannot charge healthy P2");
                         afterFault.ParkReason.Should().BeNull("[D03.failure.position] delayed P1 fault cannot park healthy P2");
-                        afterFault.ContinuationRetryNotBefore.Should().BeNull();
+                        afterFault.ContinuationRetryNotBefore.Should().Be(beforeFault.ContinuationRetryNotBefore);
                         after.Select(e => e.EventId).Should().Equal(winning!.Select(e => e.EventId));
-                        foreach (var successor in b.Appends.Where(x => x.Result.IsSuccess).SelectMany(x => x.Batch.OutboxRecords)
-                            .Where(o => o.Kind == OutboxKinds.Continue))
+                        var successors = b.Appends.Where(x => x.Result.IsSuccess).SelectMany(x => x.Batch.OutboxRecords)
+                            .Where(o => o.Kind == OutboxKinds.Continue).ToArray();
+                        successors.Should().NotBeEmpty().And.OnlyHaveUniqueItems(o => o.OutboxRecordId);
+                        a.Outbox.Marks.Should().HaveCount(seedSignals.Count).And.OnlyContain(m =>
+                            m.Attempt == 1 && m.State == OutboxRecordState.Retryable && m.Applied == tailChanged);
+                        foreach (var successor in successors)
                             (await seed.Fixture.OutboxStore.GetStateAsync(successor.OutboxRecordId, token)).Value.Should().Be(OutboxRecordState.Pending);
                     }
                     else
@@ -246,6 +325,7 @@ public static class DurableContinuationCertification
                             afterFault.ParkReason.Should().Be(DurableParkReason.Poison);
                             var parked = after.OfType<WorkflowParkedEvent>().Should().ContainSingle().Which;
                             parked.PositionStreamVersion.Should().Be(checkpoint.StreamVersion); parked.FailedAttemptCount.Should().Be(1);
+                            parked.ErrorSummary.Should().Contain("IOException: D03 delayed P1 provider failure");
                         }
                         else
                         {
@@ -254,7 +334,20 @@ public static class DurableContinuationCertification
                             var failures = after.OfType<WorkflowContinuationAttemptFailedEvent>().ToArray();
                             failures.Should().HaveCount(bookkeeping ? 2 : 1);
                             failures.Last().PositionStreamVersion.Should().Be(failedCheckpoint.StreamVersion);
+                            failures.Last().ErrorSummary.Should().Be("IOException: D03 delayed P1 provider failure");
                         }
+                    }
+                    if (bookkeeping)
+                    {
+                        clock.Now = afterFault.ContinuationRetryNotBefore!.Value;
+                        var current = New("current", 1);
+                        (await current.Pump.PumpOnceAsync(Request(), token)).Should().BePositive();
+                        var recovered = await new DurableAggregateLoader(seed.Fixture.EventStore).LoadAsync(id, token);
+                        recovered.IsTerminal.Should().BeFalse();
+                        recovered.ContinuationFailureCount.Should().Be(0, "[D03.reset.observed] a current successful owner must clear observed failures");
+                        recovered.ContinuationRetryNotBefore.Should().BeNull();
+                        recovered.ContinuationFailurePositionStreamVersion.Should().BeNull();
+                        (await History()).OfType<WorkflowContinuationAttemptResetEvent>().Should().ContainSingle();
                     }
                     return;
                 }

@@ -85,7 +85,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     LeasePhase = nameof(DurableLeaseObligationPhase.LeaseLost),
                     LeaseTickets = expected
                 };
-                var committed = await context.Processor.ProcessAsync(
+                var committed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                     new DurableStepFailedCommand(
                         CommandId.New(),
                         context.InstanceId,
@@ -98,7 +98,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         ExpectedStreamVersion = currentVersion,
                         PreserveOwnership = true
                     },
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken)).ConfigureAwait(false);
                 return committed.Outcome == DurableCommandOutcome.Committed
                     ? DurableSegmentResult.Terminal
                     : Conflict(committed);
@@ -134,7 +134,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             return null;
         }
 
-        var checkpoint = await context.Processor.ProcessAsync(
+        var checkpoint = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableYieldCommand(
                 CommandId.New(),
                 context.InstanceId,
@@ -144,7 +144,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 ExpectedStreamVersion = currentVersion
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)).ConfigureAwait(false);
         return checkpoint.Outcome == DurableCommandOutcome.Committed
             ? DurableSegmentResult.PolicyBoundary
             : Conflict(checkpoint);

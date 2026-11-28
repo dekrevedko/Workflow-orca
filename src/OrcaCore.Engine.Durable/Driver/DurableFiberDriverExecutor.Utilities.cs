@@ -199,7 +199,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         StreamVersion? position = null)
     {
         var version = position ?? context.Aggregate.StreamVersion;
-        var result = await context.Processor.ProcessAsync(
+        var result = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableParkCommand(
                 CommandId.New(),
                 context.InstanceId,
@@ -211,7 +211,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 ExpectedStreamVersion = version
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)).ConfigureAwait(false);
         return result.Outcome == DurableCommandOutcome.Committed
             ? new DurableSegmentResult(DurableSegmentOutcome.Parked, diagnostic)
             : Conflict(result);

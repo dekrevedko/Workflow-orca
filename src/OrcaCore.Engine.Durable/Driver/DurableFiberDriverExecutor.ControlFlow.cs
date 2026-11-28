@@ -63,12 +63,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             return new InitializationResult(MoveTo(execution, fiber, RequiredNext(instruction)), state, ownedObligations, null);
         }
 
-        var failed = await context.Processor.ProcessAsync(
+        var failed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableFailCommand(CommandId.New(), context.InstanceId, now,
                 $"WF-RUNTIME-FAILED: Init at '{instruction.Path}' failed: {failure.Message}")
             {
                 ExpectedStreamVersion = currentVersion
-            }, cancellationToken).ConfigureAwait(false);
+            }, cancellationToken)).ConfigureAwait(false);
         return new InitializationResult(null, default!, ownedObligations,
             failed.Outcome == DurableCommandOutcome.Committed ? DurableSegmentResult.Terminal : Conflict(failed));
 
