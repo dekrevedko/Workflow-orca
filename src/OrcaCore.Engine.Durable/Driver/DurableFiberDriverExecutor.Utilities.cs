@@ -25,10 +25,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         }
 
         consumedWaitId = pending.WaitId;
-        var authoredContract = ownedObligations
-            .FirstOrDefault(obligation =>
-                obligation.ObligationId == waitId &&
-                obligation.InstructionId is not null) is { InstructionId: { } instructionId }
+        var obligation = ownedObligations.SingleOrDefault(candidate => candidate.ObligationId == waitId);
+        if (obligation is not null && obligation.FiberId != fiber.Id.Value)
+            throw new InvalidOperationException($"Pending resume '{pending.WaitId}' is owned by a different fiber.");
+        var payloadTypeBinding = obligation?.PayloadTypeBinding;
+        var authoredContract = obligation?.InstructionId is { } instructionId
             ? plan.GetInstruction(new InstructionId(instructionId)).EventContract
             : null;
         var eventName = EventName.Create(pending.EventName ?? "(unnamed)");
@@ -44,8 +45,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             pending.MatchedEventId,
             authoredContract ?? WorkflowEventContract.Create(eventName, eventVersion),
             pending.CorrelationId ?? CorrelationId.Create("(uncorrelated)"),
-            pending.MatchedAt,
-            pending.Payload ?? []);
+            pending.OriginalOccurredAt ?? pending.MatchedAt,
+            pending.Payload ?? [],
+            pending.OriginalCausationEventId,
+            global::OrcaCore.Internal.ResumedPayloadBinding.Resolve(payloadTypeBinding, authoredContract));
     }
 
     private static FiberRecord ClearResume(FiberRecord fiber)

@@ -1,12 +1,12 @@
 # Durable protocol verification: next-area entry plan
 
-Status (2026-11-28): D00 complete; D01 persistence/binding design gates in progress.
+Status (2026-11-28): D00 complete; D01 implementation qualification in progress; G1/G2 and canonical sync approved.
 The owner authorized automatic sequential D01–D07 completion on this branch.
 D02–D07 have not started. Branch: `codex/durable-tla-coverage-plan`,
 worktree `X:/oc-durable-tla-plan`. Its base is the reviewed ephemeral closeout
 `8e49d57b5ea3e2e61f6cbc7271415079d87664d8`, which already includes master
-`131cfbd01e225c942ddc6d920839f812c0a3cbef`. Entry and periodic fetches found no
-newer master. The initial planning anchor `2e1afcc2` is historical; re-fetch at
+`131cfbd01e225c942ddc6d920839f812c0a3cbef`. Master ed1caad9 (SQL Server support-tier change) was integrated at f31435ad;
+fresh complete324-case guard and twelve-package integration review passed at c93144b4. The initial planning anchor `2e1afcc2` is historical; re-fetch at
 each case entry rather than assuming either SHA remains current.
 The [ephemeral coverage ledger](tla-verification-coverage-plan-2026-11-27.md) and
 [area record](../../verification/tla/ephemeral-coverage/area-coverage-2026-11-27.md)
@@ -48,7 +48,7 @@ review-policy choice. Preserve old verdicts and label current provenance accurat
 | Case | First question and existing foundation | Closure evidence to design at entry |
 |---|---|---|
 | D00 — current inventory | Complete; Astra reviewed. | [Actual coverage](../../verification/tla/durable-coverage/D00-coverage-inventory.md), [evidence](../../verification/tla/durable-coverage/D00-evidence.json), [D01 test design](../../verification/tla/durable-coverage/D01-resumed-metadata-test-design.md) and [review](../../verification/tla/durable-coverage/D00-astra-review.md). |
-| D01 — resumed event metadata | In progress: old bytes captured; G1/G2 proposal awaiting Astra technical review before source. | [Implementation proposal/design](../../openspec/changes/repair-durable-resume-metadata/design.md), [frozen amendment](../../openspec/changes/repair-durable-resume-metadata/artifacts/amendment.json), [test design](../../verification/tla/durable-coverage/D01-resumed-metadata-test-design.md). |
+| D01 — resumed event metadata | In progress: reviewed contract synced; metadata/binding/retry code and46new cases implemented; final controls/models/package/provider evidence under qualification. | [Implementation proposal/design](../../openspec/changes/repair-durable-resume-metadata/design.md), [frozen amendment](../../openspec/changes/repair-durable-resume-metadata/artifacts/amendment.json), [test design](../../verification/tla/durable-coverage/D01-resumed-metadata-test-design.md). |
 | D02 — event/timeout occurrence authority | Can an old timer or redelivery consume a successor, or can an acknowledged/committed resume be lost on recovery? Reuse durable-event-timeout and durable-wait-handoff. | Current correspondence, fresh complete normal/control searches, two-owner crash/restart schedules, exact occurrence IDs and committed dispositions. |
 | D03 — continuation lease and stale owner | Which position/lease/receipt authorizes a replacement and fences a resumed stale worker? Reuse durable-continuation-lease. | Independent stores sharing one provider, takeover before/after dispatch, lost acknowledgement, stale completion and terminal replay. |
 | D04 — step outcomes and retry authority | Does a late physical result or stale timeout overwrite a winning stored outcome? Reuse durable-step-outcome and the reviewed E01/E02 distinction between physical execution and logical authority. | Stable logical operation/attempt identity, exactly one committed winning outcome, permitted repeated physical invocation, recovery and provider restart evidence. |
@@ -122,10 +122,13 @@ existing capability. D00 adds no product, C# test, model, bound or CI change.
 D00 is complete under its [Astra inventory/TEST-design verdict](../../verification/tla/durable-coverage/D00-astra-review.md).
 Its reviewed records retain the frozen baseline identity. D01 now uses
 `repair-durable-resume-metadata`: genuine old runtime/fact/provider-JSON bytes
-were captured at the unchanged80bb8234 product source, and the exact G1/G2 design
-and compatibility amendment await technical review. Product source has not yet
-changed. Complete those gates and canonical synchronization, implement and
-qualify D01, then continue automatically through D02–D07. Check hosted/local and
+were captured at the unchanged80bb8234 product source, and G1/G2 plus exact synchronization were approved before product source.
+The implementation preserves original metadata and strict nominal proof, with
+46current runtime cases and four genuine old-byte driver imports. PostgreSQL
+and SQL Server each passed active-dynamic/buffered-structural three-process
+probes on a provisional source cut. Freeze and rerun maintained provider,
+source-removal,40model, full suite/package/guard evidence; obtain final Astra
+implementation/evidence review, then continue automatically through D02–D07. Check hosted/local and
 owner/external review status separately; no merge is inferred from this task.
 Refresh master and this inventory when resuming, retain the primary
 certification worktree untouched, and preserve every prior immutable verdict.

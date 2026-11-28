@@ -7,9 +7,9 @@
 ## 2. Reproduce and repair
 
 - [ ] 2.1 Add compiled independent metadata, binding, old-byte and positive-backoff regressions; retain intended pre-repair failures.
-- [ ] 2.2 Preserve original occurrence/cause through both writers, wait state, checkpoints, loader and resumed context with deterministic old/kernel fallback.
-- [ ] 2.3 Persist and retain exact-obligation payload binding, validate authored/persisted proof, and enforce strict durable materialization without changing ephemeral constructors or routing identity.
-- [ ] 2.4 Commit exact consumption with positive retry timer parking while preserving ordinary Delay/admission/throttle handover.
+- [x] 2.2 Preserve original occurrence/cause through both writers, wait state, checkpoints, loader and resumed context with deterministic old/kernel fallback.
+- [x] 2.3 Persist and retain exact-obligation payload binding, validate authored/persisted proof, and enforce strict durable materialization without changing ephemeral constructors or routing identity.
+- [x] 2.4 Commit exact consumption with positive retry timer parking while preserving ordinary Delay/admission/throttle handover.
 
 ## 3. Qualify the integrated implementation
 

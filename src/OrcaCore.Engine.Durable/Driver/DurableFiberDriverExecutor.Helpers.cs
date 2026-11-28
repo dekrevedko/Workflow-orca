@@ -928,6 +928,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             ScopeId = fiber.OwningScopeId?.Value,
             InstructionId = instruction.Id.Value,
             AuthoredPath = instruction.Path,
+            PayloadTypeBinding = global::OrcaCore.Internal.ResumedPayloadBinding.For(eventContract),
             RegistrationSequence = waitSequence
         });
         var timeoutTimerId = instruction.WaitTimeout is not null ? TimerId.New() : (TimerId?)null;

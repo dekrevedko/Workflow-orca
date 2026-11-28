@@ -465,13 +465,15 @@ public sealed class FacadeHostingProductSurfaceGuards
     {
         var constructors = envelope.GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance)
             .OrderBy(constructor => constructor.GetParameters().Length).ToArray();
-        constructors.Should().HaveCount(2);
+        constructors.Should().HaveCount(3);
         constructors.Should().OnlyContain(constructor => constructor.IsAssembly);
         string[] original = ["OrcaCore.EventId", "OrcaCore.WorkflowEventContract", "OrcaCore.CorrelationId",
             "System.DateTimeOffset", "System.ReadOnlyMemory<System.Byte>"];
         constructors[0].GetParameters().Select(parameter => Canonical(parameter.ParameterType)).Should().Equal(original);
         constructors[1].GetParameters().Select(parameter => Canonical(parameter.ParameterType)).Should()
             .Equal(original.Concat(["OrcaCore.EventId"]));
+        constructors[2].GetParameters().Select(parameter => Canonical(parameter.ParameterType)).Should()
+            .Equal(original.Concat(["OrcaCore.EventId", "System.String", "System.Boolean"]));
     }
 
     [Fact]

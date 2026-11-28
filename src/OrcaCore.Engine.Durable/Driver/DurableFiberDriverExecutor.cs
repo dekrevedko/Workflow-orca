@@ -953,6 +953,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                             TimerId = timerId,
                                             FireAt = retryAt,
                                             WakeupName = $"{instruction.Path}:retry:{nextAttempt}",
+                                            ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),
                                             FiberId = fiber.Id,
                                             ScopeId = fiber.OwningScopeId,
                                             Envelope = BuildEnvelope(

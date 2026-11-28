@@ -54,10 +54,13 @@ public sealed class DurableResumeMetadataTests
         if (!buffered) await Until(() => Active(store, begun.InstanceId), runtime, begun.InstanceId);
         else (await Aggregate(store, begun.InstanceId)).WaitState.ActiveWaits.Should().BeEmpty("delivery must precede registration");
         var ingress = new DurableWorkflowEventIngressCore(runtime, store, store, driveAfterAcceptance: false);
-        var accepted = await ingress.AcceptAsync(WorkflowInboundEvent<Payload>.Create(
-            Typed, InputId, Correlation, cause ? CauseId : null, Original,
-            new WorkflowEventRoute.Direct(begun.InstanceId), new Payload { Value = "independent" }), token);
+        var accepted = typed
+            ? await ingress.AcceptAsync(WorkflowInboundEvent<Payload>.Create(Typed, InputId, Correlation, cause ? CauseId : null, Original,
+                new WorkflowEventRoute.Direct(begun.InstanceId), new Payload { Value = "independent" }), token)
+            : await ingress.AcceptAsync(WorkflowInboundEvent.Create(Untyped, InputId, Correlation, cause ? CauseId : null, Original,
+                new WorkflowEventRoute.Direct(begun.InstanceId)), token);
         accepted.Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
+        (await store.GetByEventIdAsync(InputId, token)).Value.State.Should().Be(buffered ? InboxRecordState.Received : InboxRecordState.Applied);
         if (!buffered)
         {
             var before = (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value;
@@ -65,29 +68,550 @@ public sealed class DurableResumeMetadataTests
                 .OfType<WorkflowWaitMatchedEvent>().Should().ContainSingle("active delivery is a matched tail, not a checkpoint");
         }
         await Until(async () => (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value.RuntimeState.PendingResumes.Count == 1, runtime, begun.InstanceId);
-        recorder.Seen.Should().BeEmpty("one-command admission must checkpoint before business entry");
+        recorder.Seen.Should().BeEmpty("registration/match precedes business entry");
+        var beforeAdmission = (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value;
+        var beforeEnvelope = DurableExecutionEnvelopeV2.Deserialize(beforeAdmission.Payload);
+        if (!beforeEnvelope.Fibers.Any(f => f.ResumeFromWaitId != null && f.AttemptInFlight))
+            await runtime.DriveAsync(begun.InstanceId, token);
+        recorder.Seen.Should().BeEmpty("one-command attempt admission must checkpoint before business entry");
         var pending = (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value;
         (await store.LoadTailAsync(new WorkflowStreamId(begun.InstanceId), pending.StreamVersion, token)).Should().BeEmpty("explicit materialized zero-tail cut");
+        var pendingRow = pending.RuntimeState.PendingResumes.Single();
+        pendingRow.OriginalOccurredAt.Should().Be(Original.ToUniversalTime());
+        pendingRow.OriginalOccurredAt!.Value.Offset.Should().Be(TimeSpan.Zero);
+        pendingRow.OriginalCausationEventId.Should().Be(cause ? CauseId : null);
+        var pendingEnvelope = DurableExecutionEnvelopeV2.Deserialize(pending.Payload);
+        var owner = pendingEnvelope.OwnedObligations.Single(o => o.ObligationId == pendingRow.WaitId.ToString());
+        owner.Kind.Should().Be(DurableOwnedObligationKind.PendingResume);
+        var expectedBinding = typed ? "orcacore-resume-payload-v1:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(typeof(Payload).AssemblyQualifiedName!))) : "orcacore-resume-payload-v1:none";
+        owner.PayloadTypeBinding.Should().Be(expectedBinding);
+        var admitted = pendingEnvelope.Fibers.Single(f => f.FiberId == owner.FiberId);
+        admitted.ResumeFromWaitId.Should().Be(pendingRow.WaitId.ToString());
+        admitted.AttemptInFlight.Should().BeTrue();
+        admitted.RetryAttempt.Should().Be(1);
         var matched = (await Events(store, begun.InstanceId)).OfType<WorkflowWaitMatchedEvent>().Single();
         matched.OccurredAt.Should().Be(Matched);
-        matched.EventId.Should().NotBe(InputId);
+        matched.EventId.Should().NotBe(InputId).And.NotBe(CauseId);
+        matched.MatchedEventId.Should().Be(InputId);
+        matched.CausationId.Value.Should().Be(matched.CommandId.Value);
         // New registry/runtime instances recover the exact materialized pending checkpoint.
         using var replacementServices = Services(recorder);
         var replacement = Runtime(store, replacementServices, new Clock(Matched.AddDays(3)));
         replacement.RegisterDefinition(definition);
-        await Until(() => Task.FromResult(recorder.Following.Count == 1), replacement, begun.InstanceId);
+        await Until(async () => (await store.GetAsync(begun.InstanceId, token)).Value.Status == WorkflowInstanceStatus.Completed, replacement, begun.InstanceId);
         var envelope = recorder.Seen.Should().ContainSingle().Subject;
         envelope.EventId.Should().Be(InputId);
         envelope.CorrelationId.Should().Be(Correlation);
         envelope.EventContract.EventName.Should().Be(Typed.EventName);
         envelope.EventContract.Version.Should().Be(new EventContractVersion(7));
         envelope.OccurredAt.Should().Be(Original.ToUniversalTime());
+        envelope.OccurredAt.Offset.Should().Be(TimeSpan.Zero);
         envelope.CausationEventId.Should().Be(cause ? CauseId : null);
         recorder.Following.Should().Equal(false);
-        if (typed) recorder.Value.Should().Be("independent");
-        recorder.WrongType.Should().BeOfType<ArgumentException>("a JSON-compatible nominally distinct type must reject before deserialization");
-        (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle(e => e.WaitId == matched.WaitId);
+        if (typed)
+        {
+            recorder.Value.Should().Be("independent");
+            recorder.SecondValue.Should().Be("independent", "repeated fixed-codec materializations are detached");
+            recorder.WrongType.Should().BeOfType<ArgumentException>("a JSON-compatible nominally distinct type must reject");
+        }
+        else
+        {
+            recorder.Value.Should().BeNull();
+            recorder.ActualPayloadError.Should().BeOfType<InvalidOperationException>().Which.Message.Should().Contain("does not contain a payload");
+            recorder.WrongType.Should().BeOfType<InvalidOperationException>();
+        }
+        recorder.WrongName.Should().BeOfType<ArgumentException>();
+        recorder.WrongVersion.Should().BeOfType<ArgumentException>();
+        (await store.GetByEventIdAsync(InputId, token)).Value.State.Should().Be(InboxRecordState.Applied);
+        (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle();
+        (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle(e => e.WaitId.Equals(matched.WaitId));
         (await Aggregate(store, begun.InstanceId)).WaitState.PendingResumes.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    [InlineData(false, 60)]
+    [InlineData(true, 60)]
+    [Trait("AC", "AC-645")]
+    public async Task EnteredRetry_ConsumesBeforeParkingAndKeepsOperationIdentity(bool dynamic, int seconds)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new DurableTestStore();
+        var recorder = new Recorder { Typed = true, FailFirst = true };
+        using var services = Services(recorder);
+        var clock = new Clock(Matched);
+        var runtime = Runtime(store, services, clock);
+        var builder = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State());
+        var definition = (dynamic ? builder.Then<DynamicWait>() : builder.Wait(Typed, _ => Correlation))
+            .Then<Capture>().WithRetry(maxAttempts: 2, fixedDelay: TimeSpan.FromSeconds(seconds)).Then<Following>().End().Build();
+        runtime.RegisterDefinition(definition);
+        var begun = await runtime.StartOrGetAsync<string, State>("retry", definition.DefinitionId, definition.DefinitionVersion, "input", token);
+        await Until(() => Active(store, begun.InstanceId), runtime, begun.InstanceId);
+        var ingress = new DurableWorkflowEventIngressCore(runtime, store, store, false);
+        (await ingress.AcceptAsync(WorkflowInboundEvent<Payload>.Create(Typed, InputId, Correlation, CauseId, Original,
+            new WorkflowEventRoute.Direct(begun.InstanceId), new Payload { Value = "independent" }), token)).Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
+        for (var n = 0; n < 40 && recorder.Attempts.Count == 0; n++) await runtime.DriveAsync(begun.InstanceId, token);
+        recorder.Attempts.Should().NotBeEmpty("the entered consumer must run");
+        if (seconds > 0) recorder.Attempts.Should().ContainSingle("the timer is still in the future");
+        var checkpoint = (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value;
+        var committedMatches = (await Events(store, begun.InstanceId)).OfType<WorkflowWaitMatchedEvent>().ToArray();
+        var consumed = (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle().Subject;
+        consumed.WaitId.Should().Be(committedMatches.Single().WaitId);
+        if (seconds > 0)
+        {
+            var scheduled = (await Events(store, begun.InstanceId)).OfType<WorkflowTimerScheduledEvent>().Should().ContainSingle().Subject;
+            scheduled.CommandId.Should().Be(consumed.CommandId, "timer parking and exact consumption must share one commit command");
+        }
+        checkpoint.RuntimeState.PendingResumes.Should().BeEmpty("retry must consume before timer advancement");
+        (await Aggregate(store, begun.InstanceId)).WaitState.PendingResumes.Should().BeEmpty();
+        (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle();
+        var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+        envelope.Fibers.Should().OnlyContain(f => f.ResumeFromWaitId == null);
+        envelope.OwnedObligations.Should().NotContain(o => o.Kind == DurableOwnedObligationKind.PendingResume);
+        if (seconds > 0)
+        {
+            checkpoint.RuntimeState.ActiveTimers.Should().ContainSingle();
+            recorder.Attempts.Should().HaveCount(1);
+            clock.Now = clock.Now.AddSeconds(seconds);
+            var due = await store.ClaimDueAsync(new TimerClaimRequest(clock.Now, 10, clock.Now, TimeSpan.FromMinutes(1)), token);
+            due.Should().ContainSingle();
+            foreach (var fire in due)
+            {
+                (await new DurableCommandProcessor(store).ProcessAsync(fire, token)).Outcome.Should().Be(DurableCommandOutcome.Committed);
+                await store.CompleteAsync(fire.TimerId, token);
+            }
+        }
+        using var replacementServices = Services(recorder);
+        var replacement = Runtime(store, replacementServices, clock);
+        replacement.RegisterDefinition(definition);
+        await Until(() => Task.FromResult(recorder.Following.Count == 1), replacement, begun.InstanceId);
+        recorder.Attempts.Select(x => x.AttemptNumber).Should().Equal(1, 2);
+        recorder.Attempts.Select(x => x.OperationId).Distinct().Should().ContainSingle();
+        recorder.AttemptHasResume.Should().Equal(true, false);
+        recorder.Following.Should().Equal(false);
+        (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(false, "legacy")]
+    [InlineData(true, "legacy")]
+    [InlineData(false, "unknown")]
+    [InlineData(true, "unknown")]
+    [InlineData(false, "malformed")]
+    [InlineData(true, "malformed")]
+    [InlineData(false, "conflict")]
+    [InlineData(true, "conflict")]
+    [InlineData(false, "duplicate")]
+    [InlineData(true, "duplicate")]
+    [InlineData(false, "fiber")]
+    [InlineData(true, "fiber")]
+    [Trait("AC", "AC-644")]
+    public async Task PersistedBinding_IsValidatedAgainstTheExactOwnedWait(bool dynamic, string marker)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new DurableTestStore();
+        var recorder = new Recorder { Typed = true };
+        using var services = Services(recorder);
+        var runtime = Runtime(store, services, new Clock(Matched));
+        var builder = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State());
+        var definition = (dynamic ? builder.Then<DynamicWait>() : builder.Wait(Typed, _ => Correlation)).Then<Capture>().End().Build();
+        runtime.RegisterDefinition(definition);
+        var begun = await runtime.StartOrGetAsync<string, State>("binding", definition.DefinitionId, definition.DefinitionVersion, "input", token);
+        await Until(() => Active(store, begun.InstanceId), runtime, begun.InstanceId);
+        var ingress = new DurableWorkflowEventIngressCore(runtime, store, store, false);
+        await ingress.AcceptAsync(WorkflowInboundEvent<Payload>.Create(Typed, InputId, Correlation, CauseId, Original,
+            new WorkflowEventRoute.Direct(begun.InstanceId), new Payload { Value = "independent" }), token);
+        await Until(async () => (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value.RuntimeState.PendingResumes.Count == 1, runtime, begun.InstanceId);
+        var checkpoint = (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value;
+        var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+        envelope.OwnedObligations.Should().ContainSingle(o => o.PayloadTypeBinding != null && o.Kind == DurableOwnedObligationKind.PendingResume);
+        var replacement = envelope with
+        {
+            OwnedObligations = envelope.OwnedObligations.Select(o => o.Kind == DurableOwnedObligationKind.PendingResume ? o with
+            {
+                FiberId = marker == "fiber" ? "wrong-fiber" : o.FiberId,
+                PayloadTypeBinding = marker switch
+                {
+                    "legacy" => null,
+                    "unknown" => "orcacore-resume-payload-v2:none",
+                    "malformed" => "orcacore-resume-payload-v1:NOT-HEX",
+                    "conflict" => "orcacore-resume-payload-v1:none",
+                    _ => o.PayloadTypeBinding
+                }
+            } : o).ToArray()
+        };
+        if (marker == "duplicate") replacement = replacement with { OwnedObligations = [.. replacement.OwnedObligations, replacement.OwnedObligations.Single(o => o.Kind == DurableOwnedObligationKind.PendingResume)] };
+        var rewrite = await store.AppendAsync(new ProviderCommitBatch
+        {
+            StreamId = new WorkflowStreamId(begun.InstanceId), ExpectedVersion = checkpoint.StreamVersion,
+            Checkpoint = checkpoint with
+            {
+                Payload = replacement.Serialize(),
+                RuntimeState = marker == "legacy" ? checkpoint.RuntimeState with
+                {
+                    PendingResumes = checkpoint.RuntimeState.PendingResumes.Select(p => p with { OriginalOccurredAt = null, OriginalCausationEventId = null }).ToArray()
+                } : checkpoint.RuntimeState
+            }
+        }, token);
+        rewrite.IsSuccess.Should().BeTrue();
+        using var replacementServices = Services(recorder);
+        var cold = Runtime(store, replacementServices, new Clock(Matched.AddDays(4)));
+        cold.RegisterDefinition(definition);
+        var failure = await Record.ExceptionAsync(async () =>
+        {
+            for (var n = 0; n < 4; n++) await cold.DriveAsync(begun.InstanceId, token);
+        });
+        if (marker is "unknown" or "malformed" or "duplicate" or "fiber" || (!dynamic && marker == "conflict"))
+        {
+            failure.Should().BeOfType<InvalidOperationException>();
+            recorder.Seen.Should().BeEmpty("invalid persisted proof is rejected before business dispatch");
+        }
+        else failure.Should().BeNull();
+        if (!dynamic && marker == "legacy")
+        {
+            recorder.Value.Should().Be("independent", "legacy structural recovery has a trusted exact authored descriptor");
+            var legacy = recorder.Seen.Should().ContainSingle().Subject;
+            legacy.OccurredAt.Should().Be(Matched);
+            legacy.CausationEventId.Should().BeNull();
+        }
+        else
+        {
+            recorder.Value.Should().BeNull("missing dynamic or conflicting proof cannot authorize materialization");
+            var journal = await Events(store, begun.InstanceId);
+            journal.OfType<WorkflowStepCompletedEvent>().Should().NotContain(e => e.StepPath == "root/2");
+            if (failure is null)
+            {
+                journal.OfType<WorkflowStepFailedEvent>().Should().ContainSingle().Which.StepPath.Should().Be("root/2");
+                recorder.ActualPayloadError.Should().BeOfType<ArgumentException>().Which.Message.Should().Contain("durable awaited binding");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("structural", false)]
+    [InlineData("dynamic", false)]
+    [InlineData("structural", true)]
+    [InlineData("dynamic", true)]
+    [Trait("AC", "AC-646")]
+    public async Task ActualOldWriterBytes_ReplayMatchedTailOrMaterializedPendingWithoutInventingOriginalFields(string label, bool materialized)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var folder = LegacyFolder();
+        var runtimeState = System.Text.Json.JsonSerializer.Deserialize<WorkflowRuntimeCheckpointState>(File.ReadAllBytes(Path.Combine(folder, label + (materialized ? "-pending-runtime.json" : "-active-runtime.json"))),
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+        var bytes = File.ReadAllBytes(Path.Combine(folder, label + (materialized ? "-pending-envelope.json" : "-active-envelope.json")));
+        var envelope = DurableExecutionEnvelopeV2.Deserialize(bytes);
+        var matched = (WorkflowWaitMatchedEvent)global::OrcaCore.Abstractions.Serialization.WorkflowEventCodec.Deserialize("WorkflowWaitMatchedEvent", File.ReadAllText(Path.Combine(folder, label + "-matched.json")));
+        var registered = (WorkflowWaitRegisteredEvent)global::OrcaCore.Abstractions.Serialization.WorkflowEventCodec.Deserialize("WorkflowWaitRegisteredEvent", File.ReadAllText(Path.Combine(folder, label + "-registered.json")));
+        using var store = new DurableTestStore();
+        var observation = new LegacyObservation();
+        using var services = new ServiceCollection().AddSingleton(observation).AddTransient<LegacyWaitStep>().AddTransient<LegacyConsumer>().BuildServiceProvider();
+        var registry = new DurableDefinitionRegistry(services);
+        var legacy = Workflow.Durable<LegacyState>(envelope.PlanBinding.DefinitionId, envelope.PlanBinding.DefinitionVersion).Init<string>(_ => new LegacyState());
+        var definition = (label == "dynamic" ? legacy.Then<LegacyWaitStep>() : legacy.Wait(LegacyContracts.Typed, _ => LegacyContracts.Correlation)).Then<LegacyConsumer>().End().Build();
+        var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(store), registry, new Clock(Matched.AddDays(8)), new DurableDriverBudget(1, TimeSpan.FromMinutes(1)), projectionStore: store);
+        runtime.RegisterDefinition(definition);
+        registry.ResolveExecutor(definition.DefinitionId, definition.DefinitionVersion, envelope.PlanBinding.PlanFingerprint).Should().NotBeNull("the original global type and plan identities must match before importing untouched bytes");
+        // Explicit test compaction/import: journal positions rebase to 1/2; the captured
+        // envelope, runtime DTO, fact IDs, wait/fiber IDs and timestamps are unchanged.
+        var version = new StreamVersion(materialized ? 2 : 1);
+        var write = new CheckpointWrite(envelope.InstanceId, version, DurableExecutionEnvelopeV2.ContentType, bytes)
+        {
+            RuntimeState = runtimeState, DefinitionId = definition.DefinitionId, DefinitionVersion = definition.DefinitionVersion,
+            Status = materialized ? WorkflowInstanceStatus.Running : WorkflowInstanceStatus.Waiting
+        };
+        (await store.AppendAsync(new ProviderCommitBatch { StreamId = new WorkflowStreamId(envelope.InstanceId), ExpectedVersion = StreamVersion.Empty,
+            Events = materialized ? [registered, matched] : [registered], Checkpoint = write }, token)).IsSuccess.Should().BeTrue();
+        if (!materialized)
+            (await store.AppendAsync(new ProviderCommitBatch { StreamId = new WorkflowStreamId(envelope.InstanceId), ExpectedVersion = version, Events = [matched] }, token)).IsSuccess.Should().BeTrue();
+        (await store.LoadTailAsync(new WorkflowStreamId(envelope.InstanceId), version, token)).Should().HaveCount(materialized ? 0 : 1);
+        await Until(() => Task.FromResult(observation.Envelope != null), runtime, envelope.InstanceId);
+        var seen = observation.Envelope!;
+        seen.EventId.Should().Be(EventId.Create("legacy-" + label + "-E"));
+        seen.OccurredAt.Should().Be(Matched);
+        seen.OccurredAt.Offset.Should().Be(TimeSpan.Zero);
+        seen.CausationEventId.Should().BeNull();
+        if (label == "structural") { observation.Value.Should().Be("legacy-value"); observation.Error.Should().BeNull(); }
+        else { observation.Value.Should().BeNull(); observation.Error.Should().BeOfType<ArgumentException>().Which.Message.Should().Contain("durable awaited binding"); }
+        (await Events(store, envelope.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle().Which.WaitId.Should().Be(matched.WaitId);
+        (await Aggregate(store, envelope.InstanceId)).WaitState.PendingResumes.Should().BeEmpty();
+    }
+
+    private static string LegacyFolder()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
+        {
+            var path = Path.Combine(d.FullName, "verification", "tla", "durable-coverage", "fixtures", "D01-legacy");
+            if (Directory.Exists(path)) return path;
+        }
+        throw new DirectoryNotFoundException("D01 genuine legacy bytes must be available.");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-645")]
+    public async Task OrdinaryDelay_PreservesPendingMetadataUntilItsEligibleConsumer(bool dynamic)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new DurableTestStore();
+        var recorder = new Recorder { Typed = true };
+        using var services = Services(recorder);
+        var clock = new Clock(Matched);
+        var runtime = Runtime(store, services, clock);
+        var builder = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State());
+        var definition = (dynamic ? builder.Then<DynamicWait>() : builder.Wait(Typed, _ => Correlation))
+            .Delay(TimeSpan.FromMinutes(1)).Then<Capture>().Then<Following>().End().Build();
+        runtime.RegisterDefinition(definition);
+        var begun = await runtime.StartOrGetAsync<string, State>("delay", definition.DefinitionId, definition.DefinitionVersion, "input", token);
+        await Until(() => Active(store, begun.InstanceId), runtime, begun.InstanceId);
+        var ingress = new DurableWorkflowEventIngressCore(runtime, store, store, false);
+        await ingress.AcceptAsync(WorkflowInboundEvent<Payload>.Create(Typed, InputId, Correlation, CauseId, Original,
+            new WorkflowEventRoute.Direct(begun.InstanceId), new Payload { Value = "independent" }), token);
+        await Until(async () => (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value.RuntimeState.ActiveTimers.Count == 1, runtime, begun.InstanceId);
+        var checkpoint = (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value;
+        checkpoint.RuntimeState.PendingResumes.Should().ContainSingle().Which.OriginalCausationEventId.Should().Be(CauseId);
+        DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload).OwnedObligations.Should().ContainSingle(o => o.Kind == DurableOwnedObligationKind.PendingResume && o.PayloadTypeBinding != null);
+        (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().BeEmpty();
+        recorder.Seen.Should().BeEmpty();
+        clock.Now = clock.Now.AddMinutes(1);
+        var due = await store.ClaimDueAsync(new TimerClaimRequest(clock.Now, 10, clock.Now, TimeSpan.FromMinutes(1)), token);
+        due.Should().ContainSingle();
+        foreach (var fire in due)
+        {
+            await new DurableCommandProcessor(store).ProcessAsync(fire, token);
+            await store.CompleteAsync(fire.TimerId, token);
+        }
+        using var replacementServices = Services(recorder);
+        var cold = Runtime(store, replacementServices, clock);
+        cold.RegisterDefinition(definition);
+        await Until(() => Task.FromResult(recorder.Following.Count == 1), cold, begun.InstanceId);
+        var seen = recorder.Seen.Should().ContainSingle().Subject;
+        seen.OccurredAt.Should().Be(Original.ToUniversalTime());
+        seen.CausationEventId.Should().Be(CauseId);
+        recorder.Value.Should().Be("independent");
+        (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle();
+    }
+
+    [Fact]
+    [Trait("AC", "AC-643")]
+    public async Task DuplicateAndChangedCause_CannotConsumeAnEquivalentSuccessorWait()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new DurableTestStore();
+        var recorder = new Recorder { Typed = true };
+        using var services = Services(recorder);
+        var runtime = Runtime(store, services, new Clock(Matched));
+        var definition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State())
+            .Wait(Typed, _ => Correlation).Then<Capture>().Then<DynamicWait>().Then<Capture>().Then<Following>().End().Build();
+        runtime.RegisterDefinition(definition);
+        var begun = await runtime.StartOrGetAsync<string, State>("successor", definition.DefinitionId, definition.DefinitionVersion, "input", token);
+        await Until(() => Active(store, begun.InstanceId), runtime, begun.InstanceId);
+        var first = (await Aggregate(store, begun.InstanceId)).WaitState.ActiveWaits.Single().WaitId;
+        var ingress = new DurableWorkflowEventIngressCore(runtime, store, store, false);
+        WorkflowInboundEvent<Payload> Input(EventId id, EventId cause, string value) => WorkflowInboundEvent<Payload>.Create(Typed, id, Correlation, cause, Original,
+            new WorkflowEventRoute.Direct(begun.InstanceId), new Payload { Value = value });
+        (await ingress.AcceptAsync(Input(InputId, CauseId, "independent"), token)).Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
+        await Until(async () => recorder.Seen.Count == 1 && await Active(store, begun.InstanceId), runtime, begun.InstanceId);
+        var next = (await Aggregate(store, begun.InstanceId)).WaitState.ActiveWaits.Single().WaitId;
+        next.Should().NotBe(first);
+        (await ingress.AcceptAsync(Input(InputId, CauseId, "independent"), token)).Should().BeOfType<WorkflowEventAcceptanceResult.Duplicate>();
+        (await ingress.AcceptAsync(Input(InputId, EventId.Create("different-C"), "independent"), token)).Should().BeOfType<WorkflowEventAcceptanceResult.Rejected>().Which.Reason.Should().BeOfType<WorkflowEventAcceptanceRejection.EventConflict>();
+        (await Aggregate(store, begun.InstanceId)).WaitState.ActiveWaits.Should().ContainSingle().Which.WaitId.Should().Be(next);
+        var second = EventId.Create("metadata-E2");
+        (await ingress.AcceptAsync(Input(second, EventId.Create("C2"), "second"), token)).Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
+        await Until(() => Task.FromResult(recorder.Following.Count == 1), runtime, begun.InstanceId);
+        recorder.Seen.Select(e => e.EventId).Should().Equal(InputId, second);
+        recorder.Seen.Last().CausationEventId.Should().Be(EventId.Create("C2"));
+        recorder.Seen[0].GetPayload(Typed).Value.Should().Be("independent");
+        recorder.Seen[1].GetPayload(Typed).Value.Should().Be("second");
+        (await store.GetByEventIdAsync(InputId, token)).Value.State.Should().Be(InboxRecordState.Applied);
+        (await store.GetByEventIdAsync(second, token)).Value.State.Should().Be(InboxRecordState.Applied);
+        (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Select(e => e.WaitId).Should().Equal(first, next);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-643")]
+    public async Task Publication_UsesConsumedEventIdentityRatherThanItsOriginalCause(bool hasCause)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new DurableTestStore();
+        var recorder = new Recorder { Typed = true };
+        using var services = Services(recorder);
+        var clock = new Clock(Matched);
+        var runtime = Runtime(store, services, clock);
+        var outgoing = WorkflowEventContract.Create(EventName.Create("published-after-resume"), new EventContractVersion(3));
+        var definition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State())
+            .Wait(Typed, _ => Correlation).Then<Capture>().Publish(outgoing, _ => Correlation).End().Build();
+        runtime.RegisterDefinition(definition);
+        var begun = await runtime.StartOrGetAsync<string, State>("publication", definition.DefinitionId, definition.DefinitionVersion, "input", token);
+        var ingress = new DurableWorkflowEventIngressCore(runtime, store, store, false);
+        await ingress.AcceptAsync(WorkflowInboundEvent<Payload>.Create(Typed, InputId, Correlation, hasCause ? CauseId : null, Original,
+            new WorkflowEventRoute.Direct(begun.InstanceId), new Payload { Value = "independent" }), token);
+        await Until(() => Task.FromResult(recorder.Seen.Count == 1), runtime, begun.InstanceId);
+        clock.Now = Matched.AddDays(5);
+        await Until(async () => (await store.GetAsync(begun.InstanceId, token)).Value.Status == WorkflowInstanceStatus.Completed, runtime, begun.InstanceId);
+        var claimed = await store.ClaimAsync(new OutboxClaimRequest(10, clock.Now, TimeSpan.FromMinutes(1)) { KindSelector = OutboxKindSelector.Including(OutboxKinds.WorkflowEvent) }, token);
+        var sent = global::OrcaCore.Engine.Durable.Outbox.DurableWorkflowOutboundEventCodec.Decode(claimed.Should().ContainSingle().Subject.Payload);
+        sent.CausationEventId.Should().Be(InputId.Value);
+        sent.OccurredAt.Should().Be(clock.Now);
+        recorder.Seen.Single().CausationEventId.Should().Be(hasCause ? CauseId : null);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-644")]
+    public async Task KernelMatchWithoutInboundEnvelope_UsesRegisteredWaitAndStoredMatchTime()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new DurableTestStore();
+        var recorder = new Recorder { Typed = false };
+        using var services = Services(recorder);
+        var runtime = Runtime(store, services, new Clock(Matched));
+        var definition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State())
+            .Wait(Untyped, _ => Correlation).Then<Capture>().Then<Following>().End().Build();
+        runtime.RegisterDefinition(definition);
+        var begun = await runtime.StartOrGetAsync<string, State>("kernel", definition.DefinitionId, definition.DefinitionVersion, "input", token);
+        var wait = (await Aggregate(store, begun.InstanceId)).WaitState.ActiveWaits.Single();
+        (await new DurableCommandProcessor(store).ProcessAsync(new DurableWaitMatchedCommand(CommandId.New(), begun.InstanceId, Matched, wait.WaitId, InputId), token))
+            .Outcome.Should().Be(DurableCommandOutcome.Committed);
+        await Until(() => Task.FromResult(recorder.Following.Count == 1), runtime, begun.InstanceId);
+        var seen = recorder.Seen.Should().ContainSingle().Subject;
+        seen.EventContract.EventName.Should().Be(Untyped.EventName);
+        seen.EventContract.Version.Should().Be(Untyped.Version);
+        seen.CorrelationId.Should().Be(Correlation);
+        seen.OccurredAt.Should().Be(Matched);
+        seen.CausationEventId.Should().BeNull();
+        recorder.WrongType.Should().BeOfType<InvalidOperationException>().Which.Message.Should().Contain("does not contain a payload");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TypedBytesOnPayloadlessWait_DoNotAuthorizeEvenTheirActualInboundType(bool dynamic)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new DurableTestStore();
+        var recorder = new Recorder { Typed = false };
+        using var services = Services(recorder);
+        var runtime = Runtime(store, services, new Clock(Matched));
+        var start = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State());
+        var definition = (dynamic ? start.Then<DynamicWait>() : start.Wait(Untyped, _ => Correlation)).Then<Capture>().End().Build();
+        runtime.RegisterDefinition(definition);
+        var begun = await runtime.StartOrGetAsync<string, State>("payloadless-with-bytes", definition.DefinitionId, definition.DefinitionVersion, "input", token);
+        await Until(() => Active(store, begun.InstanceId), runtime, begun.InstanceId);
+        var ingress = new DurableWorkflowEventIngressCore(runtime, store, store, false);
+        await ingress.AcceptAsync(WorkflowInboundEvent<Payload>.Create(Typed, InputId, Correlation, CauseId, Original,
+            new WorkflowEventRoute.Direct(begun.InstanceId), new Payload { Value = "must-not-materialize" }), token);
+        await Until(async () => (await store.GetAsync(begun.InstanceId, token)).Value.Status == WorkflowInstanceStatus.Completed, runtime, begun.InstanceId);
+        recorder.Seen.Should().ContainSingle();
+        recorder.ActualPayloadError.Should().BeOfType<ArgumentException>().Which.Message.Should().Contain("durable awaited binding");
+        recorder.WrongType.Should().BeOfType<ArgumentException>();
+        recorder.Value.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task QueuedThrottle_PreservesExactPendingMetadataUntilActualDispatch(bool dynamic)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        var token = deadline.Token;
+        using var store = new DurableTestStore();
+        var recorder = new Recorder { Typed = true };
+        var gate = new ThrottleGate();
+        using var services = new ServiceCollection().AddSingleton(recorder).AddSingleton(gate).AddTransient<ThrottledConsumer>().AddTransient<DynamicWait>().AddTransient<Following>().BuildServiceProvider();
+        var registry = new DurableDefinitionRegistry(int.MaxValue, services, new Dictionary<Type, int> { [typeof(ThrottledConsumer)] = 1 });
+        var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(store), registry, new Clock(Matched), new DurableDriverBudget(1, TimeSpan.FromMinutes(1)), projectionStore: store);
+        var occupancy = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State()).Then<ThrottledConsumer>().End().Build();
+        runtime.RegisterDefinition(occupancy);
+        var occupying = await runtime.StartOrGetAsync<string, State>("occupier", occupancy.DefinitionId, occupancy.DefinitionVersion, "input", token);
+        var held = runtime.DriveAsync(occupying.InstanceId, token);
+        Task? queued = null;
+        try
+        {
+            await gate.Entered.Task.WaitAsync(token);
+            var builder = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State());
+            var definition = (dynamic ? builder.Then<DynamicWait>() : builder.Wait(Typed, _ => Correlation)).Then<ThrottledConsumer>().Then<Following>().End().Build();
+            runtime.RegisterDefinition(definition);
+            var begun = await runtime.StartOrGetAsync<string, State>("queued", definition.DefinitionId, definition.DefinitionVersion, "input", token);
+            await Until(() => Active(store, begun.InstanceId), runtime, begun.InstanceId);
+            var ingress = new DurableWorkflowEventIngressCore(runtime, store, store, false);
+            await ingress.AcceptAsync(WorkflowInboundEvent<Payload>.Create(Typed, InputId, Correlation, CauseId, Original,
+                new WorkflowEventRoute.Direct(begun.InstanceId), new Payload { Value = "independent" }), token);
+            for (var n = 0; n < 6; n++)
+            {
+                var before = DurableExecutionEnvelopeV2.Deserialize((await store.LoadCheckpointAsync(begun.InstanceId, token)).Value.Payload);
+                if (before.Fibers.Any(f => f.Blocked?.ObligationId.StartsWith("step-throttle:", StringComparison.Ordinal) == true)) break;
+                await runtime.DriveAsync(begun.InstanceId, token);
+            }
+            var blockedCut = DurableExecutionEnvelopeV2.Deserialize((await store.LoadCheckpointAsync(begun.InstanceId, token)).Value.Payload);
+            blockedCut.Fibers.Should().ContainSingle(f => f.Blocked != null && f.Blocked.ObligationId.StartsWith("step-throttle:", StringComparison.Ordinal));
+            // Enter only after observing the completed blocking commit. Checking whether
+            // an earlier asynchronous turn happens to have completed would be a race.
+            queued = runtime.DriveAsync(begun.InstanceId, token);
+            while (registry.StepThrottleSnapshots.Single().WaitDepth != 1)
+            {
+                if (queued.IsCompleted)
+                {
+                    var result = await (Task<DurableSegmentResult>)queued;
+                    Assert.Fail($"Post-block drive ended before queue entry: {result.Outcome}, {result.Message}, committed={result.CommittedProgress}");
+                }
+                token.ThrowIfCancellationRequested();
+                await Task.Yield();
+            }
+            registry.StepThrottleSnapshots.Should().ContainSingle().Which.WaitDepth.Should().Be(1);
+            queued.IsCompleted.Should().BeFalse();
+            var checkpoint = (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value;
+            var pending = checkpoint.RuntimeState.PendingResumes.Should().ContainSingle().Subject;
+            pending.OriginalCausationEventId.Should().Be(CauseId);
+            pending.OriginalOccurredAt.Should().Be(Original.ToUniversalTime());
+            var owner = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload).OwnedObligations.Single(o => o.ObligationId == pending.WaitId.ToString());
+            owner.PayloadTypeBinding.Should().StartWith("orcacore-resume-payload-v1:");
+            recorder.Seen.Should().BeEmpty();
+            (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().BeEmpty();
+            gate.Release.TrySetResult();
+            await Task.WhenAll(held, queued).WaitAsync(token);
+            await Until(async () => (await store.GetAsync(begun.InstanceId, token)).Value.Status == WorkflowInstanceStatus.Completed, runtime, begun.InstanceId);
+            var seen = recorder.Seen.Should().ContainSingle().Subject;
+            seen.OccurredAt.Should().Be(Original.ToUniversalTime());
+            seen.CausationEventId.Should().Be(CauseId);
+            recorder.Value.Should().Be("independent");
+            recorder.Following.Should().Equal(false);
+            (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle().Which.WaitId.Should().Be(pending.WaitId);
+        }
+        finally
+        {
+            gate.Release.TrySetResult();
+            if (queued != null) await Task.WhenAll(held, queued).WaitAsync(token);
+            else await held.WaitAsync(token);
+        }
+    }
+
+    private sealed class ThrottleGate
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+    private sealed class ThrottledConsumer(ThrottleGate gate, Recorder recorder) : IStep<State>
+    {
+        public async ValueTask<StepResult> ExecuteAsync(StepContext<State> context, CancellationToken token)
+        {
+            if (context.ResumedEvent is { } envelope)
+            {
+                recorder.Seen.Add(envelope);
+                recorder.Value = envelope.GetPayload(Typed).Value;
+            }
+            else
+            {
+                gate.Entered.TrySetResult();
+                await gate.Release.Task.WaitAsync(token);
+            }
+            return new StepResult.Completed();
+        }
     }
 
     private static ServiceProvider Services(Recorder recorder) => new ServiceCollection().AddSingleton(recorder)
@@ -113,9 +637,16 @@ public sealed class DurableResumeMetadataTests
     private sealed class Recorder
     {
         public bool Typed;
+        public bool FailFirst;
+        public List<StepExecutionContext> Attempts { get; } = [];
+        public List<bool> AttemptHasResume { get; } = [];
         public List<EventEnvelope> Seen { get; } = [];
         public List<bool> Following { get; } = [];
         public string? Value;
+        public string? SecondValue;
+        public Exception? ActualPayloadError;
+        public Exception? WrongName;
+        public Exception? WrongVersion;
         public Exception? WrongType;
     }
     private sealed class Gate : IStep<State>
@@ -131,14 +662,28 @@ public sealed class DurableResumeMetadataTests
     {
         public ValueTask<StepResult> ExecuteAsync(StepContext<State> context, CancellationToken token)
         {
+            recorder.Attempts.Add(context.Execution);
+            recorder.AttemptHasResume.Add(context.ResumedEvent is not null);
             if (context.ResumedEvent is { } envelope)
             {
                 recorder.Seen.Add(envelope);
-                if (recorder.Typed) recorder.Value = envelope.GetPayload(Typed).Value;
+                try
+                {
+                    var first = envelope.GetPayload(Typed);
+                    recorder.Value = first.Value;
+                    first.Value = "mutated-first-materialization";
+                    recorder.SecondValue = envelope.GetPayload(Typed).Value;
+                }
+                catch (Exception e) { recorder.ActualPayloadError = e; if (recorder.Typed) throw; }
+                try { _ = envelope.GetPayload(WorkflowEventContract<Payload>.Create(EventName.Create("wrong-name"), Typed.Version)); }
+                catch (Exception e) { recorder.WrongName = e; }
+                try { _ = envelope.GetPayload(WorkflowEventContract<Payload>.Create(Typed.EventName, new EventContractVersion(8))); }
+                catch (Exception e) { recorder.WrongVersion = e; }
                 try { _ = envelope.GetPayload(WorkflowEventContract<OtherPayload>.Create(Typed.EventName, Typed.Version)); }
                 catch (Exception e) { recorder.WrongType = e; }
             }
-            return ValueTask.FromResult<StepResult>(new StepResult.Completed());
+            return ValueTask.FromResult<StepResult>(recorder.FailFirst && context.Execution.AttemptNumber == 1
+                ? new StepResult.Failed(new OrcaCore.Abstractions.Errors.WorkflowLifecycleException("retry entered consumer")) : new StepResult.Completed());
         }
     }
     private sealed class Following(Recorder recorder) : IStep<State>
@@ -149,5 +694,5 @@ public sealed class DurableResumeMetadataTests
             return ValueTask.FromResult<StepResult>(new StepResult.Completed());
         }
     }
-    private sealed class Clock(DateTimeOffset now) : TimeProvider { public override DateTimeOffset GetUtcNow() => now; }
+    private sealed class Clock(DateTimeOffset now) : TimeProvider { public DateTimeOffset Now { get; set; } = now; public override DateTimeOffset GetUtcNow() => Now; }
 }

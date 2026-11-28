@@ -150,6 +150,12 @@ internal sealed record DurablePendingResume(
     byte[]? Payload,
     DateTimeOffset MatchedAt)
 {
+    /// <summary>Gets the original accepted event occurrence, absent in legacy or kernel matches.</summary>
+    public DateTimeOffset? OriginalOccurredAt { get; init; }
+
+    /// <summary>Gets the original accepted event's nullable causation identity.</summary>
+    public EventId? OriginalCausationEventId { get; init; }
+
     public int? EventContractVersion { get; init; }
 
     public FiberId? FiberId { get; init; }

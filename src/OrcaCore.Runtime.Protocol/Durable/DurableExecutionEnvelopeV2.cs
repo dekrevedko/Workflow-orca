@@ -301,6 +301,9 @@ public sealed record DurableFiberSchedulerState
 
 public sealed record DurableOwnedObligationState
 {
+    /// <summary>Gets the versioned nominal awaited payload binding; absent on legacy obligations.</summary>
+    public string? PayloadTypeBinding { get; init; }
+
     public required DurableOwnedObligationKind Kind { get; init; }
 
     public required string ObligationId { get; init; }

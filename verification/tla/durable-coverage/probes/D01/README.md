@@ -1,0 +1,15 @@
+# D01 reproducible probes
+
+Run from the repository root with the repository's .NET SDK and Python available.
+Freeze the complete source before provider or model qualification. Use ignored
+fresh output directories; logs and result JSON remain separate from source.
+
+`Invoke-ColdResumeProbe.ps1 -Provider PostgreSQL -Scenario dynamic -OutputDirectory .codex-run/pg_dynamic_<cut>` builds the retained worker and runs initialization plus separate seed, admission and reader processes. Set `ORCACORE_D01_CONNECTION` to a disposable database first. Repeat for `buffered` and for `SQLServer`: the complete provider set is exactly four cases. The PostgreSQL bootstrap creates only the fresh test namespace; provider roles initialize their own tables and migrations. SQL Server initializes its supplied namespace through its public provider role. Each case needs a unique output leaf/schema. Connections are not included in evidence. Dispose the test database/container after the area's work.
+
+The worker uses public callback-only ingress and actual provider ports. Its friend assembly supplies one-command internal driver controls for real checkpoint cuts. It asserts original UTC metadata, exact awaited nominal hash, first-consumer ownership, same-header compatible-shape wrong-type rejection, actual match/consumption facts and Applied inbox state. Separate processes have independent DI/registries; the dynamic descriptor appears in no structural Wait or Publish. This is provider integration evidence, not a clean-package, mixed-version, CLR-rename, native or hosted claim.
+
+For the eight reviewed source controls, create a separate detached Git worktree at the frozen candidate, then run `python verification/tla/durable-coverage/probes/D01/RunSourceControls.py --worktree <isolated-worktree> --output <fresh-absolute-output>`. The runner refuses the authoring worktree. Each actual source removal requires its intended assertion line, exact selected discovery, nonzero failed rows and adjacent passes. It restores exact source bytes and requires both 46-case positive runs. Only remove the separately owned worktree after successful restoration and evidence review.
+
+`./scripts/verification/Invoke-DurableExecutionModelQualification.ps1 -OutputDirectory <fresh-absolute-output>` executes all 40 existing durable execution profiles. Ordinary results require the named invariant/witness and complete search; temporal assumption controls require their sole configured property, actual temporal violation and lasso/stuttering trace. Metadata/JSON/type reflection and positive retry backoff are runtime oracles here; the existing step-outcome model's retry profile is zero-backoff. No new formal claim follows from replaying unchanged profiles.
+
+The immutable old-writer fixtures are consumed by four full driver imports and four PostgreSQL production-metadata decoder cases. Driver imports preserve untouched envelope/fact/runtime identities and assert the original plan fingerprint, while explicitly rebasing test-compacted journal positions to1/2. They do not reconstruct or claim the complete historical journal.

@@ -114,6 +114,8 @@ internal sealed class DurableWaitState
                     waitMatched.Payload,
                     waitMatched.OccurredAt)
                 {
+                    OriginalOccurredAt = waitMatched.OriginalOccurredAt,
+                    OriginalCausationEventId = waitMatched.OriginalCausationEventId,
                     EventContractVersion = waitMatched.EventContractVersion ?? matchedWait?.EventContractVersion,
                     WaitSequence = waitMatched.WaitSequence != 0
                         ? waitMatched.WaitSequence
@@ -185,6 +187,8 @@ internal sealed class DurableWaitState
                 pending.Payload,
                 pending.MatchedAt)
             {
+                OriginalOccurredAt = pending.OriginalOccurredAt,
+                OriginalCausationEventId = pending.OriginalCausationEventId,
                 EventContractVersion = pending.EventContractVersion,
                 WaitSequence = pending.WaitSequence,
                 FiberId = pending.FiberId,

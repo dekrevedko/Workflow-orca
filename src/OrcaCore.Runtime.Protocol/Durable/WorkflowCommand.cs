@@ -120,6 +120,9 @@ public sealed record DurableEventRouteEnvelope
 /// </summary>
 public sealed record ScheduleTimerCommand : WorkflowCommand
 {
+    /// <summary>Gets pending resumes consumed atomically when parking an entered retry attempt.</summary>
+    public IReadOnlyList<WaitId> ConsumedResumeWaitIds { get; init; } = [];
+
     public FiberId? FiberId { get; init; }
 
     public ScopeId? ScopeId { get; init; }
