@@ -31,6 +31,7 @@ public sealed partial class OpenSpecCorpusGuards
     private static void ProjectRecoveryRegistry(JsonObject current)
     {
         ProjectContinuationRegistry(current);
+        ProjectAddressedWakeRegistry(current);
         var row = current["latestGovernanceRecovery"]!.AsObject();
         row.Count.Should().Be(10);
         row["implementationCheckpoint"]!.GetValue<string>().Should().Be(RecoveryImplementation);
@@ -135,6 +136,7 @@ public sealed partial class OpenSpecCorpusGuards
     internal static string BeforeScopedGrantAdmission(string root, string path, string current)
     {
         current = BeforeContinuationAmendment(root, path, current);
+        current = BeforeAddressedWake(root, path, current);
         if (path == "docs/specs/04-requirements-core-runtime.md")
         {
             // CR-003 now describes compiled execution as already required by CR-002 and CR-015.

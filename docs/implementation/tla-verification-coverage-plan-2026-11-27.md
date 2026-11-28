@@ -1,6 +1,6 @@
 # Engine protocol verification coverage plan
 
-Created: 2026-11-27. Status: E00–E08 complete; ephemeral area independently approved by Astra 6.2.
+Created: 2026-11-27. Status: E00–E08 reviewed; final master integration qualification in progress.
 Qualification is limited to the recorded finite bounds and local executable schedules.
 
 Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
@@ -399,6 +399,14 @@ and checked tree, CI status separately from local outcomes, and any deferred low
 questions. Only then mark the ephemeral area complete and draft the durable-area plan.
 
 ## Current handoff
+
+The final precommit fetch advanced master to `131cfbd0` (DAG/provider PR #49).
+The reviewed E08 closeout is preserved at `e25356be`. Integration follows the
+[approved differential qualification design](../../verification/tla/ephemeral-coverage/E08-master-sync-test-design.md):
+compose shared history/inventory guards, retain immutable prior evidence, freeze
+the merged tree and rerun affected runtime, full required guards and package
+qualification. Final merged-tree execution/review is pending. The original E08
+qualification below remains attached to its original tested revision.
 
 E00–E08 are complete and independently reviewed by Astra 6.2. The
 [final area verdict](../../verification/tla/ephemeral-coverage/E08-astra-review.md)

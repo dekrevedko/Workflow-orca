@@ -1,9 +1,9 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 247,
-  "recordBytes": 66201,
-  "recordSha256": "9647860cda14442e4122b4203caa159315569272d80a1e79ff7e65ddb9810a82",
+  "recordCount": 248,
+  "recordBytes": 66474,
+  "recordSha256": "41d3f7d5982ef3fb05ebc6495595aa24b6fe78eb4609751b05e1e72c05c4bf10",
   "semanticApprovalEligible": true,
   "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
@@ -188,11 +188,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 57,
-  "capabilityDirectoryBytes": 4581,
-  "capabilityDirectorySha256": "444b88108c9a7516128d8f8cd297110dbc205f927d26162f998de33235ec388d",
-  "artifactPath": "openspec/changes/repair-ephemeral-continuation-commit-boundaries/artifacts/e06-openspec-provenance-2026-11-27.md",
-  "artifactNormalizedSha256": "a9d5ee132b2b0ca3f9ebae67dc7b81fc4ffd5ac186b6ec0aded51b4b8ce705a7",
+  "capabilityDirectoryCount": 58,
+  "capabilityDirectoryBytes": 4665,
+  "capabilityDirectorySha256": "cf8b19f3c4fd42e056115c2b2c2b0ddbfa541b7739401b92a0b2de2cfa60a41d",
+  "artifactPath": "openspec/changes/repair-ephemeral-continuation-commit-boundaries/artifacts/e08-integrated-openspec-provenance-2026-11-27.md",
+  "artifactNormalizedSha256": "5ee58f691456ed8880180ab71a292bed6556637dc462d1f1572eaaf4fc2b963d",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",
@@ -201,8 +201,8 @@
     },
     {
       "path": "openspec/specs/durable-persistence-and-outbox/spec.md",
-      "bytes": 21896,
-      "sha256": "3ac341bc16c216425967b1efe180fd17b8c935e63990b70863ecc01b036a6e55"
+      "bytes": 24816,
+      "sha256": "fd4d8e8db85c16408c4f9264d0a17906217d39168ae4bbe52998c70e67bcfc04"
     },
     {
       "path": "openspec/specs/durable-runtime/spec.md",
@@ -278,5 +278,5 @@
   "canonicalContentRecordFormat": "path\\tLF-normalized UTF-8 bytes\\tSHA-256; ordinal path order, LF rows and one final LF",
   "canonicalContentCount": 16,
   "canonicalContentBytes": 1889,
-  "canonicalContentSha256": "eee9be8bae4582ff9adaedac3e8f387d2e05577091f46ba0a25a0fc74c3820f5"
+  "canonicalContentSha256": "9ee2d65b752a930dbf7d763bb06ffb771fda0a51a46b5106515392b959178ff2"
 }

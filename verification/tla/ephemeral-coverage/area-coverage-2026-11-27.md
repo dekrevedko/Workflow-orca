@@ -1,6 +1,8 @@
 # Ephemeral verification area coverage
 
-Status: E00–E08 complete; [independently approved by Astra 6.2](E08-astra-review.md).
+Status: original E00–E08 qualification [approved by Astra 6.2](E08-astra-review.md);
+final master integration qualification in progress under the
+[differential design](E08-master-sync-test-design.md).
 Branch: `codex/ephemeral-tla-coverage-plan`. E08's tested commit is
 `5292f94bdec6bdec1fdf92b9f64f74a44c0c7001`, tree
 `6f65bf9cb0a222ce561108d5b2c1bb85a97bba4b`. Master remains integrated at
