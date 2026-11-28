@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "phase": "Implementation",
+  "phase": "Complete",
   "designSha256": "f76a7001e1d4d18e4d78b4bde786d7f4e78a784df36ae8656949c5f384ca8bd9",
   "stages": [
     {
@@ -31,19 +31,19 @@
     {
       "name": "executable-evidence",
       "task": "3.3",
-      "state": "Open"
+      "state": "Complete"
     },
     {
       "name": "refreeze",
       "task": "3.4",
-      "state": "Open"
+      "state": "Complete"
     },
     {
       "name": "independent-approval",
       "task": "3.4",
-      "state": "Open"
+      "state": "Complete"
     }
   ],
   "finalReview": "verification/tla/ephemeral-coverage/E06-astra-review.md",
-  "finalReviewSha256": null
+  "finalReviewSha256": "7ce13cbbc1754fdc3d306615288a06db360af39058819be5a59d71c37a32eff5"
 }
