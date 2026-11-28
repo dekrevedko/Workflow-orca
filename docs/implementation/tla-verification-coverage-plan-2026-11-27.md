@@ -1,6 +1,6 @@
 # Engine protocol verification coverage plan
 
-Created: 2026-11-27. Status: E00–E02 complete; E03 implementation in qualification.
+Created: 2026-11-27. Status: E00–E03 complete; E04 is next.
 Qualification is limited to the recorded finite bounds and local executable schedules.
 
 Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
@@ -126,7 +126,7 @@ No existing results are newly rerun merely by writing this plan.
 | 0 | E00 — current-source and executable-coverage inventory | Complete; Astra reviewed | [Inventory and current evidence](../../verification/tla/ephemeral-coverage/E00-coverage-inventory.md) |
 | 1 | E01 — attempt deadline election and publication | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E01-implementation-evidence.md) |
 | 2 | E02 — retry authority and physical capacity | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E02-implementation-evidence.md) |
-| 3 | E03 — shutdown admission and stable quiescence | In qualification; design approved | [Reviewed design](../../verification/tla/ephemeral-coverage/E03-shutdown-quiescence-test-design.md) |
+| 3 | E03 — shutdown admission and stable quiescence | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E03-implementation-evidence.md) |
 | 4 | E04 — queued resource grant versus terminal cancellation | Pending | Gap decision relative to E02/E03; exact-obligation test design |
 | 5 | E05 — structured joins, item admission and residual work | Pending | Public-policy model/reference tests with late-work schedules |
 | 6 | E06 — wait/timer handover against current execution | Pending | Updated correspondence/composition audit; extend only remaining seams |
@@ -394,16 +394,17 @@ questions. Only then mark the ephemeral area complete and draft the durable-area
 
 ## Current handoff
 
-E00–E02 are complete and independently reviewed by Astra 6.2. E02's tested integration
-checkpoint `b0a39d41` includes master `5051a230` (periodic and closeout fetches).
-All 35 E02 model profiles, 603 ephemeral tests and 20 guards pass their configured
-criteria; the three isolated C# negative controls have exact expected diagnostics
-and 16 adjacent passing controls. E02 adds verification without a runtime repair.
-Its retained evidence and [independent review](../../verification/tla/ephemeral-coverage/E02-astra-review.md)
-record the finite safety limits. E01's earlier qualification remains historical;
-the full current suite includes its executable tests.
-Resume E03's shutdown-admission/stable-quiescence audit and test design after syncing
-master, then use Astra 6.2 for its case-entry review. E03 implementation has not started.
+E00–E03 are complete and independently reviewed by Astra 6.2. E03's tested checkpoint
+`9c1d8123` includes master `2e1afcc2` (periodic and closeout fetches).
+All 29 E03 model profiles, 609 ephemeral tests and 27 guards pass their configured
+criteria. Its two C# controls produce four exact expected assertion failures and
+two adjacent passing controls. E03 adds verification without a runtime repair.
+Its retained evidence and [independent review](../../verification/tla/ephemeral-coverage/E03-astra-review.md)
+record the factored finite safety bounds; no full Cartesian or liveness proof is
+claimed. Earlier qualifications remain historical; the current full suite includes
+their executable tests.
+Continue automatically with E04's queued-resource-grant/terminal-cancellation audit
+and reviewed test design after syncing master. E04 implementation has not started.
 Keep completion evidence in the ledger rather than replacing this file with a new plan.
 
 Initial plan review: the [historical Sol review](../review/tla-ephemeral-plan-sol-review-2026-11-27.md)

@@ -1,6 +1,11 @@
 # E03 — shutdown admission and stable quiescence design
 
-Date: 2026-11-27. Status: awaiting Astra 6.2 design review; no E03 implementation.
+Date: 2026-11-27. Status: implemented and independently reviewed by Astra 6.2.
+The [pre-implementation verdict](E03-astra-design-review.md) retains the original
+approved design hash. [Implementation evidence](E03-implementation-evidence.md),
+[crosswalk](../ephemeral-shutdown-quiescence/crosswalk.md) and
+[final review](E03-astra-review.md) record the refined atomic cuts, factored model
+bounds, actual results and final artifact hashes.
 Entry HEAD `df566d961ad463fa139fae4f851d74ceaebca864` on
 `codex/ephemeral-tla-coverage-plan` integrates master
 `2e1afcc2f70e71e6554074a785984c8ccb64b121` (DAG journey/idle worker changes).
