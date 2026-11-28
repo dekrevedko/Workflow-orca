@@ -5,7 +5,7 @@ $OutputDirectory=[IO.Path]::GetFullPath($OutputDirectory)
 if(Test-Path -LiteralPath $OutputDirectory){throw "Model evidence directory must be fresh."}
 New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
 $repo=(Get-Location).Path;$revision=Assert-EphemeralRepositoryClean $repo;$records=@()
-foreach($suite in @(@{id='durable-wait-handoff';module='DurableWaitHandoff';count=7},@{id='durable-event-timeout';module='EventTimeout';count=9},@{id='durable-continuation-lease';module='ContinuationLease';count=11},@{id='durable-step-outcome';module='DurableStepOutcome';count=15},@{id='durable-continuation-overlap';module='ContinuationOverlap';count=3},@{id='durable-continuation-origin';module='ContinuationOrigin';count=6},@{id='durable-continuation-reset';module='ContinuationReset';count=3})){
+foreach($suite in @(@{id='durable-wait-handoff';module='DurableWaitHandoff';count=7},@{id='durable-event-timeout';module='EventTimeout';count=9},@{id='durable-continuation-lease';module='ContinuationLease';count=11},@{id='durable-step-outcome';module='DurableStepOutcome';count=16},@{id='durable-continuation-overlap';module='ContinuationOverlap';count=3},@{id='durable-continuation-origin';module='ContinuationOrigin';count=6},@{id='durable-continuation-reset';module='ContinuationReset';count=3})){
  $dir="verification/tla/$($suite.id)";$output=Join-Path $OutputDirectory $suite.id
  if(Test-Path $output){throw 'Evidence must be fresh'}
  $profiles=@(Get-Content "$dir/profiles.json" -Raw|ConvertFrom-Json)

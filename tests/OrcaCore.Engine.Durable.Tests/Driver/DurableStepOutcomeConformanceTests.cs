@@ -33,6 +33,7 @@ public sealed class DurableStepOutcomeConformanceTests
         internal TaskCompletionSource Entered { get; } = NewSignal();
         internal TaskCompletionSource Release { get; } = NewSignal();
         internal TaskCompletionSource Returned { get; } = NewSignal();
+        internal TaskCompletionSource<Exception?> LateTokenUse { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal bool LateRetry { get; init; }
         internal bool ThrowLate { get; init; }
         internal DateTimeOffset? ReturnedAt { get; set; }
@@ -53,6 +54,11 @@ public sealed class DurableStepOutcomeConformanceTests
                 // Deliberately ignore cancellation: logical timeout does not prove physical return.
                 if (recorder.Cooperative) await recorder.Release.Task.WaitAsync(token);
                 else await recorder.Release.Task;
+                if (recorder.LateRetry)
+                {
+                    try { _ = token.WaitHandle.WaitOne(0); recorder.LateTokenUse.TrySetResult(null); }
+                    catch (Exception error) { recorder.LateTokenUse.TrySetResult(error); }
+                }
                 recorder.ReturnedAt = context.TimeProvider.GetUtcNow();
                 recorder.Returned.TrySetResult();
                 if (recorder.ThrowLate) throw new IOException("D04 controlled late physical throw");
@@ -68,12 +74,20 @@ public sealed class DurableStepOutcomeConformanceTests
     {
         private long ticks = DateTimeOffset.UnixEpoch.AddYears(60).UtcTicks;
         internal TaskCompletionSource<Timer> Registered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                internal int Notifications;
+        internal int Notifications;
+        internal bool QuiescentDispose;
+        internal DateTimeOffset? RollbackAtInitialArm;
+        private readonly ConcurrentQueue<DateTimeOffset> initialReads = new();
         internal void Set(DateTimeOffset time) => Interlocked.Exchange(ref ticks, time.UtcTicks);
-        public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref ticks), TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => initialReads.TryDequeue(out var next) ? next : new(Interlocked.Read(ref ticks), TimeSpan.Zero);
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            var timer = new Timer(this, callback, state, dueTime); Registered.TrySetResult(timer); return timer;
+            var timer = new Timer(this, callback, state, dueTime);
+            if (RollbackAtInitialArm is { } boundary)
+            {
+                Set(boundary.AddTicks(-1)); initialReads.Enqueue(boundary); initialReads.Enqueue(boundary.AddTicks(-1));
+            }
+            Registered.TrySetResult(timer); return timer;
         }
         internal sealed class Timer(HeldClock clock, TimerCallback callback, object? state, TimeSpan dueTime) : ITimer
         {
@@ -82,6 +96,18 @@ public sealed class DurableStepOutcomeConformanceTests
             private TaskCompletionSource? nextChange;
             internal Task ObserveNextChange() { nextChange = NewSignal(); return nextChange.Task; }
             private bool disposed;
+            private Task? heldCallback;
+            private readonly ManualResetEventSlim releaseCallback = new();
+            internal TaskCompletionSource CallbackEntered { get; } = NewSignal();
+            internal bool DisposeWouldBlock { get; private set; }
+            internal void StartHeldCallback()
+            {
+                heldCallback = Task.Factory.StartNew(() =>
+                {
+                    CallbackEntered.TrySetResult(); releaseCallback.Wait(); callback(state);
+                }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            }
+            internal Task JoinCallback() => heldCallback ?? Task.CompletedTask;
             public bool Change(TimeSpan due, TimeSpan period)
             {
                 if (disposed) return false;
@@ -93,7 +119,15 @@ public sealed class DurableStepOutcomeConformanceTests
                 if (disposed) throw new InvalidOperationException("D04 cannot notify disposed timer");
                 Interlocked.Increment(ref clock.Notifications); callback(state);
             }
-            public void Dispose() => disposed = true;
+            public void Dispose()
+            {
+                disposed = true;
+                if (clock.QuiescentDispose && heldCallback is not null)
+                {
+                    releaseCallback.Set();
+                    DisposeWouldBlock = !heldCallback.Wait(TimeSpan.FromSeconds(2));
+                }
+            }
             public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
         }
     }
@@ -125,10 +159,10 @@ public sealed class DurableStepOutcomeConformanceTests
             {
                 "root" => root.Then<Body>().WithStepTimeout(TimeoutBudget).WithRetry(attempts).End().Build(),
                 "branch" => root.Parallel<int>(branches => branches.Branch(AuthoredBranchId.Create("one"), _ => new State(),
-                    branch => branch.Then<Body>().WithStepTimeout(TimeoutBudget).Return(state => state.Value.Value)))
+                    branch => branch.Then<Body>().WithStepTimeout(TimeoutBudget).WithRetry(attempts).Return(state => state.Value.Value)))
                     .WhenAll((_, values) => new State { Value = values.Single().Result }).End().Build(),
                 "item" => root.ForEach<int, State, int>(_ => [1], ForEachOptions.Create(1), _ => new State(),
-                    item => item.Then<Body>().WithStepTimeout(TimeoutBudget).Return(state => state.Value.Value))
+                    item => item.Then<Body>().WithStepTimeout(TimeoutBudget).WithRetry(attempts).Return(state => state.Value.Value))
                     .WhenAll((_, values) => new State { Value = values.Single().Result }).End().Build(),
                 _ => throw new ArgumentException("Unknown D04 area")
             };
@@ -251,6 +285,7 @@ public sealed class DurableStepOutcomeConformanceTests
             await h.Recorder.Entered.Task.WaitAsync(token); var timer = await h.Clock.Registered.Task.WaitAsync(token);
             var changes = timer.ChangeCount; var rearmed = timer.ObserveNextChange();
             h.Clock.Set(due.AddTicks(-1)); timer.Notify();
+            rearmed.IsCompleted.Should().BeTrue("[D04.early] the notification must synchronously schedule the remaining original deadline");
             var observed = await Task.WhenAny(run, rearmed).WaitAsync(token);
             observed.Should().BeSameAs(rearmed, "[D04.early] an early timer hint must rearm before selecting/cancelling");
             timer.ChangeCount.Should().Be(changes + 1); h.Recorder.Cancellations.Should().Be(0);
@@ -277,10 +312,12 @@ public sealed class DurableStepOutcomeConformanceTests
             await h.Recorder.Entered.Task.WaitAsync(token); var timer = await h.Clock.Registered.Task.WaitAsync(token);
             h.Clock.Set(original.TimeoutDeadline!.Value); timer.Notify(); await run;
             await h.Finish(token);
-            (await h.Value(token)).Should().Be(42); h.Registry.StepThrottleSnapshots.Should().ContainSingle().Which.ActiveSlots.Should().Be(1);
+            (await h.Value(token)).Should().Be(42); h.Registry.StepThrottleSnapshots.Should().ContainSingle().Which.ActiveSlots.Should().Be(1, "[D04.physical-slot] a timed-out physical body still owns its local slot");
             var checkpoint = (await h.Store.LoadCheckpointAsync(h.Id, token)).Value;
             var history = await h.History(token); history.OfType<WorkflowCompletedEvent>().Should().ContainSingle();
             h.Recorder.Release.TrySetResult(); await h.Recorder.Returned.Task.WaitAsync(token);
+            (await h.Recorder.LateTokenUse.Task.WaitAsync(token)).Should().BeNull(
+                "[D04.physical-token] the issued cancellation token remains usable until its physical author invocation returns");
             while (h.Registry.StepThrottleSnapshots.Single().ActiveSlots != 0) await Task.Delay(1, token);
             var after = (await h.Store.LoadCheckpointAsync(h.Id, token)).Value;
             after.StreamVersion.Should().Be(checkpoint.StreamVersion); after.Payload.Should().Equal(checkpoint.Payload,
@@ -373,33 +410,74 @@ public sealed class DurableStepOutcomeConformanceTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RequestedCancellation_IsNotAnEligibleDeadlineRetry(bool byOperator)
+    [InlineData("root", false)]
+    [InlineData("root", true)]
+    [InlineData("branch", false)]
+    [InlineData("branch", true)]
+    [InlineData("item", false)]
+    [InlineData("item", true)]
+    public async Task RequestedCancellation_IsNotAnEligibleDeadlineRetry(string area, bool byOperator)
     {
-        using var deadline = Deadline(); var token = deadline.Token; using var h = new Harness(2);
+        using var deadline = Deadline(); var token = deadline.Token; using var h = new Harness(2, area: area);
         h.Recorder.Cooperative = true; await h.Admit(token); using var host = new CancellationTokenSource();
         var run = h.Runtime.DriveAsync(h.Id, DurableDriveMode.Required, host.Token);
         try
         {
             await h.Recorder.Entered.Task.WaitAsync(token);
-            h.Clock.Set((await h.Envelope(token)).Fibers.Single().TimeoutDeadline!.Value.AddTicks(1));
+            h.Clock.Set((await h.Envelope(token)).Fibers.Single(f => f.AttemptInFlight).TimeoutDeadline!.Value.AddTicks(1));
             if (byOperator)
             {
                 await h.Processor.ProcessAsync(new CancelWorkflowCommand { CommandId = CommandId.New(), InstanceId = h.Id,
                     RequestedAt = h.Clock.GetUtcNow() }, token);
                 await run;
-                (await h.Store.GetAsync(h.Id, token)).Value.Status.Should().Be(WorkflowInstanceStatus.Cancelled);
+                (await h.Store.GetAsync(h.Id, token)).Value.Status.Should().Be(WorkflowInstanceStatus.Cancelled, "[D04.cancel] operator cancellation cannot become a retry timeout");
             }
             else
             {
                 host.Cancel(); Func<Task> cancelled = async () => await run;
-                await cancelled.Should().ThrowAsync<OperationCanceledException>();
+                await cancelled.Should().ThrowAsync<OperationCanceledException>("[D04.cancel] a requested host cancellation must retain its classification");
             }
             h.Recorder.Entries.Should().ContainSingle().Which.Attempt.Should().Be(1);
+            (await h.Envelope(token)).Fibers.Should().OnlyContain(f => f.RetryAttempt <= 1,
+                "[D04.cancel] requested cancellation must not commit a policy retry ordinal");
             (await h.History(token)).OfType<WorkflowStepFailedEvent>().Should().BeEmpty();
         }
         finally { h.Recorder.Release.TrySetResult(); try { await run; } catch (OperationCanceledException) { } }
+    }
+
+    [Fact]
+    public async Task TimerCleanup_DoesNotHoldOwnershipWhileQuiescingCallback()
+    {
+        using var deadline = Deadline(); var token = deadline.Token; using var h = new Harness();
+        h.Clock.QuiescentDispose = true; await h.Admit(token);
+        var run = h.Drive(token); HeldClock.Timer? timer = null;
+        try
+        {
+            await h.Recorder.Entered.Task.WaitAsync(token); timer = await h.Clock.Registered.Task.WaitAsync(token);
+            timer.StartHeldCallback(); await timer.CallbackEntered.Task.WaitAsync(token);
+            h.Recorder.Release.TrySetResult(); await run;
+            await timer.JoinCallback().WaitAsync(token);
+            timer.DisposeWouldBlock.Should().BeFalse("[D04.timer.dispose] callback quiescence cannot wait on the cleanup ownership lock");
+            await h.Finish(token); (await h.Value(token)).Should().Be(99);
+        }
+        finally { h.Recorder.Release.TrySetResult(); await run; if (timer is not null) await timer.JoinCallback().WaitAsync(token); }
+    }
+
+    [Fact]
+    public async Task InitialTimerArm_ClockRollbackCannotLeavePendingAttemptDisarmed()
+    {
+        using var deadline = Deadline(); var token = deadline.Token; using var h = new Harness();
+        await h.Admit(token); h.Clock.RollbackAtInitialArm = (await h.Envelope(token)).Fibers.Single().TimeoutDeadline!.Value;
+        var run = h.Drive(token);
+        try
+        {
+            await Task.WhenAny(run, h.Recorder.Entered.Task).WaitAsync(token);
+            h.Recorder.Entries.Should().BeEmpty("[D04.timer.arm] the initial deadline observation must select timeout before any rollback can leave it pending and disarmed");
+            await run; await h.Finish(token);
+            (await h.Store.GetAsync(h.Id, token)).Value.Status.Should().Be(WorkflowInstanceStatus.Failed);
+            (await h.History(token)).OfType<WorkflowStepFailedEvent>().Should().ContainSingle().Which.ErrorSummary.Should().Contain("WF-STEP-TIMEOUT");
+        }
+        finally { h.Recorder.Release.TrySetResult(); await run; }
     }
 
 }

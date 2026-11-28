@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
@@ -24,6 +25,30 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         EventEnvelope? resumedEvent,
         TimeProvider timeProvider,
         IReadOnlyList<DurableOwnedObligationState> ownedObligations,
+        DurablePolicyWinnerSelector? decision,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ExecuteStepCoreAsync(execution, fiber, instruction, rootState, resumedEvent,
+                timeProvider, ownedObligations, decision, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            decision?.ObserveException(error);
+            throw;
+        }
+    }
+
+    private async ValueTask<ExecutedStep> ExecuteStepCoreAsync(
+        StructuredExecutionState execution,
+        FiberRecord fiber,
+        CompiledInstruction instruction,
+        TState rootState,
+        EventEnvelope? resumedEvent,
+        TimeProvider timeProvider,
+        IReadOnlyList<DurableOwnedObligationState> ownedObligations,
+        DurablePolicyWinnerSelector? decision,
         CancellationToken cancellationToken)
     {
         var operationId = StepOperationId.Parse(
@@ -62,7 +87,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 timeProvider,
                 forEachItem,
                 resourceLease: leaseContext);
-            var result = await rootStep.ExecuteAsync(stepContext, cancellationToken).ConfigureAwait(false);
+            var result = await (decision is null
+                ? rootStep.ExecuteAsync(stepContext, cancellationToken)
+                : decision.ObserveAsync(() => rootStep.ExecuteAsync(stepContext, cancellationToken), cancellationToken)).ConfigureAwait(false);
             if (result is not StepResult.Failed && plan.DetachedAttemptState)
             {
                 var bytes = CoreWorkflowValueCodec.Serialize(stepContext.State, typeof(TState), out var detached);
@@ -85,16 +112,25 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         StepResult branchResult;
         try
         {
-            var invocation = await StructuredInvocationCache.ExecuteStepAsync(
-                branch.Input.BranchStateType,
-                step,
-                localState,
-                stepExecution,
-                resumedEvent,
-                timeProvider,
-                forEachItem,
-                leaseContext,
-                cancellationToken).ConfigureAwait(false);
+            async ValueTask<StructuredStepInvocationResult> Invoke()
+            {
+                try
+                {
+                    return await StructuredInvocationCache.ExecuteStepAsync(
+                        branch.Input.BranchStateType, step, localState, stepExecution, resumedEvent,
+                        timeProvider, forEachItem, leaseContext, cancellationToken).ConfigureAwait(false);
+                }
+                catch (TargetInvocationException error) when (error.InnerException is OperationCanceledException cancelled &&
+                    cancellationToken.IsCancellationRequested && cancelled.CancellationToken == cancellationToken)
+                {
+                    // The structured adapter wraps ordinary failures, but a recognized requested
+                    // cancellation keeps the same classification as a root invocation.
+                    ExceptionDispatchInfo.Capture(cancelled).Throw();
+                    throw;
+                }
+            }
+            var invocation = await (decision is null ? Invoke() : decision.ObserveAsync(Invoke, cancellationToken))
+                .ConfigureAwait(false);
             branchResult = invocation.Result;
             localState = invocation.State;
         }
@@ -179,7 +215,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         DurableCommandRuntime.StepCancellationScope? stepCancellation = null;
         CancellationTokenSource? timeoutCancellation = null;
         ITimer? timeoutTimer = null;
-        TaskCompletionSource? timeoutReached = null;
+        DurablePolicyWinnerSelector? decision = null;
+        var timeoutOwnership = new object();
+        var timeoutDisposed = false;
+        Task? timeoutCancellationWork = null;
         var timedOut = 0;
         try
         {
@@ -202,18 +241,36 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 }
 
                 timeoutCancellation = CancellationTokenSource.CreateLinkedTokenSource(policyToken);
-                timeoutReached = new TaskCompletionSource(
-                    TaskCreationOptions.RunContinuationsAsynchronously);
+                decision = new DurablePolicyWinnerSelector(context.TimeProvider, deadline,
+                    () =>
+                    {
+                        lock (timeoutOwnership)
+                        {
+                            if (timeoutDisposed) return;
+                            Interlocked.Exchange(ref timedOut, 1);
+                            timeoutCancellationWork = timeoutCancellation.CancelAsync();
+                        }
+                    },
+                    error => error is OperationCanceledException &&
+                        (cancellationToken.IsCancellationRequested || stepCancellation?.OperatorCancellationRequested == true));
+                // Arm only after assignment: Change may synchronously deliver a callback.
                 timeoutTimer = context.TimeProvider.CreateTimer(
                     _ =>
                     {
-                        Interlocked.Exchange(ref timedOut, 1);
-                        timeoutReached.TrySetResult();
-                        _ = timeoutCancellation.CancelAsync();
-                    },
-                    null,
-                    remaining,
-                    Timeout.InfiniteTimeSpan);
+                        TimeSpan? remainder;
+                        lock (timeoutOwnership)
+                        {
+                            if (timeoutDisposed) return;
+                            remainder = decision.OnTimer();
+                        }
+                        if (remainder is { } next)
+                        {
+                            try { timeoutTimer!.Change(next, Timeout.InfiniteTimeSpan); }
+                            catch (ObjectDisposedException) { /* Settlement may close the timer after classification. */ }
+                        }
+                    }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                if (decision.OnTimer() is { } initialDue)
+                    timeoutTimer.Change(initialDue, Timeout.InfiniteTimeSpan);
                 policyToken = timeoutCancellation.Token;
             }
 
@@ -227,13 +284,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     resumedEvent,
                     context.TimeProvider,
                     ownedObligations,
+                    decision,
                     policyToken).AsTask();
-                if (timeoutReached is not null)
+                if (decision is not null)
                 {
-                    if (await DurablePolicyWinnerSelector.TimeoutWonAsync(
-                            executionTask,
-                            timeoutReached.Task)
-                        .ConfigureAwait(false))
+                    if (!await decision.WaitForResultAsync(executionTask).ConfigureAwait(false))
                     {
                         if (!insideLease)
                         {
@@ -315,9 +370,38 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         }
         finally
         {
-            timeoutTimer?.Dispose();
-            timeoutCancellation?.Dispose();
-            stepCancellation?.Dispose();
+            Task? cancellationWork;
+            lock (timeoutOwnership)
+            {
+                timeoutDisposed = true;
+                cancellationWork = timeoutCancellationWork;
+            }
+            // ITimer.Dispose may synchronously quiesce a callback. It must never own the
+            // lock that callback enters; Change has the same outside-lock rule.
+            try { timeoutTimer?.Dispose(); }
+            finally
+            {
+                try
+                {
+                    if (timeoutCancellation is { } source)
+                    {
+                        if (cancellationWork is null || cancellationWork.IsCompleted)
+                        {
+                            _ = cancellationWork?.Exception;
+                            source.Dispose();
+                        }
+                        else
+                        {
+                            _ = cancellationWork.ContinueWith(completed =>
+                            {
+                                _ = completed.Exception;
+                                source.Dispose();
+                            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+                        }
+                    }
+                }
+                finally { stepCancellation?.Dispose(); }
+            }
         }
     }
 
