@@ -1,6 +1,10 @@
 # E02 — retry authority and physical capacity design
 
-Date: 2026-11-27. Status: awaiting Astra 6.2 design review; implementation not started.
+Date: 2026-11-27. Status: implemented and independently reviewed by Astra 6.2.
+The [pre-implementation approval](E02-astra-design-review.md) records the original
+design hash; [implementation evidence](E02-implementation-evidence.md) and the
+[final review](E02-astra-review.md) record the merged checkpoint and qualification.
+The public cancellation API shorthand below has been corrected to its actual name.
 Branch `codex/ephemeral-tla-coverage-plan`, HEAD
 `11c87c20310923c8b548a997a8e70e8bfb718024`. Initial fetch/merge found master
 `a8c89472d3f87c550b8489eebdb546d29893562b` already integrated. Recheck master
@@ -25,7 +29,7 @@ Current compiled tests provide useful but narrower evidence:
 | `PhysicalOwnershipTests.RetryWinner_DoesNotHideTheTimedOutOlderPhysicalAttempt` (two retention rows) | A retry completes while the older body remains active; eviction is refused. Does not assert stable exact operation ID, ordinals, old/new state markers after late return |
 | `PhysicalOwnershipTests.TimedOutPhysicalAttempt_HoldsItsSlotUntilAnotherInstanceCanEnter` | Another instance waits for old physical capacity after timeout; E00 records its actual asserted behavior. No inferred retry-vs-wrapper or release-wrapper boundary credit |
 | `ResourceGovernanceTests.StepTimeout_DoesNotRunWhileWaitingForNamedStepPermit` | Acquiring capacity precedes computing attempt timeout; capacity wait is not a step timeout |
-| `ContinuationOwnershipTests.TerminalUnit_WaitsForRetryGrantOrTimerCompletion_ThenCannotBeResurrected` retry rows | Termination during delayed failed backoff prevents another dispatch and waits for the real retry continuation. Does not replace a public CancelAsync schedule |
+| `ContinuationOwnershipTests.TerminalUnit_WaitsForRetryGrantOrTimerCompletion_ThenCannotBeResurrected` retry rows | Termination during delayed failed backoff prevents another dispatch and waits for the real retry continuation. Does not replace a public RequestCancellationAsync schedule |
 | `OriginalStepFailureTests.FinalRetry_SelectsActualObjectAndPreservesUserInvocationWrapper` | Timely failed policy retries preserve the selected original object; no stable-coordinate/late-timeout marker assertion |
 | E01's 81 election / six settlement rows | One-attempt election and cause, late body fencing and receipt. Does not establish retry admission or physical capacity conservation |
 
@@ -128,7 +132,7 @@ the final crosswalk recording every credited row.
 | T02 governed retry | Exact-type throttle and transient pool × zero/delayed backoff × late return/throw. Timeout old attempt, observe real failed next grant, hold old body then WorkCompletionPending(PhysicalAttempt). Retry does not enter in either interval. Release wrapper, retry enters with same operation ID/ordinal two from 17 and commits 22. Existing timeout-before-grant clock rule remains credited |
 | T03 rival conservation | Governed victim retry waits; commit its public cancellation before adding a distinct rival so no FIFO assumption chooses the next owner. Rival stays blocked until old wrapped task releases; stale Dispose/release cannot disturb rival. Assert all observed context identities differ across distinct instances; use direct coordinator Snapshot checks for exact lease bookkeeping |
 | T04 ownership component handoffs | Use the real lifetime, CancellationScope and coordinator/lease with references to the actual PhysicalAttempt, CapacityRelease RunAsync and CancelAsync tasks. Initialize and accept before terminal; use a separately controlled parent token. Register a held handler; body returns with Unregister. Hold physical wrapper, then release it and acquire a distinct rival once the slot is free. Two rows isolate the final owner: await the capacity-release task before asserting callback-only settlement pending; conversely await CancelAsync before asserting release-wrapper-only settlement pending. Release last owner and await FinalSettlement while rival still owns its separate grant. These are component assertions, complemented by public engine retry schedules, not a claim that an in-hook notification proves its wrapper returned |
-| T05 queued cancellation | Public CancelAsync during delayed backoff and during governed retry parking (zero/delayed). Commit cancellation before wake/release; advance time/release old work; no second body, no new ID/ordinal or state publication, terminal cause remains cancellation and receipt tracks remaining physical work |
+| T05 queued cancellation | Public RequestCancellationAsync during delayed backoff and during governed retry parking (zero/delayed). Commit cancellation before wake/release; advance time/release old work; no second body, no new ID/ordinal or state publication, terminal cause remains cancellation and receipt tracks remaining physical work |
 | T06 budget / failed-state controls | Budget one/two × first returned eligible failure/thrown eligible failure/timeout × zero/delayed backoff. Add budget-two returned SFE-TYPE-E02 (actual IsRetryEligible prefix exclusion) and timely-success controls. Record every context; excluded failure/success must stay at one invocation after time advances, with unchanged selected cause/state. Budget one has one policy attempt; budget two has one eligible retry with same ID/ordinal two. Failed 99 never becomes retry input; original failure and synthesized timeout remain distinct |
 | T07 exact lease component | Real coordinator/lease, capacity one. Transfer lease to a held task; automatic and repeated Dispose do not release early. After task settles, acquire successor lease, then old repeated Dispose changes neither successor occupancy nor ability to grant. Snapshot + per-owner independent entry/release observations check conservation, not just returned booleans |
 
