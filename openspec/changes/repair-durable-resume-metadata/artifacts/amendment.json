@@ -1,10 +1,11 @@
 {
   "schemaVersion": 1,
   "id": "repair-durable-resume-metadata",
-  "entryCommit": "80bb8234ae46d2e3bd17d92a9fdca0b476bbd5bf",
-  "sourceProductUnchanged": true,
+  "entryCommit": "f31435adca42d46e9aa6ac12f2d23145ae856fac",
+  "sourceProductUnchanged": false,
+  "durablePersistenceSourceUnchangedSinceCapture": true,
   "proposalSha256": "eb8f5664db6e98da1348aee77958a94ffb375cadfdfb11e4418c3e928328d015",
-  "designSha256": "124a3985e5ab6812c80fcf967b0abdea2663c6d00ceecbd7ffe4eed921c5130b",
+  "designSha256": "f17a1906a6f05f9814f8d1c2ce0c3b070de521675f4daabbc33a50ca7ccadd66",
   "testDesignPath": "verification/tla/durable-coverage/D01-resumed-metadata-test-design.md",
   "testDesignSha256": "4307e073dc226ae6bef036c6b2225d6b8e2576e72b79bb66ff256c2107c30d6b",
   "deltaPath": "openspec/changes/repair-durable-resume-metadata/specs/durable-resume-metadata/spec.md",
@@ -39,15 +40,15 @@
     },
     {
       "path": "docs/specs/12-acceptance-criteria.md",
-      "beforeSha256": "c8808db5d0ded2f5e8b6f4e8e103a0638a61ce2423e7b92bcf8c58b4021ee722",
-      "afterSha256": "1bc4ac8dc2041ed8d6dee97b338c4b87a889546e934b41e79657f8602e91627c",
+      "beforeSha256": "0bda32ee26c40eb7a31240562d4b3d2c06d994e9e2089d09fb37fcdad05d0e93",
+      "afterSha256": "befbc6baf9e42d897207ef5721166efb1daaf9ebaab6ae2dbaae1b633986e899",
       "append": "\n## D01 durable resumed metadata acceptance (2026-11-28)\n\n- **AC-643** Structural/dynamic typed/payloadless active/buffered schedules with null/present cause retain independently chosen event/correlation/version, original UTC occurrence/cause and fixed-codec payload through actual first-body capture, matched-tail and materialized-zero-tail checkpoints. Fact and command identities/times stay distinct. [DR-062]\n- **AC-644** A cold process resumes an otherwise undeclared dynamic typed descriptor and rejects a distinct JSON-compatible nominal payload type with the same wire header before codec. Payloadless typed bytes, absent legacy dynamic proof, malformed/unknown tokens and authored-proof conflict fail closed; structural legacy exact-descriptor and no-payload/kernel controls remain. Nominal type rename/assembly compatibility and wire identity are qualified separately. [DR-063]\n- **AC-645** Entered-body failures with zero/positive backoff consume exactly once; inspect journal and reloaded pending state before timer firing, then verify null retry context, stable StepOperationId and next ordinal. Delay/admission/throttle controls retain the resume before eligible consumption; stale/repeated input cannot consume its successor. [DR-064]\n- **AC-646** Actual pre-change codec/provider JSON bytes, positive/negative source controls, exact no-skip/nonzero names and four real PostgreSQL/SQL Server cold-process schedules accompany the tested source/API/package cut. No old-reader/rolling/rename/native/hosted/external approval claim follows from an unexecuted lane or same-session agent review. [DR-065]\n",
       "replacements": []
     },
     {
       "path": "docs/specs/13-phasing-and-open-questions.md",
-      "beforeSha256": "3317dd0466877681cab62e523b529af4020ac4afec2ab3119bbb9db78452ead4",
-      "afterSha256": "7c62ce700835c0fb98dd9192f635e2d98ee113ca4a5cd24be331a19c854a162d",
+      "beforeSha256": "69b9065234144bbec437c27b343bcfb469ccc24abb782ea96d1cced231432ec5",
+      "afterSha256": "3dc96d32e3981b460ceeb581d8fc40f2f26b12c9afde6705dafa274b218f6d77",
       "append": "",
       "replacements": [
         {
@@ -58,8 +59,8 @@
     },
     {
       "path": "docs/prerelease-notes.md",
-      "beforeSha256": "3918730c005fac6a74e83370fe63c4ceb30a821d6cf07f4b19da4c6dc540c44f",
-      "afterSha256": "ecbbb39a93d6aedf1209fa8dbfdc0e3a7d1f0bc6821ff11f6f43c17398e1b175",
+      "beforeSha256": "148ebf96a2eaf397fdb9ccaf2e32e7c8f7300c7fe363044a00ac82552748d107",
+      "afterSha256": "4ad5087faa3bf5adf6e2c384431a419b394155f8d9d223096e37698fe43c6eae",
       "append": "",
       "replacements": [
         {

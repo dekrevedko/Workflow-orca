@@ -2,7 +2,10 @@
 
 D00 froze source80bb8234 (product/model tree inherited from8e49d57b) and approved
 the D01 test plan. This is G1/G2's proposed implementation contract, before product
-source. Master131cfbd0 is integrated. The owner authorized sequential D01–D07 on
+source. Mastered1caad9 is integrated at f31435ad. PR #50 changes SQL Server support
+wording/package validation only; durable metadata writers and serialization are
+unchanged from the old capture. SQL Server remains a required real correctness
+lane despite its experimental support tier. The owner authorized sequential D01–D07 on
 this branch and requested Astra6.2 technical review. Those commissioned agents
 share this authoring session and do not constitute external owner signoff.
 
