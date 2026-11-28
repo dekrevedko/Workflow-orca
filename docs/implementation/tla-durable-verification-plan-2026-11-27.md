@@ -1,6 +1,6 @@
 # Durable protocol verification: next-area entry plan
 
-Status (2026-11-28): D00 complete; D01 implementation qualification in progress; G1/G2 and canonical sync approved.
+Status (2026-11-28): D00 complete; D01 locally complete with final Astra review; D02 is next. Hosted area closeout remains D07.
 The owner authorized automatic sequential D01–D07 completion on this branch.
 D02–D07 have not started. Branch: `codex/durable-tla-coverage-plan`,
 worktree `X:/oc-durable-tla-plan`. Its base is the reviewed ephemeral closeout
@@ -48,7 +48,7 @@ review-policy choice. Preserve old verdicts and label current provenance accurat
 | Case | First question and existing foundation | Closure evidence to design at entry |
 |---|---|---|
 | D00 — current inventory | Complete; Astra reviewed. | [Actual coverage](../../verification/tla/durable-coverage/D00-coverage-inventory.md), [evidence](../../verification/tla/durable-coverage/D00-evidence.json), [D01 test design](../../verification/tla/durable-coverage/D01-resumed-metadata-test-design.md) and [review](../../verification/tla/durable-coverage/D00-astra-review.md). |
-| D01 — resumed event metadata | In progress: reviewed contract synced; metadata/binding/retry code and46new cases implemented; final controls/models/package/provider evidence under qualification. | [Implementation proposal/design](../../openspec/changes/repair-durable-resume-metadata/design.md), [frozen amendment](../../openspec/changes/repair-durable-resume-metadata/artifacts/amendment.json), [test design](../../verification/tla/durable-coverage/D01-resumed-metadata-test-design.md). |
+| D01 — resumed event metadata | Locally complete: [closeout](../../verification/tla/durable-coverage/D01-closeout.md) and [final technical review](../../verification/tla/durable-coverage/D01-astra-implementation-review.md). Qualified source1acf0ed2; hosted D07 remains separate. | [Implementation proposal/design](../../openspec/changes/repair-durable-resume-metadata/design.md), [frozen amendment](../../openspec/changes/repair-durable-resume-metadata/artifacts/amendment.json), [test design](../../verification/tla/durable-coverage/D01-resumed-metadata-test-design.md). |
 | D02 — event/timeout occurrence authority | Can an old timer or redelivery consume a successor, or can an acknowledged/committed resume be lost on recovery? Reuse durable-event-timeout and durable-wait-handoff. | Current correspondence, fresh complete normal/control searches, two-owner crash/restart schedules, exact occurrence IDs and committed dispositions. |
 | D03 — continuation lease and stale owner | Which position/lease/receipt authorizes a replacement and fences a resumed stale worker? Reuse durable-continuation-lease. | Independent stores sharing one provider, takeover before/after dispatch, lost acknowledgement, stale completion and terminal replay. |
 | D04 — step outcomes and retry authority | Does a late physical result or stale timeout overwrite a winning stored outcome? Reuse durable-step-outcome and the reviewed E01/E02 distinction between physical execution and logical authority. | Stable logical operation/attempt identity, exactly one committed winning outcome, permitted repeated physical invocation, recovery and provider restart evidence. |
@@ -104,31 +104,19 @@ Exactly one committed outcome does not imply exactly one external side effect.
 
 ## Current handoff
 
-D00's unchanged product/model source cut is `8e49d57b`, tree `cbdf5fde`, with
-master `131cfbd0` integrated. Fresh local results: 158 durable-engine, 408 core,
-162 InMemory provider-certification and four inventory/accounting guard cases
-pass; eight actual Compile/discovery inventories match their maintained active
-sets. All 40 existing execution-model profiles meet their expected criteria.
-Strict OpenSpec passes all 37 items. Container projects/explicit restart lanes
-were discovered but not executed; Docker readiness is not provider proof.
+D00 remains an immutable baseline. D01 is locally complete at qualified source
+`1acf0ed21ef0aeff40b859afc611be32e86f3821`, tree `c123c53b`, with master
+`ed1caad9` integrated. Its [closeout](../../verification/tla/durable-coverage/D01-closeout.md),
+[compact evidence](../../verification/tla/durable-coverage/D01-evidence.json) and
+[final Astra review](../../verification/tla/durable-coverage/D01-astra-implementation-review.md)
+retain actual runtime/API behavior, legacy drain policy, exact executed source,
+normal versus counterexample model limits, both provider process boundaries,
+same-session review provenance and hosted/owner qualification boundaries.
+The archive is1.1MB, with no checkout/build-product duplication.
 
-The D01 design separates original cause from the consumed event's own ID and fact
-causation, both active/buffered metadata writers, matched-tail versus materialized
-pending checkpoints, dynamic payload binding after cold process restart, and
-exact consumption before positive retry backoff. The missing reverse dynamic
-descriptor catalog is an explicit implementation-design decision, not an assumed
-existing capability. D00 adds no product, C# test, model, bound or CI change.
-
-D00 is complete under its [Astra inventory/TEST-design verdict](../../verification/tla/durable-coverage/D00-astra-review.md).
-Its reviewed records retain the frozen baseline identity. D01 now uses
-`repair-durable-resume-metadata`: genuine old runtime/fact/provider-JSON bytes
-were captured at the unchanged80bb8234 product source, and G1/G2 plus exact synchronization were approved before product source.
-The implementation preserves original metadata and strict nominal proof, with
-46current runtime cases and four genuine old-byte driver imports. PostgreSQL
-and SQL Server each passed active-dynamic/buffered-structural three-process
-probes on a provisional source cut. Freeze and rerun maintained provider,
-source-removal,40model, full suite/package/guard evidence; obtain final Astra
-implementation/evidence review, then continue automatically through D02–D07. Check hosted/local and
-owner/external review status separately; no merge is inferred from this task.
-Refresh master and this inventory when resuming, retain the primary
-certification worktree untouched, and preserve every prior immutable verdict.
+Continue automatically with D02 event/timeout occurrence authority, then D03–D07.
+Fetch master at each entry and before review/commit, and at least every30minutes.
+Do not attribute the D01 executions to later evidence/status commits; D07 checks
+and hosted CI qualify the final area source. Keep the primary Task3.1 certification
+worktree untouched. Owner/outside-session merge policy remains separate from
+commissioned technical reviews. Do not start resource-governance or DAG areas.
