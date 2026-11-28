@@ -1,0 +1,5 @@
+# D06 public-role test architecture
+
+APPROVE existing Hosting.Tests ownership of all15 runtime rows. Commissioned same-authoring-session Astra6.2 astra_d01_sync_review verified this assembly already has both provider/Testcontainers dependencies and its exact existing hosting friend. Use shared executable public DI helper for5 InMemory/5PostgreSQL/5SQLServer scenarios. No new project references, product friend grants or reflection access. Attempted backend theories and six mechanically changed old-case source pins were restored to exact HEAD bytes before qualification; only the new Hosting source owns its3 declarations.
+
+Use await using for actor/callback service providers: PostgreSQL provider stores implement asynchronous disposal. Release held author gates before awaiting service-provider disposal, so teardown cannot mask an assertion. Public-facing helper and provider factories produce real same-schema independent actors without granting direct Engine internals to Hosting.Tests. This architecture approval does not qualify new lifecycle outbox behavior or relational execution.

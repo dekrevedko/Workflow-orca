@@ -1,3 +1,10 @@
+using Testcontainers.PostgreSql;
+using Testcontainers.MsSql;
+using OrcaCore.Providers.PostgreSql;
+using OrcaCore.Providers.SqlServer;
+using System.Diagnostics.Metrics;
+using System.Text.Json;
+using OrcaCore.Engine.Durable.Driver;
 using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +29,10 @@ public sealed class DurableLifecycleOwnershipTests
 {
     [Theory]
     [InlineData(Scenario.StopBetweenInboxAndContinuation)]
+    [InlineData(Scenario.StopDuringClaimPreparation)]
+    [InlineData(Scenario.TerminalCleanup)]
+    [InlineData(Scenario.TerminalBeforePhysicalReturn)]
+    [InlineData(Scenario.ClaimedDrainExpiry)]
     public async Task InMemory(Scenario scenario)
     {
         var initial = new ServiceCollection(); initial.AddOrcaCoreInMemoryDurableProvider();
@@ -33,11 +44,37 @@ public sealed class DurableLifecycleOwnershipTests
         }, scenario);
     }
 
+    [Theory]
+    [InlineData(Scenario.StopBetweenInboxAndContinuation)]
+    [InlineData(Scenario.StopDuringClaimPreparation)]
+    [InlineData(Scenario.TerminalCleanup)]
+    [InlineData(Scenario.TerminalBeforePhysicalReturn)]
+    [InlineData(Scenario.ClaimedDrainExpiry)]
+    public async Task PostgreSQL(Scenario scenario)
+    {
+        await using var database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await database.StartAsync(TestContext.Current.CancellationToken);
+        await DurableLifecycleOwnershipCertification.RunAsync(() => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(database.GetConnectionString(), "public")), scenario);
+    }
+
+    [Theory]
+    [InlineData(Scenario.StopBetweenInboxAndContinuation)]
+    [InlineData(Scenario.StopDuringClaimPreparation)]
+    [InlineData(Scenario.TerminalCleanup)]
+    [InlineData(Scenario.TerminalBeforePhysicalReturn)]
+    [InlineData(Scenario.ClaimedDrainExpiry)]
+    public async Task SQLServer(Scenario scenario)
+    {
+        await using var database = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        await database.StartAsync(TestContext.Current.CancellationToken);
+        await DurableLifecycleOwnershipCertification.RunAsync(() => new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(new(database.GetConnectionString(), "d06")), scenario);
+    }
+
 }
 
 public static class DurableLifecycleOwnershipCertification
 {
-    public enum Scenario { StopBetweenInboxAndContinuation }
+    public enum Scenario { StopBetweenInboxAndContinuation, StopDuringClaimPreparation, TerminalCleanup, TerminalBeforePhysicalReturn, ClaimedDrainExpiry }
 
     public static async Task RunAsync(Func<IServiceCollection> createProvider, Scenario scenario)
     {
@@ -46,10 +83,11 @@ public static class DurableLifecycleOwnershipCertification
         var clock = new Clock();
         var contract = WorkflowEventContract.Create(EventName.Create("D06-resume"), EventContractVersion.Initial);
         var correlation = CorrelationId.Create("D06-one");
-        var definition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
-            .Init<string>(_ => new State { Value = 7 }).Wait(contract, _ => correlation).Then<Body>().End(state => state.Value.Value).Build();
-        using var a = new Actor(createProvider, clock, definition);
-        using var b = new Actor(createProvider, clock, definition);
+        var initial = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State { Value = 7 });
+        var waiting = scenario == Scenario.TerminalCleanup ? initial.Wait(contract, _ => correlation, TimeSpan.FromSeconds(10)) : initial.Wait(contract, _ => correlation);
+        var definition = waiting.Then<Body>().WithStepTimeout(TimeSpan.FromHours(1)).WithRetry(1).End(state => state.Value.Value).Build();
+        await using var a = new Actor(createProvider, clock, definition);
+        await using var b = new Actor(createProvider, clock, definition);
         await a.InitializeAsync(token); await b.InitializeAsync(token);
         var first = a.Port.Inner; var other = b.Port.Inner;
         var registered = a.Facade.Register(definition).GetHandleOrThrow();
@@ -64,6 +102,11 @@ public static class DurableLifecycleOwnershipCertification
         foreach (var old in await ((IWorkflowOutboxStore)first).ClaimAsync(new OutboxClaimRequest(100, clock.GetUtcNow(), TimeSpan.FromMinutes(1)), token))
             (await ((IWorkflowOutboxStore)first).MarkAsync(old.OutboxRecordId, old.DispatchAttempt, OutboxRecordState.Dispatched, token)).Should().BeTrue();
         var eventId = EventId.Create(Guid.NewGuid().ToString());
+        if (scenario == Scenario.TerminalCleanup)
+        {
+            await TerminalCleanup(a, b, handle, id, eventId, correlation, clock, token); return;
+        }
+        var failedInline = scenario is Scenario.StopBetweenInboxAndContinuation or Scenario.StopDuringClaimPreparation;
         var callbackServices = createProvider();
         var callbackEventDescriptor = callbackServices.Single(v => v.ServiceType == typeof(IWorkflowEventStore));
         callbackServices.Replace(ServiceDescriptor.Singleton<IWorkflowEventStore>(sp =>
@@ -72,32 +115,44 @@ public static class DurableLifecycleOwnershipCertification
             return new Port(actual) { Inner = actual };
         }));
         callbackServices.AddSingleton<TimeProvider>(clock); callbackServices.AddOrcaCoreDurableEventIngress();
-        using var callbackContainer = callbackServices.BuildServiceProvider();
+        await using var callbackContainer = callbackServices.BuildServiceProvider();
         var callbackPort = (Port)callbackContainer.GetRequiredService<IWorkflowEventStore>(); var rejectedInlineMatches = 0;
         callbackPort.Before = (batch, _) =>
         {
-            if (!batch.Events.Any(e => e is WorkflowWaitMatchedEvent)) return Task.CompletedTask;
+            if (!failedInline || !batch.Events.Any(e => e is WorkflowWaitMatchedEvent)) return Task.CompletedTask;
             Interlocked.Increment(ref rejectedInlineMatches);
             return Task.FromException(new IOException("D06 callback inline optimization failed before match apply"));
         };
         var callback = callbackContainer.GetRequiredService<IWorkflowEventIngress>();
         (await callback.AcceptAsync(WorkflowInboundEvent.Create(contract, eventId, correlation, null, clock.GetUtcNow(), new WorkflowEventRoute.Direct(id)), token))
             .Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
-        rejectedInlineMatches.Should().Be(1);
-        (await ((IWorkflowInboxStore)first).GetAsync(id, eventId, token)).Value.State.Should().Be(InboxRecordState.Received);
+        rejectedInlineMatches.Should().Be(failedInline ? 1 : 0);
+        (await ((IWorkflowInboxStore)first).GetAsync(id, eventId, token)).Value.State.Should().Be(failedInline ? InboxRecordState.Received : InboxRecordState.Applied);
+        if (scenario == Scenario.TerminalBeforePhysicalReturn)
+        {
+            await TerminalBeforePhysicalReturn(a, b, handle, id, clock, token); return;
+        }
+        if (scenario == Scenario.ClaimedDrainExpiry)
+        {
+            await ClaimedDrainExpiry(a, b, definition, id, clock, token); return;
+        }
         (await first.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, token)).OfType<WorkflowWaitMatchedEvent>().Should().BeEmpty();
         var matchEntered = NewSignal(); var releaseMatch = NewSignal();
         a.Port.Before = async (batch, ct) =>
         {
-            if (!batch.Events.Any(e => e is WorkflowWaitMatchedEvent)) return;
+            if (!batch.Events.Any(e => e is WorkflowWaitMatchedEvent) || scenario == Scenario.StopDuringClaimPreparation) return;
             matchEntered.TrySetResult(); await releaseMatch.Task.WaitAsync(ct);
         };
-        var service = a.Service(); Task? stop = null;
+        if (scenario == Scenario.StopDuringClaimPreparation)
+            a.Port.After = batch => { if (batch.Events.Any(e => e is WorkflowWaitMatchedEvent)) clock.HoldNextUtcRead(); };
+        var service = a.Service(); Task? stop = null; Task? start = null;
         try
         {
-            await service.StartAsync(token); await matchEntered.Task.WaitAsync(token);
+            start = Task.Run(() => service.StartAsync(token), token);
+            if (scenario == Scenario.StopDuringClaimPreparation) await clock.UtcReadEntered.Task.WaitAsync(token);
+            else await matchEntered.Task.WaitAsync(token);
             stop = service.StopAsync(token); await clock.Draining.Task.WaitAsync(token);
-            a.Outbox.Stopping = true; releaseMatch.TrySetResult(); await stop.WaitAsync(token);
+            a.Outbox.Stopping = true; releaseMatch.TrySetResult(); clock.ReleaseUtcRead.Set(); await start.WaitAsync(token); await stop.WaitAsync(token);
             var match = a.Port.Committed.Where(v => v.Events.Any(e => e is WorkflowWaitMatchedEvent)).Should().ContainSingle().Which;
             var signal = match.OutboxRecords.Where(v => v.Kind == OutboxKinds.Continue).Should().ContainSingle().Which;
             a.Outbox.Claims.Where(v => v.OutboxRecordId == signal.OutboxRecordId).Should().BeEmpty(
@@ -110,7 +165,7 @@ public static class DurableLifecycleOwnershipCertification
             try
             {
                 var reopened = await b.Facade.Register(definition).GetHandleOrThrow().GetInstanceAsync(id, token);
-                (await reopened.WaitForOutputAsync(token)).Should().Be(99);
+                (await CompleteOutput(reopened, clock, token)).Should().Be(99);
                 b.Outbox.Claims.Where(v => v.OutboxRecordId == signal.OutboxRecordId).Should().ContainSingle().Which.Payload.Should().Equal(signal.Payload);
                 (await ((IWorkflowProjectionStore)other).GetAsync(id, token)).Value.Status.Should().Be(WorkflowInstanceStatus.Completed);
                 b.Recorder.Entries.Should().ContainSingle();
@@ -119,10 +174,134 @@ public static class DurableLifecycleOwnershipCertification
         }
         finally
         {
-            releaseMatch.TrySetResult(); a.Recorder.Release.TrySetResult(); b.Recorder.Release.TrySetResult();
+            releaseMatch.TrySetResult(); clock.ReleaseUtcRead.Set(); a.Recorder.Release.TrySetResult(); b.Recorder.Release.TrySetResult();
             if (stop is null) stop = service.StopAsync(token);
             await stop.WaitAsync(token);
+            if (start is not null) await start.WaitAsync(token);
         }
+    }
+
+    private static async Task<int> CompleteOutput(WorkflowInstanceHandle<int> handle, Clock clock, CancellationToken token)
+    {
+        var output = handle.WaitForOutputAsync(token).AsTask();
+        while (!output.IsCompleted) { clock.Inner.Advance(TimeSpan.FromSeconds(1)); await Task.WhenAny(output, Task.Delay(20, token)); token.ThrowIfCancellationRequested(); }
+        return await output;
+    }
+    private static async Task Entered(Actor actor, Clock clock, CancellationToken token)
+    {
+        while (!actor.Recorder.Entered.Task.IsCompleted) { clock.Inner.Advance(TimeSpan.FromSeconds(1)); await Task.WhenAny(actor.Recorder.Entered.Task, Task.Delay(20, token)); token.ThrowIfCancellationRequested(); }
+        await actor.Recorder.Entered.Task;
+    }
+    private static async Task TerminalCleanup(Actor a, Actor b, WorkflowInstanceHandle<int> handle, InstanceId id, EventId eventId,
+        CorrelationId correlation, Clock clock, CancellationToken token)
+    {
+        var first = a.Port.Inner; var other = b.Port.Inner; var stream = new WorkflowStreamId(id);
+        var before = (await other.LoadCheckpointAsync(id, token)).Value;
+        var wait = before.RuntimeState.ActiveWaits.Should().ContainSingle().Which;
+        var timer = before.RuntimeState.ActiveTimers.Should().ContainSingle().Which;
+        var unmatched = WorkflowInboundEvent.Create(WorkflowEventContract.Create(EventName.Create("D06-unmatched"), EventContractVersion.Initial),
+            eventId, correlation, null, clock.GetUtcNow(), new WorkflowEventRoute.Direct(id));
+        (await a.Ingress.AcceptAsync(unmatched, token)).Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
+        (await ((IWorkflowInboxStore)other).GetAsync(id, eventId, token)).Value.State.Should().Be(InboxRecordState.Received);
+        (await handle.TerminateAsync(token)).Should().Be(WorkflowTerminationStatus.Terminated);
+        // Read the real terminal transaction immediately, before any repair/recovery sweep.
+        var terminal = a.Port.Committed.Where(v => v.Events.Any(e => e is WorkflowTerminalEvent)).Should().ContainSingle().Which;
+        terminal.Events.OfType<WorkflowWaitCancelledEvent>().Should().ContainSingle().Which.WaitId.Should().Be(wait.WaitId);
+        terminal.Events.OfType<WorkflowTimerCancelledEvent>().Should().ContainSingle().Which.TimerId.Should().Be(timer.TimerId);
+        terminal.InboxTargetPoisonOperations.Should().ContainSingle();
+        var inbox = (await ((IWorkflowInboxStore)other).GetAsync(id, eventId, token)).Value;
+        inbox.State.Should().Be(InboxRecordState.Poisoned, "[D06.terminal.inbox] terminal commit owns accepted direct-event cleanup before any sweep");
+        inbox.PoisonCode.Should().Be("target-terminal");
+        var checkpoint = (await other.LoadCheckpointAsync(id, token)).Value;
+        checkpoint.RuntimeState.ActiveWaits.Should().BeEmpty(); checkpoint.RuntimeState.ActiveTimers.Should().BeEmpty(); checkpoint.RuntimeState.PendingResumes.Should().BeEmpty();
+        (await ((IWorkflowProjectionStore)other).GetAsync(id, token)).Value.Status.Should().Be(WorkflowInstanceStatus.Terminated);
+        terminal.OutboxRecords.Where(v => v.Kind != OutboxKinds.Continue && v.Kind != OutboxKinds.WorkflowEvent).Should().NotBeEmpty(
+            "[D06.lifecycle.atomic] the terminal commit must carry its durable internal lifecycle/status publication, independently of telemetry and the journal fact");
+        var facts = await other.LoadTailAsync(stream, StreamVersion.Empty, token);
+        facts.OfType<WorkflowTerminalEvent>().Should().ContainSingle().Which.Status.Should().Be(WorkflowInstanceStatus.Terminated);
+        (await handle.TerminateAsync(token)).Should().Be(WorkflowTerminationStatus.AlreadyTerminal);
+        clock.Inner.Advance(TimeSpan.FromSeconds(20));
+        (await ((ITimerScheduler)other).ClaimDueAsync(clock.GetUtcNow(), 100, token)).Should().BeEmpty();
+        _ = await a.Ingress.AcceptAsync(unmatched, token);
+        (await other.LoadTailAsync(stream, StreamVersion.Empty, token)).Select(v => v.EventId).Should().Equal(facts.Select(v => v.EventId));
+        (await other.LoadCheckpointAsync(id, token)).Value.Payload.Should().Equal(checkpoint.Payload);
+        a.Recorder.Entries.Should().BeEmpty();
+    }
+    private static async Task TerminalBeforePhysicalReturn(Actor a, Actor b, WorkflowInstanceHandle<int> handle, InstanceId id, Clock clock, CancellationToken token)
+    {
+        using var slots = new SlotProbe(); a.Recorder.Held = true;
+        var service = a.Service(); Task? stop = null;
+        try
+        {
+            await service.StartAsync(token); await Entered(a, clock, token);
+            var admitted = DurableExecutionEnvelopeV2.Deserialize((await b.Port.Inner.LoadCheckpointAsync(id, token)).Value.Payload).Fibers.Single();
+            var physical = a.Recorder.Entries.Should().ContainSingle().Which;
+            physical.Operation.Should().Be(admitted.LogicalOperationKey); physical.Attempt.Should().Be(admitted.RetryAttempt);
+            slots.Maximum().Should().Be(1); a.Recorder.Returned.Task.IsCompleted.Should().BeFalse();
+            (await handle.TerminateAsync(token)).Should().Be(WorkflowTerminationStatus.Terminated);
+            var checkpoint = (await b.Port.Inner.LoadCheckpointAsync(id, token)).Value;
+            var facts = await b.Port.Inner.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, token);
+            (await ((IWorkflowProjectionStore)b.Port.Inner).GetAsync(id, token)).Value.Status.Should().Be(WorkflowInstanceStatus.Terminated);
+            facts.OfType<WorkflowTerminalEvent>().Should().ContainSingle().Which.Status.Should().Be(WorkflowInstanceStatus.Terminated);
+            slots.Maximum().Should().Be(1, "[D06.physical-slot] public terminal state does not prove physical body return");
+            a.Recorder.Returned.Task.IsCompleted.Should().BeFalse();
+            stop = service.StopAsync(token); await clock.Draining.Task.WaitAsync(token);
+            a.Recorder.Release.TrySetResult(); await stop.WaitAsync(token); await a.Recorder.Returned.Task.WaitAsync(token);
+            slots.Maximum().Should().Be(0, "[D06.physical-settled] slot is released only after actual wrapper settlement");
+            var final = (await b.Port.Inner.LoadCheckpointAsync(id, token)).Value;
+            final.StreamVersion.Should().Be(checkpoint.StreamVersion); final.Payload.Should().Equal(checkpoint.Payload, "[D06.terminal.bytes] late physical result has no terminal publication authority");
+            (await b.Port.Inner.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, token)).Select(v => v.EventId).Should().Equal(facts.Select(v => v.EventId));
+            facts.OfType<WorkflowCompletedEvent>().Should().BeEmpty();
+        }
+        finally { a.Recorder.Release.TrySetResult(); if (stop is null) stop = service.StopAsync(token); await stop.WaitAsync(token); }
+    }
+    private static async Task ClaimedDrainExpiry(Actor a, Actor b, DurableWorkflowDefinition<string, int> definition, InstanceId id, Clock clock, CancellationToken token)
+    {
+        a.Recorder.Held = true; a.Recorder.Cooperative = true; var service = a.Service(); Task? stop = null;
+        try
+        {
+            await service.StartAsync(token); await Entered(a, clock, token);
+            var held = new List<OutboxWrite>();
+            foreach (var row in a.Outbox.Claims)
+                if ((await a.Outbox.GetStateAsync(row.OutboxRecordId, token)).Value == OutboxRecordState.Claimed) held.Add(row);
+            var original = held.Should().ContainSingle().Which;
+            var physical = a.Recorder.Entries.Should().ContainSingle().Which;
+            stop = service.StopAsync(token); await clock.Draining.Task.WaitAsync(token); clock.Inner.Advance(TimeSpan.FromSeconds(5));
+            await stop.WaitAsync(token); await a.Recorder.Returned.Task.WaitAsync(token);
+            (await b.Outbox.GetStateAsync(original.OutboxRecordId, token)).Value.Should().Be(OutboxRecordState.Retryable,
+                "[D06.drain.retryable] host cancellation releases the exact original claim without inventing policy failure");
+            var cut = await b.Port.Inner.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, token);
+            cut.OfType<WorkflowStepFailedEvent>().Should().BeEmpty(); cut.OfType<WorkflowTerminalEvent>().Should().BeEmpty(); cut.OfType<WorkflowCancellationRequestedEvent>().Should().BeEmpty();
+            var survivor = b.Service(); await survivor.StartAsync(token);
+            try
+            {
+                var reopened = await b.Facade.Register(definition).GetHandleOrThrow().GetInstanceAsync(id, token);
+                (await CompleteOutput(reopened, clock, token)).Should().Be(99);
+                b.Recorder.Entries.Should().ContainSingle().Which.Should().Be(physical, "[D06.drain.identity] recovery reuses the admitted logical operation and ordinal");
+                var reclaimed = b.Outbox.Claims.Where(v => v.OutboxRecordId == original.OutboxRecordId).Should().ContainSingle().Which;
+                reclaimed.Payload.Should().Equal(original.Payload); reclaimed.DispatchAttempt.Should().Be(original.DispatchAttempt + 1);
+                (await b.Outbox.GetStateAsync(original.OutboxRecordId, token)).Value.Should().Be(OutboxRecordState.Dispatched);
+                var facts = await b.Port.Inner.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, token);
+                facts.OfType<WorkflowStepCompletedEvent>().Should().ContainSingle(); facts.OfType<WorkflowTerminalEvent>().Should().ContainSingle().Which.Status.Should().Be(WorkflowInstanceStatus.Completed);
+            }
+            finally { await survivor.StopAsync(token); }
+        }
+        finally { a.Recorder.Release.TrySetResult(); if (stop is null) stop = service.StopAsync(token); await stop.WaitAsync(token); }
+    }
+    private sealed class SlotProbe : IDisposable
+    {
+        private readonly MeterListener listener = new(); private readonly ConcurrentQueue<long> values = new();
+        internal SlotProbe()
+        {
+            listener.InstrumentPublished = (instrument, observer) => { if (instrument.Name == "orca.governance.active_slots") observer.EnableMeasurementEvents(instrument); };
+            listener.SetMeasurementEventCallback<long>((instrument, value, tags, _) =>
+            {
+                foreach (var tag in tags) if (tag.Key == "governance.name" && Equals(tag.Value, typeof(Body).AssemblyQualifiedName)) values.Enqueue(value);
+            });
+            listener.Start();
+        }
+        internal long Maximum() { values.Clear(); listener.RecordObservableInstruments(); values.Should().NotBeEmpty(); return values.Max(); }
+        public void Dispose() => listener.Dispose();
     }
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -160,7 +339,15 @@ public static class DurableLifecycleOwnershipCertification
     {
         internal readonly FakeTimeProvider Inner = new(new DateTimeOffset(2032, 1, 2, 3, 4, 5, TimeSpan.Zero));
         internal TaskCompletionSource Draining { get; } = NewSignal();
-        public override DateTimeOffset GetUtcNow() => Inner.GetUtcNow();
+        private int holdUtcRead;
+        internal TaskCompletionSource UtcReadEntered { get; } = NewSignal();
+        internal ManualResetEventSlim ReleaseUtcRead { get; } = new();
+        internal void HoldNextUtcRead() => Interlocked.Exchange(ref holdUtcRead, 1);
+        public override DateTimeOffset GetUtcNow()
+        {
+            if (Interlocked.Exchange(ref holdUtcRead, 0) != 0) { UtcReadEntered.TrySetResult(); if (!ReleaseUtcRead.Wait(TimeSpan.FromSeconds(30))) throw new TimeoutException("D06 clock barrier was not released"); }
+            return Inner.GetUtcNow();
+        }
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             var timer = Inner.CreateTimer(callback, state, dueTime, period);
@@ -168,12 +355,13 @@ public static class DurableLifecycleOwnershipCertification
             return timer;
         }
     }
-    private sealed class Actor : IDisposable
+    private sealed class Actor : IAsyncDisposable
     {
         internal readonly Recorder Recorder = new();
         internal readonly Port Port;
         internal readonly OutboxPort Outbox;
         internal readonly IWorkflowDefinitionRegistry Facade;
+        internal IWorkflowEventIngress Ingress => services.GetRequiredService<IWorkflowEventIngress>();
         private readonly ServiceProvider services;
         internal Actor(Func<IServiceCollection> createProvider, Clock clock, DurableWorkflowDefinition<string, int> definition)
         {
@@ -203,11 +391,12 @@ public static class DurableLifecycleOwnershipCertification
                 await initializer.StartAsync(token);
         }
         internal OrcaCoreContinuationPumpHostedService Service() => services.GetServices<IHostedService>().OfType<OrcaCoreContinuationPumpHostedService>().Single();
-        public void Dispose() { Recorder.Release.TrySetResult(); services.Dispose(); }
+        public async ValueTask DisposeAsync() { Recorder.Release.TrySetResult(); await services.DisposeAsync(); }
     }
     private sealed class Port(IWorkflowEventStore store) : DagEventStoreProbe, IWorkflowStartIdempotencyStore, IWorkflowInboxStore
     {
         internal Func<ProviderCommitBatch, CancellationToken, Task>? Before;
+        internal Action<ProviderCommitBatch>? After;
         internal ConcurrentQueue<ProviderCommitBatch> Committed { get; } = new();
         public override async Task<Result<AppendEventsResult>> AppendAsync(ProviderCommitBatch batch, CancellationToken token)
         {
@@ -215,7 +404,7 @@ public static class DurableLifecycleOwnershipCertification
                 Checkpoint = batch.Checkpoint is { } c ? c with { Payload = c.Payload.ToArray() } : null };
             if (Before is { } before) await before(batch, token);
             var result = await store.AppendAsync(batch, token);
-            if (result.IsSuccess) Committed.Enqueue(copy);
+            if (result.IsSuccess) { Committed.Enqueue(copy); After?.Invoke(copy); }
             return result;
         }
         public Task<Option<StartedWorkflowIdempotencyRecord>> GetStartedAsync(string key, CancellationToken token) => ((IWorkflowStartIdempotencyStore)store).GetStartedAsync(key, token);
