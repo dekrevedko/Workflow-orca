@@ -1,0 +1,29 @@
+# E08 independent implementation and area review
+
+**APPROVE E08 implementation and evidence. APPROVE E00–E08 ephemeral area closeout within the recorded bounds.** Astra 6.2 reviewed commit `5292f94bdec6bdec1fdf92b9f64f74a44c0c7001`, tree `6f65bf9cb0a222ce561108d5b2c1bb85a97bba4b`, and verified that master `2e1afcc2f70e71e6554074a785984c8ccb64b121` is an ancestor. The approved candidate’s 14 file hashes matched the frozen checkout. The earlier design and candidate reviews identify the requirements and the implementation corrections verified before this execution. [Design review](E08-astra-design-review.md) · [Candidate review](E08-astra-candidate-review.md)
+
+| Reviewed artifact | SHA-256 |
+|---|---|
+| [Implementation report at final review](E08-implementation-evidence.md) | `30972b7e6bfa61faa241224fb34d432fc7d3203777e427e535c0dcf84551c7fd` |
+| [Machine evidence](E08-evidence.json) | `007d10758d2cab7e8a7c557cb3326005498f707cf402814d44961aa1ba5a3a38` |
+| [Portable archive](evidence/2026-11-27-E08.zip) | `2dde3aed27910f6d320423d9eb22a3b3ac7a94edd4cf9b1a1bf523d053bd56da` |
+
+## Independent checks
+
+I reopened all 1,223 entries in the 2,745,808-byte archive. Their unique paths, lengths and SHA-256 digests agree with the machine manifest. I compared all 9,083 source-manifest entries across the nine model runs to their Git blobs at the frozen commit. They cover 1,189 distinct files. I also checked the archived frozen-source and unchanged-input copies against Git.
+
+All nine wrapper summaries report success and identify the frozen revision. Each raw runner record has an empty tracked diff. I checked the 216 profile identities against the frozen manifests, every staged module/configuration against the frozen files, and the profile commands, classifications and state counts against the archived logs. The 41 normal searches and two positive controls completed with positive distinct-state counts and empty queues. Each of the 99 witnesses and 74 mutations produced its single declared invariant violation and a counterexample trace. The nine profile counts in registry order are 17, 35, 29, 27, 24, 42, 24, 8 and 10. Each used one worker, a 1 GiB heap and a 300-second ceiling.
+
+The three archived TRXs have the exact 691 ephemeral, 408 core and 47 selected guard display names from the E07 authority. All are unique and passed. The native exits are zero, the TRX hashes match the runtime record, and all sixteen counters agree with the rows. The frozen execution used .NET SDK 10.0.403. I checked the 42 validator results, all five rejected routing changes over 1,036 input paths, and the syntax and job mappings of the three workflows. The seven-case workflow carries the selected case through to its wrapper, preserves sibling evidence after failure and requires success from both the model and runtime jobs.
+
+The 28 fresh wait profiles comprise two normal searches, one positive control, fifteen witnesses, eight mutations and two assumption controls. I compared their identities to the wait manifest and checked the six runner classifications against their individual results. The cases are Passing, Expected, Unrelated, ParseError, Timeout and UnrelatedTemporal. A draft of the implementation report attributed zero-run rejection to those six. The reviewed report corrects the attribution. Zero-profile and zero-test-row rejection belong to the validator checks.
+
+The historical attestation contains 41 semantic or dedicated-runner inputs, two bootstrap or tool inputs and the authenticated common-checker comparison. It supports carrying forward the twelve finite observer searches at `66f0bc15d5f29c977a669a755ecf2ef2ac7804ac`. The six original joint searches remain inconclusive. [Historical qualification](../wait-ownership/full-bound-results.md)
+
+## Area decision and permitted closeout
+
+The E00 inventory and independent review establish the entry baseline. I reopened all seven E01–E07 archives, verified all 1,621 entry lengths and hashes, and confirmed the tested tree and ancestry for each case. E05’s verdict is “Accepted for E05 closeout”. E06 retains its staged amendment evidence. The final area record connects those decisions to their individual source cuts and carries their exclusions forward. I found no unresolved required ephemeral search or safety finding within the approved scope. [Area coverage](area-coverage-2026-11-27.md)
+
+This approval covers the stated finite models, runtime schedules and local Windows qualification. Hosted Actions execution, native and provider operation, unbounded C# refinement, arbitrary user-work progress, effect-safe retries and post-retirement deduplication remain outside that evidence. E06 retains its historical exact package-feed comparison. The durable pending-resume cause and timestamp lineage question carries into D00 inventory and subsequent design. The durable handoff is planning only. [Durable next-area plan](../../../docs/implementation/tla-durable-verification-plan-2026-11-27.md)
+
+The reviewed pending area record has SHA-256 `90e04dd542a7f577c42b6f170fc1d5df231c9b90eb302fcb98c26968f99ac00d`. The pending main ledger has SHA-256 `8b1a3bdba3d56ebe7594d1ebd2603de9461e8cb45a247bc9c7d074bb73343d93`. I approve projecting this verdict into their status fields, E08 row and current handoff, and adding links to this review. The implementation report may likewise replace its pending-verdict status and final handoff sentence with this approval and link. Its digest above identifies the corrected report before that projection. These editorial changes and committing the recorded evidence complete the closeout. The tested cut, archive, machine evidence, numerical results, historical classifications and qualification limits are the basis of this verdict. [Main ledger](../../../docs/implementation/tla-verification-coverage-plan-2026-11-27.md)
