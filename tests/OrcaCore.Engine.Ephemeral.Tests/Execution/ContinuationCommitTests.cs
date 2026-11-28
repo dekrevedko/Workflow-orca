@@ -20,6 +20,7 @@ public sealed class ContinuationCommitTests
         Ready.EventName, Ready.Version);
     private static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    [Trait("AC", "AC-639")]
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(false, false, true)]
@@ -71,6 +72,7 @@ public sealed class ContinuationCommitTests
         await instance.WaitForSettlementAsync(Token);
     }
 
+    [Trait("AC", "AC-639")]
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -112,6 +114,7 @@ public sealed class ContinuationCommitTests
         changed.Status.Should().Be(EphemeralEventRouteStatus.EventConflict);
     }
 
+    [Trait("AC", "AC-640")]
     [Theory]
     [InlineData("wait")]
     [InlineData("delay")]
@@ -221,6 +224,7 @@ public sealed class ContinuationCommitTests
         await instance.WaitForSettlementAsync(Token);
     }
 
+    [Trait("AC", "AC-641")]
     [Theory]
     [InlineData("step")]
     [InlineData("merge")]
@@ -321,6 +325,7 @@ public sealed class ContinuationCommitTests
         await instance.WaitForSettlementAsync(Token);
     }
 
+    [Trait("AC", "AC-641")]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -419,6 +424,7 @@ public sealed class ContinuationCommitTests
         }
     }
 
+    [Trait("AC", "AC-641")]
     [Theory]
     [InlineData("fault")]
     [InlineData("cancel")]
@@ -529,6 +535,7 @@ public sealed class ContinuationCommitTests
         }
     }
 
+    [Trait("AC", "AC-642")]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -612,6 +619,7 @@ public sealed class ContinuationCommitTests
         }
     }
 
+    [Trait("AC", "AC-641")]
     [Fact]
     public async Task ForEachTimeout_RecordsItsIndexedOutcomeAndAdmitsThePendingItem()
     {
@@ -666,6 +674,7 @@ public sealed class ContinuationCommitTests
         await instance.WaitForSettlementAsync(Token);
     }
 
+    [Trait("AC", "AC-641")]
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]

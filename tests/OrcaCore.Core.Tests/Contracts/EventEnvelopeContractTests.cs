@@ -49,22 +49,28 @@ public sealed class EventEnvelopeContractTests
         typeof(EventEnvelope).GetConstructors(BindingFlags.Instance | BindingFlags.Public)
             .Should().BeEmpty();
 
-        var constructor = typeof(EventEnvelope).GetConstructors(
-                BindingFlags.Instance | BindingFlags.NonPublic)
-            .Should().ContainSingle().Subject;
+        var constructors = typeof(EventEnvelope).GetConstructors(
+                BindingFlags.Instance | BindingFlags.NonPublic).OrderBy(item => item.GetParameters().Length).ToArray();
+        constructors.Should().HaveCount(2).And.OnlyContain(item => item.IsAssembly);
+        var constructor = constructors[0];
         constructor.GetParameters().Select(parameter => parameter.ParameterType).Should().Equal(
             typeof(EventId),
             typeof(WorkflowEventContract),
             typeof(CorrelationId),
             typeof(DateTimeOffset),
             typeof(ReadOnlyMemory<byte>));
+        constructors[1].GetParameters().Select(parameter => parameter.ParameterType).Should().Equal(
+            typeof(EventId), typeof(WorkflowEventContract), typeof(CorrelationId), typeof(DateTimeOffset),
+            typeof(ReadOnlyMemory<byte>), typeof(EventId));
+        new NullabilityInfoContext().Create(constructors[1].GetParameters()[5]).ReadState.Should().Be(NullabilityState.Nullable);
 
         typeof(EventEnvelope).GetProperties(BindingFlags.Instance | BindingFlags.Public)
             .Select(property => property.Name)
             .Should().BeEquivalentTo(
                 [nameof(EventEnvelope.EventId), nameof(EventEnvelope.EventContract),
-                    nameof(EventEnvelope.CorrelationId), nameof(EventEnvelope.OccurredAt)],
+                    nameof(EventEnvelope.CorrelationId), nameof(EventEnvelope.CausationEventId), nameof(EventEnvelope.OccurredAt)],
                 options => options.WithStrictOrdering());
+        typeof(EventEnvelope).GetProperty(nameof(EventEnvelope.CausationEventId))!.SetMethod.Should().BeNull();
         typeof(EventEnvelope).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
             .Where(method => !method.IsSpecialName)
             .Should().ContainSingle(method =>
@@ -102,6 +108,7 @@ public sealed class EventEnvelopeContractTests
         var second = envelope.GetPayload(eventContract);
 
         envelope.EventId.Should().BeSameAs(eventId);
+        envelope.CausationEventId.Should().BeNull("the retained five-argument friend constructor delegates with null");
         envelope.EventContract.Should().BeSameAs(eventContract);
         envelope.CorrelationId.Should().BeSameAs(correlationId);
         envelope.OccurredAt.Should().Be(occurredAt.ToUniversalTime());
