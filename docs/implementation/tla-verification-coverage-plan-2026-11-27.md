@@ -1,6 +1,6 @@
 # Engine protocol verification coverage plan
 
-Created: 2026-11-27. Status: E00–E05 complete; E06 next.
+Created: 2026-11-27. Status: E00–E05 complete; E06 design approved.
 Qualification is limited to the recorded finite bounds and local executable schedules.
 
 Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
@@ -129,7 +129,7 @@ No existing results are newly rerun merely by writing this plan.
 | 3 | E03 — shutdown admission and stable quiescence | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E03-implementation-evidence.md) |
 | 4 | E04 — queued resource grant versus terminal cancellation | Complete; Astra reviewed | [Exact-grant fixes and evidence](../../verification/tla/ephemeral-coverage/E04-implementation-evidence.md) |
 | 5 | E05 — structured joins, item admission and residual work | Complete; Astra reviewed | [Public joins and evidence](../../verification/tla/ephemeral-coverage/E05-implementation-evidence.md) |
-| 6 | E06 — wait/timer handover against current execution | Pending | Updated correspondence/composition audit; extend only remaining seams |
+| 6 | E06 — wait/timer handover against current execution | In progress; design approved | [Current wait/timer repair design](../../verification/tla/ephemeral-coverage/E06-wait-timer-test-design.md) |
 | 7 | E07 — start, retention and settlement seams | Pending | Remaining-gap decision and lifecycle schedules |
 | 8 | E08 — CI, evidence and area closeout | Pending | Reviewed coverage/limitations record and resumable next-area entry |
 

@@ -256,6 +256,14 @@ public sealed class EventEnvelope
         CorrelationId correlationId,
         DateTimeOffset occurredAt,
         ReadOnlyMemory<byte> payload);
+    internal EventEnvelope(
+        EventId eventId,
+        WorkflowEventContract eventContract,
+        CorrelationId correlationId,
+        DateTimeOffset occurredAt,
+        ReadOnlyMemory<byte> payload,
+        EventId? causationEventId);
+    public EventId? CausationEventId { get; }
     public EventId EventId { get; }
     public WorkflowEventContract EventContract { get; }
     public CorrelationId CorrelationId { get; }
@@ -3435,3 +3443,27 @@ public sealed record WorkflowExecutionPositionChangedEvent : WorkflowEvent;
 ```
 
 It adds no payload members beyond inherited `WorkflowEvent` identity, instance, command, causation, occurrence-time and optional `ParentInstanceId`/`RootInstanceId` lineage fields. The fixed codec discriminator is `WorkflowExecutionPositionChangedEvent`, the twenty-second workflow mapping. The prior 21 workflow mappings and `orcacore-json-v1` bytes and the separate DAG framing remain unchanged. Yield/fiber-failure checkpoint commits include this fact as an optimistic concurrency fence; the fact does not contain or reconstruct the replacement envelope. Providers use the existing atomic expected-version append contract. This is an advanced provider/custom-host record, not an application authoring node or public repair operation. Matched binaries and fresh/reset stores are required for this greenfield addition.
+
+## E06 ephemeral continuation ownership amendment (2026-11-27)
+
+The reviewed E06 amendment preserves resumed causation already required by
+`workflow-contracts`. EventEnvelope gains exactly one get-only nullable property
+and one internal cause-carrying constructor; its original internal constructor
+remains available and supplies null. No public constructor, setter or ephemeral
+live ingress is introduced. Shared-package compatibility does not qualify the
+existing durable pending-resume timestamp/cause projection; that is next-area work.
+
+The ephemeral continuation contract SHALL preserve exact optional metadata,
+compensate only registrations created by a discarded precommit timer turn, retain
+unaffected owners, and never replay admitted attempt authority or committed
+child/merge/event/timeout progress after a later structural fault. A committed
+wait timeout SHALL keep its event arm consumed and release its exact
+reservation once on unwind. Internal manual dispatch SHALL respect pre-delegate
+caller cancellation while accepted callback execution belongs to the instance/host;
+completed timers stay discharged and unprocessed batch claims remain claimable.
+Existing bare Delay/selector precommit failures remain retryable.
+
+The amendment, exact predecessor/successor edits, eight post-gate stages and
+independent verdict are owned by `repair-ephemeral-continuation-commit-boundaries`.
+Finite proof and current compiled evidence are recorded under E06; they add no
+unbounded, durable or native-support claim.
