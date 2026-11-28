@@ -1,6 +1,6 @@
 # Engine protocol verification coverage plan
 
-Created: 2026-11-27. Status: E00–E03 complete; E04 implementation in progress.
+Created: 2026-11-27. Status: E00–E04 complete; E05 next.
 Qualification is limited to the recorded finite bounds and local executable schedules.
 
 Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
@@ -127,7 +127,7 @@ No existing results are newly rerun merely by writing this plan.
 | 1 | E01 — attempt deadline election and publication | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E01-implementation-evidence.md) |
 | 2 | E02 — retry authority and physical capacity | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E02-implementation-evidence.md) |
 | 3 | E03 — shutdown admission and stable quiescence | Complete; Astra reviewed | [Implementation, bounded results and review](../../verification/tla/ephemeral-coverage/E03-implementation-evidence.md) |
-| 4 | E04 — queued resource grant versus terminal cancellation | In progress; design approved | [Exact-grant regression design](../../verification/tla/ephemeral-coverage/E04-resource-grant-test-design.md) |
+| 4 | E04 — queued resource grant versus terminal cancellation | Complete; Astra reviewed | [Exact-grant fixes and evidence](../../verification/tla/ephemeral-coverage/E04-implementation-evidence.md) |
 | 5 | E05 — structured joins, item admission and residual work | Pending | Public-policy model/reference tests with late-work schedules |
 | 6 | E06 — wait/timer handover against current execution | Pending | Updated correspondence/composition audit; extend only remaining seams |
 | 7 | E07 — start, retention and settlement seams | Pending | Remaining-gap decision and lifecycle schedules |
@@ -400,17 +400,19 @@ questions. Only then mark the ephemeral area complete and draft the durable-area
 
 ## Current handoff
 
-E00–E03 are complete and independently reviewed by Astra 6.2. E03's tested checkpoint
-`9c1d8123` includes master `2e1afcc2` (periodic and closeout fetches).
-All 29 E03 model profiles, 609 ephemeral tests and 27 guards pass their configured
-criteria. Its two C# controls produce four exact expected assertion failures and
-two adjacent passing controls. E03 adds verification without a runtime repair.
-Its retained evidence and [independent review](../../verification/tla/ephemeral-coverage/E03-astra-review.md)
-record the factored finite safety bounds; no full Cartesian or liveness proof is
-claimed. Earlier qualifications remain historical; the current full suite includes
-their executable tests.
-Continue automatically with E04's queued-resource-grant/terminal-cancellation audit
-and reviewed test design after syncing master. E04 implementation has not started.
+E00–E04 are complete and independently reviewed by Astra 6.2. E04's tested checkpoint
+`10713b02`, tree `b308202d`, integrates master `2e1afcc2` (periodic and closeout
+fetches). All 27 E04 model profiles satisfy their expected criteria; the full
+625 ephemeral tests, 408 core tests and 28 selected guards pass. Three deterministic
+runtime defects were reproduced twice before repair and challenged again by final
+production mutations. The [E04 report](../../verification/tla/ephemeral-coverage/E04-implementation-evidence.md)
+and [independent review](../../verification/tla/ephemeral-coverage/E04-astra-review.md)
+retain exact finite bounds, source correspondence, portable evidence and the
+initial stale-package diagnostic. No liveness or unbounded composition claim is made.
+Earlier qualifications remain historical; current full suites include their runtime tests.
+Continue automatically with E05's public structured joins and item admission audit
+and obtain design review before implementing coverage. E06 must also resolve the
+recorded causation identity contract/surface discrepancy.
 Keep completion evidence in the ledger rather than replacing this file with a new plan.
 
 Initial plan review: the [historical Sol review](../review/tla-ephemeral-plan-sol-review-2026-11-27.md)

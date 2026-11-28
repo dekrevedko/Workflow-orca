@@ -1,0 +1,1840 @@
+{
+  "case": "E04",
+  "date": "2026-11-27",
+  "implementationCommit": "10713b025da2d428eeea2fef40970059da62765c",
+  "implementationTree": "b308202d3de4d55e46d88dd7436dad635605170e",
+  "master": "2e1afcc2",
+  "masterFull": "2e1afcc2f70e71e6554074a785984c8ccb64b121",
+  "initialMaster": "2e1afcc2f70e71e6554074a785984c8ccb64b121",
+  "modelDirtyDiffSha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+  "sdk": "10.0.403",
+  "safetyOnly": true,
+  "sourceManifestPaths": 852,
+  "archive": {
+    "path": "verification/tla/ephemeral-coverage/evidence/2026-11-27-E04.zip",
+    "sha256": "cdaf6987757a6a02faa8a011c7756170d93022090014da52158579da24f3bc17",
+    "bytes": 533353
+  },
+  "modelProfiles": [
+    {
+      "profile": "Safety-Single",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "289 states generated, 154 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-Replacement",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "492 states generated, 235 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-Consecutive",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "96 states generated, 61 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Positive-DropOuterCheck",
+      "kind": "positive-control",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "313 states generated, 170 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Witness-WakeOnly",
+      "kind": "witness",
+      "expected": "NoWakeOnly",
+      "status": "expected-counterexample",
+      "stateCounts": "7 states generated, 6 distinct states found, 3 states left on queue",
+      "violatedProperties": [
+        "NoWakeOnly"
+      ]
+    },
+    {
+      "profile": "Witness-QueuedPrivate",
+      "kind": "witness",
+      "expected": "NoQueuedPrivate",
+      "status": "expected-counterexample",
+      "stateCounts": "65 states generated, 36 distinct states found, 13 states left on queue",
+      "violatedProperties": [
+        "NoQueuedPrivate"
+      ]
+    },
+    {
+      "profile": "Witness-LiveTransfer",
+      "kind": "witness",
+      "expected": "NoLiveTransfer",
+      "status": "expected-counterexample",
+      "stateCounts": "173 states generated, 94 distinct states found, 15 states left on queue",
+      "violatedProperties": [
+        "NoLiveTransfer"
+      ]
+    },
+    {
+      "profile": "Witness-TerminalReject",
+      "kind": "witness",
+      "expected": "NoTerminalReject",
+      "status": "expected-counterexample",
+      "stateCounts": "206 states generated, 113 distinct states found, 12 states left on queue",
+      "violatedProperties": [
+        "NoTerminalReject"
+      ]
+    },
+    {
+      "profile": "Witness-TokenReject",
+      "kind": "witness",
+      "expected": "NoTokenReject",
+      "status": "expected-counterexample",
+      "stateCounts": "208 states generated, 114 distinct states found, 12 states left on queue",
+      "violatedProperties": [
+        "NoTokenReject"
+      ]
+    },
+    {
+      "profile": "Witness-ReplacedReject",
+      "kind": "witness",
+      "expected": "NoReplacedReject",
+      "status": "expected-counterexample",
+      "stateCounts": "123 states generated, 71 distinct states found, 11 states left on queue",
+      "violatedProperties": [
+        "NoReplacedReject"
+      ]
+    },
+    {
+      "profile": "Witness-MissingReject",
+      "kind": "witness",
+      "expected": "NoMissingReject",
+      "status": "expected-counterexample",
+      "stateCounts": "106 states generated, 61 distinct states found, 9 states left on queue",
+      "violatedProperties": [
+        "NoMissingReject"
+      ]
+    },
+    {
+      "profile": "Witness-LaterMap",
+      "kind": "witness",
+      "expected": "NoLaterMap",
+      "status": "expected-counterexample",
+      "stateCounts": "52 states generated, 38 distinct states found, 1 states left on queue",
+      "violatedProperties": [
+        "NoLaterMap"
+      ]
+    },
+    {
+      "profile": "Witness-Payload",
+      "kind": "witness",
+      "expected": "NoPayload",
+      "status": "expected-counterexample",
+      "stateCounts": "197 states generated, 106 distinct states found, 11 states left on queue",
+      "violatedProperties": [
+        "NoPayload"
+      ]
+    },
+    {
+      "profile": "Witness-ResumeFailure",
+      "kind": "witness",
+      "expected": "NoResumeFailure",
+      "status": "expected-counterexample",
+      "stateCounts": "240 states generated, 133 distinct states found, 12 states left on queue",
+      "violatedProperties": [
+        "NoResumeFailure"
+      ]
+    },
+    {
+      "profile": "Witness-ReceiptWithHolder",
+      "kind": "witness",
+      "expected": "NoReceiptWithHolder",
+      "status": "expected-counterexample",
+      "stateCounts": "57 states generated, 32 distinct states found, 11 states left on queue",
+      "violatedProperties": [
+        "NoReceiptWithHolder"
+      ]
+    },
+    {
+      "profile": "ConsumeEventEarly",
+      "kind": "mutation",
+      "expected": "EventPreserved",
+      "status": "expected-counterexample",
+      "stateCounts": "197 states generated, 106 distinct states found, 11 states left on queue",
+      "violatedProperties": [
+        "EventPreserved"
+      ]
+    },
+    {
+      "profile": "ValueEquality",
+      "kind": "mutation",
+      "expected": "CapacityProtection",
+      "status": "expected-counterexample",
+      "stateCounts": "100 states generated, 59 distinct states found, 9 states left on queue",
+      "violatedProperties": [
+        "CapacityProtection"
+      ]
+    },
+    {
+      "profile": "ForeignFinally",
+      "kind": "mutation",
+      "expected": "MapLeaseRetained",
+      "status": "expected-counterexample",
+      "stateCounts": "52 states generated, 38 distinct states found, 1 states left on queue",
+      "violatedProperties": [
+        "MapLeaseRetained"
+      ]
+    },
+    {
+      "profile": "LeakPrivate",
+      "kind": "mutation",
+      "expected": "GrantConservation",
+      "status": "expected-counterexample",
+      "stateCounts": "80 states generated, 45 distinct states found, 15 states left on queue",
+      "violatedProperties": [
+        "GrantConservation"
+      ]
+    },
+    {
+      "profile": "WakeIsGrant",
+      "kind": "mutation",
+      "expected": "CapacityProtection",
+      "status": "expected-counterexample",
+      "stateCounts": "24 states generated, 14 distinct states found, 7 states left on queue",
+      "violatedProperties": [
+        "CapacityProtection"
+      ]
+    },
+    {
+      "profile": "SkipLaneFence",
+      "kind": "mutation",
+      "expected": "TerminalFencing",
+      "status": "expected-counterexample",
+      "stateCounts": "184 states generated, 100 distinct states found, 12 states left on queue",
+      "violatedProperties": [
+        "TerminalFencing"
+      ]
+    },
+    {
+      "profile": "SkipBothFences",
+      "kind": "mutation",
+      "expected": "BusinessTerminalFence",
+      "status": "expected-counterexample",
+      "stateCounts": "206 states generated, 113 distinct states found, 12 states left on queue",
+      "violatedProperties": [
+        "BusinessTerminalFence"
+      ]
+    },
+    {
+      "profile": "PrematureReceipt",
+      "kind": "mutation",
+      "expected": "SettlementSound",
+      "status": "expected-counterexample",
+      "stateCounts": "15 states generated, 12 distinct states found, 7 states left on queue",
+      "violatedProperties": [
+        "SettlementSound"
+      ]
+    },
+    {
+      "profile": "Witness-PrequeueCancel",
+      "kind": "witness",
+      "expected": "NoPrequeueCancel",
+      "status": "expected-counterexample",
+      "stateCounts": "191 states generated, 104 distinct states found, 13 states left on queue",
+      "violatedProperties": [
+        "NoPrequeueCancel"
+      ]
+    },
+    {
+      "profile": "Witness-OuterPrivate",
+      "kind": "witness",
+      "expected": "NoOuterPrivate",
+      "status": "expected-counterexample",
+      "stateCounts": "107 states generated, 58 distinct states found, 18 states left on queue",
+      "violatedProperties": [
+        "NoOuterPrivate"
+      ]
+    },
+    {
+      "profile": "Witness-CheckQueueGap",
+      "kind": "witness",
+      "expected": "NoCheckQueueGap",
+      "status": "expected-counterexample",
+      "stateCounts": "212 states generated, 115 distinct states found, 11 states left on queue",
+      "violatedProperties": [
+        "NoCheckQueueGap"
+      ]
+    },
+    {
+      "profile": "Witness-DroppedOuter",
+      "kind": "witness",
+      "expected": "NoDroppedOuter",
+      "status": "expected-counterexample",
+      "stateCounts": "222 states generated, 124 distinct states found, 15 states left on queue",
+      "violatedProperties": [
+        "NoDroppedOuter"
+      ]
+    }
+  ],
+  "runtime": {
+    "total": 625,
+    "passed": 625,
+    "failed": 0,
+    "skipped": 0,
+    "creditedDisplayNames": [
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"pool\", outcome: \"cancel\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"pool\", outcome: \"failure\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"pool\", outcome: \"live\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"pool\", outcome: \"terminate\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"throttle\", outcome: \"cancel\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"throttle\", outcome: \"failure\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"throttle\", outcome: \"live\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"throttle\", outcome: \"terminate\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.PreviousContinuationCleanup_CannotDebitANewerTransferredGrantOnTheSameFiber",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ReplacedEqualTextBlock_CannotUseAnOlderTypesGrantAfterTimerRollback",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"pool\", contended: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"pool\", contended: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"throttle\", contended: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"throttle\", contended: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.TransferredGrantObserverFailure_ReturnsUnusedCapacityAndPublishesSelectedFailure(capacity: \"pool\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.TransferredGrantObserverFailure_ReturnsUnusedCapacityAndPublishesSelectedFailure(capacity: \"throttle\")"
+    ],
+    "newDisplayNames": [
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"pool\", outcome: \"cancel\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"pool\", outcome: \"failure\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"pool\", outcome: \"live\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"pool\", outcome: \"terminate\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"throttle\", outcome: \"cancel\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"throttle\", outcome: \"failure\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"throttle\", outcome: \"live\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.AcquiredGrant_IsRecheckedAfterTheEarlierLaneItemChoosesItsOutcome(capacity: \"throttle\", outcome: \"terminate\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.PreviousContinuationCleanup_CannotDebitANewerTransferredGrantOnTheSameFiber",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ReplacedEqualTextBlock_CannotUseAnOlderTypesGrantAfterTimerRollback",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"pool\", contended: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"pool\", contended: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"throttle\", contended: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"throttle\", contended: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.TransferredGrantObserverFailure_ReturnsUnusedCapacityAndPublishesSelectedFailure(capacity: \"pool\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.TransferredGrantObserverFailure_ReturnsUnusedCapacityAndPublishesSelectedFailure(capacity: \"throttle\")"
+    ]
+  },
+  "core": {
+    "total": 408,
+    "passed": 408,
+    "failed": 0,
+    "skipped": 0,
+    "creditedDisplayNames": [
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.CallbackHandle_ExpiresWhenCallbackReturns(role: \"durable-branch\")",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.CallbackHandle_ExpiresWhenCallbackReturns(role: \"durable-item\")",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.CallbackHandle_ExpiresWhenCallbackReturns(role: \"durable-lease-branch\")",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.CallbackHandle_ExpiresWhenCallbackReturns(role: \"durable-lease-item\")",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.CallbackHandle_ExpiresWhenCallbackReturns(role: \"durable-lease-nested\")",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.CallbackHandle_ExpiresWhenCallbackReturns(role: \"durable-lease-workflow\")",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.CallbackHandle_ExpiresWhenCallbackReturns(role: \"durable-nested\")",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.CallbackHandle_ExpiresWhenCallbackReturns(role: \"ephemeral-branch\")",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.CallbackHandle_ExpiresWhenCallbackReturns(role: \"ephemeral-item\")",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.CallbackHandle_ExpiresWhenCallbackReturns(role: \"ephemeral-nested\")",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.ContinueAsNew_FreezesSnapshotAndRejectedMutationLeavesGraphUnchanged",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.DurableConcurrentAuthoring_AdmitsOneAtomicWinnerAndRejectsLoserWithoutGraphMutation",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.DurableJoinSelection_IsSingleUseAndRejectedSelectionDoesNotMutateGraph",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.DurableParallelJoin_SupersedesRootAndReturnsSuccessorEpochFacade",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.DurableRootTerminal_FreezesSnapshotAndRepeatedBuildsAreStable",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.EphemeralConcurrentAuthoring_AdmitsOneAtomicWinnerAndRejectsLoserWithoutGraphMutation",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.EphemeralJoinSelection_IsSingleUseAndRejectedSelectionDoesNotMutateGraph",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.EphemeralParallelJoin_SupersedesRootAndReturnsSuccessorEpochFacade",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.EphemeralRootTerminal_FreezesSnapshotAndRepeatedBuildsAreStable",
+      "OrcaCore.Core.Tests.Building.AuthoringLifecycleTests.WorkflowConfiguration_IsSessionOwnedAcrossSuccessorFacades",
+      "OrcaCore.Core.Tests.Building.BranchContractTests.BranchesMayUseDifferentPrivateStates_ButReturnOneDeclaredResultRecord",
+      "OrcaCore.Core.Tests.Building.BranchContractTests.ForEachOptions_FactoryRejectsInvalidBoundsEagerly",
+      "OrcaCore.Core.Tests.Building.BranchContractTests.ForEachOutcomeCarriesStableItemIndexAndTerminalMetadata",
+      "OrcaCore.Core.Tests.Building.BranchContractTests.PublicOutcomeFamilies_AreClosedSuccessFailureOnlyAndDetachCauses",
+      "OrcaCore.Core.Tests.Building.ModeFirstWorkflowBuilderTests.BranchStructuralWaitAndDelay_ContributeToThePublicFingerprint",
+      "OrcaCore.Core.Tests.Building.ModeFirstWorkflowBuilderTests.Build_AndTryBuild_UseTheSamePublicDefinitionContract",
+      "OrcaCore.Core.Tests.Building.ModeFirstWorkflowBuilderTests.Build_IsAvailableOnlyAfterARepresentableTerminalGraph",
+      "OrcaCore.Core.Tests.Building.ModeFirstWorkflowBuilderTests.ContinueAsNew_IsATerminalCompletionStage",
+      "OrcaCore.Core.Tests.Building.ModeFirstWorkflowBuilderTests.ContinueAsNew_IsDurableAndRootOnlyByPublicApiShape",
+      "OrcaCore.Core.Tests.Building.ModeFirstWorkflowBuilderTests.DurableBuilders_DoNotExposeTransientPoolAuthoring_WhileEveryEphemeralStepBuilderDoes",
+      "OrcaCore.Core.Tests.Building.ModeFirstWorkflowBuilderTests.DurableStructuredBranch_CannotAuthorTransientPoolPolicy",
+      "OrcaCore.Core.Tests.Building.ModeFirstWorkflowBuilderTests.InvalidBranchIdentityAndDuplicateBranches_ReportPublicDiagnostics",
+      "OrcaCore.Core.Tests.Building.ModeFirstWorkflowBuilderTests.Parallel_EachBranchHasOneReachableTypedReturn",
+      "OrcaCore.Core.Tests.Building.ModeFirstWorkflowBuilderTests.Parallel_MissingAndMultipleBranchReturns_AreRejected",
+      "OrcaCore.Core.Tests.Building.ModeFirstWorkflowBuilderTests.SelectedStepPolicies_ContributeToThePublicFingerprint",
+      "OrcaCore.Core.Tests.Building.ModeFirstWorkflowBuilderTests.StructuralWaitAndDelay_AreCapabilityCorrectAndWaitLongIsAbsent",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.AcquireResources_RecordsTheLeaseBoundaryAndItsBodyInThePublicFingerprint",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.AcquireResources_RetainsStaticRequestAtEveryApprovedLocation(location: \"branch\")",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.AcquireResources_RetainsStaticRequestAtEveryApprovedLocation(location: \"item\")",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.AcquireResources_RetainsStaticRequestAtEveryApprovedLocation(location: \"nested\")",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.AcquireResources_RetainsStaticRequestAtEveryApprovedLocation(location: \"root\")",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.AcquireResources_RetainsStaticRequestStructureButKeepsSelectorBehaviorOpaque",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.BranchLease_ReturnIsAuthoredInsideThePublicLeaseBoundary",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.BranchNestedIf_ContributesToThePublicFingerprintAndRetainsEphemeralMode",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.CompleteWithin_DuplicateReportsPrimaryAndFirstRelatedLocation",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.CompleteWithin_DuplicateUsesActualSecondAndPreservedFirstLocations",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.CompleteWithin_DurationContributesToStructuralFingerprintInBothModes",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.ContinueAsNew_IsATerminalCompletionStage",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.Decorators_RequireOneImmediatelyPrecedingBusinessStep",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.EmptyParallel_HasTryBuildAndBuildDiagnosticParity",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.End_RejectsExplicitNullSelectorsAndOutcomesEagerly",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.InitAndCompletionStages_ExposeOnlyTheirApprovedOperations",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.NamedSteps_AreAuthoredByTypeWithoutAConsumerActivationFactory",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.ResultfulDefinitions_BuildWithTypedMetadataAndStateOpaqueDurableReference",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.ResultfulEnd_OutputTypeAndFixedOutcomeContributeToThePublicFingerprint",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.RootBuilders_ExposeExactlyFourEndOverloads",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.RootForEach_PreservesModeAndIncludesAdmissionOptionsInTheFingerprint",
+      "OrcaCore.Core.Tests.Building.StagedWorkflowBuilderTests.StructuralWaitTimeout_ContributesToStructuralFingerprintInBothModes",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.BranchReturnAtWorkflowRoot_IsCompileImpossible",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.Build_MinimalWorkflow_ProducesStablePublicDefinitionMetadata",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.Build_NestedStructures_ProduceDifferentStructuralFingerprint",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.Build_Twice_ProducesEquivalentIndependentDefinitions",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.Build_WithGraphErrors_ThrowsAggregatedDefinitionException",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.ContinueAsNew_IsDurableRootOnly",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.ContinueAsNew_IsTerminalAndCannotBeFollowedByEnd",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.Delay_WithNonPositiveDuration_IsRejectedEagerly",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.Delay_WithPositiveDuration_ChangesTheStructuralFingerprint",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.DynamicOutcomeSelector_IsNotExposed",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.End_WithFixedOutcome_ChangesTheStructuralFingerprint",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.EphemeralDefinition_UsesTheExplicitEphemeralMode",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.ExecutableNodeAfterRootEnd_IsCompileImpossible",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.InitAfterExecutableNode_IsCompileImpossible",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.InvalidFluentArguments_AreRejectedAtTheCallSite",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.MissingEnd_IsCompileImpossibleFromTheRootBuilder",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.MissingInit_IsCompileImpossibleThroughTheInitStage",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.MultipleRootEnds_AreCompileImpossibleAfterCompletionSelection",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.MultipleRootInitNodes_AreCompileImpossibleAfterInit",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.NestedEnd_IsCompileImpossible",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.NestedInit_IsCompileImpossible",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.Then_GenericNamedStep_BuildsThroughThePublicSurface",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.Then_InlineStep_BuildsWithoutAnImplicitConfiguredStepInstance",
+      "OrcaCore.Core.Tests.Building.WorkflowBuilderTests.WorkflowBuilders_DoNotExposeCompensationMethods",
+      "OrcaCore.Core.Tests.Building.WorkflowPolicyBuilderTests.DefinitionLevelRetryPolicy_IsNotExposed",
+      "OrcaCore.Core.Tests.Building.WorkflowPolicyBuilderTests.InvalidRetryPolicy_IsRejectedEagerly",
+      "OrcaCore.Core.Tests.Building.WorkflowPolicyBuilderTests.StepPolicy_RetryAndTimeoutDecorateThePrecedingStep",
+      "OrcaCore.Core.Tests.Compilation.OutcomeFingerprintTests.EventNamesCannotInjectAnotherWaitIntoTheFingerprint(durable: False)",
+      "OrcaCore.Core.Tests.Compilation.OutcomeFingerprintTests.EventNamesCannotInjectAnotherWaitIntoTheFingerprint(durable: True)",
+      "OrcaCore.Core.Tests.Compilation.OutcomeFingerprintTests.FingerprintPreservesEveryAcceptedUtf16CodeUnit(durable: False)",
+      "OrcaCore.Core.Tests.Compilation.OutcomeFingerprintTests.FingerprintPreservesEveryAcceptedUtf16CodeUnit(durable: True)",
+      "OrcaCore.Core.Tests.Compilation.OutcomeFingerprintTests.LiteralUnnamedOutcomeDoesNotAliasAnAbsentOutcome(durable: False)",
+      "OrcaCore.Core.Tests.Compilation.OutcomeFingerprintTests.LiteralUnnamedOutcomeDoesNotAliasAnAbsentOutcome(durable: True)",
+      "OrcaCore.Core.Tests.Compilation.OutcomeFingerprintTests.OutcomeEncodingIsStableAcrossCulturesAndDistinguishesTagsAndPunctuation(durable: False)",
+      "OrcaCore.Core.Tests.Compilation.OutcomeFingerprintTests.OutcomeEncodingIsStableAcrossCulturesAndDistinguishesTagsAndPunctuation(durable: True)",
+      "OrcaCore.Core.Tests.Compilation.OutcomeFingerprintTests.SchemaOrderingIsOrdinalAcrossCultures(durable: False)",
+      "OrcaCore.Core.Tests.Compilation.OutcomeFingerprintTests.SchemaOrderingIsOrdinalAcrossCultures(durable: True)",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.ApplicationJsonConverters_AreRejectedAtEveryPublicBuildPosition(position: \"external-input\")",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.ApplicationJsonConverters_AreRejectedAtEveryPublicBuildPosition(position: \"state-member\")",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.ApplicationJsonConverters_AreRejectedAtEveryPublicBuildPosition(position: \"state-root\")",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.CompilerOptionsAndSerializerReplacement_AreAbsentFromTheConsumerSurface",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.Fingerprint_ChangesWithAuthoredBranchIdentity",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.Fingerprint_IgnoresCapturedOpaqueSelectorConfiguration",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.Fingerprint_IsDeterministicAndChangesWithStructureAndOutcome",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.Fingerprint_UsesOnlyTheExplicitEventNameAndVersionForContractIdentity",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.LoopWithNoQuantumEndingOperation_IsRejected",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.LoopWithQuantumEndingOperationOnOnlyOneConditionalPath_IsRejected",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.NestedFanoutAndLeaseRecursion_AreUnrepresentableThroughPublicBuilders",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.PortableStructuredGraph_HasTheSameFingerprintAcrossModes",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.PublishFingerprint_BindsTheEventContractAndPayloadTypeButNotSelectorCaptures",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.UnsupportedDelegateState_IsRejectedThroughPublicDiagnostics",
+      "OrcaCore.Core.Tests.Compilation.PublicDefinitionCompilerContractTests.WideFixedParallel_HasNoCompilerOwnedBranchWidthCeiling",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneTests.RunAsync_ConcurrentCallsForSameInstance_DoNotOverlap",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneTests.RunAsync_OperationsForDifferentInstances_CanOverlap",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneTests.RunAsync_WhenBatchDrains_EvictsIdleLane",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneTests.RunAsync_WhenCancellationRequestedBeforeEnqueue_DoesNotCreateLane",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneTests.RunAsync_WhenOperationThrows_ReleasesLaneForNextOperation",
+      "OrcaCore.Core.Tests.Contracts.CoreAssemblyBoundaryTests.CoreAssembly_ContainsNoWhenFirstAuthoringEntryPoint",
+      "OrcaCore.Core.Tests.Contracts.CoreAssemblyBoundaryTests.CoreAssembly_ExportsNoTypes",
+      "OrcaCore.Core.Tests.Contracts.CoreAssemblyBoundaryTests.CoreAssembly_GrantsOnlyTheExactImplementationAndOwningTestFriends",
+      "OrcaCore.Core.Tests.Contracts.EventEnvelopeContractTests.Envelope_DistinguishesPresentJsonNullFromAMissingPayload",
+      "OrcaCore.Core.Tests.Contracts.EventEnvelopeContractTests.Envelope_HasTheExactRuntimeCreatedSurface",
+      "OrcaCore.Core.Tests.Contracts.EventEnvelopeContractTests.EventFactory_RejectsUnreconstructablePayloadAndStartInput",
+      "OrcaCore.Core.Tests.Contracts.EventEnvelopeContractTests.Payload_RejectsAnotherTypedDescriptorWithTheSameWireIdentity",
+      "OrcaCore.Core.Tests.Contracts.EventEnvelopeContractTests.Payload_RequiresExactNameVersionAndSupportsAThirdPartyPayloadType",
+      "OrcaCore.Core.Tests.Contracts.EventEnvelopeContractTests.Payload_RoundTripsThroughTheFixedCodecAndRemainsDetached",
+      "OrcaCore.Core.Tests.Contracts.IdContractTests.DefinitionIdentity_IsNonDefaultableAndRejectsEmptyGuidText",
+      "OrcaCore.Core.Tests.Contracts.IdContractTests.DefinitionVersion_IsNonDefaultableAndPositive",
+      "OrcaCore.Core.Tests.Contracts.IdContractTests.Ids_New_AreUniqueAndVersion7Ordered",
+      "OrcaCore.Core.Tests.Contracts.IdContractTests.ModeFirstAuthoring_RejectsNullDefinitionValuesAtTheBoundary",
+      "OrcaCore.Core.Tests.Contracts.IdContractTests.RuntimeGuidIdentityParsers_RejectEmptyGuidText(empty: \"00000000-0000-0000-0000-000000000000\")",
+      "OrcaCore.Core.Tests.Contracts.IdContractTests.StronglyTypedIds_JsonRoundTripAsStableScalars",
+      "OrcaCore.Core.Tests.Contracts.PublicWorkflowValueContractTests.AuthoredLocation_AcceptsOnlyCanonicalGrammar(value: \"dag:$/dag-node:00000001\")",
+      "OrcaCore.Core.Tests.Contracts.PublicWorkflowValueContractTests.AuthoredLocation_AcceptsOnlyCanonicalGrammar(value: \"workflow:$\")",
+      "OrcaCore.Core.Tests.Contracts.PublicWorkflowValueContractTests.AuthoredLocation_AcceptsOnlyCanonicalGrammar(value: \"workflow:$/n:00000001/if:true/parallel:00000002/fo\"···)",
+      "OrcaCore.Core.Tests.Contracts.PublicWorkflowValueContractTests.AuthoredLocation_RejectsNonCanonicalGrammar(value: \"dag:$/dag-node:000000001\")",
+      "OrcaCore.Core.Tests.Contracts.PublicWorkflowValueContractTests.AuthoredLocation_RejectsNonCanonicalGrammar(value: \"workflow:$/branch:00000001\")",
+      "OrcaCore.Core.Tests.Contracts.PublicWorkflowValueContractTests.AuthoredLocation_RejectsNonCanonicalGrammar(value: \"workflow:$/if:True\")",
+      "OrcaCore.Core.Tests.Contracts.PublicWorkflowValueContractTests.AuthoredLocation_RejectsNonCanonicalGrammar(value: \"workflow:$/n:1\")",
+      "OrcaCore.Core.Tests.Contracts.PublicWorkflowValueContractTests.AuthoredLocation_RejectsNonCanonicalGrammar(value: \"workflow\")",
+      "OrcaCore.Core.Tests.Contracts.PublicWorkflowValueContractTests.FingerprintAndLocation_AreOpaqueRuntimeCreatedValues",
+      "OrcaCore.Core.Tests.Contracts.PublicWorkflowValueContractTests.Validation_ExposesOnlyImmutableDiagnosticsAndTryGetValueProjection",
+      "OrcaCore.Core.Tests.Contracts.ReadOnlyStateSnapshotContractTests.Snapshot_IsRuntimeCreatedNonPositionalAndReadOnly",
+      "OrcaCore.Core.Tests.Contracts.StepContextContractTests.ExecutionContext_IsImmutableAndRejectsInvalidAttempts",
+      "OrcaCore.Core.Tests.Contracts.StepContextContractTests.ReplaceState_ChangesOnlyAttemptLocalState",
+      "OrcaCore.Core.Tests.Contracts.StepResultContractTests.StepResult_ContainsNoRemovedOrDurableNestedVariants",
+      "OrcaCore.Core.Tests.Contracts.StepResultContractTests.StepResult_ExportsOnlyTheFourPortableVariants",
+      "OrcaCore.Core.Tests.Contracts.StepResultContractTests.StepResult_SwitchOverVariants_IsExhaustive",
+      "OrcaCore.Core.Tests.Contracts.StepResultContractTests.StepResult_Variants_HaveValueEquality",
+      "OrcaCore.Core.Tests.Contracts.WorkflowDiagnosticCatalogContractTests.WorkflowCatalog_MatchesEveryFrozenCodeNameMeaningAndSeverityExactly",
+      "OrcaCore.Core.Tests.Contracts.WorkflowEventContractTests.Descriptors_UseOnlyTheApplicationOwnedNameAndVersionAsStableIdentity",
+      "OrcaCore.Core.Tests.Contracts.WorkflowEventContractTests.EventContractVersion_RequiresAPositiveValue(value: -1)",
+      "OrcaCore.Core.Tests.Contracts.WorkflowEventContractTests.EventContractVersion_RequiresAPositiveValue(value: 0)",
+      "OrcaCore.Core.Tests.Contracts.WorkflowEventContractTests.Initial_IsValueOneAndEqualAcrossInstances",
+      "OrcaCore.Core.Tests.Contracts.WorkflowInstanceSnapshotContractTests.Snapshot_IsMetadataOnly",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStreamIdentityTests.DagIdentity_IsTypedCanonicalAndCannotBeReadAsAWorkflow",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStreamIdentityTests.EmptyAndDefaultIdentities_FailClosed",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStreamIdentityTests.EqualityAndHashing_KeepAggregateFamiliesAndIdentitiesDistinct",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStreamIdentityTests.WorkflowIdentity_PreservesConstructorInstanceAndRendering",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ExposeOnlyCreate(type: typeof(OrcaCore.AuthoredBranchId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ExposeOnlyCreate(type: typeof(OrcaCore.CorrelationId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ExposeOnlyCreate(type: typeof(OrcaCore.EventId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ExposeOnlyCreate(type: typeof(OrcaCore.EventName))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ExposeOnlyCreate(type: typeof(OrcaCore.ResourceGovernancePartitionId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ExposeOnlyCreate(type: typeof(OrcaCore.ResourcePoolName))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ExposeOnlyCreate(type: typeof(OrcaCore.ResourcePoolOperationId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ExposeOnlyCreate(type: typeof(OrcaCore.StartIdempotencyKey))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ExposeOnlyCreate(type: typeof(OrcaCore.StopConfirmationId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ExposeOnlyCreate(type: typeof(OrcaCore.TransientPoolName))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ExposeOnlyCreate(type: typeof(OrcaCore.WorkflowOutcomeName))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_RoundTripAsOrdinalJsonScalars(type: typeof(OrcaCore.AuthoredBranchId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_RoundTripAsOrdinalJsonScalars(type: typeof(OrcaCore.CorrelationId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_RoundTripAsOrdinalJsonScalars(type: typeof(OrcaCore.EventId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_RoundTripAsOrdinalJsonScalars(type: typeof(OrcaCore.EventName))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_RoundTripAsOrdinalJsonScalars(type: typeof(OrcaCore.ResourceGovernancePartitionId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_RoundTripAsOrdinalJsonScalars(type: typeof(OrcaCore.ResourcePoolName))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_RoundTripAsOrdinalJsonScalars(type: typeof(OrcaCore.ResourcePoolOperationId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_RoundTripAsOrdinalJsonScalars(type: typeof(OrcaCore.StartIdempotencyKey))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_RoundTripAsOrdinalJsonScalars(type: typeof(OrcaCore.StopConfirmationId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_RoundTripAsOrdinalJsonScalars(type: typeof(OrcaCore.TransientPoolName))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_RoundTripAsOrdinalJsonScalars(type: typeof(OrcaCore.WorkflowOutcomeName))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ValidateWithoutNormalizing(type: typeof(OrcaCore.AuthoredBranchId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ValidateWithoutNormalizing(type: typeof(OrcaCore.CorrelationId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ValidateWithoutNormalizing(type: typeof(OrcaCore.EventId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ValidateWithoutNormalizing(type: typeof(OrcaCore.EventName))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ValidateWithoutNormalizing(type: typeof(OrcaCore.ResourceGovernancePartitionId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ValidateWithoutNormalizing(type: typeof(OrcaCore.ResourcePoolName))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ValidateWithoutNormalizing(type: typeof(OrcaCore.ResourcePoolOperationId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ValidateWithoutNormalizing(type: typeof(OrcaCore.StartIdempotencyKey))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ValidateWithoutNormalizing(type: typeof(OrcaCore.StopConfirmationId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ValidateWithoutNormalizing(type: typeof(OrcaCore.TransientPoolName))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.CallerCreatedValues_ValidateWithoutNormalizing(type: typeof(OrcaCore.WorkflowOutcomeName))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.RuntimeCreatedStringValues_ValidateAndRoundTripAsJsonScalars",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.RuntimeCreatedValues_ExposeOnlyParseAndTryParse(type: typeof(OrcaCore.InstanceId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.RuntimeCreatedValues_ExposeOnlyParseAndTryParse(type: typeof(OrcaCore.LeaseProtectionToken))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.RuntimeCreatedValues_ExposeOnlyParseAndTryParse(type: typeof(OrcaCore.StepOperationId))",
+      "OrcaCore.Core.Tests.Contracts.WorkflowStrongValueContractTests.RuntimeCreatedValues_ExposeOnlyParseAndTryParse(type: typeof(OrcaCore.WaitId))",
+      "OrcaCore.Core.Tests.Durable.DurableContractTests.StreamVersion_NegativeValuesRejected",
+      "OrcaCore.Core.Tests.Durable.DurableContractTests.WorkflowCommandCatalog_AllCommandsCarryCommandIdAndInstanceIdentity",
+      "OrcaCore.Core.Tests.Durable.DurableContractTests.WorkflowEventCatalog_AllEventsCarryInstanceAndCausationMetadata",
+      "OrcaCore.Core.Tests.Durable.DurableContractTests.WorkflowStartedEvent_CarriesBoundDefinitionVersion",
+      "OrcaCore.Core.Tests.Execution.ExecutionStatusDeriverTests.AggregateRunnability_DerivesRunningWaitingAndRootTerminalStatuses",
+      "OrcaCore.Core.Tests.Execution.ExecutionStatusDeriverTests.BlockingRuntimeDiagnostic_WaitsOnlyDurableMode_AndIsTypedForEphemeralMode",
+      "OrcaCore.Core.Tests.Execution.FailureProvenanceTests.AggregateFailures_PreservesSingleIdentityAndUsesOwningProvenanceForMany",
+      "OrcaCore.Core.Tests.Execution.FailureProvenanceTests.DetachedFailureGraph_PreservesProvenanceByValueWithoutSharingReferences",
+      "OrcaCore.Core.Tests.Execution.FailureProvenanceTests.FailureOccurrence_IsTheExactClosedRuntimeCreatedUnion",
+      "OrcaCore.Core.Tests.Execution.FailureProvenanceTests.FixedCodec_RejectsUnknownOrMalformedOccurrence(occurrence: \"{\\\"version\\\":1,\\\"kind\\\":\\\"branch\\\"}\")",
+      "OrcaCore.Core.Tests.Execution.FailureProvenanceTests.FixedCodec_RejectsUnknownOrMalformedOccurrence(occurrence: \"{\\\"version\\\":1,\\\"kind\\\":\\\"future\\\"}\")",
+      "OrcaCore.Core.Tests.Execution.FailureProvenanceTests.FixedCodec_RejectsUnknownOrMalformedOccurrence(occurrence: \"{\\\"version\\\":1,\\\"kind\\\":\\\"item\\\",\\\"index\\\":-1}\")",
+      "OrcaCore.Core.Tests.Execution.FailureProvenanceTests.FixedCodec_RejectsUnknownOrMalformedOccurrence(occurrence: \"{\\\"version\\\":2,\\\"kind\\\":\\\"root\\\"}\")",
+      "OrcaCore.Core.Tests.Execution.FailureProvenanceTests.FixedCodec_RoundTripsTheVersionedClosedOccurrenceAllowlist",
+      "OrcaCore.Core.Tests.Execution.FiberReducerTests.FiberLifecycle_TransitionsThroughRunnableBlockedAndTerminalPhases",
+      "OrcaCore.Core.Tests.Execution.FiberSchedulerTests.AuthoredStartupAndRepeatedRequeue_UseBoundedRoundRobinOrder",
+      "OrcaCore.Core.Tests.Execution.FiberSchedulerTests.NewFibersKeepAuthoredOrder_AndSameTransitionResumesUseStableIdentityOrder",
+      "OrcaCore.Core.Tests.Execution.FiberSchedulerTests.PathCeiling_AdmitsAuthoredChildrenAndReusesReleasedToken",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Cancelled, triggerValue: 0)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Cancelled, triggerValue: 1)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Cancelled, triggerValue: 2)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Cancelled, triggerValue: 3)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Cancelled, triggerValue: 4)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Cancelled, triggerValue: 5)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Cancelled, triggerValue: 6)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Cancelled, triggerValue: 7)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Cancelled, triggerValue: 8)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Cancelled, triggerValue: 9)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Completed, triggerValue: 0)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Completed, triggerValue: 1)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Completed, triggerValue: 2)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Completed, triggerValue: 3)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Completed, triggerValue: 4)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Completed, triggerValue: 5)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Completed, triggerValue: 6)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Completed, triggerValue: 7)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Completed, triggerValue: 8)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Completed, triggerValue: 9)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Failed, triggerValue: 0)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Failed, triggerValue: 1)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Failed, triggerValue: 2)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Failed, triggerValue: 3)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Failed, triggerValue: 4)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Failed, triggerValue: 5)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Failed, triggerValue: 6)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Failed, triggerValue: 7)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Failed, triggerValue: 8)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Failed, triggerValue: 9)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Terminated, triggerValue: 0)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Terminated, triggerValue: 1)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Terminated, triggerValue: 2)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Terminated, triggerValue: 3)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Terminated, triggerValue: 4)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Terminated, triggerValue: 5)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Terminated, triggerValue: 6)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Terminated, triggerValue: 7)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Terminated, triggerValue: 8)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Terminated, triggerValue: 9)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: TimedOut, triggerValue: 0)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: TimedOut, triggerValue: 1)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: TimedOut, triggerValue: 2)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: TimedOut, triggerValue: 3)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: TimedOut, triggerValue: 4)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: TimedOut, triggerValue: 5)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: TimedOut, triggerValue: 6)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: TimedOut, triggerValue: 7)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: TimedOut, triggerValue: 8)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: TimedOut, triggerValue: 9)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_IllegalTrigger_FailsWithClearMessage(current: Waiting, triggerValue: 3)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_LegalTransitions_ReturnTargetStatus(current: CancellationRequested, triggerValue: 5, expected: Cancelled)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_LegalTransitions_ReturnTargetStatus(current: CancellationRequested, triggerValue: 6, expected: Terminated)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_LegalTransitions_ReturnTargetStatus(current: Pending, triggerValue: 0, expected: Running)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_LegalTransitions_ReturnTargetStatus(current: Running, triggerValue: 1, expected: Waiting)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_LegalTransitions_ReturnTargetStatus(current: Running, triggerValue: 3, expected: Completed)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_LegalTransitions_ReturnTargetStatus(current: Running, triggerValue: 4, expected: Failed)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_LegalTransitions_ReturnTargetStatus(current: Running, triggerValue: 5, expected: Cancelled)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_LegalTransitions_ReturnTargetStatus(current: Running, triggerValue: 6, expected: Terminated)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_LegalTransitions_ReturnTargetStatus(current: Waiting, triggerValue: 2, expected: Running)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_LegalTransitions_ReturnTargetStatus(current: Waiting, triggerValue: 5, expected: Cancelled)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_LegalTransitions_ReturnTargetStatus(current: Waiting, triggerValue: 6, expected: Terminated)",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Table_CoversEveryStatus",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.TerminalStatuses_AreExactly_V1TerminalStates",
+      "OrcaCore.Core.Tests.Primitives.OptionTests.DefaultStructs_AreSafe",
+      "OrcaCore.Core.Tests.Primitives.OptionTests.None_GetValueOrDefault_ReturnsFallback",
+      "OrcaCore.Core.Tests.Primitives.OptionTests.None_ValueThrows",
+      "OrcaCore.Core.Tests.Primitives.OptionTests.OptionMap_OnNone_StaysNone",
+      "OrcaCore.Core.Tests.Primitives.OptionTests.Some_HasValue",
+      "OrcaCore.Core.Tests.Primitives.ResultTests.Bind_ChainsResults_ShortCircuitsOnFailure",
+      "OrcaCore.Core.Tests.Primitives.ResultTests.DefaultStructs_AreSafe",
+      "OrcaCore.Core.Tests.Primitives.ResultTests.Failure_ExposesError_AndValueThrows",
+      "OrcaCore.Core.Tests.Primitives.ResultTests.Map_OnFailure_PropagatesError",
+      "OrcaCore.Core.Tests.Primitives.ResultTests.Map_OnSuccess_Transforms",
+      "OrcaCore.Core.Tests.Primitives.ResultTests.Match_InvokesExactlyOneArm",
+      "OrcaCore.Core.Tests.Primitives.ResultTests.Success_ExposesValue_AndIsSuccess",
+      "OrcaCore.Core.Tests.Providers.ProviderPortContractTests.CommitBatch_CarriesEventsCheckpointInboxOutboxAndProjectionOperations",
+      "OrcaCore.Core.Tests.Providers.ProviderPortContractTests.EventStoreAppendResult_RepresentsSuccessAndVersionConflictWithoutExceptions",
+      "OrcaCore.Core.Tests.Providers.ProviderPortContractTests.ProjectionCommitDecision_IsStructuralAndHasNoPublicPolicyToggle",
+      "OrcaCore.Core.Tests.Providers.ProviderPortContractTests.ProviderPorts_DoNotExposeProviderSpecificTypes",
+      "OrcaCore.Core.Tests.Providers.ProviderPortContractTests.TimerSchedulerPort_CarriesDurableWakeupCommandData",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.AcceptanceCriterionCatalog_HasTraitCoverageOrExplicitWaiver",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.AcceptanceCriterionWaivers_AreCatalogedReasonedAndNotAlreadyCovered",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.ActiveWorkspace_UsesRepositoryRootProjectsAndCommands",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.BenchmarkProject_HasRunnableScenariosAndCiBuildCoverage",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.CiWorkflow_CollectsCoverletOutputAndPublishesCoverageArtifact",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.CiWorkflow_EnforcesCoreEngineCoverageBaseline",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.DurableRuntime_RequiresCompiledCapabilityValidation",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.GlobalJson_UsesCiSdkFeatureBandWithRollForward",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.HostingProject_DoesNotReferenceRabbitMqProvider",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.IntegrationScenarioCatalog_HasTraitCoverage",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.PostgreSqlStringConstructors_ValidateConnectionStringBeforeCreatingDataSource",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.ProductionImplementationFiles_AboveThousandLines_HaveExplicitReviewWaiver",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.ProductionSources_DoNotReferenceRetiredCursorExecution",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.ProductionSources_DoNotUseVersion4GuidGeneration",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.ProductionSources_DoNotUseWallClockStatics",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.ProviderSources_DoNotDefineStronglyTypedIdJsonConverters",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.RemovedProviderRoots_ContainNoProductionOrTestSources",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.TestcontainerBackedTestClasses_HaveContainerTrait",
+      "OrcaCore.Core.Tests.RepositoryGuardTests.TestSources_DoNotUseWallClockTaskDelay",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.CreatedFrame_RoundTripsWithoutChangingCanonicalBytes",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.Frame_RejectsUnknownDuplicateMissingAndNoncanonicalCoordinates(mutation: \"duplicate\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.Frame_RejectsUnknownDuplicateMissingAndNoncanonicalCoordinates(mutation: \"extra\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.Frame_RejectsUnknownDuplicateMissingAndNoncanonicalCoordinates(mutation: \"guid\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.Frame_RejectsUnknownDuplicateMissingAndNoncanonicalCoordinates(mutation: \"kind\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.Frame_RejectsUnknownDuplicateMissingAndNoncanonicalCoordinates(mutation: \"missing\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.Frame_RejectsUnknownDuplicateMissingAndNoncanonicalCoordinates(mutation: \"timestamp\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.Frame_RejectsUnknownDuplicateMissingAndNoncanonicalCoordinates(mutation: \"version\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.Serialize_RevalidatesInitPropertiesInsteadOfTrustingConstructorChecks(target: \"binding\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.Serialize_RevalidatesInitPropertiesInsteadOfTrustingConstructorChecks(target: \"start-key\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.Serialize_RevalidatesInitPropertiesInsteadOfTrustingConstructorChecks(target: \"value\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.StorageText_RejectsUnrepresentableIdentifiersBeforeEncoding(mutation: \"blank\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.StorageText_RejectsUnrepresentableIdentifiersBeforeEncoding(mutation: \"long-node\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.StorageText_RejectsUnrepresentableIdentifiersBeforeEncoding(mutation: \"nul\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.StorageText_RejectsUnrepresentableIdentifiersBeforeEncoding(mutation: \"padded-node\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.StorageText_RejectsUnrepresentableIdentifiersBeforeEncoding(mutation: \"surrogate\")",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.Value_RejectsWellFormedButIncorrectCommittedByteHash",
+      "OrcaCore.Core.Tests.Serialization.DagRunRecordCodecTests.ValueAndGraph_DefensivelyCopyCallerBuffersAndCollections",
+      "OrcaCore.Core.Tests.Serialization.DurableExecutionEnvelopeV2Tests.Format2_RoundTripsCompleteStructuredExecutionState",
+      "OrcaCore.Core.Tests.Serialization.FixedWorkflowValueCodecCollectionTests.BranchResultsEnforceTheConfiguredByteLimitBeforeConstructingADetachedResult",
+      "OrcaCore.Core.Tests.Serialization.FixedWorkflowValueCodecCollectionTests.FixedCodec_DetachesTheCapturedValueAndPreservesConstructorAndComputedMembers",
+      "OrcaCore.Core.Tests.Serialization.FixedWorkflowValueCodecCollectionTests.FixedCodec_RejectsEveryCollectionShapeOutsideTheClosedAllowlist",
+      "OrcaCore.Core.Tests.Serialization.FixedWorkflowValueCodecCollectionTests.FixedCodec_RejectsLossyValuesUnderTheirDeclaredType",
+      "OrcaCore.Core.Tests.Serialization.FixedWorkflowValueCodecCollectionTests.FixedCodec_UsesOneOrderedSequenceAndOneStringKeyedMapRepresentation",
+      "OrcaCore.Core.Tests.Serialization.FixedWorkflowValueCodecCollectionTests.ForEach_RejectsOversizeBeforeConstructingTheDetachedItems",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.Deserialize_WhenTypeIsUnknown_Throws",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.EventTypeNames_AreFrozenStreamDiscriminators",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.Serialize_WhenEventIsUnknown_Throws",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowCancellationRequestedEvent { EventId = 00000000-0000-0000-0000-000000000028, InstanceId = 00000000-0000-0000-0000-000000000028, CommandId = 00000000-0000-0000-0000-000000000028, CausationId = 00000000-0000-0000-0000-000000000028, OccurredAt = 7/3/2026 12:00:28 AM +00:00, ParentInstanceId = , RootInstanceId =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowCompletedEvent { EventId = 00000000-0000-0000-0000-000000000029, InstanceId = 00000000-0000-0000-0000-000000000029, CommandId = 00000000-0000-0000-0000-000000000029, CausationId = 00000000-0000-0000-0000-000000000029, OccurredAt = 7/3/2026 12:00:29 AM +00:00, ParentInstanceId = , RootInstanceId = , OutcomeName = ok })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowContinuationAttemptFailedEvent { EventId = 00000000-0000-0000-0000-000000000014, InstanceId = 00000000-0000-0000-0000-000000000014, CommandId = 00000000-0000-0000-0000-000000000014, CausationId = 00000000-0000-0000-0000-000000000014, OccurredAt = 7/3/2026 12:00:14 AM +00:00, ParentInstanceId = , RootInstanceId = , AttemptCount = 2, PositionStreamVersion = 8, NextEligibleAt = 7/3/2026 12:02:20 AM +00:00, ErrorSummary = retryable })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowContinuationAttemptResetEvent { EventId = 00000000-0000-0000-0000-000000000015, InstanceId = 00000000-0000-0000-0000-000000000015, CommandId = 00000000-0000-0000-0000-000000000015, CausationId = 00000000-0000-0000-0000-000000000015, OccurredAt = 7/3/2026 12:00:15 AM +00:00, ParentInstanceId = , RootInstanceId =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowContinuedAsNewEvent { EventId = 00000000-0000-0000-0000-000000000002, InstanceId = 00000000-0000-0000-0000-000000000002, CommandId = 00000000-0000-0000-0000-000000000002, CausationId = 00000000-0000-0000-0000-000000000002, OccurredAt = 7/3/2026 12:00:02 AM +00:00, ParentInstanceId = , RootInstanceId = , PreviousStreamVersion = 7, Generation = 2 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowExecutionPositionChangedEvent { EventId = 00000000-0000-0000-0000-000000000031, InstanceId = 00000000-0000-0000-0000-000000000031, CommandId = 00000000-0000-0000-0000-000000000031, CausationId = 00000000-0000-0000-0000-000000000031, OccurredAt = 7/3/2026 12:00:31 AM +00:00, ParentInstanceId = 00000000-0000-0000-0000-000000000032, RootInstanceId = 00000000-0000-0000-0000-000000000033 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowParkedEvent { EventId = 00000000-0000-0000-0000-000000000012, InstanceId = 00000000-0000-0000-0000-000000000012, CommandId = 00000000-0000-0000-0000-000000000012, CausationId = 00000000-0000-0000-0000-000000000012, OccurredAt = 7/3/2026 12:00:12 AM +00:00, ParentInstanceId = , RootInstanceId = , Reason = Poison, ErrorSummary = parked, FailedAttemptCount = 3, PositionStreamVersion = 7 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowResourcePoolAcquiredEvent { EventId = 00000000-0000-0000-0000-000000000017, InstanceId = 00000000-0000-0000-0000-000000000017, CommandId = 00000000-0000-0000-0000-000000000017, CausationId = 00000000-0000-0000-0000-000000000017, OccurredAt = 7/3/2026 12:00:17 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , HolderKey = root/resource, Tickets = <>z__ReadOnlySingleElementList`1[OrcaCore.Abstractions.Providers.ResourcePoolTicket] })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowResourcePoolQueuedEvent { EventId = 00000000-0000-0000-0000-000000000018, InstanceId = 00000000-0000-0000-0000-000000000018, CommandId = 00000000-0000-0000-0000-000000000018, CausationId = 00000000-0000-0000-0000-000000000018, OccurredAt = 7/3/2026 12:00:18 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000018, HolderKey = root/resource, Requirements = <>z__ReadOnlySingleElementList`1[OrcaCore.Abstractions.Providers.ResourcePoolRequirement], ExpiresAt = 7/3/2026 12:03:00 AM +00:00 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowResourcePoolReleasedEvent { EventId = 00000000-0000-0000-0000-000000000019, InstanceId = 00000000-0000-0000-0000-000000000019, CommandId = 00000000-0000-0000-0000-000000000019, CausationId = 00000000-0000-0000-0000-000000000019, OccurredAt = 7/3/2026 12:00:19 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , HolderKey = root/resource, Tickets = <>z__ReadOnlySingleElementList`1[OrcaCore.Abstractions.Providers.ResourcePoolTicket] })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowResumeConsumedEvent { EventId = 00000000-0000-0000-0000-000000000011, InstanceId = 00000000-0000-0000-0000-000000000011, CommandId = 00000000-0000-0000-0000-000000000011, CausationId = 00000000-0000-0000-0000-000000000011, OccurredAt = 7/3/2026 12:00:11 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitId = 00000000-0000-0000-0000-000000000011 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowStartedEvent { EventId = 00000000-0000-0000-0000-000000000001, InstanceId = 00000000-0000-0000-0000-000000000001, CommandId = 00000000-0000-0000-0000-000000000001, CausationId = 00000000-0000-0000-0000-000000000001, OccurredAt = 7/3/2026 12:00:01 AM +00:00, ParentInstanceId = , RootInstanceId = , DefinitionId = 00000000-0000-0000-0000-000000000001, DefinitionVersion = 1, IdempotencyKey = start-key, DefinitionFingerprint = , InputFingerprint = , InputContentType = , InputPayload =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowStepCompletedEvent { EventId = 00000000-0000-0000-0000-000000000003, InstanceId = 00000000-0000-0000-0000-000000000003, CommandId = 00000000-0000-0000-0000-000000000003, CausationId = 00000000-0000-0000-0000-000000000003, OccurredAt = 7/3/2026 12:00:03 AM +00:00, ParentInstanceId = , RootInstanceId = , StepPath = root/step })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowStepFailedEvent { EventId = 00000000-0000-0000-0000-000000000004, InstanceId = 00000000-0000-0000-0000-000000000004, CommandId = 00000000-0000-0000-0000-000000000004, CausationId = 00000000-0000-0000-0000-000000000004, OccurredAt = 7/3/2026 12:00:04 AM +00:00, ParentInstanceId = , RootInstanceId = , StepPath = root/step, ErrorSummary = failed })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowTerminalEvent { EventId = 00000000-0000-0000-0000-000000000030, InstanceId = 00000000-0000-0000-0000-000000000030, CommandId = 00000000-0000-0000-0000-000000000030, CausationId = 00000000-0000-0000-0000-000000000030, OccurredAt = 7/3/2026 12:00:30 AM +00:00, ParentInstanceId = , RootInstanceId = , Status = Cancelled, ErrorSummary =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowTimerCancelledEvent { EventId = 00000000-0000-0000-0000-000000000010, InstanceId = 00000000-0000-0000-0000-000000000010, CommandId = 00000000-0000-0000-0000-000000000010, CausationId = 00000000-0000-0000-0000-000000000010, OccurredAt = 7/3/2026 12:00:10 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , TimerId = 00000000-0000-0000-0000-000000000010 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowTimerFiredEvent { EventId = 00000000-0000-0000-0000-000000000008, InstanceId = 00000000-0000-0000-0000-000000000008, CommandId = 00000000-0000-0000-0000-000000000008, CausationId = 00000000-0000-0000-0000-000000000008, OccurredAt = 7/3/2026 12:00:08 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , TimerId = 00000000-0000-0000-0000-000000000008 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowTimerScheduledEvent { EventId = 00000000-0000-0000-0000-000000000007, InstanceId = 00000000-0000-0000-0000-000000000007, CommandId = 00000000-0000-0000-0000-000000000007, CausationId = 00000000-0000-0000-0000-000000000007, OccurredAt = 7/3/2026 12:00:07 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , TimerId = 00000000-0000-0000-0000-000000000007, FireAt = 7/3/2026 12:01:10 AM +00:00, WakeupName = timer })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowUnparkedEvent { EventId = 00000000-0000-0000-0000-000000000013, InstanceId = 00000000-0000-0000-0000-000000000013, CommandId = 00000000-0000-0000-0000-000000000013, CausationId = 00000000-0000-0000-0000-000000000013, OccurredAt = 7/3/2026 12:00:13 AM +00:00, ParentInstanceId = , RootInstanceId =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowWaitCancelledEvent { EventId = 00000000-0000-0000-0000-000000000009, InstanceId = 00000000-0000-0000-0000-000000000009, CommandId = 00000000-0000-0000-0000-000000000009, CausationId = 00000000-0000-0000-0000-000000000009, OccurredAt = 7/3/2026 12:00:09 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitId = 00000000-0000-0000-0000-000000000009 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowWaitMatchedEvent { EventId = 00000000-0000-0000-0000-000000000006, InstanceId = 00000000-0000-0000-0000-000000000006, CommandId = 00000000-0000-0000-0000-000000000006, CausationId = 00000000-0000-0000-0000-000000000006, OccurredAt = 7/3/2026 12:00:06 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000006, MatchedEventId = 00000000-0000-0000-0000-000000000060, EventName = , EventContractVersion = , CorrelationId = , BranchId = , PayloadContentType = , Payload =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowWaitRegisteredEvent { EventId = 00000000-0000-0000-0000-000000000005, InstanceId = 00000000-0000-0000-0000-000000000005, CommandId = 00000000-0000-0000-0000-000000000005, CausationId = 00000000-0000-0000-0000-000000000005, OccurredAt = 7/3/2026 12:00:05 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000005, EventName = approval, EventContractVersion = 1, CorrelationId = correlation-5, Mode = Cold, BranchId = branch-a, TimeoutTimerId =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowCancellationRequestedEvent { EventId = 00000000-0000-0000-0000-000000000028, InstanceId = 00000000-0000-0000-0000-000000000028, CommandId = 00000000-0000-0000-0000-000000000028, CausationId = 00000000-0000-0000-0000-000000000028, OccurredAt = 7/3/2026 12:00:28 AM +00:00, ParentInstanceId = , RootInstanceId =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowCompletedEvent { EventId = 00000000-0000-0000-0000-000000000029, InstanceId = 00000000-0000-0000-0000-000000000029, CommandId = 00000000-0000-0000-0000-000000000029, CausationId = 00000000-0000-0000-0000-000000000029, OccurredAt = 7/3/2026 12:00:29 AM +00:00, ParentInstanceId = , RootInstanceId = , OutcomeName = ok })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowContinuationAttemptFailedEvent { EventId = 00000000-0000-0000-0000-000000000014, InstanceId = 00000000-0000-0000-0000-000000000014, CommandId = 00000000-0000-0000-0000-000000000014, CausationId = 00000000-0000-0000-0000-000000000014, OccurredAt = 7/3/2026 12:00:14 AM +00:00, ParentInstanceId = , RootInstanceId = , AttemptCount = 2, PositionStreamVersion = 8, NextEligibleAt = 7/3/2026 12:02:20 AM +00:00, ErrorSummary = retryable })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowContinuationAttemptResetEvent { EventId = 00000000-0000-0000-0000-000000000015, InstanceId = 00000000-0000-0000-0000-000000000015, CommandId = 00000000-0000-0000-0000-000000000015, CausationId = 00000000-0000-0000-0000-000000000015, OccurredAt = 7/3/2026 12:00:15 AM +00:00, ParentInstanceId = , RootInstanceId =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowContinuedAsNewEvent { EventId = 00000000-0000-0000-0000-000000000002, InstanceId = 00000000-0000-0000-0000-000000000002, CommandId = 00000000-0000-0000-0000-000000000002, CausationId = 00000000-0000-0000-0000-000000000002, OccurredAt = 7/3/2026 12:00:02 AM +00:00, ParentInstanceId = , RootInstanceId = , PreviousStreamVersion = 7, Generation = 2 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowExecutionPositionChangedEvent { EventId = 00000000-0000-0000-0000-000000000031, InstanceId = 00000000-0000-0000-0000-000000000031, CommandId = 00000000-0000-0000-0000-000000000031, CausationId = 00000000-0000-0000-0000-000000000031, OccurredAt = 7/3/2026 12:00:31 AM +00:00, ParentInstanceId = 00000000-0000-0000-0000-000000000032, RootInstanceId = 00000000-0000-0000-0000-000000000033 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowParkedEvent { EventId = 00000000-0000-0000-0000-000000000012, InstanceId = 00000000-0000-0000-0000-000000000012, CommandId = 00000000-0000-0000-0000-000000000012, CausationId = 00000000-0000-0000-0000-000000000012, OccurredAt = 7/3/2026 12:00:12 AM +00:00, ParentInstanceId = , RootInstanceId = , Reason = Poison, ErrorSummary = parked, FailedAttemptCount = 3, PositionStreamVersion = 7 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowResourcePoolAcquiredEvent { EventId = 00000000-0000-0000-0000-000000000017, InstanceId = 00000000-0000-0000-0000-000000000017, CommandId = 00000000-0000-0000-0000-000000000017, CausationId = 00000000-0000-0000-0000-000000000017, OccurredAt = 7/3/2026 12:00:17 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , HolderKey = root/resource, Tickets = <>z__ReadOnlySingleElementList`1[OrcaCore.Abstractions.Providers.ResourcePoolTicket] })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowResourcePoolQueuedEvent { EventId = 00000000-0000-0000-0000-000000000018, InstanceId = 00000000-0000-0000-0000-000000000018, CommandId = 00000000-0000-0000-0000-000000000018, CausationId = 00000000-0000-0000-0000-000000000018, OccurredAt = 7/3/2026 12:00:18 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000018, HolderKey = root/resource, Requirements = <>z__ReadOnlySingleElementList`1[OrcaCore.Abstractions.Providers.ResourcePoolRequirement], ExpiresAt = 7/3/2026 12:03:00 AM +00:00 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowResourcePoolReleasedEvent { EventId = 00000000-0000-0000-0000-000000000019, InstanceId = 00000000-0000-0000-0000-000000000019, CommandId = 00000000-0000-0000-0000-000000000019, CausationId = 00000000-0000-0000-0000-000000000019, OccurredAt = 7/3/2026 12:00:19 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , HolderKey = root/resource, Tickets = <>z__ReadOnlySingleElementList`1[OrcaCore.Abstractions.Providers.ResourcePoolTicket] })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowResumeConsumedEvent { EventId = 00000000-0000-0000-0000-000000000011, InstanceId = 00000000-0000-0000-0000-000000000011, CommandId = 00000000-0000-0000-0000-000000000011, CausationId = 00000000-0000-0000-0000-000000000011, OccurredAt = 7/3/2026 12:00:11 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitId = 00000000-0000-0000-0000-000000000011 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowStartedEvent { EventId = 00000000-0000-0000-0000-000000000001, InstanceId = 00000000-0000-0000-0000-000000000001, CommandId = 00000000-0000-0000-0000-000000000001, CausationId = 00000000-0000-0000-0000-000000000001, OccurredAt = 7/3/2026 12:00:01 AM +00:00, ParentInstanceId = , RootInstanceId = , DefinitionId = 00000000-0000-0000-0000-000000000001, DefinitionVersion = 1, IdempotencyKey = start-key, DefinitionFingerprint = , InputFingerprint = , InputContentType = , InputPayload =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowStepCompletedEvent { EventId = 00000000-0000-0000-0000-000000000003, InstanceId = 00000000-0000-0000-0000-000000000003, CommandId = 00000000-0000-0000-0000-000000000003, CausationId = 00000000-0000-0000-0000-000000000003, OccurredAt = 7/3/2026 12:00:03 AM +00:00, ParentInstanceId = , RootInstanceId = , StepPath = root/step })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowStepFailedEvent { EventId = 00000000-0000-0000-0000-000000000004, InstanceId = 00000000-0000-0000-0000-000000000004, CommandId = 00000000-0000-0000-0000-000000000004, CausationId = 00000000-0000-0000-0000-000000000004, OccurredAt = 7/3/2026 12:00:04 AM +00:00, ParentInstanceId = , RootInstanceId = , StepPath = root/step, ErrorSummary = failed })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowTerminalEvent { EventId = 00000000-0000-0000-0000-000000000030, InstanceId = 00000000-0000-0000-0000-000000000030, CommandId = 00000000-0000-0000-0000-000000000030, CausationId = 00000000-0000-0000-0000-000000000030, OccurredAt = 7/3/2026 12:00:30 AM +00:00, ParentInstanceId = , RootInstanceId = , Status = Cancelled, ErrorSummary =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowTimerCancelledEvent { EventId = 00000000-0000-0000-0000-000000000010, InstanceId = 00000000-0000-0000-0000-000000000010, CommandId = 00000000-0000-0000-0000-000000000010, CausationId = 00000000-0000-0000-0000-000000000010, OccurredAt = 7/3/2026 12:00:10 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , TimerId = 00000000-0000-0000-0000-000000000010 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowTimerFiredEvent { EventId = 00000000-0000-0000-0000-000000000008, InstanceId = 00000000-0000-0000-0000-000000000008, CommandId = 00000000-0000-0000-0000-000000000008, CausationId = 00000000-0000-0000-0000-000000000008, OccurredAt = 7/3/2026 12:00:08 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , TimerId = 00000000-0000-0000-0000-000000000008 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowTimerScheduledEvent { EventId = 00000000-0000-0000-0000-000000000007, InstanceId = 00000000-0000-0000-0000-000000000007, CommandId = 00000000-0000-0000-0000-000000000007, CausationId = 00000000-0000-0000-0000-000000000007, OccurredAt = 7/3/2026 12:00:07 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , TimerId = 00000000-0000-0000-0000-000000000007, FireAt = 7/3/2026 12:01:10 AM +00:00, WakeupName = timer })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowUnparkedEvent { EventId = 00000000-0000-0000-0000-000000000013, InstanceId = 00000000-0000-0000-0000-000000000013, CommandId = 00000000-0000-0000-0000-000000000013, CausationId = 00000000-0000-0000-0000-000000000013, OccurredAt = 7/3/2026 12:00:13 AM +00:00, ParentInstanceId = , RootInstanceId =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowWaitCancelledEvent { EventId = 00000000-0000-0000-0000-000000000009, InstanceId = 00000000-0000-0000-0000-000000000009, CommandId = 00000000-0000-0000-0000-000000000009, CausationId = 00000000-0000-0000-0000-000000000009, OccurredAt = 7/3/2026 12:00:09 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitId = 00000000-0000-0000-0000-000000000009 })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowWaitMatchedEvent { EventId = 00000000-0000-0000-0000-000000000006, InstanceId = 00000000-0000-0000-0000-000000000006, CommandId = 00000000-0000-0000-0000-000000000006, CausationId = 00000000-0000-0000-0000-000000000006, OccurredAt = 7/3/2026 12:00:06 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000006, MatchedEventId = 00000000-0000-0000-0000-000000000060, EventName = , EventContractVersion = , CorrelationId = , BranchId = , PayloadContentType = , Payload =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowWaitRegisteredEvent { EventId = 00000000-0000-0000-0000-000000000005, InstanceId = 00000000-0000-0000-0000-000000000005, CommandId = 00000000-0000-0000-0000-000000000005, CausationId = 00000000-0000-0000-0000-000000000005, OccurredAt = 7/3/2026 12:00:05 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000005, EventName = approval, EventContractVersion = 1, CorrelationId = correlation-5, Mode = Cold, BranchId = branch-a, TimeoutTimerId =  })",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.LegacyFailure_RetainsItsExactBytesAndNullType",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"authoredLocation\\\":\\\"workflow:$\\\"\", after: \"\\\"authoredLocation\\\":null\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"causes\\\":[]\", after: \"\\\"causes\\\":[null]\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"code\\\":\\\"CODE\\\"\", after: \"\\\"code\\\":\\\"CODE\\\",\\\"code\\\":\\\"OTHER\\\"\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"code\\\":\\\"CODE\\\"\", after: \"\\\"code\\\":\\\"CODE\\\",\\\"extra\\\":true\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"exceptionType\\\":\\\"Opaque.DoesNotExist, NeverLoad\"···, after: \"\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"exceptionType\\\":\\\"Opaque.DoesNotExist, NeverLoad\"···, after: \"\\\"exceptionType\\\":\\\"   \\\"\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"exceptionType\\\":\\\"Opaque.DoesNotExist, NeverLoad\"···, after: \"\\\"exceptionType\\\":\\\"\\\"\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"exceptionType\\\":\\\"Opaque.DoesNotExist, NeverLoad\"···, after: \"\\\"exceptionType\\\":42\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"exceptionType\\\":\\\"Opaque.DoesNotExist, NeverLoad\"···, after: \"\\\"exceptionType\\\":null\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"version\\\":1,\\\"kind\\\":\\\"root\\\"\", after: \"\\\"version\\\":2,\\\"kind\\\":\\\"root\\\"\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"version\\\":2,\", after: \"\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"version\\\":2\", after: \"\\\"version\\\":\\\"2\\\"\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"version\\\":2\", after: \"\\\"version\\\":1\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"version\\\":2\", after: \"\\\"version\\\":2,\\\"version\\\":2\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RejectsEveryMalformedCase(before: \"\\\"version\\\":2\", after: \"\\\"version\\\":2.5\")",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RoundTripsExactOrderAndMixedRecursiveForms(typedParent: False)",
+      "OrcaCore.Core.Tests.Serialization.WorkflowFailureCodecAmendmentTests.TypedFailure_RoundTripsExactOrderAndMixedRecursiveForms(typedParent: True)",
+      "OrcaCore.Core.Tests.TestSupport.AsyncSignalCounterTests.WaitForCountAsync_CountAlreadyReached_CompletesImmediately",
+      "OrcaCore.Core.Tests.TestSupport.AsyncSignalCounterTests.WaitForCountAsync_SignalsReachExpectedCount_Completes",
+      "OrcaCore.Core.Tests.TestSupport.ClockTests.Clock_Advance_MovesTimeExactly",
+      "OrcaCore.Core.Tests.TestSupport.RaceCoordinatorTests.RaceCoordinator_OneCallerNeverArrives_FailsWithTimeoutNotHang",
+      "OrcaCore.Core.Tests.TestSupport.RaceCoordinatorTests.RaceCoordinator_TwoCallers_BothReachGateBeforeEitherProceeds"
+    ]
+  },
+  "guards": {
+    "total": 28,
+    "passed": 28,
+    "failed": 0,
+    "skipped": 0,
+    "creditedDisplayNames": [
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownSurfaceGuards.ExternalConsumer_CannotConstructOrSubclassRuntimeShutdownResults",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownSurfaceGuards.SevenShutdownDeclarations_HaveTheExactOwnerConstructionAndClosedResultShape",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.CanonicalAndSourceApprovals_BindTheirCheckpointsAndSoleVerdictChildrenThroughGit",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.ContractApproval_BindsExactCheckpointAndVerdictThroughGit",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.CorrectedBlocks_AppendExactlyAndPreserveTheSevenDeclarations",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.EveryOriginalOccurrence_HasAnAccountableIndividualResolution",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.SourceApproved_EarlierRecordsStayExact_AndApprovedSourceScopeIsPreserved",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.CanonicalSynchronizationGate_EnumeratesCapabilitiesDeltasAndRequirementOwners",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.DagRunRegistryTransition_ResolutionWithdrawalAndArchivalFailClosed",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.ReviewCheckpointProvenance_BlocksTask52CheckpointUntilTask51ApprovalExists",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.ReviewManifests_PreserveRawGitOrderOrDiscloseSetOnlyEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task53_ReshapeSolelyOwnsFriendTopologyAndDurableGovernanceAggregate",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task61_CoreRuntimeDocumentsAuthoringSessionLifecycleAndExecutableEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task62_CoreRuntimeDocumentsWorkflowFailureProvenanceAndExecutableEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task63_AcceptanceCriteriaMapLifecycleAndFailureProvenanceBidirectionally",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task64_MaxActiveFibersMentionsAreHistoricalOrExplicitlyNegative",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task65_PublicAuthoringCompanionRemainsUnchangedAndLifecycleInternalsStayNonPublic",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task66_FutureCapabilityRegistryUsesOneCrossTreeNameAndSeparatesRemovedConcepts",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task71_ActiveGuidesContainNoPositiveRemovedOrDeferredApiCalls",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task72_ArchivedAndReviewRecordsAreImmutableAndNewRecordsAreClassified",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task73_ActiveDocumentationMatchesTheApprovedSection7BContract",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task74_OrleansFutureBoundaryIsSingularCurrentAndArchivePinned",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task75_ActiveTreeRejectsRemovedDeferredCallsAndStaleSection7BClaims",
+      "OrcaCore.DeveloperSurface.Guards.PublicApiBaselineInfrastructureGuards.EveryManifestPackage_MatchesTheApprovedSourceRecord_AndAnyProvidedFeedMatchesCurrentAssemblies",
+      "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.GuardDocumentationInputs_ExcludeHistoricalArchiveAndRecursiveDocsScans",
+      "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.TestSourceInventory_AndEveryRetiredDeclarationHaveExactNonCreditedDispositions",
+      "OrcaCore.DeveloperSurface.Guards.TaskAccountingGuards.ChangeTaskLedger_CountsLetterSuffixedIdsAndHasNoDuplicates",
+      "OrcaCore.DeveloperSurface.Guards.TaskAccountingGuards.Task720CompletionNote_MatchesTheExecutableCrosswalkAccounting"
+    ]
+  },
+  "csharpMutations": [
+    {
+      "name": "ConsumeEventEarly",
+      "source": "src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.cs",
+      "originalSha256": "E7B5C69872E1D6CF152E91286A8FE68079D98FF4B8D1AFA01450218AC027F0EC",
+      "mutantSha256": "A0A68810672548EA96EFBCA509BAF532B2C4A25E240D5DA1719B098248011DCD",
+      "testSourceSha256": "62F88CA401668500F17146383B800053A444D80A059B60C9DBD0ECB539674A0C",
+      "filter": "FullyQualifiedName~ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission",
+      "total": 4,
+      "failed": 2,
+      "passed": 2,
+      "exitCode": 1,
+      "diagnostic": "Actual:   \"missing\"",
+      "failures": [
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"pool\", contended: True)",
+          "message": "Assert.Equal() Failure: Strings differ\r\n           ↓ (pos 0)\r\nExpected: \"payload-retained\"\r\nActual:   \"missing\"\r\n           ↑ (pos 0)"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"throttle\", contended: True)",
+          "message": "Assert.Equal() Failure: Strings differ\r\n           ↓ (pos 0)\r\nExpected: \"payload-retained\"\r\nActual:   \"missing\"\r\n           ↑ (pos 0)"
+        }
+      ],
+      "passingNames": [
+        "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"throttle\", contended: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"pool\", contended: False)"
+      ]
+    },
+    {
+      "name": "ValueEquality",
+      "source": "src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.Resources.cs",
+      "originalSha256": "8593A6E2D9AE96DD0E3F1C2856F852360DEB9D7B3E19B86C6D186B6EE4250D17",
+      "mutantSha256": "272FF23D8EA912D691C416C883991A3DCE134159E8B98D52CDDADF432D65A380",
+      "testSourceSha256": "62F88CA401668500F17146383B800053A444D80A059B60C9DBD0ECB539674A0C",
+      "filter": "FullyQualifiedName~ReplacedEqualTextBlock_CannotUseAnOlderTypesGrantAfterTimerRollback",
+      "total": 1,
+      "failed": 1,
+      "passed": 0,
+      "exitCode": 1,
+      "diagnostic": "Kind = B, Role = victim",
+      "failures": [
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ReplacedEqualTextBlock_CannotUseAnOlderTypesGrantAfterTimerRollback",
+          "message": "Assert.Empty() Failure: Collection was not empty\r\nCollection: [Call { Kind = B, Role = victim, Event =  }]"
+        }
+      ],
+      "passingNames": []
+    },
+    {
+      "name": "ForeignFinally",
+      "source": "src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.Resources.cs",
+      "originalSha256": "8593A6E2D9AE96DD0E3F1C2856F852360DEB9D7B3E19B86C6D186B6EE4250D17",
+      "mutantSha256": "089E9C7D56BAE2E55226AFAB9871C5B52B2909654D2A98D6B0957F3C4F91DBA8",
+      "testSourceSha256": "62F88CA401668500F17146383B800053A444D80A059B60C9DBD0ECB539674A0C",
+      "filter": "FullyQualifiedName~PreviousContinuationCleanup_CannotDebitANewerTransferredGrantOnTheSameFiber",
+      "total": 1,
+      "failed": 1,
+      "passed": 0,
+      "exitCode": 1,
+      "diagnostic": "Actual:   0",
+      "failures": [
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.PreviousContinuationCleanup_CannotDebitANewerTransferredGrantOnTheSameFiber",
+          "message": "Assert.Equal() Failure: Values differ\r\nExpected: 1\r\nActual:   0"
+        }
+      ],
+      "passingNames": []
+    }
+  ],
+  "baselineReds": {
+    "runs": [
+      {
+        "case": "event",
+        "run": "red",
+        "total": 4,
+        "failed": 2,
+        "passed": 2,
+        "failures": [
+          {
+            "name": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"pool\", contended: True)",
+            "message": "Assert.Equal() Failure: Strings differ\r\n           ↓ (pos 0)\r\nExpected: \"payload-retained\"\r\nActual:   \"missing\"\r\n           ↑ (pos 0)"
+          },
+          {
+            "name": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"throttle\", contended: True)",
+            "message": "Assert.Equal() Failure: Strings differ\r\n           ↓ (pos 0)\r\nExpected: \"payload-retained\"\r\nActual:   \"missing\"\r\n           ↑ (pos 0)"
+          }
+        ]
+      },
+      {
+        "case": "event",
+        "run": "red-repeat",
+        "total": 4,
+        "failed": 2,
+        "passed": 2,
+        "failures": [
+          {
+            "name": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"pool\", contended: True)",
+            "message": "Assert.Equal() Failure: Strings differ\r\n           ↓ (pos 0)\r\nExpected: \"payload-retained\"\r\nActual:   \"missing\"\r\n           ↑ (pos 0)"
+          },
+          {
+            "name": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ResumedEvent_RemainsAvailableUntilPhysicalCapacityAdmission(capacity: \"throttle\", contended: True)",
+            "message": "Assert.Equal() Failure: Strings differ\r\n           ↓ (pos 0)\r\nExpected: \"payload-retained\"\r\nActual:   \"missing\"\r\n           ↑ (pos 0)"
+          }
+        ]
+      },
+      {
+        "case": "block",
+        "run": "red",
+        "total": 1,
+        "failed": 1,
+        "passed": 0,
+        "failures": [
+          {
+            "name": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ReplacedEqualTextBlock_CannotUseAnOlderTypesGrantAfterTimerRollback",
+            "message": "Assert.Empty() Failure: Collection was not empty\r\nCollection: [Call { Kind = B, Role = victim, Event =  }]"
+          }
+        ]
+      },
+      {
+        "case": "block",
+        "run": "red-repeat",
+        "total": 1,
+        "failed": 1,
+        "passed": 0,
+        "failures": [
+          {
+            "name": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.ReplacedEqualTextBlock_CannotUseAnOlderTypesGrantAfterTimerRollback",
+            "message": "Assert.Empty() Failure: Collection was not empty\r\nCollection: [Call { Kind = B, Role = victim, Event =  }]"
+          }
+        ]
+      },
+      {
+        "case": "cleanup",
+        "run": "red",
+        "total": 1,
+        "failed": 1,
+        "passed": 0,
+        "failures": [
+          {
+            "name": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.PreviousContinuationCleanup_CannotDebitANewerTransferredGrantOnTheSameFiber",
+            "message": "Assert.Equal() Failure: Values differ\r\nExpected: 1\r\nActual:   0"
+          }
+        ]
+      },
+      {
+        "case": "cleanup",
+        "run": "red-repeat",
+        "total": 1,
+        "failed": 1,
+        "passed": 0,
+        "failures": [
+          {
+            "name": "OrcaCore.Engine.Ephemeral.Tests.Governance.ResourceGrantAuthorityTests.PreviousContinuationCleanup_CannotDebitANewerTransferredGrantOnTheSameFiber",
+            "message": "Assert.Equal() Failure: Values differ\r\nExpected: 1\r\nActual:   0"
+          }
+        ]
+      }
+    ],
+    "inputs": [
+      {
+        "path": "red-inputs/block/InMemoryExecutionStateAdapter.Resources.cs",
+        "sha256": "5BA0EDE0755873E78230AC884ED05F1651BA1DF5A507EC7A16C173A8172B0AC5",
+        "bytes": 5221
+      },
+      {
+        "path": "red-inputs/block/ResourceGrantAuthorityTests.cs",
+        "sha256": "4F9093F463F4F3551BAA84061B8A75D378B2D11B65FCFD2A22611571D557C3E3",
+        "bytes": 13054
+      },
+      {
+        "path": "red-inputs/cleanup/InMemoryExecutionStateAdapter.Resources.cs",
+        "sha256": "466FEC7F1221154D8BAA6DE3AB419D9C824A22EF6CA97E3D933C1965DFE5C517",
+        "bytes": 5268
+      },
+      {
+        "path": "red-inputs/cleanup/ResourceGrantAuthorityTests.cs",
+        "sha256": "04B054CE4A95F47D6361D1D0255CE2EB41F3C0097A356E2602D419CA38094F17",
+        "bytes": 16391
+      },
+      {
+        "path": "red-inputs/event/InMemoryExecutionStateAdapter.cs",
+        "sha256": "A0A68810672548EA96EFBCA509BAF532B2C4A25E240D5DA1719B098248011DCD",
+        "bytes": 48701
+      },
+      {
+        "path": "red-inputs/event/ResourceGrantAuthorityTests.cs",
+        "sha256": "18BA929829955FD7229C79932433C37AE458A4F7F950EFB967AB579BC9CA0E39",
+        "bytes": 8605
+      }
+    ]
+  },
+  "packageAssemblies": [
+    {
+      "id": "OrcaCore",
+      "sourceSha256": "a34e5577640e965f24b503d71e7fb94e14d6ac66a39ffa455ff6b0826c42fe2b",
+      "packageSha256": "10E3DFE898931FD55612E7FB9D03FBFFB30205CFF18676B9EDCE1A8D53331673",
+      "currentAssemblySha256": "B87F9BE51C2217DA01B3FE4EB351FF44DF6CFD62866BC8D285D0B177554FB8A9",
+      "packagedAssemblySha256": "B87F9BE51C2217DA01B3FE4EB351FF44DF6CFD62866BC8D285D0B177554FB8A9"
+    },
+    {
+      "id": "OrcaCore.Core",
+      "sourceSha256": "e47d27f711e1ba9d7eaf1bbb709e7ce0c6149d376967b8d99b72e37bb4892f65",
+      "packageSha256": "EFC70882580BFA59ED104F180DAB379806FB966E263183451D8AEDD693AD10DF",
+      "currentAssemblySha256": "A4B5C75CF258452E29557B61EC9D0FD55B1B6D18AE1E37C824BBE42EF3B21B2A",
+      "packagedAssemblySha256": "A4B5C75CF258452E29557B61EC9D0FD55B1B6D18AE1E37C824BBE42EF3B21B2A"
+    },
+    {
+      "id": "OrcaCore.Dag",
+      "sourceSha256": "ec6bc82c27d941703453c84b8f05ac84b7d82d33c8bd363ccd389cbc089dc8cc",
+      "packageSha256": "BADEA2D39C954CAD16F8F642BA5892428CF5F465838560F7AE26856141D726C7",
+      "currentAssemblySha256": "A90D5AF844DFEFFFF78DB5B4DB146168EC66C715C8935EEDADD5E802A849AE91",
+      "packagedAssemblySha256": "A90D5AF844DFEFFFF78DB5B4DB146168EC66C715C8935EEDADD5E802A849AE91"
+    },
+    {
+      "id": "OrcaCore.Dag.Hosting",
+      "sourceSha256": "b0f3c7cbaa229ef730e60df2e1a2064a226450703bd40b02357eb7f8c38e48fb",
+      "packageSha256": "11ADD5AED7A4AB01613B51EC1FE597CE5DF2BBB3F7046FACF7C2D6D69B54D5D3",
+      "currentAssemblySha256": "8E9FE76768F924812D489F5ACB13B482739398F87206CA1135BE180F1FF71B24",
+      "packagedAssemblySha256": "8E9FE76768F924812D489F5ACB13B482739398F87206CA1135BE180F1FF71B24"
+    },
+    {
+      "id": "OrcaCore.Durable.Hosting",
+      "sourceSha256": "57daa7e9e3843699ca11613e103c2244dee8da97ea4ee250ea73893eab0bea48",
+      "packageSha256": "44ED0EFD2E86F02EA751744B52DF2FBC9C5E9294D492E10DA9913DFE39707C2C",
+      "currentAssemblySha256": "8DABB59400816D28BE4D1EE918EC69CE58432226CD6E51F517B39007D405E189",
+      "packagedAssemblySha256": "8DABB59400816D28BE4D1EE918EC69CE58432226CD6E51F517B39007D405E189"
+    },
+    {
+      "id": "OrcaCore.Engine.Durable",
+      "sourceSha256": "7d1b6166cac5cd5e4dffb5e3bf0b3962c2417804b83d02cbacab28026283f038",
+      "packageSha256": "EB5BAEAEE48022297B20A10DD589750AF733D19FE8F5B0DB40E0B0A75A4704CC",
+      "currentAssemblySha256": "B7A8D8C96AB9788DA97887790B82C325802A114204498F924E7452AEE4A2C3AF",
+      "packagedAssemblySha256": "B7A8D8C96AB9788DA97887790B82C325802A114204498F924E7452AEE4A2C3AF"
+    },
+    {
+      "id": "OrcaCore.Engine.Ephemeral",
+      "sourceSha256": "f0b1289754ec84f864451562c90256cdc65eb6ef5593ba6173bb9da6ddd000fb",
+      "packageSha256": "250D981B223EADA45912CDA6C265337EC954CFAC6A588EE67195EDF596845DEF",
+      "currentAssemblySha256": "31E86E4B346AE231D7B013ED381EDF88B632A8FF9A75AAABDFBE37EA11481AC1",
+      "packagedAssemblySha256": "31E86E4B346AE231D7B013ED381EDF88B632A8FF9A75AAABDFBE37EA11481AC1"
+    },
+    {
+      "id": "OrcaCore.Provider.Abstractions",
+      "sourceSha256": "bcab501cd1fc55ec613d23e99610d151d1ee7859a5484e165f1b914f68c74347",
+      "packageSha256": "3A34FC2F9475AE91FF5076105FC5BD7CB1E1A18844B595D4C8D83D0091E01410",
+      "currentAssemblySha256": "0F04CEBCCC04282013C413067F74E6083B041A52726C75608864D700BECF2162",
+      "packagedAssemblySha256": "0F04CEBCCC04282013C413067F74E6083B041A52726C75608864D700BECF2162"
+    },
+    {
+      "id": "OrcaCore.Providers.InMemory",
+      "sourceSha256": "3897ae277ed922aa89a695f4dbe25a8cfb2054e1090286c3db92b3206ed1bad3",
+      "packageSha256": "508B59FE365C80910F76CFCE8470E4A997382A414E99AC55EA8E7EE291E5CEA9",
+      "currentAssemblySha256": "53C6D8464063A5BA66F02714B75F299CD5BAB102FB7D87A67440CACBFDDF3D71",
+      "packagedAssemblySha256": "53C6D8464063A5BA66F02714B75F299CD5BAB102FB7D87A67440CACBFDDF3D71"
+    },
+    {
+      "id": "OrcaCore.Providers.PostgreSql",
+      "sourceSha256": "05b4d8107c044e93f8ef6a81a29c6f8a9dae00d02b7068fc7a0c1ad82a9b2fc6",
+      "packageSha256": "A7A7912A52A022D842A7810510ED85999BFCB4338CE2ADAFB14D32D3FAFCC1CD",
+      "currentAssemblySha256": "4A364FB9DD51FB5A897016B7D6BFC1CC5401C6703F65E83D344F47B71078CF26",
+      "packagedAssemblySha256": "4A364FB9DD51FB5A897016B7D6BFC1CC5401C6703F65E83D344F47B71078CF26"
+    },
+    {
+      "id": "OrcaCore.Providers.SqlServer",
+      "sourceSha256": "431c2225dfc38851e9d66bb0f317b98e6bad4f960802bb7ff4b868013957f154",
+      "packageSha256": "8740B7119B2A79006ECE808D0605BCFCE205043E43C762CB503A71A6D00BBF9E",
+      "currentAssemblySha256": "BFC83A64A4B9C4F2396D0DA4A0C5FD33AC1D221300038A01F9B892130F1E1AB3",
+      "packagedAssemblySha256": "BFC83A64A4B9C4F2396D0DA4A0C5FD33AC1D221300038A01F9B892130F1E1AB3"
+    },
+    {
+      "id": "OrcaCore.Runtime.Protocol",
+      "sourceSha256": "34eb381a4fe46ed6a95ac054c69ff2d4c50863c12d01f9edf2e2688be37df60f",
+      "packageSha256": "BF9F18C47E22D4E4D4A87489E3658AFF5FD68B39B3882E3DD4242417002558D0",
+      "currentAssemblySha256": "BB10C25771D8F8D57C50BF2F4C5306D2FA4BCBE467A278E92013D5918A1DB64E",
+      "packagedAssemblySha256": "BB10C25771D8F8D57C50BF2F4C5306D2FA4BCBE467A278E92013D5918A1DB64E"
+    }
+  ],
+  "retainedFiles": [
+    {
+      "path": "baselines/block-red-repeat.log",
+      "sha256": "25fd056965054e8dbb2ef7d019eab32d4ab9e8e22f0eea7eb257654b84085bfa",
+      "bytes": 1501
+    },
+    {
+      "path": "baselines/block-red-repeat.trx",
+      "sha256": "c0bd4a79178c72e8a398c9c8247bc51c23bcf20c678f300093565abf275fc543",
+      "bytes": 5407
+    },
+    {
+      "path": "baselines/block-red.log",
+      "sha256": "4f7b5073ea803b4c786c53f72bfe720ecf8ac5aebd0c216f0f4a7a85313a9437",
+      "bytes": 2401
+    },
+    {
+      "path": "baselines/block-red.trx",
+      "sha256": "140ff9f2734fdc215f98ce6e70b5bba5282a5c1fc8c7e07583c762a1d8cad936",
+      "bytes": 5407
+    },
+    {
+      "path": "baselines/cleanup-red-repeat.log",
+      "sha256": "3b5b4482a91d108ab2e2704d4ec2e330a95baefc9d5a21903e989209b0517501",
+      "bytes": 1492
+    },
+    {
+      "path": "baselines/cleanup-red-repeat.trx",
+      "sha256": "89997d4ee7c424e6cb4f4c1f64a2ea34a98c68f39cb9e29a6ad78d64f30089c8",
+      "bytes": 5423
+    },
+    {
+      "path": "baselines/cleanup-red.log",
+      "sha256": "35af3842920c6203e25688698af10020081952e7d540b1a62bb8b3ed60e8bf4a",
+      "bytes": 2392
+    },
+    {
+      "path": "baselines/cleanup-red.trx",
+      "sha256": "90f02141d2c48b1e81d0f662eb52460933ab31dea0e57a4be36b644cd7e8c596",
+      "bytes": 5423
+    },
+    {
+      "path": "baselines/event-red-repeat.log",
+      "sha256": "bd9ae4e15bb73fec5e2598b7096aebb0ab0932ddd661ebfbddb7cff961d888a6",
+      "bytes": 2840
+    },
+    {
+      "path": "baselines/event-red-repeat.trx",
+      "sha256": "2cc4d9cd487eac606e342d62707be3bbd9e6ba2c6184b6e92031ecaf5012de0f",
+      "bytes": 13028
+    },
+    {
+      "path": "baselines/event-red.log",
+      "sha256": "6dbb6e0f89aad9be436d6bad31c7620fdbb45c84260960f34f0468ead7273258",
+      "bytes": 3740
+    },
+    {
+      "path": "baselines/event-red.trx",
+      "sha256": "80d8e1ef513f77f119f78ada167376c8e37ea06fc33157cdd002a681e6204c48",
+      "bytes": 13028
+    },
+    {
+      "path": "baselines/red-evidence.json",
+      "sha256": "32c8be4be451f0cbb39c5025419d37009d51c1a6195ca1e95af52318bbb346a5",
+      "bytes": 4747
+    },
+    {
+      "path": "baselines/red-inputs/block/InMemoryExecutionStateAdapter.Resources.cs",
+      "sha256": "5ba0ede0755873e78230ac884ed05f1651ba1df5a507ec7a16c173a8172b0ac5",
+      "bytes": 5221
+    },
+    {
+      "path": "baselines/red-inputs/block/ResourceGrantAuthorityTests.cs",
+      "sha256": "4f9093f463f4f3551baa84061b8a75d378b2d11b65fcfd2a22611571d557c3e3",
+      "bytes": 13054
+    },
+    {
+      "path": "baselines/red-inputs/cleanup/InMemoryExecutionStateAdapter.Resources.cs",
+      "sha256": "466fec7f1221154d8baa6de3ab419d9c824a22ef6ca97e3d933c1965dfe5c517",
+      "bytes": 5268
+    },
+    {
+      "path": "baselines/red-inputs/cleanup/ResourceGrantAuthorityTests.cs",
+      "sha256": "04b054ce4a95f47d6361d1d0255ce2eb41f3c0097a356e2602d419ca38094f17",
+      "bytes": 16391
+    },
+    {
+      "path": "baselines/red-inputs/event/InMemoryExecutionStateAdapter.cs",
+      "sha256": "a0a68810672548ea96efbca509baf532b2c4a25e240d5da1719b098248011dcd",
+      "bytes": 48701
+    },
+    {
+      "path": "baselines/red-inputs/event/ResourceGrantAuthorityTests.cs",
+      "sha256": "18ba929829955fd7229c79932433c37ae458a4f7f950efb967ab579bc9ca0e39",
+      "bytes": 8605
+    },
+    {
+      "path": "controls/ConsumeEventEarly/negative.trx",
+      "sha256": "0efdad7594289c7ba495702b0ae38ce23476bdcd00060fd62ed8139cc8b04e2b",
+      "bytes": 13884
+    },
+    {
+      "path": "controls/ConsumeEventEarly/test.log",
+      "sha256": "3ce2161766410dd381dd1b204fe2081289d4d08d0fd2edcc71ca36a928bd3d1b",
+      "bytes": 4417
+    },
+    {
+      "path": "controls/ForeignFinally/negative.trx",
+      "sha256": "54d52f9a710b75f3ed84a682da768affcc7b2e2ff76bcb1c60fb0b960b37a616",
+      "bytes": 5745
+    },
+    {
+      "path": "controls/ForeignFinally/test.log",
+      "sha256": "6f59ee38c3f79dc778be5f63bc9822361e733d683e2fbb5a866ead52f429cc5b",
+      "bytes": 2957
+    },
+    {
+      "path": "controls/mutation-results.json",
+      "sha256": "48238057aebcfd23899c98ba84085722f41da43d11fc36fb5a989d68e01eb3d2",
+      "bytes": 4131
+    },
+    {
+      "path": "controls/run-production-mutations.ps1",
+      "sha256": "7b1882c8a4640592a527622c476bcc95825643a334da2e8bdb680dfa934f86b5",
+      "bytes": 6697
+    },
+    {
+      "path": "controls/ValueEquality/negative.trx",
+      "sha256": "f6a7f9e49cbf99fa44a971503fc5f70cb22c44989e9e75a4908c022542d4a710",
+      "bytes": 5729
+    },
+    {
+      "path": "controls/ValueEquality/test.log",
+      "sha256": "1e1ac92d40ed5f5ee2a4a189c9a4646a1554b3b4b6a473ca32ec64c698155ef6",
+      "bytes": 2967
+    },
+    {
+      "path": "core/core.log",
+      "sha256": "fa2d205517781ef2b601c0c9a9e909baeddf601f7bd0712eed007f215f6972c1",
+      "bytes": 1139
+    },
+    {
+      "path": "core/core.trx",
+      "sha256": "c07dedffd1e3ffab4f35337d0ccdbc5a99c4123df543dd789fb71f8bb4f3bbdf",
+      "bytes": 578979
+    },
+    {
+      "path": "diagnostics/stale-feed-guards.log",
+      "sha256": "1f12e2ef87532719f6d3b900c3bab4af7c495bfaa28cd63b871fe32b376f91f4",
+      "bytes": 5235
+    },
+    {
+      "path": "diagnostics/stale-feed-guards.trx",
+      "sha256": "a305c215ee0a69d878778ac9a06bb632a225b2ee4ddbb1f9596b1c657d33e459",
+      "bytes": 49636
+    },
+    {
+      "path": "guards/guards.log",
+      "sha256": "bfe0a6f8ae8e4a735187b1f936a5cc47fd5ae9d4106d19712911075c2aecee0d",
+      "bytes": 453
+    },
+    {
+      "path": "guards/guards.trx",
+      "sha256": "58bb7127119961771f848d24c0002729680fffaa654d8b7473891702033edd86",
+      "bytes": 44305
+    },
+    {
+      "path": "model/ConsumeEventEarly/ConsumeEventEarly.cfg",
+      "sha256": "0b82deac744a3d1aaf26ce54ea6b02fe4386954928fba10e2e185458602258b9",
+      "bytes": 146
+    },
+    {
+      "path": "model/ConsumeEventEarly/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/ConsumeEventEarly/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/ConsumeEventEarly/tlc.log",
+      "sha256": "90e5a63875b28623218c19b1cbefd7f334830053cb49caa3112c8fa9b199824d",
+      "bytes": 14264
+    },
+    {
+      "path": "model/crosswalk.md",
+      "sha256": "74ec4d1b305141a25b518691878a2e38018911ae591c4d693ec9929abcbf0981",
+      "bytes": 9407
+    },
+    {
+      "path": "model/ForeignFinally/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/ForeignFinally/ForeignFinally.cfg",
+      "sha256": "bc9a2c2d0a8b86db42470ac155612ca627d9e85b7fa793d30e8a868efa43cbeb",
+      "bytes": 150
+    },
+    {
+      "path": "model/ForeignFinally/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/ForeignFinally/tlc.log",
+      "sha256": "1522fb184b53f5ad4b8b1c736dd793f5de501d079833d06fa1715dc38350644c",
+      "bytes": 27045
+    },
+    {
+      "path": "model/LeakPrivate/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/LeakPrivate/LeakPrivate.cfg",
+      "sha256": "556ba694ff12a40bdfc2ee2cf0ecfe4033c276002745933e6598705cc3404bae",
+      "bytes": 143
+    },
+    {
+      "path": "model/LeakPrivate/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/LeakPrivate/tlc.log",
+      "sha256": "8ee529a46aa1d30593eda30b35f064ab405d2bb903f106923cd4eb3212bbddd3",
+      "bytes": 9620
+    },
+    {
+      "path": "model/Positive-DropOuterCheck/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Positive-DropOuterCheck/Positive-DropOuterCheck.cfg",
+      "sha256": "4c83feb4b74d79440071f5166fe7c83538dd31f68c18a2b20a634a3f50c1bc99",
+      "bytes": 244
+    },
+    {
+      "path": "model/Positive-DropOuterCheck/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Positive-DropOuterCheck/tlc.log",
+      "sha256": "0d35990351ec0922b2728358771cf95446c1850786c443a13bef9dc171e61d96",
+      "bytes": 1799
+    },
+    {
+      "path": "model/PrematureReceipt/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/PrematureReceipt/PrematureReceipt.cfg",
+      "sha256": "5741aad3d8d7152d9a8e0eeabbb7b0b6e621e9170f7982ad9fc95d3802e18df3",
+      "bytes": 146
+    },
+    {
+      "path": "model/PrematureReceipt/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/PrematureReceipt/tlc.log",
+      "sha256": "740fe7141ebbf3da82c364f468e1d402992f23aeb4dcd3b585be558de1dbcdb8",
+      "bytes": 6191
+    },
+    {
+      "path": "model/profiles.json",
+      "sha256": "5c5692c3fc94e76f821099868312445f2545ef0a523389bceb2d641e8e8e62cb",
+      "bytes": 3729
+    },
+    {
+      "path": "model/README.md",
+      "sha256": "c4a0d06e4731535b4c56ee15082daa7c1786b3c1f84ff51c60d28899b2caf07e",
+      "bytes": 7413
+    },
+    {
+      "path": "model/results.json",
+      "sha256": "bd8b9f77c6ba93836238d2788a18cace57da1a0eaf596849f055a580ad96b9cc",
+      "bytes": 37753
+    },
+    {
+      "path": "model/Safety-Consecutive/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Safety-Consecutive/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Safety-Consecutive/Safety-Consecutive.cfg",
+      "sha256": "c4adc0a40ad7d78efa1c88369d4de2be63c7d3e749ca89c3c13f51583de8bbc0",
+      "bytes": 239
+    },
+    {
+      "path": "model/Safety-Consecutive/tlc.log",
+      "sha256": "15036547912e4f1ab28ae10019c19d147a07f664b4871f5b4f21e8c422225a20",
+      "bytes": 1772
+    },
+    {
+      "path": "model/Safety-Replacement/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Safety-Replacement/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Safety-Replacement/Safety-Replacement.cfg",
+      "sha256": "9c06c0aba6741e7ccaa0a5cd844e36b0a4a4f58cafe10177712543245a188a9d",
+      "bytes": 239
+    },
+    {
+      "path": "model/Safety-Replacement/tlc.log",
+      "sha256": "b19a1cc23b6c436f120a8738b04596b6b6dc48cc66c10b6d6412a3589f590862",
+      "bytes": 1774
+    },
+    {
+      "path": "model/Safety-Single/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Safety-Single/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Safety-Single/Safety-Single.cfg",
+      "sha256": "6fd5a10177c85b6acfca0dc772df5fa95826e152f50ba0dca9f466ef22d45ea3",
+      "bytes": 234
+    },
+    {
+      "path": "model/Safety-Single/tlc.log",
+      "sha256": "060ad132625c9a1d16cf05acea0e3c97ecbe7e3b020a4d85a4e4342e53fe4806",
+      "bytes": 1749
+    },
+    {
+      "path": "model/SkipBothFences/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/SkipBothFences/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/SkipBothFences/SkipBothFences.cfg",
+      "sha256": "01c2f69601f7f646e797cd11d4216b339aad509b75bfe1847b79d458ef2599c0",
+      "bytes": 150
+    },
+    {
+      "path": "model/SkipBothFences/tlc.log",
+      "sha256": "6a31274912535f5a952db9b396091be52548c296ce8dec33d8a46d0cc967687f",
+      "bytes": 14244
+    },
+    {
+      "path": "model/SkipLaneFence/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/SkipLaneFence/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/SkipLaneFence/SkipLaneFence.cfg",
+      "sha256": "3c33576d766476a98a2bf5b2bfaf46f87a01a5c6ee391cd09c0520ee3bf3aad4",
+      "bytes": 143
+    },
+    {
+      "path": "model/SkipLaneFence/tlc.log",
+      "sha256": "a147320bd8765ab9ccf530ba81898c4458da7cca106cb56c338afa4256d74e65",
+      "bytes": 13086
+    },
+    {
+      "path": "model/source-manifest.json",
+      "sha256": "5749aba792f67e7b3f8a93fd99152fa68cf7ee96e0e799f6a5e7955a859eed91",
+      "bytes": 146710
+    },
+    {
+      "path": "model/ValueEquality/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/ValueEquality/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/ValueEquality/tlc.log",
+      "sha256": "159e217be759a0f10b196faf7a73d7b4dbeeb1a03c68a1a571a47de0021b2f5b",
+      "bytes": 15452
+    },
+    {
+      "path": "model/ValueEquality/ValueEquality.cfg",
+      "sha256": "fcdbcc50150db793696f7316201237949d6bec2c955e9b8a95bbd458dec92e4d",
+      "bytes": 151
+    },
+    {
+      "path": "model/WakeIsGrant/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/WakeIsGrant/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/WakeIsGrant/tlc.log",
+      "sha256": "4208b1dcf001983ed0dc3b047e5a2e0f3fc4571a2ac46b7d839454c4738eba0e",
+      "bytes": 6148
+    },
+    {
+      "path": "model/WakeIsGrant/WakeIsGrant.cfg",
+      "sha256": "307c3ea230d68cb686bd5387fe544669c95a758d452ea6b9888b5eee0c0b201d",
+      "bytes": 144
+    },
+    {
+      "path": "model/Witness-CheckQueueGap/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-CheckQueueGap/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-CheckQueueGap/tlc.log",
+      "sha256": "4fd71a5616a7c609af2ad32b7690146ea8ff34c497e86640622f952737c2bac8",
+      "bytes": 14279
+    },
+    {
+      "path": "model/Witness-CheckQueueGap/Witness-CheckQueueGap.cfg",
+      "sha256": "456aec4fe1462be161b0a32debde8e27455a554b8ac2cee617ba7065cec59f1a",
+      "bytes": 134
+    },
+    {
+      "path": "model/Witness-DroppedOuter/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-DroppedOuter/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-DroppedOuter/tlc.log",
+      "sha256": "6aa32879d48778a4eb90905705ee1ea76a32ca6b2ae2ee0307bc8e42e132d0cd",
+      "bytes": 14264
+    },
+    {
+      "path": "model/Witness-DroppedOuter/Witness-DroppedOuter.cfg",
+      "sha256": "6a5a7db41b5bf29a9fba45f65de3e2d8d0c30552efa09e8a0d28e02321f1fb0e",
+      "bytes": 143
+    },
+    {
+      "path": "model/Witness-LaterMap/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-LaterMap/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-LaterMap/tlc.log",
+      "sha256": "cadaaab8fa5f97740f8219f66aea4f1db8b6a92827795e5c2df4dcf6a62a9054",
+      "bytes": 27050
+    },
+    {
+      "path": "model/Witness-LaterMap/Witness-LaterMap.cfg",
+      "sha256": "f36883f4f35ac83a687c72c69dbff03a3a519bce554627da6a6821222dd8708b",
+      "bytes": 134
+    },
+    {
+      "path": "model/Witness-LiveTransfer/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-LiveTransfer/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-LiveTransfer/tlc.log",
+      "sha256": "c3c224466cab2108c0920dc0b0e365bb093c9db952e5ed53f04b6223264e25f9",
+      "bytes": 13120
+    },
+    {
+      "path": "model/Witness-LiveTransfer/Witness-LiveTransfer.cfg",
+      "sha256": "7ca36a01dac8a5287c34abf0b14c0f2c83315c32638e1f5d87cd514b331d2ff7",
+      "bytes": 133
+    },
+    {
+      "path": "model/Witness-MissingReject/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-MissingReject/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-MissingReject/tlc.log",
+      "sha256": "e3feca95a1d632c59889b9c438a495841fa87b2cf91de326c10e55902a6d5786",
+      "bytes": 15441
+    },
+    {
+      "path": "model/Witness-MissingReject/Witness-MissingReject.cfg",
+      "sha256": "9e5b91d2a700a8a888386917e697bd96bf429e9e1b112c70e3727b29945afad5",
+      "bytes": 139
+    },
+    {
+      "path": "model/Witness-OuterPrivate/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-OuterPrivate/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-OuterPrivate/tlc.log",
+      "sha256": "14221b226f46d00922d25f33c79aee1815ac5bca141284f160e6d62257363690",
+      "bytes": 9652
+    },
+    {
+      "path": "model/Witness-OuterPrivate/Witness-OuterPrivate.cfg",
+      "sha256": "de77c7d9826be09f5e2b9f77e48e9c0e894d9961656f1f7e67c90ba87a77c976",
+      "bytes": 133
+    },
+    {
+      "path": "model/Witness-Payload/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-Payload/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-Payload/tlc.log",
+      "sha256": "67bdae10619c00431b4e3331a674914e69a1f21ad2e738ad55ee0240760885ae",
+      "bytes": 14239
+    },
+    {
+      "path": "model/Witness-Payload/Witness-Payload.cfg",
+      "sha256": "2f941df4904ac2667ba3d2e95ea57d53e9df371591948df9d7e30d7e673b1134",
+      "bytes": 128
+    },
+    {
+      "path": "model/Witness-PrequeueCancel/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-PrequeueCancel/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-PrequeueCancel/tlc.log",
+      "sha256": "07880a23773974a74757cd0867df07517b43d47ad457019e7414d532ba648f37",
+      "bytes": 13131
+    },
+    {
+      "path": "model/Witness-PrequeueCancel/Witness-PrequeueCancel.cfg",
+      "sha256": "ce1e6f9b72d90dfea7f8be3d981ed26b42f15f2e4162347928b868d4720beb66",
+      "bytes": 135
+    },
+    {
+      "path": "model/Witness-QueuedPrivate/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-QueuedPrivate/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-QueuedPrivate/tlc.log",
+      "sha256": "df36e1e58c563b049a8995a74624e911c9619209cfd999c770eab3eac5849b9c",
+      "bytes": 8496
+    },
+    {
+      "path": "model/Witness-QueuedPrivate/Witness-QueuedPrivate.cfg",
+      "sha256": "63542fbb8c4e0c7f3bfbc78bfa07d621b57a6ea359e8f068aaecf4b91c6ee2d0",
+      "bytes": 134
+    },
+    {
+      "path": "model/Witness-ReceiptWithHolder/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-ReceiptWithHolder/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-ReceiptWithHolder/tlc.log",
+      "sha256": "f8a1095f0e133d9bedd298d08d479f6f45d3aadf903efbc5deaa0bf2e1f8cc79",
+      "bytes": 8560
+    },
+    {
+      "path": "model/Witness-ReceiptWithHolder/Witness-ReceiptWithHolder.cfg",
+      "sha256": "fe4fa573343e877a7212432fc22c91e90ac7a083571f8559deb04105e9811ae1",
+      "bytes": 138
+    },
+    {
+      "path": "model/Witness-ReplacedReject/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-ReplacedReject/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-ReplacedReject/tlc.log",
+      "sha256": "87c6acd7ad89a9db6da495698e94d7aa6f9a50dc9a6895a9a3abee5e6860d27a",
+      "bytes": 16672
+    },
+    {
+      "path": "model/Witness-ReplacedReject/Witness-ReplacedReject.cfg",
+      "sha256": "b037f228633fdff9b1962ebe8b9ffdfd09d72d754a7d7adf1c994592392953c4",
+      "bytes": 140
+    },
+    {
+      "path": "model/Witness-ResumeFailure/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-ResumeFailure/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-ResumeFailure/tlc.log",
+      "sha256": "37d874c0042cc129c884f1ad403bae4e72bd7841ed7944bd719ccf4b29b3ad4f",
+      "bytes": 16599
+    },
+    {
+      "path": "model/Witness-ResumeFailure/Witness-ResumeFailure.cfg",
+      "sha256": "93da512b2495c2820afdba3ca6eab0f499eda189726c61796215c92ff3e14839",
+      "bytes": 134
+    },
+    {
+      "path": "model/Witness-TerminalReject/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-TerminalReject/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-TerminalReject/tlc.log",
+      "sha256": "e48ae3880ca80c61f21311545e4617259e41c60443619f869f8cd0548481fecb",
+      "bytes": 14284
+    },
+    {
+      "path": "model/Witness-TerminalReject/Witness-TerminalReject.cfg",
+      "sha256": "772d5385627b4d279749146a033e771c51b60fca7b386f5c3937ee1e72795585",
+      "bytes": 135
+    },
+    {
+      "path": "model/Witness-TokenReject/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-TokenReject/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-TokenReject/tlc.log",
+      "sha256": "8f6ba913f9052b1ba1ff48b6b0f86aba4ef3aad8cdca048352c80461c86025bc",
+      "bytes": 14271
+    },
+    {
+      "path": "model/Witness-TokenReject/Witness-TokenReject.cfg",
+      "sha256": "1fbc4a2bf40aefa8221c439cf85da96b27d49f6b7444570846367283cfbaed43",
+      "bytes": 132
+    },
+    {
+      "path": "model/Witness-WakeOnly/EphemeralResourceGrant.tla",
+      "sha256": "5384dd6f39c1692428330f997ceb9492c356b4c53624f4a7ab5051e093774f23",
+      "bytes": 11833
+    },
+    {
+      "path": "model/Witness-WakeOnly/ResourceGrantContract.tla",
+      "sha256": "252f7fa6b8fec4fd83a1ddd556adaaa20fa5adb3a0c5ff6628a2430108f6e45b",
+      "bytes": 2167
+    },
+    {
+      "path": "model/Witness-WakeOnly/tlc.log",
+      "sha256": "cfbe27e215eca1b26f5c51b60dde967dfc55b583f727fd1a72b1f2a9499219a7",
+      "bytes": 5013
+    },
+    {
+      "path": "model/Witness-WakeOnly/Witness-WakeOnly.cfg",
+      "sha256": "090651fabd163e2e0c06c00eac5459b686f9edeb353eaeb6cd85614902ea8f7d",
+      "bytes": 129
+    },
+    {
+      "path": "package/candidate-source-provenance.json",
+      "sha256": "9cb5099da58c9e8e74bfcb8e1e02a504eedb6dcc349b2e1a432ad6459ad438c1",
+      "bytes": 2698
+    },
+    {
+      "path": "package/capture.log",
+      "sha256": "1ecae4987545a588d05f15ba9c4f55481fb129a7f011ef28528dc12d8ebab603",
+      "bytes": 211
+    },
+    {
+      "path": "package/frozen-assemblies.json",
+      "sha256": "a19d66a0b6f1f38617f1c6979a2b5deef673b0281057782a50f083f79dd31a4d",
+      "bytes": 4995
+    },
+    {
+      "path": "package/pack-frozen.log",
+      "sha256": "d862dd5fe56645fa778ebb18291bb97dc2cea3b9b06a13b4fd7e4eeb18e513f9",
+      "bytes": 115
+    },
+    {
+      "path": "package/prior-source-provenance.json",
+      "sha256": "99e21e7701e7dd0b61d0e3af59f54cd9884862d63082a26f73193adcb4a44ed4",
+      "bytes": 2698
+    },
+    {
+      "path": "package/reviewed-source-provenance.json",
+      "sha256": "9cb5099da58c9e8e74bfcb8e1e02a504eedb6dcc349b2e1a432ad6459ad438c1",
+      "bytes": 2698
+    },
+    {
+      "path": "runner/Initialize-TlaTools.ps1",
+      "sha256": "3530147de6ded6f1a0feef7682ba5fe2aedc96ce09d972c9d94a4728e0f9ecc4",
+      "bytes": 1967
+    },
+    {
+      "path": "runner/Invoke-TlaModelCheck.ps1",
+      "sha256": "3f93e2caf73fd7861e74f1dfc97b40621d0d1a1731a7d2796813feb41d70a9d9",
+      "bytes": 13131
+    },
+    {
+      "path": "runtime/ephemeral.log",
+      "sha256": "a19c61e521b2d614fde0add8c440e534c4d0adbfa5b58ae514dce5cc005dd9c8",
+      "bytes": 1354
+    },
+    {
+      "path": "runtime/ephemeral.trx",
+      "sha256": "7972f4c7fa4e23db67e6a9bb7285be246b864b5c4bdc6c15c01461cf79c265f9",
+      "bytes": 1003694
+    },
+    {
+      "path": "runtime/ResourceGrantAuthorityTests.cs",
+      "sha256": "62f88ca401668500f17146383b800053a444d80a059b60c9dbd0ecb539674a0c",
+      "bytes": 25344
+    }
+  ]
+}

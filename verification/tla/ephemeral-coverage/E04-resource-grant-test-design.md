@@ -1,6 +1,9 @@
 # E04 — queued resource grants, exact obligations and terminal fences
 
-Date: 2026-11-27. Status: awaiting Astra 6.2 design review; no E04 implementation.
+Date: 2026-11-27. Status: complete; design approved before implementation at
+`dece83a7`. The original design approval is retained in
+[E04-astra-design-review.md](E04-astra-design-review.md); final results and limits
+are in [E04-implementation-evidence.md](E04-implementation-evidence.md).
 Entry HEAD `4a6cce73` on `codex/ephemeral-tla-coverage-plan` includes master
 `2e1afcc2f70e71e6554074a785984c8ccb64b121`. Fetches confirm no incoming change.
 E00–E03 are complete. The owner authorized automatic sequential E03–E08 work,
