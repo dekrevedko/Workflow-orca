@@ -104,6 +104,19 @@ jobs:
             python3 verification/tla/durable-coverage/probes/D04/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/outcome-controls"
             if ($LASTEXITCODE -ne 0) { throw 'D04 source controls failed.' }
           } finally { git worktree remove $control }
+      - name: Exact replay and publication runtime qualification
+        shell: pwsh
+        run: ./scripts/verification/Invoke-DurableReplayRuntimeQualification.ps1 -OutputDirectory .codex-run/durable-ci/replay
+      - name: Four replay and publication source controls
+        shell: pwsh
+        run: |
+          $control = Join-Path $env:RUNNER_TEMP 'durable-d05-controls'
+          git worktree add --detach $control HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Control worktree creation failed.' }
+          try {
+            python3 verification/tla/durable-coverage/probes/D05/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/replay-controls"
+            if ($LASTEXITCODE -ne 0) { throw 'D05 source controls failed.' }
+          } finally { git worktree remove $control }
       - name: All execution model profiles
         shell: pwsh
         run: ./scripts/verification/Invoke-DurableExecutionModelQualification.ps1 -OutputDirectory $PWD/.codex-run/durable-ci/models

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 1,
+  "names": [
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublicOutboxPump_RetryRedispatchesTheSameOutboundEventIdentity"
+  ],
+  "sourceTestPath": "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs",
+  "sourceTestSha256": "2b36a88ecbc0c742aeec7ce95a02d5c5bac55defff46a03c06743ee3ac69204b",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs",
+      "sha256": "2b36a88ecbc0c742aeec7ce95a02d5c5bac55defff46a03c06743ee3ac69204b"
+    }
+  ]
+}

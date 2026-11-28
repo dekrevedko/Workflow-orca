@@ -1,0 +1,9 @@
+# D05 implementation preaudit
+
+APPROVE freeze and four source-control designs. Commissioned same-authoring-session Astra6.2 astra_d00_review reviewed two test-only files on39c93569: RuntimePositionCertification.cs SHA2561f0f51b03283c9fec5aed51cc5f0aee5c0adb9c87880f63bfef2b23836dd2e21 and DurablePublishTests.cs d03ae94e6405655fb839f3b05e38948f95895fcfa53f50e19e652f10ce8af953. No production/model/API/schema/test-declaration changes.
+
+Reviewer parsed24local/4PG/4SQL/1dispatcher exact unique passes without skips. The first development relational run's two false-cut failures were incorrect test expectations: actual WorkflowResumeConsumedEvent precedes WorkflowStepCompletedEvent and is the first unsafe tail member. They are not product-defect evidence. Corrected ordering binds matched E, actual consumed WaitId/EventId/CommandId and publication fact, plus required whole-tail classification.
+
+Detached proposal bytes are copied before append and credited only after actual success. Actual publication checkpoint version/payload/position and consumption, B's post-Delay projection, final successor timer/owned obligation/blocked fiber identity and UTC, and both simulated recovery fault cuts now meet design. Before-apply initial checkpoint is genuinely absent; the test preserves that exact option and source stream position rather than inventing checkpoint existence.
+
+Approved controls: whole tail to first-only (two false-window failures), outbound cause to null (four relational publication failures with lawful no-cause adjacent cases), PostgreSQL returned workflow-event claim ID to fresh ID (two PG identity failures, SQL/lineage adjacent), InMemory returned workflow-event clone ID to fresh ID only after real claim state update (AfterApply recovery identity failure; BeforeApply legal new proposal remains positive). Frozen implementation/native evidence review is still required.

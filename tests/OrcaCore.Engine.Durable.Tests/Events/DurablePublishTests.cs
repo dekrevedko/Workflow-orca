@@ -194,12 +194,12 @@ public sealed class DurablePublishTests
     {
         var store = new InMemoryWorkflowProvider();
         var faultingStore = new PublishCommitFaultStore(store, failure);
-        var eventContract = WorkflowEventContract.Create(
+        var eventContract = WorkflowEventContract<PublishedPayload>.Create(
             EventName.Create("publish-crash-boundary"),
-            EventContractVersion.Initial);
+            new EventContractVersion(3));
         var definition = Workflow.Durable<PublishState>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(value => new PublishState(value))
-            .Publish(eventContract, state => CorrelationId.Create(state.Value.Value))
+            .Publish(eventContract, state => CorrelationId.Create(state.Value.Value), state => new PublishedPayload(state.Value.Value))
             .End()
             .Build();
         var runtime = CreateRuntime(faultingStore, store, new FixedTimeProvider(PublishedAt));
@@ -220,13 +220,31 @@ public sealed class DurablePublishTests
         var committedOutboxState = await store.GetStateAsync(
             faultingStore.ObservedOutboxRecordId!.Value,
             TestContext.Current.CancellationToken);
+        var candidate = faultingStore.ObservedBatch!;
+        var expectedFact = candidate.Events.OfType<global::OrcaCore.Abstractions.Durable.WorkflowStepCompletedEvent>().Should().ContainSingle().Which;
+        var expectedRow = candidate.OutboxRecords.Should().ContainSingle(r => r.Kind == OutboxKinds.WorkflowEvent).Which;
+        var cutCheckpoint = await store.LoadCheckpointAsync(started.Value.InstanceId, TestContext.Current.CancellationToken);
+        var cutHistory = await store.LoadTailAsync(new WorkflowStreamId(started.Value.InstanceId), StreamVersion.Empty, TestContext.Current.CancellationToken);
         if (failure == PublishCommitFailure.BeforeApply)
         {
-            committedOutboxState.HasValue.Should().BeFalse();
+            committedOutboxState.HasValue.Should().BeFalse("[D05.before-apply] uncommitted candidate must be absent at the injected fault cut");
+            cutHistory.Should().NotContain(e => e.EventId.Equals(expectedFact.EventId));
+            cutCheckpoint.HasValue.Should().Be(faultingStore.SourceCheckpoint.HasValue);
+            if (cutCheckpoint.HasValue)
+            {
+                cutCheckpoint.Value.StreamVersion.Should().Be(faultingStore.SourceCheckpoint.Value.StreamVersion);
+                cutCheckpoint.Value.Payload.Should().Equal(faultingStore.SourceCheckpoint.Value.Payload);
+            }
+            (await new DurableAggregateLoader(store).LoadAsync(started.Value.InstanceId, TestContext.Current.CancellationToken)).StreamVersion.Should().Be(candidate.ExpectedVersion);
         }
         else
         {
+            faultingStore.ApplySucceeded.Should().BeTrue("[D05.applied] lost reply follows a successful provider commit");
             committedOutboxState.Value.Should().Be(OutboxRecordState.Pending);
+            cutCheckpoint.Value.StreamVersion.Should().Be(candidate.Checkpoint!.StreamVersion);
+            cutCheckpoint.Value.Payload.Should().Equal(candidate.Checkpoint.Payload);
+            cutHistory.OfType<global::OrcaCore.Abstractions.Durable.WorkflowStepCompletedEvent>().Where(e => e.StepPath == expectedFact.StepPath)
+                .Should().ContainSingle().Which.EventId.Should().Be(expectedFact.EventId);
         }
 
         var recoveredRuntime = CreateRuntime(store, new FixedTimeProvider(PublishedAt));
@@ -249,8 +267,24 @@ public sealed class DurablePublishTests
 
         afterRecovery.Value.Status.Should().Be(WorkflowInstanceStatus.Completed);
         var record = claimed.Should().ContainSingle().Subject;
-        DurableWorkflowOutboundEventCodec.Decode(record.Payload).EventName
-            .Should().Be(eventContract.EventName.Value);
+        var value = DurableWorkflowOutboundEventCodec.Decode(record.Payload);
+        value.EventName.Should().Be(eventContract.EventName.Value); value.EventContractVersion.Should().Be(3);
+        value.PayloadTypeName.Should().Be(typeof(PublishedPayload).AssemblyQualifiedName); value.PayloadSchemaIdentity.Should().Be(typeof(PublishedPayload).AssemblyQualifiedName);
+        global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WorkflowOutboundEvent(value).GetPayload(eventContract).Should().Be(new PublishedPayload("accepted"));
+        value.CorrelationId.Should().Be("accepted"); value.CausationEventId.Should().BeNull(); value.OccurredAt.Should().Be(PublishedAt);
+        value.OriginInstanceId.Should().Be(started.Value.InstanceId.Value.ToString()); value.OriginDefinitionId.Should().Be(definition.DefinitionId.Value.ToString()); value.OriginDefinitionVersion.Should().Be(1);
+        Guid.TryParse(value.EventId, out var outboundId).Should().BeTrue(); outboundId.Should().NotBe(Guid.Empty);
+        var finalHistory = await store.LoadTailAsync(new WorkflowStreamId(started.Value.InstanceId), StreamVersion.Empty, TestContext.Current.CancellationToken);
+        finalHistory.Take(cutHistory.Count).Select(e => e.EventId).Should().Equal(cutHistory.Select(e => e.EventId));
+        var committedPublish = finalHistory.OfType<global::OrcaCore.Abstractions.Durable.WorkflowStepCompletedEvent>().Where(e => e.StepPath == expectedFact.StepPath)
+            .Should().ContainSingle().Which;
+        if (failure == PublishCommitFailure.AfterApply)
+        {
+            record.OutboxRecordId.Should().Be(expectedRow.OutboxRecordId, "[D05.recovery.identity] applied publication identity survives reply loss");
+            record.Payload.Should().Equal(expectedRow.Payload, "[D05.recovery.bytes] applied publication bytes survive recovery");
+            committedPublish.EventId.Should().Be(expectedFact.EventId);
+        }
+
     }
 
     private static DurableWorkflowRuntime CreateRuntime(
@@ -341,6 +375,9 @@ public sealed class DurablePublishTests
         private int armed = 1;
 
         internal OutboxRecordId? ObservedOutboxRecordId { get; private set; }
+        internal ProviderCommitBatch? ObservedBatch { get; private set; }
+        internal bool ApplySucceeded { get; private set; }
+        internal Option<CheckpointWrite> SourceCheckpoint { get; private set; }
 
         public Task<Option<CheckpointWrite>> LoadCheckpointAsync(
             InstanceId instanceId,
@@ -354,6 +391,12 @@ public sealed class DurablePublishTests
             if (batch.OutboxRecords.Any(record => record.Kind == OutboxKinds.WorkflowEvent) &&
                 Interlocked.Exchange(ref armed, 0) == 1)
             {
+                SourceCheckpoint = await inner.LoadCheckpointAsync(batch.StreamId.InstanceId, cancellationToken);
+                ObservedBatch = batch with
+                {
+                    OutboxRecords = batch.OutboxRecords.Select(r => r with { Payload = r.Payload.ToArray() }).ToArray(),
+                    Checkpoint = batch.Checkpoint is { } c ? c with { Payload = c.Payload.ToArray() } : null
+                };
                 ObservedOutboxRecordId = batch.OutboxRecords
                     .Single(record => record.Kind == OutboxKinds.WorkflowEvent)
                     .OutboxRecordId;
@@ -362,7 +405,9 @@ public sealed class DurablePublishTests
                     throw new InvalidOperationException("simulated host failure around publish commit");
                 }
 
-                _ = await inner.AppendAsync(batch, cancellationToken).ConfigureAwait(false);
+                var applied = await inner.AppendAsync(batch, cancellationToken).ConfigureAwait(false);
+                applied.IsSuccess.Should().BeTrue("[D05.applied] inject reply loss only after a successful commit");
+                ApplySucceeded = true;
                 throw new InvalidOperationException("simulated host failure around publish commit");
             }
 
