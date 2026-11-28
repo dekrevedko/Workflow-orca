@@ -1,12 +1,18 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 248,
-  "recordBytes": 66474,
-  "recordSha256": "41d3f7d5982ef3fb05ebc6495595aa24b6fe78eb4609751b05e1e72c05c4bf10",
+  "recordCount": 262,
+  "recordBytes": 70237,
+  "recordSha256": "a703f94ec82f40923b6a662b7bfc04eec08cfdac5075dbb47a10f3ff67323f7c",
   "semanticApprovalEligible": true,
   "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
+    {
+      "capability": "durable-resume-metadata",
+      "count": 4,
+      "disposition": "Unapproved D01 proposal; G1/G2 technical gates and canonical synchronization remain pending. Inventory eligibility is not approval.",
+      "evidence": "openspec/changes/repair-durable-resume-metadata/design.md"
+    },
     {
       "capability": "spec-driven-planning",
       "count": 3,
@@ -188,21 +194,21 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 58,
-  "capabilityDirectoryBytes": 4665,
-  "capabilityDirectorySha256": "cf8b19f3c4fd42e056115c2b2c2b0ddbfa541b7739401b92a0b2de2cfa60a41d",
-  "artifactPath": "openspec/changes/repair-ephemeral-continuation-commit-boundaries/artifacts/e08-integrated-openspec-provenance-2026-11-27.md",
-  "artifactNormalizedSha256": "5ee58f691456ed8880180ab71a292bed6556637dc462d1f1572eaaf4fc2b963d",
+  "capabilityDirectoryCount": 63,
+  "capabilityDirectoryBytes": 5075,
+  "capabilityDirectorySha256": "2d2c9857721831feb69d4755cddd95ef9d975ac2917b70ebfd6d429749f75cbd",
+  "artifactPath": "openspec/changes/repair-durable-resume-metadata/artifacts/master-integration-openspec-provenance-2026-11-28.md",
+  "artifactNormalizedSha256": "778fbeceda4604d8f326fa1792d4a46ff9182761595f1caf1d28ddba7c8e8dcf",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",
-      "bytes": 83561,
-      "sha256": "dd53ae69029688c497b803d54cd1fe863d54dab1bf2c27f195e575ebbdace815"
+      "bytes": 83609,
+      "sha256": "d1e3592d12f27d8485e9745eaf838ef35de396aa84ece439020392197ad46379"
     },
     {
       "path": "openspec/specs/durable-persistence-and-outbox/spec.md",
-      "bytes": 24816,
-      "sha256": "fd4d8e8db85c16408c4f9264d0a17906217d39168ae4bbe52998c70e67bcfc04"
+      "bytes": 25649,
+      "sha256": "d1dfe4a14658b4bab16632ea1d4552bc7530ff02d8d0175017b1daa2e81359c3"
     },
     {
       "path": "openspec/specs/durable-runtime/spec.md",
@@ -232,12 +238,12 @@
     {
       "path": "openspec/specs/quality-and-verification/spec.md",
       "bytes": 71282,
-      "sha256": "ffe2f321a480769d0bcf7cc334aba6264026d288ada563de7355dbf295ebdd3a"
+      "sha256": "2344061a46c76ee611f8203c31c2f309aa97b4ebb69c6a406f8c0895b9ee7c9f"
     },
     {
       "path": "openspec/specs/repository-foundation/spec.md",
-      "bytes": 22669,
-      "sha256": "2c1704b36100e21cf8245628e1d67b5105597926fff31fb026e61d83ff5fd2df"
+      "bytes": 22710,
+      "sha256": "00963786cacb10e0e6b8c59396b842b328c2fba58e75904ba5acd047245ca93f"
     },
     {
       "path": "openspec/specs/runtime-resource-governance/spec.md",
@@ -278,5 +284,5 @@
   "canonicalContentRecordFormat": "path\\tLF-normalized UTF-8 bytes\\tSHA-256; ordinal path order, LF rows and one final LF",
   "canonicalContentCount": 16,
   "canonicalContentBytes": 1889,
-  "canonicalContentSha256": "9ee2d65b752a930dbf7d763bb06ffb771fda0a51a46b5106515392b959178ff2"
+  "canonicalContentSha256": "3092a5c99ea02142647a91a08663ba1daea63bc8d78970b4720540197a4e91ce"
 }

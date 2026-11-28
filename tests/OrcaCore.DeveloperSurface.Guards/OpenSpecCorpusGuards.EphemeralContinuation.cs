@@ -24,6 +24,7 @@ public sealed partial class OpenSpecCorpusGuards
     internal static string BeforeContinuationAmendment(string root, string path, string current)
     {
         if (path is not ("docs/specs/17-selected-mode-capability-matrix.md" or "docs/specs/12-acceptance-criteria.md")) return current;
+        current = BeforeSqlContinuationIntegration(root, path, current, true);
         var edit = ReadContinuationAmendment(root).GetProperty("edits").EnumerateArray()
             .Single(row => row.GetProperty("path").GetString() == path);
         var beforeHash = edit.GetProperty("beforeSha256").GetString();
@@ -124,6 +125,7 @@ public sealed partial class OpenSpecCorpusGuards
         {
             var path = edit.GetProperty("path").GetString()!;
             var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+            current = BeforeSqlContinuationIntegration(root, path, current, true);
             Sha256(current).Should().Be(edit.GetProperty("afterSha256").GetString());
             BeforeContinuationAmendment(root, path, current).Should().Be(DagFacadeApprovedHistory.TextAt(root,
                 amendment.GetProperty("entryCommit").GetString()!, path));
