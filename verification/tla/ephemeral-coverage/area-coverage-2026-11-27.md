@@ -1,14 +1,28 @@
 # Ephemeral verification area coverage
 
-Status: original E00–E08 qualification [approved by Astra 6.2](E08-astra-review.md);
-final master integration qualification in progress under the
-[differential design](E08-master-sync-test-design.md).
+Status: E00–E08 complete; original qualification [approved by Astra 6.2](E08-astra-review.md)
+and final master integration [independently approved](E08-master-sync-astra-review.md)
+under the [differential design](E08-master-sync-test-design.md).
 Branch: `codex/ephemeral-tla-coverage-plan`. E08's tested commit is
 `5292f94bdec6bdec1fdf92b9f64f74a44c0c7001`, tree
 `6f65bf9cb0a222ce561108d5b2c1bb85a97bba4b`. Master remains integrated at
 `2e1afcc2f70e71e6554074a785984c8ccb64b121`, checked at entry, periodically,
 before review and at final evidence packaging. Closeout documents project those
 tested facts; they do not replace the frozen implementation identity.
+
+Final master integration: tested two-parent merge `78746a89`, tree `11a92934`,
+includes master `131cfbd0` (PR #49), unchanged at the review fetch. Fresh results
+are 691 ephemeral, 408 core, 47 selected guards and all 324 Infrastructure guards
+(the 47 are included), five in-memory schedules and twelve exact fresh package
+assemblies. All 37 strict OpenSpec items, 42 validators, five routing negatives
+over 1,044 owning paths and 44 historical comparisons pass. All 721 semantic
+inputs match the original E08 cut and all 117 provider/certification inputs match
+master. Current inventory is 441 physical files /1,838 declarations and 285 active
+files /1,150 declarations; 866 retired dispositions remain unchanged. The original
+model results retain their actual revisions. See the [integration report](E08-master-sync-implementation-evidence.md)
+and [machine evidence](E08-master-sync-evidence.json), with 893 verified archive
+entries and the [final integration approval](E08-master-sync-astra-review.md). No hosted or fresh database run is
+claimed.
 
 | Case | Qualified question | Case record |
 |---|---|---|
@@ -40,7 +54,7 @@ entries, including raw TLC/config/source records, runtime TRXs and rejection
 evidence. All seven earlier case archives were independently reopened: 1,621
 entry hashes/lengths and their tested commit/tree ancestry match. Their results
 remain attached to their original cuts, alongside E08's fresh regression run.
-The final inventory is 439 physical files /1,829 declarations, 283 active files
+The original E08 inventory is 439 physical files /1,829 declarations, 283 active files
 /1,141 declarations and 866 unchanged retired dispositions. E08 adds no C#
 declarations or model bounds; E06's eight reviewed amendment stages remain complete.
 

@@ -1,0 +1,27 @@
+# E08 independent final integration review
+
+**APPROVE the master integration and final E00–E08 ephemeral area closeout within the recorded bounds.** Astra 6.2 reviewed merge `78746a89542907b9915b75c409404cf73053ffbd`, tree `11a92934826e9a3a57a45c8899f352a91a0d9971`. Its first parent is the preserved E08 closeout `e25356bed3425b6a3331e5af7ed4987495c5a698`. Its second parent is master `131cfbd01e225c942ddc6d920839f812c0a3cbef`, which remained the master tracking revision at review. [Integration design verdict](E08-master-sync-design-review.md) · [Original area verdict](E08-astra-review.md)
+
+| Reviewed integration artifact | SHA-256 |
+|---|---|
+| [Implementation report before verdict projection](E08-master-sync-implementation-evidence.md) | `1850bd7ec34c24eeecd490c5d6e9556ad66471fd4819b6ce6cb6189dc62d7255` |
+| [Machine evidence](E08-master-sync-evidence.json) | `0954b1d87d12e845c4a2f73e6b2775893123eb5e41b97205f449d00231d78c8d` |
+| [Integration archive](evidence/2026-11-27-E08-master-sync.zip) | `12d69d204325f8fff5293c1c0973384f1e64c3d7a5f943ca300e2858f9ec3271` |
+
+## Fresh execution
+
+I reopened all 893 unique entries in the 3,650,402-byte archive and compared their lengths and SHA-256 digests with the manifest. I checked each archived semantic-input and frozen-source copy against the merge’s Git blob. The five successful TRXs have completed or passed summaries, one passing row per distinct display name, and consistent values in all sixteen counters. The ephemeral, core and selected guard results contain exactly the 691, 408 and 47 E07 names. Independent filtered discovery matches all 324 Infrastructure guard rows and all five in-memory first-usable-wake schedules. The 47 selected guards are included in the 324. The successful native records identify the merge, zero exits and the required filters. ExpectedRed cases are outside this lane.
+
+The final Infrastructure run received the standard feed through `ORCACORE_PUBLIC_API_PACKAGE_FEED`. I compared all twelve archived packages with both fresh feed directories and with the hashes captured for that child process. I opened each package, extracted its library DLL and compared its bytes with the owning project’s merged Release assembly. The package-source fixture preserves the two branch-modified package rows and four master-modified provider rows. The remaining six are unchanged. The two earlier diagnostic attempts earn no qualification credit. The pre-merge run failed a Git ancestry check, and an interrupted guard run recorded two failures for packages missing at the standard feed path. The complete 324-row run followed correction of that setup.
+
+All 37 strict OpenSpec items passed, comprising 21 changes and 16 specs. The 42 validator checks passed, the five routing controls rejected their modified workflows, and both event filters covered 1,044 input paths. The 44 historical wait comparisons passed. The in-memory execution is fresh. PR #49’s database results retain their original qualification cut. Hosted Actions, PostgreSQL and SQL Server were outside the fresh execution.
+
+## Reconciled and carried evidence
+
+I independently verified the 248-row, 66,474-byte provenance TSV at `41d3f7d5982ef3fb05ebc6495595aa24b6fe78eb4609751b05e1e72c05c4bf10`. Removing the wake row recovers the E06 parent record byte hash. Removing the four E06 rows recovers the master parent record byte hash. The merged-head canonical and historical guards passed with both amendment chains present. The 53 predecessor artifacts, canonical content digest, 58 capability directories and package-source contributions were checked at candidate review. The frozen merged inventory has 441 physical files and 1,838 declarations, 285 active files and 1,150 declarations, and 866 retired dispositions. [Combined provenance](../../../openspec/changes/repair-ephemeral-continuation-commit-boundaries/artifacts/e08-integrated-openspec-provenance-2026-11-27.md)
+
+The 721 semantic inputs match the original tested E08 cut `5292f94bdec6bdec1fdf92b9f64f74a44c0c7001`, including the wait-ownership canonical specification added after pre-audit. I compared the 44 broader path changes with the actual Git tree difference and the 117 provider and certification files with master. The original E08 implementation report, review, machine manifest and archive all match the preserved first parent. The 216 model profiles, 28 focused wait runs and six runner classifications retain their E08 execution identity. The twelve historical observer searches retain their earlier revision. The six original joint searches remain inconclusive. The finite model and runtime limits in the original case verdicts apply. The next durable action is a separately authorized inventory and design.
+
+## Approved closeout projection
+
+The [pending area record](area-coverage-2026-11-27.md) has SHA-256 `6d86f324218975cc3f0094fb1019f4c2df5e2b9110db71d4efcbeb99832072f8`. The [pending main ledger](../../../docs/implementation/tla-verification-coverage-plan-2026-11-27.md) has SHA-256 `462ed8ea830c50e5d33813957db2a8ac6369f6e639d746dedd442d754d4a17f1`. I approve replacing pending integration statuses and handoff wording with this verdict and adding its link in those two documents and the integration report identified above. This authorization covers those three editorial projections and committing the additive evidence. The original four E08 authorities, the integration machine evidence and archive, and the recorded tested revisions, results and limits remain the basis of approval.

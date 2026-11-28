@@ -1,6 +1,6 @@
 # Engine protocol verification coverage plan
 
-Created: 2026-11-27. Status: E00–E08 reviewed; final master integration qualification in progress.
+Created: 2026-11-27. Status: E00–E08 complete; final master integration independently approved by Astra 6.2.
 Qualification is limited to the recorded finite bounds and local executable schedules.
 
 Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
@@ -42,7 +42,7 @@ implementation as part of this authorization.
 
 | Area | Current scope | Entry condition |
 |---|---|---|
-| Ephemeral engine | Detailed cases E00–E08 below | Complete; [independent area verdict](../../verification/tla/ephemeral-coverage/E08-astra-review.md) |
+| Ephemeral engine | Detailed cases E00–E08 below | Complete; [independent area verdict](../../verification/tla/ephemeral-coverage/E08-astra-review.md) and [final master integration review](../../verification/tla/ephemeral-coverage/E08-master-sync-astra-review.md) |
 | Durable execution and messaging | Later plan: competing commits, recovery, leases, waits/timers and step outcomes | Ephemeral area has a reviewed coverage record; refresh master and inventory existing work |
 | Durable resource governance | Later plan: grants, closure, resize, adoption and their execution seams | Plan this area from its current source and provider evidence |
 | DAG orchestration | Later plan: admission, child facts, cancellation, joins and worker recovery | Plan this area from its current source and owning changes |
@@ -401,12 +401,26 @@ questions. Only then mark the ephemeral area complete and draft the durable-area
 ## Current handoff
 
 The final precommit fetch advanced master to `131cfbd0` (DAG/provider PR #49).
-The reviewed E08 closeout is preserved at `e25356be`. Integration follows the
-[approved differential qualification design](../../verification/tla/ephemeral-coverage/E08-master-sync-test-design.md):
-compose shared history/inventory guards, retain immutable prior evidence, freeze
-the merged tree and rerun affected runtime, full required guards and package
-qualification. Final merged-tree execution/review is pending. The original E08
-qualification below remains attached to its original tested revision.
+The reviewed original E08 closeout is preserved at `e25356be`. The new tested
+two-parent merge is `78746a89542907b9915b75c409404cf73053ffbd`, tree
+`11a92934826e9a3a57a45c8899f352a91a0d9971`, with master unchanged at the final
+review fetch. Fresh qualification passes 691 ephemeral, 408 core, 47 selected
+guards, all 324 required Infrastructure guards (including those 47) and five
+incoming in-memory schedules. All twelve fresh packed DLLs equal merged Release
+assemblies. Strict OpenSpec passes all 37 items; 42 validators, five routing
+negatives over 1,044 paths and 44 historical comparisons pass. The actual combined
+inventory is 441 physical files /1,838 declarations and 285 active files /1,150
+declarations, with 866 retired dispositions unchanged.
+
+The [integration report](../../verification/tla/ephemeral-coverage/E08-master-sync-implementation-evidence.md)
+and [machine record](../../verification/tla/ephemeral-coverage/E08-master-sync-evidence.json)
+retain 893 verified portable entries. All 721 semantic inputs match the original
+E08 cut; its 216 model profiles, focused waits/runner checks and historical wait
+qualification retain their actual revisions. All 117 provider/certification inputs
+match master; no fresh database-container or hosted CI claim is made. The
+[final integration verdict](../../verification/tla/ephemeral-coverage/E08-master-sync-astra-review.md)
+approves this merged-tree closeout. The original E08 qualification below remains
+attached to its original tested revision; the next durable entry remains a plan.
 
 E00–E08 are complete and independently reviewed by Astra 6.2. The
 [final area verdict](../../verification/tla/ephemeral-coverage/E08-astra-review.md)
@@ -424,7 +438,7 @@ and [area record](../../verification/tla/ephemeral-coverage/area-coverage-2026-1
 retain the source identity and local limits; the archive has 1,223 reopened entries.
 All seven prior case archives' 1,621 entries, tested trees and ancestry match.
 
-Current inventory is 439 physical files /1,829 declarations and 283 active files
+Original E08 inventory is 439 physical files /1,829 declarations and 283 active files
 /1,141 declarations; 866 retired dispositions remain unchanged. E06's eight
 amendment stages and causation/runtime repairs remain qualified by the inherited
 suite. E08 changes no production runtime or model/config/bounds. Historical wait
