@@ -58,5 +58,11 @@
     "kind": "witness",
     "config": "TerminalReplay.cfg",
     "expected": "NoTerminalReplay"
+  },
+  {
+    "name": "NoFairness",
+    "kind": "assumption",
+    "config": "NoFairness.cfg",
+    "expected": "EventuallySettled"
   }
 ]

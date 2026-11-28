@@ -1,0 +1,7 @@
+# D03 package-source record review
+
+APPROVE source-provenance refresh only. Commissioned Astra 6.2 `astra_d00_review`, same-authoring-session technical review, 2026-11-28. Candidate SHA-256 `31f5db8a024f20185949f4c3f88bc5ef98e3bcbb8d56e3cba50404036141b019`, prior approved record `e71c81ab4354c13f8b090dfb4239b9ef41992ea6d03cb62be44b6c340792547b`.
+
+The reviewer independently recomputed all12 records from bd32a969 Git blobs and current checkout using canonicalization and declared project links. All405 distinct input paths and459 package-input memberships (including4 shared build inputs) remain identical. Exactly15 canonical product files change, all under Engine.Durable. Its84-input digest moves from `d16ca365ec029942da29e6800381465c6054afb304f1d21c02335b0727dd86eb` to `ce9bf62d5ca2949a636799911f226511f8fdffbed832af6b15382b27b640a3ad`. Candidate bytes equal the previous record after that single hash substitution; eleven other package records are unchanged.
+
+Capture TRX SHA-256 `65bcc6ad1e09474685a682e2e61db29feda8bdd4db9d31781828969312becf6c` contains exactly one executed expected-red guard and the deliberate unapproved-candidate InvalidOperationException with exact path/reason. This is not an arbitrary failed test. No pack/build/feed, binary/public API or hosted qualification is implied by the source review. D03 intentionally changes stale failure/reset behavior internally and records its runtime qualification separately.

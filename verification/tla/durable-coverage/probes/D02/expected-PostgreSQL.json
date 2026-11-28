@@ -10,7 +10,7 @@
     "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableHandoff_IndependentOwners(cut: BeforeMatchApply)"
   ],
   "sourceTestPath": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-  "sourceTestSha256": "1838911b91da916c8a98fccd57998d34cd83768f96e1b689202d9bc23ed2aae2",
+  "sourceTestSha256": "705247174c60b3138fcf1ab3b26c24921286197945ea12e6c2f3bda7fcc5861c",
   "sourceInputs": [
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
@@ -30,7 +30,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-      "sha256": "1838911b91da916c8a98fccd57998d34cd83768f96e1b689202d9bc23ed2aae2"
+      "sha256": "705247174c60b3138fcf1ab3b26c24921286197945ea12e6c2f3bda7fcc5861c"
     }
   ]
 }

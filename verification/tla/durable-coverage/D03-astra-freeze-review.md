@@ -1,0 +1,9 @@
+# D03 implementation candidate freeze review
+
+APPROVE candidate for frozen qualification. Commissioned Astra 6.2 `astra_d01_sync_review`, same-authoring-session technical review, 2026-11-28. This is not final evidence, hosted or external/owner approval.
+
+The reviewer audited all40 executor command-observation calls in11 partial files:39 ProcessAsync and1 FinalizeCancellationAsync. Every original argument is preserved. Assigned and forwarding helpers, scope start and both timed-out-wait commits pass through one context wrapper that observes acknowledged commits before a caller resumes. Calls without a cursor retain their original Task. Original exception/cancellation behavior is preserved.
+
+Failure charging uses the drive's observed-through version, a coherent checkpoint/aggregate, complete same-generation continuation-bookkeeping suffix and a fresh conditional append. Unknown origin/read failure retains original claims. Disposition occurs once outside the read/classification catch, so a lost retry-mark reply propagates. Destructive reset requires exact coherent stream/cursor equality; new failure bookkeeping is never adopted for clearing. Both changed-checkpoint and same-checkpoint stale-reset cuts, mixed wake/bookkeeping, genuine own-progress counting and current-owner reset are covered.
+
+Preliminary native inventories:26 InMemory/Fake,20 PostgreSQL,20 SQL Server pass, with14 new schedules per backend. Four reviewed inventories pin all contributing sources; the maintained runner demands96 exact rows including30 existing recovery/coherent-load cases, no skipped/extra/empty credit. Seven actual source controls define exact expected failing names and stable assertions, adjacent passes and restoration. Final clean-revision runtime/model/provider/control/package validation is still required before case closure.

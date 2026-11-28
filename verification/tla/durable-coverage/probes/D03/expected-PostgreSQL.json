@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 20,
+  "names": [
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ContinuationLease_CollidingAppendCannotResetAttemptOrPartiallyCommit",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: False, afterDispatch: False)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: False, afterDispatch: True)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: True, afterDispatch: False)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: True, afterDispatch: True)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ContinuationLease_LateRetryCannotReopenReplacementPumpDispatch",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: AckAfterApply)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: AckBeforeApply)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedPositionBackoff)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedPositionPark)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedTailTimer)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ExpiredWithoutReclaim)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: OwnProgressFailure)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: RetryMarkLostReply)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: SamePositionBackoff)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: SamePositionBookkeeping)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: SamePositionPark)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: StaleSuccessReset)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: StaleSuccessResetSameCheckpoint)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: Takeover)"
+  ],
+  "sourceTestPath": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
+  "sourceTestSha256": "705247174c60b3138fcf1ab3b26c24921286197945ea12e6c2f3bda7fcc5861c",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
+      "sha256": "971fca677bd74bbfb42d2a2c41ee3fdd2285954abc1778c237edcd602f921d79"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableContinuationCertification.cs",
+      "sha256": "1ef2ed8b1d4a2c7f838b68953674e0d6dcada078826f2f64210db3bb65afde85"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableHandoffPortProbe.cs",
+      "sha256": "67422c2d8f7d8c0db3d15cba0411f0492c34008e8936df70a7041dba132cd70f"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.ContinuationLease.cs",
+      "sha256": "a3b6e1a0c31a25c6b701c12352e0501ed919683dbc37805f3377d0cfc09f3896"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.cs",
+      "sha256": "230d9b9f275cbb9f399f2a113cf232ba2d62dae7a97dcf9c60db4e3d7240c092"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
+      "sha256": "705247174c60b3138fcf1ab3b26c24921286197945ea12e6c2f3bda7fcc5861c"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs",
+      "sha256": "9b02d1e73347fa69988ead773a634aab70f9316bd99ec454d3643b4417020ac1"
+    }
+  ]
+}

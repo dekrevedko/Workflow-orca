@@ -1,0 +1,5 @@
+# Continuation failure reset authority
+
+D03 models destructive reset separately from additive failure attribution. A already succeeded and observed version0 with old failure F0. B may write replacement failure F1, with the same or a changed checkpoint, either before A's coherent reset qualification or between that read and its conditional append. The provider expected-version CAS remains enabled in every profile. Only cursor equality is removed by AdoptFreshReset. Independent ghost-history properties preserve F1 and require an eligible current success to clear F0; the latter rejects a never-reset implementation. The witness reaches an actual lawful clearing.
+
+Runtime correspondence: StaleSuccessReset and StaleSuccessResetSameCheckpoint hold A's actual post-success reset read while an independent replacement claims and faults. SamePositionBookkeeping recovers after due backoff on a nonterminal checkpoint and requires an explicit single Reset fact with cleared count/deadline. No payload, physical invocation, lease fairness or general workflow-progress claim is added. Version0 is an abstraction of the captured successful cursor, not an empty workflow stream.

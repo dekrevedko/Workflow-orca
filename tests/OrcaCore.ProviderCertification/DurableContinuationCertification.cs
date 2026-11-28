@@ -185,7 +185,7 @@ public static class DurableContinuationCertification
                 if (schedule == Schedule.StaleSuccessResetSameCheckpoint) p3.StreamVersion.Should().Be(p2.StreamVersion);
                 else p3.StreamVersion.Should().NotBe(p2.StreamVersion);
                 b.Outbox.Claims.Should().ContainSingle(c => c.OutboxRecordId == target && c.DispatchAttempt == 2);
-                failedPosition.ContinuationFailureCount.Should().Be(1);
+                failedPosition.ContinuationFailureCount.Should().Be(1, "[D03.cursor.replacement] acknowledged replacement admission authorizes its failure");
                 failedPosition.ContinuationFailurePositionStreamVersion.Should().Be(p3.StreamVersion);
                 var beforeReset = await History();
                 release.TrySetResult(); (await original).Should().Be(0);
@@ -194,6 +194,10 @@ public static class DurableContinuationCertification
                 afterReset.ContinuationRetryNotBefore.Should().Be(failedPosition.ContinuationRetryNotBefore);
                 a.Outbox.Marks.Should().HaveCount(seedSignals.Count).And.OnlyContain(m =>
                     !m.Applied && m.Attempt == 1 && m.State == OutboxRecordState.Retryable);
+                a.Outbox.Marks.Select(m => m.Id).Should().BeEquivalentTo(seedSignals);
+                b.Outbox.Marks.Should().ContainSingle(m => m.Id == target && m.Attempt == 2 &&
+                    m.State == OutboxRecordState.Retryable && m.Applied);
+                (await seed.Fixture.OutboxStore.GetStateAsync(target, token)).Value.Should().Be(OutboxRecordState.Retryable);
                 (await History()).Select(e => e.EventId).Should().Equal(beforeReset.Select(e => e.EventId));
                 return;
             }
@@ -341,7 +345,7 @@ public static class DurableContinuationCertification
                     {
                         clock.Now = afterFault.ContinuationRetryNotBefore!.Value;
                         var current = New("current", 1);
-                        (await current.Pump.PumpOnceAsync(Request(), token)).Should().BePositive();
+                        (await current.Pump.PumpOnceAsync(Request(), token)).Should().BePositive("[D03.reset.observed] a current successful owner must process its valid reset");
                         var recovered = await new DurableAggregateLoader(seed.Fixture.EventStore).LoadAsync(id, token);
                         recovered.IsTerminal.Should().BeFalse();
                         recovered.ContinuationFailureCount.Should().Be(0, "[D03.reset.observed] a current successful owner must clear observed failures");

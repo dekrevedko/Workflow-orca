@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Safety",
+    "kind": "normal",
+    "config": "Safety.cfg",
+    "expected": ""
+  },
+  {
+    "name": "OldFaultIgnored",
+    "kind": "witness",
+    "config": "OldFaultIgnored.cfg",
+    "expected": "NoIgnoredFault"
+  },
+  {
+    "name": "OwnFaultCounted",
+    "kind": "witness",
+    "config": "OwnFaultCounted.cfg",
+    "expected": "NoOwnFailure"
+  },
+  {
+    "name": "UseFreshPosition",
+    "kind": "mutation",
+    "config": "UseFreshPosition.cfg",
+    "expected": "CorrectGeneration"
+  },
+  {
+    "name": "SkipOwnObservation",
+    "kind": "mutation",
+    "config": "SkipOwnObservation.cfg",
+    "expected": "OwnFailureCounted"
+  },
+  {
+    "name": "RejectBookkeeping",
+    "kind": "mutation",
+    "config": "RejectBookkeeping.cfg",
+    "expected": "ExpectedFailureCount"
+  }
+]

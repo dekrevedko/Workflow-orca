@@ -78,7 +78,20 @@ jobs:
             python3 verification/tla/durable-coverage/probes/D02/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/handoff-controls"
             if ($LASTEXITCODE -ne 0) { throw 'D02 source controls failed.' }
           } finally { git worktree remove $control }
-      - name: All forty-one execution model profiles
+      - name: Exact continuation lease and origin runtime qualification
+        shell: pwsh
+        run: ./scripts/verification/Invoke-DurableContinuationRuntimeQualification.ps1 -OutputDirectory .codex-run/durable-ci/continuation
+      - name: Seven continuation source controls
+        shell: pwsh
+        run: |
+          $control = Join-Path $env:RUNNER_TEMP 'durable-d03-controls'
+          git worktree add --detach $control HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Control worktree creation failed.' }
+          try {
+            python3 verification/tla/durable-coverage/probes/D03/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/continuation-controls"
+            if ($LASTEXITCODE -ne 0) { throw 'D03 source controls failed.' }
+          } finally { git worktree remove $control }
+      - name: All execution model profiles
         shell: pwsh
         run: ./scripts/verification/Invoke-DurableExecutionModelQualification.ps1 -OutputDirectory $PWD/.codex-run/durable-ci/models
       - uses: actions/upload-artifact@v4

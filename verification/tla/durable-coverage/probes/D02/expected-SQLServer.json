@@ -10,7 +10,7 @@
     "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableHandoff_IndependentOwners(cut: BeforeMatchApply)"
   ],
   "sourceTestPath": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-  "sourceTestSha256": "98aa8b247c49b6564e03d6c7ee1605c996df880617298125793c37e533ee1949",
+  "sourceTestSha256": "058ecff7cd501b1fef7bbfc4b44a1172f3002979cf4de2303662f98cb5bd96ef",
   "sourceInputs": [
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
@@ -30,7 +30,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-      "sha256": "98aa8b247c49b6564e03d6c7ee1605c996df880617298125793c37e533ee1949"
+      "sha256": "058ecff7cd501b1fef7bbfc4b44a1172f3002979cf4de2303662f98cb5bd96ef"
     }
   ]
 }

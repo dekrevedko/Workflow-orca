@@ -203,7 +203,7 @@ internal sealed class DurableContinuationPump(
             }
         }
 
-        if (!await ResetFailureStateAsync(instanceId, cancellationToken).ConfigureAwait(false))
+        if (!await ResetFailureStateAsync(instanceId, failureCursor, cancellationToken).ConfigureAwait(false))
         {
             await MarkAllAsync(claims, OutboxRecordState.Retryable, cancellationToken).ConfigureAwait(false);
             return 0;
@@ -363,17 +363,24 @@ internal sealed class DurableContinuationPump(
 
     private async Task<bool> ResetFailureStateAsync(
         InstanceId instanceId,
+        DurableDriveFailureCursor failureCursor,
         CancellationToken cancellationToken)
     {
         try
         {
-            var aggregate = await aggregateLoader.LoadAsync(instanceId, cancellationToken).ConfigureAwait(false);
+            var loaded = await aggregateLoader.LoadExecutionStateAsync(instanceId, cancellationToken).ConfigureAwait(false);
+            var aggregate = loaded.Aggregate;
             if (aggregate.ContinuationFailureCount == 0 ||
                 aggregate.IsTerminal ||
                 aggregate.ParkReason is not null)
             {
                 return true;
             }
+
+            // A successful old drive may clear only the failures it actually observed.
+            // New bookkeeping is additive authority for a failed drive, never reset authority.
+            if (loaded.NeedsPositionReload || failureCursor.ObservedThrough != aggregate.StreamVersion)
+                return false;
 
             var reset = await processor
                 .ProcessAsync(

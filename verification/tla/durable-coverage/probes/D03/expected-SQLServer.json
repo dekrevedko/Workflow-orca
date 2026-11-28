@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 20,
+  "names": [
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ContinuationLease_CollidingAppendCannotResetAttemptOrPartiallyCommit",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: False, afterDispatch: False)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: False, afterDispatch: True)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: True, afterDispatch: False)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: True, afterDispatch: True)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ContinuationLease_LateRetryCannotReopenReplacementPumpDispatch",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: AckAfterApply)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: AckBeforeApply)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedPositionBackoff)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedPositionPark)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedTailTimer)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ExpiredWithoutReclaim)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: OwnProgressFailure)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: RetryMarkLostReply)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: SamePositionBackoff)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: SamePositionBookkeeping)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: SamePositionPark)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: StaleSuccessReset)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: StaleSuccessResetSameCheckpoint)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableContinuation_StaleOwner(schedule: Takeover)"
+  ],
+  "sourceTestPath": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
+  "sourceTestSha256": "058ecff7cd501b1fef7bbfc4b44a1172f3002979cf4de2303662f98cb5bd96ef",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
+      "sha256": "971fca677bd74bbfb42d2a2c41ee3fdd2285954abc1778c237edcd602f921d79"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableContinuationCertification.cs",
+      "sha256": "1ef2ed8b1d4a2c7f838b68953674e0d6dcada078826f2f64210db3bb65afde85"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableHandoffPortProbe.cs",
+      "sha256": "67422c2d8f7d8c0db3d15cba0411f0492c34008e8936df70a7041dba132cd70f"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.ContinuationLease.cs",
+      "sha256": "a3b6e1a0c31a25c6b701c12352e0501ed919683dbc37805f3377d0cfc09f3896"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.cs",
+      "sha256": "230d9b9f275cbb9f399f2a113cf232ba2d62dae7a97dcf9c60db4e3d7240c092"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
+      "sha256": "058ecff7cd501b1fef7bbfc4b44a1172f3002979cf4de2303662f98cb5bd96ef"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs",
+      "sha256": "9b02d1e73347fa69988ead773a634aab70f9316bd99ec454d3643b4417020ac1"
+    }
+  ]
+}
