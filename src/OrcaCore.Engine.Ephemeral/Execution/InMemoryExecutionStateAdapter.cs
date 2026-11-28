@@ -29,6 +29,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
     private WorkflowInstance<TState>? activeInstance;
     private CompiledWorkflowPlan? activePlan;
     private StructuredExecutionState? activeExecution;
+    private long irreversibleProgress;
 
     internal async Task<WorkflowInstance<TState>> RunAsync<TInput>(
         WorkflowDefinition<TState> definition,
@@ -401,6 +402,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         }
 
         await using var ownedGovernanceLease = governanceLease;
+        irreversibleProgress++;
         var resumedEvent = resumedEvents.Remove(fiber.Id, out var envelope) ? envelope : null;
         var timedOut = 0;
         using var timeoutCancellation = instance.Lifetime.CreateCancellationScope(cancellationToken);
@@ -856,7 +858,8 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             instance.Lifetime.IsAccepted ? CancellationToken.None : cancellationToken);
         try
         {
-            instance.CommitWaitEvent(wait, envelope);
+            try { instance.CommitWaitEvent(wait, envelope); }
+            finally { if (wait.EventCommitted) irreversibleProgress++; }
             await RunUntilBoundaryAsync(executionToken.Token).ConfigureAwait(false);
         }
         catch (Exception error) when (instance.Lifetime.IsAccepted &&
@@ -888,6 +891,9 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             return;
         }
 
+        var priorWaits = new Dictionary<FiberId, RuntimeWaitRecord>(waitsByFiber);
+        var priorTimers = new Dictionary<FiberId, RuntimeTimerRecord>(timersByFiber);
+        var progressBefore = irreversibleProgress;
         activeExecution = execution with
         {
             Fibers = new Dictionary<FiberId, FiberRecord>(execution.Fibers)
@@ -900,8 +906,39 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         {
             await RunUntilBoundaryAsync(cancellationToken).ConfigureAwait(false);
         }
+        catch (Exception error) when (activeInstance!.Lifetime.IsAccepted &&
+            irreversibleProgress != progressBefore && !cancellationToken.IsCancellationRequested &&
+            !activeInstance.Lifetime.IsTerminal &&
+            !(error is OperationCanceledException cancelled &&
+              activeInstance.Lifetime.IsStoppingCancellation(cancelled, cancellationToken)))
+        {
+            timer.MarkProgressCommitted();
+            var current = activeExecution!;
+            var currentFiber = current.Fibers[FiberScheduler.SelectNext(current.Scheduler) ?? current.RootFiberId];
+            FailExecutionBoundary(current, currentFiber, activePlan!.GetInstruction(currentFiber.InstructionId),
+                activeInstance, error);
+        }
         catch
         {
+            if (irreversibleProgress != progressBefore)
+            {
+                timer.MarkProgressCommitted();
+                throw;
+            }
+            // Graph rewind cannot leave a registration owned by the discarded
+            // graph. Retain unrelated records by exact identity, not key text.
+            foreach (var owned in waitsByFiber.ToArray())
+            {
+                if (priorWaits.TryGetValue(owned.Key, out var prior) && ReferenceEquals(owned.Value, prior)) continue;
+                activeInstance!.CancelWait(owned.Value);
+                waitsByFiber.Remove(owned.Key);
+            }
+            foreach (var owned in timersByFiber.ToArray())
+            {
+                if (priorTimers.TryGetValue(owned.Key, out var prior) && ReferenceEquals(owned.Value, prior)) continue;
+                activeInstance!.CancelTimer(owned.Value);
+                timersByFiber.Remove(owned.Key);
+            }
             activeExecution = execution;
             timersByFiber[fiberId] = timer;
             throw;

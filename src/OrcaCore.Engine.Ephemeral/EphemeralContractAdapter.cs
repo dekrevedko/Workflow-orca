@@ -56,6 +56,15 @@ internal static class EphemeralContractAdapter
         ReadOnlyMemory<byte> payload) =>
         new(eventId, eventContract, correlationId, occurredAt, payload);
 
+    internal static EventEnvelope EventEnvelope(
+        EventId eventId,
+        WorkflowEventContract eventContract,
+        CorrelationId correlationId,
+        DateTimeOffset occurredAt,
+        ReadOnlyMemory<byte> payload,
+        EventId? causationEventId) =>
+        new(eventId, eventContract, correlationId, occurredAt, payload, causationEventId);
+
     internal static StepAttemptTimeoutException StepTimeout(
         StepOperationId operationId,
         int attemptNumber,

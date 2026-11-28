@@ -298,6 +298,7 @@ internal static class EphemeralFailureSettlementSourceReview
 
     internal static string PriorApi(string value)
     {
+        value = OpenSpecCorpusGuards.BeforeContinuationApi(value);
         const string property = "  property [System.Private.CoreLib]System.String? ExceptionType { get:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]\n";
         const string method = "  method public WaitForSettlementAsync([System.Private.CoreLib]System.Threading.CancellationToken cancellationToken = null) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask\n";
         value.Split(property).Should().HaveCount(2);

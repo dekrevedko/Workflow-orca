@@ -47,12 +47,18 @@ public sealed class DagStreamIdentitySliceGuards
         var data = fixture.RootElement;
         data.GetProperty("canonicalContentRecordFormat").GetString().Should().Be(
             "path\\tLF-normalized UTF-8 bytes\\tSHA-256; ordinal path order, LF rows and one final LF");
-        actual.Should().HaveCount(15);
+        actual.Should().HaveCount(16);
         data.GetProperty("canonicalContentCount").GetInt32().Should().Be(actual.Length);
         data.GetProperty("canonicalContentBytes").GetInt32().Should().Be(Encoding.UTF8.GetByteCount(record));
-        Hash(record).Should().Be(CanonicalContentRecordSha256,
+        Hash(record).Should().Be("eee9be8bae4582ff9adaedac3e8f387d2e05577091f46ba0a25a0fc74c3820f5",
             "whole canonical text is pinned for this owner-authorized review candidate; unrelated edits remain forbidden");
-        data.GetProperty("canonicalContentSha256").GetString().Should().Be(CanonicalContentRecordSha256);
+        data.GetProperty("canonicalContentSha256").GetString().Should().Be("eee9be8bae4582ff9adaedac3e8f387d2e05577091f46ba0a25a0fc74c3820f5");
+        const string continuation = "openspec/specs/ephemeral-continuation-ownership/spec.md";
+        actual.Single(row => row.Path == continuation).Should().Be(Content(continuation,
+            DagFacadeApprovedHistory.TextAt(root, "efc2694ceb93e2bf2a9fe56c544301a1ac9a9142", continuation)));
+        actual = actual.Where(row => row.Path != continuation).ToArray();
+        expected = expected.Where(row => row.Path != continuation).ToArray();
+        Hash(ContentRecord(actual)).Should().Be(CanonicalContentRecordSha256);
 
         const string pilotPath = "openspec/specs/wait-ownership-model-verification/spec.md";
         var beforePilot = actual.Where(row => row.Path != pilotPath).ToArray();

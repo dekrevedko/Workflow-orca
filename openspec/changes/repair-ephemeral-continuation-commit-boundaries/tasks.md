@@ -6,11 +6,11 @@
 
 ## 2. Deterministic evidence and repairs
 
-- [ ] 2.1 Reproduce metadata loss and sequential changed-cause identity defects twice; implement only the reviewed shared property/internal constructor and ephemeral conversion/fingerprint changes.
-- [ ] 2.2 Reproduce speculative wait/delay rollback defects twice and qualify exact compensation plus the unchanged parked-sibling control.
-- [ ] 2.3 Reproduce committed-timeout resurrection twice; retain precommit generic rollback and exact exceptional reservation release.
-- [ ] 2.4 Reproduce post-step/merge replay twice and qualify the reviewed irreversible-progress fence without breaking precommit timer retry or E04 authority controls.
-- [ ] 2.5 Qualify internal manual dispatcher observer cancellation before delegation and after admission with a two-timer batch; preserve host/instance cancellation and remaining claims.
+- [x] 2.1 Reproduce metadata loss and sequential changed-cause identity defects twice; implement only the reviewed shared property/internal constructor and ephemeral conversion/fingerprint changes.
+- [x] 2.2 Reproduce speculative wait/delay rollback defects twice and qualify exact compensation plus the unchanged parked-sibling control.
+- [x] 2.3 Reproduce committed-timeout resurrection twice; retain precommit generic rollback and exact exceptional reservation release.
+- [x] 2.4 Reproduce post-step/merge replay twice and qualify the reviewed irreversible-progress fence without breaking precommit timer retry or E04 authority controls.
+- [x] 2.5 Qualify internal manual dispatcher observer cancellation before delegation and after admission with a two-timer batch; preserve host/instance cancellation and remaining claims.
 - [ ] 2.6 Implement and qualify the independent finite timer fragment, ordered witnesses and targeted model mutations; retain unchanged historical wait-pilot proof and freshly execute current focused controls/runner checks.
 
 ## 3. Package, regression and final review

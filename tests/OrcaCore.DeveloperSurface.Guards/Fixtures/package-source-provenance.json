@@ -5,7 +5,7 @@
     {
       "id": "OrcaCore",
       "project": "src/OrcaCore.Abstractions/OrcaCore.csproj",
-      "sourceSha256": "a34e5577640e965f24b503d71e7fb94e14d6ac66a39ffa455ff6b0826c42fe2b"
+      "sourceSha256": "fa51aed9b37351703bb41e5b28f27bee5e869100f6c21f7c47cf56f2d1d7619a"
     },
     {
       "id": "OrcaCore.Core",
@@ -35,7 +35,7 @@
     {
       "id": "OrcaCore.Engine.Ephemeral",
       "project": "src/OrcaCore.Engine.Ephemeral/OrcaCore.Engine.Ephemeral.csproj",
-      "sourceSha256": "f0b1289754ec84f864451562c90256cdc65eb6ef5593ba6173bb9da6ddd000fb"
+      "sourceSha256": "675afa57ae93f4034db3588bb69f596a5a8e2520509eb1a903996ed861b5b268"
     },
     {
       "id": "OrcaCore.Provider.Abstractions",

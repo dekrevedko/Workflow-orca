@@ -59,6 +59,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
                 waitTimeout,
                 timeoutToken => FailTimedOutWaitAsync(
                     fiber.Id,
+                    runtimeWait,
                     instruction,
                     eventContract,
                     correlationId,
@@ -89,6 +90,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
 
     private async Task FailTimedOutWaitAsync(
         FiberId fiberId,
+        RuntimeWaitRecord wait,
         CompiledInstruction instruction,
         WorkflowEventContract eventContract,
         CorrelationId correlationId,
@@ -99,24 +101,52 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         var instance = activeInstance ??
             throw new InvalidOperationException("The workflow instance is not initialized.");
         if (!execution.Fibers.TryGetValue(fiberId, out var fiber) ||
-            fiber.Phase != FiberPhase.Blocked)
+            fiber.Phase != FiberPhase.Blocked ||
+            !waitsByFiber.TryGetValue(fiberId, out var owned) || !ReferenceEquals(owned, wait))
         {
             return;
         }
 
-        waitsByFiber.Remove(fiberId);
         var exception = global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WaitTimeout(
             eventContract,
             correlationId);
         var failure = CreateFiberFailure(execution, fiber, instruction, exception);
-        activeExecution = FailFiberAndAncestors(execution, fiber, failure);
-        if (activeExecution.Fibers[activeExecution.RootFiberId].Phase == FiberPhase.Failed)
+        var failedExecution = fiber.OwningScopeId is { } owner
+            ? execution.Scopes[owner].Kind == CompiledScopeKind.ForEach
+                ? ScopeReducer.RecordForEachTerminal(execution, activePlan!.GetScope(execution.Scopes[owner].ScopePlanId),
+                    owner, fiber.Id, resultPayload: null, failure, options.MaxConcurrentExecutionPathsPerInstance).State
+                : ScopeReducer.RecordChildTerminals(execution, owner, [ChildTerminalOutcome.Failed(fiber.Id, failure)]).State
+            : FailFiberAndAncestors(execution, fiber, failure);
+        activeExecution = failedExecution;
+        waitsByFiber.Remove(fiberId);
+        wait.MarkTimeoutCommitted();
+        irreversibleProgress++;
+        CancelTerminalFiberWaits(activeExecution);
+        if (fiber.OwningScopeId is { } scopeId)
+        {
+            if (activeExecution.Scopes[scopeId].Phase == ExecutionScopePhase.Failed)
+            {
+                FailScope(activeExecution, activeExecution.Scopes[scopeId], instance);
+                return;
+            }
+        }
+        else if (activeExecution.Fibers[activeExecution.RootFiberId].Phase == FiberPhase.Failed)
         {
             FailInstance(instance, failure, instruction.Path);
             return;
         }
 
-        await RunUntilBoundaryAsync(cancellationToken).ConfigureAwait(false);
+        try { await RunUntilBoundaryAsync(cancellationToken).ConfigureAwait(false); }
+        catch (Exception error) when (instance.Lifetime.IsAccepted &&
+            !cancellationToken.IsCancellationRequested && !instance.Lifetime.IsTerminal &&
+            !(error is OperationCanceledException cancelled &&
+              instance.Lifetime.IsStoppingCancellation(cancelled, cancellationToken)))
+        {
+            var current = activeExecution!;
+            var currentFiber = current.Fibers[FiberScheduler.SelectNext(current.Scheduler) ?? current.RootFiberId];
+            FailExecutionBoundary(current, currentFiber, activePlan!.GetInstruction(currentFiber.InstructionId),
+                instance, error);
+        }
     }
 
     private StructuredExecutionState RegisterFiberDelay(

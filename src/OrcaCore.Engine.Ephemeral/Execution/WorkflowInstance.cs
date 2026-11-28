@@ -354,7 +354,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         {
             await resumeAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch
+        catch when (!timer.ProgressCommitted)
         {
             if (!activeTimers.Contains(timer))
             {
@@ -409,7 +409,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         {
             await resumeAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch
+        catch when (!wait.TimeoutCommitted)
         {
             wait.MarkActive();
             activeWaits.Add(wait);
@@ -440,8 +440,12 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
             CurrentStatusEnteredAt = wait.RegisteredAt;
             throw;
         }
+        finally
+        {
+            if (wait.TimeoutCommitted) wait.ReleaseCorrelation?.Invoke();
+        }
 
-        wait.ReleaseCorrelation?.Invoke();
+        if (!wait.TimeoutCommitted) wait.ReleaseCorrelation?.Invoke();
         if (Status == global::OrcaCore.WorkflowInstanceStatus.Running && (activeWaits.Count > 0 || activeTimers.Count > 0))
         {
             Status = global::OrcaCore.WorkflowInstanceStatus.Waiting;

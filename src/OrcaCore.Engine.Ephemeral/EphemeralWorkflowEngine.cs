@@ -581,6 +581,7 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                 timerService.Complete(timer);
                 continue;
             }
+            var timerCompleted = false;
             try
             {
                 instanceRegistry.TryGet(timer.InstanceId, out var registeredInstance);
@@ -590,7 +591,8 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                         {
                             if (registeredInstance is IWorkflowInstance instanceForToken)
                             {
-                                using var linkedCancellation = instanceForToken.CreateLinkedExecutionToken(laneCancellationToken);
+                                using var linkedCancellation = instanceForToken.CreateLinkedExecutionToken(
+                                    instanceForToken.Lifetime.IsAccepted ? CancellationToken.None : laneCancellationToken);
                                 return CommitSnapshot(await timer.FireAsync(linkedCancellation.Token).ConfigureAwait(false));
                             }
 
@@ -598,6 +600,8 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                         },
                         cancellationToken).ConfigureAwait(false);
 
+                timerService.Complete(timer);
+                timerCompleted = true;
                 if (registeredInstance is IWorkflowInstance instance)
                 {
                     snapshot = await yieldContinuationScheduler
@@ -612,11 +616,10 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                     OrcaCoreDiagnostics.FireDueTimersOperation,
                     snapshot.Status,
                     commandStopwatch.Elapsed);
-                timerService.Complete(timer);
             }
             catch
             {
-                for (var releaseIndex = index; releaseIndex < dueTimers.Count; releaseIndex++)
+                for (var releaseIndex = timerCompleted ? index + 1 : index; releaseIndex < dueTimers.Count; releaseIndex++)
                 {
                     timerService.Release(dueTimers[releaseIndex]);
                 }

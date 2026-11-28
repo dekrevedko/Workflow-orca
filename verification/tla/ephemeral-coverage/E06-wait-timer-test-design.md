@@ -203,3 +203,67 @@ Refresh declaration inventory only; keep all retired dispositions unchanged. Kee
 resumable records and a portable verified archive. Sync master before review/checkpoint,
 classify any incoming changes, obtain Astra implementation/evidence approval and commit
 before E07. No durable implementation and no push/PR as part of this case.
+
+## Post-progress Delay cancellation supplement (review before implementation)
+
+The outer WorkflowInstance.FireDelayAsync catch also restores its RuntimeTimerRecord,
+even if the adapter correctly keeps the progressed graph. Add one compiled Fact:
+Delay -> completed step -> held selector; queue a real observer lane item, then public
+cancellation; release the selector. While the observer holds the real interval
+before terminal command commit, require the actual instance has no unresolved
+runtime wait/pending/timer record. Release the observer, await Cancelled, one body
+invocation, no later business work, settlement and host Completed. The red runtime
+retains the original timer. Use an exact RuntimeTimerRecord progress marker so the
+outer precommit restore also bypasses a committed callback on exceptional unwind.
+This supplements T05's ordinary post-progress faults; it is not covered by T04's
+distinct wait-timeout marker. Revised inventory: seven declarations / 25 new rows.
+Retain the original approval hash and a separately pinned supplemental verdict.
+
+## Host-gate and token-observation qualification supplement
+
+Review before its additional case: extend the delay-cancellation Fact to a two-row
+Theory (instance signal / host marked gate). In the host row a test clock wraps the
+original scheduled delay ITimer and holds its synchronous Dispose while host stop
+seals timerService, before StopInstance signals the linked token. With the post-step
+selector still held, queue an observer lane item, start stop and await that Dispose
+gate, then release the selector. The next RequireExecution must recognize the
+host's marked OCE even while the callback token remains live. After observing the
+unwound timer record, release disposal and observer; require Cancelled, one body,
+preserved state and host Completed. A targeted removal of IsStoppingCancellation
+must select Failed and be rejected. This adds one row, no declaration: seven / 26.
+
+T04 cancellation rows may use a held named step immediately after the committed
+timeout merge to capture and await the ACTUAL callback token signal. A completed
+step's disposed child token, or a newly linked observer token, cannot prove that
+signal ordering. The ordinary fault row retains the throwing root selector and
+asserts its exact authored location. The event-arm/record rollback cut remains
+after timeout/merge and before the queued terminal command, observed on the real
+lane. All gates, work and settlement remain explicitly drained.
+
+## Indexed timeout outcomes and ordered aggregate supplement
+
+Review before implementing these added cases: timeout currently calls the generic
+FailFiberAndAncestors/RecordChildTerminals path even for ForEach, bypassing its
+indexed outcomes, failure policy and bounded refill. A timeout that closes a fixed
+failing scope can also bypass FailScope's ordered aggregate. Add two declarations:
+one ForEach.WhenAllOutcomes Fact with timed item0, cap1 and pending success item1;
+after timeout require Waiting with only item1's fresh key, then deliver item1 and
+require one index-ordered [timeout0, success1] merge/continuation and exact timeout
+code/location/item occurrence. Do not wait on a merge notification that bad source
+cannot reach: assert the actual post-dispatch state/index.
+
+Add a four-row ordinary WhenAll Theory: Parallel/ForEach(cap2) × timeout-first or
+event-released step-failure-first. Timed child0 and failed step child1 must remain
+Waiting until the second finishes, with no merge or parent work. Final failure must
+be SFE-JOIN-FAILED with exactly two authored/index-ordered causes, exact codes,
+messages, locations and BranchId/itemIndex. Clear reservations and await settlement.
+The existing correct Parallel timeout-first route supplies an adjacent control.
+
+Repair only the timeout's ordinary child-outcome admission: choose the same
+shape-specific RecordForEachTerminal/RecordChildTerminals semantics used for step
+failure; mark the exact wait committed at authoritative graph assignment; failed
+scope publishes through FailScope, otherwise drive the normal join/refill boundary.
+Root timeout keeps its single failure behavior. This maps timeout to the existing
+E05 child-terminal action rather than adding a new join policy or another join model.
+Current numbered and canonical structured/wait requirements already require this
+behavior. Revised total: nine declarations / 31 new runtime rows.

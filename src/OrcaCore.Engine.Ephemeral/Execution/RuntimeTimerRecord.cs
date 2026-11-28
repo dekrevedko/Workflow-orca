@@ -20,6 +20,10 @@ internal sealed class RuntimeTimerRecord
 
     internal DateTimeOffset RegisteredAt { get; }
 
+    internal bool ProgressCommitted { get; private set; }
+
+    internal void MarkProgressCommitted() => ProgressCommitted = true;
+
     internal void SetCancel(Action cancel)
     {
         ArgumentNullException.ThrowIfNull(cancel);

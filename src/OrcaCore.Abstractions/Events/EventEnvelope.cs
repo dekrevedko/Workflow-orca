@@ -15,10 +15,22 @@ public sealed class EventEnvelope
         CorrelationId correlationId,
         DateTimeOffset occurredAt,
         ReadOnlyMemory<byte> payload)
+        : this(eventId, eventContract, correlationId, occurredAt, payload, null)
+    {
+    }
+
+    internal EventEnvelope(
+        EventId eventId,
+        WorkflowEventContract eventContract,
+        CorrelationId correlationId,
+        DateTimeOffset occurredAt,
+        ReadOnlyMemory<byte> payload,
+        EventId? causationEventId)
     {
         EventId = eventId ?? throw new ArgumentNullException(nameof(eventId));
         EventContract = eventContract ?? throw new ArgumentNullException(nameof(eventContract));
         CorrelationId = correlationId ?? throw new ArgumentNullException(nameof(correlationId));
+        CausationEventId = causationEventId;
         if (occurredAt == default)
         {
             throw new ArgumentException("Occurrence time must be non-default.", nameof(occurredAt));
@@ -36,6 +48,9 @@ public sealed class EventEnvelope
 
     /// <summary>Gets the request-reply correlation identity.</summary>
     public CorrelationId CorrelationId { get; }
+
+    /// <summary>Gets the optional inbound event that caused this event.</summary>
+    public EventId? CausationEventId { get; }
 
     /// <summary>Gets when the event occurred.</summary>
     public DateTimeOffset OccurredAt { get; }

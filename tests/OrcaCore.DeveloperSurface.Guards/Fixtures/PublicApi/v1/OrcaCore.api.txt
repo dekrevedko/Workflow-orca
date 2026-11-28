@@ -877,6 +877,7 @@ type public sealed class OrcaCore.EventEnvelope attributes [[System.Private.Core
   method public GetPayload<TPayload>([OrcaCore]OrcaCore.WorkflowEventContract`1[!!TPayload?]! eventContract) -> !!TPayload? where [TPayload : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
   property [OrcaCore]OrcaCore.CorrelationId! CorrelationId { get:public }
   property [OrcaCore]OrcaCore.EventId! EventId { get:public }
+  property [OrcaCore]OrcaCore.EventId? CausationEventId { get:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
   property [OrcaCore]OrcaCore.WorkflowEventContract! EventContract { get:public }
   property [System.Private.CoreLib]System.DateTimeOffset OccurredAt { get:public }
 type public sealed class OrcaCore.EventId interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore]OrcaCore.EventId~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]

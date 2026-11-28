@@ -29,6 +29,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         }
 
         activeExecution = returned.State;
+        irreversibleProgress++;
         CancelTerminalFiberWaits(activeExecution);
         var completedScope = activeExecution.Scopes[returned.ScopeId];
         if (completedScope.Phase == ExecutionScopePhase.Failed)

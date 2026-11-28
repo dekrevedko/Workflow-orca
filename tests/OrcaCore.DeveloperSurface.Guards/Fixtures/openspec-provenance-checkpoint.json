@@ -1,9 +1,9 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 243,
-  "recordBytes": 65048,
-  "recordSha256": "84625e3e0b80802c992b2ce60efe3c2ffb4720f2b8016b21d72db5626e82a5f6",
+  "recordCount": 247,
+  "recordBytes": 66201,
+  "recordSha256": "9647860cda14442e4122b4203caa159315569272d80a1e79ff7e65ddb9810a82",
   "semanticApprovalEligible": true,
   "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
@@ -22,6 +22,14 @@
       "disposition": "An earlier approved synchronization created the canonical capability before later same-change amendments; the permanent post-gate record routes every affected gate without treating the later decision as covered by the original sync",
       "postGateAmendmentId": "reshape-section-7b-developer-facing-surface",
       "evidence": "openspec/changes/reshape-developer-facing-interfaces/proposal.md"
+    },
+    {
+      "change": "repair-ephemeral-continuation-commit-boundaries",
+      "capability": "ephemeral-continuation-ownership",
+      "count": 4,
+      "disposition": "Separately reviewed E06 continuation ownership amendment; exact predecessor reconstruction and eight actual execution stages are checked independently.",
+      "postGateAmendmentId": "repair-ephemeral-continuation-commit-boundaries",
+      "evidence": "openspec/changes/repair-ephemeral-continuation-commit-boundaries/artifacts/amendment.json"
     }
   ],
   "historicalCanonicalSourceCommit": "ba2478e995023b0712c44705174c2b0e3262f213",
@@ -106,13 +114,13 @@
     }
   ],
   "canonicalCapabilityRecordFormat": "repository-relative openspec/specs/*/ path with forward slashes and one trailing slash",
-  "canonicalCapabilityCount": 15,
-  "canonicalCapabilityBytes": 597,
-  "canonicalCapabilitySha256": "bfbd9338f06536e6dfb44b07087bea92e44fbfe0aab5e046d189837fcc50f070",
+  "canonicalCapabilityCount": 16,
+  "canonicalCapabilityBytes": 646,
+  "canonicalCapabilitySha256": "ee93ac139973a906e62aa7957e7ee36fa79e03ab8d0ff3710e405896d2ed42e0",
   "canonicalPreambleRecordFormat": "capability\\tnormalized canonical preamble SHA-256, sorted by capability with LF and one final LF",
-  "canonicalPreambleCount": 15,
-  "canonicalPreambleBytes": 1332,
-  "canonicalPreambleSha256": "aa889b75b8fe4599e3f2bf5dd526e0e58bebb7ea54247349cefaec9e5009173b",
+  "canonicalPreambleCount": 16,
+  "canonicalPreambleBytes": 1430,
+  "canonicalPreambleSha256": "aa90e80301dc1d2d47478e7d2dd4eac878b56eef27c03b357964acee86c1d774",
   "canonicalPreambles": [
     {
       "capability": "developer-facing-surface",
@@ -125,6 +133,10 @@
     {
       "capability": "durable-runtime",
       "normalizedSha256": "c02aa389faca40c17e324795638a233c5d3ce3accd53ff72f99694e6fa8ab031"
+    },
+    {
+      "capability": "ephemeral-continuation-ownership",
+      "normalizedSha256": "91151bd78ff411f9f1d577928aeb13787cd6f0f070f83813aaa5aa797ed276f8"
     },
     {
       "capability": "event-driven-prototype",
@@ -176,11 +188,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 56,
-  "capabilityDirectoryBytes": 4476,
-  "capabilityDirectorySha256": "d62e1d0e7373df4085a4f156b59b46d6fe3d2400f2fc53e0b24151ccf27043ae",
-  "artifactPath": "openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla/artifacts/archive-openspec-provenance-2026-11-23.md",
-  "artifactNormalizedSha256": "15057728f91b7fd4da00cdac7264652f699817c9403fb9897dba559f905748fc",
+  "capabilityDirectoryCount": 57,
+  "capabilityDirectoryBytes": 4581,
+  "capabilityDirectorySha256": "444b88108c9a7516128d8f8cd297110dbc205f927d26162f998de33235ec388d",
+  "artifactPath": "openspec/changes/repair-ephemeral-continuation-commit-boundaries/artifacts/e06-openspec-provenance-2026-11-27.md",
+  "artifactNormalizedSha256": "a9d5ee132b2b0ca3f9ebae67dc7b81fc4ffd5ac186b6ec0aded51b4b8ce705a7",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",
@@ -196,6 +208,11 @@
       "path": "openspec/specs/durable-runtime/spec.md",
       "bytes": 66576,
       "sha256": "b9212827b8c4e762304ba29d5d22de69915ea723ce273cbf8f5017ae1c23e0dd"
+    },
+    {
+      "path": "openspec/specs/ephemeral-continuation-ownership/spec.md",
+      "bytes": 5070,
+      "sha256": "57a1c8aad0060e2a32f30b90d31998eb186d984d39f6c99f901e3d99baeba6ec"
     },
     {
       "path": "openspec/specs/event-driven-prototype/spec.md",
@@ -259,7 +276,7 @@
     }
   ],
   "canonicalContentRecordFormat": "path\\tLF-normalized UTF-8 bytes\\tSHA-256; ordinal path order, LF rows and one final LF",
-  "canonicalContentCount": 15,
-  "canonicalContentBytes": 1763,
-  "canonicalContentSha256": "dd6bc5d37dfa6ec407cdec628201377243a9d57f0f2b6a2cdec9e2bf88999a36"
+  "canonicalContentCount": 16,
+  "canonicalContentBytes": 1889,
+  "canonicalContentSha256": "eee9be8bae4582ff9adaedac3e8f387d2e05577091f46ba0a25a0fc74c3820f5"
 }

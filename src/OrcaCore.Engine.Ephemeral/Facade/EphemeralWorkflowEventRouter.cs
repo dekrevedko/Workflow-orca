@@ -132,7 +132,8 @@ internal sealed class EphemeralWorkflowEventRouter(
             inboundEvent.EventContract,
             inboundEvent.CorrelationId,
             inboundEvent.OccurredAt,
-            payloadBytes ?? []);
+            payloadBytes ?? [],
+            inboundEvent.CausationEventId);
         await binding!.Runtime!.RaiseEventAsync(instanceId, envelope, cancellationToken).ConfigureAwait(false);
         lock (gate)
         {
@@ -160,12 +161,26 @@ internal sealed class EphemeralWorkflowEventRouter(
         WorkflowInboundEvent inboundEvent,
         byte[]? payload)
     {
-        var prefix = Encoding.UTF8.GetBytes(
-            $"{inboundEvent.EventContract.EventName.Value}\n{inboundEvent.EventContract.Version.Value}\n" +
-            $"{inboundEvent.CorrelationId.Value}\n{inboundEvent.OccurredAt.ToUniversalTime():O}\n");
-        var buffer = new byte[prefix.Length + (payload?.Length ?? 0)];
-        prefix.CopyTo(buffer, 0);
-        payload?.CopyTo(buffer, prefix.Length);
-        return Convert.ToHexString(SHA256.HashData(buffer));
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        WriteText(inboundEvent.EventContract.EventName.Value);
+        writer.Write(inboundEvent.EventContract.Version.Value);
+        WriteText(inboundEvent.CorrelationId.Value);
+        WriteText(inboundEvent.CausationEventId?.Value);
+        writer.Write(inboundEvent.OccurredAt.UtcTicks);
+        writer.Write(payload?.Length ?? 0);
+        if (payload is not null) writer.Write(payload);
+        writer.Flush();
+        return Convert.ToHexString(SHA256.HashData(stream.ToArray()));
+
+        void WriteText(string? value)
+        {
+            writer.Write(value is not null);
+            if (value is null) return;
+            writer.Write(value.Length);
+            // Preserve accepted UTF-16 code units, including unmatched surrogates.
+            // Length framing keeps delimiters and null distinct from other fields.
+            foreach (var codeUnit in value) writer.Write((ushort)codeUnit);
+        }
     }
 }

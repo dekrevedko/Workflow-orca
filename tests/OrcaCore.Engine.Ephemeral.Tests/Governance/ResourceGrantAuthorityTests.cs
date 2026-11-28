@@ -342,10 +342,11 @@ public sealed class ResourceGrantAuthorityTests
         var victim = (await host.Start(definition, "victim").WaitAsync(Guard, Token)).GetHandleOrThrow();
         var eventId = EventId.Create("e04-payload");
         var correlation = CorrelationId.Create("victim");
+        var cause = EventId.Create("e06-before-capacity");
         var occurred = host.Clock.GetUtcNow();
-        var delivery = host.Router.RouteToInstanceAsync(victim.InstanceId,
-            EphemeralTestEvent<Payload>.Create(eventId, Resume.EventName, correlation,
-                new Payload("payload-retained"), occurred), Token).AsTask();
+        var delivery = host.Router.RouteAsync(WorkflowInboundEvent<Payload>.Create(
+            Resume, eventId, correlation, cause, occurred,
+            new WorkflowEventRoute.Direct(victim.InstanceId), new Payload("payload-retained")), Token).AsTask();
         if (contended)
         {
             await host.FailedGrant.Reader.ReadAsync(Token).AsTask().WaitAsync(Guard, Token);
@@ -358,6 +359,7 @@ public sealed class ResourceGrantAuthorityTests
         var resumed = Assert.IsType<EventEnvelope>(call.Event);
         Assert.Equal(eventId, resumed.EventId);
         Assert.Equal(correlation, resumed.CorrelationId);
+        Assert.Equal(cause, resumed.CausationEventId);
         Assert.Equal(occurred, resumed.OccurredAt);
         Assert.Equal(Resume.EventName, resumed.EventContract.EventName);
         Assert.Equal(Resume.Version, resumed.EventContract.Version);

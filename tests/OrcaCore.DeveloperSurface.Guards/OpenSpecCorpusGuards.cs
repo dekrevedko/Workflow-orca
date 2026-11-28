@@ -306,7 +306,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "15057728f91b7fd4da00cdac7264652f699817c9403fb9897dba559f905748fc";
+        "a9d5ee132b2b0ca3f9ebae67dc7b81fc4ffd5ac186b6ec0aded51b4b8ce705a7";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -351,9 +351,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "6f5f5bc5b3d31fbac2918c0ab090aaaa3320a203c24324c4f636e334038d3536";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 49;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 50;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "c5867d8c427327b8eb43fb1161370befa1887b061186c087830c96482b315847";
+        "d5947413a8c50d1bc8c0937fcb4f6a76da4af6132b5446ace865f74739f8180a";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -454,7 +454,9 @@ public sealed partial class OpenSpecCorpusGuards
             ("openspec/changes/grant-fifo-waiters-on-pool-upsize/artifacts/proposed-openspec-provenance-2026-11-23.md",
                 "29a2392456bd07224c4b997623c107fe7cd0a09c2c9e77c5dd9b6531396e69c8"),
             ("openspec/changes/grant-fifo-waiters-on-pool-upsize/artifacts/sync-openspec-provenance-2026-11-23.md",
-                "55733bbfd71dcd02e1ed87008a6a252028d827c784276079a50fabe36f782419")
+                "55733bbfd71dcd02e1ed87008a6a252028d827c784276079a50fabe36f782419"),
+            ("openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla/artifacts/archive-openspec-provenance-2026-11-23.md",
+                "15057728f91b7fd4da00cdac7264652f699817c9403fb9897dba559f905748fc"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -1847,6 +1849,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     internal static void ProjectDagFacadeSeamRegistryExtension(JsonObject current)
     {
+        ProjectContinuationRegistry(current);
         current["schemaVersion"]!.GetValue<int>().Should().Be(26);
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
         JsonNode.DeepEquals(current["proposedDagFacadeSeamSuccessors"], JsonSerializer.SerializeToNode(
@@ -2034,9 +2037,9 @@ public sealed partial class OpenSpecCorpusGuards
             .Should().OnlyHaveUniqueItems();
         var canonicalFiles = record.GetProperty("canonicalFiles").EnumerateArray().ToArray();
         canonicalFiles.Select(file => file.GetProperty("path").GetString()).Should().Equal(
-            canonicalRequirements.Keys.Except(["wait-ownership-model-verification"], StringComparer.Ordinal)
+            canonicalRequirements.Keys.Except(["wait-ownership-model-verification", "ephemeral-continuation-ownership"], StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal).Select(capability => "openspec/specs/" + capability + "/spec.md"),
-            "the failure-settlement checkpoint predates the canonical wait-ownership pilot");
+            "the failure-settlement checkpoint predates the separately approved wait-ownership and E06 continuation additions");
         foreach (var file in canonicalFiles)
             _ = EphemeralFailureSettlementReviewHistory.CanonicalBefore(root, file.GetProperty("path").GetString()!);
         foreach (var row in operations)
@@ -5139,6 +5142,7 @@ public sealed partial class OpenSpecCorpusGuards
         var record = string.Join('\n', rows.Select(row => row.RecordLine)) + "\n";
         var recordBytes = Encoding.UTF8.GetBytes(record);
 
+        CaptureProvenanceCandidate(root, record);
         checkpoint.SchemaVersion.Should().Be(6);
         checkpoint.RecordFormat.Should().Be(recordFormat);
         rows.Should().HaveCount(checkpoint.RecordCount);
@@ -5222,6 +5226,14 @@ public sealed partial class OpenSpecCorpusGuards
             File.Exists(Path.Combine(root, disposition.Evidence.Replace('/', Path.DirectorySeparatorChar)))
                 .Should().BeTrue(
                     "every declared-new capability already in canonical must cite repository evidence");
+            if (disposition.PostGateAmendmentId == ContinuationChange)
+            {
+                disposition.Change.Should().Be(ContinuationChange);
+                disposition.Capability.Should().Be("ephemeral-continuation-ownership");
+                disposition.Count.Should().Be(4);
+                ValidateContinuationAmendment(root);
+                continue;
+            }
             var amendment = postGateCheckpoint.Amendments.SingleOrDefault(item =>
                 string.Equals(item.Id, disposition.PostGateAmendmentId, StringComparison.Ordinal));
             amendment.Should().NotBeNull(

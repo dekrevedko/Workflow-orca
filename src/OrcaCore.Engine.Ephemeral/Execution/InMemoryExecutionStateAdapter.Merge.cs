@@ -107,6 +107,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
                 merging,
                 scope.Id,
                 replacementPayload.Payload);
+            irreversibleProgress++;
             if (scope.ParentFiberId == state.RootFiberId)
             {
                 instance.ReplaceState((TState)replacement!);
