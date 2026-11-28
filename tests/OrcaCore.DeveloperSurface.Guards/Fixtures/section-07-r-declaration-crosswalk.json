@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 426,
-    "physicalDeclarations": 1791,
-    "activeFiles": 270,
-    "activeDeclarations": 1103,
+    "physicalFiles": 427,
+    "physicalDeclarations": 1798,
+    "activeFiles": 271,
+    "activeDeclarations": 1110,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -1852,6 +1852,12 @@
       "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
       "status": "active",
       "declarations": 11
+    },
+    {
+      "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Ownership/RetryCapacityTests.cs",
+      "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
+      "status": "active",
+      "declarations": 7
     },
     {
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Ownership/SettlementReceiptTests.cs",

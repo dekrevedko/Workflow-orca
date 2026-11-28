@@ -1,0 +1,212 @@
+[
+  {
+    "name": "Safety-C0-B1-Zero",
+    "kind": "normal",
+    "config": "Safety-C0-B1-Zero.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-C0-B1-Delayed",
+    "kind": "normal",
+    "config": "Safety-C0-B1-Delayed.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-C0-B2-Zero",
+    "kind": "normal",
+    "config": "Safety-C0-B2-Zero.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-C0-B2-Delayed",
+    "kind": "normal",
+    "config": "Safety-C0-B2-Delayed.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-C1-B1-Zero",
+    "kind": "normal",
+    "config": "Safety-C1-B1-Zero.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-C1-B1-Delayed",
+    "kind": "normal",
+    "config": "Safety-C1-B1-Delayed.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-C1-B2-Zero",
+    "kind": "normal",
+    "config": "Safety-C1-B2-Zero.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-C1-B2-Delayed",
+    "kind": "normal",
+    "config": "Safety-C1-B2-Delayed.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Witness-FreeOverlap",
+    "kind": "witness",
+    "config": "Witness-FreeOverlap.cfg",
+    "expected": "NoFreeOverlap"
+  },
+  {
+    "name": "Witness-BlockedBody",
+    "kind": "witness",
+    "config": "Witness-BlockedBody.cfg",
+    "expected": "NoBlockedBody"
+  },
+  {
+    "name": "Witness-BlockedWrapper",
+    "kind": "witness",
+    "config": "Witness-BlockedWrapper.cfg",
+    "expected": "NoBlockedWrapper"
+  },
+  {
+    "name": "Witness-DelayedOverlap",
+    "kind": "witness",
+    "config": "Witness-DelayedOverlap.cfg",
+    "expected": "NoDelayedOverlap"
+  },
+  {
+    "name": "Witness-LateThrow",
+    "kind": "witness",
+    "config": "Witness-LateThrow.cfg",
+    "expected": "NoLateThrow"
+  },
+  {
+    "name": "Witness-Cancellation",
+    "kind": "witness",
+    "config": "Witness-Cancellation.cfg",
+    "expected": "NoCancellation"
+  },
+  {
+    "name": "Witness-FailedRetry",
+    "kind": "witness",
+    "config": "Witness-FailedRetry.cfg",
+    "expected": "NoFailedRetry"
+  },
+  {
+    "name": "Witness-Excluded",
+    "kind": "witness",
+    "config": "Witness-Excluded.cfg",
+    "expected": "NoExcluded"
+  },
+  {
+    "name": "Witness-BudgetOne",
+    "kind": "witness",
+    "config": "Witness-BudgetOne.cfg",
+    "expected": "NoBudgetOne"
+  },
+  {
+    "name": "Witness-ReleaseReentry",
+    "kind": "witness",
+    "config": "Witness-ReleaseReentry.cfg",
+    "expected": "NoReleaseReentry"
+  },
+  {
+    "name": "Witness-CallbackReentry",
+    "kind": "witness",
+    "config": "Witness-CallbackReentry.cfg",
+    "expected": "NoCallbackReentry"
+  },
+  {
+    "name": "Witness-RivalAtSettlement",
+    "kind": "witness",
+    "config": "Witness-RivalAtSettlement.cfg",
+    "expected": "NoRivalAtSettlement"
+  },
+  {
+    "name": "Witness-CallbackOnly",
+    "kind": "witness",
+    "config": "Witness-CallbackOnly.cfg",
+    "expected": "NoCallbackOnly"
+  },
+  {
+    "name": "Witness-ReleaseOnly",
+    "kind": "witness",
+    "config": "Witness-ReleaseOnly.cfg",
+    "expected": "NoReleaseOnly"
+  },
+  {
+    "name": "ReplaceOperation",
+    "kind": "mutation",
+    "config": "ReplaceOperation.cfg",
+    "expected": "CoordinatesAndBudget"
+  },
+  {
+    "name": "BudgetOnFailedGrant",
+    "kind": "mutation",
+    "config": "BudgetOnFailedGrant.cfg",
+    "expected": "CoordinatesAndBudget"
+  },
+  {
+    "name": "RetryExcluded",
+    "kind": "mutation",
+    "config": "RetryExcluded.cfg",
+    "expected": "CoordinatesAndBudget"
+  },
+  {
+    "name": "StalePublication",
+    "kind": "mutation",
+    "config": "StalePublication.cfg",
+    "expected": "AuthorizedState"
+  },
+  {
+    "name": "LeakedAttemptState",
+    "kind": "mutation",
+    "config": "LeakedAttemptState.cfg",
+    "expected": "AuthorizedState"
+  },
+  {
+    "name": "EarlyRelease",
+    "kind": "mutation",
+    "config": "EarlyRelease.cfg",
+    "expected": "CapacityProtection"
+  },
+  {
+    "name": "BypassCapacity",
+    "kind": "mutation",
+    "config": "BypassCapacity.cfg",
+    "expected": "CapacityProtection"
+  },
+  {
+    "name": "DoubleRelease",
+    "kind": "mutation",
+    "config": "DoubleRelease.cfg",
+    "expected": "ExactRelease"
+  },
+  {
+    "name": "PrematureReceipt",
+    "kind": "mutation",
+    "config": "PrematureReceipt.cfg",
+    "expected": "SettlementSound"
+  },
+  {
+    "name": "IgnoreCancellation",
+    "kind": "mutation",
+    "config": "IgnoreCancellation.cfg",
+    "expected": "QueuedCancellation"
+  },
+  {
+    "name": "Witness-ReadyCancellation",
+    "kind": "witness",
+    "config": "Witness-ReadyCancellation.cfg",
+    "expected": "NoReadyCancellation"
+  },
+  {
+    "name": "Witness-ResourceCancellation",
+    "kind": "witness",
+    "config": "Witness-ResourceCancellation.cfg",
+    "expected": "NoResourceCancellation"
+  },
+  {
+    "name": "Witness-ReleaseBeforePolicy",
+    "kind": "witness",
+    "config": "Witness-ReleaseBeforePolicy.cfg",
+    "expected": "NoReleaseBeforePolicy"
+  }
+]
