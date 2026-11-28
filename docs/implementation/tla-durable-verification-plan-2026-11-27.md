@@ -1,7 +1,8 @@
 # Durable protocol verification: next-area entry plan
 
-Status (2026-11-28): D00 complete, independently reviewed by Astra 6.2;
-D01–D07 implementation has not started. Branch: `codex/durable-tla-coverage-plan`,
+Status (2026-11-28): D00 complete; D01 persistence/binding design gates in progress.
+The owner authorized automatic sequential D01–D07 completion on this branch.
+D02–D07 have not started. Branch: `codex/durable-tla-coverage-plan`,
 worktree `X:/oc-durable-tla-plan`. Its base is the reviewed ephemeral closeout
 `8e49d57b5ea3e2e61f6cbc7271415079d87664d8`, which already includes master
 `131cfbd01e225c942ddc6d920839f812c0a3cbef`. Entry and periodic fetches found no
@@ -11,7 +12,7 @@ The [ephemeral coverage ledger](tla-verification-coverage-plan-2026-11-27.md) an
 [area record](../../verification/tla/ephemeral-coverage/area-coverage-2026-11-27.md)
 retain that area's actual qualification and limits.
 
-The owner authorized D00 on this separate branch. The [coverage inventory](../../verification/tla/durable-coverage/D00-coverage-inventory.md),
+The owner authorized D00 and then D01–D07 on this separate branch. The [coverage inventory](../../verification/tla/durable-coverage/D00-coverage-inventory.md),
 [raw baseline](../../verification/tla/durable-coverage/D00-evidence.json) and
 [D01 test design](../../verification/tla/durable-coverage/D01-resumed-metadata-test-design.md)
 are approved in the [independent D00 review](../../verification/tla/durable-coverage/D00-astra-review.md).
@@ -36,12 +37,18 @@ provider, migration or native qualification from the ephemeral tests or peer bui
    evidence review after frozen qualification. Keep portable raw inputs/results,
    expected counterexamples, exact assertion failures and source/test discovery.
 
+For this run, commissioned Astra reviewers are same-authoring-session technical
+peers. Their checks are separate from outside-session or owner merge approval;
+no external independence is inferred. The [supplied E00–E08 review follow-up](../../verification/tla/ephemeral-coverage/E00-E08-owner-review-followup-2026-11-28.md)
+records behavior/API scope, carried qualification and the unresolved pre-merge
+review-policy choice. Preserve old verdicts and label current provenance accurately.
+
 ## Ordered execution and messaging cases
 
 | Case | First question and existing foundation | Closure evidence to design at entry |
 |---|---|---|
 | D00 — current inventory | Complete; Astra reviewed. | [Actual coverage](../../verification/tla/durable-coverage/D00-coverage-inventory.md), [evidence](../../verification/tla/durable-coverage/D00-evidence.json), [D01 test design](../../verification/tla/durable-coverage/D01-resumed-metadata-test-design.md) and [review](../../verification/tla/durable-coverage/D00-astra-review.md). |
-| D01 — resumed event metadata | Does an accepted event's original metadata survive pending resume, checkpoint/reload, retry, yield and actual step admission? Reuse event/timeout and wait-handoff models before adding a metadata state space. | Deterministic null/present cause, original occurrence vs match/fact time, descriptor/version, correlation, payload detachment and one-use schedules; restart/provider evidence where storage changes. |
+| D01 — resumed event metadata | In progress: old bytes captured; G1/G2 proposal awaiting Astra technical review before source. | [Implementation proposal/design](../../openspec/changes/repair-durable-resume-metadata/design.md), [frozen amendment](../../openspec/changes/repair-durable-resume-metadata/artifacts/amendment.json), [test design](../../verification/tla/durable-coverage/D01-resumed-metadata-test-design.md). |
 | D02 — event/timeout occurrence authority | Can an old timer or redelivery consume a successor, or can an acknowledged/committed resume be lost on recovery? Reuse durable-event-timeout and durable-wait-handoff. | Current correspondence, fresh complete normal/control searches, two-owner crash/restart schedules, exact occurrence IDs and committed dispositions. |
 | D03 — continuation lease and stale owner | Which position/lease/receipt authorizes a replacement and fences a resumed stale worker? Reuse durable-continuation-lease. | Independent stores sharing one provider, takeover before/after dispatch, lost acknowledgement, stale completion and terminal replay. |
 | D04 — step outcomes and retry authority | Does a late physical result or stale timeout overwrite a winning stored outcome? Reuse durable-step-outcome and the reviewed E01/E02 distinction between physical execution and logical authority. | Stable logical operation/attempt identity, exactly one committed winning outcome, permitted repeated physical invocation, recovery and provider restart evidence. |
@@ -112,8 +119,13 @@ exact consumption before positive retry backoff. The missing reverse dynamic
 descriptor catalog is an explicit implementation-design decision, not an assumed
 existing capability. D00 adds no product, C# test, model, bound or CI change.
 
-D00 is complete under the [independent inventory/TEST-design verdict](../../verification/tla/durable-coverage/D00-astra-review.md).
-Its reviewed records retain the frozen baseline identity. D01 implementation
-remains a later task; its G1/G2 gates precede source
-changes. Refresh master and this inventory when resuming, retain the primary
+D00 is complete under its [Astra inventory/TEST-design verdict](../../verification/tla/durable-coverage/D00-astra-review.md).
+Its reviewed records retain the frozen baseline identity. D01 now uses
+`repair-durable-resume-metadata`: genuine old runtime/fact/provider-JSON bytes
+were captured at the unchanged80bb8234 product source, and the exact G1/G2 design
+and compatibility amendment await technical review. Product source has not yet
+changed. Complete those gates and canonical synchronization, implement and
+qualify D01, then continue automatically through D02–D07. Check hosted/local and
+owner/external review status separately; no merge is inferred from this task.
+Refresh master and this inventory when resuming, retain the primary
 certification worktree untouched, and preserve every prior immutable verdict.

@@ -1,0 +1,78 @@
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+using Microsoft.Extensions.DependencyInjection;
+using OrcaCore;
+using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Providers;
+using OrcaCore.Abstractions.Serialization;
+using OrcaCore.Engine.Durable.Aggregates;
+using OrcaCore.Engine.Durable.Definitions;
+using OrcaCore.Engine.Durable.Driver;
+using OrcaCore.Engine.Durable.Execution;
+using OrcaCore.Engine.Durable.Tests.Support;
+
+var destination=Path.GetFullPath(args[0]);
+if(Directory.Exists(destination))throw new InvalidOperationException("Fresh capture directory required.");
+Directory.CreateDirectory(destination);
+var metadataType=Assembly.Load("OrcaCore.Providers.PostgreSql").GetType("OrcaCore.Providers.PostgreSql.PostgreSqlJsonSerializerContext",true)!;
+var metadata=(JsonSerializerContext)metadataType.GetProperty("Default",BindingFlags.Static|BindingFlags.Public)!.GetValue(null)!;
+var runtimeJson=(JsonTypeInfo<WorkflowRuntimeCheckpointState>)metadata.GetTypeInfo(typeof(WorkflowRuntimeCheckpointState))!;
+var records=new List<object>();
+foreach(var dynamic in new[]{false,true}){
+ var label=dynamic?"dynamic":"structural";
+ var store=new DurableTestStore();
+ using var services=new ServiceCollection().AddTransient<LegacyWaitStep>().AddTransient<LegacyConsumer>().BuildServiceProvider();
+ var clock=new FixedClock(new DateTimeOffset(2026,11,2,20,0,0,TimeSpan.Zero));
+ var runtime=new DurableWorkflowRuntime(new DurableCommandProcessor(store),new DurableDefinitionRegistry(services),clock,new DurableDriverBudget(1,TimeSpan.FromMinutes(1)),projectionStore:store);
+ var start=Workflow.Durable<LegacyState>(DefinitionId.New(),DefinitionVersion.Initial).Init<string>(_=>new LegacyState());
+ var definition=(dynamic?start.Then<LegacyWaitStep>():start.Wait(LegacyContracts.Typed,_=>LegacyContracts.Correlation)).Then<LegacyConsumer>().End().Build();
+ runtime.RegisterDefinition(definition);
+ var begun=await runtime.StartOrGetAsync<string,LegacyState>("legacy-"+label,definition.DefinitionId,definition.DefinitionVersion,"input",CancellationToken.None);
+ DurableWorkflowAggregate aggregate=await new DurableAggregateLoader(store).LoadAsync(begun.InstanceId,CancellationToken.None);
+ for(var i=0;aggregate.WaitState.ActiveWaits.Count==0 && i<20;i++){
+  await runtime.DriveAsync(begun.InstanceId,CancellationToken.None);
+  aggregate=await new DurableAggregateLoader(store).LoadAsync(begun.InstanceId,CancellationToken.None);
+ }
+ if(aggregate.WaitState.ActiveWaits.Count!=1)throw new InvalidOperationException("No exact active wait.");
+ var before=(await store.LoadCheckpointAsync(begun.InstanceId,CancellationToken.None)).Value;
+ await File.WriteAllTextAsync(Path.Combine(destination,label+"-active-runtime.json"),JsonSerializer.Serialize(before.RuntimeState,runtimeJson),new UTF8Encoding(false));
+ await File.WriteAllBytesAsync(Path.Combine(destination,label+"-active-envelope.json"),before.Payload);
+ var eventId=EventId.Create("legacy-"+label+"-E");
+ var original=new DateTimeOffset(2026,11,1,10,11,12,TimeSpan.FromHours(2));
+ var delivery=await runtime.RaiseFacadeEventAsync(begun.InstanceId,new DurableEventEnvelope{
+  EventId=eventId,EventName=LegacyContracts.Typed.EventName.Value,EventContractVersion=7,
+  CorrelationId=LegacyContracts.Correlation,CausationEventId=EventId.Create("legacy-"+label+"-C"),
+  OccurredAt=original,PayloadContentType="application/json",Payload=Encoding.UTF8.GetBytes("{\"Value\":\"legacy-value\"}"),
+  Route=new DurableEventRouteEnvelope{Kind=InboxRouteKinds.Direct,InstanceId=begun.InstanceId}
+ },CancellationToken.None,driveAfterDelivery:false);
+ if(delivery.Outcome!=DurableCommandOutcome.Committed)throw new InvalidOperationException("No committed match.");
+ var tail=await store.LoadTailAsync(new WorkflowStreamId(begun.InstanceId),StreamVersion.Empty,CancellationToken.None);
+ var matched=tail.OfType<WorkflowWaitMatchedEvent>().Single();
+ await File.WriteAllTextAsync(Path.Combine(destination,label+"-matched.json"),WorkflowEventCodec.Serialize(matched),new UTF8Encoding(false));
+ var registered=tail.OfType<WorkflowWaitRegisteredEvent>().Single();
+ await File.WriteAllTextAsync(Path.Combine(destination,label+"-registered.json"),WorkflowEventCodec.Serialize(registered),new UTF8Encoding(false));
+ var calls=LegacyConsumer.Calls+LegacyWaitStep.ResumedCalls;
+ await runtime.DriveAsync(begun.InstanceId,CancellationToken.None);
+ var after=(await store.LoadCheckpointAsync(begun.InstanceId,CancellationToken.None)).Value;
+ if(after.RuntimeState.PendingResumes.Count!=1 || calls!=LegacyConsumer.Calls+LegacyWaitStep.ResumedCalls)throw new InvalidOperationException("Capture must be before resumed body with pending checkpoint.");
+ await File.WriteAllTextAsync(Path.Combine(destination,label+"-pending-runtime.json"),JsonSerializer.Serialize(after.RuntimeState,runtimeJson),new UTF8Encoding(false));
+ await File.WriteAllBytesAsync(Path.Combine(destination,label+"-pending-envelope.json"),after.Payload);
+ records.Add(new{label,instanceId=begun.InstanceId.Value,definitionId=definition.DefinitionId.Value,waitId=matched.WaitId.ToString(),eventId=eventId.Value,originalCause="legacy-"+label+"-C",originalOccurredAt=original.ToUniversalTime(),matchedAt=matched.OccurredAt,checkpointVersion=after.StreamVersion.Value,businessInvocationsBeforeCapture=0});
+}
+var assemblies=new[]{typeof(WorkflowEventCodec).Assembly,typeof(CheckpointPendingResume).Assembly,typeof(DurableWorkflowRuntime).Assembly,metadataType.Assembly}.Select(a=>new{a.FullName,path=a.Location,sha256=Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(a.Location))),informationalVersion=a.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion}).ToArray();
+await File.WriteAllTextAsync(Path.Combine(destination,"capture-metadata.json"),JsonSerializer.Serialize(new{records,assemblies,sourceRevision="80bb8234ae46d2e3bd17d92a9fdca0b476bbd5bf",scope="Actual old runtime/fact and PostgreSQL JSON metadata writers over real InMemory ports; no SQL/database-restart or public-consumer qualification."},new JsonSerializerOptions{WriteIndented=true}),new UTF8Encoding(false));
+Console.WriteLine("Captured2 real old-writer active/matched/materialized pending histories before resumed business entry.");
+public sealed class LegacyState{public int Value{get;set;}}
+public sealed class LegacyPayload{public string Value{get;set;}="";}
+public static class LegacyContracts{
+ public static readonly WorkflowEventContract<LegacyPayload> Typed=WorkflowEventContract<LegacyPayload>.Create(EventName.Create("legacy-resume"),new EventContractVersion(7));
+ public static readonly CorrelationId Correlation=CorrelationId.Create("legacy-R");
+}
+public sealed class LegacyWaitStep:IStep<LegacyState>{public static int ResumedCalls;public ValueTask<StepResult> ExecuteAsync(StepContext<LegacyState> c,CancellationToken t){if(c.ResumedEvent is null)return ValueTask.FromResult<StepResult>(new StepResult.WaitForEvent(LegacyContracts.Typed,LegacyContracts.Correlation));Interlocked.Increment(ref ResumedCalls);return ValueTask.FromResult<StepResult>(new StepResult.Completed());}}
+public sealed class LegacyConsumer:IStep<LegacyState>{public static int Calls;public ValueTask<StepResult> ExecuteAsync(StepContext<LegacyState> c,CancellationToken t){Interlocked.Increment(ref Calls);return ValueTask.FromResult<StepResult>(new StepResult.Completed());}}
+public sealed class FixedClock(DateTimeOffset time):TimeProvider{public override DateTimeOffset GetUtcNow()=>time;}

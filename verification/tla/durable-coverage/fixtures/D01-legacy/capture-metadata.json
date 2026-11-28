@@ -1,0 +1,56 @@
+{
+  "records": [
+    {
+      "label": "structural",
+      "instanceId": "01a22192-bd9c-7ca6-8176-b60e6d4b1630",
+      "definitionId": "01a22192-bd62-7899-87db-00deb3625c34",
+      "waitId": "01a22192-be1b-7fc7-891f-0be92bf9a610",
+      "eventId": "legacy-structural-E",
+      "originalCause": "legacy-structural-C",
+      "originalOccurredAt": "2026-11-01T08:11:12+00:00",
+      "matchedAt": "2026-11-02T20:00:00+00:00",
+      "checkpointVersion": 4,
+      "businessInvocationsBeforeCapture": 0
+    },
+    {
+      "label": "dynamic",
+      "instanceId": "01a22192-be6f-78f7-a3b3-c8a46540147f",
+      "definitionId": "01a22192-be6f-7a3f-b9b1-2e3675823b24",
+      "waitId": "01a22192-be75-72c2-9d17-0d0149c6d41e",
+      "eventId": "legacy-dynamic-E",
+      "originalCause": "legacy-dynamic-C",
+      "originalOccurredAt": "2026-11-01T08:11:12+00:00",
+      "matchedAt": "2026-11-02T20:00:00+00:00",
+      "checkpointVersion": 5,
+      "businessInvocationsBeforeCapture": 0
+    }
+  ],
+  "assemblies": [
+    {
+      "FullName": "OrcaCore.Runtime.Protocol, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "path": "X:\\oc-durable-tla-plan\\.codex-run\\durable-d01\\old-writer\\bin\\Release\\net10.0\\OrcaCore.Runtime.Protocol.dll",
+      "sha256": "3ab1bab589e6380ee7fa146f498d4bf58476413f85f9e551a39daf98fb19ef80",
+      "informationalVersion": "1.0.0\u002B80bb8234ae46d2e3bd17d92a9fdca0b476bbd5bf"
+    },
+    {
+      "FullName": "OrcaCore.Provider.Abstractions, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "path": "X:\\oc-durable-tla-plan\\.codex-run\\durable-d01\\old-writer\\bin\\Release\\net10.0\\OrcaCore.Provider.Abstractions.dll",
+      "sha256": "c35fdee83d8365560d525d4744b4a5d02b8424f255a5e0358355bbb89842d6bd",
+      "informationalVersion": "1.0.0\u002B80bb8234ae46d2e3bd17d92a9fdca0b476bbd5bf"
+    },
+    {
+      "FullName": "OrcaCore.Engine.Durable, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "path": "X:\\oc-durable-tla-plan\\.codex-run\\durable-d01\\old-writer\\bin\\Release\\net10.0\\OrcaCore.Engine.Durable.dll",
+      "sha256": "b561e0b75e9bfd52a2237901f77ee97236fa01c1d13f55702102af16562c7b66",
+      "informationalVersion": "1.0.0\u002B80bb8234ae46d2e3bd17d92a9fdca0b476bbd5bf"
+    },
+    {
+      "FullName": "OrcaCore.Providers.PostgreSql, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "path": "X:\\oc-durable-tla-plan\\.codex-run\\durable-d01\\old-writer\\bin\\Release\\net10.0\\OrcaCore.Providers.PostgreSql.dll",
+      "sha256": "806302e49d185625e82121282893dbc5183c894f15a894582166d32e372856c6",
+      "informationalVersion": "1.0.0\u002B80bb8234ae46d2e3bd17d92a9fdca0b476bbd5bf"
+    }
+  ],
+  "sourceRevision": "80bb8234ae46d2e3bd17d92a9fdca0b476bbd5bf",
+  "scope": "Actual old runtime/fact and PostgreSQL JSON metadata writers over real InMemory ports; no SQL/database-restart or public-consumer qualification."
+}

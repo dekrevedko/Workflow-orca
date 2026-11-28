@@ -1,0 +1,90 @@
+{
+  "sourceRevision": "80bb8234ae46d2e3bd17d92a9fdca0b476bbd5bf",
+  "sourceCodeChanged": false,
+  "command": {
+    "command": [
+      "dotnet",
+      "run",
+      "--project",
+      ".codex-run/durable-d01/old-writer/OldWriter.csproj",
+      "-c",
+      "Release",
+      "--",
+      ".codex-run/durable-d01/old-byte-capture"
+    ],
+    "exitCode": 0,
+    "sourceRevision": "80bb8234ae46d2e3bd17d92a9fdca0b476bbd5bf",
+    "productSourceDiff": []
+  },
+  "scope": "Actual pre-D01 runtime, event codec and PostgreSQL runtime-state source-generated serializer over real InMemory ports. No SQL database/restart/public-consumer credit.",
+  "captureHelperSha256": "dd6adc9b8b5845106040b88d7510fc045fe7b8744024aa983fbd44f242b4a17a",
+  "captureProjectSha256": "30222bc69b2f2d20023c4a4a830b99d9492096567e17a0b93b23e42b8fea08fb",
+  "files": [
+    {
+      "path": "verification/tla/durable-coverage/fixtures/D01-legacy/capture-metadata.json",
+      "bytes": 2901,
+      "sha256": "663409e52fff5eaa5ccd6fae05b0aa7a4bd316453b05adbc776f9677090fb142"
+    },
+    {
+      "path": "verification/tla/durable-coverage/fixtures/D01-legacy/dynamic-active-envelope.json",
+      "bytes": 1727,
+      "sha256": "65c8f3facd056b46b85197d299bf12bb8c15e08928d0adc385d6593d59e7f28d"
+    },
+    {
+      "path": "verification/tla/durable-coverage/fixtures/D01-legacy/dynamic-active-runtime.json",
+      "bytes": 532,
+      "sha256": "d626926275288d1f6c03f56ac945b61366ec6bebbe446b532902edc7c08cd7f0"
+    },
+    {
+      "path": "verification/tla/durable-coverage/fixtures/D01-legacy/dynamic-matched.json",
+      "bytes": 677,
+      "sha256": "55c97db3475f341eb1cc230f5ef3b50dca25edb2846ae8d8aaf38e8835cd9a35"
+    },
+    {
+      "path": "verification/tla/durable-coverage/fixtures/D01-legacy/dynamic-pending-envelope.json",
+      "bytes": 1930,
+      "sha256": "95e3331b10ef6798272ee196edc7086b71d5e5ee01568fce6ecad395e79a4d2e"
+    },
+    {
+      "path": "verification/tla/durable-coverage/fixtures/D01-legacy/dynamic-pending-runtime.json",
+      "bytes": 619,
+      "sha256": "30801fd915849561ee3235ed688ae3cf26c62dfe6be6d002dfdb1f406365b47e"
+    },
+    {
+      "path": "verification/tla/durable-coverage/fixtures/D01-legacy/dynamic-registered.json",
+      "bytes": 587,
+      "sha256": "25f5b9d39dc5010cb0ccc175d2be83b7d9da1382ed42de97e8744940f80ffe60"
+    },
+    {
+      "path": "verification/tla/durable-coverage/fixtures/D01-legacy/structural-active-envelope.json",
+      "bytes": 1727,
+      "sha256": "b53903a70cf9fc62b4ad6b9bf92ca9dabb6bdbb9f1b2f17db9babb6c55c4e308"
+    },
+    {
+      "path": "verification/tla/durable-coverage/fixtures/D01-legacy/structural-active-runtime.json",
+      "bytes": 532,
+      "sha256": "24bd9fc76efaf1ac6770d93cb3889d0e80f27c6e04757c1218c52b1aa2ee7d20"
+    },
+    {
+      "path": "verification/tla/durable-coverage/fixtures/D01-legacy/structural-matched.json",
+      "bytes": 680,
+      "sha256": "b98cc4636c23efc585ddaf36bfd6741deb05849945bd356d36d0c4ce297bc876"
+    },
+    {
+      "path": "verification/tla/durable-coverage/fixtures/D01-legacy/structural-pending-envelope.json",
+      "bytes": 1933,
+      "sha256": "075c2edabc65510762b4d0c9010be7afc2ca3c695d16ebd3c14b423d70b124e0"
+    },
+    {
+      "path": "verification/tla/durable-coverage/fixtures/D01-legacy/structural-pending-runtime.json",
+      "bytes": 622,
+      "sha256": "769f7d2b58d23932c395efa00ffd13ba021181d993af95c48bd725c9126cf4de"
+    },
+    {
+      "path": "verification/tla/durable-coverage/fixtures/D01-legacy/structural-registered.json",
+      "bytes": 587,
+      "sha256": "ed6121e9e2a331d3b1c30003a9f365f3d6d88f2cb4c62813e66617affd9eb779"
+    }
+  ],
+  "metadataNormalization": "Only capture-metadata.json index uses LF for source control; actual persisted fact/checkpoint/envelope fixture bytes are unchanged."
+}
