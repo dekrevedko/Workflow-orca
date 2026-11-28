@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 6,
+  "names": [
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: ReplayThenTimer)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: ReplayWithPendingEvent)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: TimeoutBeforeMatch)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: TimerThenReplay)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableHandoff_IndependentOwners(cut: AfterMatchApplyBeforeReply)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableHandoff_IndependentOwners(cut: BeforeMatchApply)"
+  ],
+  "sourceTestPath": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
+  "sourceTestSha256": "98aa8b247c49b6564e03d6c7ee1605c996df880617298125793c37e533ee1949"
+}

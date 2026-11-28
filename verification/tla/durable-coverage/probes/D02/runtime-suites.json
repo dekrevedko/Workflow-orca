@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "suites": [
+    {
+      "id": "InMemory",
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "count": 6,
+      "filter": "FullyQualifiedName~DurableEventTimeout_ReusedKey|FullyQualifiedName~DurableHandoff_IndependentOwners",
+      "expectation": "verification/tla/durable-coverage/probes/D02/expected-InMemory.json"
+    },
+    {
+      "id": "PostgreSQL",
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "count": 6,
+      "filter": "FullyQualifiedName~DurableEventTimeout_ReusedKey|FullyQualifiedName~DurableHandoff_IndependentOwners",
+      "expectation": "verification/tla/durable-coverage/probes/D02/expected-PostgreSQL.json"
+    },
+    {
+      "id": "SQLServer",
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "count": 6,
+      "filter": "FullyQualifiedName~DurableEventTimeout_ReusedKey|FullyQualifiedName~DurableHandoff_IndependentOwners",
+      "expectation": "verification/tla/durable-coverage/probes/D02/expected-SQLServer.json"
+    },
+    {
+      "id": "Recovery",
+      "project": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
+      "count": 30,
+      "filter": "FullyQualifiedName~Recovery.DurableRecoveryTests|FullyQualifiedName~Events.DurableCoherentLoadTests",
+      "expectation": "verification/tla/durable-coverage/probes/D02/expected-Recovery.json"
+    }
+  ]
+}

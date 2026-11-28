@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 6,
+  "names": [
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: ReplayThenTimer)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: ReplayWithPendingEvent)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: TimeoutBeforeMatch)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: TimerThenReplay)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableHandoff_IndependentOwners(cut: AfterMatchApplyBeforeReply)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableHandoff_IndependentOwners(cut: BeforeMatchApply)"
+  ],
+  "sourceTestPath": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
+  "sourceTestSha256": "1838911b91da916c8a98fccd57998d34cd83768f96e1b689202d9bc23ed2aae2"
+}

@@ -62,6 +62,23 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
     }
 
     [Theory]
+    [ClassData<DurableHandoffCertification.Cuts>]
+    public async Task DurableHandoff_IndependentOwners(DurableHandoffCertification.Cut cut)
+    {
+        var actors = new List<PostgreSqlWorkflowStore>();
+        try
+        {
+            await DurableHandoffCertification.RunAsync(() =>
+            {
+                var store = new PostgreSqlWorkflowStore(container.GetConnectionString(), new FixedTimeProvider(MigrationAppliedAt()));
+                actors.Add(store);
+                return new PostgreSqlProviderCertificationFixture(store);
+            }, cut);
+        }
+        finally { foreach (var store in actors) await store.DisposeAsync(); }
+    }
+
+    [Theory]
     [InlineData(DurableResourceGrantRaceCertification.ResizeRace.BlockedHead)]
     [InlineData(DurableResourceGrantRaceCertification.ResizeRace.OwnerCancels)]
     [InlineData(DurableResourceGrantRaceCertification.ResizeRace.HolderReleases)]

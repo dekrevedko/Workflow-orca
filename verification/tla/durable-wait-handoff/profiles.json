@@ -34,5 +34,11 @@
     "kind": "witness",
     "config": "LostCommitReply.cfg",
     "expected": "NoRecoveryAfterCommit"
+  },
+  {
+    "name": "NoWorker",
+    "kind": "assumption",
+    "config": "NoWorker.cfg",
+    "expected": "Recovered"
   }
 ]

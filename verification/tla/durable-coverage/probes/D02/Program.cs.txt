@@ -1,0 +1,46 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using OrcaCore.Abstractions.Providers;
+using OrcaCore.ProviderCertification;
+using OrcaCore.Providers.PostgreSql;
+using OrcaCore.Providers.SqlServer;
+
+var stage = args[0]; var provider = args[1]; var cut = Enum.Parse<DurableHandoffCertification.Cut>(args[2]);
+var folder = args[3]; var schema = args[4];
+var connection = Environment.GetEnvironmentVariable("ORCACORE_D02_CONNECTION") ?? throw new InvalidOperationException("Connection required");
+using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+if (stage == "initialize")
+{
+    if (provider == "PostgreSQL")
+    {
+        await using var sql = new Npgsql.NpgsqlConnection(connection); await sql.OpenAsync(deadline.Token);
+        await using var command = sql.CreateCommand(); command.CommandText = "CREATE SCHEMA " + schema;
+        await command.ExecuteNonQueryAsync(deadline.Token);
+    }
+    return;
+}
+var services = new ServiceCollection();
+if (provider == "PostgreSQL") services.AddOrcaCorePostgreSqlDurableProvider(new(connection, schema));
+else if (provider == "SQLServer") services.AddOrcaCoreSqlServerDurableProvider(new(connection, schema));
+else throw new ArgumentException("Unknown provider");
+await using var container = services.BuildServiceProvider();
+foreach (var host in container.GetServices<IHostedService>()) await host.StartAsync(deadline.Token);
+var fixture = new Fixture(container);
+var report = await DurableHandoffCertification.RunColdStageAsync(fixture, stage, cut, folder, deadline.Token);
+var assembly = fixture.EventStore.GetType().Assembly;
+var result = new { provider, schema, report, providerAssembly = assembly.GetName().Name,
+    providerSha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(assembly.Location))),
+    workerSha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(typeof(Fixture).Assembly.Location))),
+    providerVersion = assembly.GetName().Version!.ToString() };
+File.WriteAllText(Path.Combine(folder, stage + ".json"), JsonSerializer.Serialize(result));
+Console.WriteLine(JsonSerializer.Serialize(result));
+sealed class Fixture(IServiceProvider services) : IProviderCertificationFixture
+{
+    public IWorkflowEventStore EventStore => services.GetRequiredService<IWorkflowEventStore>();
+    public IWorkflowInboxStore InboxStore => services.GetRequiredService<IWorkflowInboxStore>();
+    public IWorkflowOutboxStore OutboxStore => services.GetRequiredService<IWorkflowOutboxStore>();
+    public IWorkflowProjectionStore ProjectionStore => services.GetRequiredService<IWorkflowProjectionStore>();
+    public IWorkflowStartIdempotencyStore StartIdempotencyStore => services.GetRequiredService<IWorkflowStartIdempotencyStore>();
+}

@@ -45,6 +45,12 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
     }
 
     [Theory]
+    [ClassData<DurableHandoffCertification.Cuts>]
+    public Task DurableHandoff_IndependentOwners(DurableHandoffCertification.Cut cut) =>
+        DurableHandoffCertification.RunAsync(() => new SqlServerProviderCertificationFixture(
+            new SqlServerWorkflowStore(new SqlServerStateDocumentStore(container.ConnectionString, certificationDocuments!.Schema), TimeProvider.System)), cut);
+
+    [Theory]
     [InlineData(DurableResourceGrantRaceCertification.ResizeRace.BlockedHead)]
     [InlineData(DurableResourceGrantRaceCertification.ResizeRace.OwnerCancels)]
     [InlineData(DurableResourceGrantRaceCertification.ResizeRace.HolderReleases)]

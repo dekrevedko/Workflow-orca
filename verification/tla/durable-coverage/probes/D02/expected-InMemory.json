@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 6,
+  "names": [
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: ReplayThenTimer)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: ReplayWithPendingEvent)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: TimeoutBeforeMatch)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: TimerThenReplay)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableHandoff_IndependentOwners(cut: AfterMatchApplyBeforeReply)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableHandoff_IndependentOwners(cut: BeforeMatchApply)"
+  ],
+  "sourceTestPath": "tests/OrcaCore.ProviderCertification/DurableHandoffCertification.cs",
+  "sourceTestSha256": "98bca665121e8b7dbf68036dda9e0ee941919de92bdb1ce41c995d8af1c02e39"
+}

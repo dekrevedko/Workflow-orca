@@ -5,13 +5,13 @@ $OutputDirectory=[IO.Path]::GetFullPath($OutputDirectory)
 if(Test-Path -LiteralPath $OutputDirectory){throw "Model evidence directory must be fresh."}
 New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
 $repo=(Get-Location).Path;$revision=Assert-EphemeralRepositoryClean $repo;$records=@()
-foreach($suite in @(@{id='durable-wait-handoff';module='DurableWaitHandoff';count=6},@{id='durable-event-timeout';module='EventTimeout';count=9},@{id='durable-continuation-lease';module='ContinuationLease';count=10},@{id='durable-step-outcome';module='DurableStepOutcome';count=15})){
+foreach($suite in @(@{id='durable-wait-handoff';module='DurableWaitHandoff';count=7},@{id='durable-event-timeout';module='EventTimeout';count=9},@{id='durable-continuation-lease';module='ContinuationLease';count=10},@{id='durable-step-outcome';module='DurableStepOutcome';count=15})){
  $dir="verification/tla/$($suite.id)";$output=Join-Path $OutputDirectory $suite.id
  if(Test-Path $output){throw 'Evidence must be fresh'}
  $profiles=@(Get-Content "$dir/profiles.json" -Raw|ConvertFrom-Json)
  if($profiles.Count -ne $suite.count){throw 'Wrong profile count'}
- & ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory $dir -ModuleName $suite.module -OutputDirectory $output -CheckLivenessAtEnd:($suite.id -ceq 'durable-step-outcome')
- $code=$LASTEXITCODE;$records+=[ordered]@{id=$suite.id;module=$suite.module;profiles=$profiles.Count;nativeExitCode=$code;checkLivenessAtEnd=($suite.id -ceq 'durable-step-outcome')};$records|ConvertTo-Json -Depth 6|Set-Content (Join-Path $OutputDirectory "native.json") -Encoding utf8
+ & ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory $dir -ModuleName $suite.module -OutputDirectory $output -CheckLivenessAtEnd:($suite.id -cin @('durable-step-outcome','durable-wait-handoff'))
+ $code=$LASTEXITCODE;$records+=[ordered]@{id=$suite.id;module=$suite.module;profiles=$profiles.Count;nativeExitCode=$code;checkLivenessAtEnd=($suite.id -cin @('durable-step-outcome','durable-wait-handoff'))};$records|ConvertTo-Json -Depth 6|Set-Content (Join-Path $OutputDirectory "native.json") -Encoding utf8
  if($code -ne 0){throw 'Native model runner failed'}
  $doc=Get-Content "$output/results.json" -Raw|ConvertFrom-Json
  if(@($doc.results).Count -ne $profiles.Count){throw 'Omitted profile'}

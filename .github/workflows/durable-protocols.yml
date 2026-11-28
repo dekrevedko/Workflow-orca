@@ -65,7 +65,20 @@ jobs:
           } finally {
             git worktree remove $control
           }
-      - name: All forty execution model profiles
+      - name: Exact handoff, timeout and recovery runtime qualification
+        shell: pwsh
+        run: ./scripts/verification/Invoke-DurableHandoffRuntimeQualification.ps1 -OutputDirectory .codex-run/durable-ci/handoff
+      - name: Three handoff source controls
+        shell: pwsh
+        run: |
+          $control = Join-Path $env:RUNNER_TEMP 'durable-d02-controls'
+          git worktree add --detach $control HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Control worktree creation failed.' }
+          try {
+            python3 verification/tla/durable-coverage/probes/D02/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/handoff-controls"
+            if ($LASTEXITCODE -ne 0) { throw 'D02 source controls failed.' }
+          } finally { git worktree remove $control }
+      - name: All forty-one execution model profiles
         shell: pwsh
         run: ./scripts/verification/Invoke-DurableExecutionModelQualification.ps1 -OutputDirectory $PWD/.codex-run/durable-ci/models
       - uses: actions/upload-artifact@v4
@@ -126,6 +139,11 @@ jobs:
             foreach ($case in @('dynamic','buffered')) {
               $leaf = ($env:D01_PROVIDER + '_' + $case + '_ci').ToLowerInvariant()
               ./verification/tla/durable-coverage/probes/D01/Invoke-ColdResumeProbe.ps1 -Provider $env:D01_PROVIDER -Scenario $case -OutputDirectory ".codex-run/durable-ci/$leaf"
+            }
+            $env:ORCACORE_D02_CONNECTION = $env:ORCACORE_D01_CONNECTION
+            foreach ($cut in @('BeforeMatchApply','AfterMatchApplyBeforeReply')) {
+              $leaf = ($env:D01_PROVIDER + '_' + $cut + '_ci').ToLowerInvariant()
+              ./verification/tla/durable-coverage/probes/D02/Invoke-ColdHandoffProbe.ps1 -Provider $env:D01_PROVIDER -Cut $cut -OutputDirectory ".codex-run/durable-ci/$leaf"
             }
           } finally {
             docker rm -f -v $name
