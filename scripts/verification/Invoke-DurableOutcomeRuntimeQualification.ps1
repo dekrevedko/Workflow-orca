@@ -14,7 +14,9 @@ $commands=@();$results=@()
 foreach ($suite in $registry.suites) {
     $expectation=Get-Content (Join-Path $repo $suite.expectation) -Raw | ConvertFrom-Json
     if ($expectation.schemaVersion -ne 1 -or @($expectation.names).Count -ne $suite.count -or $expectation.expectedCount -ne $suite.count) { throw 'Wrong exact case inventory.' }
-    if(@($expectation.names | Sort-Object -Unique).Count -ne $suite.count -or @($expectation.sourceInputs).Count -lt 2){throw 'Unique exact names and all contributing sources required'}
+    if(@($expectation.names | Sort-Object -Unique).Count -ne $suite.count){throw 'Unique exact names required'}
+    $requiredInputs=@('tests/OrcaCore.Engine.Durable.Tests/Driver/DurableDeadlineWinnerRaceTests.cs','tests/OrcaCore.Engine.Durable.Tests/Driver/DurableStepOutcomeConformanceTests.cs','tests/OrcaCore.Engine.Durable.Tests/Support/DurableTestProvider.cs')
+    if(@($expectation.sourceInputs).Count -ne 3 -or @($expectation.sourceInputs.path | Sort-Object -Unique).Count -ne 3 -or @(Compare-Object $requiredInputs @($expectation.sourceInputs.path | Sort-Object)).Count -ne 0){throw 'Exact three reviewed runtime sources required'}
     foreach($input in $expectation.sourceInputs){
         $text=[IO.File]::ReadAllText((Join-Path $repo $input.path)).Replace("`r`n","`n")
         $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text))).ToLowerInvariant()

@@ -8,6 +8,8 @@ if repo==Path(__file__).resolve().parents[5] or out.exists() or Path(git('rev-pa
 source=git('rev-parse','HEAD');out.mkdir(parents=True)
 fixture=json.loads((repo/'verification/tla/durable-coverage/probes/D04/expected-runtime.json').read_text(encoding='utf-8-sig'));expected=set(fixture['names'])
 if len(expected)!=len(fixture['names']) or len(expected)!=30:raise RuntimeError('Exact30 required')
+required_inputs={'tests/OrcaCore.Engine.Durable.Tests/Driver/DurableStepOutcomeConformanceTests.cs','tests/OrcaCore.Engine.Durable.Tests/Driver/DurableDeadlineWinnerRaceTests.cs','tests/OrcaCore.Engine.Durable.Tests/Support/DurableTestProvider.cs'}
+if fixture['schemaVersion']!=1 or len(fixture['sourceInputs'])!=3 or {r['path'] for r in fixture['sourceInputs']}!=required_inputs:raise RuntimeError('Exact three reviewed runtime sources required')
 for row in fixture['sourceInputs']:
  if hashlib.sha256((repo/row['path']).read_bytes().replace(b'\r\n',b'\n')).hexdigest()!=row['sha256']:raise RuntimeError(('Source differs',row['path']))
 def run(name,methods=None,failed=set(),marker=None):
@@ -20,11 +22,16 @@ def run(name,methods=None,failed=set(),marker=None):
  root=E.parse(trx);rows=root.findall('.//{*}UnitTestResult');names=[v.get('testName') for v in rows]
  bad=[v for v in rows if v.get('outcome')=='Failed'];passed=[v for v in rows if v.get('outcome')=='Passed']
  if not names_expected or len(names)!=len(set(names)) or set(names)!=names_expected or {v.get('testName') for v in bad}!=failed or len(passed)+len(bad)!=len(rows) or r.returncode!=int(bool(failed)):raise RuntimeError((name,'Wrong exact native result',[(v.get('testName'),v.get('outcome')) for v in rows]))
- counters=root.find('.//{*}ResultSummary/{*}Counters')
+ summaries=root.findall('.//{*}ResultSummary')
+ if len(summaries)!=1 or summaries[0].get('outcome')!=('Failed' if failed else 'Completed'):raise RuntimeError('Wrong summary outcome/cardinality')
+ blocks=summaries[0].findall('{*}Counters')
+ required_counters=set('total executed passed failed error timeout aborted inconclusive passedButRunAborted notRunnable notExecuted disconnected warning completed inProgress pending'.split())
+ if len(blocks)!=1 or set(blocks[0].attrib)!=required_counters:raise RuntimeError('Incomplete native counters')
+ counters=blocks[0]
  if any(int(v)!=dict(total=len(rows),executed=len(rows),passed=len(passed),failed=len(bad)).get(k,0) for k,v in counters.attrib.items()):raise RuntimeError('Counter mismatch/skipped credit')
  for row in bad:
   message=row.find('.//{*}Message');stack=row.find('.//{*}StackTrace')
-  if message is None or (('[D04.absolute]' if '.DelayedTimerCallback_' in row.get('testName') else '[D04.failure-boundary]') if marker=='[D04.' else marker) not in (message.text or '') or stack is None or 'Durable' not in (stack.text or ''):raise RuntimeError((name,'Incidental failure',row.get('testName')))
+  if message is None or (('[D04.absolute]' if '.DelayedTimerCallback_' in row.get('testName') else '[D04.failure-boundary]') if marker=='[D04.' else marker) not in (message.text or '') or stack is None or row.get('testName').split('(')[0] not in (stack.text or ''):raise RuntimeError((name,'Incidental failure',row.get('testName')))
  record=dict(name=name,sourceRevision=source,nativeExit=r.returncode,total=len(rows),passed=len(passed),failed=len(bad),names=sorted(names),failedNames=sorted(failed),assertion=marker,trxSha256=hashlib.sha256(trx.read_bytes()).hexdigest())
  (folder/'result.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8',newline='\n');return record
 base='src/OrcaCore.Engine.Durable/Driver/';helper=base+'DurableFiberDriverExecutor.Helpers.cs';selector=base+'DurablePolicyWinnerSelector.cs'

@@ -11,7 +11,7 @@ VARIABLES now, row, journal, local, abandoned, lateAfterTimeout
 vars == <<now, row, journal, local, abandoned, lateAfterTimeout>>
 
 Blank == [phase |-> "Idle", op |-> "none", ordinal |-> 0, deadline |-> 0,
-          version |-> 0, readAt |-> 0, selectedAt |-> "unset", afterLoss |-> FALSE, base |-> Empty]
+          version |-> 0, readAt |-> 0, selectedAt |-> MaxAttempts + 1, afterLoss |-> FALSE, base |-> Empty]
 
 \* Admission version 1 is durable before any invocation. Each later append
 \* stands for a winning policy command, regardless of its provider event count.
@@ -39,7 +39,7 @@ ReadAttempt(w) ==
         /\ local' = [local EXCEPT ![w] =
               [phase |-> IF now < cap THEN "Body" ELSE "Timeout",
                op |-> row.op, ordinal |-> row.ordinal, deadline |-> cap,
-               version |-> row.version, readAt |-> now, selectedAt |-> "unset",
+               version |-> row.version, readAt |-> now, selectedAt |-> MaxAttempts + 1,
                afterLoss |-> local["A"].phase = "Gone", base |-> row.state]]
         /\ UNCHANGED <<now, row, journal, abandoned, lateAfterTimeout>>
 
