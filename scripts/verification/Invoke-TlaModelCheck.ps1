@@ -43,7 +43,7 @@ if ($ModuleName -eq 'LeaseConfirmationRace') {
 if ($ModuleName -eq 'DurableStepOutcome') {
     $sourceFiles += @('.github/workflows/durable-step-outcome.yml', 'openspec/specs/workflow-contracts/spec.md')
 }
-if ($ModuleName -in @('EphemeralAttemptElection','EphemeralRetryCapacity','EphemeralShutdown','EphemeralResourceGrant')) {
+if ($ModuleName -in @('EphemeralAttemptElection','EphemeralRetryCapacity','EphemeralShutdown','EphemeralResourceGrant','EphemeralStructuredJoin')) {
     $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- openspec/specs/quality-and-verification openspec/specs/workflow-authoring openspec/specs/workflow-contracts openspec/specs/structured-fiber-execution openspec/specs/runtime-resource-governance docs/implementation/tla-verification-coverage-plan-2026-11-27.md)
     $sourceFiles += @('tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs', 'tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json', 'tests/OrcaCore.DeveloperSurface.Guards/Fixtures/immutable-document-history.json', 'openspec/changes/reshape-developer-facing-interfaces/tasks.md')
 }

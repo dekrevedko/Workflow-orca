@@ -54,6 +54,16 @@ with Astra before crediting a different boundary.
 
 ## Finite model
 
+Implementation-audit supplement (review required before adding): T03 adds two
+rows, WhenAll/WhenAllOutcomes, for three ForEach descriptors with limit two.
+Item0 parks, item1 fails ordinarily and its freed slot must admit item2 while
+item0 remains parked. Snapshot requires waits0,2, no merge and no continuation.
+Finish item2 first: still waiting for0; finish0 last: All fails without merge,
+Outcomes merges once in index order. This directly connects the mixed-failure
+refill model witness to runtime, beyond the existing success-only refill test.
+Revised total: three declarations / 34 rows. Original design approval remains
+historical; record the supplemental approval separately in the review record.
+
 New `ephemeral-structured-join/EphemeralStructuredJoin.tla`, independent
 `StructuredJoinContract.tla`. Two fixed branches or three indexed items;
 WhenAll/WhenAllOutcomes; item admission min(node,host), concurrency 1 and 2.

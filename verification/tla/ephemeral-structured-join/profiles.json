@@ -1,0 +1,146 @@
+[
+  {
+    "name": "Safety-Parallel-All",
+    "kind": "normal",
+    "config": "Safety-Parallel-All.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-ForEach-All-1",
+    "kind": "normal",
+    "config": "Safety-ForEach-All-1.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-ForEach-All-2",
+    "kind": "normal",
+    "config": "Safety-ForEach-All-2.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Empty-All",
+    "kind": "normal",
+    "config": "Safety-Empty-All.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Parallel-Outcomes",
+    "kind": "normal",
+    "config": "Safety-Parallel-Outcomes.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-ForEach-Outcomes-1",
+    "kind": "normal",
+    "config": "Safety-ForEach-Outcomes-1.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-ForEach-Outcomes-2",
+    "kind": "normal",
+    "config": "Safety-ForEach-Outcomes-2.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Empty-Outcomes",
+    "kind": "normal",
+    "config": "Safety-Empty-Outcomes.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Witness-ReverseFailure",
+    "kind": "witness",
+    "config": "Witness-ReverseFailure.cfg",
+    "expected": "NoReverseFailure"
+  },
+  {
+    "name": "Witness-MixedOutcome",
+    "kind": "witness",
+    "config": "Witness-MixedOutcome.cfg",
+    "expected": "NoMixedOutcome"
+  },
+  {
+    "name": "Witness-FailureWithParked",
+    "kind": "witness",
+    "config": "Witness-FailureWithParked.cfg",
+    "expected": "NoFailureWithParked"
+  },
+  {
+    "name": "Witness-ParkedPending",
+    "kind": "witness",
+    "config": "Witness-ParkedPending.cfg",
+    "expected": "NoParkedPending"
+  },
+  {
+    "name": "Witness-FailureRefill",
+    "kind": "witness",
+    "config": "Witness-FailureRefill.cfg",
+    "expected": "NoReplacement"
+  },
+  {
+    "name": "Witness-CapOnePark",
+    "kind": "witness",
+    "config": "Witness-CapOnePark.cfg",
+    "expected": "NoCapOnePark"
+  },
+  {
+    "name": "Witness-TerminalBeforeFinal",
+    "kind": "witness",
+    "config": "Witness-TerminalBeforeFinal.cfg",
+    "expected": "NoTerminalBeforeFinal"
+  },
+  {
+    "name": "Witness-Completed",
+    "kind": "witness",
+    "config": "Witness-Completed.cfg",
+    "expected": "NoCompleted"
+  },
+  {
+    "name": "Witness-Empty",
+    "kind": "witness",
+    "config": "Witness-Empty.cfg",
+    "expected": "NoEmptyMerge"
+  },
+  {
+    "name": "Witness-CallbackFailure",
+    "kind": "witness",
+    "config": "Witness-CallbackFailure.cfg",
+    "expected": "NoCallbackFailure"
+  },
+  {
+    "name": "Mutant-CompletionOrder",
+    "kind": "mutation",
+    "config": "Mutant-CompletionOrder.cfg",
+    "expected": "OrderedResult"
+  },
+  {
+    "name": "Mutant-EarlyFailure",
+    "kind": "mutation",
+    "config": "Mutant-EarlyFailure.cfg",
+    "expected": "AllBeforeJoin"
+  },
+  {
+    "name": "Mutant-ReleaseOnPark",
+    "kind": "mutation",
+    "config": "Mutant-ReleaseOnPark.cfg",
+    "expected": "AdmissionBound"
+  },
+  {
+    "name": "Mutant-RepeatMerge",
+    "kind": "mutation",
+    "config": "Mutant-RepeatMerge.cfg",
+    "expected": "SingleJoin"
+  },
+  {
+    "name": "Mutant-SkipMerge",
+    "kind": "mutation",
+    "config": "Mutant-SkipMerge.cfg",
+    "expected": "PolicyDecision"
+  },
+  {
+    "name": "Mutant-RecoverAllFailure",
+    "kind": "mutation",
+    "config": "Mutant-RecoverAllFailure.cfg",
+    "expected": "PolicyDecision"
+  }
+]
