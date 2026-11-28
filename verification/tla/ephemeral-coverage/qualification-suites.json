@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "runtimeEvidence": "verification/tla/ephemeral-coverage/E07-evidence.json",
+  "runtimeEvidenceSha256": "58bf5daf19b785efacf3b4a375c41aac7a0bb5daf32778b1ebd5a952c0981eaf",
+  "suites": [
+    {
+      "id": "E01",
+      "module": "EphemeralAttemptElection",
+      "modelDirectory": "verification/tla/ephemeral-attempt-election",
+      "profileCount": 17,
+      "profilesSha256": "204ad889cfb238f9bea1525bff61a747b5ba994e09a91aff29b6d92e828a8bcc",
+      "timeoutSeconds": 300,
+      "heapMb": 1024,
+      "workflow": "ephemeral-protocols"
+    },
+    {
+      "id": "E02",
+      "module": "EphemeralRetryCapacity",
+      "modelDirectory": "verification/tla/ephemeral-retry-capacity",
+      "profileCount": 35,
+      "profilesSha256": "3cb93028dab1be022322231c47bac3d1ebc9ece3920e2edceb7e606a47ea5666",
+      "timeoutSeconds": 300,
+      "heapMb": 1024,
+      "workflow": "ephemeral-protocols"
+    },
+    {
+      "id": "E03",
+      "module": "EphemeralShutdown",
+      "modelDirectory": "verification/tla/ephemeral-shutdown-quiescence",
+      "profileCount": 29,
+      "profilesSha256": "84697f5a03b5cf5365b29b3b674654d9b6fbdec8c8a44e74828e0ea95907493b",
+      "timeoutSeconds": 300,
+      "heapMb": 1024,
+      "workflow": "ephemeral-protocols"
+    },
+    {
+      "id": "E04",
+      "module": "EphemeralResourceGrant",
+      "modelDirectory": "verification/tla/ephemeral-resource-grant",
+      "profileCount": 27,
+      "profilesSha256": "5c5692c3fc94e76f821099868312445f2545ef0a523389bceb2d641e8e8e62cb",
+      "timeoutSeconds": 300,
+      "heapMb": 1024,
+      "workflow": "ephemeral-protocols"
+    },
+    {
+      "id": "E05",
+      "module": "EphemeralStructuredJoin",
+      "modelDirectory": "verification/tla/ephemeral-structured-join",
+      "profileCount": 24,
+      "profilesSha256": "91a7d8d317721f6acd43ec644afc12f6a1921c9a2ac261ec757206de8216b32b",
+      "timeoutSeconds": 300,
+      "heapMb": 1024,
+      "workflow": "ephemeral-protocols"
+    },
+    {
+      "id": "E06",
+      "module": "EphemeralContinuation",
+      "modelDirectory": "verification/tla/ephemeral-continuation",
+      "profileCount": 42,
+      "profilesSha256": "dc731b6c0e7985ad16c0dc934bbc2747891b43a36a17c171616294e0e3ef99ab",
+      "timeoutSeconds": 300,
+      "heapMb": 1024,
+      "workflow": "ephemeral-protocols"
+    },
+    {
+      "id": "E07",
+      "module": "EphemeralRetentionEligibility",
+      "modelDirectory": "verification/tla/ephemeral-retention",
+      "profileCount": 24,
+      "profilesSha256": "93f0ad8b70f874eb096e713fd1016fba24dd29bf57760121060242ed1f027394",
+      "timeoutSeconds": 300,
+      "heapMb": 1024,
+      "workflow": "ephemeral-protocols"
+    },
+    {
+      "id": "StartIdempotency",
+      "module": "StartIdempotency",
+      "modelDirectory": "verification/tla/start-idempotency",
+      "profileCount": 8,
+      "profilesSha256": "4723d118ab09fab69d31f3abd46864fedbd2fa5d124c82aa5db7e23588fdd3ab",
+      "timeoutSeconds": 300,
+      "heapMb": 1024,
+      "workflow": "start-idempotency"
+    },
+    {
+      "id": "StartKeyRetirement",
+      "module": "StartKeyRetirement",
+      "modelDirectory": "verification/tla/start-key-retirement",
+      "profileCount": 10,
+      "profilesSha256": "301253ab157464d47c29a2f59fb51f3fa9a6cbda259810ac9b1149248ab9f7a0",
+      "timeoutSeconds": 300,
+      "heapMb": 1024,
+      "workflow": "start-idempotency"
+    }
+  ]
+}
