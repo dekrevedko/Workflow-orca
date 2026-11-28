@@ -55,8 +55,13 @@ var inbox = container.GetRequiredService<IWorkflowInboxStore>();
 var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(events), new DurableDefinitionRegistry(container), clock,
     new DurableDriverBudget(1, TimeSpan.FromMinutes(1)), projectionStore: projections);
 var initial = Workflow.Durable<State>(DefinitionId.Parse(info.DefinitionId), DefinitionVersion.Initial).Init<string>(_ => new State()).Then<Gate>();
-var definition = (dynamic ? initial.Then<DynamicWait>() : initial.Wait(Contracts.Typed, _ => Contracts.Correlation)).Then<Consumer>().Then<Following>().End().Build();
+var definition = (dynamic ? initial.Then<DynamicWait>() : initial.Wait(Descriptors.Create(), _ => Contracts.Correlation)).Then<Consumer>().Then<Following>().End().Build();
 runtime.RegisterDefinition(definition);
+if (dynamic && stage != "seed")
+{
+    if (Environment.GetEnvironmentVariable("ORCACORE_D01_CHALLENGE_PREWARM") == "1") _ = Descriptors.Create();
+    Require(Descriptors.Creations == 0, "D01.DescriptorPrewarm: dynamic recovery must start before any awaited descriptor construction.");
+}
 InstanceId id;
 if (stage == "seed")
 {
@@ -67,7 +72,7 @@ if (stage == "seed")
     if (dynamic) await Until(async () => (await Aggregate()).WaitState.ActiveWaits.Count == 1);
     else Require((await Aggregate()).WaitState.ActiveWaits.Count == 0, "Buffered seed must precede wait registration.");
     var accepted = await container.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(WorkflowInboundEvent<Payload>.Create(
-        Contracts.Typed, Contracts.Input, Contracts.Correlation, Contracts.Cause, Contracts.Original,
+        Descriptors.Create(), Contracts.Input, Contracts.Correlation, Contracts.Cause, Contracts.Original,
         new WorkflowEventRoute.Direct(id), new Payload { Value = "cold-proof" }));
     Require(accepted is WorkflowEventAcceptanceResult.Accepted, "Public callback ingress must accept.");
     if (!dynamic) await Until(async () => (await events.LoadCheckpointAsync(id, CancellationToken.None)).Value.RuntimeState.PendingResumes.Count == 1);
@@ -75,7 +80,7 @@ if (stage == "seed")
     var tail = await events.LoadTailAsync(new WorkflowStreamId(id), checkpoint.StreamVersion, CancellationToken.None);
     Require(dynamic ? tail.OfType<WorkflowWaitMatchedEvent>().Count() == 1 && checkpoint.RuntimeState.PendingResumes.Count == 0 : tail.Count == 0 && checkpoint.RuntimeState.PendingResumes.Count == 1,
         "Seed must expose actual active matched-tail or buffered atomic-checkpoint cut.");
-    Require(recorder.Seen.Count == 0, "No consuming body may execute in seed process.");
+    Require(recorder.ConsumerCalls == 0 && recorder.Seen.Count == 0, "No consuming body may execute in seed process.");
 }
 else
 {
@@ -89,16 +94,18 @@ else
         var owned = DurableExecutionEnvelopeV2.Deserialize(pending.Payload).OwnedObligations.Single(o => o.ObligationId == resume.WaitId.ToString());
         var expected = "orcacore-resume-payload-v1:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(typeof(Payload).AssemblyQualifiedName!)));
         Require(owned.PayloadTypeBinding == expected && resume.OriginalOccurredAt == Contracts.Original.ToUniversalTime() && Equals(resume.OriginalCausationEventId, Contracts.Cause), "Actual provider must preserve proof and original metadata.");
-        Require(recorder.Seen.Count == 0, "No consuming body may execute in admission process.");
+        Require(recorder.ConsumerCalls == 0 && recorder.Seen.Count == 0, "No consuming body may execute in admission process.");
+        if (dynamic) Require(Descriptors.Creations == 0, "D01.DescriptorPrewarm: admission constructed an awaited descriptor before body entry.");
     }
     else if (stage == "read")
     {
         clock.Now = Contracts.Match.AddDays(4);
         await Until(async () => (await projections.GetAsync(id, CancellationToken.None)).Value.Status == WorkflowInstanceStatus.Completed);
-        Require(recorder.Seen.Count == 1 && recorder.Following.Count == 1 && !recorder.Following[0], "Exactly first eligible business step owns the envelope.");
+        Require(recorder.ConsumerCalls == 1 && recorder.Seen.Count == 1 && recorder.Following.Count == 1 && !recorder.Following[0], "Exactly first eligible business step owns the envelope.");
+        if (dynamic) Require(recorder.DescriptorCreationsAtEntry == 0, "D01.DescriptorPrewarm: read constructed an awaited descriptor before business entry.");
         var seen = recorder.Seen[0];
         Require(Equals(seen.EventId, Contracts.Input) && Equals(seen.CausationEventId, Contracts.Cause) && Equals(seen.CorrelationId, Contracts.Correlation) &&
-            Equals(seen.EventContract.EventName, Contracts.Typed.EventName) && Equals(seen.EventContract.Version, Contracts.Typed.Version) && seen.OccurredAt == Contracts.Original.ToUniversalTime() && seen.OccurredAt.Offset == TimeSpan.Zero, "Independent public metadata tuple must match.");
+            Equals(seen.EventContract.EventName, Contracts.Name) && Equals(seen.EventContract.Version, Contracts.Version) && seen.OccurredAt == Contracts.Original.ToUniversalTime() && seen.OccurredAt.Offset == TimeSpan.Zero, "Independent public metadata tuple must match.");
         Require(recorder.Value == "cold-proof" && recorder.WrongType is ArgumentException, "Cold type check must reject a JSON-compatible wrong type.");
         var all = await events.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, CancellationToken.None);
         var match = all.OfType<WorkflowWaitMatchedEvent>().Single();
@@ -109,9 +116,18 @@ else
     else throw new ArgumentException("Unknown stage.");
 }
 var actual = await events.LoadCheckpointAsync(id, CancellationToken.None);
+var providerAssembly = events.GetType().Assembly;
+var runtimeAssembly = typeof(DurableWorkflowRuntime).Assembly;
+var workerAssembly = typeof(Consumer).Assembly;
 var proof = new { providerName, schema, scenario = dynamic ? "active-dynamic-typed" : "buffered-structural-typed", stage, processId = Environment.ProcessId,
     definitionId = info.DefinitionId, instanceId = id.ToString(), source = typeof(DurableWorkflowRuntime).Assembly.GetName().Name,
     assemblySha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(typeof(DurableWorkflowRuntime).Assembly.Location))),
+    workerAssemblySha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(workerAssembly.Location))),
+    providerAssemblyName = providerAssembly.GetName().Name, providerAssemblyVersion = providerAssembly.GetName().Version?.ToString(),
+    providerAssemblySha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(providerAssembly.Location))),
+    providerInformationalVersion = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(providerAssembly)?.InformationalVersion,
+    runtimeInformationalVersion = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(runtimeAssembly)?.InformationalVersion,
+    descriptorCreations = Descriptors.Creations, descriptorCreationsAtConsumerEntry = recorder.DescriptorCreationsAtEntry, consumerCalls = recorder.ConsumerCalls,
     checkpointVersion = actual.Value.StreamVersion.Value, pending = actual.Value.RuntimeState.PendingResumes.Count, consumedBodies = recorder.Seen.Count, followingBodies = recorder.Following.Count,
     expectedEvent = Contracts.Input.Value, expectedCause = Contracts.Cause.Value, expectedOccurredAt = Contracts.Original.ToUniversalTime(), expectedPayload = "cold-proof", success = true };
 var json = JsonSerializer.Serialize(proof);
@@ -136,7 +152,8 @@ public sealed class Payload { public string Value { get; set; } = ""; }
 public sealed class WrongPayload { public string Value { get; set; } = ""; }
 public static class Contracts
 {
-    public static readonly WorkflowEventContract<Payload> Typed = WorkflowEventContract<Payload>.Create(EventName.Create("cold-dynamic-v7"), new EventContractVersion(7));
+    public static readonly EventName Name = EventName.Create("cold-dynamic-v7");
+    public static readonly EventContractVersion Version = new(7);
     public static readonly CorrelationId Correlation = CorrelationId.Create("cold-R");
     public static readonly EventId Input = EventId.Create("cold-E");
     public static readonly EventId Cause = EventId.Create("cold-C");
@@ -144,20 +161,32 @@ public static class Contracts
     public static readonly DateTimeOffset Match = new(2026, 11, 2, 20, 0, 0, TimeSpan.Zero);
 }
 public sealed class Clock : TimeProvider { public DateTimeOffset Now { get; set; } = Contracts.Match; public override DateTimeOffset GetUtcNow() => Now; }
-public sealed class Recorder { public List<EventEnvelope> Seen { get; } = []; public List<bool> Following { get; } = []; public string? Value; public Exception? WrongType; }
+public sealed class Recorder { public int ConsumerCalls; public int DescriptorCreationsAtEntry = -1; public List<EventEnvelope> Seen { get; } = []; public List<bool> Following { get; } = []; public string? Value; public Exception? WrongType; }
 public sealed class Gate : IStep<State> { public ValueTask<StepResult> ExecuteAsync(StepContext<State> c, CancellationToken t) => ValueTask.FromResult<StepResult>(new StepResult.Completed()); }
-public sealed class DynamicWait : IStep<State> { public ValueTask<StepResult> ExecuteAsync(StepContext<State> c, CancellationToken t) => ValueTask.FromResult<StepResult>(new StepResult.WaitForEvent(Contracts.Typed, Contracts.Correlation)); }
+public sealed class DynamicWait : IStep<State> { public ValueTask<StepResult> ExecuteAsync(StepContext<State> c, CancellationToken t) => ValueTask.FromResult<StepResult>(new StepResult.WaitForEvent(Descriptors.Create(), Contracts.Correlation)); }
 public sealed class Consumer(Recorder recorder) : IStep<State>
 {
     public ValueTask<StepResult> ExecuteAsync(StepContext<State> c, CancellationToken t)
     {
+        recorder.ConsumerCalls++;
+        recorder.DescriptorCreationsAtEntry = Descriptors.Creations;
         if (c.ResumedEvent is { } seen)
         {
-            recorder.Seen.Add(seen); recorder.Value = seen.GetPayload(Contracts.Typed).Value;
-            try { _ = seen.GetPayload(WorkflowEventContract<WrongPayload>.Create(Contracts.Typed.EventName, Contracts.Typed.Version)); }
+            recorder.Seen.Add(seen); recorder.Value = seen.GetPayload(Descriptors.Create()).Value;
+            try { _ = seen.GetPayload(WorkflowEventContract<WrongPayload>.Create(Contracts.Name, Contracts.Version)); }
             catch (Exception e) { recorder.WrongType = e; }
         }
         return ValueTask.FromResult<StepResult>(new StepResult.Completed());
     }
 }
 public sealed class Following(Recorder recorder) : IStep<State> { public ValueTask<StepResult> ExecuteAsync(StepContext<State> c, CancellationToken t) { recorder.Following.Add(c.ResumedEvent != null); return ValueTask.FromResult<StepResult>(new StepResult.Completed()); } }
+
+public static class Descriptors
+{
+    public static int Creations;
+    public static WorkflowEventContract<Payload> Create()
+    {
+        Interlocked.Increment(ref Creations);
+        return WorkflowEventContract<Payload>.Create(Contracts.Name, Contracts.Version);
+    }
+}

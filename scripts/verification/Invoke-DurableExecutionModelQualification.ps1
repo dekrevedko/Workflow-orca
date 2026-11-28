@@ -15,6 +15,11 @@ foreach($suite in @(@{id='durable-wait-handoff';module='DurableWaitHandoff';coun
  if($code -ne 0){throw 'Native model runner failed'}
  $doc=Get-Content "$output/results.json" -Raw|ConvertFrom-Json
  if(@($doc.results).Count -ne $profiles.Count){throw 'Omitted profile'}
+ $expectedNames=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+ $actualNames=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+ foreach($entry in $profiles){if(!$expectedNames.Add([string]$entry.name)){throw 'Duplicate manifest profile'}}
+ foreach($row in $doc.results){if(!$actualNames.Add([string]$row.profile)){throw 'Duplicate result profile'}}
+ if(!$actualNames.SetEquals($expectedNames)){throw 'Actual all-profile set differs from manifest'}
  $ordinary=@($profiles|Where-Object kind -CNE 'assumption');$ordinaryDoc=[pscustomobject]@{sourceRevision=$doc.sourceRevision;dirtyDiffSha256=$doc.dirtyDiffSha256;results=@($doc.results|Where-Object kind -CNE 'assumption')}
  Assert-EphemeralModelEvidence $ordinary $ordinaryDoc $code $revision
  foreach($row in $doc.results){
@@ -25,8 +30,9 @@ foreach($suite in @(@{id='durable-wait-handoff';module='DurableWaitHandoff';coun
    $config=Get-Content "$output/$($row.profile)/$($entry[0].config)" -Raw
    $property=@([regex]::Matches($config,'(?m)^PROPERTY\s+(\w+)\s*$'))
    if($property.Count -ne 1 -or $property[0].Groups[1].Value -cne $row.expected -or $config -match '(?m)^PROPERTIES\b'){throw 'Expected sole temporal property'}
-   if($row.status -cne 'expected-counterexample' -or $row.exitCode -eq 0 -or !$row.temporalViolation -or @($row.violatedProperties).Count -ne 0){throw 'Wrong temporal classification'}
+   if($row.status -cne 'expected-counterexample' -or $row.exitCode -ne 13 -or !$row.temporalViolation -or @($row.violatedProperties).Count -ne 0){throw 'Wrong temporal classification'}
    $log=Get-Content "$output/$($row.profile)/tlc.log" -Raw
+   if($row.stateCounts -notmatch '\b0 states left on queue\b'){throw 'Incomplete temporal control search'}
    if($log -notmatch 'Temporal properties were violated' -or $log -notmatch 'State \d+: Stuttering|Back to state'){throw 'Missing temporal trace'}
   }
  }

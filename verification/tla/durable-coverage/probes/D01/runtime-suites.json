@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "suites": [
+    {
+      "id": "D01",
+      "project": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
+      "filter": "FullyQualifiedName~DurableResumeMetadataTests",
+      "expectation": "verification/tla/durable-coverage/probes/D01/expected-tests.json",
+      "count": 46
+    },
+    {
+      "id": "LegacyProviderJSON",
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "filter": "FullyQualifiedName~DurableResumeLegacyJsonTests",
+      "expectation": "verification/tla/durable-coverage/probes/D01/expected-provider-json-tests.json",
+      "count": 4
+    }
+  ]
+}

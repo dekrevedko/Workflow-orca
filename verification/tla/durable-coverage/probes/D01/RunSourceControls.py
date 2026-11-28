@@ -4,7 +4,7 @@ No expected-red run is credited unless compilation/discovery succeeds, at least
 one targeted assertion fails, adjacent cases pass, and exact source is restored.
 """
 from pathlib import Path
-import argparse, hashlib, json, os, subprocess, xml.etree.ElementTree as ET
+import argparse, hashlib, json, os, re, subprocess, xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--worktree', required=True)
@@ -25,15 +25,40 @@ legacy = 'ActualOldWriterBytes_ReplayMatchedTailOrMaterializedPendingWithoutInve
 retry = 'EnteredRetry_ConsumesBeforeParkingAndKeepsOperationIdentity'
 tests = repo/'tests/OrcaCore.Engine.Durable.Tests/Driver/DurableResumeMetadataTests.cs'
 code = tests.read_text(encoding='utf-8-sig').splitlines()
-def line(needle):
-    rows = [n+1 for n, value in enumerate(code) if needle in value]
-    if len(rows) != 1: raise RuntimeError(('Ambiguous assertion line', needle, rows))
+fixture = json.loads((repo/'verification/tla/durable-coverage/probes/D01/expected-tests.json').read_text(encoding='utf-8-sig'))
+if fixture['schemaVersion']!=1 or fixture['expectedCount']!=46 or fixture['sourceTestPath']!='tests/OrcaCore.Engine.Durable.Tests/Driver/DurableResumeMetadataTests.cs': raise RuntimeError('Unknown reviewed test inventory.')
+required_names = set(fixture['names'])
+if len(required_names) != len(fixture['names']) or len(required_names) != 46 or hashlib.sha256(tests.read_text(encoding='utf-8-sig').encode()).hexdigest() != fixture['sourceTestSha256']:
+    raise RuntimeError('The reviewed exact test inventory/source differs.')
+def line(method_name, needle):
+    starts = [n for n,value in enumerate(code) if 'public async Task '+method_name+'(' in value]
+    if len(starts)!=1: raise RuntimeError(('Ambiguous method',method_name))
+    start=starts[0]
+    end=next((n for n in range(start+1,len(code)) if re.match(r'\s*public async Task \w+\(',code[n])),len(code))
+    rows=[n+1 for n in range(start,end) if needle in code[n]]
+    if len(rows)!=1: raise RuntimeError(('Ambiguous assertion',method_name,needle,rows))
     return rows[0]
+def expected_failure(control, name):
+    modern='.'+method+'(' in name
+    old='.'+legacy+'(' in name
+    policy='.'+retry+'(' in name
+    values={k:v.strip('"') for k,v in re.findall(r'(\w+): ("[^"]*"|\w+)',name)}
+    yes=lambda key:values.get(key)=='True'
+    return {
+        'active-cause': modern and not yes('buffered') and yes('cause'),
+        'buffered-occurrence': modern and yes('buffered'),
+        'checkpoint-reload-cause': modern and yes('cause'),
+        'old-five-argument-factory': (modern and (yes('cause') or (yes('dynamic') and yes('typed')))) or (old and values.get('label')=='dynamic'),
+        'dynamic-strict-binding': (modern and yes('dynamic') and yes('typed')) or (old and values.get('label')=='dynamic'),
+        'positive-retry-consumption': policy and values.get('seconds')=='60',
+        'pre-body-resume-handover': modern,
+        'legacy-current-clock-fallback': old
+    }[control]
 base = 'src/OrcaCore.Engine.Durable/'
 controls = [
  ('active-cause', base+'Aggregates/DurableWaitTimerCommandHandler.cs', '                OriginalCausationEventId = command.Envelope.CausationEventId,', '', method, 'pendingRow.OriginalCausationEventId.Should().Be(cause ? CauseId : null);'),
  ('buffered-occurrence', base+'Aggregates/DurableWaitTimerCommandHandler.cs', 'OriginalOccurredAt = pendingEnvelope.OccurredAt.ToUniversalTime(),', 'OriginalOccurredAt = command.RequestedAt,', method, 'pendingRow.OriginalOccurredAt.Should().Be(Original.ToUniversalTime());'),
- ('checkpoint-reload-cause', base+'Execution/DurableCheckpointMapper.cs', '                    OriginalCausationEventId = pending.OriginalCausationEventId,', '', method, 'envelope.CausationEventId.Should().Be(cause ? CauseId : null);'),
+ ('checkpoint-reload-cause', base+'Execution/DurableCheckpointMapper.cs', '                    OriginalCausationEventId = pending.OriginalCausationEventId,', '', method, 'pendingRow.OriginalCausationEventId.Should().Be(cause ? CauseId : null);'),
  ('old-five-argument-factory', base+'Driver/StepContextContracts.cs', 'new(eventId, eventContract, correlationId, occurredAt, payload, causationEventId, payloadTypeBinding, strictDurableBinding: true);', 'new(eventId, eventContract, correlationId, occurredAt, payload);', method, 'envelope.CausationEventId.Should().Be(cause ? CauseId : null);'),
  ('dynamic-strict-binding', base+'Driver/StepContextContracts.cs', 'strictDurableBinding: true', 'strictDurableBinding: false', method, 'recorder.WrongType.Should().BeOfType<ArgumentException>("a JSON-compatible nominally distinct type must reject");'),
  ('positive-retry-consumption', base+'Driver/DurableFiberDriverExecutor.cs', '                                            ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),', '', retry, 'checkpoint.RuntimeState.PendingResumes.Should().BeEmpty("retry must consume before timer advancement");'),
@@ -41,7 +66,7 @@ controls = [
  ('legacy-current-clock-fallback', base+'Driver/DurableFiberDriverExecutor.Utilities.cs', 'pending.OriginalOccurredAt ?? pending.MatchedAt,', 'pending.OriginalOccurredAt ?? DateTimeOffset.UtcNow,', legacy, 'seen.OccurredAt.Should().Be(Matched);')
 ]
 records = []
-def run(name, selected, expected_failure=False, target_line=None):
+def run(name, selected, negative=False, target=None, assertion=None):
     folder = output/name
     folder.mkdir()
     trx = folder/'result.trx'
@@ -60,17 +85,27 @@ def run(name, selected, expected_failure=False, target_line=None):
     if counters is None or any(int(counters.get(k, '-1')) != n for k,n in [('total',len(rows)),('executed',len(rows)),('passed',len(passed)),('failed',len(failed))]): raise RuntimeError('Counter mismatch.')
     if any(int(v) != 0 for k,v in counters.attrib.items() if k not in ['total','executed','passed','failed']): raise RuntimeError('Unqualified counters.')
     targeted=[]
-    if expected_failure:
+    if negative:
         selectors = [part.split('~',1)[1] for part in selected.split('|')]
         expected_names = {name for name in baseline_names if any(selector in name for selector in selectors)}
         if set(names) != expected_names: raise RuntimeError((name,'Incomplete selected case set.'))
-        if result.returncode == 0 or not failed or not passed: raise RuntimeError((name,'Need targeted failure and adjacent passing cases.'))
+        expected_failed={value for value in expected_names if expected_failure(name,value)}
+        if result.returncode != 1 or not failed or not passed or {v.get('testName') for v in failed} != expected_failed:
+            raise RuntimeError((name,'Wrong exit or exact failed/passed schedule set.'))
+        allowed={target:[line(target,assertion)]}
+        if name in ['old-five-argument-factory','dynamic-strict-binding']:
+            allowed.setdefault(method,[]).append(line(method,'recorder.WrongType.Should().BeOfType<ArgumentException>("a JSON-compatible nominally distinct type must reject");'))
+            allowed[legacy]=[line(legacy,'else { observation.Value.Should().BeNull();')]
+        if name=='pre-body-resume-handover':
+            allowed[method].append(line(method,'recorder.Attempts.Should().BeEmpty("no consuming business invocation precedes the admitted checkpoint");'))
         for row in failed:
             stack=row.find('.//{*}StackTrace')
-            if stack is not None and f'DurableResumeMetadataTests.cs:line {target_line}' in (stack.text or ''): targeted.append(row.get('testName'))
-        if not targeted: raise RuntimeError((name,'Missing intended assertion line',target_line))
-    elif result.returncode != 0 or failed or len(passed)!=46: raise RuntimeError((name,'Exact46 positive cases required.'))
-    record=dict(name=name,sourceRevision=source,command=command,nativeExit=result.returncode,total=len(rows),passed=len(passed),failed=len(failed),targetAssertionLine=target_line,targetedFailingNames=targeted,executedNames=names,trxSha256=hashlib.sha256(trx.read_bytes()).hexdigest())
+            matching=[method_name for method_name in allowed if '.'+method_name+'(' in row.get('testName','')]
+            if len(matching)!=1 or stack is None or not any(f'DurableResumeMetadataTests.cs:line {n}' in (stack.text or '') for n in allowed[matching[0]]):
+                raise RuntimeError((name,'Unrelated failure instead of approved assertion',row.get('testName')))
+            targeted.append(row.get('testName'))
+    elif result.returncode != 0 or failed or set(names)!=required_names: raise RuntimeError((name,'Exact46 positive names required.'))
+    record=dict(name=name,sourceRevision=source,command=command,nativeExit=result.returncode,total=len(rows),passed=len(passed),failed=len(failed),targetAssertionLines=allowed if negative else {},targetedFailingNames=targeted,executedNames=names,trxSha256=hashlib.sha256(trx.read_bytes()).hexdigest())
     (folder/'result.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     return record
 records.append(run('positive-before','FullyQualifiedName~DurableResumeMetadataTests'))
@@ -84,7 +119,7 @@ for name,path,before,after,target,assertion in controls:
         changed=text.replace(before,after)
         file.write_text(changed,encoding='utf-8',newline='\n')
         selected='FullyQualifiedName~'+target+'|FullyQualifiedName~'+(method if target==legacy else legacy)
-        record=run(name,selected,True,line(assertion))
+        record=run(name,selected,True,target,assertion)
         (output/name/'source.patch').write_text(git('diff','--binary','HEAD'),encoding='utf-8')
         record.update(sourcePath=path,beforeSha256=hashlib.sha256(original).hexdigest(),mutatedSha256=hashlib.sha256(file.read_bytes()).hexdigest(),removed=before,inserted=after)
         records.append(record)

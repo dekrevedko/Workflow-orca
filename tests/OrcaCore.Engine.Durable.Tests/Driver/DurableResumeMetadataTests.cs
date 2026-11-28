@@ -74,6 +74,7 @@ public sealed class DurableResumeMetadataTests
         if (!beforeEnvelope.Fibers.Any(f => f.ResumeFromWaitId != null && f.AttemptInFlight))
             await runtime.DriveAsync(begun.InstanceId, token);
         recorder.Seen.Should().BeEmpty("one-command attempt admission must checkpoint before business entry");
+        recorder.Attempts.Should().BeEmpty("no consuming business invocation precedes the admitted checkpoint");
         var pending = (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value;
         (await store.LoadTailAsync(new WorkflowStreamId(begun.InstanceId), pending.StreamVersion, token)).Should().BeEmpty("explicit materialized zero-tail cut");
         var pendingRow = pending.RuntimeState.PendingResumes.Single();
@@ -155,6 +156,7 @@ public sealed class DurableResumeMetadataTests
         recorder.Attempts.Should().NotBeEmpty("the entered consumer must run");
         if (seconds > 0) recorder.Attempts.Should().ContainSingle("the timer is still in the future");
         var checkpoint = (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value;
+        checkpoint.RuntimeState.PendingResumes.Should().BeEmpty("retry must consume before timer advancement");
         var committedMatches = (await Events(store, begun.InstanceId)).OfType<WorkflowWaitMatchedEvent>().ToArray();
         var consumed = (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle().Subject;
         consumed.WaitId.Should().Be(committedMatches.Single().WaitId);
@@ -163,7 +165,6 @@ public sealed class DurableResumeMetadataTests
             var scheduled = (await Events(store, begun.InstanceId)).OfType<WorkflowTimerScheduledEvent>().Should().ContainSingle().Subject;
             scheduled.CommandId.Should().Be(consumed.CommandId, "timer parking and exact consumption must share one commit command");
         }
-        checkpoint.RuntimeState.PendingResumes.Should().BeEmpty("retry must consume before timer advancement");
         (await Aggregate(store, begun.InstanceId)).WaitState.PendingResumes.Should().BeEmpty();
         (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle();
         var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);

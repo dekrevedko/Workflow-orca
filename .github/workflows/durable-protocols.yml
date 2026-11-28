@@ -1,0 +1,129 @@
+name: Durable protocol qualification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'verification/tla/**'
+      - 'scripts/verification/**'
+      - 'openspec/**'
+      - 'docs/specs/**'
+      - 'docs/durable-driver-lane-host.md'
+      - 'docs/implementation/tla-durable-verification-plan-2026-11-27.md'
+      - 'Directory.*'
+      - 'global.json'
+      - 'OrcaCore.slnx'
+      - '.editorconfig'
+      - '.gitattributes'
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'verification/tla/**'
+      - 'scripts/verification/**'
+      - 'openspec/**'
+      - 'docs/specs/**'
+      - 'docs/durable-driver-lane-host.md'
+      - 'docs/implementation/tla-durable-verification-plan-2026-11-27.md'
+      - 'Directory.*'
+      - 'global.json'
+      - 'OrcaCore.slnx'
+      - '.editorconfig'
+      - '.gitattributes'
+
+permissions:
+  contents: read
+
+jobs:
+  runtime-and-models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Exact resumed-metadata runtime qualification
+        shell: pwsh
+        run: ./scripts/verification/Invoke-DurableResumeRuntimeQualification.ps1 -OutputDirectory .codex-run/durable-ci/runtime
+      - name: Eight actual source-removal controls
+        shell: pwsh
+        run: |
+          $control = Join-Path $env:RUNNER_TEMP 'durable-d01-controls'
+          git worktree add --detach $control HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Isolated control worktree creation failed.' }
+          try {
+            python3 verification/tla/durable-coverage/probes/D01/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/source-controls"
+            if ($LASTEXITCODE -ne 0) { throw 'Source-control qualification failed.' }
+          } finally {
+            git worktree remove $control
+          }
+      - name: All forty execution model profiles
+        shell: pwsh
+        run: ./scripts/verification/Invoke-DurableExecutionModelQualification.ps1 -OutputDirectory $PWD/.codex-run/durable-ci/models
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: durable-runtime-and-models
+          path: .codex-run/durable-ci
+          if-no-files-found: error
+
+  cold-provider:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [PostgreSQL, SQLServer]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Public ingress and cold-process provider cases
+        shell: pwsh
+        env:
+          D01_PROVIDER: ${{ matrix.provider }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'durable-d01-ci'
+          if ($env:D01_PROVIDER -ceq 'PostgreSQL') {
+            docker run -d --name $name -e POSTGRES_USER=orca -e POSTGRES_PASSWORD=d01_ci_password -e POSTGRES_DB=orca -p 5432:5432 postgres:17-alpine
+            $env:ORCACORE_D01_CONNECTION = 'Host=127.0.0.1;Port=5432;Database=orca;Username=orca;Password=d01_ci_password'
+          } else {
+            docker run -d --name $name -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=D01_CiPassword_2026 -e MSSQL_PID=Developer -p 1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+            $env:ORCACORE_D01_CONNECTION = 'Server=127.0.0.1,1433;Database=master;User Id=sa;Password=D01_CiPassword_2026;TrustServerCertificate=True'
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Database container failed to start.' }
+          try {
+            $ready = $false
+            for ($n=0; $n -lt 60; $n++) {
+              $logs = docker logs $name 2>&1 | Out-String
+              if (($env:D01_PROVIDER -ceq 'PostgreSQL' -and $logs -match 'database system is ready to accept connections') -or ($env:D01_PROVIDER -ceq 'SQLServer' -and $logs -match 'SQL Server is now ready for client connections')) { $ready=$true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (!$ready) { throw 'Database readiness was not observed.' }
+            New-Item -ItemType Directory -Path .codex-run/durable-ci -Force | Out-Null
+            docker inspect $name > .codex-run/durable-ci/container.json
+            foreach ($case in @('dynamic','buffered')) {
+              $leaf = ($env:D01_PROVIDER + '_' + $case + '_ci').ToLowerInvariant()
+              ./verification/tla/durable-coverage/probes/D01/Invoke-ColdResumeProbe.ps1 -Provider $env:D01_PROVIDER -Scenario $case -OutputDirectory ".codex-run/durable-ci/$leaf"
+            }
+          } finally {
+            docker rm -f -v $name
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: durable-cold-${{ matrix.provider }}
+          path: .codex-run/durable-ci
+          if-no-files-found: error
