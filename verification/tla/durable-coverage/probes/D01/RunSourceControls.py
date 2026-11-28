@@ -51,7 +51,7 @@ def expected_failure(control, name):
         'old-five-argument-factory': (modern and (yes('cause') or (yes('dynamic') and yes('typed')))) or (old and values.get('label')=='dynamic'),
         'dynamic-strict-binding': (modern and yes('dynamic') and yes('typed')) or (old and values.get('label')=='dynamic'),
         'positive-retry-consumption': policy and values.get('seconds')=='60',
-        'pre-body-resume-handover': modern,
+        'pre-body-resume-handover': modern or (old and not yes('materialized')),
         'legacy-current-clock-fallback': old
     }[control]
 base = 'src/OrcaCore.Engine.Durable/'
@@ -96,8 +96,11 @@ def run(name, selected, negative=False, target=None, assertion=None):
         if name in ['old-five-argument-factory','dynamic-strict-binding']:
             allowed.setdefault(method,[]).append(line(method,'recorder.WrongType.Should().BeOfType<ArgumentException>("a JSON-compatible nominally distinct type must reject");'))
             allowed[legacy]=[line(legacy,'else { observation.Value.Should().BeNull();')]
+        if name=='checkpoint-reload-cause':
+            allowed[method].append(line(method,'envelope.CausationEventId.Should().Be(cause ? CauseId : null);'))
         if name=='pre-body-resume-handover':
             allowed[method].append(line(method,'recorder.Attempts.Should().BeEmpty("no consuming business invocation precedes the admitted checkpoint");'))
+            allowed[legacy]=[line(legacy,'observation.Envelope.Should().NotBeNull("legacy first consumer must own its matched envelope");')]
         for row in failed:
             stack=row.find('.//{*}StackTrace')
             matching=[method_name for method_name in allowed if '.'+method_name+'(' in row.get('testName','')]

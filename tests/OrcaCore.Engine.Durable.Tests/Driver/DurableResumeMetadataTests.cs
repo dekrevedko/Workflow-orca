@@ -327,7 +327,8 @@ public sealed class DurableResumeMetadataTests
         if (!materialized)
             (await store.AppendAsync(new ProviderCommitBatch { StreamId = new WorkflowStreamId(envelope.InstanceId), ExpectedVersion = version, Events = [matched] }, token)).IsSuccess.Should().BeTrue();
         (await store.LoadTailAsync(new WorkflowStreamId(envelope.InstanceId), version, token)).Should().HaveCount(materialized ? 0 : 1);
-        await Until(() => Task.FromResult(observation.Envelope != null), runtime, envelope.InstanceId);
+        await Until(() => Task.FromResult(observation.Calls == 1), runtime, envelope.InstanceId);
+        observation.Envelope.Should().NotBeNull("legacy first consumer must own its matched envelope");
         var seen = observation.Envelope!;
         seen.EventId.Should().Be(EventId.Create("legacy-" + label + "-E"));
         seen.OccurredAt.Should().Be(Matched);

@@ -72,7 +72,14 @@ jobs:
         if: always()
         with:
           name: durable-runtime-and-models
-          path: .codex-run/durable-ci
+          path: |
+            .codex-run/durable-ci/**/*.json
+            .codex-run/durable-ci/**/*.trx
+            .codex-run/durable-ci/**/*.log
+            .codex-run/durable-ci/**/*.cfg
+            .codex-run/durable-ci/**/*.tla
+            .codex-run/durable-ci/**/*.patch
+          include-hidden-files: true
           if-no-files-found: error
 
   cold-provider:
@@ -113,7 +120,9 @@ jobs:
             }
             if (!$ready) { throw 'Database readiness was not observed.' }
             New-Item -ItemType Directory -Path .codex-run/durable-ci -Force | Out-Null
-            docker inspect $name > .codex-run/durable-ci/container.json
+            $container = (docker inspect $name | ConvertFrom-Json)[0]
+            $image = (docker image inspect $container.Image | ConvertFrom-Json)[0]
+            [ordered]@{containerId=$container.Id;imageId=$container.Image;image=$container.Config.Image;repoDigests=$image.RepoDigests;status=$container.State.Status} | ConvertTo-Json -Depth 5 | Set-Content .codex-run/durable-ci/container.json -Encoding utf8NoBOM
             foreach ($case in @('dynamic','buffered')) {
               $leaf = ($env:D01_PROVIDER + '_' + $case + '_ci').ToLowerInvariant()
               ./verification/tla/durable-coverage/probes/D01/Invoke-ColdResumeProbe.ps1 -Provider $env:D01_PROVIDER -Scenario $case -OutputDirectory ".codex-run/durable-ci/$leaf"
@@ -125,5 +134,12 @@ jobs:
         if: always()
         with:
           name: durable-cold-${{ matrix.provider }}
-          path: .codex-run/durable-ci
+          path: |
+            .codex-run/durable-ci/**/*.json
+            .codex-run/durable-ci/**/*.trx
+            .codex-run/durable-ci/**/*.log
+            .codex-run/durable-ci/**/*.cfg
+            .codex-run/durable-ci/**/*.tla
+            .codex-run/durable-ci/**/*.patch
+          include-hidden-files: true
           if-no-files-found: error
