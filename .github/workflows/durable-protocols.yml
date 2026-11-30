@@ -134,6 +134,41 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
+  lifecycle-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Exact lifecycle and ownership runtime qualification
+        shell: pwsh
+        run: ./scripts/verification/Invoke-DurableLifecycleRuntimeQualification.ps1 -OutputDirectory .codex-run/durable-ci/lifecycle
+      - name: Nine lifecycle and admission source controls
+        shell: pwsh
+        run: |
+          $control = Join-Path $env:RUNNER_TEMP 'durable-d06-controls'
+          git worktree add --detach $control HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Control worktree creation failed.' }
+          try {
+            python3 verification/tla/durable-coverage/probes/D06/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/lifecycle-controls"
+            if ($LASTEXITCODE -ne 0) { throw 'D06 source controls failed.' }
+          } finally { git worktree remove $control }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: durable-lifecycle-runtime
+          path: |
+            .codex-run/durable-ci/**/*.json
+            .codex-run/durable-ci/**/*.trx
+            .codex-run/durable-ci/**/*.log
+            .codex-run/durable-ci/**/*.patch
+          include-hidden-files: true
+          if-no-files-found: error
+
   cold-provider:
     runs-on: ubuntu-latest
     timeout-minutes: 20

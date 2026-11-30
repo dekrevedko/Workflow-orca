@@ -277,6 +277,63 @@ public sealed class WorkflowEventDispatcherTests
     }
 
     [Fact]
+    public async Task LifecyclePublications_UseOnlyTheConfiguredInternalDispatcher()
+    {
+        var token = TestContext.Current.CancellationToken; var services = new ServiceCollection();
+        services.AddOrcaCoreInMemoryDurableProvider();
+        var application = new RecordingDispatcher(new WorkflowEventDispatchResult.Succeeded());
+        var internalDispatcher = new InternalRecorder(3);
+        services.AddSingleton<IWorkflowEventDispatcher>(application); services.AddSingleton<IMessageDispatcher>(internalDispatcher);
+        services.AddOrcaCoreDurableEngine(HostOptions());
+        await using var provider = services.BuildServiceProvider();
+        var definition = PublishDefinition(); var registered = provider.GetRequiredService<IWorkflowDefinitionRegistry>().Register(definition).GetHandleOrThrow();
+        var key = StartIdempotencyKey.Create(Guid.NewGuid().ToString());
+        var instance = (await registered.StartOrGetAsync(new PublishInput("D06"), key, token)).GetHandleOrThrow();
+        for (var n = 0; n < 8 && (await instance.GetSnapshotAsync(token)).Status != WorkflowInstanceStatus.Completed; n++)
+            _ = await registered.StartOrGetAsync(new PublishInput("D06"), key, token);
+        (await instance.GetSnapshotAsync(token)).Status.Should().Be(WorkflowInstanceStatus.Completed);
+        var outbox = provider.GetRequiredService<IWorkflowOutboxStore>();
+        var request = new OutboxClaimRequest(100, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+        var lifecycle = await outbox.ClaimAsync(request with { KindSelector = OutboxKindSelector.Including("workflow-lifecycle-v1") }, token);
+        lifecycle.Should().HaveCount(3, "start, publication-step completion and one terminal completion are durable internal product records");
+        foreach (var row in lifecycle) (await outbox.ReleaseAsync(row.OutboxRecordId, row.DispatchAttempt, token)).Should().BeTrue();
+        var publicPump = new WorkflowEventOutboxPump(outbox, application, null, TimeProvider.System);
+        await publicPump.PumpOnceAsync(request, token); await publicPump.PumpOnceAsync(request, token);
+        application.Events.Should().ContainSingle("[D06.lifecycle.isolation] public dispatcher receives only the one authored workflow event");
+        var retained = await outbox.ClaimAsync(request with { KindSelector = OutboxKindSelector.Including("workflow-lifecycle-v1") }, token);
+        retained.Select(v => v.OutboxRecordId).Should().BeEquivalentTo(lifecycle.Select(v => v.OutboxRecordId));
+        foreach (var row in retained)
+        {
+            var original = lifecycle.Single(v => v.OutboxRecordId == row.OutboxRecordId);
+            row.Payload.Should().Equal(original.Payload); row.DispatchAttempt.Should().Be(original.DispatchAttempt + 1,
+                "[D06.lifecycle.isolation] the public pump must not secretly claim and release an internal row");
+            (await outbox.ReleaseAsync(row.OutboxRecordId, row.DispatchAttempt, token)).Should().BeTrue();
+        }
+        var internalPump = provider.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<OrcaCoreOutboxPumpHostedService>().Single();
+        await internalPump.StartAsync(token);
+        try
+        {
+            using var ackDeadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+            ackDeadline.CancelAfter(TimeSpan.FromSeconds(30));
+            await internalDispatcher.Received.Task.WaitAsync(ackDeadline.Token);
+            while (true)
+            {
+                var states = await Task.WhenAll(lifecycle.Select(row => outbox.GetStateAsync(row.OutboxRecordId, ackDeadline.Token)));
+                if (states.All(state => state.HasValue && state.Value == OutboxRecordState.Dispatched)) break;
+                await Task.Delay(10, ackDeadline.Token);
+            }
+        }
+        finally { await internalPump.StopAsync(token); }
+        internalDispatcher.Records.Select(v => v.OutboxRecordId).Should().BeEquivalentTo(lifecycle.Select(v => v.OutboxRecordId));
+        foreach (var row in internalDispatcher.Records)
+        {
+            row.Kind.Should().Be("workflow-lifecycle-v1"); row.Payload.Should().Equal(lifecycle.Single(v => v.OutboxRecordId == row.OutboxRecordId).Payload);
+            (await outbox.GetStateAsync(row.OutboxRecordId, token)).Value.Should().Be(OutboxRecordState.Dispatched);
+        }
+        application.Events.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task PublicOutboxPump_PermanentFailurePersistsImmutableFailureCodeAndDetail()
     {
         var services = new ServiceCollection();
@@ -429,6 +486,18 @@ public sealed class WorkflowEventDispatcherTests
             Pools = []
         }
     };
+
+    private sealed class InternalRecorder(int expected) : IMessageDispatcher
+    {
+        internal List<OutboxWrite> Records { get; } = [];
+        internal TaskCompletionSource Received { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<DispatchResult> DispatchAsync(OutboxWrite row, CancellationToken token)
+        {
+            Records.Add(row with { Payload = row.Payload.ToArray() });
+            if (Records.Count == expected) Received.TrySetResult();
+            return Task.FromResult(DispatchResult.Success);
+        }
+    }
 
     private sealed class RecordingDispatcher(params WorkflowEventDispatchResult[] results)
         : IWorkflowEventDispatcher

@@ -1,3 +1,4 @@
+using OrcaCore.Engine.Durable.Outbox;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using OrcaCore.Abstractions.Diagnostics;
@@ -257,7 +258,8 @@ internal sealed class DurableCommandProcessor
             aggregate => aggregate.DecideStepCompleted(command),
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion,
-            telemetryContext: new(command.StepOperationId, command.StepAttemptNumber));
+            telemetryContext: new(command.StepOperationId, command.StepAttemptNumber),
+            lifecycleContext: new(command.StepOperationId, command.StepAttemptNumber));
     }
 
     internal Task<DurableCommandResult> ProcessAsync(
@@ -270,7 +272,8 @@ internal sealed class DurableCommandProcessor
             aggregate => aggregate.DecideStepFailed(command),
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion,
-            telemetryContext: new(command.StepOperationId, command.StepAttemptNumber));
+            telemetryContext: new(command.StepOperationId, command.StepAttemptNumber),
+            lifecycleContext: new(command.StepOperationId, command.StepAttemptNumber));
     }
 
     internal Task<DurableCommandResult> ProcessAsync(
@@ -283,7 +286,8 @@ internal sealed class DurableCommandProcessor
             aggregate => aggregate.DecideFiberFailed(command),
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion,
-            telemetryContext: new(command.StepOperationId, command.StepAttemptNumber));
+            telemetryContext: new(command.StepOperationId, command.StepAttemptNumber),
+            lifecycleContext: new(command.StepOperationId, command.StepAttemptNumber, command.CommandId, command.InstanceId, command.StepPath, command.ErrorSummary));
     }
 
     internal Task<DurableCommandResult> ProcessAsync(
@@ -725,7 +729,8 @@ internal sealed class DurableCommandProcessor
         DurableInboxDelivery? inboxDelivery = null,
         string commandType = "DurableCommand",
         StreamVersion? expectedVersion = null,
-        WorkflowRuntimeTelemetryContext? telemetryContext = null)
+        WorkflowRuntimeTelemetryContext? telemetryContext = null,
+        DurableLifecyclePublicationContext? lifecycleContext = null)
     {
         return await RunInLaneAsync(
             instanceId,
@@ -734,7 +739,8 @@ internal sealed class DurableCommandProcessor
             inboxDelivery,
             commandType,
             expectedVersion,
-            telemetryContext).ConfigureAwait(false);
+            telemetryContext,
+            lifecycleContext).ConfigureAwait(false);
     }
 
     private async Task<DurableTerminalLifecycleCommand> CreateTerminalLifecycleCommandAsync(
@@ -832,7 +838,8 @@ internal sealed class DurableCommandProcessor
         DurableInboxDelivery? inboxDelivery = null,
         string commandType = "DurableCommand",
         StreamVersion? expectedVersion = null,
-        WorkflowRuntimeTelemetryContext? telemetryContext = null)
+        WorkflowRuntimeTelemetryContext? telemetryContext = null,
+        DurableLifecyclePublicationContext? lifecycleContext = null)
     {
         return await runtime.RunAsync(
             instanceId,
@@ -843,7 +850,8 @@ internal sealed class DurableCommandProcessor
                 inboxDelivery,
                 commandType,
                 expectedVersion,
-                telemetryContext),
+                telemetryContext,
+                lifecycleContext),
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -854,7 +862,8 @@ internal sealed class DurableCommandProcessor
         DurableInboxDelivery? inboxDelivery,
         string commandType,
         StreamVersion? expectedVersion = null,
-        WorkflowRuntimeTelemetryContext? telemetryContext = null)
+        WorkflowRuntimeTelemetryContext? telemetryContext = null,
+        DurableLifecyclePublicationContext? lifecycleContext = null)
     {
         var stopwatch = Stopwatch.StartNew();
         using var activity = OrcaCoreDurableDiagnostics.ActivitySource.StartActivity(
@@ -930,7 +939,8 @@ internal sealed class DurableCommandProcessor
                         inboxDelivery,
                         providerCommitAttempted,
                         providerName,
-                        cancellationToken)
+                        cancellationToken,
+                        lifecycleContext)
                     .ConfigureAwait(false);
             }
             catch (Exception exception) when (
@@ -1104,12 +1114,13 @@ internal sealed class DurableCommandProcessor
         DurableInboxDelivery? inboxDelivery,
         bool providerCommitAttempted,
         string providerName,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DurableLifecyclePublicationContext? lifecycleContext)
     {
         if (!providerCommitAttempted)
         {
             return await commitPipeline
-                .CommitAsync(instanceId, aggregate, decision, inboxDelivery, cancellationToken)
+                .CommitAsync(instanceId, aggregate, decision, inboxDelivery, cancellationToken, lifecycleContext)
                 .ConfigureAwait(false);
         }
 
@@ -1122,7 +1133,7 @@ internal sealed class DurableCommandProcessor
         try
         {
             var result = await commitPipeline
-                .CommitAsync(instanceId, aggregate, decision, inboxDelivery, cancellationToken)
+                .CommitAsync(instanceId, aggregate, decision, inboxDelivery, cancellationToken, lifecycleContext)
                 .ConfigureAwait(false);
             activity?.SetTag(OrcaCoreDiagnostics.CommandOutcomeKey, result.Outcome.ToString());
             activity?.SetTag(OrcaCoreDiagnostics.StreamVersionKey, result.StreamVersion.Value);

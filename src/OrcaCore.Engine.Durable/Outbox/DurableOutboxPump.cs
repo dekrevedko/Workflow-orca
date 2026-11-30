@@ -107,6 +107,8 @@ internal sealed class DurableOutboxPump(
                         .ConfigureAwait(false)
                     : new OutboxDispatchOutcome(
                         await dispatcher.DispatchAsync(record, cancellationToken).ConfigureAwait(false));
+                if (outcome.Result == DispatchResult.PermanentFailure && outcome.FailureCode is null && record.Kind == DurableLifecycleOutbox.Kind)
+                    outcome = outcome with { FailureCode = DurableLifecycleOutbox.PermanentFailureCode, FailureDetail = outcome.FailureDetail ?? DurableLifecycleOutbox.PermanentFailureDetail };
                 var result = outcome.Result;
                 dispatchStopwatch.Stop();
                 dispatchActivity?.SetTag(OrcaCoreDiagnostics.OutboxResultKey, ToResultTag(result));

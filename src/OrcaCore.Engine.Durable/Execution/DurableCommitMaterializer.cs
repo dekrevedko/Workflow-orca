@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OrcaCore.Engine.Durable.Outbox;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
@@ -18,7 +19,8 @@ internal sealed class DurableCommitMaterializer
         StreamVersion expectedVersion,
         DurableDecision decision,
         DurableWorkflowAggregate aggregate,
-        DurableInboxDelivery? inboxDelivery)
+        DurableInboxDelivery? inboxDelivery,
+        DurableLifecyclePublicationContext? lifecycleContext = null)
     {
         ArgumentNullException.ThrowIfNull(decision);
         ArgumentNullException.ThrowIfNull(aggregate);
@@ -45,7 +47,7 @@ internal sealed class DurableCommitMaterializer
                         "The direct target became terminal before this accepted event matched a wait.")
                 ]
                 : [],
-            OutboxRecords = CreateOutboxRecords(decision, aggregate, projectionOperations),
+            OutboxRecords = CreateOutboxRecords(decision, aggregate, projectionOperations, expectedVersion, lifecycleContext),
             ProjectionOperations = projectionOperations,
             StartIdempotencyOperations = CreateStartIdempotencyWrites(decision.Events),
             TimerSchedules = CreateTimerSchedules(decision.Events)
@@ -98,10 +100,13 @@ internal sealed class DurableCommitMaterializer
     private static IReadOnlyList<OutboxWrite> CreateOutboxRecords(
         DurableDecision decision,
         DurableWorkflowAggregate aggregate,
-        IReadOnlyList<ProjectionWrite> projectionOperations)
+        IReadOnlyList<ProjectionWrite> projectionOperations,
+        StreamVersion expectedVersion,
+        DurableLifecyclePublicationContext? lifecycleContext)
     {
         return decision.OutboxRecords
             .Concat(CreateContinuationOutboxRecords(decision, aggregate, projectionOperations))
+            .Concat(DurableLifecycleOutbox.Create(expectedVersion, decision.Events, aggregate, projectionOperations, lifecycleContext))
             .ToArray();
     }
 

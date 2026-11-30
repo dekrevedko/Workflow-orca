@@ -122,7 +122,7 @@ D04 is locally complete at qualified source `9cc435c0`, with [closeout](../../ve
 
 D05 is locally complete at qualified source `af888e0b`, with [closeout](../../verification/tla/durable-coverage/D05-closeout.md) and final commissioned Astra approval. Its test-only winner correspondence and explicit carried formal scope are retained.
 
-Continue automatically with D06 termination/shutdown/recovery ownership, then D07.
+D06 source and test design gates are approved by commissioned Astra6.2 peers. The stop admission fence and private atomic lifecycle publication conformance repairs are implemented; exact frozen66-row runtime, nine source controls, sixty model profiles, framework/package and final review evidence are pending. Follow [D06 control design](../../verification/tla/durable-coverage/D06-source-controls-design.md) and [source freeze review](../../verification/tla/durable-coverage/D06-astra-source-freeze-review.md). Continue automatically through D06 qualification and D07 final area/installed-consumer/hosted-CI closeout.
 Fetch master at each entry and before review/commit, and at least every30minutes.
 Do not attribute the D01 executions to later evidence/status commits; D07 checks
 and hosted CI qualify the final area source. Keep the primary Task3.1 certification

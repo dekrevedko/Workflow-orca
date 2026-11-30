@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 451,
-    "physicalDeclarations": 1869,
-    "activeFiles": 295,
-    "activeDeclarations": 1181,
+    "physicalFiles": 452,
+    "physicalDeclarations": 1874,
+    "activeFiles": 296,
+    "activeDeclarations": 1186,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -1368,6 +1368,12 @@
       "declarations": 5
     },
     {
+      "source": "tests/OrcaCore.Engine.Durable.Tests/Events/DurableLifecycleOutboxTests.cs",
+      "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
+      "status": "active",
+      "declarations": 4
+    },
+    {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Events/DurablePublishTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
@@ -2229,7 +2235,7 @@
       "source": "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs",
       "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
       "status": "active",
-      "declarations": 13
+      "declarations": 14
     },
     {
       "source": "tests/OrcaCore.Hosting.Tests/WorkflowPayloadSerializationRegistrationTests.cs",

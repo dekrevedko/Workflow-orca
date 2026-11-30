@@ -1,0 +1,23 @@
+{
+  "reason": "Existing row identities and counts unchanged; D06 continuation-kind and pending-lifecycle-aware assertions plus internal/public dispatcher isolation coverage.",
+  "updates": [
+    {
+      "fixture": "verification/tla/durable-coverage/probes/D02/expected-Recovery.json",
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableRecoveryTests.cs",
+      "old": "d01cfaa09aaaaf977113f0175bf3148f4ba895ae1efac9bee9f755d1181ee379",
+      "new": "1218229f2c0e998da34807583473b530abac90feb91d90bee97e7b2c8c4dde42"
+    },
+    {
+      "fixture": "verification/tla/durable-coverage/probes/D03/expected-Recovery.json",
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableRecoveryTests.cs",
+      "old": "d01cfaa09aaaaf977113f0175bf3148f4ba895ae1efac9bee9f755d1181ee379",
+      "new": "1218229f2c0e998da34807583473b530abac90feb91d90bee97e7b2c8c4dde42"
+    },
+    {
+      "fixture": "verification/tla/durable-coverage/probes/D05/expected-Dispatcher.json",
+      "path": "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs",
+      "old": "2b36a88ecbc0c742aeec7ce95a02d5c5bac55defff46a03c06743ee3ac69204b",
+      "new": "8e2a09131865490a8781eea289a222cc978dfe6b9af5e67109009afb6f591c20"
+    }
+  ]
+}

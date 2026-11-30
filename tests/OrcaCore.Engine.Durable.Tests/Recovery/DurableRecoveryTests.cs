@@ -577,7 +577,7 @@ public sealed class DurableRecoveryTests
             correlation);
         _ = await callback.Events.AcceptAsync(inbound, TestContext.Current.CancellationToken);
         var claimed = await store.ClaimAsync(
-            new OutboxClaimRequest(10, clock.Now, TimeSpan.FromMinutes(1)),
+            new OutboxClaimRequest(10, clock.Now, TimeSpan.FromMinutes(1)) { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) },
             TestContext.Current.CancellationToken);
         claimed.Should().NotBeEmpty();
         foreach (var record in claimed)

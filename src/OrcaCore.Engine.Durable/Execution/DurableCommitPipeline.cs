@@ -1,3 +1,4 @@
+using OrcaCore.Engine.Durable.Outbox;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
@@ -16,7 +17,8 @@ internal sealed class DurableCommitPipeline(
         DurableWorkflowAggregate aggregate,
         DurableDecision decision,
         DurableInboxDelivery? inboxDelivery,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DurableLifecyclePublicationContext? lifecycleContext = null)
     {
         ArgumentNullException.ThrowIfNull(aggregate);
         ArgumentNullException.ThrowIfNull(decision);
@@ -32,7 +34,7 @@ internal sealed class DurableCommitPipeline(
                 .ConfigureAwait(false);
         }
 
-        var batch = commitMaterializer.CreateBatch(instanceId, aggregate.StreamVersion, decision, aggregate, inboxDelivery);
+        var batch = commitMaterializer.CreateBatch(instanceId, aggregate.StreamVersion, decision, aggregate, inboxDelivery, lifecycleContext);
         var dagJoin = await DurableDagTerminalNotice.CreateAsync(eventStore, aggregate, decision, cancellationToken).ConfigureAwait(false);
         if (dagJoin is not null) batch = batch with { OutboxRecords = batch.OutboxRecords.Concat([dagJoin]).ToArray() };
         var appendResult = await eventStore
