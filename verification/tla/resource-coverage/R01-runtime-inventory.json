@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "case": "R01",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.AtomicAdmission.cs",
+      "sha256": "b0fb2eea1b978fb26ea1329a3ca5f37f18e138f97304a680b069637230e547b0"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryProviderCertificationTests.cs",
+      "sha256": "43fe94091d7408d1e9d0f1f3f9e6699edc095887b3568eca72ebe05bc29d6177"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
+      "sha256": "54c9ba87ab433e8c2adc0a3b73dd8baac4fca538cf23e520523f7dcb241ecdeb"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
+      "sha256": "b1f32a55e40152eedb0aea616d697d70bca2d9a1bf695175e7cb5a697eb10ee8"
+    }
+  ],
+  "providers": [
+    {
+      "id": "InMemory",
+      "project": "tests/OrcaCore.ProviderCertification",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: GrantAndReplay)",
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: QueueNoPartialAndPromote)",
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: OwnerChangesBeforeGrant)",
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: OwnerChangesBeforeQueue)",
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: BatchAllOwnersLive)",
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: BatchSecondOwnerChangesRelease)",
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: BatchSecondOwnerChangesResize)",
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: GovernanceConflictAndRetry)"
+      ]
+    },
+    {
+      "id": "PostgreSql",
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests",
+      "names": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceAdmission_MultiPool(schedule: GrantAndReplay)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceAdmission_MultiPool(schedule: QueueNoPartialAndPromote)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceAdmission_MultiPool(schedule: OwnerChangesBeforeGrant)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceAdmission_MultiPool(schedule: OwnerChangesBeforeQueue)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceAdmission_MultiPool(schedule: BatchAllOwnersLive)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceAdmission_MultiPool(schedule: BatchSecondOwnerChangesRelease)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceAdmission_MultiPool(schedule: BatchSecondOwnerChangesResize)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceAdmission_MultiPool(schedule: GovernanceConflictAndRetry)"
+      ]
+    },
+    {
+      "id": "SqlServer",
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests",
+      "names": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceAdmission_MultiPool(schedule: GrantAndReplay)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceAdmission_MultiPool(schedule: QueueNoPartialAndPromote)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceAdmission_MultiPool(schedule: OwnerChangesBeforeGrant)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceAdmission_MultiPool(schedule: OwnerChangesBeforeQueue)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceAdmission_MultiPool(schedule: BatchAllOwnersLive)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceAdmission_MultiPool(schedule: BatchSecondOwnerChangesRelease)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceAdmission_MultiPool(schedule: BatchSecondOwnerChangesResize)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceAdmission_MultiPool(schedule: GovernanceConflictAndRetry)"
+      ]
+    }
+  ]
+}

@@ -35,6 +35,16 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
             certificationStore
             ?? throw new InvalidOperationException("SQL Server certification store is not initialized."));
 
+    [Theory]
+    [ClassData<DurableResourceGrantRaceCertification.AtomicAdmissionSchedules>]
+    public Task ResourceAdmission_MultiPool(DurableResourceGrantRaceCertification.AtomicAdmissionCase schedule)
+    {
+        var schema = SqlServerContainerFixture.CreateSchemaName();
+        return DurableResourceGrantRaceCertification.AtomicAdmissionAsync(
+            () => new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(new(container.ConnectionString, schema)),
+            typeof(SqlServerDurableProviderOptions), schedule);
+    }
+
     [Fact]
     public Task ResourceResize_GrantsEligiblePartitionQueue()
     {

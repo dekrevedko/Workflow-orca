@@ -53,6 +53,15 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
             certificationStore ?? throw new InvalidOperationException("PostgreSQL certification store is not initialized."));
     }
 
+    [Theory]
+    [ClassData<DurableResourceGrantRaceCertification.AtomicAdmissionSchedules>]
+    public Task ResourceAdmission_MultiPool(DurableResourceGrantRaceCertification.AtomicAdmissionCase schedule)
+    {
+        return DurableResourceGrantRaceCertification.AtomicAdmissionAsync(
+            () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            typeof(PostgreSqlDurableProviderOptions), schedule);
+    }
+
     [Fact]
     public Task ResourceResize_GrantsEligiblePartitionQueue()
     {

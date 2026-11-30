@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00 complete; R01 design approved and implementation next. The owner authorized automatic
+Status: R00 complete; R01 implementation approved, frozen qualification next. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -73,7 +73,7 @@ models for similar names. Do not begin implementation of R01 before its design g
 | Case | Question | State / next artifact |
 |---|---|---|
 | R00 — inventory and area design | Which requirements, actual production paths, compiled assertions, models and provider/process boundaries are covered? | Complete; inventory and R01 design approved by Astra 6.2; see R00 review/evidence. |
-| R01 — atomic reservation and admission | Can multi-pool capacity or FIFO promotion commit after the observed owner/checkpoint has changed, or reserve only a partial ticket set? | Design approved; implement eight schedules across three providers and the finite multi-pool model. |
+| R01 — atomic reservation and admission | Can multi-pool capacity or FIFO promotion commit after the observed owner/checkpoint has changed, or reserve only a partial ticket set? | Implementation/source review approved; qualify committed source, exact24 runtime rows,17 profiles and8 source controls. |
 | R02 — queues and resize | Do upsize/downsize/release/cancel races preserve the specified partition-wide eligible FIFO prefix, conditional disjoint progress and issued/quarantined capacity? | Pending; distinguish shrink from revocation and stale expected versions. |
 | R03 — grant ownership and adoption | Which committed grant survives workflow publication/CAS loss, crash or replacement, and when can it be adopted or released? | Pending; exact original identities and journal/recovery cuts. |
 | R04 — grant wake and continuation | Can duplicate/stale wakes, ingress/timeout or host replacement drive an unowned continuation or lose newly runnable work? | Pending; actual wake/command/attempt ownership, no inferred execution from a grant alone. |
@@ -107,3 +107,8 @@ result externally/read-only rather than creating a self-referential commit loop.
   discovery remains attributed to a15d38ca; two CRLF validation failures retained.
 - R00/R01 Astra inventory, formal and provider design reviews approved. These are
   same-session technical reviews. Runtime and TLC execution for R01 is pending.
+
+- R01 implementation checkpoint: Astra approved the runtime inventory, finite
+  module, source-capture successor, exact configuration/registry pins and hosted
+  routing. Final clean-commit execution remains pending. R03 barrier metadata
+  discrepancy is tracked separately in R03-barrier-candidate.md.

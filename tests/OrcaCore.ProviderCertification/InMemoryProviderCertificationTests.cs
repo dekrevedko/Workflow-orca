@@ -9,6 +9,17 @@ namespace OrcaCore.ProviderCertification;
 public sealed class InMemoryProviderCertificationTests : ContinueAsNewCertificationTests
 {
     [Theory]
+    [ClassData<DurableResourceGrantRaceCertification.AtomicAdmissionSchedules>]
+    public async Task ResourceAdmission_MultiPool(DurableResourceGrantRaceCertification.AtomicAdmissionCase schedule)
+    {
+        await using var backing = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var workflows = backing.GetRequiredService<IWorkflowEventStore>();
+        var governance = backing.GetRequiredService<OrcaCore.Provider.Abstractions.ResourceGovernance.IDurableResourceGovernanceStore>();
+        await DurableResourceGrantRaceCertification.AtomicAdmissionAsync(() => new ServiceCollection().AddOrcaCoreInMemoryDurableProvider()
+            .AddSingleton(workflows.GetType(), workflows).AddSingleton(governance.GetType(), governance), null, schedule);
+    }
+
+    [Theory]
     [ClassData<DurableContinuationCertification.Schedules>]
     public async Task DurableContinuation_StaleOwner(DurableContinuationCertification.Schedule schedule)
     {
