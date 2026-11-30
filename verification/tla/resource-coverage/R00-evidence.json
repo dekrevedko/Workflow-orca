@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "status": "R00 inventory/design approved; integrated master qualification passed",
+  "entrySource": "a15d38ca1b603726ac5057e608001331281e4372",
+  "entryTree": "5aacce58af8e983209cd9867dddce4f5e90c0b77",
+  "master": "ed1caad9de2a0af3f74abbedd7661f8d9c0f6671",
+  "branch": "codex/resource-governance-tla-coverage",
+  "checkout": "C:/oc-resource-tla-plan",
+  "build": {
+    "nativeExit": 0,
+    "warnings": 0,
+    "errors": 0,
+    "sdk": "10.0.403",
+    "seconds": 13.74
+  },
+  "projects": [
+    {
+      "project": "OrcaCore.DeveloperSurface.Guards",
+      "compileItems": 54,
+      "discovered": 338,
+      "resourceNameHeuristic": 56,
+      "discoverySha256": "c10c366c66bfc9b8bb360d2232cd60198e69a59d9341e5975165bf41a40454df",
+      "namesSha256": "2bffcfbbebcd5e0bbad76c42122faee43e03971259eeeed1c209da8a7b9e9afb",
+      "compileInventorySha256": "4b9d6fdf6dca58bc0897b43e1498775ec5c1cc6a0dbdaa500721b8e1ac0dc95b"
+    },
+    {
+      "project": "OrcaCore.Engine.Durable.Tests",
+      "compileItems": 34,
+      "discovered": 264,
+      "resourceNameHeuristic": 4,
+      "discoverySha256": "58075d87ec2a698da6def9ef1b8e539b2ef4217ca57c852efa05c17afb8e2451",
+      "namesSha256": "246381e8aa3233990572ee4786c4bce2e1e03f5a6fb119eccd3e94e194a9510e",
+      "compileInventorySha256": "2d964de4ff8c1bc148463961c80ded210f2c4eb10518fc321a84411a4ce375db"
+    },
+    {
+      "project": "OrcaCore.Engine.Ephemeral.Tests",
+      "compileItems": 39,
+      "discovered": 691,
+      "resourceNameHeuristic": 43,
+      "discoverySha256": "9c6219ee4be78d8bbc4e2ef21a150f4ae5500c60cd4be7fba9f428445a4869bc",
+      "namesSha256": "2c4d2edea4b57e25dfbf294f534baf72454902161c3d3ff9789007291ff8384b",
+      "compileInventorySha256": "2c22afcd8a2c94997bb57cf19315b4471c41e17889d59144e585be0b362f6e15"
+    },
+    {
+      "project": "OrcaCore.Hosting.Tests",
+      "compileItems": 30,
+      "discovered": 185,
+      "resourceNameHeuristic": 49,
+      "discoverySha256": "9c278a4a8cb4f5e7ac839314f3138df951d736238ae420c33e99bf76e4047d71",
+      "namesSha256": "a001d6445ec48acf30012d26ffa9dc75b23ba112b686f7ba5dc67dce89103e3c",
+      "compileInventorySha256": "02dcec8b31840abb112e4d83d78aec45ff98f8ccb6b16abb4cb6734753597968"
+    },
+    {
+      "project": "OrcaCore.ProviderCertification",
+      "compileItems": 33,
+      "discovered": 178,
+      "resourceNameHeuristic": 65,
+      "discoverySha256": "8e38fcf9b93af43610a5fc0d50f384a7b341b08372c69e03f340128c6630fdfc",
+      "namesSha256": "3b369065b8fbf00ad170fd046601cbfbd88065e2bb1a40fbc09d913a4013e8c8",
+      "compileInventorySha256": "cde7c1f9c82c219ae682d078d523e032040fe268f5ef64c4fcfc6dc3ac604470"
+    },
+    {
+      "project": "OrcaCore.Providers.PostgreSql.Tests",
+      "compileItems": 10,
+      "discovered": 194,
+      "resourceNameHeuristic": 61,
+      "discoverySha256": "456ae4303755c032fd987ecd04e0d2b24d5c2f52fa9680f4f3755f83f8572977",
+      "namesSha256": "550cfb90f2e7c65353c99bf4e5b6b258125961dedb41de930fe4c50b7d6cd573",
+      "compileInventorySha256": "15f5e0d31d627f96e3196aa92e5fd8238bb380ba964b511dd245f39cd584f7ae"
+    },
+    {
+      "project": "OrcaCore.Providers.SqlServer.Tests",
+      "compileItems": 8,
+      "discovered": 161,
+      "resourceNameHeuristic": 60,
+      "discoverySha256": "2729a3b33916f0990d5a6936c77d57bafa24686340dd2805cb79af0bf63d3155",
+      "namesSha256": "c27aa30a4fbd4cbb54dc9f5639d0b615a2483806b41aae9cde1e6b9f476cc478",
+      "compileInventorySha256": "9c1a4078575d4dc192199f1766c0ebf97aacbf958f8a3fab857c167e8a507622"
+    }
+  ],
+  "models": [
+    {
+      "suite": "durable-resource-grant",
+      "profiles": 13,
+      "kinds": {
+        "normal": 2,
+        "mutation": 3,
+        "witness": 7,
+        "assumption": 1
+      },
+      "manifestSha256": "0a992980e0e4b89eba393b1fc19583929b619c3e0d13fce184e8a8f8e831fbb5"
+    },
+    {
+      "suite": "resource-pool-resize",
+      "profiles": 10,
+      "kinds": {
+        "normal": 1,
+        "mutation": 4,
+        "assumption": 1,
+        "witness": 4
+      },
+      "manifestSha256": "7b66d0f3d395db47c33f6dd7e826c7d6fbf45da6b7dc749386d4bc88ec28d6e0"
+    },
+    {
+      "suite": "durable-resource-grant-wake",
+      "profiles": 10,
+      "kinds": {
+        "normal": 2,
+        "witness": 4,
+        "mutation": 3,
+        "assumption": 1
+      },
+      "manifestSha256": "10dbac0b240b08caae96dfcd487cf05cd2c762cde71676ec685f417d810ba990"
+    },
+    {
+      "suite": "late-protected-step-lease-release",
+      "profiles": 7,
+      "kinds": {
+        "normal": 3,
+        "witness": 2,
+        "mutation": 1,
+        "assumption": 1
+      },
+      "manifestSha256": "1df109d947b3373ba242056d23be1cc305168bf7ea55a38de0b0ef500e7c367a"
+    },
+    {
+      "suite": "lease-confirmation-race",
+      "profiles": 15,
+      "kinds": {
+        "normal": 2,
+        "witness": 10,
+        "mutation": 2,
+        "assumption": 1
+      },
+      "manifestSha256": "1410af1e3d526cab440fcf1805657fa57d2f4712360554b01f9ca966316456ef"
+    }
+  ],
+  "durableProfiles": 55,
+  "crossModeBoundaryProfiles": 62,
+  "discoveryScope": "exact native discovered identities are retained in ignored R00 logs; heuristic name counts do not establish case coverage; Hosting explicit rows require separate treatment",
+  "setup": {
+    "originalCheckoutFailed": "X drive exhausted; failed checkout auto-removed, branch ref created",
+    "oldDataRemoval": "automatic approval review rejected; no deletion occurred",
+    "fallback": "independent C clone with GitHub origin; no global safe-directory exception",
+    "primary": "15 unrelated dirty paths preserved"
+  },
+  "review": "three Astra6.2 same-authoring-session technical source reviewers; no outside approval or execution credit",
+  "next": "R01 implementation on approved design",
+  "integration": {
+    "sourceCommit": "9767308a07801bf11b4dd9e87119771b2523e8b4",
+    "sourceTree": "a5f80bc11155b41382c0164556ca9b992e8a4491",
+    "status": "precommit exact staged integration validation passed",
+    "parents": [
+      "a15d38ca1b603726ac5057e608001331281e4372",
+      "bc6f142b4381cf132b8584749f39727a52dd6805"
+    ],
+    "stagedTree": "a5f80bc11155b41382c0164556ca9b992e8a4491",
+    "guardBlob": "310a607b337ea32c5de7f29814ba1a4a982f5961",
+    "trxSha256": "b54ca2705c90b998c47e6be91fd1c1f5dcfc89e4b97c8bc5fa9f500ae70e0b30",
+    "guardPassed": 324,
+    "buildExit": 0,
+    "warnings": 0,
+    "errors": 0,
+    "packages": 12,
+    "strictItems": 40,
+    "masterFetchUtc": "2026-11-30T06:53:54.983570+00:00",
+    "review": "Astra6.2 providers approved exact guard source; both parent projections retained",
+    "lineEndingTrials": "first302/324pass and checkout-index retry failed pinned bytes; canonical Git-blob rewrite restored bytes without changing index or expected hashes",
+    "indexRefresh": "all3898 tracked raw bytes verified against index; renormalize update refreshed stat cache without tree change"
+  }
+}

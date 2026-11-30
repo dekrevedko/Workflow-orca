@@ -1,0 +1,109 @@
+# Resource-governance protocol verification plan
+
+Status: R00 complete; R01 design approved and implementation next. The owner authorized automatic
+sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
+This file is the resumable plan; a planning checkbox is not execution evidence.
+
+Branch: `codex/resource-governance-tla-coverage`.
+Checkout: `C:/oc-resource-tla-plan`, an independent clone with origin set to GitHub.
+Initial reviewed dependency: `a15d38ca1b603726ac5057e608001331281e4372` (E00–E08
+and D00–D07, draft PR51). Initial fetched/integrated master:
+`ed1caad9de2a0af3f74abbedd7661f8d9c0f6671`.
+Master does not yet contain those dependencies; this branch explicitly inherits
+their runtime/API/private-protocol changes. No merge of PR51 is inferred.
+
+The attempted X: checkout ran out of space. Automatic approval review rejected
+removal of ignored old TLC state files as blocked by policy; no removal occurred.
+The C: clone keeps new builds/evidence away from the full X: volume. Preserve the
+primary X: checkout's fifteen unrelated dirty paths and all other checkouts.
+
+## Scope and completion
+
+Audit durable resource governance and its execution seams: atomic multi-pool
+reservation, owner/checkpoint fences, queue/resize fairness, grant activation and
+adoption, wake ownership, protected bodies, physical-return/quarantine accounting,
+confirmation receipts, and current management/recovery state. Cross-mode transient
+pool behavior is a dependency/regression seam; DAG implementation remains separate.
+PostgreSQL is the production provider target; SQL Server remains experimental.
+
+Use existing canonical requirements and source ownership. Existing tests/models
+may close a case through fresh qualification. New models or production changes
+need an actual remaining ordering/ownership question and reviewed design. A model
+is not a verified refinement of production, and a terminal status is not physical
+settlement. Do not change normative semantics to make an implementation pass.
+
+All cases finish only after their actual source, deterministic assertions,
+positive/negative controls, native evidence and Astra review are recorded and the
+coherent case is committed. Final area completion also requires actual hosted CI
+on the final branch HEAD, exact published artifact/check/checkout identities and
+compact retained evidence. No skipped, empty, timed-out, superseded or wrong-source
+result receives passing credit. No merge/release or outside-session approval is
+authorized; commissioned Astra reviewers are same-authoring-session technical peers.
+
+## Synchronization and execution discipline
+
+1. Fetch master at entry, before each case/review/commit and at least every thirty
+   minutes. Record actual UTC fetch time, master SHA and current target.
+2. Integrate incoming master at a coherent checkpoint, preserve both sides of
+   shared guard/provenance changes, and re-review/requalify affected inputs.
+3. Keep immutable historical E/D/resource approvals and evidence at their actual
+   executed commits. A fetched ref or selected compatibility subset does not
+   qualify a new source tree.
+4. Use explicit workspace paths. Keep owned build steps serial in one checkout;
+   separate mutation/process work when it would change inputs under qualification.
+5. Capture actual compiled discovery and exclusions. Exact TRX name sets and all
+   sixteen counters, native exits and before/after source byte identity are gates.
+6. TLC requires completed zero-queue normal searches, the exact sole named
+   invariant/native12 or configured temporal/native13 counterexample, reachable
+   witnesses and meaningful mutation/assumption controls. State bounds, fairness,
+   external-return assumptions and inconclusive searches remain explicit.
+7. Use actual providers and application processes for recovery claims. Match the
+   complete ticket set and exact versions/identities; preserve held capacity when
+   ownership is ambiguous. Release gates in finally and observe physical settlement.
+8. Save native outputs under ignored `.codex-run/resource-coverage/`; retain compact
+   traces/results/configuration and raw source patches, not TLC state databases or
+   duplicated repository/build trees. Existing evidence is preserved.
+
+## Ordered cases
+
+The ordering below is provisional until R00's actual inventory and Astra reviews
+are complete. Refine boundaries from current contracts rather than multiplying
+models for similar names. Do not begin implementation of R01 before its design gate.
+
+| Case | Question | State / next artifact |
+|---|---|---|
+| R00 — inventory and area design | Which requirements, actual production paths, compiled assertions, models and provider/process boundaries are covered? | Complete; inventory and R01 design approved by Astra 6.2; see R00 review/evidence. |
+| R01 — atomic reservation and admission | Can multi-pool capacity or FIFO promotion commit after the observed owner/checkpoint has changed, or reserve only a partial ticket set? | Design approved; implement eight schedules across three providers and the finite multi-pool model. |
+| R02 — queues and resize | Do upsize/downsize/release/cancel races preserve the specified partition-wide eligible FIFO prefix, conditional disjoint progress and issued/quarantined capacity? | Pending; distinguish shrink from revocation and stale expected versions. |
+| R03 — grant ownership and adoption | Which committed grant survives workflow publication/CAS loss, crash or replacement, and when can it be adopted or released? | Pending; exact original identities and journal/recovery cuts. |
+| R04 — grant wake and continuation | Can duplicate/stale wakes, ingress/timeout or host replacement drive an unowned continuation or lose newly runnable work? | Pending; actual wake/command/attempt ownership, no inferred execution from a grant alone. |
+| R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Pending; retained tickets, zero forbidden physical entries, live-provider/process evidence. |
+| R06 — confirmation and quarantine | Do concurrent/replayed Released/AlreadyConfirmed receipts identify the complete original ticket set and preserve quarantine on mismatch? | Pending; two-pool and stale-confirmer schedules, operator outcome correspondence. |
+| R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | Pending; corruption/unsupported states and provider parity scoped explicitly. |
+| R08 — final area qualification | Does the final actual branch head satisfy all scoped model/runtime/control/provider/process/package/CI gates? | Pending; final source freeze, exact hosted artifacts, compact closeout and final HEAD CI. |
+
+## Existing foundations to verify
+
+- `verification/tla/durable-resource-grant`
+- `verification/tla/resource-pool-resize`
+- `verification/tla/durable-resource-grant-wake`
+- `verification/tla/late-protected-step-lease-release`
+- `verification/tla/lease-confirmation-race`
+- Ephemeral resource-grant/retry-capacity and prior D04/D06 ownership/settlement seams
+- Current governance/provider certification and public behavior scenario hosts
+
+Evidence and reviews belong under `verification/tla/resource-coverage/`, prefixed
+R00–R08. Each record must distinguish design approval, implementation, actual
+executed source, checkpoint, hosted qualification and remaining scope. The final
+evidence/status successor must receive its own real HEAD CI; attest that final
+result externally/read-only rather than creating a self-referential commit loop.
+
+## Resource checkpoint history
+
+- R00 integrated master `bc6f142b4381cf132b8584749f39727a52dd6805` in merge
+  `9767308a07801bf11b4dd9e87119771b2523e8b4` (tree `a5f80bc11155b41382c0164556ca9b992e8a4491`). Both parent guard
+  projections retained. Canonical-byte qualification: Release0 warnings/errors,
+  Infrastructure324/324, strict OpenSpec40/40, twelve local packages. Initial
+  discovery remains attributed to a15d38ca; two CRLF validation failures retained.
+- R00/R01 Astra inventory, formal and provider design reviews approved. These are
+  same-session technical reviews. Runtime and TLC execution for R01 is pending.
