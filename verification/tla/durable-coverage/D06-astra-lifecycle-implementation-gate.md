@@ -1,0 +1,9 @@
+# D06 lifecycle publication implementation gate
+
+APPROVE amended repair design. Commissioned same-authoring-session Astra6.2 astra_d00_review independently verified design SHA2566a08130fb7cb1817507e0666d65facc5b901327deedbde953f8c6547762ed19e at8a62f8ba48c26294d795acd9ffe5efbcb8a484c6; astra_d01_sync_review independently approved private wire/dispatch with the same amendments. No source/evidence/migration signoff is inferred.
+
+Corrected native1/16 has exactly3 semantic missing-publication failures and13 positives on InMemory/PostgreSQL/SQLServer; TRXa9d77dbe9776214985fb84dd39d3e6884da410c74a0886970bffa9d2ede419ea. All S1/clock/T2/T3 and open-host adjacent pass. The prior4/16 diagnostic included a prematurely read acknowledgement; corrected T3 waits the exact successful B mark.
+
+Approved scope: private versioned workflow-lifecycle-v1 persisted records in the actual workflow commit, no public DTO/API/SQL schema change; command/instance-matched structured failure metadata only on its real position fact; complete claimed terminal and significant-event mapping including TimedOut and single completion; all-fact source indexing and actual committed projection status/binding. Plain permanent lifecycle dispatch gets stable fallback poison code/detail while detailed outcomes/other kinds/lanes retain their behavior. Explicitly retain pending lifecycle rows on relational hosts without configured internal consumer; no default discard, historical backfill, rolling-upgrade or obsolete DTO claim.
+
+Proceed with implementation and actual wire/idempotence/atomicity/dispatch/cross-provider controls. Final clean60-model/runtime/provider/package/strict/hosted evidence remains open. No new lifecycle data-state TLA model is justified: provider atomic batch and CAS boundaries are unchanged; payload correspondence needs concrete tests.
