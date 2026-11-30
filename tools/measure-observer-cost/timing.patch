@@ -1,0 +1,73 @@
+--- a/src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs
++++ b/src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs
+@@ -1,3 +1,4 @@
++using System.Diagnostics;
+ using System.Data;
+ using System.Data.Common;
+ using System.Globalization;
+@@ -291,6 +292,8 @@
+             workflow = new PostgreSqlOutboxTransaction(connection, transaction);
+         }
+ 
++        var ownedFrom = Stopwatch.GetTimestamp();
++        var trace = Activity.Current is { OperationName: "observer-cost" } activity ? activity : null;
+         var state = await ReadStateAsync(connection, transaction, runId, requestId, operationId, cancellationToken)
+             .ConfigureAwait(false);
+         if (registration is not null && (state is null || (state.Snapshot.StreamVersion.Value > registration.AfterVersion.Value &&
+@@ -307,6 +310,7 @@
+         // Read the transaction clock only AFTER ownership locks, including the absent-run advisory lock.
+         var now = clock.TestUtcNow?.Invoke() ??
+                   await DatabaseTimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
++        trace?.SetCustomProperty("originalObservers", state?.Observers.ToDictionary(p => p.Key, p => p.Value));
+         var beforeVersion = state?.Snapshot.StreamVersion.Value;
+         var knownRequests = state?.Requests.ToDictionary(p => p.Key, p => p.Value) ?? [];
+         var knownOperations = state?.Operations.Keys.ToHashSet() ?? [];
+@@ -322,6 +326,7 @@
+         }
+ 
+         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
++        trace?.SetCustomProperty("ownedMs", Stopwatch.GetElapsedTime(ownedFrom).TotalMilliseconds);
+         return result;
+     }
+ 
+@@ -599,6 +604,10 @@
+                     "where run_id=@runId and request_id=@requestId", cancellationToken, args).ConfigureAwait(false);
+         }
+ 
++        var measurement = Activity.Current is { OperationName: "observer-cost" } scope ? scope : null;
++        var priorObservers = measurement?.GetCustomProperty("originalObservers") as Dictionary<Guid, DagRunObserverRow>;
++        int updates = 0, rows = 0, unchanged = 0;
++        long updateTicks = 0;
+         foreach (var observer in state.Observers.Values)
+         {
+             var sub = observer.Subscription;
+@@ -608,10 +617,18 @@
+                 ("recipientId", sub.RecipientHostId), ("afterVersion", sub.AfterVersion.Value),
+                 ("expiresAt", observer.ExpiresAt)
+             };
++            var started = Stopwatch.GetTimestamp();
+             var count = await ExecuteAsync(connection, transaction,
+                 $"update {Table("dag_run_subscriptions")} set after_version=@afterVersion,lease_expires_at=@expiresAt " +
+                 "where subscription_id=@subscriptionId and run_id=@runId and recipient_host_id=@recipientId",
+                 cancellationToken, args).ConfigureAwait(false);
++            updateTicks += Stopwatch.GetTimestamp() - started;
++            updates++;
++            rows += count;
++            if (priorObservers is not null && priorObservers.TryGetValue(sub.SubscriptionId, out var previous) &&
++                previous.Subscription.RecipientHostId == sub.RecipientHostId && previous.Subscription.RunId == sub.RunId &&
++                previous.Subscription.AfterVersion == sub.AfterVersion && previous.ExpiresAt == observer.ExpiresAt)
++                unchanged += count;
+             if (count == 0)
+                 await ExecuteAsync(connection, transaction,
+                         $"insert into {Table("dag_run_subscriptions")} (subscription_id,recipient_host_id,run_id,after_version,lease_expires_at) " +
+@@ -619,6 +636,10 @@
+                         args)
+                     .ConfigureAwait(false);
+         }
++        measurement?.SetCustomProperty("updates", updates);
++        measurement?.SetCustomProperty("rows", rows);
++        measurement?.SetCustomProperty("unchanged", unchanged);
++        measurement?.SetCustomProperty("updateMs", 1000.0 * updateTicks / Stopwatch.Frequency);
+     }
+ 
+     private async Task SaveNodeAsync(DbConnection connection, DbTransaction transaction, DagRunStoredState state,
