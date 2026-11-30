@@ -2,6 +2,8 @@
 
 This study measures the existing bounded workflow output wait and first-usable DAG wake on PostgreSQL 17 and experimental SQL Server 2022. The decision concerns one avoidable write inside the relational DAG store. All harness changes run in disposable checkouts.
 
+[DAG results and decision](results/README.md) · [Durable workflow wait measurements](workflow/README.md)
+
 ## Decision criteria
 
 Use 100 subscriptions on one run as the working population and 1,000 as a stress case. Use 250 ms for repeated append p95 and for the terminal append plus an immediate remote claim and checkpoint read at 100. These are exploratory targets for this experiment. Dispatch scheduling and network deployment latency are outside the terminal measurement.
