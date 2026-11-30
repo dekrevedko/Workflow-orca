@@ -3,6 +3,7 @@ using System.Text.Json;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Engine.Durable.Execution;
+using OrcaCore.Engine.Durable.ResourceGovernance;
 using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Provider.Abstractions.ResourceGovernance;
@@ -16,12 +17,13 @@ namespace OrcaCore.Hosting.ResourceLeases;
 /// detached aggregate state, so acquisition, direct transfer, resize debt,
 /// review marks, and management projections cannot drift across stores.
 /// </summary>
-internal sealed class SerializedResourceGovernanceAggregate(
+internal sealed partial class SerializedResourceGovernanceAggregate(
     IDurableResourceGovernanceStore store,
     DurableResourcePoolOptions options,
     IWorkflowEventStore? workflows = null,
-    TimeProvider? clock = null) :
-    IResourcePoolStore, IScopedReservationCloser
+    TimeProvider? clock = null,
+    IDurableResourceLeaseCertificationGate? promotionGate = null) :
+    IResourcePoolStore, IScopedReservationCloser, IDurableResourceLeaseOwnershipStore
 {
     private const int MaxConflictRetries = 32;
     private const string StateCommitted = "state-committed";
@@ -142,7 +144,7 @@ internal sealed class SerializedResourceGovernanceAggregate(
             if (capacity > found.CurrentCapacity && state.Waiters.Length != 0)
             {
                 var admissions = await ReadWaiterAdmissionsAsync(state, cancellationToken).ConfigureAwait(false);
-                var promotion = PromoteWaiters(updated, (clock ?? TimeProvider.System).GetUtcNow(), admissions);
+                var promotion = PromoteWaiters(updated, (clock ?? TimeProvider.System).GetUtcNow(), admissions, version + 1);
                 if (workflows is null && promotion.Granted.Any(waiter => waiter.ProtectionToken is not null))
                     throw new InvalidOperationException("Resizing a pool with a grantable scoped waiter requires the workflow event store.");
                 updated = promotion.State;
@@ -210,9 +212,14 @@ internal sealed class SerializedResourceGovernanceAggregate(
         throw SerializationFailure("pool creation");
     }
 
-    public async Task<ResourcePoolAcquireResult> AcquireAsync(
-        ResourcePoolAcquireRequest request,
-        CancellationToken cancellationToken)
+    public async Task<ResourcePoolAcquireResult> AcquireAsync(ResourcePoolAcquireRequest request, CancellationToken cancellationToken) =>
+        (await AcquireCoreAsync(request, cancellationToken).ConfigureAwait(false)).Result;
+
+    Task<DurableResourceLeaseAcquireResult> IDurableResourceLeaseOwnershipStore.AcquireWithProvenanceAsync(
+        ResourcePoolAcquireRequest request, CancellationToken cancellationToken) => AcquireCoreAsync(request, cancellationToken);
+
+    private async Task<DurableResourceLeaseAcquireResult> AcquireCoreAsync(
+        ResourcePoolAcquireRequest request, CancellationToken cancellationToken)
     {
         request = ValidateAndCopyAcquireRequest(request);
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
@@ -233,19 +240,41 @@ internal sealed class SerializedResourceGovernanceAggregate(
                 state.ReleaseEvidence.Any(evidence => evidence.ProtectionToken == token.Value))
                 return new ResourcePoolAcquireResult(ResourcePoolAcquireStatus.Rejected, [], null, "Lease occurrence is closed.");
 
+            ScopedRequestRead? canonical = null;
+            if (request.ProtectionToken is not null)
+            {
+                canonical = await CanonicalScopedRequestAsync(request, cancellationToken).ConfigureAwait(false);
+                if (canonical is null)
+                    return new ResourcePoolAcquireResult(ResourcePoolAcquireStatus.Rejected, [], null, "Scoped request conflicts with its owning occurrence.");
+                request = canonical.Request;
+            }
             var held = TicketsFor(state, request.HolderInstanceId, request.HolderKey);
+            var priorOrigin = request.ProtectionToken is { } originToken
+                ? state.ReservationProvenance.SingleOrDefault(p => p.ProtectionToken == originToken.Value) : null;
+            if (request.ProtectionToken is not null && (held.Length != 0 || priorOrigin is not null) &&
+                (!ExactRequirements(request.Requirements, held) || priorOrigin is not null &&
+                    (canonical is null || ProofOwner(priorOrigin) != canonical.Owner || priorOrigin.WorkflowVersion > canonical.Version ||
+                     !ExactTickets(priorOrigin.Tickets, held.Select(MaterializeTicket).ToArray()))))
+                return new ResourcePoolAcquireResult(ResourcePoolAcquireStatus.Rejected, [], null, "Existing scoped reservation failed exact replay validation.");
             if (Satisfies(held, request.Requirements))
             {
-                return new ResourcePoolAcquireResult(
-                    ResourcePoolAcquireStatus.Granted,
-                    held.Select(MaterializeTicket).ToArray(),
-                    null,
-                    null);
+                if (request.ProtectionToken is { } replayToken && (!ExactRequirements(request.Requirements, held) ||
+                    held.Any(t => t.ProtectionToken != replayToken.Value || t.FiberOccurrence != request.FiberId?.Value ||
+                        t.ScopeOccurrence != request.ScopeId?.Value)))
+                    return new ResourcePoolAcquireResult(ResourcePoolAcquireStatus.Rejected, [], null, "Held reservation conflicts with scoped identity.");
+                var origin = request.ProtectionToken is { } heldToken
+                    ? state.ReservationProvenance.SingleOrDefault(p => p.ProtectionToken == heldToken.Value) : null;
+                return new(new ResourcePoolAcquireResult(ResourcePoolAcquireStatus.Granted,
+                    held.Select(MaterializeTicket).ToArray(), null, null), origin is null ? null : MaterializeProof(origin));
             }
 
             var queued = FindWaiter(state, request.HolderInstanceId, request.HolderKey);
             if (queued is not null)
             {
+                if (request.ProtectionToken is { } queuedToken && (queued.ProtectionToken != queuedToken.Value ||
+                    queued.FiberOccurrence != request.FiberId?.Value || queued.ScopeOccurrence != request.ScopeId?.Value ||
+                    !SameRequirements(request.Requirements, queued.Requirements.Select(r => new ResourcePoolRequirement(r.PoolName, r.Units)).ToArray())))
+                    return new ResourcePoolAcquireResult(ResourcePoolAcquireStatus.Rejected, [], null, "Queued reservation conflicts with scoped identity.");
                 return new ResourcePoolAcquireResult(
                     ResourcePoolAcquireStatus.Queued,
                     [],
@@ -255,20 +284,20 @@ internal sealed class SerializedResourceGovernanceAggregate(
 
             var admissions = await ReadAdmissionsAsync([(request.HolderInstanceId, request.HolderKey, request.ProtectionToken?.Value)],
                 cancellationToken).ConfigureAwait(false);
-            if (request.ProtectionToken is { } requestedToken && !admissions.Allows(requestedToken.Value))
+            if (request.ProtectionToken is { } requestedToken && (!admissions.Allows(requestedToken.Value) ||
+                !admissions.Owners.TryGetValue(requestedToken.Value, out var selectedOwner) || !RequestMatchesProof(request, selectedOwner)))
                 return new ResourcePoolAcquireResult(ResourcePoolAcquireStatus.Rejected, [], null, "Lease occurrence is no longer pending.");
 
             if (state.Waiters.Length == 0 && CanGrant(state, request.Requirements))
             {
-                var (grantedState, tickets) = Grant(state, request, request.RequestedAt);
+                var (grantedState, tickets) = Grant(state, request, request.RequestedAt, admissions, version + 1);
                 if (await TryAppendAsync(version, "reservation-granted", grantedState, cancellationToken, admissions.Versions)
                         .ConfigureAwait(false))
                 {
-                    return new ResourcePoolAcquireResult(
-                        ResourcePoolAcquireStatus.Granted,
-                        tickets.Select(MaterializeTicket).ToArray(),
-                        null,
-                        null);
+                    var origin = request.ProtectionToken is { } grantedToken
+                        ? grantedState.ReservationProvenance.Single(p => p.ProtectionToken == grantedToken.Value) : null;
+                    return new(new ResourcePoolAcquireResult(ResourcePoolAcquireStatus.Granted,
+                        tickets.Select(MaterializeTicket).ToArray(), null, null), origin is null ? null : MaterializeProof(origin));
                 }
 
                 continue;
@@ -343,7 +372,7 @@ internal sealed class SerializedResourceGovernanceAggregate(
                 request.HolderInstanceId,
                 request.HolderKey,
                 request.ReleasedAt,
-                confirmationId: null, admissions, closingToken);
+                confirmationId: null, admissions, version + 1, closingToken);
 
             // Keep an earlier confirmation and its exact receipt if repairing an old duplicate.
             if (prior is not null) working = working with { ReleaseEvidence = state.ReleaseEvidence };
@@ -460,7 +489,7 @@ internal sealed class SerializedResourceGovernanceAggregate(
                 request.HolderInstanceId,
                 request.HolderKey,
                 request.ConfirmedAt,
-                request.ConfirmationId.Value, admissions);
+                request.ConfirmationId.Value, admissions, version + 1);
             releasedState = releasedState with
             {
                 ConfirmationBindings =
@@ -515,9 +544,9 @@ internal sealed class SerializedResourceGovernanceAggregate(
                 .ToHashSet(StringComparer.Ordinal);
             if (removedTokens.Count == 0 &&
                 state.ReleaseEvidence.All(candidate => !string.Equals(
-                    candidate.InstanceId,
-                    instance,
-                    StringComparison.OrdinalIgnoreCase)))
+                    candidate.InstanceId, instance, StringComparison.OrdinalIgnoreCase)) &&
+                state.ReservationProvenance.All(p => p.InstanceId != instance) &&
+                state.OwnershipConfirmations.All(p => p.InstanceId != instance))
             {
                 return;
             }
@@ -532,7 +561,9 @@ internal sealed class SerializedResourceGovernanceAggregate(
                     .ToArray(),
                 ConfirmationBindings = state.ConfirmationBindings
                     .Where(binding => !removedTokens.Contains(binding.ProtectionToken))
-                    .ToArray()
+                    .ToArray(),
+                ReservationProvenance = state.ReservationProvenance.Where(p => p.InstanceId != instance).ToArray(),
+                OwnershipConfirmations = state.OwnershipConfirmations.Where(p => p.InstanceId != instance).ToArray()
             };
             if (await TryAppendAsync(
                     version,
@@ -629,6 +660,8 @@ internal sealed class SerializedResourceGovernanceAggregate(
 
     private sealed record AdmissionRead(HashSet<string> Tokens, Dictionary<InstanceId, long> Versions, bool CheckOwner)
     {
+        internal Dictionary<string, LeaseProofDocument> Owners { get; } = new(StringComparer.Ordinal);
+
         internal Dictionary<InstanceId, long> ForPromotions(WaiterDocument[] granted) =>
             granted.Where(w => w.ProtectionToken is not null).Select(w => InstanceId.Parse(w.InstanceId))
                 .Distinct().Where(Versions.ContainsKey).ToDictionary(id => id, id => Versions[id]);
@@ -651,14 +684,18 @@ internal sealed class SerializedResourceGovernanceAggregate(
             if (!current.HasValue || current.Value.ContentType != DurableExecutionEnvelopeV2.ContentType ||
                 (DurableScopedReservationRecovery.IsTerminal(current.Value) || current.Value.Status == WorkflowInstanceStatus.CancellationRequested)) continue;
             var envelope = DurableExecutionEnvelopeV2.Deserialize(current.Value.Payload);
+            if (!envelope.InstanceId.Equals(group.Key)) continue;
             foreach (var candidate in group)
             {
-                if (!envelope.OwnedObligations.Any(o => o.ProtectionToken == candidate.Token && o.HolderKey == candidate.Holder &&
+                var obligation = envelope.OwnedObligations.SingleOrDefault(o => o.ProtectionToken == candidate.Token && o.HolderKey == candidate.Holder &&
                         o.Kind == DurableOwnedObligationKind.Resource && o.LeasePhase is ("Queued" or "PendingCommit") &&
-                        envelope.Fibers.Any(f => f.FiberId == o.FiberId &&
-                            f.Phase is not (DurableFiberPhase.Completed or DurableFiberPhase.Failed or DurableFiberPhase.Cancelled)))) continue;
+                        envelope.Fibers.Any(f => f.FiberId == o.FiberId && f.OwningScopeId == o.ScopeId &&
+                            f.Phase is not (DurableFiberPhase.Completed or DurableFiberPhase.Failed or DurableFiberPhase.Cancelled)));
+                if (obligation is null) continue;
                 result.Tokens.Add(candidate.Token!);
                 result.Versions[group.Key] = current.Value.StreamVersion.Value;
+                result.Owners.Add(candidate.Token!, NewProof(Owner(envelope, obligation), current.Value.StreamVersion.Value,
+                    0, obligation.LeaseRequirements, []));
             }
         }
         return result;
@@ -678,15 +715,28 @@ internal sealed class SerializedResourceGovernanceAggregate(
         {
             if (store is not ICheckpointGuardedResourceGovernanceStore guarded)
                 throw new NotSupportedException("Scoped resource admission requires checkpoint-guarded governance writes.");
-            return await guarded.AppendIfCurrentAsync(options.PartitionId, expectedVersion, [record], checkpoints,
-                cancellationToken).ConfigureAwait(false) is ResourceGovernanceAppendResult.Committed;
+            var result = await guarded.AppendIfCurrentAsync(options.PartitionId, expectedVersion, [record], checkpoints,
+                cancellationToken).ConfigureAwait(false);
+            var committed = ValidateAppendResult(result, expectedVersion);
+            if (committed) await ReportPromotionsAsync(operation, state, expectedVersion + 1, cancellationToken).ConfigureAwait(false);
+            return committed;
         }
         var append = await store.AppendAsync(
             options.PartitionId,
             expectedVersion,
             [record],
             cancellationToken).ConfigureAwait(false);
-        return append is ResourceGovernanceAppendResult.Committed;
+        var appended = ValidateAppendResult(append, expectedVersion);
+        if (appended) await ReportPromotionsAsync(operation, state, expectedVersion + 1, cancellationToken).ConfigureAwait(false);
+        return appended;
+    }
+
+    private static bool ValidateAppendResult(ResourceGovernanceAppendResult result, long expectedVersion)
+    {
+        if (result is not ResourceGovernanceAppendResult.Committed committed) return false;
+        if (committed.Version != expectedVersion + 1)
+            throw new InvalidOperationException("Governance append returned a commit position different from its immutable batch.");
+        return true;
     }
 
     private void ValidateCreationAgreement(GovernanceDocument state)
@@ -735,12 +785,17 @@ internal sealed class SerializedResourceGovernanceAggregate(
         if (!string.Equals(envelope.Kind, StateCommitted, StringComparison.Ordinal))
             throw new InvalidOperationException($"Unknown durable resource-governance record '{envelope.Kind}'.");
 
-        return (head.Version, ValidateDocument(envelope.State));
+        var validated = ValidateDocument(envelope.State);
+        ValidateProofPositions(validated, head.Version);
+        return (head.Version, validated);
     }
 
     private static GovernanceDocument ValidateDocument(GovernanceDocument candidate)
     {
         ArgumentNullException.ThrowIfNull(candidate);
+        candidate = candidate with { ReservationProvenance = candidate.ReservationProvenance ?? [],
+            OwnershipConfirmations = candidate.OwnershipConfirmations ?? [] };
+        ValidateOwnershipProofs(candidate);
         if (candidate.Pools.Length == 0 ||
             candidate.Pools.Contains(null) || candidate.Tickets.Contains(null) || candidate.Waiters.Contains(null) ||
             candidate.ExpiredTickets.Contains(null) || candidate.ResizeOperations.Contains(null) ||
@@ -832,7 +887,7 @@ internal sealed class SerializedResourceGovernanceAggregate(
     private static (GovernanceDocument State, TicketDocument[] Tickets) Grant(
         GovernanceDocument state,
         ResourcePoolAcquireRequest request,
-        DateTimeOffset acquiredAt)
+        DateTimeOffset acquiredAt, AdmissionRead admissions, long governanceVersion)
     {
         var pools = state.Pools.ToArray();
         var granted = new List<TicketDocument>();
@@ -866,7 +921,10 @@ internal sealed class SerializedResourceGovernanceAggregate(
             state with
             {
                 Pools = pools,
-                Tickets = [.. state.Tickets, .. granted]
+                Tickets = [.. state.Tickets, .. granted],
+                ReservationProvenance = request.ProtectionToken is { } token && admissions.Owners.TryGetValue(token.Value, out var owner)
+                    ? [.. state.ReservationProvenance, owner with { GovernanceVersion = governanceVersion, Tickets = granted.ToArray() }]
+                    : state.ReservationProvenance
             },
             granted.ToArray());
     }
@@ -1105,7 +1163,7 @@ internal sealed class SerializedResourceGovernanceAggregate(
         InstanceId holderInstanceId,
         string holderKey,
         DateTimeOffset releasedAt,
-        string? confirmationId, AdmissionRead admissions, string? closingToken = null)
+        string? confirmationId, AdmissionRead admissions, long governanceVersion, string? closingToken = null)
     {
         var released = TicketsFor(state, holderInstanceId, holderKey);
         // Waiters enter the array under the partition's append fence, in committed request order.
@@ -1115,7 +1173,9 @@ internal sealed class SerializedResourceGovernanceAggregate(
         var working = state with
         {
             Tickets = state.Tickets.Except(released).ToArray(),
-            Waiters = remainingWaiters
+            Waiters = remainingWaiters,
+            ReservationProvenance = state.ReservationProvenance.Where(p => !ProofHolderMatches(p, holderInstanceId, holderKey)).ToArray(),
+            OwnershipConfirmations = state.OwnershipConfirmations.Where(p => !ProofHolderMatches(p, holderInstanceId, holderKey)).ToArray()
         };
         if (released.Length != 0 || closingToken is not null)
         {
@@ -1143,12 +1203,12 @@ internal sealed class SerializedResourceGovernanceAggregate(
             };
         }
 
-        var promotion = PromoteWaiters(working, releasedAt, admissions);
+        var promotion = PromoteWaiters(working, releasedAt, admissions, governanceVersion);
         return (promotion.State, released, promotion.Granted);
     }
 
     private static (GovernanceDocument State, WaiterDocument[] Granted) PromoteWaiters(
-        GovernanceDocument working, DateTimeOffset grantedAt, AdmissionRead admissions)
+        GovernanceDocument working, DateTimeOffset grantedAt, AdmissionRead admissions, long governanceVersion)
     {
         var granted = new List<WaiterDocument>();
         foreach (var waiter in working.Waiters)
@@ -1157,11 +1217,6 @@ internal sealed class SerializedResourceGovernanceAggregate(
             var requirements = waiter.Requirements
                 .Select(requirement => new ResourcePoolRequirement(requirement.PoolName, requirement.Units))
                 .ToArray();
-            if (!CanGrant(working, requirements))
-            {
-                break;
-            }
-
             var waiterRequest = new ResourcePoolAcquireRequest(
                 InstanceId.Parse(waiter.InstanceId),
                 waiter.HolderKey,
@@ -1175,7 +1230,13 @@ internal sealed class SerializedResourceGovernanceAggregate(
                     ? null
                     : LeaseProtectionToken.Parse(waiter.ProtectionToken)
             };
-            var (grantedState, _) = Grant(working, waiterRequest, grantedAt);
+            if (waiterRequest.ProtectionToken is { } pendingToken && admissions.CheckOwner &&
+                (!admissions.Owners.TryGetValue(pendingToken.Value, out var selectedOwner) || !RequestMatchesProof(waiterRequest, selectedOwner))) continue;
+            if (!CanGrant(working, requirements))
+            {
+                break;
+            }
+            var (grantedState, _) = Grant(working, waiterRequest, grantedAt, admissions, governanceVersion);
             working = grantedState with
             {
                 Waiters = grantedState.Waiters
@@ -1201,9 +1262,11 @@ internal sealed class SerializedResourceGovernanceAggregate(
         ExpiredTicketDocument[] ExpiredTickets,
         ResizeOperationDocument[] ResizeOperations,
         ReleaseEvidenceDocument[] ReleaseEvidence,
-        ConfirmationBindingDocument[] ConfirmationBindings)
+        ConfirmationBindingDocument[] ConfirmationBindings,
+        LeaseProofDocument[] ReservationProvenance = null!,
+        LeaseProofDocument[] OwnershipConfirmations = null!)
     {
-        internal static GovernanceDocument Empty { get; } = new([], [], [], [], [], [], []);
+        internal static GovernanceDocument Empty { get; } = new([], [], [], [], [], [], [], [], []);
     }
 
     private sealed record PoolDocument(

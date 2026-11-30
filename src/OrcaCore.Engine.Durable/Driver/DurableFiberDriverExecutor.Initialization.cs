@@ -8,6 +8,7 @@ using OrcaCore.Core.Definitions;
 using OrcaCore.Core.Execution;
 using OrcaCore.Engine.Durable.Aggregates;
 using OrcaCore.Engine.Durable.Execution;
+using OrcaCore.Engine.Durable.ResourceGovernance;
 
 namespace OrcaCore.Engine.Durable.Driver;
 
@@ -135,9 +136,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                      obligation.HolderKey is not null &&
                      recoveredAggregate.WaitState.HasWait(WaitId.Parse(obligation.ObligationId))))
         {
-            if (!await context.Processor.HasGrantedResourceTicketsAsync(
-                    context.InstanceId,
-                    queuedLease.HolderKey!,
+            if (!await context.Processor.HasReservationToRecoverAsync(
+                    LeaseOwner(context.InstanceId, execution, queuedLease),
                     queuedLease.LeaseRequirements,
                     cancellationToken)
                 .ConfigureAwait(false))
@@ -176,7 +176,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     execution,
                     currentVersion,
                     commands,
-                    Conflict(promoted));
+                    promoted.Outcome == DurableCommandOutcome.NoOp
+                        ? await ParkAsync(context, DurableParkReason.Poison,
+                            "Queued scoped reservation was rejected during recovery.", cancellationToken, currentVersion).ConfigureAwait(false)
+                        : Conflict(promoted));
             }
 
             currentVersion = promoted.StreamVersion;
@@ -191,6 +194,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             }
         }
 
+        var pendingLeases = ownedObligations.Where(o => o.Kind == DurableOwnedObligationKind.Resource &&
+            o.ProtectionToken is not null && o.LeasePhase is ("Queued" or "PendingCommit")).ToArray();
         execution = RecoverCommittedSuspensions(
             execution,
             ownedObligations,
@@ -209,11 +214,25 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             // disappeared. Reconcile before committing Held or dispatching the body.
             var reconciliation = await ReconcileLeaseTicketsAsync(
                 context with { Aggregate = recoveredAggregate }, execution, state, ownedObligations,
-                currentVersion, cancellationToken).ConfigureAwait(false);
+                currentVersion, cancellationToken, commitProjectionChanges: false).ConfigureAwait(false);
             if (reconciliation is not null)
             {
                 return new SuspensionRecoveryResult(execution, currentVersion, commands, reconciliation);
             }
+        }
+
+        var activations = new List<(DurableOwnedObligationState Lease, ResourcePoolTicket[] Tickets, DurableResourceLeaseProof? Proof)>();
+        foreach (var lease in pendingLeases.Where(old => ownedObligations.Any(now =>
+            now.ProtectionToken == old.ProtectionToken && now.LeasePhase is ("Held" or "ReviewMarked"))))
+        {
+            var tickets = CommittedLeaseTickets(recoveredAggregate, lease.HolderKey!);
+            var proof = await context.Processor.ReadLeaseReservationAsync(LeaseOwner(context.InstanceId, execution, lease),
+                tickets, currentVersion.Value, cancellationToken).ConfigureAwait(false);
+            if (context.Processor.UsesSerializedLeaseOwnership && proof is null)
+                return new(execution, currentVersion, commands, await ParkAsync(context, DurableParkReason.Poison,
+                    "Recovered reservation does not match its complete journalled occurrence.", cancellationToken,
+                    currentVersion).ConfigureAwait(false));
+            activations.Add((lease, tickets, proof));
         }
 
         var recovered = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
@@ -238,6 +257,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
         currentVersion = recovered.StreamVersion;
         commands++;
+        foreach (var activation in activations)
+        {
+            await ReportActivationAsync(context, execution, activation.Lease, currentVersion, activation.Proof,
+                activation.Tickets, cancellationToken).ConfigureAwait(false);
+        }
+        foreach (var activation in activations)
+        {
+            var confirmation = await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,
+                activation.Lease, currentVersion, cancellationToken).ConfigureAwait(false);
+            if (confirmation is not null) return new(execution, currentVersion, commands, confirmation);
+        }
         var terminal = BudgetReached(context, commands, elapsed)
             ? new DurableSegmentResult(
                 DurableSegmentOutcome.BudgetExhausted,

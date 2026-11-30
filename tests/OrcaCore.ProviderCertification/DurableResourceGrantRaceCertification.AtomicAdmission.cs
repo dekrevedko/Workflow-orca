@@ -58,6 +58,13 @@ public static partial class DurableResourceGrantRaceCertification
         var head = await PendingAsync(requirements, schedule == AtomicAdmissionCase.GrantAndReplay
             ? DurableResourceLeaseCommitBarrier.GovernanceReservationCommitted
             : DurableResourceLeaseCommitBarrier.WorkflowPendingObligationCommitted);
+        if (schedule == AtomicAdmissionCase.GrantAndReplay)
+        {
+            // Inspect the real winning bytes before a reader's format validation can
+            // hide a partial-publication source control behind a parser exception.
+            using var raw = JsonDocument.Parse((await store.LoadLatestAsync(partition, ct)).Record!.Payload);
+            AssertWhole(head, raw.RootElement.GetProperty("State").GetProperty("Tickets"));
+        }
         var checkpoint = (await events.LoadCheckpointAsync(head.HolderInstanceId, ct)).Value;
         // A new selected engine actor must observe the same actual provider checkpoint and partition.
         await using (var witness = Host())
@@ -76,7 +83,7 @@ public static partial class DurableResourceGrantRaceCertification
             AssertWhole(head, original);
             Assert.Equal(beforeInitialGrant.Version + 1, before.Version);
             var fact = facts[head.HolderInstanceId];
-            TestContext.Current.TestOutputHelper!.WriteLine($"R03 barrier candidate: actual partition={partition}, governance={before.Version}; reported partition={fact.PartitionId}, governance={fact.GovernanceVersion}");
+            Assert.Equal(partition, fact.PartitionId); Assert.Equal(before.Version, fact.GovernanceVersion);
             Assert.Equal(checkpoint.StreamVersion.Value, fact.WorkflowVersion);
             Assert.Equal(DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload).ContinueAsNewGeneration, (long)fact.Generation);
             Assert.Equal(head.ProtectionToken, fact.LeaseProtectionToken);
@@ -281,6 +288,15 @@ public static partial class DurableResourceGrantRaceCertification
             Assert.Equal(WorkflowInstanceStatus.CancellationRequested, (await events.LoadCheckpointAsync(instance, ct)).Value.Status);
             AssertHeadEqual(before, await store.LoadLatestAsync(partition, ct));
         }
+    }
+
+    private static void AssertWhole(ResourcePoolAcquireRequest request, JsonElement persistedTickets)
+    {
+        var held = persistedTickets.EnumerateArray().Where(t => t.GetProperty("InstanceId").GetString() == request.HolderInstanceId.ToString() &&
+            t.GetProperty("HolderKey").GetString() == request.HolderKey).ToArray();
+        Assert.True(request.Requirements.OrderBy(r => r.PoolName).Select(r => (r.PoolName, r.Count)).SequenceEqual(
+            held.OrderBy(t => t.GetProperty("PoolName").GetString()).Select(t => (t.GetProperty("PoolName").GetString()!, t.GetProperty("Units").GetInt32()))),
+            "R01.WholeTicketSet: complete normalized request must be persisted");
     }
 
     private static void AssertWhole(ResourcePoolAcquireRequest request, IReadOnlyList<ResourcePoolTicket> tickets)

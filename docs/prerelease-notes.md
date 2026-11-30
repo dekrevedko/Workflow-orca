@@ -1,3 +1,25 @@
+## Unreleased — durable resource ownership confirmation
+
+Selected durable resource governance now records the original guarded owner and
+reservation positions and commits an idempotent active-owner confirmation before
+protected execution, including recovered journalled grants and persisted in-flight
+redispatch. Confirmation validates the complete original ticket set; a missing or
+replaced ticket retains remaining capacity and cannot cause a new grant for the
+same occurrence. Review marks and ambiguous ownership do not establish physical
+return or release capacity.
+
+This conformance repair adds a governance write per newly active lease and current
+ownership reads before protected execution. It adds private full-state provenance
+and confirmation fields without a public API or provider SQL schema change. Old
+records lacking those fields retain head-only recovery and receive fresh guarded
+confirmation. Invalid present evidence fails closed. Original positions that old
+records cannot establish are never invented in diagnostics.
+
+Drain old writers before upgrading. Older writers can discard these additive
+private fields and skip the repaired phase; concurrent old/new writers are not a
+qualified rolling upgrade. Actual source, provider/process, package and hosted
+qualification remain recorded with the resource-governance plan.
+
 ## Unreleased — ephemeral cancellation authority
 
 An accepted cancellation request stops admission of later interpreter instructions

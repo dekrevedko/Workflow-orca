@@ -1,0 +1,122 @@
+[
+  {
+    "name": "SourceSafety",
+    "kind": "normal",
+    "config": "SourceSafety.cfg",
+    "expected": ""
+  },
+  {
+    "name": "OldDefaultPartition",
+    "kind": "mutation",
+    "config": "OldDefaultPartition.cfg",
+    "expected": "FactPartition"
+  },
+  {
+    "name": "OldGenerationVersion",
+    "kind": "mutation",
+    "config": "OldGenerationVersion.cfg",
+    "expected": "ReservationGCut"
+  },
+  {
+    "name": "OldCallerWorkflow",
+    "kind": "mutation",
+    "config": "OldCallerWorkflow.cfg",
+    "expected": "ReservationWCut"
+  },
+  {
+    "name": "OldLatestGovernance",
+    "kind": "mutation",
+    "config": "OldLatestGovernance.cfg",
+    "expected": "ReservationGCut"
+  },
+  {
+    "name": "OldReportLostGrant",
+    "kind": "mutation",
+    "config": "OldReportLostGrant.cfg",
+    "expected": "ReservationCommittedBeforeReport"
+  },
+  {
+    "name": "OldReportLostActivation",
+    "kind": "mutation",
+    "config": "OldReportLostActivation.cfg",
+    "expected": "ActivationWinnerOnly"
+  },
+  {
+    "name": "OldOmitWorkflowFence",
+    "kind": "mutation",
+    "config": "OldOmitWorkflowFence.cfg",
+    "expected": "ConfirmedActiveAtCommit"
+  },
+  {
+    "name": "OldOmitGovernanceFence",
+    "kind": "mutation",
+    "config": "OldOmitGovernanceFence.cfg",
+    "expected": "ConfirmedTicketsAtCommit"
+  },
+  {
+    "name": "OldFirstTicketOnly",
+    "kind": "mutation",
+    "config": "OldFirstTicketOnly.cfg",
+    "expected": "ConfirmedTicketsAtCommit"
+  },
+  {
+    "name": "OldBodyWithoutConfirmation",
+    "kind": "mutation",
+    "config": "OldBodyWithoutConfirmation.cfg",
+    "expected": "BodyHasCausalConfirmation"
+  },
+  {
+    "name": "OldRewriteReplay",
+    "kind": "mutation",
+    "config": "OldRewriteReplay.cfg",
+    "expected": "ReplayMatchesFirst"
+  },
+  {
+    "name": "OldAppendReplay",
+    "kind": "mutation",
+    "config": "OldAppendReplay.cfg",
+    "expected": "AtMostOneConfirmationWrite"
+  },
+  {
+    "name": "OldTrustReceipt",
+    "kind": "mutation",
+    "config": "OldTrustReceipt.cfg",
+    "expected": "ReturnedOnlyAfterCurrentValidation"
+  },
+  {
+    "name": "DirectFourCuts",
+    "kind": "witness",
+    "config": "DirectFourCuts.cfg",
+    "expected": "NoDirectCutWitness"
+  },
+  {
+    "name": "PromotedClaimants",
+    "kind": "witness",
+    "config": "PromotedClaimants.cfg",
+    "expected": "NoPromotedClaimantsWitness"
+  },
+  {
+    "name": "ConcurrentConfirmers",
+    "kind": "witness",
+    "config": "ConcurrentConfirmers.cfg",
+    "expected": "NoConcurrentConfirmationWitness"
+  },
+  {
+    "name": "WorkflowClosure",
+    "kind": "witness",
+    "config": "WorkflowClosure.cfg",
+    "expected": "NoWorkflowClosureWitness"
+  },
+  {
+    "name": "SecondTicketReplacement",
+    "kind": "witness",
+    "config": "SecondTicketReplacement.cfg",
+    "expected": "NoSecondTicketReplacementWitness"
+  },
+  {
+    "name": "InvalidatedReplay",
+    "kind": "witness",
+    "config": "InvalidatedReplay.cfg",
+    "expected": "NoInvalidReplayWitness"
+  }
+]

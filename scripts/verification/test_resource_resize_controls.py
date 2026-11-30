@@ -1,4 +1,5 @@
 """R02 source-removal controls. Run serially in an owned checkout; restore exact bytes in finally."""
+if not __debug__: raise RuntimeError('Source controls require enabled Python assertions.')
 from pathlib import Path
 import argparse, hashlib, json, subprocess, xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[2]
@@ -61,7 +62,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     inventory=json.loads((ROOT/'verification/tla/resource-coverage/R02-runtime-inventory.json').read_text())
-    assert sha((ROOT/'verification/tla/resource-coverage/R02-runtime-inventory.json').read_bytes())=='98105812774619142a4fa4cdcee008d9a322a8e964045869c8cea3e88033bfb5'
+    assert sha((ROOT/'verification/tla/resource-coverage/R02-runtime-inventory.json').read_bytes())=='fa0147a814d9d84adb71fae8e3b57da48dc98f4ebb75e21d0b9e6135a9b0973e'
     for entry in inventory['sourceInputs']:assert sha((ROOT/entry['path']).read_bytes())==entry['sha256'],entry['path']
     cases=[('RevokeOnShrink','MixedPoolDebt','AssertOriginalQueueTickets','R02.ShrinkRetainsTickets:'),
         ('FalseFreeOnRestore','MixedPoolDebt','QueueResizeAsync','R02.DebtBlocksAdmission:'),
@@ -95,5 +96,7 @@ def main():
     finally:
         for name,b in originals.items():(ROOT/name).write_bytes(b)
     assert len(results)==9
+    assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()==revision
+    assert subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()==tree
     d=json.loads((out/'controls.json').read_text());d['status']='passed';d['sourceRevision']=revision;d['sourceTree']=tree;d['runtimeInventorySha256']=sha((ROOT/'verification/tla/resource-coverage/R02-runtime-inventory.json').read_bytes());assert not subprocess.check_output(['git','status','--porcelain=v1'],cwd=ROOT).strip();(out/'controls.json').write_text(json.dumps(d,indent=2)+'\n')
 if __name__=='__main__':main()

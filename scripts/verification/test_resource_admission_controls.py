@@ -1,4 +1,5 @@
 """R01 source-removal controls. Run serially in an owned checkout; restore exact bytes in finally."""
+if not __debug__: raise RuntimeError('Source controls require enabled Python assertions.')
 from pathlib import Path
 import argparse, hashlib, json, subprocess, xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[2]
@@ -60,7 +61,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     inventory=json.loads((ROOT/'verification/tla/resource-coverage/R01-runtime-inventory.json').read_text())
-    assert sha((ROOT/'verification/tla/resource-coverage/R01-runtime-inventory.json').read_bytes())=='34cea271a671ef0f599c41317087d650d69dc3418ff4e49a7a9b217138787d16'
+    assert sha((ROOT/'verification/tla/resource-coverage/R01-runtime-inventory.json').read_bytes())=='97cd631dbc453481609da310cbe919e243eb659bfe486038ed464eea0bd977c2'
     for entry in inventory['sourceInputs']:assert sha((ROOT/entry['path']).read_bytes())==entry['sha256'],entry['path']
     cases=[('FirstPoolOnly','QueueNoPartialAndPromote','AtomicAdmissionAsync'),('PublishFirstTicket','GrantAndReplay','AssertWhole'),('UnguardedGrant','OwnerChangesBeforeGrant','AssertHeadEqual'),('UnguardedQueue','OwnerChangesBeforeQueue','AssertHeadEqual'),('DropSecondOwnerRelease','BatchSecondOwnerChangesRelease','AssertHeadEqual'),('DropSecondOwnerResize','BatchSecondOwnerChangesResize','AssertHeadEqual'),('StaleGovernanceCommit','GovernanceConflictAndRetry','AssertHeadEqual'),('AppendOnReplay','GrantAndReplay','AssertHeadEqual')]
     originals={name:(ROOT/name).read_bytes() for name in [AGG,MEM]}
@@ -91,5 +92,7 @@ def main():
     finally:
         for name,b in originals.items():(ROOT/name).write_bytes(b)
     assert len(results)==8
+    assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()==revision
+    assert subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()==tree
     d=json.loads((out/'controls.json').read_text());d['status']='passed';d['sourceRevision']=revision;d['sourceTree']=tree;d['runtimeInventorySha256']=sha((ROOT/'verification/tla/resource-coverage/R01-runtime-inventory.json').read_bytes());assert not subprocess.check_output(['git','status','--porcelain=v1'],cwd=ROOT).strip();(out/'controls.json').write_text(json.dumps(d,indent=2)+'\n')
 if __name__=='__main__':main()

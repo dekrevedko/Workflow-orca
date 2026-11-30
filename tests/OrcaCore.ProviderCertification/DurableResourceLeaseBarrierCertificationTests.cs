@@ -22,6 +22,8 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
         Uninterrupted, LegacyHeld, AfterAcquired, MissingTicket, ReplacedTicket, ReleasedAndReplaced, HeldReleasedAndReplaced
     }
 
+    // Standalone pool ownership/reconciliation flanks. Four-cut selected governance
+    // certification is covered by ResourceOwnershipCertification on all providers.
     [Theory]
     [InlineData(Schedule.Uninterrupted)]
     [InlineData(Schedule.LegacyHeld)]
@@ -46,12 +48,16 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
         var stopOnHeld = schedule is Schedule.LegacyHeld or Schedule.HeldReleasedAndReplaced;
         var gate = new RecordingGate(stopOnHeld);
         var stopOnAcquired = schedule != Schedule.Uninterrupted && !stopOnHeld;
+        CheckpointWrite? stoppedAt = null;
         var interruptedStore = new DagEventStoreProbe
         {
             Inner = workflows,
             AfterAppend = batch =>
             {
-                if (batch.Events.Any(e => e is WorkflowResourcePoolAcquiredEvent)) throw new HostStopped();
+                stoppedAt = batch.Checkpoint ?? stoppedAt;
+                if (stopOnAcquired && batch.Events.Any(e => e is WorkflowResourcePoolAcquiredEvent) ||
+                    stopOnHeld && batch.Checkpoint?.LastStepPath?.EndsWith(":lease-activated", StringComparison.Ordinal) == true)
+                    throw new HostStopped();
             }
         };
         DurableWorkflowRuntime Runtime(IWorkflowEventStore events, IResourcePoolStore governance)
@@ -63,34 +69,23 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
             return runtime;
         }
 
-        var first = Runtime(stopOnAcquired ? interruptedStore : workflows, pools);
+        var first = Runtime(interruptedStore, pools);
         var start = first.StartOrGetAsync<string, State>("barrier-certification", definition.DefinitionId,
             definition.DefinitionVersion, "start", token);
         if (schedule == Schedule.Uninterrupted) await start;
         else await Assert.ThrowsAsync<HostStopped>(() => start);
 
-        var barriers = new[]
-        {
-            DurableResourceLeaseCommitBarrier.WorkflowPendingObligationCommitted,
-            DurableResourceLeaseCommitBarrier.GovernanceReservationCommitted,
-            DurableResourceLeaseCommitBarrier.WorkflowActivationCommitted,
-            DurableResourceLeaseCommitBarrier.GovernanceOwnershipConfirmed
-        };
-        gate.Facts.Select(fact => fact.Barrier).Should().Equal(stopOnAcquired ? barriers.Take(2) : barriers);
-        gate.Facts.Select(fact => fact.ObligationId).Distinct().Should().ContainSingle();
-        gate.Facts.Select(fact => fact.LeaseProtectionToken).Distinct().Should().ContainSingle();
-        gate.Facts.Skip(1).Should().OnlyContain(fact =>
-            fact.Tickets.Count == 1 && fact.Tickets[0].Pool.Value == "database" &&
-            fact.Tickets[0].Units == 1 && fact.Tickets[0].ProviderGeneration > 0);
+        // Standalone storage has no serialized governance position and emits no
+        // selected-mode postcommit facts. Its actual W append is the restart cut.
+        Assert.Empty(gate.Facts);
         if (schedule == Schedule.Uninterrupted) return;
-
         Assert.Empty(steps.Invocations);
-        var occurrence = gate.Facts[^1];
-        var instanceId = occurrence.InstanceId;
+        var checkpoint = Assert.IsType<CheckpointWrite>(stoppedAt);
+        var instanceId = checkpoint.InstanceId;
         var stream = new WorkflowStreamId(instanceId);
-        var checkpoint = (await workflows.LoadCheckpointAsync(instanceId, token)).Value;
         var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
         var obligation = Assert.Single(envelope.OwnedObligations);
+        var occurrence = new { InstanceId = instanceId, LeaseProtectionToken = LeaseProtectionToken.Parse(obligation.ProtectionToken!) };
         var acquired = Assert.Single((await workflows.LoadTailAsync(stream, StreamVersion.Empty, token))
             .OfType<WorkflowResourcePoolAcquiredEvent>());
         var original = Assert.Single(acquired.Tickets);
@@ -302,14 +297,20 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
         await provider.ResourcePoolStore.UpsertPoolAsync(pool, token);
         var definition = Definition(ResourcePoolName.Create(pool.Name));
         var gate = new RecordingGate(true);
-        var processor = new DurableCommandProcessor(events, provider.ResourcePoolStore) { LeaseCertificationGate = gate };
+        CheckpointWrite? activatedCheckpoint = null;
+        var interrupted = new DagEventStoreProbe { Inner = events, AfterAppend = batch =>
+        {
+            if (activatedCheckpoint is not null || batch.Checkpoint?.LastStepPath?.EndsWith(":lease-activated", StringComparison.Ordinal) != true) return;
+            activatedCheckpoint = batch.Checkpoint; throw new HostStopped();
+        }};
+        var processor = new DurableCommandProcessor(interrupted, provider.ResourcePoolStore) { LeaseCertificationGate = gate };
         var runtime = new DurableWorkflowRuntime(processor, new DurableDefinitionRegistry(new Services()), TimeProvider.System);
         runtime.RegisterDefinition(definition);
         await Assert.ThrowsAsync<HostStopped>(() => runtime.StartOrGetAsync<string, State>("receipt-identity",
             definition.DefinitionId, definition.DefinitionVersion, "start", token));
-        var activation = gate.Facts[^1];
-        var instance = activation.InstanceId;
-        var occurrence = activation.LeaseProtectionToken;
+        Assert.Empty(gate.Facts);
+        var instance = Assert.IsType<CheckpointWrite>(activatedCheckpoint).InstanceId;
+        var occurrence = LeaseProtectionToken.Parse(Assert.Single(DurableExecutionEnvelopeV2.Deserialize(activatedCheckpoint!.Payload).OwnedObligations).ProtectionToken!);
         Assert.Equal(DurableCommandOutcome.Committed, (await processor.ProcessAsync(new CancelWorkflowCommand
         {
             CommandId = CommandId.New(), InstanceId = instance, RequestedAt = DateTimeOffset.UtcNow

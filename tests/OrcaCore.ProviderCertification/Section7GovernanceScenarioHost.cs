@@ -582,7 +582,7 @@ public static class Section7GovernanceScenarioHost
 
     private static async Task<IReadOnlyList<DurableResourceLeaseCommitBarrierFact>> RunOneLeaseAsync(
         GovernanceFixture fixture,
-        RecordingCertificationGate gate,
+        IDurableResourceLeaseCertificationGate gate,
         string key)
     {
         var publicDefinition = global::OrcaCore.Workflow.Durable<CertificationState>(
@@ -612,7 +612,7 @@ public static class Section7GovernanceScenarioHost
             publicDefinition.DefinitionVersion,
             "start",
             CancellationToken.None);
-        return gate.Facts.ToArray();
+        return gate is RecordingCertificationGate recording ? recording.Facts.ToArray() : [];
     }
 
     private static async Task ConsumeProductBarrierAsync(
@@ -642,22 +642,8 @@ public static class Section7GovernanceScenarioHost
         var productName = $"{scenario}:product";
         context.ReleaseBarrier(productName);
         var productGate = new SingleBarrierGate(context.Services.Barrier, productName);
-        using var provider = InMemoryProviderPorts.Create();
-        var processor = new DurableCommandProcessor(provider.EventStore)
-        {
-            LeaseCertificationGate = productGate
-        };
-        await processor.ReportLeaseBarrierAsync(
-            fact.Barrier,
-            fact.InstanceId,
-            fact.Generation,
-            fact.ObligationId,
-            fact.FiberOccurrence,
-            fact.ScopeOccurrence,
-            fact.LeaseProtectionToken.Value,
-            fact.WorkflowVersion,
-            Array.Empty<ResourcePoolTicket>(),
-            CancellationToken.None);
+        using var fixture = GovernanceFixture.Create($"{scenario}-product", ("database", 1));
+        await RunOneLeaseAsync(fixture, productGate, $"{scenario}-product");
     }
 
     private static async Task ObserveGateAsync(
@@ -680,36 +666,8 @@ public static class Section7GovernanceScenarioHost
         var productName = $"{scenario}:product";
         context.ReleaseBarrier(productName);
         var productGate = new SingleBarrierGate(context.Services.Barrier, productName);
-        using var provider = InMemoryProviderPorts.Create();
-        var processor = new DurableCommandProcessor(provider.EventStore)
-        {
-            LeaseCertificationGate = productGate
-        };
-        await processor.ReportLeaseBarrierAsync(
-            fact.Barrier,
-            fact.InstanceId,
-            fact.Generation,
-            fact.ObligationId,
-            fact.FiberOccurrence,
-            fact.ScopeOccurrence,
-            fact.LeaseProtectionToken.Value,
-            fact.WorkflowVersion,
-            fact.Tickets.Select(ticket => new ResourcePoolTicket(
-                Guid.ParseExact(ticket.TicketId, "N"),
-                ticket.Pool.Value,
-                ticket.Units,
-                fact.InstanceId,
-                fact.ObligationId,
-                DateTimeOffset.UnixEpoch,
-                null)
-            {
-                FiberId = new FiberId(fact.FiberOccurrence),
-                ScopeId = new ScopeId(fact.ScopeOccurrence),
-                ProviderGeneration = ticket.ProviderGeneration,
-                ReviewDeadline = ticket.ReviewDeadline,
-                ReviewMarked = ticket.ReviewMarked
-            }).ToArray(),
-            CancellationToken.None);
+        using var fixture = GovernanceFixture.Create($"{scenario}-product", ("database", 1));
+        await RunOneLeaseAsync(fixture, productGate, $"{scenario}-product");
     }
 
     private static DurableResourceLeaseCommitBarrierFact Fact(

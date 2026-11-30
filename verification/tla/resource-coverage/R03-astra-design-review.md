@@ -28,3 +28,25 @@ revalidated at B4 even when G changed after the preactivation observation.
 
 These corrections are incorporated in R03-grant-confirmation-design.md. Source
 freeze, implementation review, native qualification and evidence review remain open.
+
+## Reviewed B2 implementation amendment
+
+The provider peer approved a shared acquisition core returning the actual winning
+semantic proof, so a later head change cannot fabricate or erase its direct B2.
+Public and internal acquisition wrappers use this same core. Direct B2 belongs to
+the originating processor, which verifies the returned complete owner.
+
+Literal FIFO publication uses an immutable optional gate injected once into the
+selected application aggregate at host construction, after the existing friend
+boundary. This is not a provider storage gate and adds no friend/public edge.
+Release, resize and STOP promotion publish the whole frozen winning proof batch
+after the provider transaction returns and verifies its actual committed version.
+A processor setter, ambient state and mutable global observer were explicitly
+rejected. Separate host roots can have distinct gates over shared actual stores.
+Gate-presence does not control the ownership protocol or private semantic state.
+
+Early implementation reviews found and required corrections for recovered review
+marks, sibling B3 ordering, stable integrity classification, future W anchors,
+canonical scoped request binding, partial/replaced pre-journal replay, and exact
+proof-owner B2 reporting. Corrections and regression rows are in progress; these
+findings are not an implementation approval or frozen evidence closeout.

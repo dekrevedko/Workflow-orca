@@ -147,6 +147,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     cancellationToken, currentVersion).ConfigureAwait(false);
             }
 
+            if (instruction.Path.Contains("/lease/", StringComparison.Ordinal) &&
+                FindActiveScopedLease(fiber, ownedObligations) is { } activeLease)
+            {
+                // Also covers persisted AttemptInFlight: it can bypass new attempt admission.
+                var confirmation = await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,
+                    activeLease, currentVersion, cancellationToken).ConfigureAwait(false);
+                if (confirmation is not null) return confirmation;
+            }
+
             if (quantumBudget.ShouldRotate(fiber.Id, instruction.Kind))
             {
                 return await CommitForcedRotationAsync(
@@ -422,6 +431,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 fiber.Id,
                                 requeueSelected: true)
                         };
+                        var pendingPosition = await context.Processor.ReadLeasePositionForCertificationAsync(cancellationToken).ConfigureAwait(false);
                         var admitted = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                             new DurableYieldCommand(
                                 CommandId.New(),
@@ -448,7 +458,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             lease.ProtectionToken!,
                             admitted.StreamVersion.Value,
                             [],
-                            cancellationToken).ConfigureAwait(false);
+                            cancellationToken, pendingPosition).ConfigureAwait(false);
                         currentVersion = admitted.StreamVersion;
                         commands++;
                         continue;
@@ -564,6 +574,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             cancellationToken).ConfigureAwait(false);
                     }
 
+                    var activationProof = await context.Processor.ReadLeaseReservationAsync(
+                        LeaseOwner(context.InstanceId, execution, lease), acquiredLeaseTickets, currentVersion.Value, cancellationToken).ConfigureAwait(false);
+                    if (context.Processor.UsesSerializedLeaseOwnership && activationProof is null)
+                        return new DurableSegmentResult(DurableSegmentOutcome.Conflict, "Reservation changed before scoped activation.");
                     ownedObligations[leaseIndex] = ActivateLease(lease, acquiredLeaseTickets);
                     RemoveConsumedObligation(ownedObligations, consumedWaitId);
                     var advanced = FiberReducer.Resume(blocked) with
@@ -596,28 +610,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
 
                     currentVersion = activated.StreamVersion;
                     commands++;
-                    await context.Processor.ReportLeaseBarrierAsync(
-                        DurableResourceLeaseCommitBarrier.WorkflowActivationCommitted,
-                        context.InstanceId,
-                        checked((int)execution.ContinueAsNewGeneration),
-                        lease.ObligationId,
-                        lease.FiberId,
-                        lease.ScopeId ?? "root",
-                        lease.ProtectionToken!,
-                        activated.StreamVersion.Value,
-                        acquiredLeaseTickets,
-                        cancellationToken).ConfigureAwait(false);
-                    await context.Processor.ReportLeaseBarrierAsync(
-                        DurableResourceLeaseCommitBarrier.GovernanceOwnershipConfirmed,
-                        context.InstanceId,
-                        checked((int)execution.ContinueAsNewGeneration),
-                        lease.ObligationId,
-                        lease.FiberId,
-                        lease.ScopeId ?? "root",
-                        lease.ProtectionToken!,
-                        activated.StreamVersion.Value,
-                        acquiredLeaseTickets,
-                        cancellationToken).ConfigureAwait(false);
+                    await ReportActivationAsync(context, execution, lease, activated.StreamVersion, activationProof,
+                        acquiredLeaseTickets, cancellationToken).ConfigureAwait(false);
+                    var confirmation = await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,
+                        lease, currentVersion, cancellationToken).ConfigureAwait(false);
+                    if (confirmation is not null) return confirmation;
                     break;
                 }
                 case CompiledInstructionKind.ReleaseResources:

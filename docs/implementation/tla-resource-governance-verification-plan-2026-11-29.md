@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R02 locally qualified; R03 design next. Final area/hosted gates remain open. The owner authorized automatic
+Status: R00–R02 locally qualified; R03 implementation and qualification in progress. Final area/hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -75,7 +75,7 @@ models for similar names. Do not begin implementation of R01 before its design g
 | R00 — inventory and area design | Which requirements, actual production paths, compiled assertions, models and provider/process boundaries are covered? | Complete; inventory and R01 design approved by Astra 6.2; see R00 review/evidence. |
 | R01 — atomic reservation and admission | Can multi-pool capacity or FIFO promotion commit after the observed owner/checkpoint has changed, or reserve only a partial ticket set? | Local qualification complete at2b9c6a31:24 runtime rows,17 profiles,8 source controls/16 positives,186 ordinary regressions; Astra approved. |
 | R02 — queues and resize | Do upsize/downsize/release/cancel races preserve the specified partition-wide eligible FIFO prefix, conditional disjoint progress and issued/quarantined capacity? | Local qualification complete at51e9f491:24 provider rows,21 profiles,9 source mutants/18 positives,194 ordinary cases; Astra approved. |
-| R03 — grant ownership and adoption | Which committed grant survives workflow publication/CAS loss, crash or replacement, and when can it be adopted or released? | Next: grant/adoption and all four barrier cuts; resolve the recorded synthetic partition/governance-version facts with a reviewed design. |
+| R03 — grant ownership and adoption | Which committed grant survives workflow publication/CAS loss, crash or replacement, and when can it be adopted or released? | In progress: approved design and runtime repair; expanded native inventory, eight OS cuts, bounded formal/control and frozen evidence gates remain open. |
 | R04 — grant wake and continuation | Can duplicate/stale wakes, ingress/timeout or host replacement drive an unowned continuation or lose newly runnable work? | Pending; actual wake/command/attempt ownership, no inferred execution from a grant alone. |
 | R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Pending; retained tickets, zero forbidden physical entries, live-provider/process evidence. |
 | R06 — confirmation and quarantine | Do concurrent/replayed Released/AlreadyConfirmed receipts identify the complete original ticket set and preserve quarantine on mismatch? | Pending; two-pool and stale-confirmer schedules, operator outcome correspondence. |
@@ -129,3 +129,12 @@ result externally/read-only rather than creating a self-referential commit loop.
   and49 validator checks passed. Astra approved exact native proof and source
   restoration. Compact paired parent/final evidence retained. R03 and final
   R08 hosted/actual-head gates remain open.
+
+- R03 reviewed source successor: all three Astra6.2 peers approved the runtime,
+  private-format/upgrade boundary, finite causal experiment and strict harness.
+  The source checkpoint includes a behavior repair (real checkpoint-fenced active
+  confirmation and truthful causal facts),39 logical rows per backend,8 OS cuts,
+  actual old-binary compatibility and15 source controls. Current R01/R02 shared
+  fixture pins were reviewed as successors; historical evidence is unchanged.
+  Exact committed qualification, evidence review and final R08 hosted proof remain
+  open. See R03-astra-implementation-review.md for the byte identities and limits.
