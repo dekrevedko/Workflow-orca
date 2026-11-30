@@ -12,15 +12,15 @@ Counts wrap completed public provider-port operations only on the observing host
 
 ## Results at ed1caad9
 
-Elapsed milliseconds for a simultaneous burst. Each steady value is the median of five ticks. Each terminal value is one tick to the last completed caller.
+Each cell contains two independent rounds in milliseconds. Each steady value is the median of five synchronized pending ticks. Each terminal value is a single tick-to-last-caller observation. Round A ran PostgreSQL first; round B ran SQL Server first. A short in-memory control build overlapped the opening seconds of the first PostgreSQL round. The reversed round ran without that overlap.
 
-| Provider | Waiters | Steady tick (ms) | Terminal tick (ms) |
+| Provider | Waiters | Steady tick A / B | Terminal tick A / B |
 | --- | ---: | ---: | ---: |
-| PostgreSql | 1 | 1.3 | 2.8 |
-| PostgreSql | 10 | 1.9 | 3.3 |
-| PostgreSql | 100 | 12.8 | 19.7 |
-| PostgreSql | 1000 | 126.2 | 337.1 |
-| SqlServer | 1 | 1.0 | 2.1 |
-| SqlServer | 10 | 11.5 | 6.6 |
-| SqlServer | 100 | 9.7 | 19.5 |
-| SqlServer | 1000 | 93.7 | 245.0 |
+| PostgreSql | 1 | 1.3 / 1.3 | 2.8 / 2.5 |
+| PostgreSql | 10 | 1.9 / 1.7 | 3.3 / 3.4 |
+| PostgreSql | 100 | 12.8 / 13.0 | 19.7 / 20.3 |
+| PostgreSql | 1000 | 126.2 / 116.4 | 337.1 / 178.9 |
+| SqlServer | 1 | 1.0 / 0.8 | 2.1 / 2.0 |
+| SqlServer | 10 | 11.5 / 9.7 | 6.6 / 4.3 |
+| SqlServer | 100 | 9.7 / 9.1 | 19.5 / 17.6 |
+| SqlServer | 1000 | 93.7 / 94.6 | 245.0 / 219.7 |
