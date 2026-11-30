@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 1,
+  "status": "qualified-local; final Astra technical reviews approved",
+  "sourceRevision": "81894ee12958dfaf0571d0470db52993a35d5dac",
+  "sourceTree": "ff452c1ae9186e54e8688b67959e8c121808a4be",
+  "master": "ed1caad9de2a0af3f74abbedd7661f8d9c0f6671",
+  "reviewKind": "commissioned Astra 6.2 same-authoring-session technical peer review",
+  "hostedCI": "pending D07",
+  "outsideSessionOwnerApproval": false,
+  "productDelta": {
+    "changedFiles": [
+      "src/OrcaCore.Durable.Hosting/Services/OrcaCoreContinuationPumpHostedService.cs",
+      "src/OrcaCore.Engine.Durable/Execution/DurableCommandProcessor.cs",
+      "src/OrcaCore.Engine.Durable/Execution/DurableCommitMaterializer.cs",
+      "src/OrcaCore.Engine.Durable/Execution/DurableCommitPipeline.cs",
+      "src/OrcaCore.Engine.Durable/Outbox/DurableLifecycleOutbox.cs",
+      "src/OrcaCore.Engine.Durable/Outbox/DurableOutboxPump.cs"
+    ],
+    "publicApiDelta": 0,
+    "sqlSchemaDelta": 0,
+    "newPrivatePersistedKind": "workflow-lifecycle-v1",
+    "newTestDeclarations": 8,
+    "behavior": "Stop admission separated from bounded commit drain; significant committed lifecycle facts atomically publish private versioned internal records with exact source/step identity."
+  },
+  "runtime": [
+    {
+      "project": "OrcaCore.Engine.Durable.Tests",
+      "total": 264,
+      "passed": 264,
+      "trxSha256": "0ecd4de922eceb399d4fdd59917a16cca10cb73b523686814bd4a90bcab21fa6",
+      "namesSha256": "246381e8aa3233990572ee4786c4bce2e1e03f5a6fb119eccd3e94e194a9510e"
+    },
+    {
+      "project": "OrcaCore.ProviderCertification",
+      "total": 178,
+      "passed": 178,
+      "trxSha256": "957890faffde9df33f75b8b7c6f20cc67e54a4e864648f5f235eea2a381a5d11",
+      "namesSha256": "3b369065b8fbf00ad170fd046601cbfbd88065e2bb1a40fbc09d913a4013e8c8"
+    },
+    {
+      "project": "OrcaCore.DeveloperSurface.Guards",
+      "total": 324,
+      "passed": 324,
+      "trxSha256": "aabd78326e46c38408306ca321d5b5ea5fa93f6e8161bb95295db8d6aa416a26",
+      "namesSha256": "e5072f2f7f3bd932509e3d65bcc2ff8b7e3694f88b1b8470abce7cffe24adc83"
+    }
+  ],
+  "exactTargeted": {
+    "total": 66,
+    "counts": [
+      17,
+      47,
+      2
+    ],
+    "newRows": 48,
+    "existingRows": 18
+  },
+  "historicalRed": [
+    {
+      "sourceRevision": "2f56d4c523edd2e7a5be21123a1acb1e978e8eb3",
+      "total": 2,
+      "failed": 1,
+      "trxSha256": "f5cf4e5b68a64894af499daa51c8495c843c3c961743a57591b8f8ace75afe02",
+      "failedNames": [
+        "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: StopBetweenInboxAndContinuation)"
+      ]
+    },
+    {
+      "sourceRevision": "8a62f8ba48c26294d795acd9ffe5efbcb8a484c6",
+      "total": 16,
+      "failed": 3,
+      "trxSha256": "a9d77dbe9776214985fb84dd39d3e6884da410c74a0886970bffa9d2ede419ea",
+      "failedNames": [
+        "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: TerminalCleanup)",
+        "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: TerminalCleanup)",
+        "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: TerminalCleanup)"
+      ]
+    }
+  ],
+  "models": {
+    "count": 60,
+    "kinds": {
+      "normal": 14,
+      "mutation": 18,
+      "witness": 23,
+      "assumption": 5
+    },
+    "scope": "New bounded stop/admission/handoff model; lifecycle wire/value metadata is covered by runtime tests, not this model."
+  },
+  "sourceControls": {
+    "count": 9,
+    "selectedCounts": [
+      7,
+      7,
+      5,
+      32,
+      20,
+      6,
+      6,
+      5,
+      5
+    ],
+    "failedCounts": [
+      2,
+      1,
+      1,
+      2,
+      18,
+      2,
+      1,
+      1,
+      1
+    ],
+    "flankingPositiveCounts": [
+      66,
+      66
+    ],
+    "patchReverseChecks": 9
+  },
+  "providerScope": "Five shared public-role schedules each on actual InMemory, PostgreSQL17 and SQLServer2022 stores, independent actor containers in one application process; no process kill or database restart in D06.",
+  "packages": [
+    {
+      "id": "OrcaCore",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "81894ee12958dfaf0571d0470db52993a35d5dac",
+      "packageSha256": "f54b6fb369d351fe489108b2894c0954b44c512b32ec403ae054adbd285cb520",
+      "assemblySha256": "fed343a50851c2dd7b1aaa0db487fa19310e56c0943ae44ab0a39db9cc2ca3ea"
+    },
+    {
+      "id": "OrcaCore.Core",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "81894ee12958dfaf0571d0470db52993a35d5dac",
+      "packageSha256": "54ba3b50055b1b33a646ec43fbffc014bb47836deb0e370a08b3473ba4e02e27",
+      "assemblySha256": "7371d2511093d60e420286b8981101454620536ac967ef5db2041db2f8dacbe1"
+    },
+    {
+      "id": "OrcaCore.Dag",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "81894ee12958dfaf0571d0470db52993a35d5dac",
+      "packageSha256": "5adb1446c514be8ba179a4c53e1066a377f2b7fd445e5aa0c6e32602aa193a10",
+      "assemblySha256": "67db542e175d6206e980848294cab67ebbee5ae59635249c63c64610e5d86a50"
+    },
+    {
+      "id": "OrcaCore.Dag.Hosting",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "81894ee12958dfaf0571d0470db52993a35d5dac",
+      "packageSha256": "593b41185548143adc79e677f825eeb8799aebf719264e7a96ec839f7cfc69a9",
+      "assemblySha256": "d07cfe73890c2797231ea87c773afac700051a60c54216641ffc031484ba300f"
+    },
+    {
+      "id": "OrcaCore.Durable.Hosting",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "81894ee12958dfaf0571d0470db52993a35d5dac",
+      "packageSha256": "0ad93105069c46cb714ebfd2ffbfd49ed4348028f42f3f229965453a99024874",
+      "assemblySha256": "f82b6fae534f19c0acaa2bc23071358ae7af706e0c44b106eaf4401bad8de151"
+    },
+    {
+      "id": "OrcaCore.Engine.Durable",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "81894ee12958dfaf0571d0470db52993a35d5dac",
+      "packageSha256": "bc5a28a1519dd854e47186560ba5a863033ab0951fcb6c3503c93cd9bf5e30c2",
+      "assemblySha256": "5807d848202e51d63d8be1a48288ecd183fc8f76a4366a09ba7373625c01e089"
+    },
+    {
+      "id": "OrcaCore.Engine.Ephemeral",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "81894ee12958dfaf0571d0470db52993a35d5dac",
+      "packageSha256": "083a5851445be27db7aed13031e9db07b9b5e8f3d74cd9e16b7014fcd2fcef10",
+      "assemblySha256": "fb582f5b223eabe42ce6e7cbd152ea2a7ea7c5a3af3d9084b6ee057902e64cf2"
+    },
+    {
+      "id": "OrcaCore.Provider.Abstractions",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "81894ee12958dfaf0571d0470db52993a35d5dac",
+      "packageSha256": "0c225ec016922b13b901409a2d97ffccdfbd28118fa2650d6acb35fe4b18d0e9",
+      "assemblySha256": "a64a95e6ac1712f72fba4043b4aea127c90fd6f722c38ef9151f7dd7c19c03bb"
+    },
+    {
+      "id": "OrcaCore.Providers.InMemory",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "81894ee12958dfaf0571d0470db52993a35d5dac",
+      "packageSha256": "e0cd723fe9fe9ca1c8264e96d0e56f8564bd4b346005b5a3326e2caf5f105e41",
+      "assemblySha256": "1ef6ebae37b0eaad0ade22ec1fed7bb0b77b838bb02e9cd461ac5ad93a0ec80f"
+    },
+    {
+      "id": "OrcaCore.Providers.PostgreSql",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "81894ee12958dfaf0571d0470db52993a35d5dac",
+      "packageSha256": "6352b6f15ddb78bf1aba369b90e6c86d36c0ed4a9b69aebc600fed1cbc2972ad",
+      "assemblySha256": "18fc283deef980e598d4326b22e1f87b66c649cd0ded199ae270ba974223c28b"
+    },
+    {
+      "id": "OrcaCore.Providers.SqlServer",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "81894ee12958dfaf0571d0470db52993a35d5dac",
+      "packageSha256": "055630e0e34647997cc625ffa7dee11915b32ca11629637c6e0413375a86afa2",
+      "assemblySha256": "04dc38eff162dcd62fdfb612bf16774a7c3807c9b4101696668839154154b31b"
+    },
+    {
+      "id": "OrcaCore.Runtime.Protocol",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "81894ee12958dfaf0571d0470db52993a35d5dac",
+      "packageSha256": "39b317d584476b7ce4460f26ee7564e12b014dac773753067b4904c95244b2c1",
+      "assemblySha256": "2b207d07cc9f800a160235271ce5452f90fc4d232cc0d85dc7c85c913543390f"
+    }
+  ],
+  "declarationAccounting": {
+    "physicalFiles": 452,
+    "physicalDeclarations": 1874,
+    "activeFiles": 296,
+    "activeDeclarations": 1186,
+    "compileExcludedFiles": 131,
+    "compileExcludedDeclarations": 688,
+    "outOfBandFixtureFiles": 25,
+    "outOfBandFixtureDeclarations": 0,
+    "inactiveProjectFiles": 0,
+    "inactiveProjectDeclarations": 0,
+    "baselineFiles": 239,
+    "baselineDeclarations": 1007,
+    "baselineRetainedActiveDeclarations": 249,
+    "baselineRetainedCompileExcludedDeclarations": 574,
+    "baselineRetainedRelocatedDeclarations": 6,
+    "newlyExcludedDeclarations": 108,
+    "retiredDeclarations": 866,
+    "physicallyDeletedFiles": 9,
+    "physicallyDeletedDeclarations": 28,
+    "inPlaceRemovedFiles": 53,
+    "inPlaceRemovedDeclarations": 150,
+    "relocatedFiles": 2,
+    "relocatedDeclarations": 6,
+    "supersededTestShapeDeclarations": 688,
+    "removedConceptDeclarations": 12,
+    "futureNonV1Declarations": 128,
+    "section8Declarations": 38,
+    "replacementCreditDeclarations": 0
+  },
+  "archive": {
+    "path": "verification/tla/durable-coverage/evidence/2026-11-29-D06.zip",
+    "bytes": 1109713,
+    "sha256": "8720cf88bf755e8dc031c82e4db437ddad2fdccff4b3ad44cd9392332541e9ab",
+    "entries": 293,
+    "indexSha256": "eeafd7b04343c58449af168fe38cff3f9d943b60671f18f5c7399a66b2e21f84"
+  },
+  "limitations": [
+    "Hosted final tree and installed end-to-end package consumer remain D07.",
+    "No historical lifecycle backfill, released-data migration or old/new-host rolling compatibility qualification.",
+    "Relational internal lifecycle records remain Pending without a configured IMessageDispatcher; no discard sink was added.",
+    "Local named-throttle physical return is separate from the two existing external-resource-obligation bridge cases; no new lease/quarantine/resource implementation.",
+    "Bounded model progress assumes replacement/storage/scheduler fairness and does not prove external exactly-once effects or arbitrary unbounded histories.",
+    "The initial literal old-kind failure, T3 read-before-ack development run, and superseded oracles are diagnostic only and excluded from final qualification."
+  ]
+}

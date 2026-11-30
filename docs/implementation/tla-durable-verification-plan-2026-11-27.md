@@ -1,8 +1,8 @@
 # Durable protocol verification: next-area entry plan
 
-Status (2026-11-28): D00 complete; D01 locally complete with final Astra review; D02 is locally complete with final Astra review; D03 is locally complete with final Astra reviews; D04 is in progress with approved test design. Hosted area closeout remains D07.
+Status (2026-11-29): D00 inventory complete; D01-D06 locally complete with final commissioned Astra6.2 technical reviews. D07 final source, installed consumer and hosted CI closeout is next.
 The owner authorized automatic sequential D01–D07 completion on this branch.
-D02–D07 have not started. Branch: `codex/durable-tla-coverage-plan`,
+Branch: `codex/durable-tla-coverage-plan`,
 worktree `X:/oc-durable-tla-plan`. Its base is the reviewed ephemeral closeout
 `8e49d57b5ea3e2e61f6cbc7271415079d87664d8`, which already includes master
 `131cfbd01e225c942ddc6d920839f812c0a3cbef`. Master ed1caad9 (SQL Server support-tier change) was integrated at f31435ad;
@@ -15,7 +15,7 @@ retain that area's actual qualification and limits.
 The owner authorized D00 and then D01–D07 on this separate branch. The [coverage inventory](../../verification/tla/durable-coverage/D00-coverage-inventory.md),
 [raw baseline](../../verification/tla/durable-coverage/D00-evidence.json) and
 [D01 test design](../../verification/tla/durable-coverage/D01-resumed-metadata-test-design.md)
-are approved in the [independent D00 review](../../verification/tla/durable-coverage/D00-astra-review.md).
+are approved in the [commissioned D00 technical review](../../verification/tla/durable-coverage/D00-astra-review.md).
 Before implementing D01, resolve its explicit metadata/persistence and dynamic
 descriptor recovery design gates and obtain the required implementation-design
 approval. Do not infer durable,
@@ -53,7 +53,7 @@ review-policy choice. Preserve old verdicts and label current provenance accurat
 | D03 — continuation lease and stale owner | Locally complete: [closeout](../../verification/tla/durable-coverage/D03-closeout.md), [evidence](../../verification/tla/durable-coverage/D03-evidence.json), [Astra approval](../../verification/tla/durable-coverage/D03-astra-implementation-review.md). Repairs stale failure charge/reset without API/schema change. | Qualified source e9200e19:96 targeted,54 models,7 source controls, full178/204/324 and12 packages. In-process relational actors; hosted/installed consumer D07 separate. |
 | D04 — step outcomes and retry authority | Locally complete: [closeout](../../verification/tla/durable-coverage/D04-closeout.md), [evidence](../../verification/tla/durable-coverage/D04-evidence.json) and [Astra approval](../../verification/tla/durable-coverage/D04-astra-implementation-review.md). Absolute deadline election and physical token lifetime repaired without API/schema change. | Qualified9cc435c0:30 targeted,55models,9sourcecontrols,8provider process cases, full232/178/324 and12packages. Hosted/installed consumer D07 separate. |
 | D05 — replay/checkpoint/publication | Locally complete: [closeout](../../verification/tla/durable-coverage/D05-closeout.md), [evidence](../../verification/tla/durable-coverage/D05-evidence.json) and [Astra approval](../../verification/tla/durable-coverage/D05-astra-implementation-review.md). Test-only concrete winner correspondence; no new declarations. | Qualifiedaf888e0b:33targeted,4sourcecontrols, full232/178/324 and12packages. No fresh models; D04 formal source retained exactly. Hosted/installed consumer D07 separate. |
-| D06 — termination and recovery ownership | Which accepted work/obligation survives cancellation, eviction, recovery and host shutdown? | Distinguish logical terminal, resource ownership and physical return; current provider-backed schedules and justified progress assumptions. |
+| D06 — termination and recovery ownership | Locally complete: [closeout](../../verification/tla/durable-coverage/D06-closeout.md), [evidence](../../verification/tla/durable-coverage/D06-evidence.json) and [Astra approval](../../verification/tla/durable-coverage/D06-astra-implementation-review.md). Stop admission and atomic significant lifecycle publication conformance repairs. | Qualified81894ee1:66targeted,9sourcecontrols,60models,full264/178/324,12packages,strict40. Real provider actors in one application process; hosted/installed consumer D07 separate. |
 | D07 — durable area CI/closeout | Are selected model/provider lanes reproducible and their limits visible? | Exact discovery, no skipped/zero-case credit, source/package/provider identities, local/hosted status and independent area verdict. |
 
 Resource-governance and DAG areas follow separately. Reuse resource-grant rollback,
@@ -61,7 +61,9 @@ resource-pool-resize, competing grant wakes, late protected-step release and lea
 confirmation models when planning that area. Reuse DAG child-join evidence when
 planning orchestration. This ordering does not authorize those implementations.
 
-## D01 carry-forward requiring explicit resolution
+## D01 entry carry-forward (resolved at D01)
+
+The following records the historical entry gap. D01 repaired and qualified it at1acf0ed2; see its closeout and binding/migration gate. It is not a description of the current implementation.
 
 E06 preserved ephemeral causation and added the nullable read-only envelope member
 while retaining its five-argument internal constructor. The durable friend factory
@@ -122,7 +124,7 @@ D04 is locally complete at qualified source `9cc435c0`, with [closeout](../../ve
 
 D05 is locally complete at qualified source `af888e0b`, with [closeout](../../verification/tla/durable-coverage/D05-closeout.md) and final commissioned Astra approval. Its test-only winner correspondence and explicit carried formal scope are retained.
 
-D06 source and test design gates are approved by commissioned Astra6.2 peers. The stop admission fence and private atomic lifecycle publication conformance repairs are implemented; exact frozen66-row runtime, nine source controls, sixty model profiles, framework/package and final review evidence are pending. Follow [D06 control design](../../verification/tla/durable-coverage/D06-source-controls-design.md) and [source freeze review](../../verification/tla/durable-coverage/D06-astra-source-freeze-review.md). Continue automatically through D06 qualification and D07 final area/installed-consumer/hosted-CI closeout.
+D06 is locally complete at qualified source `81894ee1`, with [closeout](../../verification/tla/durable-coverage/D06-closeout.md), [evidence](../../verification/tla/durable-coverage/D06-evidence.json) and final commissioned Astra reviews. Continue automatically with D07 final area source qualification, installed durable package consumer, accurate bookkeeping and actual hosted CI.
 Fetch master at each entry and before review/commit, and at least every30minutes.
 Do not attribute the D01 executions to later evidence/status commits; D07 checks
 and hosted CI qualify the final area source. Keep the primary Task3.1 certification
