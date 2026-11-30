@@ -1,0 +1,48 @@
+{
+  "reason": "H0 fullCore revealed two repository policy failures; test-only standard container traits/explicit System TimeProvider, same pacing/barriers/counts.",
+  "updates": [
+    {
+      "fixture": "verification/tla/durable-coverage/probes/D06/expected-Hosting.json",
+      "path": "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs",
+      "before": "7e29447d400f7ae1e9c30d1e97a380b728a0d2dfa38e664b88a900dfef7d2145",
+      "after": "f38d928addf6b22dbe392da6ac44976b5da09656a197d56c8ff1413634d2726c"
+    },
+    {
+      "fixture": "verification/tla/durable-coverage/probes/D06/expected-Hosting.json",
+      "path": "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs",
+      "before": "8e2a09131865490a8781eea289a222cc978dfe6b9af5e67109009afb6f591c20",
+      "after": "fc97f486dfeafb1d96ccd92bc524aa0ceb87857ab34f702419ffa43df2a84531"
+    },
+    {
+      "fixture": "verification/tla/durable-coverage/probes/D05/expected-Dispatcher.json",
+      "path": "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs",
+      "before": "8e2a09131865490a8781eea289a222cc978dfe6b9af5e67109009afb6f591c20",
+      "after": "fc97f486dfeafb1d96ccd92bc524aa0ceb87857ab34f702419ffa43df2a84531"
+    },
+    {
+      "fixture": "verification/tla/durable-coverage/probes/D07/expected-HostingOrdinary.json",
+      "path": "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs",
+      "before": "7e29447d400f7ae1e9c30d1e97a380b728a0d2dfa38e664b88a900dfef7d2145",
+      "after": "f38d928addf6b22dbe392da6ac44976b5da09656a197d56c8ff1413634d2726c"
+    },
+    {
+      "fixture": "verification/tla/durable-coverage/probes/D07/expected-HostingOrdinary.json",
+      "path": "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs",
+      "before": "8e2a09131865490a8781eea289a222cc978dfe6b9af5e67109009afb6f591c20",
+      "after": "fc97f486dfeafb1d96ccd92bc524aa0ceb87857ab34f702419ffa43df2a84531"
+    },
+    {
+      "fixture": "verification/tla/durable-coverage/probes/D04/expected-runtime.json",
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableStepOutcomeConformanceTests.cs",
+      "before": "d0472a805327d6887dc22db2a7d9717a5d25523ca70042324340398dca0e2c41",
+      "after": "13fd5d601014fde31a315dd5dbd1103a0432cbb9f3a2516b3bf2e3526f1a783c"
+    },
+    {
+      "fixture": "verification/tla/durable-coverage/probes/D06/expected-Durable.json",
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableStepOutcomeConformanceTests.cs",
+      "before": "d0472a805327d6887dc22db2a7d9717a5d25523ca70042324340398dca0e2c41",
+      "after": "13fd5d601014fde31a315dd5dbd1103a0432cbb9f3a2516b3bf2e3526f1a783c"
+    }
+  ],
+  "ordinaryFixtureSha256": "fe7c66d43e9f3ee9d275ab7edc1145bede5591407d7f4e3f53d567cc5f37594b"
+}

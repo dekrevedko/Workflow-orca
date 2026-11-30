@@ -51,6 +51,7 @@ public sealed class DurableLifecycleOwnershipTests
     [InlineData(Scenario.TerminalBeforePhysicalReturn)]
     [InlineData(Scenario.ClaimedDrainExpiry)]
     [Trait("RequiresDocker", "true")]
+    [Trait("Container", "PostgreSql")]
     public async Task PostgreSQL(Scenario scenario)
     {
         await using var database = new PostgreSqlBuilder("postgres:17-alpine").Build();
@@ -65,6 +66,7 @@ public sealed class DurableLifecycleOwnershipTests
     [InlineData(Scenario.TerminalBeforePhysicalReturn)]
     [InlineData(Scenario.ClaimedDrainExpiry)]
     [Trait("RequiresDocker", "true")]
+    [Trait("Container", "SqlServer")]
     public async Task SQLServer(Scenario scenario)
     {
         await using var database = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
@@ -186,12 +188,12 @@ public static class DurableLifecycleOwnershipCertification
     private static async Task<int> CompleteOutput(WorkflowInstanceHandle<int> handle, Clock clock, CancellationToken token)
     {
         var output = handle.WaitForOutputAsync(token).AsTask();
-        while (!output.IsCompleted) { clock.Inner.Advance(TimeSpan.FromSeconds(1)); await Task.WhenAny(output, Task.Delay(20, token)); token.ThrowIfCancellationRequested(); }
+        while (!output.IsCompleted) { clock.Inner.Advance(TimeSpan.FromSeconds(1)); await Task.WhenAny(output, Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, token)); token.ThrowIfCancellationRequested(); }
         return await output;
     }
     private static async Task Entered(Actor actor, Clock clock, CancellationToken token)
     {
-        while (!actor.Recorder.Entered.Task.IsCompleted) { clock.Inner.Advance(TimeSpan.FromSeconds(1)); await Task.WhenAny(actor.Recorder.Entered.Task, Task.Delay(20, token)); token.ThrowIfCancellationRequested(); }
+        while (!actor.Recorder.Entered.Task.IsCompleted) { clock.Inner.Advance(TimeSpan.FromSeconds(1)); await Task.WhenAny(actor.Recorder.Entered.Task, Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, token)); token.ThrowIfCancellationRequested(); }
         await actor.Recorder.Entered.Task;
     }
     private static async Task TerminalCleanup(Actor a, Actor b, WorkflowInstanceHandle<int> handle, InstanceId id, EventId eventId,

@@ -320,7 +320,7 @@ public sealed class WorkflowEventDispatcherTests
             {
                 var states = await Task.WhenAll(lifecycle.Select(row => outbox.GetStateAsync(row.OutboxRecordId, ackDeadline.Token)));
                 if (states.All(state => state.HasValue && state.Value == OutboxRecordState.Dispatched)) break;
-                await Task.Delay(10, ackDeadline.Token);
+                await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, ackDeadline.Token);
             }
         }
         finally { await internalPump.StopAsync(token); }

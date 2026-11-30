@@ -55,7 +55,7 @@
   "sourceInputs": [
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableStepOutcomeConformanceTests.cs",
-      "sha256": "d0472a805327d6887dc22db2a7d9717a5d25523ca70042324340398dca0e2c41"
+      "sha256": "13fd5d601014fde31a315dd5dbd1103a0432cbb9f3a2516b3bf2e3526f1a783c"
     },
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/Events/DurableCoherentLoadTests.cs",

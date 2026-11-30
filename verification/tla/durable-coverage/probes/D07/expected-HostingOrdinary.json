@@ -438,7 +438,7 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs",
-      "sha256": "7e29447d400f7ae1e9c30d1e97a380b728a0d2dfa38e664b88a900dfef7d2145"
+      "sha256": "f38d928addf6b22dbe392da6ac44976b5da09656a197d56c8ff1413634d2726c"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.ProcessRestart.cs",
@@ -510,7 +510,7 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs",
-      "sha256": "8e2a09131865490a8781eea289a222cc978dfe6b9af5e67109009afb6f591c20"
+      "sha256": "fc97f486dfeafb1d96ccd92bc524aa0ceb87857ab34f702419ffa43df2a84531"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/WorkflowPayloadSerializationRegistrationTests.cs",

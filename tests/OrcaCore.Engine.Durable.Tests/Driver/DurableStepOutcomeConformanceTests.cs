@@ -291,7 +291,7 @@ public sealed class DurableStepOutcomeConformanceTests
             timer.ChangeCount.Should().Be(changes + 1); h.Recorder.Cancellations.Should().Be(0);
             (await h.History(token)).OfType<WorkflowStepFailedEvent>().Should().BeEmpty(); timer.Due.Should().Be(due);
             h.Clock.Set(due); timer.Notify(); await run; await h.Finish(token);
-            while (h.Recorder.Cancellations == 0) await Task.Delay(1, token);
+            while (h.Recorder.Cancellations == 0) await Task.Delay(TimeSpan.FromMilliseconds(1), TimeProvider.System, token);
             h.Recorder.Cancellations.Should().Be(1);
             (await h.Value(token)).Should().Be(0);
             (await h.History(token)).OfType<WorkflowStepFailedEvent>().Should().ContainSingle().Which.ErrorSummary.Should().Contain("WF-STEP-TIMEOUT");
@@ -318,7 +318,7 @@ public sealed class DurableStepOutcomeConformanceTests
             h.Recorder.Release.TrySetResult(); await h.Recorder.Returned.Task.WaitAsync(token);
             (await h.Recorder.LateTokenUse.Task.WaitAsync(token)).Should().BeNull(
                 "[D04.physical-token] the issued cancellation token remains usable until its physical author invocation returns");
-            while (h.Registry.StepThrottleSnapshots.Single().ActiveSlots != 0) await Task.Delay(1, token);
+            while (h.Registry.StepThrottleSnapshots.Single().ActiveSlots != 0) await Task.Delay(TimeSpan.FromMilliseconds(1), TimeProvider.System, token);
             var after = (await h.Store.LoadCheckpointAsync(h.Id, token)).Value;
             after.StreamVersion.Should().Be(checkpoint.StreamVersion); after.Payload.Should().Equal(checkpoint.Payload,
                 "[D04.late] physically settled loser cannot publish late bytes");
