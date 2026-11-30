@@ -1,0 +1,9 @@
+# D07 hosted retention diagnostic correction
+
+APPROVE from commissioned same-session Astra6.2 astra_d00_review for a test-only correction following H1 hosted CI run46356897091/job141642977936. No product or model change, serialization, relaxed exact count or outside-session independence is inferred.
+
+The hosted test expected one cleanup-failed retention-sweep measurement and observed two. StableQuiescenceTests independently injects a throwing retention clock on another coordinator; both publish the same global instrument/tags. The log does not identify the second emitter. A deterministic isolated reproduction at H1 uses two real coordinators: the original listener counts both and fails expected1/actual2. This establishes the unisolated oracle defect, rather than claiming full hosted scheduling attribution.
+
+The existing test keeps its identity and exact own count. Its callback selects the canonical meter and only validates/counts/throws during its own explicit synchronous Pulse, identified by a scoped originating managed thread. An awaited foreign real coordinator proves its cleanup and global metric each occurred exactly once while the own count stayed zero. Both foreign and own thread fences clear in finally; this avoids thread-pool reuse between completion and assertion. The second own idle sweep still must leave exactly one failure.
+
+Isolated native evidence: foreign-red1selected/1failed expected1 actual2; foreign-green1/1passed; missing-own-cleanup mutation1/1failed expected1 actual0; final foreign-reset-green1/1passed. A discarded first reproduction used a blocking Task and was rejected by xUnit analyzers before execution; it carries no counterexample credit. Final development coverage run on the adopted working tree passes691/691, zero skipped; these development/negative records are separate from frozen qualification. Raw TRXs and SHA/counters retained in D07 evidence. Final frozen-head CI remains mandatory.
