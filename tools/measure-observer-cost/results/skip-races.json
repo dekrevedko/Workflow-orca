@@ -1,0 +1,32 @@
+{
+  "InMemory": [
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: False)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: True)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_CursorAndAppendSerialize(cursorFirst: False)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_CursorAndAppendSerialize(cursorFirst: True)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_DeliveryRetainsPayloadClaimLeaseAndHistory",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagObservers_CleanExpiredNoticesButRetainClaimsPoisonAndBusinessWork"
+  ],
+  "PostgreSql": [
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: False)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: True)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_DeliveryRetainsPayloadClaimLeaseAndHistory",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: AckFirst)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: AppendBeforeAck)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: AppendBeforeCursor)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: CursorFirst)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagObserverCost_ExpiryOnlyRenewalAndUnsubscribe",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagObservers_CleanExpiredNoticesButRetainClaimsPoisonAndBusinessWork"
+  ],
+  "SqlServer": [
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: False)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: True)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_DeliveryRetainsPayloadClaimLeaseAndHistory",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: AckFirst)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: AppendBeforeAck)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: AppendBeforeCursor)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: CursorFirst)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagObserverCost_ExpiryOnlyRenewalAndUnsubscribe",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagObservers_CleanExpiredNoticesButRetainClaimsPoisonAndBusinessWork"
+  ]
+}

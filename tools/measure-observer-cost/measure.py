@@ -19,9 +19,13 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="A new output directory")
     parser.add_argument("--dotnet", default="dotnet")
+    parser.add_argument("--variant", choices=("baseline", "skip"), default="baseline")
+    parser.add_argument("--races", action="store_true", help="Run wake certification and renewal controls")
     parser.add_argument("--profile", action="store_true", help="Measure UPDATE calls in an instrumented build")
     parser.add_argument("--provider", choices=PROVIDERS, action="append")
     args = parser.parse_args()
+    if args.races and args.profile:
+        parser.error("Race qualification uses an uninstrumented build")
     dotnet = shutil.which(args.dotnet)
     if not dotnet:
         parser.error("Cannot locate .NET SDK")
@@ -41,11 +45,27 @@ def run():
         command(["git", "checkout", "--quiet", "--detach", BASE])
         if args.profile:
             command(["git", "apply", str(HERE / "timing.patch")])
+        if args.variant == "skip":
+            command(["git", "apply", str(HERE / "skip.patch")])
         sdk = subprocess.check_output([dotnet, "--version"], cwd=checkout, env=env, text=True).strip()
-        metadata = dict(revision=BASE, sdk=sdk, providers=providers, variant="baseline", profile=args.profile)
+        metadata = dict(revision=BASE, sdk=sdk, providers=providers, variant=args.variant, profile=args.profile, races=args.races)
         (output / "environment.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
         common = checkout / "tests/OrcaCore.ProviderCertification"
-        shutil.copyfile(HERE / "DagCost.cs", common / "DagCost.cs")
+        def exercise(project, label, target, expected_count):
+            command([dotnet, "test", str(project), "-c", "Release", "--filter", target,
+                     "--logger", f"trx;LogFileName={label}.trx", "--results-directory", str(output)])
+            tests = ET.parse(output / f"{label}.trx").findall(".//{*}UnitTestResult")
+            if len(tests) != expected_count or any(t.get("outcome") != "Passed" for t in tests):
+                raise RuntimeError(f"Incomplete {label} qualification")
+            return sorted(t.get("testName") for t in tests)
+
+        race_filter = "FullyQualifiedName~DagFirstUsableWake|FullyQualifiedName~DagObservers_"
+        if args.races:
+            controls = HERE / "controls"
+            shutil.copyfile(controls / "SubscriptionPersistenceControl.cs", common / "SubscriptionPersistenceControl.cs")
+            outcomes = {"InMemory": exercise(common, "InMemory", race_filter, 6)}
+        else:
+            shutil.copyfile(HERE / "DagCost.cs", common / "DagCost.cs")
         for provider in providers:
             project = checkout / f"tests/OrcaCore.Providers.{provider}.Tests"
             fixture = project / f"{provider}ProviderCertificationTests.cs"
@@ -54,22 +74,24 @@ def run():
             if source.count(decl) != 1:
                 raise ValueError(f"Cannot uniquely locate {decl}")
             fixture.write_text(source.replace(decl, decl.replace("sealed class", "sealed partial class")), encoding="utf-8")
+            if args.races:
+                shutil.copyfile(controls / f"Subscription{provider}.cs", project / "SubscriptionControl.cs")
+                outcomes[provider] = exercise(project, provider, race_filter + "|FullyQualifiedName~DagObserverCost_ExpiryOnly", 9)
+                continue
             shutil.copyfile(HERE / f"{provider}.cs", project / "ObserverCost.cs")
             filename = output / f"{provider}.jsonl"
             env["ORCA_COST_OUTPUT"] = str(filename)
             target = "FullyQualifiedName~MeasureObserverCost"
             if not args.profile:
                 target += "|FullyQualifiedName~MeasureTargetTerminal"
-            command([dotnet, "test", str(project), "-c", "Release", "--filter", target,
-                     "--logger", f"trx;LogFileName={provider}.trx", "--results-directory", str(output)])
             expected = Counter((n, False, terminal) for n in (0, 1, 10, 100, 1000) for terminal in (False, True))
             expected[(10, True, False)] = 1
             if not args.profile:
                 expected[(100, False, True)] += 10
+            exercise(project, provider, target, sum(expected.values()))
             rows = [json.loads(row) for row in filename.read_text(encoding="utf-8").splitlines()]
             cases = Counter((r["observers"], r["drainPeers"], r["terminal"]) for r in rows)
-            tests = ET.parse(output / f"{provider}.trx").findall(".//{*}UnitTestResult")
-            if cases != expected or len(tests) != sum(expected.values()) or any(t.get("outcome") != "Passed" for t in tests):
+            if cases != expected:
                 raise RuntimeError(f"Incomplete {provider} measurement")
             for row in rows:
                 counts = Counter(s["Operation"] for s in row["samples"])
@@ -90,11 +112,13 @@ def run():
                     if args.profile:
                         if sample["OwnedMs"] is None or not 0 <= sample["UpdateMs"] <= sample["OwnedMs"] <= sample["ElapsedMs"]:
                             raise RuntimeError(f"Invalid UPDATE timing: {sample}")
-                        n = row["observers"]
+                        n = row["observers"] if args.variant == "baseline" else 0
                         if (sample["Updates"], sample["Rows"], sample["UnchangedRows"]) != (n, n, n):
                             raise RuntimeError(f"Unexpected UPDATE counts at {row['observers']}: {sample}")
                     elif sample["Updates"] is not None:
                         raise RuntimeError("Timing cohort has diagnostic instrumentation")
+        if args.races:
+            (output / "cases.json").write_text(json.dumps(outcomes, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
