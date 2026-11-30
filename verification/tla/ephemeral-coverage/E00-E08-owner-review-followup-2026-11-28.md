@@ -29,3 +29,11 @@ to their own actual cuts.
 labels describe the scoped local plan, not a hosted publication or merge gate.
 The supplied reviewer permits opening a PR but does not certify unexecuted CI or
 resolve F2 for the owner. No release or merge is performed by this record.
+
+## D07 current follow-up (2026-11-29)
+
+Frozen source7fdfc60b freshly qualified276 primary profiles (including all216 ephemeral),12 distinct wait companions,691 ephemeral/408 Core tests and all52 hosted checks. [D07 closeout](../durable-coverage/D07-closeout.md) records exact source, archive and pending containing-head CI separately; no5292f94b result is relabeled. F3's first-hosted-run gap is closed for this frozen candidate.
+
+F1 remains a behavior/API/private-protocol branch with an accurately scoped PR and prerelease notes. D01 resolves the durable original-cause/time/descriptor gap with registry and migration boundaries. F4 is corrected through approved numbered EV022/EV050a/EV051 and AC639–642 linkage plus the existing single source-map row; old E06 approvals/canonical bytes remain exact. F5 child timeout behavior appears in prerelease notes, and D07 additionally repairs a real delayed-linked-token cancellation race with deterministic runtime/source controls. Existing block-reference/test-hook assumptions are unchanged.
+
+F2 remains accurately labeled same-authoring-session Astra6.2 technical peer review, with no owner F1/F2 or outside-session acceptance inferred. F6 retains prior hashed evidence and adds a deduplicated4.6MB D07 native packet, without package/build binaries, TLC databases or a new giant uncompressed name table. F7 continues to preserve the primary Task3.1 checkout. These facts complete the scoped technical qualification; merge/release policy and authority remain separate.
