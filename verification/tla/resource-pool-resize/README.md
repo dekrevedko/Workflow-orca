@@ -19,7 +19,7 @@ Resize reads a proposal, then tries to publish capacity and all grants at one go
 
 Progress assumes that a continuously enabled resize step and cleanup of an already-closed owner eventually run. Release of the unrelated holder and closure of a live owner are optional. The immediate drain property covers settled owner state. The temporal property also covers an eligible head exposed by an outstanding cancellation.
 
-Tickets stand for exact reservations by one occurrence in one pool. The model bounds the schedule to one resize, one holder release and one scoped closure. Time, GUID generation, operation-ID replay, database transactions, retry exhaustion and workflow wakeup delivery are outside this check.
+Tickets in the original Init/Next layouts stand for exact reservations by one occurrence in one pool. Those searches bound the schedule to one resize, one holder release and one scoped closure. Time, GUID generation, operation-ID replay, database transactions, retry exhaustion and workflow wakeup delivery are outside this check.
 
 ## Provider checks
 
@@ -33,4 +33,57 @@ Run from the repository root with PowerShell 7. The runner uses the pinned priva
 
 ```powershell
 ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/resource-pool-resize -ModuleName ResourcePoolResize
+```
+
+## R02 isolated debt and operation protocol
+
+The original10 profiles retain the exact old Init/Next, variables and configuration
+bytes. R02 adds a separate DebtSpec using the existing variable tuple, with no new
+unconstrained top-level variables in the old searches. Its independent pool state
+contains two capacities, actual ticket records, FIFO queue, per-pool generations,
+recorded operation tuples/snapshots, a detached expected version and response data.
+H owns X2/Y1; T requests X1/Y1 and D requests Y1. Ticket identity is abstracted by
+(pool,generation), while C# checks concrete GUID/token/holder/occurrence tuples.
+
+The three bounded layouts cover shrink X2->1, restore1->2 with zero free X, and
+atomic release/promotions; release before or after a prepared shrink with CAS
+retry; and opA's original snapshot replay after opB changes current accounting.
+Changed pool and changed capacity are independent failed binding attempts.
+A positive increase reevaluates the complete FIFO prefix before saving its
+management receipt. DebtFits checks only positive requested pools, as production
+does. The restored head remains blocked because H still owns both X units.
+
+| Added profiles | Discriminator |
+|---|---|
+| DebtSafety | Whole original reservations, no resurrection, exact transfer identities, retained-unit admission and read-only exact receipts |
+| DebtRevoke / DebtStaleCAS | Revoking H during shrink, or accepting a stale shrink that restores H after release |
+| DebtCurrentSnapshot / DebtIgnorePool / DebtIgnoreCapacity / DebtReplayAppend | Recomputed historical result, each missing binding condition, or a logical append on replay |
+| DebtFalseFree | Actual restore reevaluates admission, incorrectly ignores retained H units and grants T early |
+| DebtLifecycle / DebtRetry / DebtBinding | Reachable whole debt/restore/release path, release-wins reject/retry, and distinct original/current receipt plus both read-only conflicts |
+
+These11 new profiles are safety-only: one complete search, seven named mutations,
+three named reachability witnesses. The combined manifest has21 profiles. Existing
+OldNeedsRelease remains classified as an assumption profile for compatibility;
+its actual experiment is a no-drain algorithm stutter under unchanged fairness,
+with the sole PROPERTIES EventuallyDrained and a native13 temporal lasso.
+It does not demonstrate removal of scheduling fairness.
+
+The runtime R02 inventory executes24 identities across three selected providers:
+eight reused relational names and16 new identities. The four new schedules use
+multiple actors in one process. Distinct review deadlines and repeated marks,
+public Get/List debt projections, exact original/successor identities and the
+stale shrink cut are concrete correspondence evidence. Injected preactivation
+stops and direct provider releases qualify governance transitions. Workflow
+scope-exit authority and physical/quarantine settlement remain R03/R05.
+Legacy receipts lacking Snapshot remain R07; modern opA receipts replay the
+retained snapshot. No database-restart, unbounded capacity/arrival/fairness or
+machine-checked C# refinement claim is made by DebtSpec.
+
+Use the reviewed clean-commit wrappers for exact inventories and configuration
+closure, and the separate raw source-mutation lane:
+
+```powershell
+./scripts/verification/Invoke-ResourceResizeQualification.ps1 -Lane Models -OutputDirectory .codex-run/resize-models
+./scripts/verification/Invoke-ResourceResizeQualification.ps1 -Lane Runtime -OutputDirectory .codex-run/resize-runtime
+python scripts/verification/test_resource_resize_controls.py --output .codex-run/resize-controls
 ```

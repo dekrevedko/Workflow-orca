@@ -14,7 +14,7 @@ namespace OrcaCore.ProviderCertification;
 
 public static partial class DurableResourceGrantRaceCertification
 {
-    public static async Task ResizeQueueAsync(Func<IServiceCollection> services, Type providerType)
+    public static async Task ResizeQueueAsync(Func<IServiceCollection> services, Type? providerType)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
@@ -33,7 +33,7 @@ public static partial class DurableResourceGrantRaceCertification
         DurableResourcePoolResizeResult.Applied original;
         await using (var host = BuildHost(services(), partition, other))
         {
-            await host.GetServices<IHostedService>().Single(s => s.GetType().Assembly == providerType.Assembly).StartAsync(ct);
+            if (providerType is not null) await host.GetServices<IHostedService>().Single(s => s.GetType().Assembly == providerType.Assembly).StartAsync(ct);
             var runtime = CreateRuntime(host, NullDurableResourceLeaseCertificationGate.Instance);
             runtime.RegisterDefinition(definition);
             owner = (await runtime.StartOrGetAsync<int, int>("owner", definition.DefinitionId, definition.DefinitionVersion, 0, ct)).InstanceId;

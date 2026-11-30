@@ -129,4 +129,153 @@ NoReleaseRetryWitness == ~("governance" \in retried /\ released /\ phase = "done
 NoCancelRetryWitness == ~("owner" \in retried /\ layout = "disjoint" /\ phase = "done"
                            /\ ~cancelled /\ pool.queue = <<"first">>
                            /\ history = <<"close", "second">>)
+
+\* R02 isolated debt protocol. Existing Init/Next and variable bounds above remain unchanged.
+DebtOwners == {"H", "T", "D"}
+DebtPools == {"X", "Y"}
+DebtReq(o,p) == CASE o="H" -> IF p="X" THEN 2 ELSE 1
+                  [] o="T" -> 1
+                  [] OTHER -> IF p="Y" THEN 1 ELSE 0
+DebtOriginal == <<[owner |-> "H", pool |-> "X", units |-> 2, id |-> 1],
+                  [owner |-> "H", pool |-> "Y", units |-> 1, id |-> 1]>>
+RECURSIVE DebtSum(_, _)
+DebtSum(ts,p) == IF ts= <<>> THEN 0 ELSE (IF Head(ts).pool=p THEN Head(ts).units ELSE 0)+DebtSum(Tail(ts),p)
+DebtUsed(s,p) == DebtSum(s.tickets,p)
+DebtOwed(s,p) == IF DebtUsed(s,p)>s.cap[p] THEN DebtUsed(s,p)-s.cap[p] ELSE 0
+DebtFree(s,p) == IF s.cap[p]>DebtUsed(s,p) THEN s.cap[p]-DebtUsed(s,p) ELSE 0
+DebtSnapshot(s,p) == [pool |-> p, capacity |-> s.cap[p], reserved |-> DebtUsed(s,p),
+                      debt |-> DebtOwed(s,p), free |-> DebtFree(s,p),
+                      queued |-> Len(SelectSeq(s.queue,LAMBDA o : DebtReq(o,p)>0))]
+DebtAdmissionUsed(s,p) == IF Fault="debtFalseFree" /\ p="X"
+                         THEN DebtSum(SelectSeq(s.tickets,LAMBDA t : t.owner#"H"),p) ELSE DebtUsed(s,p)
+DebtFits(s,o) == \A p \in {p \in DebtPools: DebtReq(o,p)>0}: DebtAdmissionUsed(s,p)+DebtReq(o,p)<=s.cap[p]
+DebtGrant(s,o) ==
+    LET added == IF o="D" THEN <<[owner |-> o, pool |-> "Y", units |-> 1, id |-> s.gen["Y"]+1]>>
+                 ELSE <<[owner |-> o, pool |-> "X", units |-> DebtReq(o,"X"), id |-> s.gen["X"]+1],
+                         [owner |-> o, pool |-> "Y", units |-> DebtReq(o,"Y"), id |-> s.gen["Y"]+1]>>
+    IN [s EXCEPT !.tickets = @ \o added,
+                 !.gen = [p \in DebtPools |-> IF DebtReq(o,p)>0 THEN s.gen[p]+1 ELSE s.gen[p]]]
+RECURSIVE DebtDrain(_, _)
+DebtDrain(s,q) == IF q= <<>> THEN s
+                 ELSE IF DebtFits(s,Head(q))
+                      THEN DebtDrain([DebtGrant(s,Head(q)) EXCEPT !.queue=Tail(q)],Tail(q)) ELSE s
+DebtResizeState(s,p,c,op) ==
+    LET resized == [s EXCEPT !.cap[p]=c,
+                       !.tickets=IF Fault="debtRevoke" /\ c<s.cap[p]
+                                 THEN SelectSeq(@,LAMBDA t : t.owner#"H") ELSE @]
+        promoted == IF c>s.cap[p] THEN DebtDrain(resized,resized.queue) ELSE resized
+        receipt == [operation |-> op, pool |-> p, capacity |-> c, snapshot |-> DebtSnapshot(promoted,p)]
+    IN [promoted EXCEPT !.receipts=Append(@,receipt)]
+DebtCut(label,s,v) == [action |-> label, version |-> v, x |-> DebtSnapshot(s,"X"),
+                       y |-> DebtSnapshot(s,"Y"), tickets |-> s.tickets, queue |-> s.queue]
+DebtTransferred == <<[owner |-> "T", pool |-> "X", units |-> 1, id |-> 2],
+                     [owner |-> "T", pool |-> "Y", units |-> 1, id |-> 2],
+                     [owner |-> "D", pool |-> "Y", units |-> 1, id |-> 3]>>
+DebtInit ==
+    /\ layout \in {"debt", "race", "binding"}
+    /\ target=IF layout="binding" THEN 3 ELSE 1
+    /\ pool=[cap |-> [p \in DebtPools |-> 2], tickets |-> DebtOriginal,
+             gen |-> [p \in DebtPools |-> 1],
+             queue |-> IF layout="binding" THEN <<>> ELSE <<"T","D">>, receipts |-> <<>>]
+    /\ version=0 /\ phase="pending" /\ proposal=pool /\ retried={} /\ released=FALSE
+    /\ cancelled=FALSE /\ history= <<>>
+DebtPrepare ==
+    /\ phase="pending"
+    /\ proposal'=[version |-> version, write |-> DebtResizeState(pool,"X",target,"opA")]
+    /\ phase'="prepared"
+    /\ UNCHANGED <<layout,target,pool,version,retried,released,cancelled,history>>
+DebtCommit ==
+    /\ phase="prepared"
+    /\ IF proposal.version#version /\ Fault#"debtStaleCAS"
+       THEN /\ phase'="pending" /\ retried'=retried \cup {"cas"}
+            /\ history'=Append(history,DebtCut("rejected",pool,version))
+            /\ UNCHANGED <<pool,version>>
+       ELSE /\ pool'=proposal.write /\ version'=version+1 /\ phase'="resized"
+            /\ history'=Append(history,DebtCut("resizeA",pool',version')) /\ UNCHANGED retried
+    /\ UNCHANGED <<layout,target,proposal,released,cancelled>>
+DebtRestore ==
+    /\ layout="debt" /\ phase="resized"
+    /\ pool'=DebtResizeState(pool,"X",2,"restore") /\ version'=version+1 /\ phase'="restored"
+    /\ history'=Append(history,DebtCut("restore",pool',version'))
+    /\ UNCHANGED <<layout,target,proposal,retried,released,cancelled>>
+DebtRelease ==
+    /\ ~released /\ ((layout="debt" /\ phase="restored") \/
+                       (layout="race" /\ phase \in {"prepared","resized"}))
+    /\ LET freed == [pool EXCEPT !.tickets=SelectSeq(@,LAMBDA t : t.owner#"H")]
+       IN pool'=DebtDrain(freed,freed.queue)
+    /\ released'=TRUE /\ version'=version+1
+    /\ phase'=IF phase="prepared" THEN phase ELSE "done"
+    /\ history'=Append(history,DebtCut("release",pool',version'))
+    /\ UNCHANGED <<layout,target,proposal,retried,cancelled>>
+DebtFinishRace ==
+    /\ layout="race" /\ phase="resized" /\ released /\ phase'="done"
+    /\ UNCHANGED <<layout,target,pool,version,proposal,retried,released,cancelled,history>>
+DebtOtherResize ==
+    /\ layout="binding" /\ phase="resized"
+    /\ pool'=DebtResizeState(pool,"X",1,"opB") /\ version'=version+1 /\ phase'="changed"
+    /\ history'=Append(history,DebtCut("resizeB",pool',version'))
+    /\ UNCHANGED <<layout,target,proposal,retried,released,cancelled>>
+DebtOutcome(s,op,p,c) ==
+    LET recorded == CHOOSE r \in Members(s.receipts): r.operation=op
+        agrees == (recorded.pool=p \/ Fault="debtIgnorePool") /\
+                  (recorded.capacity=c \/ Fault="debtIgnoreCapacity")
+    IN [kind |-> IF agrees THEN "applied" ELSE "conflict",
+        recordedPool |-> recorded.pool, recordedCapacity |-> recorded.capacity,
+        attemptedPool |-> p, attemptedCapacity |-> c,
+        snapshot |-> IF agrees /\ Fault="debtCurrentSnapshot" THEN DebtSnapshot(s,p) ELSE recorded.snapshot]
+DebtReplay ==
+    /\ layout="binding" /\ phase="changed"
+    /\ LET saved == pool.receipts[1].snapshot
+       IN proposal'=[saved |-> saved,
+                     response |-> DebtOutcome(pool,"opA","X",3),
+                     beforeVersion |-> version, beforeState |-> pool,
+                     poolResponse |-> [kind |-> "not-attempted"], capacityResponse |-> [kind |-> "not-attempted"]]
+    /\ version'=IF Fault="debtReplayAppend" THEN version+1 ELSE version
+    /\ phase'="replayed"
+    /\ UNCHANGED <<layout,target,pool,retried,released,cancelled,history>>
+DebtPoolConflict ==
+    /\ layout="binding" /\ phase="replayed" /\ phase'="poolChecked"
+    /\ proposal'=[proposal EXCEPT !.poolResponse=DebtOutcome(pool,"opA","Y",3)]
+    /\ UNCHANGED <<layout,target,pool,version,retried,released,cancelled,history>>
+DebtCapacityConflict ==
+    /\ layout="binding" /\ phase="poolChecked" /\ phase'="done"
+    /\ proposal'=[proposal EXCEPT !.capacityResponse=DebtOutcome(pool,"opA","X",4)]
+    /\ UNCHANGED <<layout,target,pool,version,retried,released,cancelled,history>>
+DebtNext == DebtPrepare \/ DebtCommit \/ DebtRestore \/ DebtRelease \/ DebtFinishRace \/
+            DebtOtherResize \/ DebtReplay \/ DebtPoolConflict \/ DebtCapacityConflict
+DebtSpec == DebtInit /\ [][DebtNext]_vars
+DebtNoRevocation == released \/ SelectSeq(pool.tickets,LAMBDA t : t.owner="H")=DebtOriginal
+DebtNoResurrection == ~released \/ ~\E t \in Members(pool.tickets): t.owner="H"
+DebtTransferIdentity == ~released \/ pool.tickets=DebtTransferred
+DebtRetainedUnitsBlockAdmission == IF ~released /\ pool.cap["X"]<=2
+    THEN SelectSeq(pool.tickets,LAMBDA t : t.owner#"H")= <<>> /\
+         pool.queue=(IF layout="binding" THEN <<>> ELSE <<"T","D">>) ELSE TRUE
+DebtNoNewOverdraw == ~released \/ (\A p \in DebtPools: DebtUsed(pool,p)<=pool.cap[p])
+DebtReplayReadOnly == IF layout="binding" /\ phase \in {"replayed","poolChecked","done"}
+                     THEN version=proposal.beforeVersion /\ pool=proposal.beforeState ELSE TRUE
+DebtOriginalResponse == IF layout="binding" /\ phase \in {"replayed","poolChecked","done"}
+                       THEN proposal.response.kind="applied" /\ proposal.response.snapshot=proposal.saved /\ proposal.saved=history[1].x ELSE TRUE
+DebtPoolBinding == IF layout="binding" /\ phase \in {"poolChecked","done"}
+                   THEN /\ proposal.poolResponse.kind="conflict"
+                        /\ proposal.poolResponse.recordedPool="X"
+                        /\ proposal.poolResponse.recordedCapacity=3
+                        /\ proposal.poolResponse.attemptedPool="Y"
+                        /\ proposal.poolResponse.attemptedCapacity=3
+                   ELSE TRUE
+DebtCapacityBinding == IF layout="binding" /\ phase="done"
+                       THEN /\ proposal.capacityResponse.kind="conflict"
+                            /\ proposal.capacityResponse.recordedPool="X"
+                            /\ proposal.capacityResponse.recordedCapacity=3
+                            /\ proposal.capacityResponse.attemptedPool="X"
+                            /\ proposal.capacityResponse.attemptedCapacity=4
+                       ELSE TRUE
+NoDebtLifecycleWitness == ~(layout="debt" /\ phase="done" /\ Len(history)=3 /\ released /\
+    history[1].tickets=DebtOriginal /\ history[1].x.capacity=1 /\ history[1].x.debt=1 /\ history[1].x.free=0 /\
+    history[1].queue= <<"T","D">> /\ history[2].tickets=DebtOriginal /\ history[2].x.capacity=2 /\
+    history[2].x.debt=0 /\ history[2].x.free=0 /\ history[2].queue= <<"T","D">> /\ pool.tickets=DebtTransferred)
+NoDebtRetryWitness == ~(layout="race" /\ phase="done" /\ "cas" \in retried /\ released /\
+    version=2 /\ pool.cap["X"]=1 /\ pool.tickets=DebtTransferred /\ DebtOwed(pool,"X")=0)
+NoDebtBindingWitness == ~(layout="binding" /\ phase="done" /\ proposal.response.kind="applied" /\ proposal.response.snapshot=proposal.saved /\
+    proposal.saved#DebtSnapshot(pool,"X") /\ proposal.poolResponse.kind="conflict" /\
+    proposal.capacityResponse.kind="conflict" /\ version=proposal.beforeVersion /\ pool=proposal.beforeState)
 =============================================================================

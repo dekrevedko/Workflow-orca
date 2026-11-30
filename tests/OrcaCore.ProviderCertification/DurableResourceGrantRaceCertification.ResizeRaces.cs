@@ -18,14 +18,14 @@ public static partial class DurableResourceGrantRaceCertification
 {
     public enum ResizeRace { BlockedHead, OwnerCancels, HolderReleases }
 
-    public static async Task ResizeRaceAsync(Func<IServiceCollection> services, Type providerType, ResizeRace schedule)
+    public static async Task ResizeRaceAsync(Func<IServiceCollection> services, Type? providerType, ResizeRace schedule)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(1));
         var ct = deadline.Token;
         var partition = ResourceGovernancePartitionId.Create($"resize-race-{Guid.CreateVersion7():N}");
         await using var host = BuildHost(services(), partition);
-        await host.GetServices<IHostedService>().Single(s => s.GetType().Assembly == providerType.Assembly).StartAsync(ct);
+        if (providerType is not null) await host.GetServices<IHostedService>().Single(s => s.GetType().Assembly == providerType.Assembly).StartAsync(ct);
         var pools = host.GetRequiredService<IResourcePoolStore>();
         var events = host.GetRequiredService<IWorkflowEventStore>();
         var governance = host.GetRequiredService<IDurableResourceGovernanceStore>();

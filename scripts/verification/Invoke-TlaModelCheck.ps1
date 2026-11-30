@@ -66,7 +66,7 @@ if ($ModuleName -eq 'ResourceGrant') {
 if ($ModuleName -eq 'DagChildJoin') {
     $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- src/OrcaCore.Runtime.Protocol src/OrcaCore.Durable.Hosting src/OrcaCore.Providers.PostgreSql src/OrcaCore.Providers.SqlServer tests/OrcaCore.Hosting.Tests docs/specs/08-requirements-composition.md .github/workflows/dag-child-join.yml)
 }
-if ($ModuleName -eq 'MultiPoolAdmission') {
+if ($ModuleName -in @('MultiPoolAdmission','ResourcePoolResize','ResourceGrant','GrantWake','LateProtectedStep','LeaseConfirmationRace')) {
     $sourceFiles += @('openspec/specs/runtime-resource-governance/spec.md', 'docs/specs/17-selected-mode-capability-matrix.md', 'docs/implementation/tla-resource-governance-verification-plan-2026-11-29.md', '.github/workflows/resource-governance.yml')
 }
 if ($ModuleName -eq 'ResourcePoolResize') {

@@ -50,3 +50,45 @@ jobs:
             .codex-run/resource-ci/**/*.tla
           include-hidden-files: true
           if-no-files-found: error
+
+  queues-and-resize:
+    name: R02 ${{ matrix.lane }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [Models, Runtime, Controls]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Record exact checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/resource-ci/checkout.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Qualify exact R02 inputs
+        shell: pwsh
+        run: |
+          if ('${{ matrix.lane }}' -ceq 'Controls') {
+            python3 scripts/verification/test_resource_resize_controls.py --output .codex-run/resource-ci/controls
+            if ($LASTEXITCODE -ne 0) { throw 'Source-removal controls failed.' }
+          } else {
+            ./scripts/verification/Invoke-ResourceResizeQualification.ps1 -Lane '${{ matrix.lane }}' -OutputDirectory .codex-run/resource-ci/qualification
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resource-R02-${{ matrix.lane }}
+          path: |
+            .codex-run/resource-ci/**/*.json
+            .codex-run/resource-ci/**/*.trx
+            .codex-run/resource-ci/**/*.log
+            .codex-run/resource-ci/**/*.patch
+            .codex-run/resource-ci/**/*.cfg
+            .codex-run/resource-ci/**/*.tla
+          include-hidden-files: true
+          if-no-files-found: error
