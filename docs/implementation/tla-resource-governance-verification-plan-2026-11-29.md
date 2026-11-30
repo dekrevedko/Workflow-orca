@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R02 locally qualified; R03 implementation and qualification in progress. Final area/hosted gates remain open. The owner authorized automatic
+Status: R00–R03 locally qualified; R04 design next. Final area/hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -75,7 +75,7 @@ models for similar names. Do not begin implementation of R01 before its design g
 | R00 — inventory and area design | Which requirements, actual production paths, compiled assertions, models and provider/process boundaries are covered? | Complete; inventory and R01 design approved by Astra 6.2; see R00 review/evidence. |
 | R01 — atomic reservation and admission | Can multi-pool capacity or FIFO promotion commit after the observed owner/checkpoint has changed, or reserve only a partial ticket set? | Local qualification complete at2b9c6a31:24 runtime rows,17 profiles,8 source controls/16 positives,186 ordinary regressions; Astra approved. |
 | R02 — queues and resize | Do upsize/downsize/release/cancel races preserve the specified partition-wide eligible FIFO prefix, conditional disjoint progress and issued/quarantined capacity? | Local qualification complete at51e9f491:24 provider rows,21 profiles,9 source mutants/18 positives,194 ordinary cases; Astra approved. |
-| R03 — grant ownership and adoption | Which committed grant survives workflow publication/CAS loss, crash or replacement, and when can it be adopted or released? | In progress: approved design and runtime repair; expanded native inventory, eight OS cuts, bounded formal/control and frozen evidence gates remain open. |
+| R03 — grant ownership and adoption | Which committed grant survives workflow publication/CAS loss, crash or replacement, and when can it be adopted or released? | Local qualification complete at f0a24648:143 runtime rows,33 profiles,8 OS cuts,1 old-binary case,15 source mutants/30 positives; metadata f6eea6eb passed324 guards/40 specs and12 packages. Astra approved; final actual-head/hosted gates remain open. |
 | R04 — grant wake and continuation | Can duplicate/stale wakes, ingress/timeout or host replacement drive an unowned continuation or lose newly runnable work? | Pending; actual wake/command/attempt ownership, no inferred execution from a grant alone. |
 | R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Pending; retained tickets, zero forbidden physical entries, live-provider/process evidence. |
 | R06 — confirmation and quarantine | Do concurrent/replayed Released/AlreadyConfirmed receipts identify the complete original ticket set and preserve quarantine on mismatch? | Pending; two-pool and stale-confirmer schedules, operator outcome correspondence. |
@@ -138,3 +138,13 @@ result externally/read-only rather than creating a self-referential commit loop.
   fixture pins were reviewed as successors; historical evidence is unchanged.
   Exact committed qualification, evidence review and final R08 hosted proof remain
   open. See R03-astra-implementation-review.md for the byte identities and limits.
+
+- R03 local evidence: clean f0 source passed33 profiles,143 selected runtime rows,
+  eight literal OS cuts, actual old-binary compatibility,15 source controls/30
+  positive flanks,48 predecessor provider rows,38 predecessor model profiles and
+  17 predecessor controls/34 flanks. The ordinary239-case run overlaps selected
+  tests. Astra independently reviewed native identities, counters and raw proofs.
+  Clean metadata checkpoint f6eea6eb passed324 Infrastructure guards,40 strict
+  specs and12 freshly packed current assemblies. Compact evidence archive (633 payloads plus their manifest)
+  is about1.54 MB. Runtime/model proof remains at f0; final R08 freshly qualifies
+  the final actual branch HEAD and hosted artifacts.

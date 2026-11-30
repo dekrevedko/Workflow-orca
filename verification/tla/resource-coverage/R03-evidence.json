@@ -1,0 +1,306 @@
+{
+  "schemaVersion": 1,
+  "status": "R03 local technical qualification complete; final actual-head hosted gates remain open",
+  "sourceRevision": "f0a2464885f5487ac55b6ad6f66301a0f42a223d",
+  "sourceTree": "d6c784dbdad0b4aabaf3a52d7d8901ab6b9e2dc0",
+  "qualification": {
+    "models": {
+      "status": "passed",
+      "sourceRevision": "f0a2464885f5487ac55b6ad6f66301a0f42a223d",
+      "sourceTree": "d6c784dbdad0b4aabaf3a52d7d8901ab6b9e2dc0",
+      "lane": "Models",
+      "results": [
+        {
+          "id": "GrantOwnershipProof",
+          "profiles": 20,
+          "configClosureSha256": "e783628c62a5423b1f4bde5aaf611d31ddafb3e1f79130bd666a548a47a5106f",
+          "nativeExit": 0,
+          "resultsSha256": "5096150C927F7CA60CDBE87B9F64505CED003F54D768F2F5407446DEDF1DB2E3"
+        },
+        {
+          "id": "ResourceGrant",
+          "profiles": 13,
+          "configClosureSha256": "d4924e313cf58403720dd70e7da13ce61728465a341c12736bc4447087ee8567",
+          "nativeExit": 0,
+          "resultsSha256": "044AC25FC6D03065F7CD9B71128BA1A4831D79E58E9798E4117BEC554B430077"
+        }
+      ]
+    },
+    "runtime": {
+      "status": "passed",
+      "sourceRevision": "f0a2464885f5487ac55b6ad6f66301a0f42a223d",
+      "sourceTree": "d6c784dbdad0b4aabaf3a52d7d8901ab6b9e2dc0",
+      "lane": "Runtime",
+      "results": [
+        {
+          "id": "InMemory",
+          "nativeExit": 0,
+          "buildExit": 0,
+          "passed": 39,
+          "trxSha256": "ac9d86eff587242431d612f423ce4695343d703f63333ef18b08adc9e2ed99d8"
+        },
+        {
+          "id": "PostgreSql",
+          "nativeExit": 0,
+          "buildExit": 0,
+          "passed": 49,
+          "trxSha256": "66bd8efd8a091db63943e3ba0302ac79fa2eab09c6a3f4168998e0b75914e99f"
+        },
+        {
+          "id": "SqlServer",
+          "nativeExit": 0,
+          "buildExit": 0,
+          "passed": 49,
+          "trxSha256": "6340a219ae053f1c7c1a0ddbfd545a9ac5ce2d9715913d1a697724ad9ce16b0b"
+        },
+        {
+          "id": "FactAndNullGate",
+          "nativeExit": 0,
+          "buildExit": 0,
+          "passed": 6,
+          "trxSha256": "6c5a3edaa2a95cc56fbd0b7cd2afb2a39f6c06fbdcaa957fcbddbc8bcf32f2e9"
+        }
+      ]
+    },
+    "processes": {
+      "status": "passed",
+      "sourceRevision": "f0a2464885f5487ac55b6ad6f66301a0f42a223d",
+      "sourceTree": "d6c784dbdad0b4aabaf3a52d7d8901ab6b9e2dc0",
+      "lane": "Processes",
+      "results": [
+        {
+          "id": "PostgreSql",
+          "nativeExit": 0,
+          "buildExit": 0,
+          "passed": 4,
+          "trxSha256": "af251b7e5cc47d5aff3e0bc4a231ce1814385100c6921019b916db3486319da7"
+        },
+        {
+          "id": "SqlServer",
+          "nativeExit": 0,
+          "buildExit": 0,
+          "passed": 4,
+          "trxSha256": "1a91d66e36ca9ea82fe5787162623e1307cd59216ef56f7f20521f96ee0b64e9"
+        }
+      ]
+    },
+    "compatibility": {
+      "status": "passed",
+      "sourceRevision": "f0a2464885f5487ac55b6ad6f66301a0f42a223d",
+      "sourceTree": "d6c784dbdad0b4aabaf3a52d7d8901ab6b9e2dc0",
+      "lane": "Compatibility",
+      "results": [
+        {
+          "id": "ActualOldBinary",
+          "nativeExit": 0,
+          "buildExit": 0,
+          "passed": 1,
+          "trxSha256": "5b1d0db66eab6069eec4dadb500e3d55b62fdf56a48c69fb835074adcb389551"
+        },
+        {
+          "id": "HistoricalBuild",
+          "revision": "7f4363730b86954f3a40f0dc6701cb4ca341ddd2",
+          "tree": "c5ce13d744916b8e00dd36c98376f34446db19c0",
+          "hostingSha256": "17EA1238798067C190AEAA4B31D07DB2E236C971908A44D6F2340EDBAA3908D6",
+          "engineSha256": "EAA0681C4AAC6AC2797B6747BD7072E6B34C6864BC1AC84C51F1C8C81EB254EA"
+        }
+      ]
+    }
+  },
+  "sourceControls": {
+    "killed": 15,
+    "positiveFlanks": 30,
+    "survived": 0,
+    "timeout": 0,
+    "compileError": 0,
+    "uncovered": 0,
+    "ignored": 0,
+    "sha256": "f8f616a7fadb4179e83d8cabe06b3c44c633159efb02fa069cc1301877fe854c",
+    "scope": "Selected InMemory source mutations only; no overall mutation score"
+  },
+  "predecessors": {
+    "R01": {
+      "models": {
+        "status": "passed",
+        "sourceRevision": "f0a2464885f5487ac55b6ad6f66301a0f42a223d",
+        "sourceTree": "d6c784dbdad0b4aabaf3a52d7d8901ab6b9e2dc0",
+        "lane": "Models",
+        "results": [
+          {
+            "id": "R01",
+            "profiles": 17,
+            "configsSha256": "9c0f7d2d78add4f2a09096849a4a75c474ba1c7ed18a83557f276eb464192da0",
+            "profilesSha256": "D9832EB80FDEF7E61208435ABC488BA10F9F332DDFF3F48FA09360563BB84D2A",
+            "nativeExit": 0,
+            "resultsSha256": "44AC9BE8B79466CFAED24329638F16AD1DDE35C4FCADD0A933F50E8450FD3B44"
+          }
+        ]
+      },
+      "runtime": {
+        "status": "passed",
+        "sourceRevision": "f0a2464885f5487ac55b6ad6f66301a0f42a223d",
+        "sourceTree": "d6c784dbdad0b4aabaf3a52d7d8901ab6b9e2dc0",
+        "lane": "Runtime",
+        "results": [
+          {
+            "id": "InMemory",
+            "inventorySha256": "97CD631DBC453481609DA310CBE919E243EB659BFE486038ED464EEA0BD977C2",
+            "passed": 8,
+            "nativeExit": 0,
+            "buildExit": 0,
+            "trxSha256": "8A52C76C34A7A83DC83C4C7AD2D094D53A6169369EC09F4D47FC5395867B82FD"
+          },
+          {
+            "id": "PostgreSql",
+            "inventorySha256": "97CD631DBC453481609DA310CBE919E243EB659BFE486038ED464EEA0BD977C2",
+            "passed": 8,
+            "nativeExit": 0,
+            "buildExit": 0,
+            "trxSha256": "AA7208795E4CBF3C6EED958A5F38BF095C2D110C40B06DA44E9093836E715D22"
+          },
+          {
+            "id": "SqlServer",
+            "inventorySha256": "97CD631DBC453481609DA310CBE919E243EB659BFE486038ED464EEA0BD977C2",
+            "passed": 8,
+            "nativeExit": 0,
+            "buildExit": 0,
+            "trxSha256": "0021CF0C590766792ACF5A7455F9BA6087785F0A7CC7A29CF5CF52B8C7022BC4"
+          }
+        ]
+      }
+    },
+    "R02": {
+      "models": {
+        "status": "passed",
+        "sourceRevision": "f0a2464885f5487ac55b6ad6f66301a0f42a223d",
+        "sourceTree": "d6c784dbdad0b4aabaf3a52d7d8901ab6b9e2dc0",
+        "lane": "Models",
+        "results": [
+          {
+            "id": "R02",
+            "profiles": 21,
+            "configsSha256": "dfde67ca5bc3fb1f725d15e1c1bed6dabb3e93af50e8198f7f4fe33bfe7ac115",
+            "profilesSha256": "3F0F36C8C2A7FC814C6A27050CD9F1C5AA6A612844DE3165D27D41D3ACF20B44",
+            "nativeExit": 0,
+            "resultsSha256": "4B6CBDCB0CE0D92DB8E651D8E89844B2E404FED97066E197B25FFCE9B91BA9D0"
+          }
+        ]
+      },
+      "runtime": {
+        "status": "passed",
+        "sourceRevision": "f0a2464885f5487ac55b6ad6f66301a0f42a223d",
+        "sourceTree": "d6c784dbdad0b4aabaf3a52d7d8901ab6b9e2dc0",
+        "lane": "Runtime",
+        "results": [
+          {
+            "id": "InMemory",
+            "inventorySha256": "FA0147A814D9D84ADB71FAE8E3B57DA48DC98F4EBB75E21D0B9E6135A9B0973E",
+            "passed": 8,
+            "nativeExit": 0,
+            "buildExit": 0,
+            "trxSha256": "DA8F30FBEEA324766F07F2ADD59181A10E1ACD25E9FAB66409D845F5336B7CF2"
+          },
+          {
+            "id": "PostgreSql",
+            "inventorySha256": "FA0147A814D9D84ADB71FAE8E3B57DA48DC98F4EBB75E21D0B9E6135A9B0973E",
+            "passed": 8,
+            "nativeExit": 0,
+            "buildExit": 0,
+            "trxSha256": "E38A8780D16AC3BBF18E9C464085FEE624F3B5AB08FEF92BA32FCE527C423117"
+          },
+          {
+            "id": "SqlServer",
+            "inventorySha256": "FA0147A814D9D84ADB71FAE8E3B57DA48DC98F4EBB75E21D0B9E6135A9B0973E",
+            "passed": 8,
+            "nativeExit": 0,
+            "buildExit": 0,
+            "trxSha256": "F18ABB8CD347E1F1AD7070B1C8672356EBAAB9E3012D19FB19071DACF8B4D9B2"
+          }
+        ]
+      }
+    }
+  },
+  "predecessorControls": {
+    "R01": {
+      "killed": 8,
+      "positiveFlanks": 16
+    },
+    "R02": {
+      "killed": 9,
+      "positiveFlanks": 18
+    }
+  },
+  "ordinary": {
+    "passed": 239,
+    "counters": {
+      "total": "239",
+      "executed": "239",
+      "passed": "239",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "trxSha256": "961f50c64dc546c6694b6587549abf312bdc1a0e7f397da06507a5e9a5e79c76"
+  },
+  "metadataSuccessor": {
+    "status": "passed",
+    "sourceRevision": "f6eea6eb17ae7f2dadb132896379eaafc475384d",
+    "sourceTree": "4f40109f96a08d17316f69fe43dac7ed44e359b6",
+    "cleanBeforeAndAfter": true,
+    "packExit": 0,
+    "guardExit": 0,
+    "strictExit": 0,
+    "packageRecordSha256": "9271EFDC7B53AC71779F97D099891D18D52C4CE971AD426B29A20F305D7B076A",
+    "master": "bc6f142b4381cf132b8584749f39727a52dd6805",
+    "completedUtc": "2026-11-30T10:46:30.5748208+00:00"
+  },
+  "infrastructure": {
+    "passed": 324,
+    "counters": {
+      "total": "324",
+      "executed": "324",
+      "passed": "324",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "trxSha256": "68f3737e9de0a1a1bc8212a9c448f594d515ae7f24071bc3f37d3fbf6c5d97c4",
+    "strictSpecsPassed": 40
+  },
+  "limits": [
+    "Finite representative fixed-winner/loser model schedules; no arbitrary-interleaving/refinement/progress proof.",
+    "OS cuts qualify four literal persistence boundaries on each selected provider, not external body resumption or database restart.",
+    "Old binary compatibility requires draining old writers; no rolling-upgrade claim.",
+    "Runtime/model/control proof remains at the sourceRevision above; metadata successors and final HEAD require their own gates.",
+    "Commissioned Astra6.2 same-authoring-session technical review, not outside-session or owner/merge/release acceptance."
+  ],
+  "archive": {
+    "path": "R03-native-evidence.zip",
+    "bytes": 1536422,
+    "sha256": "394d23e2e60520cd9baed6a7764b617bb5571cbe6133edaef440e4d1b0f1d2e7",
+    "files": 634,
+    "manifestPath": "archive-manifest.json",
+    "manifestSha256": "5ceefb4c2880c01713c396c521a14eabb8eda06ac881e2377f424b26bc64ed8f",
+    "payloadFiles": 633
+  }
+}
