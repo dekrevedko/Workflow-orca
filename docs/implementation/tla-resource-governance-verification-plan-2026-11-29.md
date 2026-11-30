@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R03 locally qualified; R04 design next. Final area/hosted gates remain open. The owner authorized automatic
+Status: R00–R03 locally qualified; R04 design gates in review. Final area/hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -76,7 +76,7 @@ models for similar names. Do not begin implementation of R01 before its design g
 | R01 — atomic reservation and admission | Can multi-pool capacity or FIFO promotion commit after the observed owner/checkpoint has changed, or reserve only a partial ticket set? | Local qualification complete at2b9c6a31:24 runtime rows,17 profiles,8 source controls/16 positives,186 ordinary regressions; Astra approved. |
 | R02 — queues and resize | Do upsize/downsize/release/cancel races preserve the specified partition-wide eligible FIFO prefix, conditional disjoint progress and issued/quarantined capacity? | Local qualification complete at51e9f491:24 provider rows,21 profiles,9 source mutants/18 positives,194 ordinary cases; Astra approved. |
 | R03 — grant ownership and adoption | Which committed grant survives workflow publication/CAS loss, crash or replacement, and when can it be adopted or released? | Local qualification complete at f0a24648:143 runtime rows,33 profiles,8 OS cuts,1 old-binary case,15 source mutants/30 positives; metadata f6eea6eb passed324 guards/40 specs and12 packages. Astra approved; final actual-head/hosted gates remain open. |
-| R04 — grant wake and continuation | Can duplicate/stale wakes, ingress/timeout or host replacement drive an unowned continuation or lose newly runnable work? | Pending; actual wake/command/attempt ownership, no inferred execution from a grant alone. |
+| R04 — grant wake and continuation | Can duplicate/stale wakes, ingress/timeout or host replacement drive an unowned continuation or lose newly runnable work? | Design review: existing10 GrantWake profiles,12 new native composition/deadline rows plus16 compiled SQL flanks; no inferred execution from a grant alone. |
 | R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Pending; retained tickets, zero forbidden physical entries, live-provider/process evidence. |
 | R06 — confirmation and quarantine | Do concurrent/replayed Released/AlreadyConfirmed receipts identify the complete original ticket set and preserve quarantine on mismatch? | Pending; two-pool and stale-confirmer schedules, operator outcome correspondence. |
 | R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | Pending; corruption/unsupported states and provider parity scoped explicitly. |
