@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "baseRevision": "7f4363730b86954f3a40f0dc6701cb4ca341ddd2",
+  "implementationRevision": "f0a2464885f5487ac55b6ad6f66301a0f42a223d",
+  "path": "docs/prerelease-notes.md",
+  "beforeSha256": "4d952c57324fe38c7444f50850cee6c92dba0bb3b6c61a4d13fa4d2899c7a02b",
+  "afterSha256": "74bccf8c4c529b8ca23f16778895764cd9eba3598329a9e8b0613a2bb437130d",
+  "prepend": "## Unreleased — durable resource ownership confirmation\n\nSelected durable resource governance now records the original guarded owner and\nreservation positions and commits an idempotent active-owner confirmation before\nprotected execution, including recovered journalled grants and persisted in-flight\nredispatch. Confirmation validates the complete original ticket set; a missing or\nreplaced ticket retains remaining capacity and cannot cause a new grant for the\nsame occurrence. Review marks and ambiguous ownership do not establish physical\nreturn or release capacity.\n\nThis conformance repair adds a governance write per newly active lease and current\nownership reads before protected execution. It adds private full-state provenance\nand confirmation fields without a public API or provider SQL schema change. Old\nrecords lacking those fields retain head-only recovery and receive fresh guarded\nconfirmation. Invalid present evidence fails closed. Original positions that old\nrecords cannot establish are never invented in diagnostics.\n\nDrain old writers before upgrading. Older writers can discard these additive\nprivate fields and skip the repaired phase; concurrent old/new writers are not a\nqualified rolling upgrade. Actual source, provider/process, package and hosted\nqualification remain recorded with the resource-governance plan.\n\n",
+  "reviewPath": "verification/tla/resource-coverage/R03-astra-implementation-review.md",
+  "reviewSha256": "608ee1e6ce56ac3ebe4b4c1b2c5ef6202204c27d3a25d33349e7c55f3637300b"
+}
