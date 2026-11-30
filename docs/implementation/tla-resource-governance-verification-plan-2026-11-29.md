@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R04 locally qualified; R05 design next. Final area/hosted gates remain open. The owner authorized automatic
+Status: R00–R04 locally qualified; R05 design gates in review. Final area/hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -77,7 +77,7 @@ models for similar names. Do not begin implementation of R01 before its design g
 | R02 — queues and resize | Do upsize/downsize/release/cancel races preserve the specified partition-wide eligible FIFO prefix, conditional disjoint progress and issued/quarantined capacity? | Local qualification complete at51e9f491:24 provider rows,21 profiles,9 source mutants/18 positives,194 ordinary cases; Astra approved. |
 | R03 — grant ownership and adoption | Which committed grant survives workflow publication/CAS loss, crash or replacement, and when can it be adopted or released? | Local qualification complete at f0a24648:143 runtime rows,33 profiles,8 OS cuts,1 old-binary case,15 source mutants/30 positives; metadata f6eea6eb passed324 guards/40 specs and12 packages. Astra approved; final actual-head/hosted gates remain open. |
 | R04 — grant wake and continuation | Can duplicate/stale wakes, ingress/timeout or host replacement drive an unowned continuation or lose newly runnable work? | Local qualification complete at25d11f4f:10 profiles,28 rows (4 unsafe-caller controls),5 source faults/10 positives,324 guards/40 specs/12 packages and243 ordinary rows; Astra reviewed; final actual-head/hosted gates open. |
-| R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Pending; retained tickets, zero forbidden physical entries, live-provider/process evidence. |
+| R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Design review:13 new mixed-pool retry/lexical/parent/actual-entry OS rows +23 existing positive/flank rows,7 existing models; native red and repair gates before production changes. |
 | R06 — confirmation and quarantine | Do concurrent/replayed Released/AlreadyConfirmed receipts identify the complete original ticket set and preserve quarantine on mismatch? | Pending; two-pool and stale-confirmer schedules, operator outcome correspondence. |
 | R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | Pending; corruption/unsupported states and provider parity scoped explicitly. |
 | R08 — final area qualification | Does the final actual branch head satisfy all scoped model/runtime/control/provider/process/package/CI gates? | Pending; final source freeze, exact hosted artifacts, compact closeout and final HEAD CI. |
