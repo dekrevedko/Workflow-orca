@@ -1,0 +1,7 @@
+# D07 numbered traceability successor review
+
+APPROVE exact numbered successor and inverse projection. Commissioned same-authoring-session Astra6.2 astra_d01_sync_review independently reconstructed all seven replacements from66a260f6, compared full three proposed documents and reversed byte-perfectly. Manifest SHA256ab4e31202810e2bba0614c06bbbf0416bf1b2527dbdee75d028ddac99ab723b7. Current successors: docs05 dd28e164475e3c80555427df553849840b27aa4146830d12209ad42084358ee3; docs12 a14828188a1a1a33ba3eaec99ac59563614f562dee620a265410559bd961d7bd; source-map8da96fc79e8af85cf6739634cc8a888639bda9edffb5c4634a1fe18d6a0811ce. Canonical E06 policy remains unchanged.
+
+EV-050a binds discarded retryable precommit Delay-turn registrations only, preserves irreversible timeout/progress and existing internal manual-dispatch ownership, and conditions settlement on actual return. No new public API or domain capability is introduced. The existing single source-map row and AC639-642 now cite actual numbered ownership. Original E06/D01 approvals/append projections and PR50 two-parent reconstruction must remain byte-exact. Validate the full current successor, then undo only these exact operations before existing D01/older reconstruction; no permissive suffix/unknown-edit removal.
+
+This is numbered-text and guard-design technical approval, not owner external merge approval. Final native current-state/projection guards and implementation/evidence review remain required.

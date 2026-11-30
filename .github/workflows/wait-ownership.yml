@@ -7,6 +7,7 @@ on:
       - 'verification/tla/wait-ownership/**'
       - 'verification/tla/toolchain.json'
       - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
       - '.github/workflows/wait-ownership.yml'
       - 'src/OrcaCore.Engine.Ephemeral/**'
       - 'src/OrcaCore.Core/**'
@@ -25,6 +26,7 @@ on:
       - 'verification/tla/wait-ownership/**'
       - 'verification/tla/toolchain.json'
       - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
       - '.github/workflows/wait-ownership.yml'
       - 'src/OrcaCore.Engine.Ephemeral/**'
       - 'src/OrcaCore.Core/**'
@@ -50,6 +52,11 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/qualification-checkout.json
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
@@ -68,6 +75,7 @@ jobs:
           name: wait-ownership-evidence
           include-hidden-files: true
           path: |
+            .codex-run/qualification-checkout.json
             .codex-run/**/results.json
             .codex-run/**/source-manifest.json
             .codex-run/**/self-test-results.json
@@ -86,6 +94,11 @@ jobs:
         profile: [SafetySmall, SafetyIsolation-definition, SafetyIsolation-name, SafetyIsolation-version, SafetyIsolation-correlation, ProgressSmall]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/qualification-checkout.json
       - name: Explore full bounds from one target
         shell: pwsh
         run: ./scripts/verification/Invoke-WaitOwnershipTargetCheck.ps1 -Observer ${{ matrix.observer }} -Profile ${{ matrix.profile }} -OutputDirectory .codex-run/model
@@ -95,6 +108,7 @@ jobs:
           name: wait-ownership-${{ matrix.profile }}-target-${{ matrix.observer }}
           include-hidden-files: true
           path: |
+            .codex-run/qualification-checkout.json
             .codex-run/model/*.json
             .codex-run/model/*/tlc.log
             .codex-run/model/*/*.cfg

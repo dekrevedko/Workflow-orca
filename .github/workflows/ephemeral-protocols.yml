@@ -12,6 +12,10 @@ on:
       - 'verification/tla/toolchain.json'
       - 'verification/tla/README.md'
       - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
+      - 'verification/tla/durable-coverage/probes/D07/core-name-successor.json'
+      - 'docs/prerelease-notes.md'
+      - '.github/workflows/ci.yml'
       - 'src/OrcaCore.Engine.Ephemeral/**'
       - 'src/OrcaCore.Core/**'
       - 'src/OrcaCore.Abstractions/**'
@@ -64,6 +68,10 @@ on:
       - 'verification/tla/toolchain.json'
       - 'verification/tla/README.md'
       - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
+      - 'verification/tla/durable-coverage/probes/D07/core-name-successor.json'
+      - 'docs/prerelease-notes.md'
+      - '.github/workflows/ci.yml'
       - 'src/OrcaCore.Engine.Ephemeral/**'
       - 'src/OrcaCore.Core/**'
       - 'src/OrcaCore.Abstractions/**'
@@ -125,6 +133,11 @@ jobs:
       - name: Preserve committed line endings
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/qualification-checkout.json
       - name: Qualify every reviewed profile
         run: ./scripts/verification/Invoke-EphemeralProtocolQualification.ps1 -Case '${{ matrix.case }}' -OutputDirectory .codex-run/ephemeral-protocol
       - name: Retain complete and incomplete model evidence
@@ -135,6 +148,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           path: |
+            .codex-run/qualification-checkout.json
             .codex-run/ephemeral-protocol/*.json
             .codex-run/ephemeral-protocol/*/tlc.log
             .codex-run/ephemeral-protocol/*/*.cfg
@@ -152,7 +166,11 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/qualification-checkout.json
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
@@ -170,6 +188,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           path: |
+            .codex-run/qualification-checkout.json
             .codex-run/ephemeral-runtime/**/*.json
             .codex-run/ephemeral-runtime/**/*.log
             .codex-run/ephemeral-runtime/**/*.trx

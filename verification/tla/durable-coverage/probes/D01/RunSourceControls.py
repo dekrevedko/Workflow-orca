@@ -81,7 +81,12 @@ def run(name, selected, negative=False, target=None, assertion=None):
     failed = [v for v in rows if v.get('outcome')=='Failed']
     passed = [v for v in rows if v.get('outcome')=='Passed']
     if len(failed)+len(passed)!=len(rows): raise RuntimeError('Skipped/unknown outcome is not evidence.')
-    counters = root.find('.//{*}ResultSummary/{*}Counters')
+    summaries=root.findall('.//{*}ResultSummary')
+    if len(summaries)!=1 or summaries[0].get('outcome')!=('Failed' if failed else 'Completed'):raise RuntimeError('Wrong native summary cardinality/outcome')
+    blocks=summaries[0].findall('{*}Counters')
+    keys=set('total executed passed failed error timeout aborted inconclusive passedButRunAborted notRunnable notExecuted disconnected warning completed inProgress pending'.split())
+    if len(blocks)!=1 or set(blocks[0].attrib)!=keys:raise RuntimeError('Complete exact native counters required')
+    counters=blocks[0]
     if counters is None or any(int(counters.get(k, '-1')) != n for k,n in [('total',len(rows)),('executed',len(rows)),('passed',len(passed)),('failed',len(failed))]): raise RuntimeError('Counter mismatch.')
     if any(int(v) != 0 for k,v in counters.attrib.items() if k not in ['total','executed','passed','failed']): raise RuntimeError('Unqualified counters.')
     targeted=[]
@@ -125,7 +130,13 @@ for name,path,before,after,target,assertion in controls:
         file.write_text(changed,encoding='utf-8',newline='\n')
         selected='FullyQualifiedName~'+target+'|FullyQualifiedName~'+(method if target==legacy else legacy)
         record=run(name,selected,True,target,assertion)
-        (output/name/'source.patch').write_text(git('diff','--binary','HEAD'),encoding='utf-8')
+        patch = subprocess.check_output(['git', '-C', str(repo), 'diff', '--binary', 'HEAD', '--', path])
+        if not patch: raise RuntimeError('Empty mutation patch')
+        (output/name/'source.patch').write_bytes(patch)
+        patch_check = subprocess.run(['git', 'apply', '--reverse', '--check', '-'], cwd=repo, input=patch, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        (output/name/'patch-check.log').write_bytes(patch_check.stdout)
+        if patch_check.returncode != 0: raise RuntimeError('Raw patch does not reverse-check against the actual mutant')
+        record.update(patchSha256=hashlib.sha256(patch).hexdigest(), patchReverseCheckExit=patch_check.returncode)
         record.update(sourcePath=path,beforeSha256=hashlib.sha256(original).hexdigest(),mutatedSha256=hashlib.sha256(file.read_bytes()).hexdigest(),removed=before,inserted=after)
         records.append(record)
     finally:

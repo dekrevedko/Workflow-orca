@@ -50,6 +50,7 @@ public sealed class DurableLifecycleOwnershipTests
     [InlineData(Scenario.TerminalCleanup)]
     [InlineData(Scenario.TerminalBeforePhysicalReturn)]
     [InlineData(Scenario.ClaimedDrainExpiry)]
+    [Trait("RequiresDocker", "true")]
     public async Task PostgreSQL(Scenario scenario)
     {
         await using var database = new PostgreSqlBuilder("postgres:17-alpine").Build();
@@ -63,6 +64,7 @@ public sealed class DurableLifecycleOwnershipTests
     [InlineData(Scenario.TerminalCleanup)]
     [InlineData(Scenario.TerminalBeforePhysicalReturn)]
     [InlineData(Scenario.ClaimedDrainExpiry)]
+    [Trait("RequiresDocker", "true")]
     public async Task SQLServer(Scenario scenario)
     {
         await using var database = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();

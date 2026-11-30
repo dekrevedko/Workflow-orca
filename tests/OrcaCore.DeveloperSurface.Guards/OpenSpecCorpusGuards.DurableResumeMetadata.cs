@@ -19,6 +19,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     internal static string BeforeDurableMetadata(string root, string path, string current)
     {
+        current = BeforeD07Traceability(root, path, BeforeD07PrereleaseNotes(root, path, current));
         var row = ReadMetadataAmendment(root).GetProperty("edits").EnumerateArray()
             .SingleOrDefault(edit => edit.GetProperty("path").GetString() == path);
         if (row.ValueKind == JsonValueKind.Undefined) return current;
@@ -40,6 +41,8 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static void ValidateDurableMetadataAmendment(string root)
     {
+        ValidateD07Traceability(root);
+        ValidateD07PrereleaseNotes(root);
         var amendment = ReadMetadataAmendment(root);
         const string reviewPath = "verification/tla/durable-coverage/D01-astra-design-review.md";
         var review = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, reviewPath)));
@@ -48,7 +51,7 @@ public sealed partial class OpenSpecCorpusGuards
         foreach (var row in amendment.GetProperty("edits").EnumerateArray())
         {
             var path = row.GetProperty("path").GetString()!;
-            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+            var current = BeforeD07Traceability(root, path, BeforeD07PrereleaseNotes(root, path, NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)))));
             Sha256(current).Should().Be(row.GetProperty("afterSha256").GetString());
             Sha256(BeforeDurableMetadata(root, path, current)).Should().Be(row.GetProperty("beforeSha256").GetString());
         }
@@ -57,5 +60,94 @@ public sealed partial class OpenSpecCorpusGuards
                 .Should().Be(amendment.GetProperty(pair.Item2).GetString());
         ValidateTaskReference(root, new(MetadataChange, "1.2", CompleteTaskState));
         ValidateTaskReference(root, new(MetadataChange, "1.3", CompleteTaskState));
+    }
+
+    private static JsonElement ReadD07Traceability(string root)
+    {
+        const string path = "verification/tla/durable-coverage/probes/D07/numbered-traceability-successor.json";
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+        Sha256(text).Should().Be("ab4e31202810e2bba0614c06bbbf0416bf1b2527dbdee75d028ddac99ab723b7");
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
+    }
+
+    internal static string BeforeD07Traceability(string root, string path, string current)
+    {
+        var row = ReadD07Traceability(root).GetProperty("edits").EnumerateArray()
+            .SingleOrDefault(edit => edit.GetProperty("path").GetString() == path);
+        if (row.ValueKind == JsonValueKind.Undefined) return current;
+        // Historical chains may already hold an earlier approved document. Current
+        // successors are checked separately, and only an exact new successor unwinds.
+        if (Sha256(current) != row.GetProperty("afterSha256").GetString()) return current;
+        var prior = DagFacadeApprovedHistory.TextAt(root, "66a260f6", path);
+        Sha256(prior).Should().Be(row.GetProperty("beforeSha256").GetString());
+        var projected = prior;
+        foreach (var edit in row.GetProperty("replacements").EnumerateArray())
+        {
+            var before = edit.GetProperty("before").GetString()!;
+            projected.Split(before, StringSplitOptions.None).Should().HaveCount(2);
+            projected = projected.Replace(before, edit.GetProperty("after").GetString()!, StringComparison.Ordinal);
+        }
+        projected.Should().Be(current, "only the exact reviewed D07 numbered successor may unwind");
+        return prior;
+    }
+
+    private static void ValidateD07Traceability(string root)
+    {
+        var amendment = ReadD07Traceability(root);
+        const string reviewPath = "verification/tla/durable-coverage/D07-numbered-traceability-review.md";
+        var review = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, reviewPath)));
+        Sha256(review).Should().Be("52a3d8c432a9223a9fa6c192fe45603482b8edec3cbd803e1a6553a8d37f14db");
+        review.Should().Contain("APPROVE exact numbered successor").And.Contain("same-authoring-session");
+        var rows = amendment.GetProperty("edits").EnumerateArray().ToArray();
+        rows.Select(row => row.GetProperty("path").GetString()).Should().BeEquivalentTo(new[]
+        {
+            "docs/specs/05-requirements-events-waits-timers.md",
+            "docs/specs/12-acceptance-criteria.md", "docs/normative-source-map.md"
+        });
+        foreach (var row in rows)
+        {
+            var path = row.GetProperty("path").GetString()!;
+            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+            Sha256(current).Should().Be(row.GetProperty("afterSha256").GetString());
+            Sha256(BeforeD07Traceability(root, path, current)).Should().Be(row.GetProperty("beforeSha256").GetString());
+        }
+        Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(root, amendment.GetProperty("canonicalPath").GetString()!))))
+            .Should().Be(amendment.GetProperty("canonicalSha256").GetString());
+    }
+
+    private static JsonElement ReadD07PrereleaseNotes(string root)
+    {
+        const string path = "verification/tla/durable-coverage/probes/D07/prerelease-note-successor.json";
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+        Sha256(text).Should().Be("8564bddffe09b7e4dc1f53a113320d3e2aa5418d51eb635a4bec13ec99cde6d7");
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
+    }
+
+    private static string BeforeD07PrereleaseNotes(string root, string path, string current)
+    {
+        if (path != "docs/prerelease-notes.md") return current;
+        var row = ReadD07PrereleaseNotes(root);
+        if (Sha256(current) != row.GetProperty("afterSha256").GetString()) return current;
+        var prior = DagFacadeApprovedHistory.TextAt(root, "66a260f6", path);
+        Sha256(prior).Should().Be(row.GetProperty("beforeSha256").GetString());
+        (row.GetProperty("prepend").GetString()! + prior).Should().Be(current,
+            "only the exact reviewed D07 note prefix may precede existing history");
+        return prior;
+    }
+
+    private static void ValidateD07PrereleaseNotes(string root)
+    {
+        var row = ReadD07PrereleaseNotes(root);
+        row.GetProperty("path").GetString().Should().Be("docs/prerelease-notes.md");
+        const string reviewPath = "verification/tla/durable-coverage/D07-prerelease-notes-review.md";
+        var review = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, reviewPath)));
+        Sha256(review).Should().Be("67e6b01e696cbf7f101d5040d95abdd135b885c8f4fbdfd16426546a4623e4fd");
+        review.Should().Contain("APPROVE exact prerelease-note successor").And.Contain("same-authoring-session");
+        var path = row.GetProperty("path").GetString()!;
+        var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+        Sha256(current).Should().Be(row.GetProperty("afterSha256").GetString());
+        Sha256(BeforeD07PrereleaseNotes(root, path, current)).Should().Be(row.GetProperty("beforeSha256").GetString());
     }
 }

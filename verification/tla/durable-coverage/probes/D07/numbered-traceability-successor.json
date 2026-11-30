@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "kind": "exact numbered traceability successor; approval recorded separately",
+  "baseline": "66a260f6",
+  "scope": "Existing E06 semantics only; canonical policy/old approvals unchanged; same-session technical review does not establish owner external merge approval.",
+  "canonicalPath": "openspec/specs/ephemeral-continuation-ownership/spec.md",
+  "canonicalSha256": "57a1c8aad0060e2a32f30b90d31998eb186d984d39f6c99f901e3d99baeba6ec",
+  "edits": [
+    {
+      "path": "docs/specs/05-requirements-events-waits-timers.md",
+      "beforeSha256": "3370fd1303e151ab027e3ac642a0bcd2af6bae184377e351341fdf3907a27eed",
+      "afterSha256": "dd28e164475e3c80555427df553849840b27aa4146830d12209ad42084358ee3",
+      "replacements": [
+        {
+          "before": "after resume; subsequent steps in the same run see no resumed event. Resume without payload\naccess is non-conforming.\n",
+          "after": "after resume; subsequent steps in the same run see no resumed event. Resume without payload\naccess is non-conforming.\n\nFor ephemeral execution, the retained envelope includes nullable original causation,\nawaited descriptor/version, event/correlation identity, original UTC occurrence and\nfixed-codec payload until first admitted consumption. An exact repeated internal\nper-target event remains duplicate; a changed cause reports conflict. Neither may\nconsume its successor.\n"
+        },
+        {
+          "before": "### EV-051 Timer/event races are deterministic\n",
+          "after": "### EV-050a Ephemeral continuation and internal manual-dispatch ownership\nIn ephemeral mode:\n- Before rewinding a retryable precommit Delay continuation, the runtime SHALL\n  release only that turn's speculative waits, reservations and timers. Unaffected parked siblings\n  retain their exact wait identity and deadline; an old captured delay cannot fire\n  a replacement early.\n- A committed timeout SHALL NOT restore its old event arm or reservation after a\n  later fault or cancellation. Completed step, child and merge progression SHALL\n  be selected once; a later structural fault publishes the owning failure without\n  replay. Generic precommit rollback remains retryable; the affected callback\n  and owning work are observed as settled after they actually return.\n- Cancellation of internal manual timer dispatch before delegate admission SHALL\n  leave due timer claims eligible. After admission, local observer cancellation\n  SHALL NOT cancel the actual body, replay a completed timer or strand another\n  unprocessed claim. Instance and host cancellation retain their authority. This\n  rule adds no public manual-dispatch API.\n\n### EV-051 Timer/event races are deterministic\n"
+        }
+      ]
+    },
+    {
+      "path": "docs/specs/12-acceptance-criteria.md",
+      "beforeSha256": "befbc6baf9e42d897207ef5721166efb1daaf9ebaab6ae2dbaae1b633986e899",
+      "afterSha256": "a14828188a1a1a33ba3eaec99ac59563614f562dee620a265410559bd961d7bd",
+      "replacements": [
+        {
+          "before": "- **AC-639** Structural/dynamic and typed/payloadless resumed events retain nullable cause, descriptor/version, event/correlation identity, UTC occurrence and fixed-codec payload until first admitted consumption. A changed cause on a repeated internal per-target event reports conflict while an exact repeat remains duplicate; neither consumes its successor. [workflow-contracts; ephemeral-continuation-ownership]",
+          "after": "- **AC-639** Structural/dynamic and typed/payloadless resumed events retain nullable cause, descriptor/version, event/correlation identity, UTC occurrence and fixed-codec payload until first admitted consumption. A changed cause on a repeated internal per-target event reports conflict while an exact repeat remains duplicate; neither consumes its successor. [EV-022; workflow-contracts; ephemeral-continuation-ownership]"
+        },
+        {
+          "before": "- **AC-640** A precommit Delay continuation fault releases only speculative waits/reservations/timers before graph rewind. Retry retains an unaffected parked sibling's exact identity/deadline; old captured delays cannot fire a replacement early. E04's exact off-lane resource authority remains governed independently. [ephemeral-continuation-ownership]",
+          "after": "- **AC-640** A precommit Delay continuation fault releases only speculative waits/reservations/timers before graph rewind. Retry retains an unaffected parked sibling's exact identity/deadline; old captured delays cannot fire a replacement early. E04's exact off-lane resource authority remains governed independently. [EV-050a; ephemeral-continuation-ownership]"
+        },
+        {
+          "before": "- **AC-641** A committed timeout never restores its old event arm or reservation after a later fault/cancellation. Completed step/child/merge state is selected once; a later structural fault publishes the owning failure without replay. Generic precommit rollback remains retryable, and all work reaches observed settlement. [ephemeral-continuation-ownership]",
+          "after": "- **AC-641** A committed timeout never restores its old event arm or reservation after a later fault/cancellation. Completed step/child/merge state is selected once; a later structural fault publishes the owning failure without replay. Generic precommit rollback remains retryable, and all work reaches observed settlement. [EV-050a; EV-051; ephemeral-continuation-ownership]"
+        },
+        {
+          "before": "- **AC-642** Internal manual dispatch cancellation before delegate entry leaves two same-time due timers claimable. After accepted entry, local observer cancellation cannot cancel the actual body, replay a completed timer or strand a later unprocessed claim; subsequent dispatch completes each timer once. Instance and host cancellation retain their authority. [ephemeral-continuation-ownership]",
+          "after": "- **AC-642** Internal manual dispatch cancellation before delegate entry leaves two same-time due timers claimable. After accepted entry, local observer cancellation cannot cancel the actual body, replay a completed timer or strand a later unprocessed claim; subsequent dispatch completes each timer once. Instance and host cancellation retain their authority. [EV-050a; ephemeral-continuation-ownership]"
+        }
+      ]
+    },
+    {
+      "path": "docs/normative-source-map.md",
+      "beforeSha256": "e69be6a4734e9570fe8f4bc6e09b2c5a849812627c200b8387f035cfc8bff35c",
+      "afterSha256": "8da96fc79e8af85cf6739634cc8a888639bda9edffb5c4634a1fe18d6a0811ce",
+      "replacements": [
+        {
+          "before": "| `ephemeral-continuation-ownership` | `12` (AC-639–642), `17-matrix` | `AC` |",
+          "after": "| `ephemeral-continuation-ownership` | `05` (EV-022, EV-050a, EV-051), `12` (AC-639–642), `17-matrix` | `EV`, `AC` |"
+        }
+      ]
+    }
+  ]
+}

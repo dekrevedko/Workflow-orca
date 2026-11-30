@@ -78,7 +78,7 @@ Check 'DistinctCaseWithDuplicateModelTarget' { Get-EphemeralSuiteRegistry $dupli
 $model = [pscustomobject]@{
     sourceRevision='frozen'; dirtyDiffSha256='e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
     results=@($profiles | ForEach-Object { [pscustomobject]@{ profile=$_.name; kind=$_.kind; expected=$_.expected;
-        status='passed'; exitCode=0; violatedProperties=@(); stateCounts='2 states generated, 2 distinct states found, 0 states left on queue' } }) }
+        status='passed'; exitCode=0; temporalViolation=$false; violatedProperties=@(); stateCounts='2 states generated, 2 distinct states found, 0 states left on queue' } }) }
 Check 'CompleteModelEvidence' { Assert-EphemeralModelEvidence $profiles $model 0 'frozen' }
 $missing = Clone $model; $missing.results=@($missing.results[0])
 Check 'MissingModelResult' { Assert-EphemeralModelEvidence $profiles $missing 0 'frozen' } 'Evidence.Profiles'
@@ -97,8 +97,21 @@ $queued = Clone $model; $queued.results[0].stateCounts='3 states generated, 2 di
 Check 'UnfinishedQueue' { Assert-EphemeralModelEvidence $profiles $queued 0 'frozen' } 'Evidence.Normal'
 $witness = @([pscustomobject]@{ name='W'; config='W.cfg'; kind='witness'; expected='NotReached' })
 $counterexample = Clone $model
-$counterexample.results=@([pscustomobject]@{ profile='W'; kind='witness'; expected='NotReached'; status='expected-counterexample'; exitCode=12; violatedProperties=@('NotReached'); stateCounts='' })
+$counterexample.results=@([pscustomobject]@{ profile='W'; kind='witness'; expected='NotReached'; status='expected-counterexample'; exitCode=12; temporalViolation=$false; violatedProperties=@('NotReached'); stateCounts='' })
 Check 'ExactCounterexample' { Assert-EphemeralModelEvidence $witness $counterexample 0 'frozen' }
+foreach($wrongExit in @(1,13)) {
+    $wrongNative=Clone $counterexample; $wrongNative.results[0].exitCode=$wrongExit
+    Check ('WrongInvariantNativeExit-'+$wrongExit) { Assert-EphemeralModelEvidence $witness $wrongNative 0 'frozen' } 'Evidence.Counterexample'
+}
+foreach($badTemporal in @($null,0)) {
+    $invalidTemporal=Clone $counterexample; $invalidTemporal.results[0].temporalViolation=$badTemporal
+    $label=if($null -eq $badTemporal){'Null'}else{'Zero'}
+    Check ('MalformedTemporalFlag-'+$label) { Assert-EphemeralModelEvidence $witness $invalidTemporal 0 'frozen' } 'Evidence.Metadata'
+}
+$bothViolations=Clone $counterexample; $bothViolations.results[0].temporalViolation=$true
+Check 'MixedInvariantAndTemporalViolation' { Assert-EphemeralModelEvidence $witness $bothViolations 0 'frozen' } 'Evidence.Counterexample'
+$normalTemporal=Clone $model; $normalTemporal.results[0].temporalViolation=$true
+Check 'TemporalViolationCannotPassNormal' { Assert-EphemeralModelEvidence $profiles $normalTemporal 0 'frozen' } 'Evidence.Normal'
 $wrongViolation = Clone $counterexample; $wrongViolation.results[0].violatedProperties=@('TypeAndReachability')
 Check 'UnrelatedViolation' { Assert-EphemeralModelEvidence $witness $wrongViolation 0 'frozen' } 'Evidence.Counterexample'
 $wrongCase = Clone $counterexample; $wrongCase.results[0].violatedProperties=@('notreached')
@@ -143,6 +156,7 @@ Check 'FreshOutput' { New-EphemeralEvidenceDirectory $freshPath }
 Check 'StaleOutput' { New-EphemeralEvidenceDirectory $freshPath } 'Output.Exists'
 . (Join-Path $PSScriptRoot 'Test-HistoricalWaitQualification.ps1')
 $runnerPath=Join-Path $PSScriptRoot 'Invoke-TlaModelCheck.ps1'
+Check 'CurrentReviewedCaptureSection' { Get-HistoricalCheckerBody $runnerPath -AuthenticateCaptureRegion }
 $badCapture=[IO.File]::ReadAllText($runnerPath).Replace('$hashes = @(','$TimeoutSeconds = 1'+([char]10)+'$hashes = @(')
 $badCapturePath=Join-Path $output 'budget-assignment-in-capture.ps1'
 [IO.File]::WriteAllText($badCapturePath,$badCapture,[Text.UTF8Encoding]::new($false))

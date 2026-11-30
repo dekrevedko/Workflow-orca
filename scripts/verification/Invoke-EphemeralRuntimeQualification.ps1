@@ -17,6 +17,24 @@ try {
     $record.requiredEvidenceSha256 = Get-LfSha256 $requiredPath
     if ($record.requiredEvidenceSha256 -ine $registry.runtimeEvidenceSha256) { throw 'Required evidence record is unreviewed.' }
     $required = ([IO.File]::ReadAllText($requiredPath) | ConvertFrom-Json).runtime
+    $projectionPath=Join-Path $repo 'verification/tla/durable-coverage/probes/D07/core-name-successor.json'
+    if((Get-LfSha256 $projectionPath) -cne 'a81faf7db6ce3a6cf0c92d6eaabf5139afc498568fb64965c950d6805b623d9b'){throw 'Unreviewed current Core name projection'}
+    $projection=Get-Content $projectionPath -Raw | ConvertFrom-Json
+    if($projection.schemaVersion -ne 1 -or $projection.suite -cne 'core' -or $projection.requiredNamesCount -ne 408 -or @($projection.replacements).Count -ne 2){throw 'Unknown exact two-row projection'}
+    function NameDigest([string[]]$Names){
+        $ordered=[string[]]$Names.Clone(); [Array]::Sort($ordered,[StringComparer]::Ordinal)
+        return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(([string]::Join("`n",$ordered)+"`n")))).ToLowerInvariant()
+    }
+    $coreNames=[string[]]$required.core.names
+    if((NameDigest $coreNames) -cne $projection.historical.namesSha256){throw 'Core predecessor name authority changed'}
+    foreach($pair in $projection.replacements){
+        if(@($coreNames | Where-Object {$_ -ceq $pair.old}).Count -ne 1 -or @($coreNames | Where-Object {$_ -ceq $pair.new}).Count -ne 0){throw 'Ambiguous Core identity successor'}
+        $coreNames=[string[]]@($coreNames | ForEach-Object {if($_ -ceq $pair.old){$pair.new}else{$_}})
+    }
+    if((NameDigest $coreNames) -cne $projection.successor.namesSha256){throw 'Core successor differs from reviewed native discovery'}
+    $required.core.names=$coreNames
+    if(@($required.ephemeral.names).Count -ne 691 -or $coreNames.Count -ne 408){throw 'Unknown full current engine/Core discovery'}
+    $record['nameProjectionSha256']=Get-LfSha256 $projectionPath
     $required | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $output 'required-test-names.json') -Encoding utf8
     $sdkLog=Join-Path $output 'sdk-version.log'
     if((Invoke-EphemeralNative 'dotnet' @('--version') $repo $sdkLog) -ne 0){throw 'Cannot resolve SDK version.'}
@@ -41,6 +59,7 @@ try {
         }
         $exitCode = Invoke-EphemeralNative 'dotnet' $arguments $repo (Join-Path $output "$name.log")
         $summary = Assert-EphemeralTrx (Join-Path $resultsDirectory "$name.trx") $names $exitCode
+        if($summary.total -ne $names.Count -or $summary.extraPassed -ne 0){throw 'D07 requires exact current discovery, with no extra or skipped rows'}
         $record.checks += [ordered]@{ name=$name; nativeExitCode=$exitCode; rows=$summary }
         Write-Host "$name passed $($summary.required) required and $($summary.extraPassed) additional rows."
     }

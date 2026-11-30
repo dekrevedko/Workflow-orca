@@ -1,3 +1,6 @@
+# Standalone historical compatibility requires unchanged semantic inputs and checker body.
+# D07 intentionally changes numbered inputs/negative classification and instead qualifies
+# the existing 12 broad companion cells freshly; no historical pass is inferred here.
 [CmdletBinding()]
 param([string]$OutputDirectory)
 $ErrorActionPreference='Stop'
@@ -16,8 +19,8 @@ function Get-HistoricalCheckerBody([string]$Path,[switch]$AuthenticateCaptureReg
     if($AuthenticateCaptureRegion) {
         $region=$text.Substring($start,$end-$start)
         $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($region))).ToLowerInvariant()
-        if($hash -cne '4b0fa82ecbd6f121fe6d865b7e15fcef1b81d62bcec8798c6e92f6c4457987b8') {
-            throw [IO.InvalidDataException]::new('[History.CaptureHash] The E08-reviewed capture code changed; review it before excluding bookkeeping.')
+        if($hash -cne 'd1c2c60129fdba61df0d9d07f9750e65dd83aa289d5b2fdc324e275e170c32e7') {
+            throw [IO.InvalidDataException]::new('[History.CaptureHash] The D07-reviewed capture code changed; review it before excluding bookkeeping.')
         }
     }
     return $text.Substring(0,$start) + '<reviewed-source-capture-section>' + $text.Substring($end)
@@ -65,7 +68,7 @@ $newBody=Get-HistoricalCheckerBody $current -AuthenticateCaptureRegion
 if($oldBody -cne $newBody){throw 'Checker execution/classification changed since historical qualification; fresh review/proof is required.'}
 $bodyHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($newBody))).ToLowerInvariant()
 $checks.Add(@{ path=$runner; historicalFullSha256=(Get-LfSha256 $old); currentFullSha256=(Get-LfSha256 $current);
-    authenticatedCurrentCaptureSha256='4b0fa82ecbd6f121fe6d865b7e15fcef1b81d62bcec8798c6e92f6c4457987b8';
+    authenticatedCurrentCaptureSha256='d1c2c60129fdba61df0d9d07f9750e65dd83aa289d5b2fdc324e275e170c32e7';
     executionAndClassificationSha256=$bodyHash; classification='source-capture-bookkeeping-only-difference' })
 $record=[ordered]@{ status='passed'; historicalQualificationCommit=$qualification;
     sourceRevision=(& git -C $repo rev-parse HEAD); checks=@($checks);

@@ -9,6 +9,7 @@ on:
       - 'verification/tla/toolchain.json'
       - 'verification/tla/ephemeral-coverage/qualification-suites.json'
       - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
       - '.github/workflows/start-idempotency.yml'
       - 'src/OrcaCore.Engine.Ephemeral/**'
       - 'src/OrcaCore.Abstractions/**'
@@ -28,6 +29,7 @@ on:
       - 'verification/tla/toolchain.json'
       - 'verification/tla/ephemeral-coverage/qualification-suites.json'
       - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
       - '.github/workflows/start-idempotency.yml'
       - 'src/OrcaCore.Engine.Ephemeral/**'
       - 'src/OrcaCore.Abstractions/**'
@@ -52,6 +54,11 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/qualification-checkout.json
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
@@ -73,6 +80,7 @@ jobs:
           name: start-idempotency-evidence
           include-hidden-files: true
           path: |
+            .codex-run/qualification-checkout.json
             .codex-run/start-model/*.json
             .codex-run/start-model/*/tlc.log
             .codex-run/start-model/*/*.cfg

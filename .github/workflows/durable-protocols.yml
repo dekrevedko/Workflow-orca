@@ -9,6 +9,8 @@ on:
       - 'tests/**'
       - 'verification/tla/**'
       - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
+      - 'docs/prerelease-notes.md'
       - 'openspec/**'
       - 'docs/specs/**'
       - 'docs/durable-driver-lane-host.md'
@@ -26,6 +28,8 @@ on:
       - 'tests/**'
       - 'verification/tla/**'
       - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
+      - 'docs/prerelease-notes.md'
       - 'openspec/**'
       - 'docs/specs/**'
       - 'docs/durable-driver-lane-host.md'
@@ -40,132 +44,122 @@ permissions:
   contents: read
 
 jobs:
-  runtime-and-models:
+  runtime:
+    name: Durable ${{ matrix.case }} runtime and controls
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [D01, D02, D03, D04, D05, D06]
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/durable-ci/checkout.json
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
-      - name: Exact resumed-metadata runtime qualification
-        shell: pwsh
-        run: ./scripts/verification/Invoke-DurableResumeRuntimeQualification.ps1 -OutputDirectory .codex-run/durable-ci/runtime
-      - name: Eight actual source-removal controls
+          global-json-file: global.json
+      - name: Exact reviewed runtime inventory
         shell: pwsh
         run: |
-          $control = Join-Path $env:RUNNER_TEMP 'durable-d01-controls'
-          git worktree add --detach $control HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'Isolated control worktree creation failed.' }
-          try {
-            python3 verification/tla/durable-coverage/probes/D01/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/source-controls"
-            if ($LASTEXITCODE -ne 0) { throw 'Source-control qualification failed.' }
-          } finally {
-            git worktree remove $control
+          $runners = @{
+            D01='Invoke-DurableResumeRuntimeQualification.ps1'
+            D02='Invoke-DurableHandoffRuntimeQualification.ps1'
+            D03='Invoke-DurableContinuationRuntimeQualification.ps1'
+            D04='Invoke-DurableOutcomeRuntimeQualification.ps1'
+            D05='Invoke-DurableReplayRuntimeQualification.ps1'
+            D06='Invoke-DurableLifecycleRuntimeQualification.ps1'
           }
-      - name: Exact handoff, timeout and recovery runtime qualification
-        shell: pwsh
-        run: ./scripts/verification/Invoke-DurableHandoffRuntimeQualification.ps1 -OutputDirectory .codex-run/durable-ci/handoff
-      - name: Three handoff source controls
-        shell: pwsh
-        run: |
-          $control = Join-Path $env:RUNNER_TEMP 'durable-d02-controls'
-          git worktree add --detach $control HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'Control worktree creation failed.' }
-          try {
-            python3 verification/tla/durable-coverage/probes/D02/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/handoff-controls"
-            if ($LASTEXITCODE -ne 0) { throw 'D02 source controls failed.' }
-          } finally { git worktree remove $control }
-      - name: Exact continuation lease and origin runtime qualification
-        shell: pwsh
-        run: ./scripts/verification/Invoke-DurableContinuationRuntimeQualification.ps1 -OutputDirectory .codex-run/durable-ci/continuation
-      - name: Seven continuation source controls
+          & "./scripts/verification/$($runners['${{ matrix.case }}'])" -OutputDirectory .codex-run/durable-ci/runtime
+          if ('${{ matrix.case }}' -ceq 'D06') {
+            ./scripts/verification/Invoke-OrdinaryHostingQualification.ps1 -Lane NonDocker -NoBuild -OutputDirectory .codex-run/durable-ci/ordinary
+          }
+      - name: Actual source-removal controls with restored positives
         shell: pwsh
         run: |
-          $control = Join-Path $env:RUNNER_TEMP 'durable-d03-controls'
+          $control = Join-Path $env:RUNNER_TEMP 'durable-${{ matrix.case }}-controls'
           git worktree add --detach $control HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'Control worktree creation failed.' }
+          if ($LASTEXITCODE -ne 0) { throw 'Isolated control checkout failed.' }
           try {
-            python3 verification/tla/durable-coverage/probes/D03/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/continuation-controls"
-            if ($LASTEXITCODE -ne 0) { throw 'D03 source controls failed.' }
+            python3 verification/tla/durable-coverage/probes/${{ matrix.case }}/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/controls"
+            if ($LASTEXITCODE -ne 0) { throw 'Actual source controls failed.' }
           } finally { git worktree remove $control }
-      - name: Exact step-outcome runtime qualification
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: durable-${{ matrix.case }}
+          path: |
+            .codex-run/durable-ci/**/*.json
+            .codex-run/durable-ci/**/*.trx
+            .codex-run/durable-ci/**/*.log
+            .codex-run/durable-ci/**/*.patch
+          include-hidden-files: true
+          if-no-files-found: error
+
+  models:
+    name: All 60 durable model profiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Record exact candidate checkout
         shell: pwsh
-        run: ./scripts/verification/Invoke-DurableOutcomeRuntimeQualification.ps1 -OutputDirectory .codex-run/durable-ci/step-outcome
-      - name: Nine outcome source controls
-        shell: pwsh
-        run: |
-          $control = Join-Path $env:RUNNER_TEMP 'durable-d04-controls'
-          git worktree add --detach $control HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'Control worktree creation failed.' }
-          try {
-            python3 verification/tla/durable-coverage/probes/D04/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/outcome-controls"
-            if ($LASTEXITCODE -ne 0) { throw 'D04 source controls failed.' }
-          } finally { git worktree remove $control }
-      - name: Exact replay and publication runtime qualification
-        shell: pwsh
-        run: ./scripts/verification/Invoke-DurableReplayRuntimeQualification.ps1 -OutputDirectory .codex-run/durable-ci/replay
-      - name: Four replay and publication source controls
-        shell: pwsh
-        run: |
-          $control = Join-Path $env:RUNNER_TEMP 'durable-d05-controls'
-          git worktree add --detach $control HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'Control worktree creation failed.' }
-          try {
-            python3 verification/tla/durable-coverage/probes/D05/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/replay-controls"
-            if ($LASTEXITCODE -ne 0) { throw 'D05 source controls failed.' }
-          } finally { git worktree remove $control }
-      - name: All execution model profiles
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/durable-ci/checkout.json
+      - name: Complete model and temporal-control inventories
         shell: pwsh
         run: ./scripts/verification/Invoke-DurableExecutionModelQualification.ps1 -OutputDirectory $PWD/.codex-run/durable-ci/models
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: durable-runtime-and-models
+          name: durable-models
           path: |
             .codex-run/durable-ci/**/*.json
-            .codex-run/durable-ci/**/*.trx
             .codex-run/durable-ci/**/*.log
             .codex-run/durable-ci/**/*.cfg
             .codex-run/durable-ci/**/*.tla
-            .codex-run/durable-ci/**/*.patch
           include-hidden-files: true
           if-no-files-found: error
 
-  lifecycle-runtime:
+  installed-consumer:
+    name: Installed durable package journeys
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/durable-ci/checkout.json
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
-      - name: Exact lifecycle and ownership runtime qualification
-        shell: pwsh
-        run: ./scripts/verification/Invoke-DurableLifecycleRuntimeQualification.ps1 -OutputDirectory .codex-run/durable-ci/lifecycle
-      - name: Nine lifecycle and admission source controls
+          global-json-file: global.json
+      - name: Build exact candidate packages
         shell: pwsh
         run: |
-          $control = Join-Path $env:RUNNER_TEMP 'durable-d06-controls'
-          git worktree add --detach $control HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'Control worktree creation failed.' }
-          try {
-            python3 verification/tla/durable-coverage/probes/D06/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/lifecycle-controls"
-            if ($LASTEXITCODE -ne 0) { throw 'D06 source controls failed.' }
-          } finally { git worktree remove $control }
+          dotnet restore OrcaCore.slnx
+          if ($LASTEXITCODE -ne 0) { throw 'Restore failed.' }
+          dotnet build OrcaCore.slnx -c Release --no-restore -warnaserror
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+          ./tests/OrcaCore.DeveloperSurface.Guards/pack-exact-package-feed.ps1 -OutputDirectory .codex-run/durable-ci/packages -NoBuild
+      - name: Execute fresh package-only PostgreSQL and SQL Server journeys
+        run: python3 verification/tla/durable-coverage/probes/D07/RunInstalledConsumer.py --feed .codex-run/durable-ci/packages --output .codex-run/durable-ci/installed
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: durable-lifecycle-runtime
+          name: durable-installed-consumer
           path: |
             .codex-run/durable-ci/**/*.json
-            .codex-run/durable-ci/**/*.trx
             .codex-run/durable-ci/**/*.log
-            .codex-run/durable-ci/**/*.patch
+            .codex-run/durable-ci/**/*.xml
           include-hidden-files: true
           if-no-files-found: error
 
@@ -179,7 +173,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/durable-ci/checkout.json
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -202,7 +200,7 @@ jobs:
             $ready = $false
             for ($n=0; $n -lt 60; $n++) {
               $logs = docker logs $name 2>&1 | Out-String
-              if (($env:D01_PROVIDER -ceq 'PostgreSQL' -and $logs -match 'database system is ready to accept connections') -or ($env:D01_PROVIDER -ceq 'SQLServer' -and $logs -match 'SQL Server is now ready for client connections')) { $ready=$true; break }
+              if (($env:D01_PROVIDER -ceq 'PostgreSQL' -and $logs -match '(?s)PostgreSQL init process complete; ready for start up.*database system is ready to accept connections') -or ($env:D01_PROVIDER -ceq 'SQLServer' -and $logs -match 'SQL Server is now ready for client connections')) { $ready=$true; break }
               Start-Sleep -Seconds 1
             }
             if (!$ready) { throw 'Database readiness was not observed.' }
@@ -242,7 +240,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/durable-ci/checkout.json
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'

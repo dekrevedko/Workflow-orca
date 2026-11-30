@@ -21,7 +21,7 @@
     "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.LifecyclePublications_UseOnlyTheConfiguredInternalDispatcher"
   ],
   "sourceTestPath": "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs",
-  "sourceTestSha256": "03d1610df9053a111d3b0c332f7b618ddb4555c71ecd3baad0c929778ccbca50",
+  "sourceTestSha256": "7e29447d400f7ae1e9c30d1e97a380b728a0d2dfa38e664b88a900dfef7d2145",
   "sourceInputs": [
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
@@ -29,7 +29,7 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs",
-      "sha256": "03d1610df9053a111d3b0c332f7b618ddb4555c71ecd3baad0c929778ccbca50"
+      "sha256": "7e29447d400f7ae1e9c30d1e97a380b728a0d2dfa38e664b88a900dfef7d2145"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/WorkflowCatalogReadinessTests.cs",

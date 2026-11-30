@@ -99,13 +99,15 @@ function Assert-EphemeralModelEvidence(
             Stop-Qualification 'Evidence.Metadata' "Changed metadata for '$($row.profile)'."
         }
         $violations = @($row.violatedProperties)
+        if($row.PSObject.Properties.Name -cnotcontains 'temporalViolation' -or $row.temporalViolation -isnot [bool]){Stop-Qualification 'Evidence.Metadata' 'Explicit Boolean temporal classification required.'}
+        $temporal=[bool]$row.temporalViolation
         if (@('normal','positive-control') -ccontains $entry.kind) {
-            if ($row.status -cne 'passed' -or $row.exitCode -ne 0 -or $violations.Count -ne 0 -or
+            if ($row.status -cne 'passed' -or $row.exitCode -ne 0 -or $temporal -or $violations.Count -ne 0 -or
                 $row.stateCounts -cnotmatch '^[\d,]+ states generated, [1-9][\d,]* distinct states found, 0 states left on queue$') {
                 Stop-Qualification 'Evidence.Normal' "No completed nonempty zero-queue proof for '$($row.profile)'."
             }
         } else {
-            if ($row.status -cne 'expected-counterexample' -or $row.exitCode -eq 0 -or
+            if ($row.status -cne 'expected-counterexample' -or $row.exitCode -ne 12 -or $temporal -or
                 $violations.Count -ne 1 -or $violations[0] -cne $entry.expected) {
                 Stop-Qualification 'Evidence.Counterexample' "Wrong or incomplete violation for '$($row.profile)'."
             }

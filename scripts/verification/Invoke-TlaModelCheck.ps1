@@ -69,6 +69,7 @@ if ($ModuleName -eq 'DagChildJoin') {
 if ($ModuleName -eq 'ResourcePoolResize') {
     $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- openspec/changes/grant-fifo-waiters-on-pool-upsize)
 }
+$sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- docs/normative-source-map.md docs/prerelease-notes.md tests/OrcaCore.Core.Tests tests/OrcaCore.DeveloperSurface.Guards openspec/specs/durable-persistence-and-outbox openspec/specs/quality-and-verification openspec/specs/workflow-contracts .github/workflows/ci.yml)
 $hashes = @($sourceFiles | Sort-Object -Unique | Where-Object { $_ -notlike '*/evidence/*' -and $_ -notlike '*_TTrace*' -and (Test-Path -LiteralPath (Join-Path $repo $_) -PathType Leaf) } | ForEach-Object {
     [ordered]@{ path = $_; sha256 = (Get-FileHash -LiteralPath (Join-Path $repo $_) -Algorithm SHA256).Hash }
 })
@@ -119,7 +120,7 @@ foreach ($entry in $selected) {
             $status = 'passed'; $reason = 'Complete exploration; all configured properties passed.'
         } elseif ($violations.Count) { $reason = 'Invariant violation: ' + ($violations -join ', ') }
     } elseif ($entry.kind -in @('mutation','witness')) {
-        if ($exitCode -ne 0 -and !$toolError -and $trace -and $violations.Count -eq 1 -and $violations[0] -eq $entry.expected) {
+        if ($exitCode -eq 12 -and !$toolError -and !$temporal -and $trace -and $violations.Count -eq 1 -and $violations[0] -eq $entry.expected) {
             $status = 'expected-counterexample'; $reason = "Detected $($entry.expected)."
         }
     } elseif ($entry.kind -eq 'assumption') {
@@ -128,7 +129,7 @@ foreach ($entry in $selected) {
         $config = [regex]::Replace($config, '(?m)\\\*.*$', '')
         $propertyBlocks = [regex]::Matches($config, '(?ms)^[ \t]*PROPERT(?:Y|IES)[ \t]+(?<body>.*?)(?=^[ \t]*(?:SPECIFICATION|INIT|NEXT|CONSTANTS?|INVARIANTS?|PROPERT(?:Y|IES)|CONSTRAINTS?|ACTION_CONSTRAINTS?|SYMMETRY|VIEW|ALIAS|CHECK_DEADLOCK|POSTCONDITION)[ \t]|\z)')
         $soleExpectedProperty = $propertyBlocks.Count -eq 1 -and $propertyBlocks[0].Groups['body'].Value.Trim() -ceq $entry.expected
-        if ($exitCode -ne 0 -and !$toolError -and !$violations.Count -and $temporal -and $trace -and
+        if ($exitCode -eq 13 -and !$toolError -and !$violations.Count -and $temporal -and $trace -and
             $soleExpectedProperty) {
             $status = 'expected-counterexample'; $reason = "Temporal counterexample for sole property $($entry.expected)."
         } elseif (!$soleExpectedProperty) {

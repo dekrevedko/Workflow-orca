@@ -23,7 +23,12 @@ def run(name,expected_failed=set(),markers=None,subset=False):
  if len(names)!=len(set(names)) or set(names)!=names_expected:raise RuntimeError((name,'Wrong exact discovery'))
  failed=[v for v in rows if v.get('outcome')=='Failed'];passed=[v for v in rows if v.get('outcome')=='Passed']
  if len(failed)+len(passed)!=len(rows) or {v.get('testName') for v in failed}!=expected_failed or r.returncode!=int(bool(expected_failed)):raise RuntimeError((name,'Wrong exact failure set/native exit',[(v.get('testName'),v.get('outcome')) for v in rows]))
- counters=root.find('.//{*}ResultSummary/{*}Counters')
+ summaries=root.findall('.//{*}ResultSummary')
+ if len(summaries)!=1 or summaries[0].get('outcome')!=('Failed' if failed else 'Completed'):raise RuntimeError('Wrong native summary cardinality/outcome')
+ blocks=summaries[0].findall('{*}Counters')
+ keys=set('total executed passed failed error timeout aborted inconclusive passedButRunAborted notRunnable notExecuted disconnected warning completed inProgress pending'.split())
+ if len(blocks)!=1 or set(blocks[0].attrib)!=keys:raise RuntimeError('Complete exact native counters required')
+ counters=blocks[0]
  for k,v in counters.attrib.items():
   if int(v)!=dict(total=len(rows),executed=len(rows),passed=len(passed),failed=len(failed)).get(k,0):raise RuntimeError('Counter mismatch/skipped credit')
  for row in failed:
@@ -53,7 +58,13 @@ for name,path,before,after,failed,allowed,count,subset in controls:
  if text.count(before)!=count or not failed:raise RuntimeError((name,'Ambiguous/empty control',text.count(before)))
  try:
   file.write_text(text.replace(before,after),encoding='utf-8',newline='\n');record=run(name,failed,allowed,subset)
-  (out/name/'source.patch').write_text(git('diff','--binary','HEAD'),encoding='utf-8',newline='\n')
+  patch = subprocess.check_output(['git', '-C', str(repo), 'diff', '--binary', 'HEAD', '--', path])
+  if not patch: raise RuntimeError('Empty mutation patch')
+  (out/name/'source.patch').write_bytes(patch)
+  patch_check = subprocess.run(['git', 'apply', '--reverse', '--check', '-'], cwd=repo, input=patch, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+  (out/name/'patch-check.log').write_bytes(patch_check.stdout)
+  if patch_check.returncode != 0: raise RuntimeError('Raw patch does not reverse-check against the actual mutant')
+  record.update(patchSha256=hashlib.sha256(patch).hexdigest(), patchReverseCheckExit=patch_check.returncode)
   record.update(sourcePath=path,beforeSha256=hashlib.sha256(original).hexdigest(),mutatedSha256=hashlib.sha256(file.read_bytes()).hexdigest());records.append(record)
  finally:file.write_bytes(original)
  if git('status','--porcelain'):raise RuntimeError('Source restoration failed')

@@ -21,7 +21,7 @@ try {
     $profiles = @(Get-EphemeralReviewedProfiles $suite (Join-Path $model 'profiles.json'))
     Copy-Item -LiteralPath (Join-Path $model 'profiles.json') -Destination (Join-Path $output 'profiles.json')
     $record.profileCount = $profiles.Count
-    & (Join-Path $PSScriptRoot 'Invoke-TlaModelCheck.ps1') -ModelDirectory $model -ModuleName $suite.module -OutputDirectory $output -TimeoutSeconds $suite.timeoutSeconds -HeapMb $suite.heapMb
+    & (Join-Path $PSScriptRoot 'Invoke-TlaModelCheck.ps1') -ModelDirectory $model -ModuleName $suite.module -OutputDirectory $output -TimeoutSeconds $suite.timeoutSeconds -HeapMb $suite.heapMb -CheckLivenessAtEnd:($Case -cin @('StartIdempotency','StartKeyRetirement'))
     $runnerExit = $LASTEXITCODE
     $results = [IO.File]::ReadAllText((Join-Path $output 'results.json')) | ConvertFrom-Json
     Assert-EphemeralModelEvidence $profiles $results $runnerExit $revision

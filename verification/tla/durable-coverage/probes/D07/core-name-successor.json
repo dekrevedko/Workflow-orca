@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "suite": "core",
+  "requiredNamesCount": 408,
+  "historical": {
+    "source": "verification/tla/ephemeral-coverage/E07-evidence.json",
+    "sourceRevision": "ec8f15754c0006d21b6df2536a1e978062bb5cce",
+    "lfSha256": "58bf5daf19b785efacf3b4a375c41aac7a0bb5daf32778b1ebd5a952c0981eaf",
+    "namesSha256": "cb72690cda21fd00cd195fd3aee8a18d4276b8789f453c458028baac1e945b43",
+    "sourceTree": "37d123a7a6a4b320369147b1283034ca5ccb9fe1",
+    "archive": "verification/tla/ephemeral-coverage/evidence/2026-11-27-E07.zip",
+    "archiveSha256": "6d2027e1ecd4cc5d893568b1bfb77984b3d9060078d05e46cb75f55b53ca10fe",
+    "entry": "runtime/core/core.trx",
+    "trxSha256": "d085dbf0bee73a9054cc9ca5ccac73a3fd4e4b2bac534fe107cf643bb60c93ea"
+  },
+  "successor": {
+    "archive": "verification/tla/durable-coverage/evidence/2026-11-28-D01.zip",
+    "archiveSha256": "c6c947890fae28675ace223d9223f033b88c9a62fa496c5264885d73213fbee3",
+    "entry": "tests-qualified/OrcaCore.Core.Tests.trx",
+    "trxSha256": "a991268649dd3f10426c63cd66d776df220c81214810d319bf47c61c9e3b991e",
+    "sourceRevision": "1acf0ed21ef0aeff40b859afc611be32e86f3821",
+    "namesSha256": "8a7faa290e1f50e9183bc14246b1b55d3e58c508b15b168df84b0428a57dd699"
+  },
+  "replacements": [
+    {
+      "old": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowWaitMatchedEvent { EventId = 00000000-0000-0000-0000-000000000006, InstanceId = 00000000-0000-0000-0000-000000000006, CommandId = 00000000-0000-0000-0000-000000000006, CausationId = 00000000-0000-0000-0000-000000000006, OccurredAt = 7/3/2026 12:00:06 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000006, MatchedEventId = 00000000-0000-0000-0000-000000000060, EventName = , EventContractVersion = , CorrelationId = , BranchId = , PayloadContentType = , Payload =  })",
+      "new": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowWaitMatchedEvent { EventId = 00000000-0000-0000-0000-000000000006, InstanceId = 00000000-0000-0000-0000-000000000006, CommandId = 00000000-0000-0000-0000-000000000006, CausationId = 00000000-0000-0000-0000-000000000006, OccurredAt = 7/3/2026 12:00:06 AM +00:00, ParentInstanceId = , RootInstanceId = , OriginalOccurredAt = , OriginalCausationEventId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000006, MatchedEventId = 00000000-0000-0000-0000-000000000060, EventName = , EventContractVersion = , CorrelationId = , BranchId = , PayloadContentType = , Payload =  })"
+    },
+    {
+      "old": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowWaitMatchedEvent { EventId = 00000000-0000-0000-0000-000000000006, InstanceId = 00000000-0000-0000-0000-000000000006, CommandId = 00000000-0000-0000-0000-000000000006, CausationId = 00000000-0000-0000-0000-000000000006, OccurredAt = 7/3/2026 12:00:06 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000006, MatchedEventId = 00000000-0000-0000-0000-000000000060, EventName = , EventContractVersion = , CorrelationId = , BranchId = , PayloadContentType = , Payload =  })",
+      "new": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowWaitMatchedEvent { EventId = 00000000-0000-0000-0000-000000000006, InstanceId = 00000000-0000-0000-0000-000000000006, CommandId = 00000000-0000-0000-0000-000000000006, CausationId = 00000000-0000-0000-0000-000000000006, OccurredAt = 7/3/2026 12:00:06 AM +00:00, ParentInstanceId = , RootInstanceId = , OriginalOccurredAt = , OriginalCausationEventId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000006, MatchedEventId = 00000000-0000-0000-0000-000000000060, EventName = , EventContractVersion = , CorrelationId = , BranchId = , PayloadContentType = , Payload =  })"
+    }
+  ]
+}

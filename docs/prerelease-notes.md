@@ -1,3 +1,31 @@
+## Unreleased — durable failure authority, deadlines and lifecycle dispatch
+
+A stale continuation failure can charge only the committed position that its own
+drive observed. Successful older work cannot clear a newer position's failure
+state. A step elects its business result or absolute deadline once before result
+capture; later serialization or commit delay cannot change that election. Issued
+cancellation tokens remain usable until the physical wrapper and cancellation
+callbacks have returned. Requested cancellation keeps its own authority.
+
+Host shutdown separates new admission from the bounded drain of admitted work.
+An inbox match already prepared when stop begins may commit its Continue; another
+host can recover it without a new claim from the stopping admission turn.
+
+Significant committed lifecycle facts now create private, versioned
+`workflow-lifecycle-v1` outbox records atomically with workflow state. They include
+source fact/command positions and named-step operation/attempt metadata. These are
+internal messages delivered through `IMessageDispatcher`; authored workflow events
+continue through `IWorkflowEventDispatcher`. PostgreSQL and SQL Server hosts must
+register their internal dispatcher before adding the durable engine to dispatch
+these records. Without one, the records remain Pending and block maintenance
+cleanup until handled. Permanent failures retain stable diagnostics.
+
+The private persisted message kind is a behavior change. It adds no public API or
+SQL schema. Missing historical lifecycle rows are not backfilled; this candidate
+does not qualify old hosts consuming the new kind, rolling upgrades or a migration
+of released stores. Qualification source, installed-package and hosted evidence
+are recorded separately in the durable verification plan.
+
 ## Unreleased — durable resumed metadata and continuation conformance
 
 The candidate preserves accepted original occurrence and nullable causation through

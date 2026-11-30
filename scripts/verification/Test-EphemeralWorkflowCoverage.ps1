@@ -97,6 +97,7 @@ $files=@(& git -C $repo ls-files --cached --others --exclude-standard -- @roots)
 if($LASTEXITCODE){throw 'Cannot enumerate actual qualification inputs.'}
 $files=@($files + @('.github/workflows/ephemeral-protocols.yml','.github/workflows/start-idempotency.yml',
     '.github/workflows/wait-ownership.yml','verification/tla/toolchain.json','Directory.Build.props',
+    'verification/tla/durable-coverage/probes/D07/core-name-successor.json','docs/normative-source-map.md','docs/prerelease-notes.md','.github/workflows/ci.yml',
     'verification/tla/README.md','Directory.Packages.props','global.json','.editorconfig','OrcaCore.slnx') | Sort-Object -Unique)
 Assert-EphemeralEventCoverage $workflow $files
 Assert-EphemeralEventCoverage $start @('verification/tla/ephemeral-coverage/qualification-suites.json')
@@ -136,6 +137,18 @@ foreach($eventIndex in @(0,1)) {
     catch [IO.InvalidDataException] {
         if(!$_.Exception.Message.StartsWith('[Routing.Uncovered]',[StringComparison]::Ordinal)){throw}
         $negative += @{ name=('NarrowedCoreSubtree-'+@('pull_request','push')[$eventIndex]); rejected=$true; message=$_.Exception.Message }
+    }
+}
+foreach($eventIndex in @(0,1)) {
+    $needle="      - 'verification/tla/durable-coverage/probes/D07/core-name-successor.json'"+([char]10)
+    $first=$workflow.IndexOf($needle,[StringComparison]::Ordinal)
+    $second=$workflow.IndexOf($needle,$first+$needle.Length,[StringComparison]::Ordinal)
+    if($first -lt 0 -or $second -lt 0){throw 'Both events must bind the current Core name authority'}
+    $bad=$workflow.Remove(@($first,$second)[$eventIndex],$needle.Length)
+    try { Assert-EphemeralEventCoverage $bad $files; throw 'Missing Core name successor trigger accepted' }
+    catch [IO.InvalidDataException] {
+        if(!$_.Exception.Message.StartsWith('[Routing.Uncovered]',[StringComparison]::Ordinal)){throw}
+        $negative += @{name=('MissingCoreSuccessor-'+@('pull_request','push')[$eventIndex]);rejected=$true;message=$_.Exception.Message}
     }
 }
 $caseExpression='$'+'{{ matrix.case }}'
