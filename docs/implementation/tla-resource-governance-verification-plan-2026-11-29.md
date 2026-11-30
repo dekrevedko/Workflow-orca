@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00 complete; R01 implementation approved, frozen qualification next. The owner authorized automatic
+Status: R00–R01 locally qualified; R02 design next. Final area/hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -73,8 +73,8 @@ models for similar names. Do not begin implementation of R01 before its design g
 | Case | Question | State / next artifact |
 |---|---|---|
 | R00 — inventory and area design | Which requirements, actual production paths, compiled assertions, models and provider/process boundaries are covered? | Complete; inventory and R01 design approved by Astra 6.2; see R00 review/evidence. |
-| R01 — atomic reservation and admission | Can multi-pool capacity or FIFO promotion commit after the observed owner/checkpoint has changed, or reserve only a partial ticket set? | Implementation/source review approved; qualify committed source, exact24 runtime rows,17 profiles and8 source controls. |
-| R02 — queues and resize | Do upsize/downsize/release/cancel races preserve the specified partition-wide eligible FIFO prefix, conditional disjoint progress and issued/quarantined capacity? | Pending; distinguish shrink from revocation and stale expected versions. |
+| R01 — atomic reservation and admission | Can multi-pool capacity or FIFO promotion commit after the observed owner/checkpoint has changed, or reserve only a partial ticket set? | Local qualification complete at2b9c6a31:24 runtime rows,17 profiles,8 source controls/16 positives,186 ordinary regressions; Astra approved. |
+| R02 — queues and resize | Do upsize/downsize/release/cancel races preserve the specified partition-wide eligible FIFO prefix, conditional disjoint progress and issued/quarantined capacity? | Next: review shrink/debt, replay/binding and closed-head/live-head FIFO gaps against existing10 profiles/race fixtures. |
 | R03 — grant ownership and adoption | Which committed grant survives workflow publication/CAS loss, crash or replacement, and when can it be adopted or released? | Pending; exact original identities and journal/recovery cuts. |
 | R04 — grant wake and continuation | Can duplicate/stale wakes, ingress/timeout or host replacement drive an unowned continuation or lose newly runnable work? | Pending; actual wake/command/attempt ownership, no inferred execution from a grant alone. |
 | R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Pending; retained tickets, zero forbidden physical entries, live-provider/process evidence. |
@@ -112,3 +112,9 @@ result externally/read-only rather than creating a self-referential commit loop.
   module, source-capture successor, exact configuration/registry pins and hosted
   routing. Final clean-commit execution remains pending. R03 barrier metadata
   discrepancy is tracked separately in R03-barrier-candidate.md.
+
+- R01 local evidence: `2b9c6a31` passed24 provider rows,17 finite profiles,8 actual
+  source mutations with16 passing flanks,186 ordinary provider cases and49
+  validator checks. Both registry/config weakening controls reject clean candidate
+  commits. Astra approved implementation and evidence. Compact archive retains
+  native outputs and exact identities; final R08 hosted/actual-head proof is open.

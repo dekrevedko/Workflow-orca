@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "status": "R01 local technical qualification complete; final-area hosted CI pending",
+  "sourceRevision": "2b9c6a319d81380d7fd4ec1077dfb082b8fb720a",
+  "sourceTree": "418633866479275ce21d4838dac359677414fcdb",
+  "sourceManifest": {
+    "path": "R01-frozen2/Models/models/source-manifest.json",
+    "sha256": "938efe150e94586ec3a89fd7c9727681e9f23d7909bc22c0263884226a39d63f",
+    "entries": 1614,
+    "scope": "Declared low-level source closure; evidence directories and TTrace excluded, not a whole-repository refinement proof"
+  },
+  "runtime": {
+    "status": "passed",
+    "sourceRevision": "2b9c6a319d81380d7fd4ec1077dfb082b8fb720a",
+    "sourceTree": "418633866479275ce21d4838dac359677414fcdb",
+    "lane": "Runtime",
+    "results": [
+      {
+        "id": "InMemory",
+        "inventorySha256": "34CEA271A671EF0F599C41317087D650D69DC3418FF4E49A7A9B217138787D16",
+        "passed": 8,
+        "nativeExit": 0,
+        "buildExit": 0,
+        "trxSha256": "C11C6E86228DB446B4C7D77B34B0982F3C03CA485036516DF8FF6CF68278609C"
+      },
+      {
+        "id": "PostgreSql",
+        "inventorySha256": "34CEA271A671EF0F599C41317087D650D69DC3418FF4E49A7A9B217138787D16",
+        "passed": 8,
+        "nativeExit": 0,
+        "buildExit": 0,
+        "trxSha256": "77C9268631D7B784DDDFC108683E9CAAA36D8E62A3FA416DDE07CD0F9496BDB8"
+      },
+      {
+        "id": "SqlServer",
+        "inventorySha256": "34CEA271A671EF0F599C41317087D650D69DC3418FF4E49A7A9B217138787D16",
+        "passed": 8,
+        "nativeExit": 0,
+        "buildExit": 0,
+        "trxSha256": "F462C38339863C34BF108B74BA6D62845D69020302079E6204C7980D25BB53DD"
+      }
+    ]
+  },
+  "modelProfiles": {
+    "total": 17,
+    "normal": 1,
+    "mutations": 8,
+    "witnesses": 8,
+    "assumptions": 0,
+    "normalGenerated": 3109,
+    "normalDistinct": 1900,
+    "normalQueue": 0,
+    "nativeNegativeExit": 12,
+    "resultsSha256": "0feb051fdc07235c27739a7f5d9ee7c558ae7bd73849139752e258b945b09829"
+  },
+  "sourceControls": {
+    "count": 8,
+    "nativeExpectedFailures": 8,
+    "positiveFlanks": 16,
+    "location": "R01-frozen2/Controls/controls.json",
+    "sha256": "acfec8683c8372916635c1397f7218fbd03a383218e31ef692fb266d504ae524",
+    "restored": "Two mutated production files byte-exact frozen Git blobs; all raw patches and native reverse checks retained",
+    "oracles": "exact named native row, unique message discriminator and assertion stack, sixteen counters"
+  },
+  "gateControls": {
+    "status": "passed",
+    "baseSource": "2b9c6a319d81380d7fd4ec1077dfb082b8fb720a",
+    "controls": [
+      {
+        "control": "WeakenedSafetyConfig",
+        "sourceRevision": "aabba67c1ac56c9b11d739417df8dba453ea5532",
+        "sourceTree": "8028894bb8f2a7b08d25eb64663061b168b9679a",
+        "nativeExit": 1,
+        "expectedRejection": "Reviewed config closure changed.",
+        "qualifiedRows": 0,
+        "patchSha256": "44e25bbcc56be0eb89db651cafdbc2ed2d2df35947eccf180d23786bd5530759",
+        "forwardCheckExit": 0,
+        "reverseIndexCheckExit": 0
+      },
+      {
+        "control": "ReassignedSqlProvider",
+        "sourceRevision": "01c38a7515d78ff1546030d16e9f8d1e82771c5d",
+        "sourceTree": "cbd5a46795d3f29c9d1da7f9acbda4c824c701c0",
+        "nativeExit": 1,
+        "expectedRejection": "Reviewed runtime registry changed.",
+        "qualifiedRows": 0,
+        "patchSha256": "da2d80c6e30ce754fd844f1c448c0c41dd21a90583b15c925a17734a96446a27",
+        "forwardCheckExit": 0,
+        "reverseIndexCheckExit": 0
+      }
+    ],
+    "scope": "Independent clean detached candidate commits, exact native input-gate rejection; no runtime or model passing rows inferred"
+  },
+  "ordinaryProviderRegression": {
+    "status": "passed",
+    "nativeExit": 0,
+    "sourceRevision": "2b9c6a319d81380d7fd4ec1077dfb082b8fb720a",
+    "counts": {
+      "total": "186",
+      "executed": "186",
+      "passed": "186",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "trxSha256": "cfb3a45a28d04d1b08e70e705e229573fd13f7f162b1f959f286b2bce54e40c4",
+    "namesSha256": "75a723b38f40bb023af0ee685e9a6f6b2303557ba96b382f28c3d82357530c2d",
+    "explicitExclusion": "MeasureConcurrentResizeBurst timing benchmark excluded by exact FullyQualifiedName filter",
+    "newNames": [
+      "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: BatchAllOwnersLive)",
+      "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: BatchSecondOwnerChangesRelease)",
+      "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: BatchSecondOwnerChangesResize)",
+      "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: GovernanceConflictAndRetry)",
+      "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: GrantAndReplay)",
+      "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: OwnerChangesBeforeGrant)",
+      "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: OwnerChangesBeforeQueue)",
+      "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ResourceAdmission_MultiPool(schedule: QueueNoPartialAndPromote)"
+    ],
+    "missingNames": []
+  },
+  "qualificationValidatorChecks": 49,
+  "archive": {
+    "path": "R01-native-evidence.zip",
+    "sha256": "ff5bbf3d6f5193f71abfbdbf67f86566b8353fee5803881ad8b32d86215140b9",
+    "bytes": 291944,
+    "files": 134
+  },
+  "reviews": {
+    "provenance": "three Astra6.2 same-authoring-session technical peers; no outside/merge approval",
+    "inventory": "approved design/source inventory",
+    "formal": "approved implementation/capture successor and frozen17profiles/1614sourcehashes/native24/gatecontrols",
+    "providers": "approved implementation/native24/source8and16flanks/ordinary186"
+  },
+  "limits": [
+    "Real provider transactions, multiple actors in one test process; no OS death or DB restart claim",
+    "Source mutations executed on InMemory; same selected aggregate is exercised on relational providers",
+    "Finite safety-only model, ticket identity abstracted by pool/generation; no concrete GUID-generator, unbounded generation, resize identity or progress proof",
+    "Barrier partition/governance-version discrepancy separately reproduced and assigned to R03",
+    "No product/API source changes in R01; hosted qualification deferred to final R08 actual head"
+  ],
+  "master": {
+    "sha": "bc6f142b4381cf132b8584749f39727a52dd6805",
+    "fetchedUtc": "2026-11-30T07:27:10.989196+00:00"
+  },
+  "next": "R02 queues/resize design review"
+}
