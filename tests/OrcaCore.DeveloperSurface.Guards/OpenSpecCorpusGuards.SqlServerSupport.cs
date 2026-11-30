@@ -51,12 +51,21 @@ public sealed partial class OpenSpecCorpusGuards
         ValidateTaskReference(root, new(SqlSupportChange, "1.2", state));
         ValidateTaskReference(root, new(SqlSupportChange, "2.1", state));
         return ValidateAmendmentOwners(root, active, contract, SqlSupportChange, SqlSupportSynchronized,
-            (path, text) => BeforeAddressedWake(root, path, text));
+            (path, text) => BeforeReadinessWaitGuide(root, path, BeforeAddressedWake(root, path, text)));
+    }
+
+    private static string BeforeReadinessWaitGuide(string root, string path, string current)
+    {
+        if (path != "docs/production-readiness.md") return current;
+        Sha256(current).Should().Be("8d3f63834558acf79be67acf2bd1fb50c54d819efbfdcb4a1f707be60e60c526",
+            "only the reviewed correction to the readiness guide's completion waits may be projected");
+        return DagFacadeApprovedHistory.TextAt(root, "ed1caad9de2a0af3f74abbedd7661f8d9c0f6671", path);
     }
 
     internal static string BeforeSqlSupport(string root, string path, string current)
     {
         if (!SqlSupportSynchronized) return current;
+        current = BeforeReadinessWaitGuide(root, path, current);
         var contract = ReadSqlSupportContract(root);
         var row = contract.GetProperty("documents").EnumerateArray().SingleOrDefault(item => item.GetProperty("path").GetString() == path);
         if (row.ValueKind != JsonValueKind.Undefined)
