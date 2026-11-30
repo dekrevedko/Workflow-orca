@@ -67,8 +67,10 @@ joint searches remain inconclusive. [Bounds, assumptions and evidence](../verifi
   deduplicates per target. Only `Accepted` or `Duplicate` permits source acknowledgement.
 - Typed workflow and DAG registration/start results remain inspectable closed unions;
   `GetHandleOrThrow()` is a cast-free success projection, not a replacement for conflict
-  inspection. `WaitForOutputAsync` and DAG terminal waits use notification plus recheck and never
-  poll; caller cancellation ends only the local wait.
+  inspection. Durable `WaitForOutputAsync` rechecks on local commit hints. After a pending read,
+  it schedules another read within one second to observe completion on another host, subject to
+  provider and scheduler availability. Ephemeral output waits and DAG terminal waits use
+  notifications without periodic reads. Caller cancellation ends only the local wait.
 - `WithStepTimeout` fences one attempt and `CompleteWithin` preserves one original absolute
   deadline across `ContinueAsNew`; neither proves ambiguous external work stopped.
 - Durable resource capacity is owned by one serialized governance aggregate per configured
