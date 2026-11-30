@@ -14,6 +14,7 @@ on:
       - 'scripts/verification/**'
       - 'docs/normative-source-map.md'
       - 'verification/tla/durable-coverage/probes/D07/core-name-successor.json'
+      - 'verification/tla/durable-coverage/probes/D07/RunCancellationAuthorityControls.py'
       - 'docs/prerelease-notes.md'
       - '.github/workflows/ci.yml'
       - 'src/OrcaCore.Engine.Ephemeral/**'
@@ -70,6 +71,7 @@ on:
       - 'scripts/verification/**'
       - 'docs/normative-source-map.md'
       - 'verification/tla/durable-coverage/probes/D07/core-name-successor.json'
+      - 'verification/tla/durable-coverage/probes/D07/RunCancellationAuthorityControls.py'
       - 'docs/prerelease-notes.md'
       - '.github/workflows/ci.yml'
       - 'src/OrcaCore.Engine.Ephemeral/**'
@@ -180,6 +182,8 @@ jobs:
         run: ./scripts/verification/Test-EphemeralWorkflowCoverage.ps1 -OutputDirectory .codex-run/ephemeral-runtime/routing
       - name: Execute required runtime and guard identities
         run: ./scripts/verification/Invoke-EphemeralRuntimeQualification.ps1 -OutputDirectory .codex-run/ephemeral-runtime/execution
+      - name: Challenge accepted cancellation authority
+        run: python verification/tla/durable-coverage/probes/D07/RunCancellationAuthorityControls.py --output .codex-run/ephemeral-runtime/cancellation-controls
       - name: Retain runtime and rejection evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -192,6 +196,7 @@ jobs:
             .codex-run/ephemeral-runtime/**/*.json
             .codex-run/ephemeral-runtime/**/*.log
             .codex-run/ephemeral-runtime/**/*.trx
+            .codex-run/ephemeral-runtime/**/*.patch
 
   complete:
     name: Ephemeral verification complete

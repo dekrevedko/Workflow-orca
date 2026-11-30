@@ -128,6 +128,7 @@ public sealed partial class OpenSpecCorpusGuards
     private static string BeforeD07PrereleaseNotes(string root, string path, string current)
     {
         if (path != "docs/prerelease-notes.md") return current;
+        current = BeforeD07CancellationNotes(root, path, current);
         var row = ReadD07PrereleaseNotes(root);
         if (Sha256(current) != row.GetProperty("afterSha256").GetString()) return current;
         var prior = DagFacadeApprovedHistory.TextAt(root, "66a260f6", path);
@@ -139,6 +140,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static void ValidateD07PrereleaseNotes(string root)
     {
+        ValidateD07CancellationNotes(root);
         var row = ReadD07PrereleaseNotes(root);
         row.GetProperty("path").GetString().Should().Be("docs/prerelease-notes.md");
         const string reviewPath = "verification/tla/durable-coverage/D07-prerelease-notes-review.md";
@@ -146,8 +148,45 @@ public sealed partial class OpenSpecCorpusGuards
         Sha256(review).Should().Be("67e6b01e696cbf7f101d5040d95abdd135b885c8f4fbdfd16426546a4623e4fd");
         review.Should().Contain("APPROVE exact prerelease-note successor").And.Contain("same-authoring-session");
         var path = row.GetProperty("path").GetString()!;
-        var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+        var current = BeforeD07CancellationNotes(root, path, NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))));
         Sha256(current).Should().Be(row.GetProperty("afterSha256").GetString());
         Sha256(BeforeD07PrereleaseNotes(root, path, current)).Should().Be(row.GetProperty("beforeSha256").GetString());
+    }
+
+    private static JsonElement ReadD07CancellationNotes(string root)
+    {
+        const string path = "verification/tla/durable-coverage/probes/D07/cancellation-note-successor.json";
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+        Sha256(text).Should().Be("88080a736a2ff9710d290bbee0e1e4aa96d42ba19fc6ccb4afac3a608aacee14");
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
+    }
+
+    private static string BeforeD07CancellationNotes(string root, string path, string current)
+    {
+        if (path != "docs/prerelease-notes.md") return current;
+        var row = ReadD07CancellationNotes(root);
+        if (Sha256(current) != row.GetProperty("afterSha256").GetString()) return current;
+        var prior = DagFacadeApprovedHistory.TextAt(root, "d54e2a48b2c53f7596bc782d25efc8596ec6aab8", path);
+        Sha256(prior).Should().Be(row.GetProperty("beforeSha256").GetString());
+        (row.GetProperty("prepend").GetString()! + prior).Should().Be(current,
+            "only the exact reviewed cancellation-note prefix may precede H2");
+        return prior;
+    }
+
+    private static void ValidateD07CancellationNotes(string root)
+    {
+        var row = ReadD07CancellationNotes(root);
+        row.GetProperty("schemaVersion").GetInt32().Should().Be(1);
+        row.GetProperty("baseRevision").GetString().Should().Be("d54e2a48b2c53f7596bc782d25efc8596ec6aab8");
+        row.GetProperty("path").GetString().Should().Be("docs/prerelease-notes.md");
+        const string reviewPath = "verification/tla/durable-coverage/D07-cancellation-notes-review.md";
+        var review = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, reviewPath)));
+        Sha256(review).Should().Be("4aae4505a0489e699522d6dc2c752ecb23de8f162e0f8ed5bb9369d79443d14a");
+        review.Should().Contain("APPROVE exact cancellation-note successor").And.Contain("same-authoring-session");
+        var path = row.GetProperty("path").GetString()!;
+        var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+        Sha256(current).Should().Be(row.GetProperty("afterSha256").GetString());
+        Sha256(BeforeD07CancellationNotes(root, path, current)).Should().Be(row.GetProperty("beforeSha256").GetString());
     }
 }

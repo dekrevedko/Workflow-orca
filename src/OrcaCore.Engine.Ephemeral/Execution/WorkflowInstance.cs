@@ -739,7 +739,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
     {
         lock (snapshotGate)
         {
-            if (LifecycleMachine.TerminalStatuses.Contains(Status)) return;
+            if (LifecycleMachine.TerminalStatuses.Contains(Status) || IsCancellationRequested) return;
             Status = global::OrcaCore.WorkflowInstanceStatus.Completed;
             OriginalFailure = null;
             originalFailures.Clear();
@@ -776,6 +776,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
     {
         lock (snapshotGate)
         {
+            if (IsCancellationRequested) return;
             if (Status is not global::OrcaCore.WorkflowInstanceStatus.Running and not global::OrcaCore.WorkflowInstanceStatus.Waiting)
             {
                 throw new WorkflowLifecycleException(

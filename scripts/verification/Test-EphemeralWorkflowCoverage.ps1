@@ -97,6 +97,7 @@ $files=@(& git -C $repo ls-files --cached --others --exclude-standard -- @roots)
 if($LASTEXITCODE){throw 'Cannot enumerate actual qualification inputs.'}
 $files=@($files + @('.github/workflows/ephemeral-protocols.yml','.github/workflows/start-idempotency.yml',
     '.github/workflows/wait-ownership.yml','verification/tla/toolchain.json','Directory.Build.props',
+    'verification/tla/durable-coverage/probes/D07/RunCancellationAuthorityControls.py',
     'verification/tla/durable-coverage/probes/D07/core-name-successor.json','docs/normative-source-map.md','docs/prerelease-notes.md','.github/workflows/ci.yml',
     'verification/tla/README.md','Directory.Packages.props','global.json','.editorconfig','OrcaCore.slnx') | Sort-Object -Unique)
 Assert-EphemeralEventCoverage $workflow $files
@@ -116,6 +117,14 @@ $expectedIds=@($registry.suites | Where-Object workflow -CEQ 'ephemeral-protocol
 $actualSet=[Collections.Generic.HashSet[string]]::new([string[]]$matrixIds,[StringComparer]::Ordinal)
 if($actualSet.Count -ne $matrixIds.Count -or !$actualSet.SetEquals([string[]]$expectedIds)){throw 'Matrix must include all seven reviewed cases exactly once.'}
 Assert-EphemeralMatrixCommand $workflow
+function Assert-CancellationControlCommand([string]$Text) {
+    $command='        run: python verification/tla/durable-coverage/probes/D07/RunCancellationAuthorityControls.py --output .codex-run/ephemeral-runtime/cancellation-controls'
+    if(@($Text.Split([char]10) | Where-Object { $_.TrimEnd([char]13) -ceq $command }).Count -ne 1 -or
+       !$Text.Contains('            .codex-run/ephemeral-runtime/**/*.patch',[StringComparison]::Ordinal)) {
+        throw [IO.InvalidDataException]::new('[Routing.CancellationControl] Missing exact four-control invocation or raw patch artifact.')
+    }
+}
+Assert-CancellationControlCommand $workflow
 if($workflow -cnotmatch '(?m)^      fail-fast: false$'){throw 'Model siblings must retain evidence after a failure.'}
 if($workflow -cnotmatch '(?m)^    needs: \[model, runtime\]$' -or
    !$workflow.Contains("MODEL_RESULT -cne 'success'",[StringComparison]::Ordinal) -or
@@ -150,6 +159,24 @@ foreach($eventIndex in @(0,1)) {
         if(!$_.Exception.Message.StartsWith('[Routing.Uncovered]',[StringComparison]::Ordinal)){throw}
         $negative += @{name=('MissingCoreSuccessor-'+@('pull_request','push')[$eventIndex]);rejected=$true;message=$_.Exception.Message}
     }
+}
+foreach($eventIndex in @(0,1)) {
+    $needle="      - 'verification/tla/durable-coverage/probes/D07/RunCancellationAuthorityControls.py'"+([char]10)
+    $first=$workflow.IndexOf($needle,[StringComparison]::Ordinal)
+    $second=$workflow.IndexOf($needle,$first+$needle.Length,[StringComparison]::Ordinal)
+    if($first -lt 0 -or $second -lt 0){throw 'Both events must bind the cancellation control runner'}
+    $bad=$workflow.Remove(@($first,$second)[$eventIndex],$needle.Length)
+    try { Assert-EphemeralEventCoverage $bad $files; throw 'Missing cancellation control trigger accepted' }
+    catch [IO.InvalidDataException] {
+        if(!$_.Exception.Message.StartsWith('[Routing.Uncovered]',[StringComparison]::Ordinal)){throw}
+        $negative += @{name=('MissingCancellationRunner-'+@('pull_request','push')[$eventIndex]);rejected=$true;message=$_.Exception.Message}
+    }
+}
+$bad=$workflow.Replace('        run: python verification/tla/durable-coverage/probes/D07/RunCancellationAuthorityControls.py --output .codex-run/ephemeral-runtime/cancellation-controls','        run: Write-Host skipped')
+try { Assert-CancellationControlCommand $bad; throw 'Missing cancellation controls accepted' }
+catch [IO.InvalidDataException] {
+    if(!$_.Exception.Message.StartsWith('[Routing.CancellationControl]',[StringComparison]::Ordinal)){throw}
+    $negative += @{name='MissingCancellationControlInvocation';rejected=$true;message=$_.Exception.Message}
 }
 $caseExpression='$'+'{{ matrix.case }}'
 $commandLine="        run: ./scripts/verification/Invoke-EphemeralProtocolQualification.ps1 -Case '"+$caseExpression+"' -OutputDirectory .codex-run/ephemeral-protocol"

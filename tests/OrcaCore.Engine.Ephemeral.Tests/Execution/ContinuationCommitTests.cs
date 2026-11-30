@@ -364,6 +364,10 @@ public sealed class ContinuationCommitTests
         Task<WorkflowCancellationRequestStatus>? command = null;
         Task<EphemeralHostShutdownResult>? stop = null;
         var unresolved = true;
+        using var releaseDispatch = new ManualResetEventSlim();
+        var dispatchEntered = Signal();
+        CancellationTokenSource? heldLink = null;
+        CancellationTokenRegistration heldRegistration = default;
         try
         {
             clock.Advance(TimeSpan.FromSeconds(1));
@@ -386,7 +390,19 @@ public sealed class ContinuationCommitTests
                 instanceToken.IsCancellationRequested.Should().BeFalse(
                     "timer disposal holds the stop worker before it can signal this instance");
             }
-            else command = instance.RequestCancellationAsync(Token).AsTask();
+            else
+            {
+                heldLink = actual.CreateLinkedExecutionToken(CancellationToken.None);
+                heldRegistration = heldLink.Token.Register(() =>
+                {
+                    dispatchEntered.TrySetResult();
+                    if (!releaseDispatch.Wait(Guard, Token)) throw new TimeoutException("cancellation propagation was not released");
+                });
+                command = instance.RequestCancellationAsync(Token).AsTask();
+                await dispatchEntered.Task.WaitAsync(Guard, Token);
+                actual.IsCancellationRequested.Should().BeTrue();
+                instanceToken.IsCancellationRequested.Should().BeFalse("the new callback holds notification to earlier execution links");
+            }
             releaseSelector.Set();
             await observerEntered.Task.WaitAsync(Guard, Token);
             unresolved.Should().BeFalse("the committed timer cannot be restored before the queued cancellation runs");
@@ -406,13 +422,19 @@ public sealed class ContinuationCommitTests
                 (await instance.GetSnapshotAsync(Token)).Status.Should().Be(WorkflowInstanceStatus.Cancelled);
                 (await instance.GetStateAsync<State>(Token)).Count.Should().Be(1);
             }
-            await instance.WaitForSettlementAsync(Token).AsTask().WaitAsync(Guard, Token);
+            var settlement = instance.WaitForSettlementAsync(Token).AsTask();
+            if (!hostGate) settlement.IsCompleted.Should().BeFalse("the original cancellation callback is still owned");
+            releaseDispatch.Set();
+            await settlement.WaitAsync(Guard, Token);
         }
         finally
         {
             releaseSelector.Set();
             releaseObserver.TrySetResult();
             gateClock.ReleaseDispose.Set();
+            releaseDispatch.Set();
+            heldRegistration.Dispose();
+            heldLink?.Dispose();
 #pragma warning disable xUnit1051 // Drain admitted lane work even when its test observer is cancelled.
             try { if (observer is not null) await observer.WaitAsync(Guard); }
             finally
@@ -421,6 +443,124 @@ public sealed class ContinuationCommitTests
                 finally { if (stop is not null) await stop.WaitAsync(Guard); }
             }
 #pragma warning restore xUnit1051
+        }
+        if (!hostGate)
+        {
+            await AssertCancellationDuringFinalSelector(throwSelector: false);
+            await AssertCancellationDuringFinalSelector(throwSelector: true);
+            await AssertEarlierTerminalPreservesAcceptedRequest();
+        }
+    }
+
+    private static async Task AssertCancellationDuringFinalSelector(bool throwSelector)
+    {
+        var clock = new FakeTimeProvider(Now);
+        await using var host = new Host(clock);
+        var entered = Signal();
+        var dispatchEntered = Signal();
+        using var releaseSelector = new ManualResetEventSlim();
+        using var releaseDispatch = new ManualResetEventSlim();
+        var definition = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(role => new State { Role = role }).Delay(TimeSpan.FromSeconds(1))
+            .Then(context => { context.State.Count++; return ValueTask.CompletedTask; })
+            .End(state =>
+            {
+                entered.TrySetResult();
+                if (!releaseSelector.Wait(Guard, Token)) throw new TimeoutException("final selector was not released");
+                if (throwSelector) throw new InvalidOperationException("business failure after accepted cancellation");
+                return state.Value.Count;
+            }).Build();
+        var instance = (await host.Registry.Register(definition).GetHandleOrThrow().StartOrGetAsync(
+            "final-cancellation", StartIdempotencyKey.Create(Guid.NewGuid().ToString()), Token)).GetHandleOrThrow();
+        host.Storage.TryGet(instance.InstanceId, out var raw).Should().BeTrue();
+        var actual = (WorkflowInstance<State>)raw!;
+        using var earlierLink = actual.CreateLinkedExecutionToken(CancellationToken.None);
+        CancellationTokenSource? heldLink = null;
+        CancellationTokenRegistration registration = default;
+        Task<WorkflowCancellationRequestStatus>? request = null;
+        try
+        {
+            clock.Advance(TimeSpan.FromSeconds(1));
+            await entered.Task.WaitAsync(Guard, Token);
+            heldLink = actual.CreateLinkedExecutionToken(CancellationToken.None);
+            registration = heldLink.Token.Register(() =>
+            {
+                dispatchEntered.TrySetResult();
+                if (!releaseDispatch.Wait(Guard, Token)) throw new TimeoutException("final cancellation propagation was not released");
+            });
+            request = instance.RequestCancellationAsync(Token).AsTask();
+            await dispatchEntered.Task.WaitAsync(Guard, Token);
+            actual.IsCancellationRequested.Should().BeTrue();
+            earlierLink.IsCancellationRequested.Should().BeFalse();
+            (await instance.RequestCancellationAsync(Token)).Should().Be(WorkflowCancellationRequestStatus.AlreadyRequested);
+            releaseSelector.Set();
+            (await request.WaitAsync(Guard, Token)).Should().Be(WorkflowCancellationRequestStatus.Requested);
+            earlierLink.IsCancellationRequested.Should().BeFalse("the held callback must not have escaped through its guard timeout");
+            var snapshot = await instance.GetSnapshotAsync(Token);
+            snapshot.Status.Should().Be(WorkflowInstanceStatus.Cancelled);
+            (await instance.GetStateAsync<State>(Token)).Count.Should().Be(1);
+            var terminal = actual.ToSnapshot().LifecycleEvents.Where(item => item.EventName is
+                "InstanceCancelled" or "InstanceCompleted" or "InstanceFailed").ToArray();
+            terminal.Should().ContainSingle().Which.EventName.Should().Be("InstanceCancelled");
+            releaseDispatch.Set();
+            await instance.WaitForSettlementAsync(Token).AsTask().WaitAsync(Guard, Token);
+            (await instance.RequestCancellationAsync(Token)).Should().Be(WorkflowCancellationRequestStatus.AlreadyTerminal);
+        }
+        finally
+        {
+            releaseSelector.Set(); releaseDispatch.Set();
+            registration.Dispose(); heldLink?.Dispose();
+            if (request is not null) await Record.ExceptionAsync(async () => await request.WaitAsync(Guard, Token));
+        }
+        // Reverse order: ordinary completion wins before the request and retains its output and event.
+        var completedDefinition = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(role => new State { Role = role, Count = 42 }).End(state => state.Value.Count).Build();
+        var completed = (await host.Registry.Register(completedDefinition).GetHandleOrThrow().StartOrGetAsync(
+            "completed-first", StartIdempotencyKey.Create(Guid.NewGuid().ToString()), Token)).GetHandleOrThrow();
+        (await completed.WaitForOutputAsync(Token)).Should().Be(42);
+        (await completed.RequestCancellationAsync(Token)).Should().Be(WorkflowCancellationRequestStatus.AlreadyTerminal);
+        (await completed.GetSnapshotAsync(Token)).Status.Should().Be(WorkflowInstanceStatus.Completed);
+        (await completed.WaitForOutputAsync(Token)).Should().Be(42);
+    }
+
+    private static async Task AssertEarlierTerminalPreservesAcceptedRequest()
+    {
+        await using var host = new Host(new FakeTimeProvider(Now));
+        var definition = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(role => new State { Role = role }).Wait(Ready, _ => Key).End().Build();
+        var instance = await host.Start(definition, "termination-first-in-lane");
+        host.Storage.TryGet(instance.InstanceId, out var raw).Should().BeTrue();
+        var actual = (WorkflowInstance<State>)raw!;
+        var entered = Signal(); var release = Signal();
+        var observer = host.Lane.RunAsync(instance.InstanceId, async _ =>
+        {
+            entered.TrySetResult(); await release.Task;
+        }, Token);
+        Task<WorkflowTerminationStatus>? termination = null;
+        Task<WorkflowCancellationRequestStatus>? request = null;
+        try
+        {
+            await entered.Task.WaitAsync(Guard, Token);
+            termination = instance.TerminateAsync(Token).AsTask();
+            request = instance.RequestCancellationAsync(Token).AsTask();
+            actual.IsCancellationRequested.Should().BeTrue();
+            (await instance.RequestCancellationAsync(Token)).Should().Be(WorkflowCancellationRequestStatus.AlreadyRequested);
+            release.TrySetResult();
+            (await termination.WaitAsync(Guard, Token)).Should().Be(WorkflowTerminationStatus.Terminated);
+            (await request.WaitAsync(Guard, Token)).Should().Be(WorkflowCancellationRequestStatus.Requested);
+            var snapshot = await instance.GetSnapshotAsync(Token);
+            snapshot.Status.Should().Be(WorkflowInstanceStatus.Terminated);
+            actual.ToSnapshot().LifecycleEvents.Where(item => item.EventName is "InstanceTerminated" or "InstanceCancelled")
+                .Should().ContainSingle().Which.EventName.Should().Be("InstanceTerminated");
+            (await instance.RequestCancellationAsync(Token)).Should().Be(WorkflowCancellationRequestStatus.AlreadyTerminal);
+            await instance.WaitForSettlementAsync(Token).AsTask().WaitAsync(Guard, Token);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await Record.ExceptionAsync(async () => await observer.WaitAsync(Guard, Token));
+            if (termination is not null) await Record.ExceptionAsync(async () => await termination.WaitAsync(Guard, Token));
+            if (request is not null) await Record.ExceptionAsync(async () => await request.WaitAsync(Guard, Token));
         }
     }
 

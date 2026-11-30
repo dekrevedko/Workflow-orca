@@ -108,6 +108,8 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         {
             instance.Lifetime.RequireExecution();
             cancellationToken.ThrowIfCancellationRequested();
+            // The accepted request is authoritative before asynchronous linked-token callbacks run.
+            if (instance.IsCancellationRequested) return;
             if (LifecycleMachine.TerminalStatuses.Contains(instance.Status))
             {
                 return;

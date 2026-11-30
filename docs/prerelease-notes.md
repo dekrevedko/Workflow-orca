@@ -1,3 +1,17 @@
+## Unreleased — ephemeral cancellation authority
+
+An accepted cancellation request stops admission of later interpreter instructions
+before asynchronous linked-token notification has finished. A final business
+selector returning or throwing after that request cannot commit Completed or Failed.
+Prior committed progress remains, and cancellation still joins physical work and
+callbacks before settlement.
+
+If an independent terminal transition settles first in the mutation lane, the
+queued cancellation preserves that result and emits no duplicate terminal lifecycle
+event. A request already accepted on a live instance continues to report Requested;
+a request made after the instance is terminal reports AlreadyTerminal. This changes
+no public API or persisted schema and establishes no instantaneous external stop.
+
 ## Unreleased — durable failure authority, deadlines and lifecycle dispatch
 
 A stale continuation failure can charge only the committed position that its own

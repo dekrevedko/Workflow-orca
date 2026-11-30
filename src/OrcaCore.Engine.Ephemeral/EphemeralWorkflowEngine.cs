@@ -732,17 +732,24 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
 
         // The cancellation request is the command's commit point. Once user code has
         // observed it, finish the terminal transition even if the caller disconnects.
-        var snapshot = await executionLane.RunAsync(
+        var result = await executionLane.RunAsync(
                 instanceId,
-                _ => Task.FromResult(CommitSnapshot(instance.Cancel(timeProvider.GetUtcNow()))),
+                _ =>
+                {
+                    var current = instance.ToSnapshot();
+                    if (LifecycleMachine.TerminalStatuses.Contains(current.Status))
+                        return Task.FromResult((Applied: false, Snapshot: current));
+                    return Task.FromResult((Applied: true, Snapshot: CommitSnapshot(instance.Cancel(timeProvider.GetUtcNow()))));
+                },
                 CancellationToken.None).ConfigureAwait(false);
         commandStopwatch.Stop();
         OrcaCoreEphemeralDiagnostics.RecordCommand(
-            snapshot.DefinitionId,
+            result.Snapshot.DefinitionId,
             OrcaCoreDiagnostics.RequestCancellationOperation,
-            snapshot.Status,
+            result.Snapshot.Status,
             commandStopwatch.Elapsed);
-        OrcaCoreEphemeralDiagnostics.RecordTerminalLifecycle(snapshot.DefinitionId, snapshot.Status);
+        if (result.Applied)
+            OrcaCoreEphemeralDiagnostics.RecordTerminalLifecycle(result.Snapshot.DefinitionId, result.Snapshot.Status);
         return disposition;
     }
 
