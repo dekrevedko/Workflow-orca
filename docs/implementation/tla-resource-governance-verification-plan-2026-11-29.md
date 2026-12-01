@@ -80,7 +80,7 @@ models for similar names. Do not begin implementation of R01 before its design g
 | R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Local qualification complete atc803525a with master9131:37 profiles,95 rows (4 unsafe caller controls),14 faults/28 positives,143 R03 +33 policy/capacity +270 ordinary +1 masterPG rows,12 packages,324 guards,40 specs. All three Astra peers approved exact4.28MB packet; final R08 actual-head/hosted gates remain open. |
 | R06 — confirmation and quarantine | Do concurrent/replayed Released/AlreadyConfirmed receipts identify the complete original ticket set and preserve quarantine on mismatch? | Local qualification complete ate5a2d3c1:15profiles,33runtime rows,13faults/26flanks,9harness negatives,R05reg95/R03reg143/policy33/ordinary270/masterPG1,12packages/324guards/40specs. All three Astra peers approved exact1.37MB623-payload packet; see R06-astra-evidence-review.md. Final R08 actual-head/hosted gates remain open. |
 | R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | Local qualification complete: c458bca4 passes96runtime+3wire/36reusedprofiles/43faults+86flanks/all608requiredregressions/12packages/324guards/40specs. Exact five-owner docs/guard/pin successor0da3098c freshly passes324/40/12packages; allthreeAstra peers approve split-source closeout. See R07-astra-replay-owner-evidence-review.md. Installed/whole-area/final-head hosted remains R08. |
-| R08 — final area qualification | Does the final actual branch head satisfy all scoped model/runtime/control/provider/process/package/CI gates? | Pending; final source freeze, exact hosted artifacts, compact closeout and final HEAD CI. |
+| R08 — final area qualification | Does the final actual branch head satisfy all scoped model/runtime/control/provider/process/package/CI gates? | Exact design1fc688fd approved by allthreeAstra peers after R07 checkpointf85514f8. Implement public installed operator/qualification harness and exact-head CI; implementation/native/whole-area/finalHEAD gates pending. |
 
 ## Existing foundations to verify
 
@@ -340,3 +340,11 @@ result externally/read-only rather than creating a self-referential commit loop.
   MSBuild reuse disabled; earlier interrupted/assisted trials earn no final credit.
   See R07-replay-owner-evidence.json/.zip and the exact evidence review. R07 local
   scope is complete; continue to reviewed R08 installed/whole-area/final-HEAD CI.
+
+- R08 design1fc688fd is approved by allthreeAstra peers; R07 checkpointf85514f8
+  satisfies entry sequencing. See R08-installed-operator-design.md and exact design
+  review. Implement new public-package consumer/runner and exact-head workflow;
+  qualify both actual SQL providers, validator/precondition controls, all maintained
+  area lanes and ordinary304. Then review compact artifacts and rerun hosted checks
+  on the actual final evidence/status HEAD. Counts are scoped and recomputed from
+  the frozen workflow. PR51 remains OPEN/unmerged; no publication/merge authority.
