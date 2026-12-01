@@ -1,0 +1,165 @@
+{
+  "stage": "Actual compiled class-scope discovery only; no passing execution credit",
+  "sourceRevision": "41c0dd861c6ea65df9ada2ae07dd1dc481a14fc7",
+  "scope": "Whole in-scope classes; three explicit burst methods excluded, relational retries each counted once",
+  "groups": [
+    {
+      "id": "Hosting",
+      "project": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "discoveryFilter": "FullyQualifiedName~OrcaCore.Hosting.Tests.GovernanceRecoveryTests|FullyQualifiedName~OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests",
+      "runtimeFilter": "(FullyQualifiedName~OrcaCore.Hosting.Tests.GovernanceRecoveryTests|FullyQualifiedName~OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests)&FullyQualifiedName!~MeasureConcurrentResizeBurst",
+      "names": [
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.ConflictingResizeRecoversWinningIdentitiesBeforeRetry",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.DuplicatePoolRequirementsCannotReserveCapacityFromAnIncomingOrPersistedRequest",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"duplicate-pool\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"empty-pools\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"missing-history-field\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"unknown-kind\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.LegacyResizeIdentityReplaysFromTheLatestHeadAndACorruptReceiptFailsClosed",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"ReleaseEvidence\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"Tickets\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"Waiters\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartPreservesMultiPoolOwnershipAndFifo(thirdRequestedAtSeconds: 0)",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartPreservesMultiPoolOwnershipAndFifo(thirdRequestedAtSeconds: 2)",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartUsesLatestStateAndRetainsResizeIdentityDespiteAnUnreadableEarlierEnvelope",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty-with-confirmation\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty-without-token\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"foreign-ticket-owner\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"foreign-ticket-token\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"padded-token\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.WrongPartitionCannotInitializeOrMutate",
+        "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing(stopDuringDelay: False)",
+        "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing(stopDuringDelay: True)"
+      ],
+      "excluded": [],
+      "nativeDiscoveryExit": 0,
+      "logSha256": "c8932f97086dac36efe75a095e8b13931e610eb59d7cd629fa2951ab2ed91630"
+    },
+    {
+      "id": "InMemory",
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "discoveryFilter": "FullyQualifiedName~OrcaCore.ProviderCertification.InMemoryGovernanceRetryTests|FullyQualifiedName~OrcaCore.ProviderCertification.InMemoryResourceGovernanceStoreCertificationTests|FullyQualifiedName~OrcaCore.ProviderCertification.InMemoryResourceManagementTests|FullyQualifiedName~OrcaCore.ProviderCertification.ResourceGovernanceValueTests",
+      "runtimeFilter": "(FullyQualifiedName~OrcaCore.ProviderCertification.InMemoryGovernanceRetryTests|FullyQualifiedName~OrcaCore.ProviderCertification.InMemoryResourceGovernanceStoreCertificationTests|FullyQualifiedName~OrcaCore.ProviderCertification.InMemoryResourceManagementTests|FullyQualifiedName~OrcaCore.ProviderCertification.ResourceGovernanceValueTests)&FullyQualifiedName!~MeasureConcurrentResizeBurst",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryGovernanceRetryTests.ExhaustedResizeLeavesNoMutationAndSameOperationCanBeRetried",
+        "OrcaCore.ProviderCertification.InMemoryResourceGovernanceStoreCertificationTests.AppendAsync_CommitsWholeOrderedBatch_OrReturnsConflictWithoutPartialAppend",
+        "OrcaCore.ProviderCertification.InMemoryResourceGovernanceStoreCertificationTests.AppendAsync_RejectsEmptyNonconsecutiveOrMutableBatchesBeforeMutation",
+        "OrcaCore.ProviderCertification.InMemoryResourceGovernanceStoreCertificationTests.LatestHeadIsPartitionSpecificAndFencesTheNextAppendWithoutDiscardingHistory",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: ActiveEmpty)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: ActivePartial)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: AdmissionVisibility)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: FullView)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: IntegrityViews)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LatestHead)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: PoolStateAndCreation)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineAge)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineEmpty)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantinePartial)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineSplitCache)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: ReadCut)",
+        "OrcaCore.ProviderCertification.ResourceGovernanceValueTests.HeadRequiresExactAgreementBetweenPartitionVersionAndLastRecord",
+        "OrcaCore.ProviderCertification.ResourceGovernanceValueTests.Record_ValidatesAndDefensivelyCopiesPayload",
+        "OrcaCore.ProviderCertification.ResourceGovernanceValueTests.Stream_RequiresExactCompleteSequenceAndCopiesCollection"
+      ],
+      "excluded": [
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryGovernanceRetryTests.MeasureConcurrentResizeBurst",
+          "reason": "Explicit observational concurrent burst; not a correctness identity"
+        }
+      ],
+      "nativeDiscoveryExit": 0,
+      "logSha256": "e9b6f1f87acc095b5c252c60f71184a5652c5d634ad8bb1ae9d6da002baa46cd"
+    },
+    {
+      "id": "PostgreSql",
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "discoveryFilter": "FullyQualifiedName~OrcaCore.Providers.PostgreSql.Tests.PostgreSqlGovernanceRetryTests|FullyQualifiedName~OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests|FullyQualifiedName~OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests",
+      "runtimeFilter": "(FullyQualifiedName~OrcaCore.Providers.PostgreSql.Tests.PostgreSqlGovernanceRetryTests|FullyQualifiedName~OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests|FullyQualifiedName~OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests)&FullyQualifiedName!~MeasureConcurrentResizeBurst",
+      "names": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlGovernanceRetryTests.ExhaustedResizeLeavesNoMutationAndSameOperationCanBeRetried",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.AbsentPartitionAndStoredZeroVersionBothHaveAnEmptyHead",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.AppendAsync_CommitsWholeOrderedBatch_OrReturnsConflictWithoutPartialAppend",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.AppendAsync_RejectsEmptyNonconsecutiveOrMutableBatchesBeforeMutation",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.DamagedHistoricalChecksumIsDetectedByAuditAndDoesNotInvalidateCurrentState",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"checksum\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"format\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"missing-record\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"no-records\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"record-ahead\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"version-ahead\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"zero-with-records\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.LatestHeadIsPartitionSpecificAndFencesTheNextAppendWithoutDiscardingHistory",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: ActiveEmpty)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: ActivePartial)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: AdmissionVisibility)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: FullView)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: IntegrityViews)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: LatestHead)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: PoolStateAndCreation)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineAge)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineEmpty)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantinePartial)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineSplitCache)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: ReadCut)"
+      ],
+      "excluded": [
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlGovernanceRetryTests.MeasureConcurrentResizeBurst",
+          "reason": "Explicit observational concurrent burst; not a correctness identity"
+        }
+      ],
+      "nativeDiscoveryExit": 0,
+      "logSha256": "a7651d60127be10b97556b65117059946c97623d8b4dd5a3d0db198c5a8b2489"
+    },
+    {
+      "id": "SqlServer",
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "discoveryFilter": "FullyQualifiedName~OrcaCore.Providers.SqlServer.Tests.SqlServerGovernanceRetryTests|FullyQualifiedName~OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests|FullyQualifiedName~OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests",
+      "runtimeFilter": "(FullyQualifiedName~OrcaCore.Providers.SqlServer.Tests.SqlServerGovernanceRetryTests|FullyQualifiedName~OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests|FullyQualifiedName~OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests)&FullyQualifiedName!~MeasureConcurrentResizeBurst",
+      "names": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerGovernanceRetryTests.ExhaustedResizeLeavesNoMutationAndSameOperationCanBeRetried",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.AppendAsync_CommitsWholeOrderedBatch_OrReturnsConflictWithoutPartialAppend",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.AppendAsync_RejectsEmptyNonconsecutiveOrMutableBatchesBeforeMutation",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.EarlierDamagedRecordIsOnlyValidatedByTheFullAudit",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"checksum\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"format\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"missing-all\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"missing-last\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"negative-version\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"null-version\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"sequence\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"text-version\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.LatestHeadIsPartitionSpecificAndFencesTheNextAppendWithoutDiscardingHistory",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.LegacyDocumentReadsItsCountAsVersionAndIsOnlyUpgradedByAWrite",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.ReadingEmptyOrPopulatedHeadDoesNotCreateOrRewriteTheStateDocument",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: ActiveEmpty)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: ActivePartial)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: AdmissionVisibility)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: FullView)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: IntegrityViews)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: LatestHead)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: PoolStateAndCreation)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineAge)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineEmpty)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantinePartial)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineSplitCache)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: ReadCut)"
+      ],
+      "excluded": [
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerGovernanceRetryTests.MeasureConcurrentResizeBurst",
+          "reason": "Explicit observational concurrent burst; not a correctness identity"
+        }
+      ],
+      "nativeDiscoveryExit": 0,
+      "logSha256": "32b565b8ca6bed4cf2ca03cb096d9b5c5ff18bc9b806494327ca82de0b33d713"
+    }
+  ],
+  "activeRows": 96,
+  "observationalExclusions": 3,
+  "currentWireRegressionsOutsideRows": 3
+}

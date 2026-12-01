@@ -275,5 +275,14 @@ result externally/read-only rather than creating a self-referential commit loop.
   fullcurrent/twohistoricalGitindices were independently checked; receipt-write
   cleanup, exact stage paths/nativeW8→9, and trusted PE identities are repaired.
   See R07-astra-probes-preparation-review.md. Direct helper sourceClean=false is
-  explicit; clean main entry, complete96/current pins/CI/combined and R08 remain
+  explicit; complete96/current pins/CI/combined and R08 remain
   open. No production or accepted legacy policy is implied.
+- R07 helper clean main subsequently passes at41c0dd86, sourceClean=true,
+  SDK10.0.403/fullcurrent4256paths4058blobs/twohistoricalindices. All three peers
+  verified its exact receipt. Actual full-class discovery confirms96 distinct
+  active rows plus3observational exclusions, with each retry counted once; it
+  supplies no passing runtime credit. Concrete legacy proposal b1331825 is
+  technically approved by all three peers, including old nonnull-minimum tests
+  and exact contract/diagnostic/release-note text. See
+  R07-astra-legacy-repair-option-review.md. The owner's compatibility choice is
+  still pending; do not treat silence or these technical reviews as acceptance.
