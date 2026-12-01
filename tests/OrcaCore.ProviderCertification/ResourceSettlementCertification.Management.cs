@@ -9,6 +9,7 @@ using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Engine.Durable.ResourceGovernance;
 using OrcaCore.Hosting;
 using OrcaCore.Hosting.ResourceLeases;
+using OrcaCore.Provider.Abstractions.ResourceGovernance;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 using Xunit;
 
@@ -44,6 +45,10 @@ public static partial class ResourceSettlementCertification
         }
         var actor = f.Actor(); await PrepareRequiredAdmissionAsync(f, actor); await QueueRivalAsync(f);
         Assert.Equal(0, f.OwnerCalls); Assert.Empty(f.Physical);
+        if (schedule == ResourceManagementCertification.Case.LatestHead)
+        { await ManagementLatestHeadAsync(f, reader, services); return; }
+        if (schedule == ResourceManagementCertification.Case.ReadCut)
+        { await ManagementReadCutAsync(f, actor, services); return; }
         if (schedule == ResourceManagementCertification.Case.IntegrityViews)
         { await ManagementIntegrityAsync(f, actor, reader, events, services); return; }
         if (schedule == ResourceManagementCertification.Case.QuarantineSplitCache)
@@ -87,7 +92,8 @@ public static partial class ResourceSettlementCertification
     }
 
     private static ServiceProvider ManagementRoot(Fixture f, Func<IServiceCollection> services, IWorkflowEventStore events,
-        bool reusePools = true, int creationY = 2, TimeSpan? reviewY = null, string nameY = "Y", IResourcePoolStore? queryPools = null)
+        bool reusePools = true, int creationY = 2, TimeSpan? reviewY = null, string nameY = "Y", IResourcePoolStore? queryPools = null,
+        IDurableResourceGovernanceStore? queryGovernance = null, IWorkflowProjectionStore? queryProjections = null)
     {
         var collection = services().AddSingleton<TimeProvider>(f.Clock.TimeProvider);
         collection.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
@@ -97,7 +103,7 @@ public static partial class ResourceSettlementCertification
                 [DurableResourcePoolDefinition.Create(ResourcePoolName.Create("X"), 1, TimeSpan.FromHours(1)),
                  DurableResourcePoolDefinition.Create(ResourcePoolName.Create(nameY), creationY, reviewY ?? TimeSpan.FromHours(2))] }
         });
-        collection.AddSingleton(events).AddSingleton<IWorkflowProjectionStore>(f.ProjectionStore).AddSingleton(f.Governance);
+        collection.AddSingleton(events).AddSingleton(queryProjections ?? f.ProjectionStore).AddSingleton(queryGovernance ?? f.Governance);
         if (reusePools) collection.AddSingleton(queryPools ?? f.Pools);
         return collection.BuildServiceProvider();
     }
