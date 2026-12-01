@@ -135,6 +135,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             .Where(fiber => fiber.Phase is FiberPhase.Completed or FiberPhase.Failed or FiberPhase.Cancelled)
             .Select(fiber => fiber.Id)
             .ToHashSet();
+        foreach (var obligation in ownedObligations.Where(row =>
+                     terminalFiberIds.Contains(new FiberId(row.FiberId)) &&
+                     row.Kind == DurableOwnedObligationKind.Resource &&
+                     row.LeasePhase == nameof(DurableLeaseObligationPhase.AmbiguousHeld)).ToArray())
+            ownedObligations[ownedObligations.IndexOf(obligation)] = obligation with
+            { LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined) };
         var cancelled = ownedObligations
             .Where(obligation =>
                 terminalFiberIds.Contains(new FiberId(obligation.FiberId)) &&

@@ -165,7 +165,8 @@ public static partial class ResourceSettlementProcessCertification
             Assert.True(JsonElement.DeepEquals(originalProof, await OriginalProofAsync()));
             if (expired)
             {
-                Assert.Equal(WorkflowInstanceStatus.Failed, atBoundary.Status);
+                Assert.True(atBoundary.Status == WorkflowInstanceStatus.Failed,
+                    "R05.RecoveredOriginalDeadlineWins: recovery at the original deadline must fail before any replacement author invocation");
                 var failedFiber = Assert.Single(boundaryEnvelope.Fibers, row => row.Failure is not null);
                 Assert.Equal("WF-STEP-TIMEOUT", failedFiber.Failure!.Code);
                 Assert.Equal((seed.Operation, seed.Ordinal, seed.Deadline), (failedFiber.LogicalOperationKey, failedFiber.RetryAttempt, failedFiber.TimeoutDeadline!.Value));

@@ -23,7 +23,7 @@ public static partial class ResourceSettlementCertification
     private static async Task AwaitSignalAsync(Fixture f, Task signal, Task running, string oracle)
     {
         if (await Task.WhenAny(signal, running).WaitAsync(f.Ct) == running && !signal.IsCompleted)
-        { await running; Assert.Fail(oracle); }
+        { await running; if (f.Owner is not null) await f.ObserveAsync("premature-native-return-" + oracle); Assert.Fail(oracle); }
         await signal.WaitAsync(f.Ct);
     }
     private static async Task QueueRivalAsync(Fixture f)
@@ -32,6 +32,12 @@ public static partial class ResourceSettlementCertification
         var start = await actor.Runtime.StartOrGetAsync<string, State>(f.Partition.Value + "-B", f.RivalDefinition.DefinitionId, f.RivalDefinition.DefinitionVersion, "rival", f.Ct);
         f.Rival = start.InstanceId;
         var checkpoint = (await f.EventStore.LoadCheckpointAsync(f.Rival, f.Ct)).Value;
+        for (var turn = 0; turn < 16; turn++)
+        {
+            if (DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload).OwnedObligations.Any(row => row.LeasePhase == "Queued") &&
+                (await f.Pools.GetPoolAsync("X", f.Ct)).Value.QueuedWaiters.Any(row => row.HolderInstanceId.Equals(f.Rival))) break;
+            await actor.Runtime.DriveAsync(f.Rival, f.Ct); checkpoint = (await f.EventStore.LoadCheckpointAsync(f.Rival, f.Ct)).Value;
+        }
         Assert.Equal("Queued", Assert.Single(DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload).OwnedObligations, row => row.Kind == DurableOwnedObligationKind.Resource).LeasePhase);
         await AssertRivalBlockedAsync(f);
     }
@@ -67,7 +73,8 @@ public static partial class ResourceSettlementCertification
         Assert.True(firstExit.Order < secondEntry.Order && f.RetryProposals.All(row => firstExit.Order < row.Order));
         var checkpoint = await f.CheckpointAsync(); var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
         var lease = Assert.Single(envelope.OwnedObligations, row => row.ProtectionToken == f.Lease.ProtectionToken);
-        Assert.Equal("AmbiguousHeld", lease.LeasePhase); AssertSameObligation(f.Lease, lease);
+        Assert.True(lease.LeasePhase == "AmbiguousHeld", "R05.TimeoutAmbiguitySurvivesRetry: a physically joined retry preserves the earlier timeout ambiguity");
+        AssertSameObligation(f.Lease, lease);
         var attempt = Assert.Single(envelope.Fibers, row => row.AttemptInFlight);
         Assert.Equal(f.Operation, attempt.LogicalOperationKey); Assert.Equal(2, attempt.RetryAttempt); Assert.Equal(f.Clock.Now + Timeout, attempt.TimeoutDeadline);
         Assert.Equal(f.Original, await f.TicketsAsync(f.Owner)); await AssertRivalBlockedAsync(f);
@@ -90,6 +97,24 @@ public static partial class ResourceSettlementCertification
             if (envelope.Fibers.Any(row => row.FiberId == f.Lease.FiberId && row.Phase == DurableFiberPhase.Failed) && failed.TrySetResult(cut))
                 await resume.Task.WaitAsync(ct);
         };
+        var eligiblePrepared = 0;
+        if (f.Schedule == Case.MixedFailedOwnerTerminalCleanup)
+            actor.Before = async (batch, _) =>
+            {
+                if (batch.Checkpoint?.LastStepPath?.EndsWith(":attempt-admission", StringComparison.Ordinal) != true || Interlocked.Exchange(ref eligiblePrepared, 1) != 0) return;
+                // A real independent kernel holder commits before the first admission CAS.
+                // Its root-fiber ownership is eligible for terminal cleanup; the child XY group is not.
+                var envelope = DurableExecutionEnvelopeV2.Deserialize(batch.Checkpoint.Payload);
+                var eligible = new DurableCommandProcessor(f.EventStore, f.Pools);
+                Assert.Equal(DurableCommandOutcome.Committed, (await eligible.ProcessAsync(new AcquireResourcePoolCommand
+                { CommandId = CommandId.New(), InstanceId = f.Owner, RequestedAt = f.Clock.Now, HolderKey = "independent-eligible-terminal",
+                    Requirements = [new("Z", 1)], FiberId = new FiberId(envelope.RootFiberId), ExpectedStreamVersion = await f.VersionAsync(),
+                    Envelope = DurableExecutionEnvelopeV2.Deserialize((await f.CheckpointAsync()).Payload) }, f.Ct)).Outcome);
+                f.EligibleTerminalTickets = (await f.Pools.GetPoolAsync("Z", f.Ct)).Value.HeldTickets.ToArray();
+                var ticket = Assert.Single(f.EligibleTerminalTickets); Assert.Equal(f.Owner, ticket.HolderInstanceId);
+                Assert.Equal("independent-eligible-terminal", ticket.HolderKey); Assert.Equal(0, (await f.Pools.GetPoolAsync("Z", f.Ct)).Value.AvailableCapacity);
+                TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "independent-eligible-holder-before-admission-cas", tickets = f.EligibleTerminalTickets }));
+            };
         var running = StartOwnerAsync(f, actor);
         await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R05.ChildPhysicalEntry: the protected child must actually run");
         f.Clock.Advance(Timeout); await AwaitSignalAsync(f, f.TimeoutObserved.Task, running, "R05.ChildTimeout: timeout cancellation must occur");
@@ -118,6 +143,14 @@ public static partial class ResourceSettlementCertification
         Assert.False((await f.Pools.GetReleaseEvidenceAsync(LeaseProtectionToken.Parse(f.Lease.ProtectionToken!), f.Ct)).HasValue);
         Assert.DoesNotContain(await f.HistoryAsync(), row => row is WorkflowResourcePoolReleasedEvent released && released.HolderKey == f.Lease.HolderKey);
         resume.TrySetResult(); await running;
+        if (f.Schedule == Case.MixedFailedOwnerTerminalCleanup)
+        {
+            var eligibleRelease = (await f.HistoryAsync()).OfType<WorkflowResourcePoolReleasedEvent>().Where(row => row.HolderKey == "independent-eligible-terminal").ToArray();
+            Assert.True((await f.Pools.GetPoolAsync("Z", f.Ct)).Value.AvailableCapacity == 1 && eligibleRelease.Length == 1,
+                "R05.QuarantineDoesNotPreserveUnrelatedHolder: terminal parent retains only the quarantined child group and releases its independent eligible holder");
+            Assert.Equal(f.EligibleTerminalTickets, eligibleRelease[0].Tickets);
+            Assert.DoesNotContain((await f.CheckpointAsync()).RuntimeState.ActiveResourceTickets, row => row.HolderKey == "independent-eligible-terminal");
+        }
         var merge = Assert.Single(actor.Cuts, row => row.Batch.Checkpoint?.LastStepPath?.EndsWith(":merge", StringComparison.Ordinal) == true);
         Assert.True(merge.W > cut.W); Assert.NotEqual(cut.Batch.Events.Last().CommandId, merge.Batch.Events.Last().CommandId);
         var atMerge = DurableExecutionEnvelopeV2.Deserialize(merge.Batch.Checkpoint!.Payload);
@@ -218,7 +251,10 @@ public static partial class ResourceSettlementCertification
         Assert.Equal(confirmation, evidence.ConfirmationId); Assert.Equal(f.Original, evidence.ReleasedTickets.OrderBy(row => row.PoolName));
         Assert.Equal(ProtectedWorkStopConfirmationStatus.AlreadyConfirmed, await recovery.ConfirmProtectedWorkStoppedAsync(token, confirmation, f.Ct));
         var rivalTickets = await f.TicketsAsync(f.Rival); Assert.Equal(f.Original.Select(row => row.ProviderGeneration + 1), rivalTickets.Select(row => row.ProviderGeneration));
-        await f.Actor().Runtime.DriveAsync(f.Rival, f.Ct); Assert.Equal(1, f.RivalCalls);
+        var rivalActor = f.Actor();
+        for (var turn = 0; turn < 16 && (await f.EventStore.LoadCheckpointAsync(f.Rival, f.Ct)).Value.Status != WorkflowInstanceStatus.Completed; turn++)
+            await rivalActor.Runtime.DriveAsync(f.Rival, f.Ct);
+        Assert.Equal(1, f.RivalCalls);
         Assert.Equal(WorkflowInstanceStatus.Completed, (await f.EventStore.LoadCheckpointAsync(f.Rival, f.Ct)).Value.Status);
         await f.ObserveAsync("joined-exact-confirmation-and-rival-progress");
     }

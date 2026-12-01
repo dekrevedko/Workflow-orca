@@ -26,12 +26,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         TimeProvider timeProvider,
         IReadOnlyList<DurableOwnedObligationState> ownedObligations,
         DurablePolicyWinnerSelector? decision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<ValueTask<bool>>? authorizeEntry)
     {
         try
         {
             return await ExecuteStepCoreAsync(execution, fiber, instruction, rootState, resumedEvent,
-                timeProvider, ownedObligations, decision, cancellationToken).ConfigureAwait(false);
+                timeProvider, ownedObligations, decision, cancellationToken, authorizeEntry).ConfigureAwait(false);
         }
         catch (Exception error)
         {
@@ -49,7 +50,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         TimeProvider timeProvider,
         IReadOnlyList<DurableOwnedObligationState> ownedObligations,
         DurablePolicyWinnerSelector? decision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<ValueTask<bool>>? authorizeEntry)
     {
         var operationId = StepOperationId.Parse(
             fiber.LogicalOperationKey ?? LogicalOperationKey(execution, fiber, instruction));
@@ -87,9 +89,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 timeProvider,
                 forEachItem,
                 resourceLease: leaseContext);
-            var result = await (decision is null
-                ? rootStep.ExecuteAsync(stepContext, cancellationToken)
-                : decision.ObserveAsync(() => rootStep.ExecuteAsync(stepContext, cancellationToken), cancellationToken)).ConfigureAwait(false);
+            async ValueTask<StepResult> InvokeRoot()
+            {
+                await AuthorizePreparedStepAsync(authorizeEntry, fiber, timeProvider, cancellationToken).ConfigureAwait(false);
+                return await rootStep.ExecuteAsync(stepContext, cancellationToken).ConfigureAwait(false);
+            }
+            var result = await (decision is null ? InvokeRoot() : decision.ObserveAsync(InvokeRoot, cancellationToken)).ConfigureAwait(false);
             if (result is not StepResult.Failed && plan.DetachedAttemptState)
             {
                 var bytes = CoreWorkflowValueCodec.Serialize(stepContext.State, typeof(TState), out var detached);
@@ -116,6 +121,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 try
                 {
+                    await AuthorizePreparedStepAsync(authorizeEntry, fiber, timeProvider, cancellationToken).ConfigureAwait(false);
                     return await StructuredInvocationCache.ExecuteStepAsync(
                         branch.Input.BranchStateType, step, localState, stepExecution, resumedEvent,
                         timeProvider, forEachItem, leaseContext, cancellationToken).ConfigureAwait(false);
@@ -204,7 +210,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         EventEnvelope? resumedEvent,
         IReadOnlyList<DurableOwnedObligationState> ownedObligations,
         DurableStepThrottleLease stepThrottleLease,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<ValueTask<bool>>? authorizeEntry,
+        DurableCommandRuntime.StepCancellationScope? leasedStepCancellation)
     {
         var committedExecution = execution;
         var committedFiber = fiber;
@@ -225,7 +233,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         {
             // Cancellation is an ordinary v1 instance capability, not an author-selected
             // step decorator. Every dispatched business step therefore participates.
-            stepCancellation = context.Processor.EnterStep(context.InstanceId, cancellationToken);
+            stepCancellation = leasedStepCancellation ?? context.Processor.EnterStep(context.InstanceId, cancellationToken);
 
             var policyToken = stepCancellation?.Token ?? cancellationToken;
             if (fiber.TimeoutDeadline is { } deadline)
@@ -286,7 +294,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     context.TimeProvider,
                     ownedObligations,
                     decision,
-                    policyToken).AsTask();
+                    policyToken,
+                    authorizeEntry).AsTask();
                 physicalCompletion = executionTask;
                 if (decision is not null)
                 {
@@ -303,8 +312,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                             {
                                 _ = await executionTask.ConfigureAwait(false);
                             }
-                            catch
+                            catch (Exception error) when (error is not (AdmissionValidationException or AdmissionRetiredException))
                             {
+                                // Late author failures cannot replace the logical timeout. Pre-entry
+                                // provider validation/verdicts still reach their typed handlers.
                                 // The logical timeout owns the transition. The physical body is awaited
                                 // only to enforce the no-overlap leased retry rule.
                             }
@@ -337,6 +348,20 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     context.Serializer.Deserialize<TState>(committedState),
                     executed.Result,
                     OperatorCancelled: false);
+            }
+            catch (AdmissionValidationException error)
+            {
+                ExceptionDispatchInfo.Capture(error.InnerException!).Throw(); throw;
+            }
+            catch (AdmissionDeadlineExpiredException)
+            {
+                return TimedOutPolicyStep(context, committedExecution, committedFiber, committedState, instruction);
+            }
+            catch (AdmissionRetiredException)
+            {
+                return new PolicyExecutedStep(committedExecution, committedFiber,
+                    context.Serializer.Deserialize<TState>(committedState), new StepResult.Completed(),
+                    OperatorCancelled: false, AdmissionRetired: true);
             }
             catch (OperationCanceledException) when (
                 stepCancellation?.OperatorCancellationRequested == true &&
@@ -405,7 +430,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         }
                     }
                 }
-                finally { stepCancellation?.Dispose(); }
+                finally { if (leasedStepCancellation is null) stepCancellation?.Dispose(); }
             }
         }
     }
@@ -1246,6 +1271,22 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         TState State,
         StepResult Result,
         bool OperatorCancelled,
-        SerializedPayload? CompletionState = null);
+        SerializedPayload? CompletionState = null,
+        bool AdmissionRetired = false);
+
+    private static async ValueTask AuthorizePreparedStepAsync(Func<ValueTask<bool>>? authorizeEntry,
+        FiberRecord fiber, TimeProvider timeProvider, CancellationToken cancellationToken)
+    {
+        if (authorizeEntry is null) return;
+        bool authorized;
+        try { authorized = await authorizeEntry().ConfigureAwait(false); }
+        catch (Exception error) { throw new AdmissionValidationException(error); }
+        if (!authorized) throw new AdmissionRetiredException();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (fiber.TimeoutDeadline is { } deadline && deadline <= timeProvider.GetUtcNow()) throw new AdmissionDeadlineExpiredException();
+    }
+    private sealed class AdmissionRetiredException : Exception;
+    private sealed class AdmissionDeadlineExpiredException : Exception;
+    private sealed class AdmissionValidationException(Exception error) : Exception("Entry ownership revalidation failed.", error);
 
 }

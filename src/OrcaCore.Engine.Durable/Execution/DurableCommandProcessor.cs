@@ -59,12 +59,14 @@ internal sealed class DurableCommandProcessor
         commitPipeline = new DurableCommitPipeline(
             eventStore,
             new DurableCommitMaterializer(),
-            new DurableResourcePoolCommitEffects(resourcePoolStore));
+            new DurableResourcePoolCommitEffects(resourcePoolStore), runtime.Admissions.ObserveTerminal);
         inboxStore = eventStore as IWorkflowInboxStore;
         startIdempotencyStore = eventStore as IWorkflowStartIdempotencyStore;
     }
 
     internal int ActiveLaneCount => runtime.ActiveLaneCount;
+
+    internal DurableAdmissionWitnesses Admissions => runtime.Admissions;
 
     internal IWorkflowEventStore EventStore => eventStore;
 
@@ -75,6 +77,9 @@ internal sealed class DurableCommandProcessor
         InstanceId instanceId,
         CancellationToken cancellationToken) =>
         runtime.EnterStep(instanceId, cancellationToken);
+
+    internal DurableCommandRuntime.StepCancellationScope? TryEnterStep(InstanceId instanceId, CancellationToken cancellationToken) =>
+        runtime.TryEnterStep(instanceId, cancellationToken);
 
     internal bool HasRunningStep(InstanceId instanceId) =>
         runtime.HasRunningStep(instanceId);
@@ -948,6 +953,7 @@ internal sealed class DurableCommandProcessor
 
             // Stage 2: load and guard the optimistic stream version.
             var aggregate = await aggregateLoader.LoadAsync(instanceId, cancellationToken).ConfigureAwait(false);
+            if (aggregate.IsTerminal) runtime.Admissions.ObserveTerminal(instanceId);
             if (GuardExpectedVersion(aggregate, expectedVersion) is { } conflictResult)
             {
                 return await CompleteWithoutCommitAsync(

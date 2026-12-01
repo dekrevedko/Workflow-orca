@@ -41,6 +41,8 @@ internal sealed class DurableCommandRuntime
 
     internal int ActiveLaneCount => lanes.ActiveLaneCount;
 
+    internal DurableAdmissionWitnesses Admissions { get; } = new();
+
     internal async Task<T> RunAsync<T>(
         InstanceId instanceId,
         Func<CancellationToken, Task<T>> operation,
@@ -53,15 +55,15 @@ internal sealed class DurableCommandRuntime
         InstanceId instanceId,
         CancellationToken cancellationToken)
     {
-        var scope = new StepCancellationScope(this, instanceId, cancellationToken);
-        if (!runningSteps.TryAdd(instanceId, scope))
-        {
-            scope.Dispose();
-            throw new InvalidOperationException(
-                $"Instance '{instanceId}' already has a running durable business step in this host.");
-        }
+        return TryEnterStep(instanceId, cancellationToken) ?? throw new InvalidOperationException(
+            $"Instance '{instanceId}' already has a running durable business step in this host.");
+    }
 
-        return scope;
+    internal StepCancellationScope? TryEnterStep(InstanceId instanceId, CancellationToken cancellationToken)
+    {
+        var scope = new StepCancellationScope(this, instanceId, cancellationToken);
+        if (runningSteps.TryAdd(instanceId, scope)) return scope;
+        scope.Dispose(); return null;
     }
 
     internal void RequestStepCancellation(InstanceId instanceId)

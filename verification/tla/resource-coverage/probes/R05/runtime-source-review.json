@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "baseRevision": "79f991a4995e692bc169e5b665bf7656902df71a",
+  "files": [
+    {
+      "path": "src/OrcaCore.Engine.Durable/Aggregates/DurableLifecycleCommandHandler.cs",
+      "sha256": "611c2a1f06a24c5da5dbfaea87f61446f5beecc1aaf433b96b6fc81d311554c1"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Admission.cs",
+      "sha256": "09871c044dd9c3ce4946fd153abb48dd9f077d00e65f4b9c62245d20765f0c78"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Helpers.cs",
+      "sha256": "c10c9027b7f3f2f57f369f68e5125a3920fdcd414966d1a702ebfd7401ee0bc2"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Initialization.cs",
+      "sha256": "b9d5ddf58eaceda35ba785ab79f2e1a1987eb17e15dfbaffe79ef3787859a313"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Scopes.cs",
+      "sha256": "aca69bb6536c32df467a675a8ed60fa8265190bc14526efe19c3a568045605db"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.StepThrottles.cs",
+      "sha256": "0eefb0bad12b9d9260c5cd502581200d697fa46ec8cf4a074819165af2d37ff1"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Terminals.cs",
+      "sha256": "85bd22a378eca52583b405963537f507d85d7423dbe56808c6baab6b4c610dd5"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Utilities.cs",
+      "sha256": "0e40b5b7669280c0d820cf36c70d582f59d21a5dfd1d26b3b1581ab221c2def6"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs",
+      "sha256": "ed881c89f69f1665d1be1cf9f0730751e08e64601f72e6f6c64db03a877b5b52"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableStepThrottleCoordinator.cs",
+      "sha256": "3095b774de2231d31ff424ff09c319023e684e52e43e2987414a97c91a39eb1b"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableWorkflowDriver.cs",
+      "sha256": "983f7a7efce0b1751cf03b584339fd42b40e64358288f8c87b50c7f4cdd1a0ba"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableAdmissionWitnesses.cs",
+      "sha256": "dbdc39e0752e3579177e5538b19fe186fac43592e00ec73788c34275559841f1"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandProcessor.cs",
+      "sha256": "a191b1063bbe250f4201142df5612e55c56722ada1bfe6b7f9e1f6d8b717180c"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandRuntime.cs",
+      "sha256": "640fb55f0b38685350393231952f7ae3c1bcd5415bee07fb376be3ae60128bd9"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommitPipeline.cs",
+      "sha256": "f145cbbcc61fc3e98dd49e654462bf36f6e853e29c759ef67aa1d78efb7d2e1d"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.CompetingWakes.cs",
+      "sha256": "25e953f1c9784f535c796adef9e2d0a0350017811a46413a68c37c0d75474149"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.cs",
+      "sha256": "4475d99eea204732ffe87ad93996e627e9f226ba8f5ab306fa3a73892abfb074"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceSettlementTests.cs",
+      "sha256": "3a0ba74ff3a4cdf7ba7956cc81909d712aa8735fb0298ca2a3579971b4ddbe8a"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceAdmissionWitnessTests.cs",
+      "sha256": "b50c39ca782f09d4d4aee481e9c8ce47e51322dee354e70ee44ad20cd09e8287"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.cs",
+      "sha256": "95a44f486eaff52d9a1d63522fe453858fdb56f64c1c785a4a331c98731f5b0e"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.EntryValidation.cs",
+      "sha256": "50cb79918b4b8ac9c3c80a04b57b6b9aabed32ec8f788ed53639fd29a23a6299"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Flanks.cs",
+      "sha256": "6fcf6f753a234dad432c84e58e988843c9ecd0695375fbf81081c566d629e97c"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Schedules.cs",
+      "sha256": "643541ea71276f7bf38a59b6935aeb6fd702e435d213b3e8433bf37f401863b0"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.TerminalFlanks.cs",
+      "sha256": "9d9c374be400ba170a41fc3771c5edcf2225860fe0e8baf0e78c78231e9aba3b"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ThrottleFlanks.cs",
+      "sha256": "b7bd9498af62bff24a45b402e4094c81afed50336b7d0c556d6cbadd285999ba"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.cs",
+      "sha256": "fa82bcdf02f2dc8fa95d07c0b360ea704bf555ba08e47d0f9c2cb2edb9b25695"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementProcessCertification.Controller.cs",
+      "sha256": "81ad292d99e42e5960ca7613880b857f4f577a9964c623ce345cdbefd8b30215"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementProcessCertification.cs",
+      "sha256": "46af2ea1a546dbcf145ce7b7f4a8de9aae434d519e07b4dd1da7801485e5143d"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceSettlementProcessTests.cs",
+      "sha256": "24b8822901b53759d707c9ba543c01c60ab335aaccc41f64e48f22dc7923102c"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceSettlementTests.cs",
+      "sha256": "d5504627eff09bd81db857cae08fddf3ae2eb23144b46aa7978a3023ec67b9a5"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceSettlementProcessTests.cs",
+      "sha256": "b14721cca453e0322cfe74f357b8bebeb136415b4f0c1e6839980ca9e6f44d62"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceSettlementTests.cs",
+      "sha256": "d28046e5deb7251cee9d48d1da74e9073d70b778a5433399abb62a257b128789"
+    }
+  ]
+}

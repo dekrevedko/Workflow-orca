@@ -68,6 +68,7 @@ internal sealed class DurableWorkflowDriver(
 
             if (aggregate.IsTerminal)
             {
+                processor.Admissions.ObserveTerminal(instanceId);
                 if (checkpointOption.HasValue)
                     await processor.SettleStoppedReservationsAsync(checkpointOption.Value, timeProvider.GetUtcNow(), cancellationToken)
                         .ConfigureAwait(false);
@@ -211,6 +212,7 @@ internal sealed class DurableWorkflowDriver(
                     conflictRetries++;
                     continue;
                 default:
+                    if (result.Outcome == DurableSegmentOutcome.Terminal) processor.Admissions.ObserveTerminal(instanceId);
                     // BudgetExhausted returns to the caller (DR-051/DR-AC-017): progress is
                     // committed, the last commit carried a fresh continuation record, and the
                     // worker turn is released so other instances advance fairly.

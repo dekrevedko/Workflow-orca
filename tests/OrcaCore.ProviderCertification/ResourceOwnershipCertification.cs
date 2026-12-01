@@ -70,7 +70,7 @@ public static partial class ResourceOwnershipCertification
         if (schedule is Case.PendingCut or Case.ReservationCut or Case.ActivationCut or Case.ConfirmationCut)
             AssertCuts(f, gate, stop);
         if (await RunSpecialAsync(f, gate, schedule)) return;
-        await f.CompleteAsync();
+        await f.CompleteAsync(schedule == Case.LegacyAttemptInFlight);
     }
 
     private static void AssertCuts(Fixture f, Capture gate, DurableResourceLeaseCommitBarrier stop)
@@ -240,7 +240,7 @@ public static partial class ResourceOwnershipCertification
             Assert.True((await Events.AppendAsync(new ProviderCommitBatch { StreamId = new(Instance), ExpectedVersion = current.StreamVersion,
                 Checkpoint = current with { Payload = updated.Serialize() } }, Ct)).IsSuccess);
         }
-        internal async Task CompleteAsync()
+        internal async Task CompleteAsync(bool conservativeInFlight = false)
         {
             await using var restarted = Actor();
             for (var turn = 0; turn < 12 && (await Events.LoadCheckpointAsync(Instance, Ct)).Value.Status != WorkflowInstanceStatus.Completed; turn++)
@@ -250,8 +250,50 @@ public static partial class ResourceOwnershipCertification
             Assert.True(Body.Calls == 1, "R03.ExactlyOneBody: recovery must enter the original body once");
             var history = await Events.LoadTailAsync(new(Instance), StreamVersion.Empty, Ct);
             var acquired = Assert.Single(history.OfType<WorkflowResourcePoolAcquiredEvent>());
-            var released = Assert.Single(history.OfType<WorkflowResourcePoolReleasedEvent>());
-            Assert.Equal(acquired.Tickets.OrderBy(t => t.PoolName), released.Tickets.OrderBy(t => t.PoolName));
+            if (conservativeInFlight)
+            {
+                // R03's historical f0 evidence remains unchanged. The current successor
+                // cannot infer pre-body freshness from a deliberately lost admission ack.
+                var quarantined = Assert.Single(DurableExecutionEnvelopeV2.Deserialize(final.Payload).OwnedObligations);
+                Assert.True(quarantined.LeasePhase == "Quarantined",
+                    "R03.LegacyInFlightKeepsAmbiguity: an old in-flight coordinate has no host-local acknowledged admission proof");
+                Assert.Equal(Lease.ProtectionToken, quarantined.ProtectionToken); Assert.Equal(Original, await TicketsAsync());
+                Assert.DoesNotContain(history, row => row is WorkflowResourcePoolReleasedEvent);
+                // This controlled fixture cuts before the old body; its new synchronous
+                // counter-only body has now returned through the awaited driver once.
+                var token = LeaseProtectionToken.Parse(quarantined.ProtectionToken!);
+                var confirmation = StopConfirmationId.Create("R05-legacy-body-joined");
+                var beforeConfirmation = (await new DurableAggregateLoader(Events).LoadAsync(Instance, Ct)).StreamVersion;
+                var recovery = Host.GetRequiredService<IDurableResourceLeaseRecovery>();
+                Assert.Equal(OrcaCore.Runtime.Protocol.ResourceGovernance.ProtectedWorkStopConfirmationStatus.Released,
+                    await recovery.ConfirmProtectedWorkStoppedAsync(token, confirmation, Ct));
+                Assert.Equal(Original, (await Pools.GetReleaseEvidenceAsync(token, Ct)).Value.ReleasedTickets.OrderBy(row => row.PoolName));
+                var closedCheckpoint = (await Events.LoadCheckpointAsync(Instance, Ct)).Value;
+                var closedLease = Assert.Single(DurableExecutionEnvelopeV2.Deserialize(closedCheckpoint.Payload).OwnedObligations);
+                Assert.Equal("Released", closedLease.LeasePhase); Assert.Equal(confirmation.Value, closedLease.AcceptedConfirmationId);
+                var closedW = (await new DurableAggregateLoader(Events).LoadAsync(Instance, Ct)).StreamVersion;
+                Assert.True(closedW.Value > beforeConfirmation.Value);
+                Assert.IsType<WorkflowExecutionPositionChangedEvent>(Assert.Single(await Events.LoadTailAsync(new(Instance), beforeConfirmation, Ct)));
+                var closedG = await Governance.LoadLatestAsync(Partition, Ct);
+                Assert.Equal(OrcaCore.Runtime.Protocol.ResourceGovernance.ProtectedWorkStopConfirmationStatus.AlreadyConfirmed,
+                    await recovery.ConfirmProtectedWorkStoppedAsync(token, confirmation, Ct));
+                Assert.Equal(closedW, (await new DurableAggregateLoader(Events).LoadAsync(Instance, Ct)).StreamVersion);
+                AssertHead(closedG, await Governance.LoadLatestAsync(Partition, Ct), "R03.LegacyStopReplayReadOnly");
+                Assert.Single(await Events.LoadTailAsync(new(Instance), beforeConfirmation, Ct));
+                TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R05-legacy-full-stop-before-terminal-replay",
+                    workflow = System.Text.Encoding.UTF8.GetString((await Events.LoadCheckpointAsync(Instance, Ct)).Value.Payload),
+                    active = (await Events.LoadCheckpointAsync(Instance, Ct)).Value.RuntimeState.ActiveResourceTickets,
+                    receipt = (await Pools.GetReleaseEvidenceAsync(token, Ct)).Value }));
+                Assert.Equal(DurableSegmentOutcome.Terminal, (await Runtime(restarted).DriveAsync(Instance, Ct)).Outcome);
+                Assert.Equal("Released", Assert.Single(DurableExecutionEnvelopeV2.Deserialize((await Events.LoadCheckpointAsync(Instance, Ct)).Value.Payload).OwnedObligations).LeasePhase);
+                history = await Events.LoadTailAsync(new(Instance), StreamVersion.Empty, Ct);
+            }
+            if (conservativeInFlight) Assert.Empty(history.OfType<WorkflowResourcePoolReleasedEvent>());
+            else
+            {
+                var released = Assert.Single(history.OfType<WorkflowResourcePoolReleasedEvent>());
+                Assert.Equal(acquired.Tickets.OrderBy(t => t.PoolName), released.Tickets.OrderBy(t => t.PoolName));
+            }
             if (Original.Length != 0) Assert.Equal(Original.Select(t => t.TicketId), acquired.Tickets.OrderBy(t => t.PoolName).Select(t => t.TicketId));
             Assert.Empty((await Pools.ListPoolsAsync(Ct)).SelectMany(p => p.HeldTickets));
             Assert.Equal(0, await ConfirmationCountAsync());

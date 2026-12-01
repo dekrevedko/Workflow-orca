@@ -10,7 +10,8 @@ namespace OrcaCore.Engine.Durable.Execution;
 internal sealed class DurableCommitPipeline(
     IWorkflowEventStore eventStore,
     DurableCommitMaterializer commitMaterializer,
-    DurableResourcePoolCommitEffects resourcePoolCommitEffects)
+    DurableResourcePoolCommitEffects resourcePoolCommitEffects,
+    Action<InstanceId>? onTerminalCommitted = null)
 {
     internal async Task<DurableCommandResult> CommitAsync(
         InstanceId instanceId,
@@ -55,6 +56,8 @@ internal sealed class DurableCommitPipeline(
                 aggregate.StreamVersion);
         }
 
+        if (decision.Events.Any(row => row is WorkflowCompletedEvent || row is WorkflowTerminalEvent))
+            onTerminalCommitted?.Invoke(instanceId);
         await resourcePoolCommitEffects.ReleaseCommittedTicketsAsync(decision.Events, decision.Checkpoint, cancellationToken)
             .ConfigureAwait(false);
         var version = appendResult.Value.NewVersion;

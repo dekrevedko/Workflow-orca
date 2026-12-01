@@ -19,6 +19,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         int commands,
         Stopwatch elapsed,
         FiberQuantumBudget quantumBudget,
+        Dictionary<StepThrottleOwner, DurableStepThrottleLease> grantedStepThrottles,
         CancellationToken cancellationToken)
     {
         var joinable = execution.Scopes.Values
@@ -44,6 +45,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         commands,
                         blockedFiber,
                         blockedInstruction,
+                        grantedStepThrottles,
                         cancellationToken).ConfigureAwait(false);
                 }
 

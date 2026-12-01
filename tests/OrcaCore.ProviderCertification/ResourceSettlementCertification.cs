@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
@@ -23,7 +24,16 @@ namespace OrcaCore.ProviderCertification;
 
 public static partial class ResourceSettlementCertification
 {
-    public enum Case { LeasedRetryWaitsForPhysicalReturn, LexicalScopeImpostor, FailedOutcomeQuarantinesBeforeMerge }
+    public enum Case
+    {
+        LeasedRetryWaitsForPhysicalReturn, LexicalScopeImpostor, FailedOutcomeQuarantinesBeforeMerge,
+        CleanImmediateRetry, CleanDelayedRetry, SharedRuntimeDuplicateCompletesClean,
+        RequiredBoundaryAndIndependentWDrift, ExpiryLosesToActiveLocalClaim,
+        CancellationRetiresReadyAdmission, TerminationRetiresReadyAdmission,
+        TerminalWinnerRejectsPreparedEntry, MixedFailedOwnerTerminalCleanup,
+        BlockedThrottleExpiresBeforePhysicalReturn, TransferredThrottleExpiresBeforeEntry, TransferredThrottleTerminatedBeforeEntry, EntryValidationFailureAfterDeadline,
+        RunnableLosesToLiveRuntimeScope
+    }
     public sealed class Schedules : TheoryData<Case> { public Schedules() { foreach (var row in Enum.GetValues<Case>()) Add(row); } }
     public sealed class State
     {
@@ -44,7 +54,16 @@ public static partial class ResourceSettlementCertification
         {
             case Case.LeasedRetryWaitsForPhysicalReturn: await RetryAsync(f); break;
             case Case.LexicalScopeImpostor: await LexicalAsync(f); break;
-            case Case.FailedOutcomeQuarantinesBeforeMerge: await FailedBranchAsync(f); break;
+            case Case.FailedOutcomeQuarantinesBeforeMerge or Case.MixedFailedOwnerTerminalCleanup: await FailedBranchAsync(f); break;
+            case Case.CleanImmediateRetry or Case.CleanDelayedRetry: await CleanRetryAsync(f); break;
+            case Case.SharedRuntimeDuplicateCompletesClean: await SharedDuplicateAsync(f); break;
+            case Case.RequiredBoundaryAndIndependentWDrift: await RequiredBoundaryAsync(f); break;
+            case Case.ExpiryLosesToActiveLocalClaim: await ExpiryClaimRaceAsync(f); break;
+            case Case.CancellationRetiresReadyAdmission or Case.TerminationRetiresReadyAdmission: await DirectTerminalAsync(f); break;
+            case Case.TerminalWinnerRejectsPreparedEntry: await TerminalBeforeEntryAsync(f); break;
+            case Case.EntryValidationFailureAfterDeadline: await EntryValidationFailureAsync(f); break;
+            case Case.RunnableLosesToLiveRuntimeScope: await RunnableScopeCollisionAsync(f); break;
+            case Case.BlockedThrottleExpiresBeforePhysicalReturn or Case.TransferredThrottleExpiresBeforeEntry or Case.TransferredThrottleTerminatedBeforeEntry: await ThrottleExpiryAsync(f); break;
             default: throw new ArgumentOutOfRangeException(nameof(schedule));
         }
     }
@@ -87,6 +106,8 @@ public static partial class ResourceSettlementCertification
         internal readonly List<Action> Finally = [];
         internal readonly CancellationToken Ct;
         internal readonly Case Schedule;
+        internal bool Throttled => Schedule is Case.BlockedThrottleExpiresBeforePhysicalReturn or Case.TransferredThrottleExpiresBeforeEntry or Case.TransferredThrottleTerminatedBeforeEntry;
+        internal readonly StructuredExecutionHostOptions Structured;
         internal readonly Clock Clock = new(DateTimeOffset.UnixEpoch.AddYears(60));
         internal readonly Gate Gate = new();
         internal readonly ResourceGovernancePartitionId Partition = ResourceGovernancePartitionId.Create("settlement-" + Guid.CreateVersion7().ToString("N"));
@@ -97,6 +118,9 @@ public static partial class ResourceSettlementCertification
         internal InstanceId Rival = null!;
         internal DurableOwnedObligationState Lease = null!;
         internal ResourcePoolTicket[] Original = [];
+        internal ResourcePoolTicket[] EligibleTerminalTickets = [];
+        internal Action? BeforeBodyFactory;
+        internal GovernanceReadProbe? GovernanceProbe;
         internal string? Operation;
         internal DateTimeOffset Deadline1;
         internal Task<StepResult>? FirstAuthorTask;
@@ -123,10 +147,14 @@ public static partial class ResourceSettlementCertification
         internal Fixture(Func<IServiceCollection> services, CancellationToken ct, Case schedule)
         {
             this.services = services; Ct = ct; Schedule = schedule;
+            Structured = new StructuredExecutionHostOptions { MaxConcurrentExecutionPathsPerInstance = 2,
+                StepThrottles = Throttled ? [StepExecutionThrottle.For<Body>(1)] : [] };
             Gate.OnFact = fact => { if (Owner is null) Owner = fact.InstanceId; };
             Host = Root();
+            if (schedule == Case.EntryValidationFailureAfterDeadline)
+                GovernanceProbe = new((ICheckpointGuardedResourceGovernanceStore)Host.GetRequiredService<IDurableResourceGovernanceStore>());
             var request = Request();
-            if (schedule == Case.FailedOutcomeQuarantinesBeforeMerge)
+            if (schedule is Case.FailedOutcomeQuarantinesBeforeMerge or Case.MixedFailedOwnerTerminalCleanup)
             {
                 OwnerDefinition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State())
                     .Parallel<string>(branches => branches
@@ -150,27 +178,32 @@ public static partial class ResourceSettlementCertification
                 builder.AcquireResources(request, lease =>
                 {
                     var step = lease.Then<Body>().WithStepTimeout(Timeout);
-                    if (schedule == Case.LeasedRetryWaitsForPhysicalReturn) step.WithRetry(2);
+                    if (schedule is Case.LeasedRetryWaitsForPhysicalReturn or Case.CleanImmediateRetry) step.WithRetry(2);
+                    if (schedule == Case.CleanDelayedRetry) step.WithRetry(2, TimeSpan.FromSeconds(5));
                 });
                 if (schedule == Case.LexicalScopeImpostor) builder.AcquireResources(request, lease => lease.Then<Body>());
                 OwnerDefinition = builder.End().Build();
             }
             RivalDefinition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State { Role = "B" })
-                .AcquireResources(request, lease => lease.Then<Body>()).End().Build();
+                .AcquireResources(request, lease => { var step = lease.Then<Body>(); if (Throttled) step.WithStepTimeout(Timeout); }).End().Build();
         }
         private static ResourceLeaseRequest Request() => ResourceLeaseRequest.Create(ResourceLeaseRequirement.Require(ResourcePoolName.Create("X")), ResourceLeaseRequirement.Require(ResourcePoolName.Create("Y"), 2));
         internal ServiceProvider Root()
         {
-            var collection = services().AddSingleton<TimeProvider>(Clock.TimeProvider).AddSingleton(this).AddTransient<Body>().AddTransient<AfterMerge>();
+            var collection = services().AddSingleton<TimeProvider>(Clock.TimeProvider).AddSingleton(this)
+                .AddTransient(_ => { BeforeBodyFactory?.Invoke(); return new Body(this); }).AddTransient<AfterMerge>();
+            if (GovernanceProbe is not null) collection.AddSingleton<IDurableResourceGovernanceStore>(GovernanceProbe);
             collection.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
-                StructuredExecution = new StructuredExecutionHostOptions { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },
+                StructuredExecution = Structured,
                 ResourcePools = new DurableResourcePoolOptions { PartitionId = Partition, Pools =
-                    [DurableResourcePoolDefinition.Create(ResourcePoolName.Create("X"), 1, TimeSpan.FromHours(1)), DurableResourcePoolDefinition.Create(ResourcePoolName.Create("Y"), 2, TimeSpan.FromHours(1))] }
+                    [DurableResourcePoolDefinition.Create(ResourcePoolName.Create("X"), Throttled ? 2 : 1, TimeSpan.FromHours(1)),
+                     DurableResourcePoolDefinition.Create(ResourcePoolName.Create("Y"), Throttled ? 4 : 2, TimeSpan.FromHours(1)),
+                     .. Schedule == Case.MixedFailedOwnerTerminalCleanup ? new[] { DurableResourcePoolDefinition.Create(ResourcePoolName.Create("Z"), 1, TimeSpan.FromHours(1)) } : []] }
             });
             var host = collection.BuildServiceProvider(); roots.Add(host); return host;
         }
-        internal Actor Actor() => new(this);
+        internal Actor Actor(DurableCommandRuntime? shared = null) => new(this, shared);
         internal async Task InitializeAsync(Type? providerType)
         {
             if (providerType is not null) await Host.GetServices<IHostedService>().Single(row => row.GetType().Assembly == providerType.Assembly).StartAsync(Ct);
@@ -182,9 +215,18 @@ public static partial class ResourceSettlementCertification
         internal async Task<StepResult> InvokeBodyAsync(StepContext<State> context, CancellationToken token)
         {
             if (context.State.Role == "B")
-            { Interlocked.Increment(ref RivalCalls); context.State.Value = 2; return new StepResult.Completed(); }
+            {
+                Interlocked.Increment(ref RivalCalls);
+                Physical.Enqueue(new("rival-entry", Environment.ProcessId, context.Execution.WorkflowInstanceId.ToString(), context.Execution.OperationId.Value,
+                    context.Execution.AttemptNumber, context.ResourceLease!.ProtectionToken.Value, Interlocked.Increment(ref Sequence), false));
+                context.State.Value = 2;
+                Physical.Enqueue(new("rival-return", Environment.ProcessId, context.Execution.WorkflowInstanceId.ToString(), context.Execution.OperationId.Value,
+                    context.Execution.AttemptNumber, context.ResourceLease.ProtectionToken.Value, Interlocked.Increment(ref Sequence), false));
+                return new StepResult.Completed();
+            }
             var ordinal = context.Execution.AttemptNumber; Interlocked.Increment(ref OwnerCalls);
-            Effects.Enqueue((ordinal, context.Execution.OperationId.Value, context.ResourceLease!.ProtectionToken.Value, "performed"));
+            if (!(ordinal == 1 && Schedule is Case.CleanImmediateRetry or Case.CleanDelayedRetry))
+                Effects.Enqueue((ordinal, context.Execution.OperationId.Value, context.ResourceLease!.ProtectionToken.Value, "performed"));
             var live = Interlocked.Increment(ref LiveCalls); MaximumLive = Math.Max(MaximumLive, live);
             Physical.Enqueue(new("entry", Environment.ProcessId, context.Execution.WorkflowInstanceId.ToString(), context.Execution.OperationId.Value,
                 ordinal, context.ResourceLease!.ProtectionToken.Value, Interlocked.Increment(ref Sequence), FirstAuthorTask?.IsCompleted == true));
@@ -202,6 +244,8 @@ public static partial class ResourceSettlementCertification
                     Assert.NotEqual(Original[0].ProviderGeneration, Original[1].ProviderGeneration);
                     using var registration = token.Register(() => TimeoutObserved.TrySetResult());
                     FirstEntered.TrySetResult();
+                    if (Schedule is Case.CleanImmediateRetry or Case.CleanDelayedRetry)
+                        return new StepResult.Failed(new WorkflowLifecycleException("Definite pre-effect failure for a clean retry."));
                     if (Schedule != Case.LexicalScopeImpostor) await FirstReturn.Task; // Intentionally ignores cancellation.
                     context.State.Value = 9999;
                 }
@@ -222,16 +266,18 @@ public static partial class ResourceSettlementCertification
                 Interlocked.Decrement(ref LiveCalls);
             }
         }
-        internal async Task<ResourcePoolTicket[]> TicketsAsync(InstanceId instance) => (await Pools.ListPoolsAsync(Ct)).SelectMany(pool => pool.HeldTickets).Where(row => row.HolderInstanceId.Equals(instance)).OrderBy(row => row.PoolName).ToArray();
+        internal async Task<ResourcePoolTicket[]> TicketsAsync(InstanceId instance) => (await Pools.ListPoolsAsync(Ct)).SelectMany(pool => pool.HeldTickets).Where(row => row.HolderInstanceId.Equals(instance) &&
+            !(Schedule == Case.MixedFailedOwnerTerminalCleanup && instance.Equals(Owner) && Lease is not null && row.HolderKey != Lease.HolderKey)).OrderBy(row => row.PoolName).ToArray();
         internal async Task<CheckpointWrite> CheckpointAsync() => (await EventStore.LoadCheckpointAsync(Owner, Ct)).Value;
         internal Task<IReadOnlyList<WorkflowEvent>> HistoryAsync() => EventStore.LoadTailAsync(new(Owner), StreamVersion.Empty, Ct);
         internal async Task<StreamVersion> VersionAsync() => (await new DurableAggregateLoader(EventStore).LoadAsync(Owner, Ct)).StreamVersion;
         internal async Task ObserveAsync(string phase)
         {
             var checkpoint = await CheckpointAsync(); var governance = await Governance.LoadLatestAsync(Partition, Ct);
-            TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase, W = (await VersionAsync()).Value,
+            var aggregate = await new DurableAggregateLoader(EventStore).LoadAsync(Owner, Ct);
+            TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase, W = aggregate.StreamVersion.Value, aggregate.ParkReason, aggregate.ErrorSummary, aggregate.Status,
                 checkpointW = checkpoint.StreamVersion.Value, G = governance.Version, workflow = Encoding.UTF8.GetString(checkpoint.Payload),
-                governance = Encoding.UTF8.GetString(governance.Record!.Payload.Span), physical = Physical.ToArray(), effects = Effects.ToArray(), OwnerCalls, RivalCalls, MergeCalls, AfterMergeCalls }));
+                governance = Encoding.UTF8.GetString(governance.Record!.Payload.Span), physical = Physical.ToArray(), effects = Effects.Select(row => new { row.Ordinal, row.Operation, row.Token, row.Phase }).ToArray(), OwnerCalls, RivalCalls, MergeCalls, AfterMergeCalls }));
         }
         public async ValueTask DisposeAsync()
         {
@@ -247,10 +293,13 @@ public static partial class ResourceSettlementCertification
         internal readonly ServiceProvider Host;
         internal readonly DurableHandoffPortProbe Port;
         internal readonly DurableWorkflowRuntime Runtime;
+        internal readonly DurableCommandRuntime CommandRuntime;
+        internal readonly DurableCommandProcessor Processor;
+        internal readonly DurableDefinitionRegistry Definitions;
         internal readonly ConcurrentQueue<NativeCut> Cuts = new();
         internal Func<ProviderCommitBatch, CancellationToken, Task>? Before { get; set; }
         internal Func<NativeCut, CancellationToken, Task>? After;
-        internal Actor(Fixture f)
+        internal Actor(Fixture f, DurableCommandRuntime? shared)
         {
             Fixture = f; Host = f.Root(); Port = new(f) { Inner = f.EventStore };
             Port.Append = async (batch, token) =>
@@ -267,8 +316,12 @@ public static partial class ResourceSettlementCertification
                 }
                 return result;
             };
-            var processor = new DurableCommandProcessor(Port, Host.GetRequiredService<IResourcePoolStore>()) { LeaseCertificationGate = f.Gate };
-            Runtime = new DurableWorkflowRuntime(processor, new DurableDefinitionRegistry(Host), f.Clock.TimeProvider, projectionStore: f.ProjectionStore);
+            CommandRuntime = shared ?? new DurableCommandRuntime(Port, Host.GetRequiredService<IResourcePoolStore>());
+            Processor = new DurableCommandProcessor(CommandRuntime) { LeaseCertificationGate = f.Gate };
+            Definitions = new DurableDefinitionRegistry(f.Structured, Host);
+            Runtime = new DurableWorkflowRuntime(Processor, Definitions, f.Clock.TimeProvider,
+                driverBudget: f.Schedule is Case.RequiredBoundaryAndIndependentWDrift or Case.ExpiryLosesToActiveLocalClaim or Case.CancellationRetiresReadyAdmission or Case.TerminationRetiresReadyAdmission or Case.TerminalWinnerRejectsPreparedEntry or Case.EntryValidationFailureAfterDeadline or Case.RunnableLosesToLiveRuntimeScope ? new(1, TimeSpan.FromSeconds(30)) : null,
+                projectionStore: f.ProjectionStore);
             Runtime.RegisterDefinition(f.OwnerDefinition); Runtime.RegisterDefinition(f.RivalDefinition);
         }
     }

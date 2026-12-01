@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
@@ -19,7 +18,6 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
     private readonly IServiceProvider? serviceProvider;
     private readonly int maxConcurrentExecutionPathsPerInstance;
     private readonly DurableStepThrottleCoordinator stepThrottles;
-    private readonly ConcurrentDictionary<StepThrottleOwner, DurableStepThrottleLease> grantedStepThrottles = [];
 
     internal DurableFiberDriverExecutor(
         WorkflowDefinition<TState> definition,

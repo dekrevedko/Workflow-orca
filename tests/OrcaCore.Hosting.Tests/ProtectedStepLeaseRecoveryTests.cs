@@ -318,7 +318,16 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
                 }
                 await RacePromotedWaiterAsync(waiter, queuedVersion, registered.WaitId, grant, successor,
                     wakePath, IngressAsync, async probe => Assert.Equal(waiter, await StartWaiterAsync(probe)),
-                    () => finishB.TrySetResult(), token);
+                    () => finishB.TrySetResult(), async () =>
+                    {
+                        // Use the controller's live provider: the winning facade has disposed
+                        // its own root by this cut. Empty in-flight state alone is also true
+                        // before admission, so positively require its committed body result.
+                        var settled = await CheckpointAsync(host, waiter, token);
+                        Assert.DoesNotContain(DurableExecutionEnvelopeV2.Deserialize(settled.Payload).Fibers, row => row.AttemptInFlight);
+                        Assert.Single((await JournalAsync(host, waiter, token)).OfType<WorkflowStepCompletedEvent>(),
+                            row => row.StepPath == "root/1/lease/0");
+                    }, token);
             }
             else if (wakePath == "GrantEvent")
             {

@@ -98,7 +98,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 envelope)
             {
                 ExpectedStreamVersion = currentVersion,
-                PreserveOwnership = preserveOwnership
+                PreserveOwnership = preserveOwnership && envelope?.ContentType != DurableExecutionEnvelopeV2.ContentType
             },
             CancellationToken.None)).ConfigureAwait(false);
         return timedOut.Outcome == DurableCommandOutcome.Committed
@@ -157,7 +157,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 CancelWaitIds = cleanup.WaitIds,
                 CancelTimerIds = cleanup.TimerIds,
                 TerminalFiberIds = cleanup.TerminalFiberIds,
-                PreserveOwnership = HasQuarantinedCapacity(ownedObligations)
+                PreserveOwnership = false
             },
             cancellationToken)).ConfigureAwait(false);
         return completion.Outcome == DurableCommandOutcome.Committed
