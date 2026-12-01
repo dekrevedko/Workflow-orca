@@ -31,7 +31,11 @@ public static partial class ResourceSettlementCertification
         var target = ordered[1]; var original = (await f.EventStore.LoadCheckpointAsync(target.Instance, f.Ct)).Value;
         var canonical = DurableExecutionEnvelopeV2.Deserialize(original.Payload);
         TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new
-            { phase = "R07-integrity-native-eligible-order", earlier = ordered[0], damagedTarget = target, intact }));
+        {
+            phase = "R07-integrity-native-eligible-order",
+            earlier = new { InstanceId = ordered[0].Instance, ProtectionToken = ordered[0].Token },
+            damagedTarget = new { InstanceId = target.Instance, ProtectionToken = target.Token }, intact
+        }));
         foreach (var phase in new string?[] { "FuturePhase", null, "0", "2", "999", "held" })
         {
             var changed = canonical with { OwnedObligations = canonical.OwnedObligations.Select(row => row.ProtectionToken == target.Token.Value
@@ -59,7 +63,8 @@ public static partial class ResourceSettlementCertification
                 Assert.Equal(history.Select(row => row.EventId), (await f.EventStore.LoadTailAsync(new(target.Instance), StreamVersion.Empty, f.Ct)).Select(row => row.EventId));
                 TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new
                 {
-                    phase = "R07-unsupported-phase-public-observation", injectedPhase = phase, target, W = observed.StreamVersion.Value,
+                    phase = "R07-unsupported-phase-public-observation", injectedPhase = phase,
+                    target = new { InstanceId = target.Instance, ProtectionToken = target.Token }, W = observed.StreamVersion.Value,
                     G = g.Version, returned, getError = getError?.Message, enumerationError = enumerationError?.Message, emitted,
                     beforeReads, afterGetReads, afterEnumerationReads, afterUnknownReads = events.FullReads.Count
                 }));
@@ -67,7 +72,19 @@ public static partial class ResourceSettlementCertification
                     getError.Message == "A resource lease diagnostic has an unsupported phase." && enumerationError.Message == getError.Message,
                     "R07.UnsupportedPhaseFailsVisibly:" + (phase ?? "null"));
             }
-            finally { await ManagementPublishPayloadAsync(f, target.Instance, original, canonical); }
+            finally
+            {
+                var beforeRestore = (await f.EventStore.LoadCheckpointAsync(target.Instance, f.Ct)).Value.StreamVersion;
+                await ManagementPublishPayloadAsync(f, target.Instance, original, canonical);
+                var restored = (await f.EventStore.LoadCheckpointAsync(target.Instance, f.Ct)).Value;
+                Assert.Equal(beforeRestore.Value + 1, restored.StreamVersion.Value); Assert.Equal(original.Payload, restored.Payload);
+                TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new
+                {
+                    phase = "R07-integrity-canonical-native-restore", injectedPhase = phase, InstanceId = target.Instance,
+                    beforeRestore = beforeRestore.Value, afterRestore = restored.StreamVersion.Value,
+                    payloadSha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(restored.Payload))
+                }));
+            }
         }
 
         f.Clock.Advance(TimeSpan.FromHours(1)); await f.Pools.ExpireTicketsAsync(f.Clock.Now, f.Ct);

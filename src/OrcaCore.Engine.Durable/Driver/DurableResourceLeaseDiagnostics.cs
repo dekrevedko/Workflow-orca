@@ -98,14 +98,15 @@ internal sealed class DurableResourceLeaseDiagnostics(
         IReadOnlyList<ResourcePoolSnapshot> pools,
         CancellationToken cancellationToken)
     {
+        if (!Enum.TryParse<DurableResourceLeaseObligationStatus>(obligation.LeasePhase, out var status) ||
+            !Enum.IsDefined(status) || !string.Equals(obligation.LeasePhase, status.ToString(), StringComparison.Ordinal))
+            throw new InvalidOperationException("A resource lease diagnostic has an unsupported phase.");
         var providerTickets = pools
             .SelectMany(pool => pool.HeldTickets)
             .Where(ticket =>
                 ticket.HolderInstanceId.Equals(workflow.InstanceId) &&
                 string.Equals(ticket.HolderKey, obligation.HolderKey, StringComparison.Ordinal))
             .ToDictionary(ticket => ticket.TicketId.ToString("N"), StringComparer.Ordinal);
-        var status = Enum.TryParse<DurableResourceLeaseObligationStatus>(
-            obligation.LeasePhase, out var parsed) ? parsed : DurableResourceLeaseObligationStatus.Queued;
         IReadOnlyList<ResourcePoolTicket> original = [];
         ResourcePoolReleaseEvidence? receiptMarks = null;
         var owningWorkflow = checkpoint.InstanceId.Equals(workflow.InstanceId) && envelope.InstanceId.Equals(workflow.InstanceId);
