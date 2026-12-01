@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R06 locally qualified; R07 membership, phase integrity, quarantine age, latest-head and split-read cases reviewed. Legacy/retry/backoff and combined qualification remain. Final area/hosted gates remain open. The owner authorized automatic
+Status: R00–R06 locally qualified; R07 membership, phase integrity, quarantine age, latest-head, split-read, retry and hosted pacing cases reviewed. Legacy and combined qualification remain. Final area/hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -252,3 +252,11 @@ result externally/read-only rather than creating a self-referential commit loop.
   102payload packet and all4,230paths/4,032Gitblobs checked. No production or new
   model change. See R07-astra-latest-readcut-implementation-review.md. Legacy,
   InMemory retry, hosted pacing, combined R07 and final R08 remain open.
+- R07 retry/hosted tests-only candidate889d2762 is approved by all three Astra
+  peers: native5 (only3new),3x32genuine CAS losses, exact successful/replay/conflict
+  and full state, real hosted5s/20s T25 recovery and joined T0 cancellation,
+  4source kills/8flanks. Exact489,173byte/70payload packet and all4,237paths/
+  4,039Gitblobs checked. Initial compile-error control and c82 trial are not
+  qualified. Current provisional accounting93 before LegacyResizeReplay3; no new
+  product/model change. See R07-astra-retry-hosted-implementation-review.md.
+  Continue automatically to legacy replay and combined R07, then final R08 gates.
