@@ -1,0 +1,183 @@
+{
+  "productHead": "200acc78743aea8c65a21cc20166bef43e5039d3",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceSettlementTests.cs",
+      "sha256": "3a0ba74ff3a4cdf7ba7956cc81909d712aa8735fb0298ca2a3579971b4ddbe8a"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.cs",
+      "sha256": "54d079193ba0440a0fd70eeb2923d3e9aa37f87a755ff9f4a2065658cb6ae33e"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Schedules.cs",
+      "sha256": "007ddb7cb32d0e86e38f737d37a4688460953c2efeee0fc78045c948024b48bc"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementProcessCertification.Controller.cs",
+      "sha256": "a6c972c71efea82303e48225efa4802b206909c2836da487df397c80fa91757d"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementProcessCertification.cs",
+      "sha256": "46af2ea1a546dbcf145ce7b7f4a8de9aae434d519e07b4dd1da7801485e5143d"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceSettlementProcessTests.cs",
+      "sha256": "24b8822901b53759d707c9ba543c01c60ab335aaccc41f64e48f22dc7923102c"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceSettlementTests.cs",
+      "sha256": "d5504627eff09bd81db857cae08fddf3ae2eb23144b46aa7978a3023ec67b9a5"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceSettlementProcessTests.cs",
+      "sha256": "b14721cca453e0322cfe74f357b8bebeb136415b4f0c1e6839980ca9e6f44d62"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceSettlementTests.cs",
+      "sha256": "d28046e5deb7251cee9d48d1da74e9073d70b778a5433399abb62a257b128789"
+    }
+  ],
+  "runs": [
+    {
+      "path": ".codex-run/resource-coverage/R05-development/hardened-baseline-4/ProviderCertification.trx",
+      "sha256": "94a64b8712528915451da797b85dd3d474641ee3356a904e0d2d1db371cad15b",
+      "nativeExit": 1,
+      "counters": {
+        "total": "3",
+        "executed": "3",
+        "passed": "2",
+        "failed": "1",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryResourceSettlementTests.ResourceSettlement_Protocol(schedule: LeasedRetryWaitsForPhysicalReturn)",
+          "outcome": "Passed",
+          "message": null
+        },
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryResourceSettlementTests.ResourceSettlement_Protocol(schedule: LexicalScopeImpostor)",
+          "outcome": "Passed",
+          "message": null
+        },
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryResourceSettlementTests.ResourceSettlement_Protocol(schedule: FailedOutcomeQuarantinesBeforeMerge)",
+          "outcome": "Failed",
+          "message": "R05.ChildFailureOwnsQuarantine: the failed child and detached complete obligation must share one native W commit"
+        }
+      ]
+    },
+    {
+      "path": ".codex-run/resource-coverage/R05-development/hardened-baseline-4/Providers.PostgreSql.Tests.trx",
+      "sha256": "06b457eb3e2e8d5191dd64cbfd02ceab3b023c51dfce39d3dbddafb3efdf097f",
+      "nativeExit": 1,
+      "counters": {
+        "total": "5",
+        "executed": "5",
+        "passed": "2",
+        "failed": "3",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceSettlementTests.ResourceSettlement_Protocol(schedule: LeasedRetryWaitsForPhysicalReturn)",
+          "outcome": "Passed",
+          "message": null
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceSettlementProcessTests.ResourceSettlement_ProcessDeath(expired: True)",
+          "outcome": "Failed",
+          "message": "R05.RecoveredScopeQuarantine: independent native entry/failure W must retain the complete original obligation before acknowledgement"
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceSettlementProcessTests.ResourceSettlement_ProcessDeath(expired: False)",
+          "outcome": "Failed",
+          "message": "R05.RecoveredEntryAmbiguous: an actual post-entry process loss must commit ambiguity before redispatch"
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceSettlementTests.ResourceSettlement_Protocol(schedule: LexicalScopeImpostor)",
+          "outcome": "Passed",
+          "message": null
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceSettlementTests.ResourceSettlement_Protocol(schedule: FailedOutcomeQuarantinesBeforeMerge)",
+          "outcome": "Failed",
+          "message": "R05.ChildFailureOwnsQuarantine: the failed child and detached complete obligation must share one native W commit"
+        }
+      ]
+    },
+    {
+      "path": ".codex-run/resource-coverage/R05-development/hardened-baseline-4/Providers.SqlServer.Tests.trx",
+      "sha256": "3f6ef480b77d9e7cbede80386de8393293a7eff6e16b9f61e41df7a0d719287e",
+      "nativeExit": 1,
+      "counters": {
+        "total": "5",
+        "executed": "5",
+        "passed": "2",
+        "failed": "3",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceSettlementProcessTests.ResourceSettlement_ProcessDeath(expired: True)",
+          "outcome": "Failed",
+          "message": "R05.RecoveredScopeQuarantine: independent native entry/failure W must retain the complete original obligation before acknowledgement"
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceSettlementTests.ResourceSettlement_Protocol(schedule: LexicalScopeImpostor)",
+          "outcome": "Passed",
+          "message": null
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceSettlementTests.ResourceSettlement_Protocol(schedule: FailedOutcomeQuarantinesBeforeMerge)",
+          "outcome": "Failed",
+          "message": "R05.ChildFailureOwnsQuarantine: the failed child and detached complete obligation must share one native W commit"
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceSettlementTests.ResourceSettlement_Protocol(schedule: LeasedRetryWaitsForPhysicalReturn)",
+          "outcome": "Passed",
+          "message": null
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceSettlementProcessTests.ResourceSettlement_ProcessDeath(expired: False)",
+          "outcome": "Failed",
+          "message": "R05.RecoveredEntryAmbiguous: an actual post-entry process loss must commit ambiguity before redispatch"
+        }
+      ]
+    }
+  ]
+}
