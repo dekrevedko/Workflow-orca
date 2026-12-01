@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R06 locally qualified; R07 membership, phase integrity, quarantine age, latest-head, split-read, retry and hosted pacing cases reviewed. Legacy native reds are reviewed; compatibility choice, repair and combined qualification remain. Final area/hosted gates remain open. The owner authorized automatic
+Status: R00–R06 locally qualified; R07 membership, phase integrity, quarantine age, latest-head, split-read, retry and hosted pacing cases reviewed. Legacy native reds and default technical design are reviewed; authorized branch repair and combined qualification remain. Final area/hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -286,3 +286,9 @@ result externally/read-only rather than creating a self-referential commit loop.
   and exact contract/diagnostic/release-note text. See
   R07-astra-legacy-repair-option-review.md. The owner's compatibility choice is
   still pending; do not treat silence or these technical reviews as acceptance.
+- R07 implementation gate selects technical optionb1331825 under the user's
+  explicit automatic-area branch authorization. The session's owner-before-code
+  restriction was unnecessarily narrow and is superseded for reversible branch
+  implementation by R07-legacy-resize-implementation-gate.md. No owner/outside or
+  deployment acceptance is inferred. Continue the selected repair, exact tests,
+  eight faults/sixteen flanks, Astra implementation/evidence and combined/R08 gates.
