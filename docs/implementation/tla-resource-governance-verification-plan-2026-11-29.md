@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R04 locally qualified; R05 native defects reproduced; repair design approved, bounded model gate pending. Final area/hosted gates remain open. The owner authorized automatic
+Status: R00–R04 locally qualified; R05 native defects reproduced; repair design and bounded model gate approved, implementation active. Final area/hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -157,3 +157,9 @@ result externally/read-only rather than creating a self-referential commit loop.
   40 strict specs,12 fresh packages and243 ordinary cases (overlapping coverage).
   Compact archive retains113 payloads plus manifest, about520 KB. R05 and final
   R08 actual-head/hosted gates remain open.
+
+- R05 repair design668cc68b and tests-only baselinee678127a are committed. The
+  exact13-row baseline has6 passes/7 ExpectedRed; it is not product qualification.
+  Astra approved LeaseDispatch41b9f67c bounded development gate:30 profiles,
+  normal8,050,915 distinct/zero queue,12 named mutation and17 reachability traces.
+  Runtime repair and fresh current-source/provider/guard/hosted gates remain open.
