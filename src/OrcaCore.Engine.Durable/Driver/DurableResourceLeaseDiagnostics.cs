@@ -195,7 +195,7 @@ internal sealed class DurableResourceLeaseDiagnostics(
             status,
             tickets,
             status == DurableResourceLeaseObligationStatus.Quarantined
-                ? workflow.UpdatedAt
+                ? obligation.LeaseQuarantinedAt
                 : null,
             obligation.AcceptedConfirmationId is null
                 ? null

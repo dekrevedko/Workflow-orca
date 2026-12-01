@@ -51,14 +51,15 @@ public static partial class ResourceSettlementCertification
             await AwaitSignalAsync(f, resolved.Task, running, "R05.PreparedEntryCut: actual DI factory must resolve after claim and before author invocation");
             Assert.Equal(0, f.OwnerCalls); Assert.Equal(1, actor.CommandRuntime.Admissions.Count);
             var checkpoint = await f.CheckpointAsync(); var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+            var commandAt = f.Clock.Now;
             var completed = envelope with
             {
                 Fibers = envelope.Fibers.Select(row => row with { Phase = DurableFiberPhase.Completed, AttemptInFlight = false, TimeoutDeadline = null }).ToArray(),
-                OwnedObligations = envelope.OwnedObligations.Select(row => row with { LeasePhase = "Quarantined" }).ToArray()
+                OwnedObligations = envelope.OwnedObligations.Select(row => row with { LeasePhase = "Quarantined", LeaseQuarantinedAt = commandAt }).ToArray()
             };
             var other = f.Actor(); var command = CommandId.New();
             Assert.Equal(DurableCommandOutcome.Committed, (await other.Processor.ProcessAsync(new DurableCompleteCommand(
-                command, f.Owner, f.Clock.Now, "other-root-terminal-wins", completed) { ExpectedStreamVersion = await f.VersionAsync() }, f.Ct)).Outcome);
+                command, f.Owner, commandAt, "other-root-terminal-wins", completed) { ExpectedStreamVersion = await f.VersionAsync() }, f.Ct)).Outcome);
             var wonW = await f.VersionAsync(); var wonG = (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version;
             Assert.Equal(1, actor.CommandRuntime.Admissions.Count); // The OTHER root did not clear this local handle.
             release.Set(); await running;

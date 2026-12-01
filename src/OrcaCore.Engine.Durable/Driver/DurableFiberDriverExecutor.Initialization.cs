@@ -342,7 +342,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         }
 
         ownedObligations.Remove(obligation);
-        var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations);
+        var occurredAt = context.TimeProvider.GetUtcNow();
+        var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations, occurredAt);
         DurableCommandResult commit;
         DurableSegmentResult result;
         if (RootFailed(execution))
@@ -351,7 +352,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 new DurableStepFailedCommand(
                     CommandId.New(),
                     context.InstanceId,
-                    context.TimeProvider.GetUtcNow(),
+                    occurredAt,
                     instruction.Path,
                     $"{failure.Code}: {failure.Message}",
                     BuildEnvelope(context, execution, state, ownedObligations))
@@ -370,7 +371,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 new DurableFiberFailedCommand(
                     CommandId.New(),
                     context.InstanceId,
-                    context.TimeProvider.GetUtcNow(),
+                    occurredAt,
                     instruction.Path,
                     $"{failure.Code}: {failure.Message}",
                     BuildEnvelope(context, execution, state, ownedObligations))

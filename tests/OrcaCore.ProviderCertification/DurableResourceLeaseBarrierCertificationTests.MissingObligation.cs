@@ -86,7 +86,21 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
             }, token)).IsSuccess);
         }
 
-        var result = await Runtime(events).DriveAsync(instance, token);
+        DateTimeOffset? quarantineAt = null;
+        ProviderCommitBatch? quarantineBatch = null;
+        var observed = new DagEventStoreProbe { Inner = events, AfterAppend = batch =>
+        {
+            if (batch.Checkpoint is not { } cp) return;
+            var row = DurableExecutionEnvelopeV2.Deserialize(cp.Payload).OwnedObligations.SingleOrDefault(value => value.ProtectionToken == occurrence.Value);
+            if (row?.LeasePhase != "Quarantined") return;
+            if (quarantineBatch is null)
+            {
+                quarantineBatch = batch;
+                quarantineAt = Assert.Single(batch.Events.Select(value => value.OccurredAt).Distinct());
+            }
+            Assert.True(row.LeaseQuarantinedAt == quarantineAt, "R07.ChildNativeQuarantineTransitionStamp:");
+        }};
+        var result = await Runtime(observed).DriveAsync(instance, token);
         var tail = await events.LoadTailAsync(stream, checkpoint.StreamVersion, token);
         if (removeObligation)
         {
@@ -116,7 +130,10 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
         var retained = DurableExecutionEnvelopeV2.Deserialize(completed.Payload);
         var child = Assert.Single(retained.OwnedObligations, row => row.ProtectionToken == occurrence.Value);
         Assert.True(child.LeasePhase == "Quarantined", "R05.RecoveredChildRetainsExactLease: an acknowledged-lost child retains ownership after successful recovery");
-        Assert.Equal(JsonSerializer.Serialize(lease with { LeasePhase = "Quarantined" }), JsonSerializer.Serialize(child));
+        Assert.NotNull(quarantineBatch); Assert.NotNull(quarantineAt);
+        var committedEntry = tail.Skip(checked((int)(quarantineBatch.ExpectedVersion.Value - checkpoint.StreamVersion.Value))).Take(quarantineBatch.Events.Count).ToArray();
+        Assert.Equal(quarantineBatch.Events.Select(row => row.EventId), committedEntry.Select(row => row.EventId));
+        Assert.Equal(JsonSerializer.Serialize(lease with { LeasePhase = "Quarantined", LeaseQuarantinedAt = quarantineAt }), JsonSerializer.Serialize(child));
         Assert.Equal(JsonSerializer.Serialize(previous), JsonSerializer.Serialize(Assert.Single(retained.OwnedObligations,
             row => row.ProtectionToken == previous.ProtectionToken)));
         Assert.Equal(original, Assert.Single((await pools.GetPoolAsync(pool.Value, token)).Value.HeldTickets));
@@ -135,7 +152,7 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
         var released = (await events.LoadCheckpointAsync(instance, token)).Value;
         var tombstone = Assert.Single(DurableExecutionEnvelopeV2.Deserialize(released.Payload).OwnedObligations,
             row => row.ProtectionToken == occurrence.Value);
-        Assert.Equal(JsonSerializer.Serialize(lease with { LeasePhase = "Released", AcceptedConfirmationId = confirmation.Value }), JsonSerializer.Serialize(tombstone));
+        Assert.Equal(JsonSerializer.Serialize(child with { LeasePhase = "Released", AcceptedConfirmationId = confirmation.Value }), JsonSerializer.Serialize(tombstone));
         var confirmationTail = await events.LoadTailAsync(stream, completed.StreamVersion, token);
         Assert.IsType<WorkflowExecutionPositionChangedEvent>(Assert.Single(confirmationTail));
         var settledPool = (await pools.GetPoolAsync(pool.Value, token)).Value;

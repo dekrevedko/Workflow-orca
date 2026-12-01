@@ -129,7 +129,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
     private static TerminalFiberCleanup RemoveTerminalFiberObligations(
         StructuredExecutionState execution,
-        IList<DurableOwnedObligationState> ownedObligations)
+        IList<DurableOwnedObligationState> ownedObligations,
+        DateTimeOffset occurredAt)
     {
         var terminalFiberIds = execution.Fibers.Values
             .Where(fiber => fiber.Phase is FiberPhase.Completed or FiberPhase.Failed or FiberPhase.Cancelled)
@@ -140,7 +141,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                      row.Kind == DurableOwnedObligationKind.Resource &&
                      row.LeasePhase == nameof(DurableLeaseObligationPhase.AmbiguousHeld)).ToArray())
             ownedObligations[ownedObligations.IndexOf(obligation)] = obligation with
-            { LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined) };
+            { LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined), LeaseQuarantinedAt = occurredAt };
         var cancelled = ownedObligations
             .Where(obligation =>
                 terminalFiberIds.Contains(new FiberId(obligation.FiberId)) &&

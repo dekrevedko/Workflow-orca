@@ -188,17 +188,24 @@ public static partial class ResourceSettlementProcessCertification
                 Assert.True(replay.LeasePhase == "AmbiguousHeld", "R05.RecoveredEntryAmbiguous: an actual post-entry process loss must commit ambiguity before redispatch");
             }
             var boundaryLease = boundaryEnvelope.OwnedObligations.SingleOrDefault(row => row.ProtectionToken == seed.Token);
+            var committed = (await File.ReadAllLinesAsync(Path.Combine(directory, "recover-commits.jsonl"), ct)).Select(row => JsonSerializer.Deserialize<NativeCommit>(row)!).ToArray();
+            var quarantineEntry = Assert.Single(committed.SelectMany(row => row.QuarantineEntries ?? []), row => row.Token == seed.Token);
             Assert.True(boundaryLease?.LeasePhase == (expired ? "Quarantined" : "AmbiguousHeld"),
                 "R05.RecoveredScopeQuarantine: independent native entry/failure W must retain the complete original obligation before acknowledgement");
-            Assert.Equal(JsonSerializer.Serialize(lease with { LeasePhase = boundaryLease.LeasePhase }), JsonSerializer.Serialize(boundaryLease));
+            Assert.Equal(JsonSerializer.Serialize(lease with { LeasePhase = boundaryLease.LeasePhase,
+                LeaseQuarantinedAt = expired ? quarantineEntry.At : null }), JsonSerializer.Serialize(boundaryLease));
             if (!expired) Assert.Equal(Assert.Single(entries, row => row.Pid == recovered.Id).W, atBoundary.StreamVersion.Value);
             var final = (await events.LoadCheckpointAsync(owner, ct)).Value;
             Assert.Equal(expired ? WorkflowInstanceStatus.Failed : WorkflowInstanceStatus.Completed, final.Status);
             var env = DurableExecutionEnvelopeV2.Deserialize(final.Payload);
             var detached = env.OwnedObligations.SingleOrDefault(row => row.ProtectionToken == seed.Token);
             Assert.True(detached?.LeasePhase == "Quarantined", "R05.RecoveredScopeQuarantine: a lost submitter retains full capacity after recovery outcome");
-            Assert.Equal(JsonSerializer.Serialize(lease with { LeasePhase = detached.LeasePhase }), JsonSerializer.Serialize(detached));
+            Assert.Equal(JsonSerializer.Serialize(lease with { LeasePhase = detached.LeasePhase, LeaseQuarantinedAt = quarantineEntry.At }), JsonSerializer.Serialize(detached));
             var history = await events.LoadTailAsync(new(owner), StreamVersion.Empty, ct);
+            Assert.NotEqual("Quarantined", quarantineEntry.PriorPhase);
+            var transitionEvents = history.Skip(checked((int)quarantineEntry.PriorW)).Take(quarantineEntry.EventIds.Length).ToArray();
+            Assert.NotEmpty(transitionEvents); Assert.Equal(quarantineEntry.EventIds, transitionEvents.Select(row => row.EventId));
+            Assert.All(transitionEvents, row => Assert.Equal(quarantineEntry.At, row.OccurredAt));
             Assert.DoesNotContain(history, row => row is WorkflowResourcePoolReleasedEvent);
             if (expired)
             {
@@ -217,6 +224,8 @@ public static partial class ResourceSettlementProcessCertification
             var receipt = (await pools.GetReleaseEvidenceAsync(token, ct)).Value; Assert.Equal(confirmation, receipt.ConfirmationId);
             Assert.Equal(original, receipt.ReleasedTickets.OrderBy(row => row.PoolName));
             Assert.Equal(ProtectedWorkStopConfirmationStatus.AlreadyConfirmed, await recovery.ConfirmProtectedWorkStoppedAsync(token, confirmation, ct));
+            var tombstone = Assert.Single(DurableExecutionEnvelopeV2.Deserialize((await events.LoadCheckpointAsync(owner, ct)).Value.Payload).OwnedObligations, row => row.ProtectionToken == seed.Token);
+            Assert.Equal(JsonSerializer.Serialize(detached with { LeasePhase = "Released", AcceptedConfirmationId = confirmation.Value }), JsonSerializer.Serialize(tombstone));
             var promoted = (await pools.ListPoolsAsync(ct)).SelectMany(row => row.HeldTickets).Where(row => row.HolderInstanceId.Equals(rival)).OrderBy(row => row.PoolName).ToArray();
             Assert.Equal(original.Select(row => row.ProviderGeneration + 1), promoted.Select(row => row.ProviderGeneration));
             Assert.Equal(new[] { ("X",1), ("Y",2) }, promoted.Select(row => (row.PoolName, row.Count)));

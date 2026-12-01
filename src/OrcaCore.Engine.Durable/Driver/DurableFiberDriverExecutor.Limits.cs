@@ -87,12 +87,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             return new BranchReturnCommit(execution, currentVersion, terminal);
         }
 
-        var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations);
+        var occurredAt = context.TimeProvider.GetUtcNow();
+        var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations, occurredAt);
         var committed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableStepCompletedCommand(
                 CommandId.New(),
                 context.InstanceId,
-                context.TimeProvider.GetUtcNow(),
+                occurredAt,
                 $"{instruction.Path}:branch-return",
                 BuildEnvelope(context, execution, state, ownedObligations))
             {
@@ -129,12 +130,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             exception.Message);
         execution = FailFiberAndAncestors(execution, fiber, failure);
         RemoveConsumedObligation(ownedObligations, consumedWaitId);
-        var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations);
+        var occurredAt = context.TimeProvider.GetUtcNow();
+        var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations, occurredAt);
         var failedReturn = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableStepFailedCommand(
                 CommandId.New(),
                 context.InstanceId,
-                context.TimeProvider.GetUtcNow(),
+                occurredAt,
                 $"{instruction.Path}:branch-return",
                 $"{failure.Code}: {failure.Message}",
                 BuildEnvelope(context, execution, state, ownedObligations))

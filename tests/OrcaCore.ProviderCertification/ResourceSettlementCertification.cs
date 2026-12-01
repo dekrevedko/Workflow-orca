@@ -135,6 +135,7 @@ public static partial class ResourceSettlementCertification
         internal readonly ConcurrentQueue<Physical> Physical = new();
         internal readonly ConcurrentQueue<(int Ordinal, string Operation, string Token, string Phase)> Effects = new();
         internal readonly ConcurrentQueue<(long Order, bool Returned, ProviderCommitBatch Batch)> RetryProposals = new();
+        internal readonly ConcurrentDictionary<string, (long W, DateTimeOffset At)> QuarantineEntries = new(StringComparer.Ordinal);
         internal int OwnerCalls, RivalCalls, LiveCalls, MaximumLive, MergeCalls, AfterMergeCalls;
         internal long Sequence;
         public IWorkflowEventStore EventStore => Host.GetRequiredService<IWorkflowEventStore>();
@@ -308,9 +309,31 @@ public static partial class ResourceSettlementCertification
                 if (batch.Checkpoint?.LastStepPath?.EndsWith(":retry:2", StringComparison.Ordinal) == true)
                     f.RetryProposals.Enqueue((Interlocked.Increment(ref f.Sequence), f.FirstAuthorTask?.IsCompleted == true, batch));
                 if (Before is { } before) await before(batch, token);
+                var quarantines = batch.Checkpoint is { ContentType: DurableExecutionEnvelopeV2.ContentType } proposed
+                    ? DurableExecutionEnvelopeV2.Deserialize(proposed.Payload).OwnedObligations
+                        .Where(row => row.LeasePhase == "Quarantined" && row.ProtectionToken is not null).ToArray() : [];
+                var prior = quarantines.Length == 0 ? null : (await f.EventStore.LoadCheckpointAsync(batch.Checkpoint!.InstanceId, token)).Value;
                 var result = await f.EventStore.AppendAsync(batch, token);
                 if (result.IsSuccess)
                 {
+                    foreach (var quarantine in quarantines)
+                    {
+                        var previous = Assert.Single(DurableExecutionEnvelopeV2.Deserialize(prior!.Payload).OwnedObligations,
+                            row => row.ProtectionToken == quarantine.ProtectionToken);
+                        if (previous.LeasePhase == "Quarantined")
+                            Assert.Equal(previous.LeaseQuarantinedAt, quarantine.LeaseQuarantinedAt);
+                        else
+                        {
+                            Assert.Equal(prior.StreamVersion, batch.ExpectedVersion);
+                            var at = Assert.Single(batch.Events.Select(row => row.OccurredAt).Distinct());
+                            Assert.True(quarantine.LeaseQuarantinedAt == at, "R07.NativeQuarantineTransitionStamp:");
+                            Assert.True(f.QuarantineEntries.TryAdd(quarantine.ProtectionToken!, (result.Value.NewVersion.Value, at)));
+                            TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R07-native-Q-entry",
+                                quarantine.ProtectionToken, priorPhase = previous.LeasePhase, priorW = prior.StreamVersion.Value,
+                                W = result.Value.NewVersion.Value, at, events = batch.Events.Select(row => new { row.EventId, row.OccurredAt }),
+                                persistedAt = quarantine.LeaseQuarantinedAt, path = batch.Checkpoint?.LastStepPath }));
+                        }
+                    }
                     var g = await f.Governance.LoadLatestAsync(f.Partition, token);
                     var cut = new NativeCut(batch, result.Value.NewVersion.Value, g.Version, Encoding.UTF8.GetString(g.Record!.Payload.Span)); Cuts.Enqueue(cut);
                     if (After is { } after) await after(cut, token);

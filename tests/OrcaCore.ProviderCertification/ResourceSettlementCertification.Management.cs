@@ -29,7 +29,19 @@ public static partial class ResourceSettlementCertification
         if (schedule == ResourceManagementCertification.Case.AdmissionVisibility)
         { await ManagementAdmissionAsync(f, reader); return; }
         if (schedule == ResourceManagementCertification.Case.QuarantineAge)
-        { await ManagementQuarantineAgeAsync(f, reader, events, services); return; }
+        {
+            await ManagementQuarantineAgeAsync(f, reader, events, services);
+            foreach (var legacyMode in new[] { "absent", "explicit-null" })
+            {
+                await using var legacy = new Fixture(services, deadline.Token, Case.FailedOutcomeQuarantinesBeforeMerge, TimeSpan.FromHours(2));
+                await legacy.InitializeAsync(providerType);
+                var legacyEvents = new ConfirmationEventView { Inner = legacy.EventStore };
+                await using var legacyReader = ManagementRoot(legacy, services, legacyEvents);
+                await ManagementQuarantineAgeAsync(legacy, legacyReader, legacyEvents, services, legacyMode);
+            }
+            await ManagementWorkflowTimeoutStampAsync(services, providerType, deadline.Token);
+            return;
+        }
         var actor = f.Actor(); await PrepareRequiredAdmissionAsync(f, actor); await QueueRivalAsync(f);
         Assert.Equal(0, f.OwnerCalls); Assert.Empty(f.Physical);
         if (schedule == ResourceManagementCertification.Case.IntegrityViews)

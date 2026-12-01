@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Serialization;
@@ -325,6 +326,13 @@ public sealed record DurableOwnedObligationState
     /// Gets the persisted scoped-lease lifecycle phase when this is a resource obligation.
     /// </summary>
     public string? LeasePhase { get; init; }
+
+    /// <summary>
+    /// Gets the logical occurrence time of the first quarantine transition.
+    /// Null means the original time is unknown, including on legacy checkpoints.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? LeaseQuarantinedAt { get; init; }
 
     /// <summary>
     /// Gets the stable provider holder identity when this is a resource obligation.

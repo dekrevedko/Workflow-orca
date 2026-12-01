@@ -71,14 +71,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 execution,
                 execution.Fibers[failedScope.ParentFiberId],
                 joinFailure);
+            var occurredAt = context.TimeProvider.GetUtcNow();
             var cleanup = RemoveTerminalFiberObligations(
                 execution,
-                ownedObligations);
+                ownedObligations, occurredAt);
             var failedJoin = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 new DurableStepFailedCommand(
                     CommandId.New(),
                     context.InstanceId,
-                    context.TimeProvider.GetUtcNow(),
+                    occurredAt,
                     $"{failedScope.ScopePlanId.Value}:join",
                     $"{joinFailure.Code}: {joinFailure.Message}",
                     BuildEnvelope(context, execution, state, ownedObligations))
@@ -123,14 +124,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 execution,
                 execution.Fibers[joinable.ParentFiberId],
                 failure);
+            var occurredAt = context.TimeProvider.GetUtcNow();
             var cleanup = RemoveTerminalFiberObligations(
                 execution,
-                ownedObligations);
+                ownedObligations, occurredAt);
             var failedMerge = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 new DurableStepFailedCommand(
                     CommandId.New(),
                     context.InstanceId,
-                    context.TimeProvider.GetUtcNow(),
+                    occurredAt,
                     $"{joinable.ScopePlanId.Value}:merge",
                     $"{failure.Code}: {failure.Message}",
                     BuildEnvelope(context, execution, state, ownedObligations))

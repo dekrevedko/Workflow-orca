@@ -70,7 +70,7 @@ public static partial class ResourceSettlementCertification
         if (f.Schedule != Case.TransferredThrottleTerminatedBeforeEntry) Assert.Equal("WF-STEP-TIMEOUT", failedFiber.Failure!.Code);
         Assert.Equal((targetFiber.LogicalOperationKey, 1, targetFiber.TimeoutDeadline), (failedFiber.LogicalOperationKey, failedFiber.RetryAttempt, failedFiber.TimeoutDeadline));
         var quarantined = Assert.Single(failed.OwnedObligations, row => row.ProtectionToken == targetLease.ProtectionToken);
-        Assert.Equal("Quarantined", quarantined.LeasePhase); AssertSameObligation(targetLease, quarantined);
+        Assert.Equal("Quarantined", quarantined.LeasePhase); AssertSameObligation(f, targetLease, quarantined);
         Assert.Equal(targetTickets, (await f.Pools.ListPoolsAsync(f.Ct)).SelectMany(pool => pool.HeldTickets).Where(row => row.HolderInstanceId.Equals(target)).OrderBy(row => row.PoolName));
         Assert.DoesNotContain(f.Physical, row => row.Instance == target.ToString()); Assert.Equal(0, f.RivalCalls);
         var afterExpiry = Assert.Single(actor.Definitions.StepThrottleSnapshots);

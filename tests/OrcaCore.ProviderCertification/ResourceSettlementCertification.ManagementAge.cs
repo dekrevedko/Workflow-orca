@@ -1,8 +1,11 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Engine.Durable.Aggregates;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Hosting.ResourceLeases;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
@@ -13,7 +16,7 @@ namespace OrcaCore.ProviderCertification;
 public static partial class ResourceSettlementCertification
 {
     private static async Task ManagementQuarantineAgeAsync(Fixture f, ServiceProvider reader,
-        ConfirmationEventView events, Func<IServiceCollection> services)
+        ConfirmationEventView events, Func<IServiceCollection> services, string? legacyMode = null)
     {
         var actor = f.Actor(); var failed = new TaskCompletionSource<NativeCut>(TaskCreationOptions.RunContinuationsAsynchronously);
         var entered = new TaskCompletionSource<(NativeCut Cut, long PriorW, string PriorPhase, DateTimeOffset At)>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -44,12 +47,14 @@ public static partial class ResourceSettlementCertification
                 await resume.Task.WaitAsync(ct);
         };
         var running = StartOwnerAsync(f, actor);
+        var reachedFailedCut = false;
         try
         {
             await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R07.AgePhysicalChildEntered:");
             f.Clock.Advance(Timeout); await AwaitSignalAsync(f, f.TimeoutObserved.Task, running, "R07.AgePhysicalChildCancelled:");
             await QueueRivalAsync(f); f.FirstReturn.TrySetResult();
             await AwaitSignalAsync(f, failed.Task, running, "R07.AgeNativeFailedChildCut:");
+            reachedFailedCut = true;
             Assert.True(entered.Task.IsCompletedSuccessfully, "R07.AgeFirstEntryNativeWitness:"); var firstEntry = await entered.Task;
             Assert.NotEqual("Quarantined", firstEntry.PriorPhase);
             Assert.Equal(firstEntry.PriorW, firstEntry.Cut.Batch.ExpectedVersion.Value);
@@ -74,6 +79,21 @@ public static partial class ResourceSettlementCertification
             }));
             var first = await ReadManagementAsync(f, reader, token, "R07-Q-time-before-parent-progress", observedEvents: events);
             AssertManagementGroup(first, f.Original, "R07.AgeInitialFullGroup:");
+            if (legacyMode is not null)
+            {
+                // The qualifier supplies an independent old serializer; ordinary runs retain a labelled controlled overlay.
+                var raw = System.Text.Json.Nodes.JsonNode.Parse(checkpoint.Payload)!;
+                var row = raw["ownedObligations"]!.AsArray().Single(node => node!["protectionToken"]!.GetValue<string>() == token.Value)!;
+                if (legacyMode == "absent") row.AsObject().Remove("leaseQuarantinedAt");
+                else row["leaseQuarantinedAt"] = null;
+                var payload = System.Text.Encoding.UTF8.GetBytes(raw.ToJsonString());
+                if (legacyMode == "absent") payload = await ManagementOldWriterRoundTripAsync(f, checkpoint, payload);
+                await ManagementPublishRawPayloadAsync(f, checkpoint, payload);
+                var unknown = await ReadManagementAsync(f, reader, token, "R07-Q-legacy-before-parent-" + legacyMode, observedEvents: events);
+                Assert.True(unknown.QuarantinedAt is null, "R07.LegacyQuarantineTimeUnknown:");
+                AssertManagementGroup(unknown, f.Original, "R07.LegacyQFullOriginalGroup:");
+                checkpoint = await f.CheckpointAsync();
+            }
             var elapsed = TimeSpan.FromMinutes(5); f.Clock.Advance(elapsed);
             await using var freshRoot = ManagementRoot(f, () => services().AddTransient(_ => new Body(f)).AddTransient(_ => new AfterMerge(f)), events);
             var fresh = freshRoot.GetRequiredService<DurableWorkflowRuntime>(); fresh.RegisterDefinition(f.OwnerDefinition);
@@ -96,18 +116,88 @@ public static partial class ResourceSettlementCertification
             AssertManagementGroup(existing, f.Original, "R07.AgeExistingRootFullGroup:"); AssertManagementGroup(restarted, f.Original, "R07.AgeColdRootFullGroup:");
             TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new
             {
-                phase = "R07-Q-time-native-discriminator", enteredAt = firstEntry.At, parentUpdatedAt = laterProjection.UpdatedAt,
+                phase = "R07-Q-time-native-discriminator", legacyMode, enteredAt = firstEntry.At, parentUpdatedAt = laterProjection.UpdatedAt,
                 entryW = firstEntry.Cut.W, parentW = after.StreamVersion.Value, G = g.Version,
                 firstTime = first.QuarantinedAt, existingTime = existing.QuarantinedAt, coldTime = restarted.QuarantinedAt,
                 f.OwnerCalls, f.RivalCalls, f.LiveCalls, f.MergeCalls, f.AfterMergeCalls
             }));
-            Assert.True(first.QuarantinedAt == firstEntry.At && existing.QuarantinedAt == firstEntry.At && restarted.QuarantinedAt == firstEntry.At,
-                "R07.QuarantineTimeTracksEntry: parent progress cannot replace the original quarantine entry time");
+            Assert.Equal(firstEntry.At, first.QuarantinedAt);
+            Assert.True(legacyMode is null
+                    ? existing.QuarantinedAt == firstEntry.At && restarted.QuarantinedAt == firstEntry.At
+                    : existing.QuarantinedAt is null && restarted.QuarantinedAt is null,
+                legacyMode is null ? "R07.QuarantineTimeTracksEntry: parent progress cannot replace the original quarantine entry time"
+                    : "R07.LegacyQuarantineTimeUnknown: parent progress cannot invent an absent legacy time");
+            Assert.Equal(legacyMode is null ? firstEntry.At : (DateTimeOffset?)null, ConfirmationLease(after, token).LeaseQuarantinedAt);
         }
         finally
         {
-            resume.TrySetResult(); await running.WaitAsync(f.Ct);
-            Assert.Equal(1, f.OwnerCalls); Assert.Equal(0, f.LiveCalls); Assert.Equal(1, f.MergeCalls); Assert.Equal(1, f.AfterMergeCalls);
+            f.FirstReturn.TrySetResult(); f.SecondReturn.TrySetResult(); resume.TrySetResult();
+            await running.WaitAsync(f.Ct);
+            if (reachedFailedCut)
+            {
+                Assert.Equal(1, f.OwnerCalls); Assert.Equal(0, f.LiveCalls); Assert.Equal(1, f.MergeCalls); Assert.Equal(1, f.AfterMergeCalls);
+            }
         }
+    }
+
+    private static async Task<byte[]> ManagementOldWriterRoundTripAsync(Fixture f, CheckpointWrite checkpoint, byte[] expected)
+    {
+        var worker = Environment.GetEnvironmentVariable("ORCA_R07_OLD_PROTOCOL_WORKER");
+        if (string.IsNullOrWhiteSpace(worker))
+        {
+            TestContext.Current.TestOutputHelper!.WriteLine("R07 legacy absent time: controlled wire overlay, no old-binary execution claimed.");
+            return expected;
+        }
+        var directory = Path.Combine(Environment.GetEnvironmentVariable("ORCA_R07_OUTPUT") ?? Path.GetTempPath(), "old-protocol-" + Guid.CreateVersion7().ToString("N"));
+        Directory.CreateDirectory(directory); var input = Path.Combine(directory, "new-Q.json"); var output = Path.Combine(directory, "old-rewritten-Q.json");
+        await File.WriteAllBytesAsync(input, checkpoint.Payload, f.Ct);
+        var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in new[] { Path.GetFullPath(worker), input, output }) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the pinned old protocol serializer.");
+        var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
+        try { await process.WaitForExitAsync(f.Ct); }
+        finally { if (!process.HasExited) { process.Kill(entireProcessTree: true); await process.WaitForExitAsync(CancellationToken.None); } }
+        var receipt = await stdout; var error = await stderr;
+        await File.WriteAllTextAsync(Path.Combine(directory, "worker.stdout.json"), receipt, f.Ct);
+        await File.WriteAllTextAsync(Path.Combine(directory, "worker.stderr.log"), error, f.Ct);
+        Assert.True(process.ExitCode == 0, "R07.OldProtocolNativeRoundtrip: " + error);
+        using var proof = JsonDocument.Parse(receipt); Assert.True(proof.RootElement.GetProperty("memberAbsent").GetBoolean());
+        var payload = await File.ReadAllBytesAsync(output, f.Ct);
+        Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(expected), System.Text.Json.Nodes.JsonNode.Parse(payload)),
+            "R07.OldWriterDropsOnlyTimestamp:");
+        TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R07-actual-old-writer-native-parent-chain", directory,
+            proof = proof.RootElement, W = checkpoint.StreamVersion.Value, f.Owner, token = f.Lease.ProtectionToken }));
+        return payload;
+    }
+
+    private static async Task ManagementPublishRawPayloadAsync(Fixture f, CheckpointWrite checkpoint, byte[] payload)
+    {
+        Assert.True((await f.EventStore.AppendAsync(new ProviderCommitBatch
+        {
+            StreamId = new(f.Owner), ExpectedVersion = checkpoint.StreamVersion,
+            Events = [new WorkflowExecutionPositionChangedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()),
+                InstanceId = f.Owner, CommandId = CommandId.New(), CausationId = CausationId.New(), OccurredAt = f.Clock.Now }],
+            Checkpoint = checkpoint with { Payload = payload, StreamVersion = new(checkpoint.StreamVersion.Value + 1) }
+        }, f.Ct)).IsSuccess);
+        Assert.Equal(payload, (await f.CheckpointAsync()).Payload);
+    }
+
+    private static async Task ManagementWorkflowTimeoutStampAsync(Func<IServiceCollection> services, Type? providerType, CancellationToken ct)
+    {
+        await using var f = new Fixture(services, ct, Case.TerminationRetiresReadyAdmission, TimeSpan.FromHours(2));
+        await f.InitializeAsync(providerType); var actor = f.Actor(); await PrepareRequiredAdmissionAsync(f, actor);
+        var checkpoint = await f.CheckpointAsync(); var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+        var deadline = f.Clock.Now + TimeSpan.FromMinutes(1);
+        await ManagementPublishPayloadAsync(f, f.Owner, checkpoint, envelope with { WorkflowDeadline = deadline });
+        f.Clock.Advance(TimeSpan.FromMinutes(2));
+        await actor.Runtime.DriveAsync(f.Owner, ct);
+        var after = await f.CheckpointAsync(); Assert.Equal(WorkflowInstanceStatus.TimedOut, after.Status);
+        var lease = ConfirmationLease(after, LeaseProtectionToken.Parse(f.Lease.ProtectionToken!));
+        Assert.Equal("Quarantined", lease.LeasePhase);
+        var occurredAt = f.QuarantineEntries[f.Lease.ProtectionToken!].At;
+        Assert.True(occurredAt > deadline, "R07.WorkflowTimeoutHandledAfterDeadline:");
+        Assert.Equal(f.Clock.Now, occurredAt); Assert.Equal(occurredAt, lease.LeaseQuarantinedAt);
+        Assert.Equal(f.Original, await f.TicketsAsync(f.Owner)); Assert.Equal(0, f.OwnerCalls); Assert.Empty(f.Physical);
+        await f.ObserveAsync("R07-workflow-timeout-native-Q-stamp");
     }
 }

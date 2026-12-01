@@ -74,7 +74,7 @@ public static partial class ResourceSettlementCertification
         var checkpoint = await f.CheckpointAsync(); var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
         var lease = Assert.Single(envelope.OwnedObligations, row => row.ProtectionToken == f.Lease.ProtectionToken);
         Assert.True(lease.LeasePhase == "AmbiguousHeld", "R05.TimeoutAmbiguitySurvivesRetry: a physically joined retry preserves the earlier timeout ambiguity");
-        AssertSameObligation(f.Lease, lease);
+        AssertSameObligation(f, f.Lease, lease);
         var attempt = Assert.Single(envelope.Fibers, row => row.AttemptInFlight);
         Assert.Equal(f.Operation, attempt.LogicalOperationKey); Assert.Equal(2, attempt.RetryAttempt); Assert.Equal(f.Clock.Now + Timeout, attempt.TimeoutDeadline);
         Assert.Equal(f.Original, await f.TicketsAsync(f.Owner)); await AssertRivalBlockedAsync(f);
@@ -134,7 +134,7 @@ public static partial class ResourceSettlementCertification
             releases = (await f.HistoryAsync()).OfType<WorkflowResourcePoolReleasedEvent>().ToArray(), cutBatch = cut.Batch }));
         Assert.True(obligation?.LeasePhase == "Quarantined",
             "R05.ChildFailureOwnsQuarantine: the failed child and detached complete obligation must share one native W commit");
-        AssertSameObligation(f.Lease, Assert.IsType<DurableOwnedObligationState>(obligation));
+        AssertSameObligation(f, f.Lease, Assert.IsType<DurableOwnedObligationState>(obligation));
         Assert.Equal(cut.W, (await f.VersionAsync()).Value); Assert.Equal(0, f.MergeCalls); Assert.Equal(0, f.AfterMergeCalls);
         var failedFiber = Assert.Single(envelopeAtFailure.Fibers, row => row.FiberId == f.Lease.FiberId);
         Assert.Equal(DurableFiberPhase.Failed, failedFiber.Phase);
@@ -158,7 +158,7 @@ public static partial class ResourceSettlementCertification
         Assert.Equal(new[] { "failed:failure:WF-STEP-TIMEOUT", "sibling:success:ok" }, mergedState.Outcomes);
         Assert.False(mergedState.AfterMerge); // This persisted parent marker precedes the following user step.
         var mergedLease = Assert.Single(atMerge.OwnedObligations, row => row.ProtectionToken == f.Lease.ProtectionToken);
-        Assert.Equal("Quarantined", mergedLease.LeasePhase); Assert.Null(mergedLease.AcceptedConfirmationId); AssertSameObligation(f.Lease, mergedLease);
+        Assert.Equal("Quarantined", mergedLease.LeasePhase); Assert.Null(mergedLease.AcceptedConfirmationId); AssertSameObligation(f, f.Lease, mergedLease);
         var final = await f.CheckpointAsync(); Assert.Equal(WorkflowInstanceStatus.Completed, final.Status);
         var state = JsonSerializer.Deserialize<State>(DurableExecutionEnvelopeV2.Deserialize(final.Payload).StatePayload)!;
         Assert.Equal(new[] { "failed:failure:WF-STEP-TIMEOUT", "sibling:success:ok" }, state.Outcomes);
@@ -219,9 +219,16 @@ public static partial class ResourceSettlementCertification
         Assert.DoesNotContain(await f.HistoryAsync(), row => row is WorkflowResourcePoolReleasedEvent);
         await QueueRivalAsync(f); await f.ObserveAsync("stable-lexical-poison-with-complete-retained-group");
     }
-    private static void AssertSameObligation(DurableOwnedObligationState original, DurableOwnedObligationState actual)
+    private static void AssertSameObligation(Fixture f, DurableOwnedObligationState original, DurableOwnedObligationState actual)
     {
-        Assert.Equal(JsonSerializer.Serialize(original with { LeasePhase = actual.LeasePhase }), JsonSerializer.Serialize(actual));
+        var at = original.LeaseQuarantinedAt;
+        if (original.LeasePhase != "Quarantined")
+        {
+            var observed = f.QuarantineEntries.TryGetValue(original.ProtectionToken!, out var entry);
+            if (actual.LeasePhase == "Quarantined") Assert.True(observed, "R07.NewQuarantineRequiresNativeEntryWitness:");
+            if (observed) at = entry.At;
+        }
+        Assert.Equal(JsonSerializer.Serialize(original with { LeasePhase = actual.LeasePhase, LeaseQuarantinedAt = at }), JsonSerializer.Serialize(actual));
     }
     private static async Task AssertQuarantinedAsync(Fixture f)
     {
@@ -230,7 +237,7 @@ public static partial class ResourceSettlementCertification
             "R05.QuarantineRetainsFullGroup: success or failure cannot erase earlier lease ambiguity");
         Assert.Equal(f.Original.Select(row => row.TicketId.ToString("N")), diagnostic.Tickets.OrderBy(row => row.Pool.Value).Select(row => row.TicketId));
         var retained = Assert.Single(DurableExecutionEnvelopeV2.Deserialize((await f.CheckpointAsync()).Payload).OwnedObligations, row => row.ProtectionToken == f.Lease.ProtectionToken);
-        Assert.Equal("Quarantined", retained.LeasePhase); Assert.Null(retained.AcceptedConfirmationId); AssertSameObligation(f.Lease, retained);
+        Assert.Equal("Quarantined", retained.LeasePhase); Assert.Null(retained.AcceptedConfirmationId); AssertSameObligation(f, f.Lease, retained);
         await AssertRivalBlockedAsync(f);
         Assert.False((await f.Pools.GetReleaseEvidenceAsync(LeaseProtectionToken.Parse(f.Lease.ProtectionToken!), f.Ct)).HasValue);
         Assert.DoesNotContain(await f.HistoryAsync(), row => row is WorkflowResourcePoolReleasedEvent released && released.HolderKey == f.Lease.HolderKey);

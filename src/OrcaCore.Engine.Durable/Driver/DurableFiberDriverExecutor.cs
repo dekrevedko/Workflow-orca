@@ -60,11 +60,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
             var now = context.TimeProvider.GetUtcNow();
             if (workflowDeadline <= now)
             {
-                QuarantineCapacityReservations(ownedObligations);
+                QuarantineCapacityReservations(ownedObligations, now);
                 return await TimeoutWorkflowAsync(
                     context, workflowDeadline, currentVersion,
                     BuildEnvelope(context, execution, state, ownedObligations),
-                    HasQuarantinedCapacity(ownedObligations)).ConfigureAwait(false);
+                    HasQuarantinedCapacity(ownedObligations), now).ConfigureAwait(false);
             }
 
             if (execution.WorkflowDeadlineTimerId is null)
@@ -654,6 +654,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             : Conflict(rejected);
                     }
 
+                    var releasedAt = context.TimeProvider.GetUtcNow();
                     var quarantine = lease.LeasePhase ==
                         nameof(DurableLeaseObligationPhase.AmbiguousHeld);
                     if (quarantine)
@@ -661,7 +662,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         var leaseIndex = ownedObligations.IndexOf(lease);
                         ownedObligations[leaseIndex] = lease with
                         {
-                            LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined)
+                            LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined),
+                            LeaseQuarantinedAt = releasedAt
                         };
                     }
                     else
@@ -683,12 +685,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         execution = MoveTo(execution, fiber, RequiredNext(instruction));
                     }
 
-                    var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations);
+                    var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations, releasedAt);
                     var released = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                         new DurableStepCompletedCommand(
                             CommandId.New(),
                             context.InstanceId,
-                            context.TimeProvider.GetUtcNow(),
+                            releasedAt,
                             instruction.Path,
                             BuildEnvelope(context, execution, state, ownedObligations))
                         {
@@ -1082,16 +1084,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             }
 
                             RemoveConsumedObligation(ownedObligations, consumedWaitId);
+                            var failedAt = context.TimeProvider.GetUtcNow();
                             var cleanup = RemoveTerminalFiberObligations(
                                 execution,
-                                ownedObligations);
+                                ownedObligations, failedAt);
                             if (!RootFailed(execution))
                             {
                                 var fiberFailed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                                     new DurableFiberFailedCommand(
                                         CommandId.New(),
                                         context.InstanceId,
-                                        context.TimeProvider.GetUtcNow(),
+                                        failedAt,
                                         instruction.Path,
                                         $"{failure.Code}: {failure.Message}",
                                         BuildEnvelope(context, execution, state, ownedObligations))
@@ -1114,7 +1117,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 new DurableStepFailedCommand(
                                     CommandId.New(),
                                     context.InstanceId,
-                                    context.TimeProvider.GetUtcNow(),
+                                    failedAt,
                                     instruction.Path,
                                     $"{failure.Code}: {failure.Message}",
                                     BuildEnvelope(context, execution, state, ownedObligations))

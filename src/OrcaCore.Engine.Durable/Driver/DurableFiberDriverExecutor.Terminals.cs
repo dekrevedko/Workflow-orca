@@ -86,14 +86,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         DateTimeOffset deadline,
         StreamVersion currentVersion,
         DurableCheckpointPayload? envelope,
-        bool preserveOwnership)
+        bool preserveOwnership,
+        DateTimeOffset? occurredAt = null)
     {
         var exception = global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WorkflowDeadline(deadline);
         var timedOut = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableTimeoutCommand(
                 CommandId.New(),
                 context.InstanceId,
-                context.TimeProvider.GetUtcNow(),
+                occurredAt ?? context.TimeProvider.GetUtcNow(),
                 $"{exception.Code}: {exception.Message}",
                 envelope)
             {
@@ -143,12 +144,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         };
         var outcomeName = instruction.ResolveOutcome(state);
         RemoveConsumedObligation(ownedObligations, consumedWaitId);
-        var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations);
+        var occurredAt = context.TimeProvider.GetUtcNow();
+        var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations, occurredAt);
         var completion = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableCompleteCommand(
                 CommandId.New(),
                 context.InstanceId,
-                context.TimeProvider.GetUtcNow(),
+                occurredAt,
                 outcomeName,
                 BuildEnvelope(context, execution, state, ownedObligations, output))
             {
@@ -166,7 +168,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
     }
 
     private static void QuarantineCapacityReservations(
-        IList<DurableOwnedObligationState> ownedObligations)
+        IList<DurableOwnedObligationState> ownedObligations,
+        DateTimeOffset occurredAt)
     {
         for (var index = 0; index < ownedObligations.Count; index++)
         {
@@ -180,7 +183,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 ownedObligations[index] = obligation with
                 {
-                    LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined)
+                    LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined),
+                    LeaseQuarantinedAt = occurredAt
                 };
             }
         }

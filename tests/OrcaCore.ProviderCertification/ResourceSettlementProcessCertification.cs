@@ -25,7 +25,8 @@ public static partial class ResourceSettlementProcessCertification
     private sealed record Parameters(string Nonce, string Definition, string RivalDefinition, string Directory, bool Expired);
     public sealed record Entry(string Kind, string Nonce, int Pid, string Instance, string Token, string Operation,
         int Ordinal, DateTimeOffset Deadline, string LeasePhase, long W);
-    private sealed record NativeCommit(long W, string? Path, WorkflowInstanceStatus? Status);
+    private sealed record QuarantineEntry(string Token, string? PriorPhase, long PriorW, DateTimeOffset At, EventId[] EventIds);
+    private sealed record NativeCommit(long W, string? Path, WorkflowInstanceStatus? Status, QuarantineEntry[]? QuarantineEntries = null);
     private sealed record Marker(int WorkerPid, string Nonce, string Instance, string EngineHash, string CertificationHash);
     public static bool IsWorker => Environment.GetEnvironmentVariable("ORCA_R05_ROLE") is "seed" or "recover";
     private static readonly DateTimeOffset Start = DateTimeOffset.UnixEpoch.AddYears(60);
@@ -160,9 +161,27 @@ public static partial class ResourceSettlementProcessCertification
         public Task<OrcaCore.Abstractions.Primitives.Option<StartedWorkflowIdempotencyRecord>> GetStartedAsync(string key, CancellationToken ct) => starts.GetStartedAsync(key, ct);
         public override async Task<OrcaCore.Abstractions.Primitives.Result<AppendEventsResult>> AppendAsync(ProviderCommitBatch batch, CancellationToken ct)
         {
+            var quarantines = batch.Checkpoint is { ContentType: DurableExecutionEnvelopeV2.ContentType } proposed
+                ? DurableExecutionEnvelopeV2.Deserialize(proposed.Payload).OwnedObligations.Where(row => row.LeasePhase == "Quarantined").ToArray() : [];
+            var prior = quarantines.Length == 0 ? null : (await events.LoadCheckpointAsync(batch.Checkpoint!.InstanceId, ct)).Value;
             var result = await events.AppendAsync(batch, ct);
             if (result.IsSuccess && batch.Checkpoint is { } checkpoint)
-                await File.AppendAllTextAsync(Path.Combine(p.Directory, role + "-commits.jsonl"), JsonSerializer.Serialize(new NativeCommit(result.Value.NewVersion.Value, checkpoint.LastStepPath, checkpoint.Status)) + "\n", ct);
+            {
+                var entries = new List<QuarantineEntry>();
+                foreach (var quarantine in quarantines)
+                {
+                    var previous = Assert.Single(DurableExecutionEnvelopeV2.Deserialize(prior!.Payload).OwnedObligations, row => row.ProtectionToken == quarantine.ProtectionToken);
+                    if (previous.LeasePhase == "Quarantined") Assert.Equal(previous.LeaseQuarantinedAt, quarantine.LeaseQuarantinedAt);
+                    else
+                    {
+                        Assert.Equal(prior.StreamVersion, batch.ExpectedVersion);
+                        var at = Assert.Single(batch.Events.Select(row => row.OccurredAt).Distinct());
+                        Assert.True(quarantine.LeaseQuarantinedAt == at, "R07.ProcessNativeQuarantineTransitionStamp:");
+                        entries.Add(new(quarantine.ProtectionToken!, previous.LeasePhase, prior.StreamVersion.Value, at, batch.Events.Select(row => row.EventId).ToArray()));
+                    }
+                }
+                await File.AppendAllTextAsync(Path.Combine(p.Directory, role + "-commits.jsonl"), JsonSerializer.Serialize(new NativeCommit(result.Value.NewVersion.Value, checkpoint.LastStepPath, checkpoint.Status, entries.ToArray())) + "\n", ct);
+            }
             if (result.IsSuccess && role == "recover" && p.Expired && batch.Checkpoint?.Status == WorkflowInstanceStatus.Failed)
                 await BoundaryAsync(p, batch.Checkpoint.InstanceId.ToString(), ct);
             return result;

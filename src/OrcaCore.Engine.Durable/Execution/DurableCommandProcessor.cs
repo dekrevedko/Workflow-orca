@@ -848,7 +848,8 @@ internal sealed class DurableCommandProcessor
                     preserveHolderKeys.Add(obligation.HolderKey);
                     return obligation with
                     {
-                        LeasePhase = nameof(Driver.DurableLeaseObligationPhase.Quarantined)
+                        LeasePhase = nameof(Driver.DurableLeaseObligationPhase.Quarantined),
+                        LeaseQuarantinedAt = requestedAt
                     };
                 }
 

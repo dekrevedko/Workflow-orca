@@ -15,7 +15,7 @@ public static partial class ResourceSettlementCertification
         var checkpoint = await f.CheckpointAsync(); Assert.Equal(WorkflowInstanceStatus.Completed, checkpoint.Status);
         var retained = Assert.Single(DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload).OwnedObligations, row => row.ProtectionToken == f.Lease.ProtectionToken);
         Assert.True(retained.LeasePhase == "Released", "R05.CleanAdmissionReleases: acknowledged local first/retry admission cannot invent recovery ambiguity");
-        AssertSameObligation(f.Lease, retained); Assert.Empty(await f.TicketsAsync(f.Owner));
+        AssertSameObligation(f, f.Lease, retained); Assert.Empty(await f.TicketsAsync(f.Owner));
         var released = Assert.Single((await f.HistoryAsync()).OfType<WorkflowResourcePoolReleasedEvent>());
         Assert.Equal(f.Original, released.Tickets.OrderBy(row => row.PoolName));
         Assert.Equal(0, actor.CommandRuntime.Admissions.Count);
@@ -43,7 +43,7 @@ public static partial class ResourceSettlementCertification
         Assert.NotNull(f.FirstAuthorTask); Assert.True(f.FirstAuthorTask.IsCompleted); Assert.Equal(1, f.MaximumLive);
         var atEntry = DurableExecutionEnvelopeV2.Deserialize((await f.CheckpointAsync()).Payload);
         var lease = Assert.Single(atEntry.OwnedObligations, row => row.ProtectionToken == f.Lease.ProtectionToken);
-        Assert.Equal("Held", lease.LeasePhase); AssertSameObligation(f.Lease, lease);
+        Assert.Equal("Held", lease.LeasePhase); AssertSameObligation(f, f.Lease, lease);
         var attempt = Assert.Single(atEntry.Fibers, row => row.AttemptInFlight);
         Assert.Equal((f.Operation, 2, f.Clock.Now + Timeout), (attempt.LogicalOperationKey, attempt.RetryAttempt, attempt.TimeoutDeadline!.Value));
         Assert.Equal(f.Original, await f.TicketsAsync(f.Owner));

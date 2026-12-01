@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R06 locally qualified; R07 membership/phase integrity repairs reviewed, quarantine age and remaining cases next. Final area/hosted gates remain open. The owner authorized automatic
+Status: R00–R06 locally qualified; R07 membership, phase integrity and quarantine-age repairs reviewed. Latest-head/read-cut/legacy/backoff and combined qualification remain. Final area/hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -234,3 +234,13 @@ result externally/read-only rather than creating a self-referential commit loop.
   archive50,495bytes/14payloads; see R07-astra-quarantine-age-baseline-review.md.
   A concrete additive Runtime.Protocol/wire/writer gate is separate; no production
   repair or full R07 completion follows from these three expected failures.
+- R07 quarantine-age candidate241b0aeb is approved by all three Astra peers:
+  current30management, original/successor95R05+33R06,8named source kills/16flanks,
+  three actual old-writer output/native-parent chains and three current-reader
+  compatibility/precision roundtrips. Release0/0,12fresh packages/API1 and the sole
+  nullable Runtime.Protocol property are verified. Exact archive2,325,538bytes/
+  729payloads; all4,223candidate paths/4,025distinct blobs rehashed. Initial API
+  capture/final feed Hosting binaries differ but match the same surface; final
+  package checks bind final binaries independently. See the bounded review note;
+  no full R07 or later-HEAD/hosted qualification is inherited. Continue to the
+  remaining current-state cases automatically.
