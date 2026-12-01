@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "stage": "tests-only quarantine logical-entry timestamp baseline; no production edits",
+  "sourceParent": "58725195c991c3c86ddf8d193e35181d8c8414f4",
+  "candidateSourceTree": "047ef8ff48ae9f227fbbcc1bb7c5508fecc13da0",
+  "sourceChanges": [
+    "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementAge.cs"
+  ],
+  "designSha256": "7d782da11fb6ed9dd954aee1a7d2d8021536e2293196bba491c2470c69600080",
+  "native": {
+    "providers": 3,
+    "expectedRed": 3,
+    "nativeExitEach": 1,
+    "rowsEach": 1,
+    "marker": "R07.QuarantineTimeTracksEntry:",
+    "observed": {
+      "priorW": 7,
+      "priorPhase": "Held",
+      "entryW": 8,
+      "entryAt": "2030-01-01T00:00:30+00:00",
+      "parentW": 13,
+      "parentProjectionUpdatedAt": "2030-01-01T00:05:30+00:00",
+      "G": 6,
+      "firstTime": "2030-01-01T00:00:30+00:00",
+      "existingTime": "2030-01-01T00:05:30+00:00",
+      "coldTime": "2030-01-01T00:05:30+00:00",
+      "ownerCalls": 1,
+      "rivalCalls": 0,
+      "liveCalls": 0,
+      "mergeCalls": 1,
+      "afterMergeCalls": 1
+    }
+  },
+  "remaining": "Additive API/wire/writer design gate and product repair open; no physical commit timestamp, new-process, meter or complete R07 qualification claim",
+  "files": [
+    {
+      "path": ".codex-run/resource-coverage/R07-age-baseline-native/InMemory/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-age-baseline-native/InMemory/native.log",
+      "bytes": 62083,
+      "sha256": "50db48dbb67fa3f99c0d20fcd1a6ac57c113a4f23d2fcc0edca355734722f653"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-age-baseline-native/InMemory/native.trx",
+      "bytes": 123849,
+      "sha256": "243e7bdd2ff09e7a0341ef10cde51f52d7b5118f6420ffb93ce769dd900833ba"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-age-baseline-native/PostgreSql/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-age-baseline-native/PostgreSql/native.log",
+      "bytes": 62969,
+      "sha256": "9351ecee5ff416be98ba1eb1f07f29612c2379476741cf9bf81478ea7f6c4ed4"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-age-baseline-native/PostgreSql/native.trx",
+      "bytes": 124474,
+      "sha256": "1b4543da882d5f32bd1adb660a4e549a8f1af4995624d06200c910f5a7de012d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-age-baseline-native/results.json",
+      "bytes": 1959,
+      "sha256": "ed4e2ffca6e92b211f306bc7dd5b6b3ee68d327e18d61d3475934b2499a09182"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-age-baseline-native/SqlServer/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-age-baseline-native/SqlServer/native.log",
+      "bytes": 62262,
+      "sha256": "c22797635cdb2402c03a14d6eca05e3d3af22d402887c0b108063b4f953e9c79"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-age-baseline-native/SqlServer/native.trx",
+      "bytes": 122967,
+      "sha256": "1e9c0d7116aa484cd0e281777b4fd046ca245964d371c61034d4485e093ab719"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-age-baseline.py",
+      "bytes": 1930,
+      "sha256": "ec38f05f1be702251562c2f36be4387c191ca05def412d8dd75fb879a0ce4c1e"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs",
+      "bytes": 805,
+      "sha256": "9976e01dbdb43f7c9e514306924bee607572c58a4f3fafaf5c5a69505ce5e665"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+      "bytes": 22024,
+      "sha256": "ca02fdbe95a81fcabd28ef4a08686fc5513ecef1ebb4589f2770ac359a946622"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementAge.cs",
+      "bytes": 9336,
+      "sha256": "ab803cde3105faf24786e67384187c031fb8082a9bfa530371eb4a60b313ea03"
+    }
+  ]
+}

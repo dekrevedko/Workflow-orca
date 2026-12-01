@@ -227,3 +227,10 @@ result externally/read-only rather than creating a self-referential commit loop.
   477,870bytes/239payloads. No new model/API/wire or authority; source/tree limits
   and remaining gates are in R07-astra-integrity-implementation-review.md. Continue
   automatically to quarantine age and remaining current-state cases.
+- R07 QuarantineAge tests-only047ef8ff executes3 named native timestamp reds.
+  Each first Held-to-Q transition is W8 at00:00:30; parent W13 at00:05:30 causes
+  existing/cold diagnostics to report the later time while G6/body1/merge1 stay
+  unchanged. All three Astra peers approve the fixture/raw baseline. Compact
+  archive50,495bytes/14payloads; see R07-astra-quarantine-age-baseline-review.md.
+  A concrete additive Runtime.Protocol/wire/writer gate is separate; no production
+  repair or full R07 completion follows from these three expected failures.

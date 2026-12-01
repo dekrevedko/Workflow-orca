@@ -20,13 +20,16 @@ public static partial class ResourceSettlementCertification
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(2));
-        await using var f = new Fixture(services, deadline.Token, Case.TerminationRetiresReadyAdmission, TimeSpan.FromHours(2),
+        await using var f = new Fixture(services, deadline.Token, schedule == ResourceManagementCertification.Case.QuarantineAge
+                ? Case.FailedOutcomeQuarantinesBeforeMerge : Case.TerminationRetiresReadyAdmission, TimeSpan.FromHours(2),
             nestedLease: schedule is ResourceManagementCertification.Case.ActivePartial or ResourceManagementCertification.Case.ActiveEmpty);
         await f.InitializeAsync(providerType);
         var events = new ConfirmationEventView { Inner = f.EventStore };
         await using var reader = ManagementRoot(f, services, events);
         if (schedule == ResourceManagementCertification.Case.AdmissionVisibility)
         { await ManagementAdmissionAsync(f, reader); return; }
+        if (schedule == ResourceManagementCertification.Case.QuarantineAge)
+        { await ManagementQuarantineAgeAsync(f, reader, events, services); return; }
         var actor = f.Actor(); await PrepareRequiredAdmissionAsync(f, actor); await QueueRivalAsync(f);
         Assert.Equal(0, f.OwnerCalls); Assert.Empty(f.Physical);
         if (schedule == ResourceManagementCertification.Case.IntegrityViews)
