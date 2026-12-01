@@ -28,7 +28,7 @@ public static partial class ResourceSettlementCertification
         var events = new ConfirmationEventView { Inner = f.EventStore };
         await using var reader = ManagementRoot(f, services, events);
         if (schedule == ResourceManagementCertification.Case.LegacyResizeReplay)
-        { await ManagementLegacyResizeAsync(f, services); return; }
+        { await ManagementLegacyResizeAsync(f, services, providerType); return; }
         if (schedule == ResourceManagementCertification.Case.AdmissionVisibility)
         { await ManagementAdmissionAsync(f, reader); return; }
         if (schedule == ResourceManagementCertification.Case.QuarantineAge)

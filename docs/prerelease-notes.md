@@ -1,3 +1,26 @@
+## Unreleased — durable resource management and recovery views
+
+Resource diagnostics now retain the complete original ticket group when a
+lexical cache is partial or empty. Review marks require matching immutable
+ownership facts. Unsupported phases and incomplete original evidence fail
+visibly instead of becoming a legal but incorrect state.
+
+DurableOwnedObligationState adds nullable LeaseQuarantinedAt. It records the
+logical command time of the first quarantine transition and survives later
+parent workflow writes. It is not a storage commit clock or release authority.
+Older records without this value retain an unknown quarantine time.
+
+Pool snapshots include future, unmarked held-ticket review deadlines. Recorded
+resize responses retain their original values, including older deadline rules.
+Legacy resize records may lack their original response. Exact replay preserves
+that response when the latest committed state proves it; otherwise it reports
+that the original response is unavailable and leaves state unchanged. Current
+reads, fresh resize IDs and known changed-intent conflicts remain available.
+
+These are runtime and compatibility changes. Their bounded native, process and
+formal qualification limits are recorded in the resource verification plan;
+combined local and final actual-head hosted qualification remain in progress.
+
 ## Unreleased — durable stop-confirmation evidence
 
 Durable stop confirmation now validates the complete original workflow grant

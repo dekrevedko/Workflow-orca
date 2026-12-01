@@ -1,0 +1,888 @@
+{
+  "schemaVersion": 1,
+  "stage": "Legacy resize conformance/compatibility repair candidate; not clean combined R07/hosted qualification",
+  "sourceParent": "97f7cca8fc62ad1446f2f13d61f7201fa61db4a5",
+  "candidateSourceTree": "8bbbadd5054a9183bf8424732358bbd6aa6ba841",
+  "sourceChanges": [
+    "docs/prerelease-notes.md",
+    "openspec/specs/management-and-querying/spec.md",
+    "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementLegacy.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementLegacySchedules.cs"
+  ],
+  "sourceClosure": {
+    "revision": "8bbbadd5054a9183bf8424732358bbd6aa6ba841",
+    "paths": 4262,
+    "distinctBlobs": 4064,
+    "index": "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R07-legacy-single-copy-final-packet\\candidate-source-blobs.jsonl",
+    "sha256": "79f99ec7d9ebf314384b4ba963850d85b81f47f5365b8f57917a90bea8c1caf9"
+  },
+  "technicalDesignSha256": "b1331825740ae8a35a016dd75d26f84152193803fc7da1eb69ce237196636913",
+  "authority": "Explicit automatic area authorization applied by R07-legacy-resize-implementation-gate.md; no owner/outside/deployment acceptance inferred",
+  "native": {
+    "runtimeRows": 96,
+    "newOuterIdentities": 0,
+    "legacyRows": 3,
+    "legacyInnerScenariosEach": 9,
+    "actualOldResizeWritesEach": 8,
+    "actualOldMarkWritesEach": 2,
+    "nonmutatingPublicCallsEach": 92,
+    "oldProtocolNativeW8to9Chains": 3,
+    "sourceFaultsKilled": 8,
+    "positiveFlanks": 16,
+    "sourceFaultsSurvived": 0,
+    "timeout": 0,
+    "compileErrorKillCredit": 0,
+    "unchangedOriginalHostingFlank": 1,
+    "ordinaryControlledOverlayFlank": 1,
+    "sameStagePeIdentities": true
+  },
+  "packageApi": {
+    "releaseWarnings": 0,
+    "releaseErrors": 0,
+    "exactPackages": 12,
+    "exactPublicApiGuardRows": 1,
+    "proof": ".codex-run/resource-coverage/R07-legacy-single-copy-api/package-proofs.json"
+  },
+  "prerelease": {
+    "oldSuffixSha256": "13deb33ab0f10972392825cba85db5977654b994d137f8a7378e36a362a1d079",
+    "prefixSha256": "310490e99a675891420f794572ef820aac384a044e0872d0b013230558c157a5",
+    "prefixBytes": 1352,
+    "fullSha256": "fbbef0451a1060c78546172848aec0a1cbdfabcd574eed0294cba436d12bc435",
+    "oldSuffixByteExact": true
+  },
+  "limits": [
+    "Behavior change for unavailable legacy resize responses; public API signature unchanged in this phase, existing nullable timestamp addition explicitly disclosed in prerelease notes",
+    "Reconstruction assumes intact inspected writers; deleting a modern response can be indistinguishable from historical absence; unrelated later mutation is conservatively unavailable even when values happen to coincide",
+    "Actual old Hosting/Engine through current shared DTO/provider contracts, not full old deployment or rolling upgrade; no physical execution or stop proof from unscoped requests",
+    "Cold DI/aggregate roots are not OS process restarts; inherited R05/R06 process qualification remains separately scoped",
+    "Initial96 development outputs did not preserve contemporaneous shared Hosting identity before later builds changed it; superseded by fresh96 with per-provider immediate PE/SHA validation before next build",
+    "All8 source faults bracketed by passing native rows and reversed/restored; no compile-error, timeout, skipped or ignored kill credit",
+    "Original Hosting credit comes from the fresh96 Hosting group; ordinary controlled overlay was rerun on the single-copy source. Pre-fix standalone smoke/overlay TRXs are preserved ignored and omitted from this packet and current credits",
+    "R07 current source pins/compiled inventory fixtures/prerelease guard projection/full Infrastructure guards/regressions/36 models/consolidated runner+CI remain open; no full clean qualification or later-HEAD carry-forward",
+    "Same-authoring-session Astra review does not establish outside or owner acceptance; R08 installed/actual-final-HEAD hosted gates remain open"
+  ],
+  "files": [
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-api/api.trx",
+      "bytes": 3281,
+      "sha256": "7f6eed33e425ec5457bc6a5217500d2ce08324dee0dd2a7523018c38f0a58c3b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-api/package-proofs.json",
+      "bytes": 5983,
+      "sha256": "78905734cc8cbe95a391fe1c0db56dd3aff33b8b6b765e707b3063f8b97fae31"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-check-proofs.log",
+      "bytes": 155,
+      "sha256": "24e765061f6b904cb5beb907b1a48174ac151a008b1947bd3eb2243e397a2ba7"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-check-proofs.py",
+      "bytes": 8893,
+      "sha256": "3417be08657f926eeb122cff1cbe818a720de2c3dd69baac6f32b34d1a0c22fd"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/controls.json",
+      "bytes": 19976,
+      "sha256": "57b03aacb13e328e94e4d8bed33ba5df830536f76a2d79fd7da970a866bba2c7"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/CurrentStateFallback/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/CurrentStateFallback/after/native.log",
+      "bytes": 2066,
+      "sha256": "8fca8f0a415f4876edcd911ab5eb5e41df6a4c70127339015c89b36879130607"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/CurrentStateFallback/after/native.trx",
+      "bytes": 404825,
+      "sha256": "e00a910099673f6080fad920ed48a3d194f55f75f96cb10071d64f36258025e8"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/CurrentStateFallback/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/CurrentStateFallback/before/native.log",
+      "bytes": 2067,
+      "sha256": "65b72d1f9683da57301a1684844e369c11031f97b0ed3220aebdd8cd2cae6b77"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/CurrentStateFallback/before/native.trx",
+      "bytes": 404825,
+      "sha256": "7f55646962dbd7caaa4523c2fc182ec7687c54c884604ad4ce9e3434af5de966"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/CurrentStateFallback/fault/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/CurrentStateFallback/fault/native.log",
+      "bytes": 107939,
+      "sha256": "ac32bd5de88e9ead48deb0592282fa33ddea3dcf97d14ae8754c397945a9ae4d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/CurrentStateFallback/fault/native.trx",
+      "bytes": 216404,
+      "sha256": "10c6e07fd9c54c96f2a15c1d400ccd370a2cc1d090c29fc2e617ca44966523a3"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/CurrentStateFallback/mutation.patch",
+      "bytes": 580,
+      "sha256": "7249ab7f6297b89791dfb750a73400b797a613c2622e4e23c41c95ebbaa1e493"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/CurrentStateFallback/reverse-check.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/DropOperationTag/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/DropOperationTag/after/native.log",
+      "bytes": 2062,
+      "sha256": "475c72460805da4d8108cc69c41728ca0c8a71016753013576e0cd6bd8cef435"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/DropOperationTag/after/native.trx",
+      "bytes": 404825,
+      "sha256": "0ffd89aff1f2406cd94acdacb256c95a43e564dfd30845683b0122c6b44a51c0"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/DropOperationTag/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/DropOperationTag/before/native.log",
+      "bytes": 2063,
+      "sha256": "4cae4b51d1b3c14c97750626d0a80dd723584eaab990ed70a74d091e0136f8aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/DropOperationTag/before/native.trx",
+      "bytes": 404825,
+      "sha256": "f69d2bca2d75e3c5970e63cb3f17150c2779d3483583b864eafa22d2ecce6ea7"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/DropOperationTag/fault/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/DropOperationTag/fault/native.log",
+      "bytes": 209754,
+      "sha256": "55c45c15cc71a2e11de0a876c6e13b25678f9f709cfd489544f0b5902e38f93b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/DropOperationTag/fault/native.trx",
+      "bytes": 421258,
+      "sha256": "c4ac723781cb8f7c5ed10bb7b2aa91cbcf380a7f6b54aff2a81cf323df418ff2"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/DropOperationTag/mutation.patch",
+      "bytes": 690,
+      "sha256": "c4181c56f2daa74f1309f350333e4ad63f2c51a0633dbbe631fe578a3c40138b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/DropOperationTag/reverse-check.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAllHeld/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAllHeld/after/native.log",
+      "bytes": 2063,
+      "sha256": "8a74d6fff39b2f36348435d3d846a14c3fc13fd1140435a5140311442f3717ad"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAllHeld/after/native.trx",
+      "bytes": 404825,
+      "sha256": "a1874e9851a53b5e842dd64f2904344cae12c319fe084031a4631674f6511f40"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAllHeld/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAllHeld/before/native.log",
+      "bytes": 2064,
+      "sha256": "2e541e06f39ff4471b165eb0d464143233f29edc965612749ae78fa68be63710"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAllHeld/before/native.trx",
+      "bytes": 404825,
+      "sha256": "1048d913cc63f17ecc2f75d4c6e427f67fb44aeb7576d2646ee43465e36b633f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAllHeld/fault/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAllHeld/fault/native.log",
+      "bytes": 12936,
+      "sha256": "55597500e21ed2c57b745b26274d9623bcc0d2566979ebade457716b25b12c98"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAllHeld/fault/native.trx",
+      "bytes": 25300,
+      "sha256": "4d90db70f9fd6e9f92f667f18f22cfb61cac5927ef27b9e05d83df5d1704407d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAllHeld/mutation.patch",
+      "bytes": 808,
+      "sha256": "cd9d125aac6c37b3055c38a7537ab5fb5e760a1e9b111986da3521318acfa369"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAllHeld/reverse-check.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAlwaysNull/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAlwaysNull/after/native.log",
+      "bytes": 2066,
+      "sha256": "771f277a1ad8174aee4053568d51282ecbdd7de2f07481266ddb56c6ddf39117"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAlwaysNull/after/native.trx",
+      "bytes": 404825,
+      "sha256": "60a86688180d3e8de37797a91fed8b5831c9c190716b39c3ee8fe27f1970f66a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAlwaysNull/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAlwaysNull/before/native.log",
+      "bytes": 2067,
+      "sha256": "3a3fdcfa96c415dd26365e8e75dd939677db887d8eb58742d2ac54a05b376c0c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAlwaysNull/before/native.trx",
+      "bytes": 404825,
+      "sha256": "fbc5c3e06e8aadb84d97b083b20c66bd7457cc01db3927e4f20f946bf82f8bfc"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAlwaysNull/fault/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAlwaysNull/fault/native.log",
+      "bytes": 57558,
+      "sha256": "ed8b069f79bcc7728e8cf012c72a6bf034142481f627622ed882e1163adf74d8"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAlwaysNull/fault/native.trx",
+      "bytes": 115110,
+      "sha256": "68c84786201ad6c80ed04843baa7afb56d816fd0843ab9fe608d371a4c6f3016"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAlwaysNull/mutation.patch",
+      "bytes": 752,
+      "sha256": "ffcb4c58e316ddfb4ef073b94b1c8fb8f596026866ceb11309c561840288fc05"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAlwaysNull/reverse-check.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalMaximum/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalMaximum/after/native.log",
+      "bytes": 2063,
+      "sha256": "e6cfc6ef9f90f08e776eb1a8c5d062b7e7a661c225b77b030872339ecfd844af"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalMaximum/after/native.trx",
+      "bytes": 404825,
+      "sha256": "c44bb7fe2888523d71067f512e3f634d2de947314a428005e687c090bce4a26f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalMaximum/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalMaximum/before/native.log",
+      "bytes": 2064,
+      "sha256": "b8f0d23272b1ca830b8196bb1288db4a762660b45196f0550bbb1bed12a9502b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalMaximum/before/native.trx",
+      "bytes": 404825,
+      "sha256": "93280ab413ea0a4f2fadc7190e7a23ed5c345cb0ff29877c9924d15cd6f4e610"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalMaximum/fault/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalMaximum/fault/native.log",
+      "bytes": 57583,
+      "sha256": "98c7e7bc63cea7af4246dd4b78b1bb3f2e42033819c1582bce1a1ed961042179"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalMaximum/fault/native.trx",
+      "bytes": 115166,
+      "sha256": "a488bf24acf1dbf82ba2a60c826cc9070316c6e9d3d53164814a864dd42f26c7"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalMaximum/mutation.patch",
+      "bytes": 685,
+      "sha256": "41f36e299c7f65d761750828d8c6dfc910951cd21cd3fef1b7fafa08c081374a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalMaximum/reverse-check.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/NullAsAbsent/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/NullAsAbsent/after/native.log",
+      "bytes": 2058,
+      "sha256": "f1abaa166f2a549c5d65b7e3ef5dd910aa9b151c0be7bf4710014294150b1a30"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/NullAsAbsent/after/native.trx",
+      "bytes": 404825,
+      "sha256": "5492c40989cb078c2b11d9dff341fb39f7db4fa0990d08e3c20f0b26d1b659fe"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/NullAsAbsent/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/NullAsAbsent/before/native.log",
+      "bytes": 2059,
+      "sha256": "3074a75a1e25326359d2bcb4ea551336343e3374a9b46ef7fa84f8954393cca4"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/NullAsAbsent/before/native.trx",
+      "bytes": 404825,
+      "sha256": "e8c0f9670e734f36a4329600160009f47093577c8ebede152166ef48dad28f27"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/NullAsAbsent/fault/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/NullAsAbsent/fault/native.log",
+      "bytes": 308798,
+      "sha256": "eda15b25c47c15612f46e2283f2c50fd4dface91b36d2fc70f5bdec29b3bed53"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/NullAsAbsent/fault/native.trx",
+      "bytes": 620494,
+      "sha256": "4bc9c71e5e9a80a561ded42712f235c93be0aca471685afa08adc1c748bd6e1e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/NullAsAbsent/mutation.patch",
+      "bytes": 775,
+      "sha256": "5fc9c6c1eba8db671db58072891c36aa3fc739cf2537241de6f13700a37287b4"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/NullAsAbsent/reverse-check.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/PoolLocalLast/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/PoolLocalLast/after/native.log",
+      "bytes": 2059,
+      "sha256": "f072f642b8c6640d646e3196b429e71a0c894815ff1b5b34d95567f8dbc95d99"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/PoolLocalLast/after/native.trx",
+      "bytes": 404825,
+      "sha256": "9633f81b46f9188bc12b5e5f598d8073d573af79ec22023c4b7b595b7fdb0590"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/PoolLocalLast/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/PoolLocalLast/before/native.log",
+      "bytes": 2060,
+      "sha256": "a5ad2512b797fd4c695fdf4e4c23ddc442f072d028cc9d18151dea7ecc8224a9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/PoolLocalLast/before/native.trx",
+      "bytes": 404825,
+      "sha256": "c9655d0b89819789052f59397196b59735ff3dce179e90b27d98748d351a4abe"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/PoolLocalLast/fault/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/PoolLocalLast/fault/native.log",
+      "bytes": 158860,
+      "sha256": "93fe151086d17dabd5b939e40aa1c4e1f378217e03bf52bf2032cb1b3a860c97"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/PoolLocalLast/fault/native.trx",
+      "bytes": 318868,
+      "sha256": "b3cd3ef42251e9ce5d1a17650dd44e88a240583a457119d4a41bc79112733336"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/PoolLocalLast/mutation.patch",
+      "bytes": 757,
+      "sha256": "7b081bf2ba4a67a2ca6cef9491e26013fc5072d4d6d5161c6c8fb0d04af75aeb"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/PoolLocalLast/reverse-check.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/RecomputeModern/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/RecomputeModern/after/native.log",
+      "bytes": 2061,
+      "sha256": "516a20c660d34a074e4967df42655c3e62147158b8c81e0ac01d082910d724ad"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/RecomputeModern/after/native.trx",
+      "bytes": 404825,
+      "sha256": "95e4d6e54f2ad700c2886ccfbdaffbb5a592d2be5b26fb09cc6cc249df3aea43"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/RecomputeModern/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/RecomputeModern/before/native.log",
+      "bytes": 2062,
+      "sha256": "d63a55a8b803a30deb80e4560c2f7197cb0914b9e0cf2d329bb3495057e66d3f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/RecomputeModern/before/native.trx",
+      "bytes": 404825,
+      "sha256": "994e46d086b875aa457f6e7fb71e87c54fb30c3e84dcc937f4bffd5546f60684"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/RecomputeModern/fault/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/RecomputeModern/fault/native.log",
+      "bytes": 367826,
+      "sha256": "3097cc6628e9cfdc81ff64927b1119152b0ec99021fe60b18a98b72c22216b6e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/RecomputeModern/fault/native.trx",
+      "bytes": 739266,
+      "sha256": "869b72ac756ed1cd0cb0e49e9b9193d47e2ac1917aa733f8c8d9e1d3ff714152"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/RecomputeModern/mutation.patch",
+      "bytes": 675,
+      "sha256": "61f235460d79a2182f3df4c29644bebd8f57bcaacdedbca76dce2262afab150f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/RecomputeModern/reverse-check.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-controls.py",
+      "bytes": 6354,
+      "sha256": "4d75927e74d7e5f596d4e633906adb5a43c99ef94b02ecc807b7d12a58c6d229"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-final-packet/candidate-source-blobs.jsonl",
+      "bytes": 996632,
+      "sha256": "79f99ec7d9ebf314384b4ba963850d85b81f47f5365b8f57917a90bea8c1caf9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/Hosting/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/Hosting/native.log",
+      "bytes": 2605,
+      "sha256": "521e0e92c63faa1692aebe39969133613a4cfeb4f6826e43e23cb43e7b6f43fc"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/Hosting/native.trx",
+      "bytes": 153927,
+      "sha256": "cdc17a812c97327b4cd8f322225411b05c3a023ad6b49affb63ac3b16ba1d772"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/InMemory/legacy-proofs.json",
+      "bytes": 434171,
+      "sha256": "26463001e35e41eceaf3c88da68695cb677cb45076d6448bf3c6b177a1b9d64f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/InMemory/loaded-pe-identities.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/InMemory/loaded-pe-identities.json",
+      "bytes": 1377,
+      "sha256": "043103ccf7d42fc88e327e87acd6b81927c5820ab5c518c100e38c9b0587322d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/InMemory/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/InMemory/native.log",
+      "bytes": 2125,
+      "sha256": "58d3d90f9c59223bc9178646a840b95c5ce4e5b32ec568e101559ce65d4dfc40"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/InMemory/native.trx",
+      "bytes": 1799263,
+      "sha256": "2520db5f2864be2762e9cac1210dde5f75201548a1abb5d6c8c6a5cde66ae705"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/InMemory/old-worker/old-protocol-01a23280680f7056b9f0a54cceb6b1fd/expected-native.json",
+      "bytes": 2393,
+      "sha256": "2fcee2c904425ac18f4f65649810ca2c615f2e79f0dc4f372410e15143c155e4"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/InMemory/old-worker/old-protocol-01a23280680f7056b9f0a54cceb6b1fd/new-Q.json",
+      "bytes": 4944,
+      "sha256": "bb927bfbb65d3926fc05b2ad9d16172f15fd4578859f976ee49e498978737733"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/InMemory/old-worker/old-protocol-01a23280680f7056b9f0a54cceb6b1fd/old-rewritten-Q.json",
+      "bytes": 4895,
+      "sha256": "5ca8cebcbaf8880c1a83f09d063dd9514b2e78e85945d2852fd10b11e414a809"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/InMemory/old-worker/old-protocol-01a23280680f7056b9f0a54cceb6b1fd/worker.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/InMemory/old-worker/old-protocol-01a23280680f7056b9f0a54cceb6b1fd/worker.launch.json",
+      "bytes": 677,
+      "sha256": "622b6f913349f0bebd5451b842a24266c585a32cf8dc9338daf697bb30783547"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/InMemory/old-worker/old-protocol-01a23280680f7056b9f0a54cceb6b1fd/worker.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/InMemory/old-worker/old-protocol-01a23280680f7056b9f0a54cceb6b1fd/worker.stdout.json",
+      "bytes": 1390,
+      "sha256": "307eef316d67d28a001f8831ddc4828e2ae78e2b6d6ef4f4b9ea34d712417773"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/PostgreSql/legacy-proofs.json",
+      "bytes": 434306,
+      "sha256": "b6bc63b4f51c82d5c4b36ba4536bb1c01b836f1e8bec0b88c591b86b4f785714"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/PostgreSql/loaded-pe-identities.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/PostgreSql/loaded-pe-identities.json",
+      "bytes": 1392,
+      "sha256": "31423cdd9c1f7114137f4e77a960f114e96d934bc1c22871d8fd253ccbed0275"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/PostgreSql/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/PostgreSql/native.log",
+      "bytes": 2742,
+      "sha256": "9b890981ac18d7a2806df0bdb8baeda96439838e1db9448e5df1c1291968d759"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/PostgreSql/native.trx",
+      "bytes": 1809454,
+      "sha256": "878433f1c66fe59eee0a2ad79e43122ba8f402dc6a38eecd7545c1e5c26090ad"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/PostgreSql/old-worker/old-protocol-01a2328095dd7456b7b69881aca69b71/expected-native.json",
+      "bytes": 2395,
+      "sha256": "04992650a3fb0289e07bead1c08751ae632bacde27b61c608a3f1c22c7287d69"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/PostgreSql/old-worker/old-protocol-01a2328095dd7456b7b69881aca69b71/new-Q.json",
+      "bytes": 4944,
+      "sha256": "1a4d12f0ccbf527184f1df63d42f4d71b64411af821023b840a4131840a6436c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/PostgreSql/old-worker/old-protocol-01a2328095dd7456b7b69881aca69b71/old-rewritten-Q.json",
+      "bytes": 4895,
+      "sha256": "7ef7d7e76371a8e9d799114241d3f244b293710b4a3ff282d1cb8b544b22d12c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/PostgreSql/old-worker/old-protocol-01a2328095dd7456b7b69881aca69b71/worker.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/PostgreSql/old-worker/old-protocol-01a2328095dd7456b7b69881aca69b71/worker.launch.json",
+      "bytes": 681,
+      "sha256": "3aa93b6da0a42b0acc10528c3e4bf1e3cad9619a397c8a1b1d115bfc15ad4f68"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/PostgreSql/old-worker/old-protocol-01a2328095dd7456b7b69881aca69b71/worker.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/PostgreSql/old-worker/old-protocol-01a2328095dd7456b7b69881aca69b71/worker.stdout.json",
+      "bytes": 1390,
+      "sha256": "5b0875f0cf2ad330b45515c706c51b49ac2e5d4a7de692d6d16e837d3c728f4d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/proof-results.json",
+      "bytes": 3232,
+      "sha256": "5ece8d4e722087f06f7b7cc148b2fd165b53f912c9fb2f50a33a21331318ce6e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/results.json",
+      "bytes": 2401,
+      "sha256": "1492b0c42c986f8959fe23ca4bcf6e39d90793c9ca64a420d57e7ec6adf69e8a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/SqlServer/legacy-proofs.json",
+      "bytes": 434279,
+      "sha256": "e527a8744e9de005d97f2b5a1243796f4d5253ab7ea271692935abe9b2b771f3"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/SqlServer/loaded-pe-identities.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/SqlServer/loaded-pe-identities.json",
+      "bytes": 1389,
+      "sha256": "3ec3e85592ffa33eaabee0f099d2bf1887939acfa8678a7fe625c038dcad5c8a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/SqlServer/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/SqlServer/native.log",
+      "bytes": 2735,
+      "sha256": "bdd793c6d764911eeaa0c666e34da2a3e80db951a63393bd79c598412851ee60"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/SqlServer/native.trx",
+      "bytes": 1813037,
+      "sha256": "e8fa2e667b68b0ad1a6c25e04f1614ff92e6f62773d77ebca0db72da8255cb87"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/SqlServer/old-worker/old-protocol-01a232814ede74d5bb9a276c2ba08cfd/expected-native.json",
+      "bytes": 2394,
+      "sha256": "d4598bc7ef0242657b1100e48d9174d5ea2868f46896a4b8ea098098700f1a82"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/SqlServer/old-worker/old-protocol-01a232814ede74d5bb9a276c2ba08cfd/new-Q.json",
+      "bytes": 4944,
+      "sha256": "957af80bd5638c183618dc2a8a91916d47fda5a9d1832f050b64158d7c5a40b9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/SqlServer/old-worker/old-protocol-01a232814ede74d5bb9a276c2ba08cfd/old-rewritten-Q.json",
+      "bytes": 4895,
+      "sha256": "15dc94d08e03d5d245a2ddfc433b72cf56c36b0425e933693b8aaa5ab5ca5f54"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/SqlServer/old-worker/old-protocol-01a232814ede74d5bb9a276c2ba08cfd/worker.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/SqlServer/old-worker/old-protocol-01a232814ede74d5bb9a276c2ba08cfd/worker.launch.json",
+      "bytes": 679,
+      "sha256": "53c6aa61f19984fcf56d327fcafefd7c97e50304fbd4bb626757ac8146a2f54b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/SqlServer/old-worker/old-protocol-01a232814ede74d5bb9a276c2ba08cfd/worker.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native/SqlServer/old-worker/old-protocol-01a232814ede74d5bb9a276c2ba08cfd/worker.stdout.json",
+      "bytes": 1390,
+      "sha256": "24fd500b5158415f8dded09be1a55b47aa0db1b984c0afdec6e5db2a64f540c9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-native.py",
+      "bytes": 4000,
+      "sha256": "eaec924ff66b9361e1ac67637254d89bf8df38d0968e392569aa3396f397f773"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-overlay/native.trx",
+      "bytes": 393223,
+      "sha256": "10b02814998b691c08ed86afad06c80582692f7075bf8c23a727887050450c59"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-pack.py",
+      "bytes": 7420,
+      "sha256": "b7f7878e0ff57d124779191004677b81a30992ea36788bd2b8655d7ac66a2806"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-single-copy-release.log",
+      "bytes": 4474,
+      "sha256": "901ba0304bb7f032b9d40f3781ffd757d4e6f55c525e11403617e8525a41b149"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/build-receipt.json",
+      "bytes": 6415,
+      "sha256": "330f3c5de1389eba35b455ca3318e512e7ba451729e107a70508c2ef7b8784e8"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/current-source-blobs.jsonl",
+      "bytes": 995257,
+      "sha256": "6ad7ba088c9ce653445e182b5e67160ccd8b4616affa223cef6a8c663befe5d0"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/CurrentProtocol-build.log",
+      "bytes": 312,
+      "sha256": "e0f20298bad19a11e168cebb517f0814d586881c4bb9361eb5bec7d6c5c19b2f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/CurrentProtocol-build.log.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/OldProtocol-build.log",
+      "bytes": 300,
+      "sha256": "7a8b513b0e8cd8b1547487a39bf492971f05b1c528241b7ffbd961e27dc39099"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/OldProtocol-build.log.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/pe-identities.json",
+      "bytes": 2839,
+      "sha256": "ec893c0fad371b1d5c09ef6bd7c3367fac35186556cac70e1fbd2cab5fba52ee"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/protocol-build.log",
+      "bytes": 815,
+      "sha256": "d7bce956ed88c8a659070575a8596d13dfff3a44b60f89a45ef4df64d94e5f8a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/protocol-build.log.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/protocol-source-blobs.jsonl",
+      "bytes": 986323,
+      "sha256": "d2e050be46b3a30afe2117d5fff5771ec18ddb5f3849e706647270e03a7a8fda"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/resize-build.log",
+      "bytes": 2252,
+      "sha256": "c39cf75a2b74803266d16e50f4da9e844e0fc0bd06620bdd48ad00994bd1dc77"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/resize-build.log.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/resize-source-blobs.jsonl",
+      "bytes": 759898,
+      "sha256": "10a9dff2406ef860c811cec5ec6f401e3ee6fcb3867f74aa7303d2b070e7f209"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/sdk.log",
+      "bytes": 10,
+      "sha256": "e4e6a678725873a4192c048849cd64d852983991bfcb210a40c3b80cc8fcf2eb"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/sdk.log.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "docs/prerelease-notes.md",
+      "bytes": 16782,
+      "sha256": "fbbef0451a1060c78546172848aec0a1cbdfabcd574eed0294cba436d12bc435"
+    },
+    {
+      "path": "openspec/specs/management-and-querying/spec.md",
+      "bytes": 67505,
+      "sha256": "650a9e4c0e0677da842d0f9adf92d03307522b447eb87072893f4b3292a2b1de"
+    },
+    {
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "bytes": 64856,
+      "sha256": "8be5527f355008fd2f9eb689fa70fbf9bc94105457fef2daeb280e7f32666ca4"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+      "bytes": 23393,
+      "sha256": "6a4467712bdeaf0e3e399b1b09ca103120ac3ada9627ea8ad4c8064e6ab52f65"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementLegacy.cs",
+      "bytes": 9428,
+      "sha256": "8fa5256635ded339046f07b28d0081f0c1319161f512eb0879a76278ae24c1f6"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementLegacySchedules.cs",
+      "bytes": 13792,
+      "sha256": "1cb2610176ff53d8c572a82cda38c603c932c022eaeb011a5c4a3e1df63bb616"
+    }
+  ]
+}

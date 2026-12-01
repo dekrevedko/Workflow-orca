@@ -113,7 +113,9 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
 
         for (var retry = 0; retry < MaxConflictRetries; retry++)
         {
-            var (version, state) = await LoadStateAsync(cancellationToken).ConfigureAwait(false);
+            var loaded = await LoadStateWithMetadataAsync(cancellationToken).ConfigureAwait(false);
+            var version = loaded.Version;
+            var state = loaded.State;
             var found = FindPool(state, pool.Value) ??
                 throw ResourcePoolNotConfiguredException.For([pool]);
             var recorded = state.ResizeOperations.SingleOrDefault(candidate =>
@@ -127,7 +129,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                         operationId,
                         pool,
                         capacity,
-                        recorded.Snapshot ?? ManagementSnapshot(state, found));
+                        ResizeReplaySnapshot(loaded, found, recorded));
                 }
 
                 return new DurableResourcePoolResizeResult.Conflict(
@@ -762,18 +764,25 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
 
     private async ValueTask<(long Version, GovernanceDocument State)> LoadStateAsync(CancellationToken cancellationToken)
     {
+        var loaded = await LoadStateWithMetadataAsync(cancellationToken).ConfigureAwait(false);
+        return (loaded.Version, loaded.State);
+    }
+
+    private async ValueTask<LoadedGovernanceState> LoadStateWithMetadataAsync(CancellationToken cancellationToken)
+    {
         var head = await store.LoadLatestAsync(options.PartitionId, cancellationToken).ConfigureAwait(false);
         if (!options.PartitionId.Equals(head.PartitionId))
         {
             throw new InvalidOperationException($"Governance store returned partition '{head.PartitionId}' for '{options.PartitionId}'.");
         }
 
-        if (head.Record is null) return (0, GovernanceDocument.Empty);
+        if (head.Record is null) return new(0, GovernanceDocument.Empty, null, ReadOnlyMemory<byte>.Empty);
 
+        var payload = head.Record.Payload;
         GovernanceEnvelope envelope;
         try
         {
-            envelope = JsonSerializer.Deserialize<GovernanceEnvelope>(head.Record.Payload.Span, RecoveryJson)
+            envelope = JsonSerializer.Deserialize<GovernanceEnvelope>(payload.Span, RecoveryJson)
                 ?? throw new JsonException("Empty governance envelope.");
         }
         catch (JsonException error)
@@ -787,7 +796,37 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
 
         var validated = ValidateDocument(envelope.State);
         ValidateProofPositions(validated, head.Version);
-        return (head.Version, validated);
+        return new(head.Version, validated, envelope.Operation, payload);
+    }
+
+    private static DurableResourcePoolSnapshot ResizeReplaySnapshot(
+        LoadedGovernanceState loaded, PoolDocument pool, ResizeOperationDocument recorded)
+    {
+        if (recorded.Snapshot is { } snapshot) return snapshot;
+
+        // Only an intact old writer's own latest poststate proves its returned response.
+        var last = loaded.State.ResizeOperations[^1];
+        if (loaded.Operation == "pool-resized" && last.OperationId == recorded.OperationId &&
+            last.PoolName == recorded.PoolName && last.Capacity == recorded.Capacity &&
+            pool.CurrentCapacity == recorded.Capacity)
+        {
+            using var raw = JsonDocument.Parse(loaded.Payload);
+            var operation = raw.RootElement.GetProperty("State").GetProperty("ResizeOperations").EnumerateArray().Last();
+            if (!operation.TryGetProperty("Snapshot", out _))
+            {
+                var tickets = loaded.State.Tickets.Where(ticket => ticket.PoolName == pool.Name).ToArray();
+                var reserved = tickets.Sum(ticket => ticket.Units);
+                // Preserve the inspected historical writer's marked-only deadline arithmetic.
+                return new(ResourcePoolName.Create(pool.Name), pool.CurrentCapacity, reserved,
+                    Math.Max(0, reserved - pool.CurrentCapacity),
+                    loaded.State.Waiters.Count(waiter => waiter.Requirements.Any(requirement => requirement.PoolName == pool.Name)),
+                    tickets.Where(ticket => ticket.ReviewMarked).Select(ticket => ticket.ReviewDeadline)
+                        .Where(deadline => deadline is not null).Min());
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"The original response for legacy resource pool resize operation '{recorded.OperationId}' is unavailable in the latest committed state.");
     }
 
     private static GovernanceDocument ValidateDocument(GovernanceDocument candidate)
@@ -1248,6 +1287,9 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
 
         return (working, granted.ToArray());
     }
+
+    private readonly record struct LoadedGovernanceState(
+        long Version, GovernanceDocument State, string? Operation, ReadOnlyMemory<byte> Payload);
 
     private sealed record GovernanceEnvelope(
         string Kind,

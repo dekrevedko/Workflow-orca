@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R06 locally qualified; R07 membership, phase integrity, quarantine age, latest-head, split-read, retry and hosted pacing cases reviewed. Legacy native reds and default technical design are reviewed; authorized branch repair and combined qualification remain. Final area/hosted gates remain open. The owner authorized automatic
+Status: R00–R06 locally qualified; all R07 bounded implementations, including legacy replay, are reviewed. Combined current-source qualification, guards, models and maintained CI remain. Final area/hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -79,7 +79,7 @@ models for similar names. Do not begin implementation of R01 before its design g
 | R04 — grant wake and continuation | Can duplicate/stale wakes, ingress/timeout or host replacement drive an unowned continuation or lose newly runnable work? | Local qualification complete at25d11f4f:10 profiles,28 rows (4 unsafe-caller controls),5 source faults/10 positives,324 guards/40 specs/12 packages and243 ordinary rows; Astra reviewed; final actual-head/hosted gates open. |
 | R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Local qualification complete atc803525a with master9131:37 profiles,95 rows (4 unsafe caller controls),14 faults/28 positives,143 R03 +33 policy/capacity +270 ordinary +1 masterPG rows,12 packages,324 guards,40 specs. All three Astra peers approved exact4.28MB packet; final R08 actual-head/hosted gates remain open. |
 | R06 — confirmation and quarantine | Do concurrent/replayed Released/AlreadyConfirmed receipts identify the complete original ticket set and preserve quarantine on mismatch? | Local qualification complete ate5a2d3c1:15profiles,33runtime rows,13faults/26flanks,9harness negatives,R05reg95/R03reg143/policy33/ordinary270/masterPG1,12packages/324guards/40specs. All three Astra peers approved exact1.37MB623-payload packet; see R06-astra-evidence-review.md. Final R08 actual-head/hosted gates remain open. |
-| R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | Reviewed bounded repairs and tests include membership/phase/time/latest/read-cut/retry/host pacing. Legacy baseline046fefab reproduces3 named native reds,0passing credit; owner compatibility choice/repair, current pins and combined full-local qualification remain. Provisional full target96; installed/actual-head hosted remains R08. |
+| R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | All bounded repairs reviewed. Legacy8bbbadd5 freshly passes96 runtime rows,8faults/16flanks,Release0/0,12exactpackages/API1. Current pins, compiled fixtures, note projection, full Infrastructure/regressions/36models/consolidated runner+CI qualification remain. Actual compiled target96 is confirmed; installed/actual-head hosted remains R08. |
 | R08 — final area qualification | Does the final actual branch head satisfy all scoped model/runtime/control/provider/process/package/CI gates? | Pending; final source freeze, exact hosted artifacts, compact closeout and final HEAD CI. |
 
 ## Existing foundations to verify
@@ -292,3 +292,12 @@ result externally/read-only rather than creating a self-referential commit loop.
   implementation by R07-legacy-resize-implementation-gate.md. No owner/outside or
   deployment acceptance is inferred. Continue the selected repair, exact tests,
   eight faults/sixteen flanks, Astra implementation/evidence and combined/R08 gates.
+- R07 legacy candidate8bbbadd5 is approved by all three peers: exact same-payload
+  proof/historical arithmetic/unavailable response, modern replay and mixed-writer
+  usability. Fresh96 runtime rows, each provider9inner variants/8old writes/2marks/
+  92nonmutating calls, actualW8→9old serializer chains;8faults/16flanks; Release0/0,
+  12byte-exactpackages/API1. Exact164-payload2.36MB packet/source closures and
+  attribution are in R07-astra-legacy-implementation-review.md. The review-caught
+  duplicate full-payload copy was fixed and all runtime/controls refreshed.
+  Continue automatically to the approved combined gate; no full R07 or later-HEAD
+  qualification, owner/deployment approval or hosted R08 completion is implied.

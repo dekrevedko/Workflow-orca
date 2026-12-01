@@ -4,9 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
-using OrcaCore.Hosting;
 using OrcaCore.Hosting.ResourceLeases;
 using OrcaCore.Provider.Abstractions.ResourceGovernance;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
@@ -24,128 +22,118 @@ public static partial class ResourceSettlementCertification
                 : Default.Assemblies.FirstOrDefault(a => AssemblyName.ReferenceMatchesDefinition(a.GetName(), name));
     }
 
-    private static async Task ManagementLegacyResizeAsync(Fixture f, Func<IServiceCollection> services)
+    private sealed class LegacyResizeWriter : IDisposable
     {
-        var y = ResourcePoolName.Create("Y");
-        var held = new ResourcePoolAcquireRequest(InstanceId.Parse(Guid.CreateVersion7().ToString()), "legacy-holder",
-            [new("Y", 2)], f.Clock.Now, null);
-        var queued = new ResourcePoolAcquireRequest(InstanceId.Parse(Guid.CreateVersion7().ToString()), "legacy-waiter",
-            [new("Y", 1)], f.Clock.Now, null);
-        Assert.Equal(ResourcePoolAcquireStatus.Granted, (await f.Pools.AcquireAsync(held, f.Ct)).Status);
-        Assert.Equal(ResourcePoolAcquireStatus.Queued, (await f.Pools.AcquireAsync(queued, f.Ct)).Status);
-        var ticket = Assert.Single(await f.TicketsAsync(held.HolderInstanceId));
-        Assert.False(ticket.ReviewMarked); Assert.True(ticket.ReviewDeadline > f.Clock.Now);
-        var oldPath = Environment.GetEnvironmentVariable("ORCA_R07_OLD_RESIZE_HOSTING_PATH");
-        LegacyResizeContext? context = null;
-        object? oldManager = null; MethodInfo? resize = null;
-        var violations = new List<string>();
-        try
+        private readonly Fixture f;
+        private readonly LegacyResizeContext? context;
+        private readonly object? manager;
+        private readonly MethodInfo? resize;
+        private readonly IResourcePoolStore? pools;
+        internal LegacyResizeWriter(Fixture f)
         {
-            if (!string.IsNullOrWhiteSpace(oldPath))
+            this.f = f;
+            var path = Environment.GetEnvironmentVariable("ORCA_R07_OLD_RESIZE_HOSTING_PATH");
+            if (string.IsNullOrWhiteSpace(path))
             {
-                oldPath = Path.GetFullPath(oldPath);
-                context = new(Path.GetDirectoryName(oldPath)!);
-                var assembly = context.LoadFromAssemblyPath(oldPath);
-                var optionsType = assembly.GetType("OrcaCore.Hosting.DurableResourcePoolOptions", true)!;
-                var definitionType = assembly.GetType("OrcaCore.Hosting.DurableResourcePoolDefinition", true)!;
-                var options = Activator.CreateInstance(optionsType)!;
-                optionsType.GetProperty("PartitionId")!.SetValue(options, f.Partition);
-                var definitions = Array.CreateInstance(definitionType, 2);
-                definitions.SetValue(definitionType.GetMethod("Create")!.Invoke(null, [ResourcePoolName.Create("X"), 1, TimeSpan.FromHours(1)]), 0);
-                definitions.SetValue(definitionType.GetMethod("Create")!.Invoke(null, [y, 2, TimeSpan.FromHours(2)]), 1);
-                optionsType.GetProperty("Pools")!.SetValue(options, definitions);
-                var type = assembly.GetType("OrcaCore.Hosting.ResourceLeases.DurableResourcePoolManagement", true)!;
-                oldManager = Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-                    null, [f.Governance, options], null)!;
-                resize = type.GetMethod("ResizeAsync")!;
-                TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new
-                {
-                    phase = "R07-actual-old-resize-writer", assembly.Location,
-                    sha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(assembly.Location))),
-                    mvid = assembly.ManifestModule.ModuleVersionId, type = type.FullName,
-                    isolatedAssemblies = context.Assemblies.Select(a => new { a.Location,
-                        mvid = a.ManifestModule.ModuleVersionId,
-                        sha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(a.Location))) }),
-                    publicContracts = new[] { typeof(DurableResourcePoolResizeResult), typeof(IDurableResourceGovernanceStore),
-                        typeof(IDurableResourcePoolManagement) }.Select(t => new { type = t.FullName, t.Assembly.Location,
-                            mvid = t.Assembly.ManifestModule.ModuleVersionId,
-                            sha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(t.Assembly.Location))) }),
-                    fullOldDeploymentQualified = false
-                }));
+                TestContext.Current.TestOutputHelper!.WriteLine("R07-controlled-old-resize-overlay: no actual old-binary qualification.");
+                return;
             }
-            else TestContext.Current.TestOutputHelper!.WriteLine("R07-controlled-old-resize-overlay: no actual old-binary qualification.");
-
-            var a = ResourcePoolOperationId.Create("legacy-A");
-            var applied = await OldResizeAsync(y, 1, a);
-            Assert.Equal(new DurableResourcePoolResizeResult.Applied(a, y, 1, new(y, 1, 2, 1, 1, null)), applied);
-            await ObserveAsync("immediate", a, applied);
-            var b = ResourcePoolOperationId.Create("legacy-B");
-            _ = await OldResizeAsync(y, 3, b);
-            await ObserveAsync("after-old-B", a, applied);
-            Assert.Equal(0, f.OwnerCalls); Assert.Equal(0, f.RivalCalls); Assert.Empty(f.Physical);
-            Assert.True(violations.Count == 0, "R07.LegacyReplayNeverInventsOriginal: " + string.Join("; ", violations));
+            path = Path.GetFullPath(path); context = new(Path.GetDirectoryName(path)!);
+            var assembly = context.LoadFromAssemblyPath(path);
+            var optionsType = assembly.GetType("OrcaCore.Hosting.DurableResourcePoolOptions", true)!;
+            var definitionType = assembly.GetType("OrcaCore.Hosting.DurableResourcePoolDefinition", true)!;
+            var options = Activator.CreateInstance(optionsType)!;
+            optionsType.GetProperty("PartitionId")!.SetValue(options, f.Partition);
+            var definitions = Array.CreateInstance(definitionType, 2);
+            foreach (var (name, capacity, review, index) in new[] { ("X", 1, 1, 0), ("Y", 2, 2, 1) })
+                definitions.SetValue(definitionType.GetMethod("Create")!.Invoke(null,
+                    [ResourcePoolName.Create(name), capacity, TimeSpan.FromHours(review)]), index);
+            optionsType.GetProperty("Pools")!.SetValue(options, definitions);
+            var type = assembly.GetType("OrcaCore.Hosting.ResourceLeases.DurableResourcePoolManagement", true)!;
+            manager = Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                null, [f.Governance, options], null)!;
+            resize = type.GetMethod("ResizeAsync")!;
+            pools = (IResourcePoolStore)type.GetField("aggregate", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(manager)!;
+            var identities = context.Assemblies.Select(a => new { a.Location, mvid = a.ManifestModule.ModuleVersionId.ToString(),
+                sha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(a.Location))) }).ToArray();
+            var receiptPath = Environment.GetEnvironmentVariable("ORCA_R07_PROBES_BUILD_RECEIPT");
+            if (!string.IsNullOrWhiteSpace(receiptPath))
+            {
+                using var receipt = JsonDocument.Parse(File.ReadAllBytes(receiptPath));
+                var historical = receipt.RootElement.GetProperty("historical").GetProperty("resize");
+                Assert.Equal("c869b408429773b4b6ecf8d1d3273a2ac5115b75", historical.GetProperty("revision").GetString());
+                var expected = historical.GetProperty("assemblies").EnumerateArray().ToArray();
+                Assert.Equal(2, identities.Length); Assert.Equal(2, expected.Length);
+                foreach (var actual in identities)
+                {
+                    var match = expected.Single(a => Path.GetFullPath(a.GetProperty("path").GetString()!) == Path.GetFullPath(actual.Location));
+                    Assert.Equal(match.GetProperty("sha256").GetString(), actual.sha256);
+                    Assert.Equal(match.GetProperty("mvid").GetString(), actual.mvid);
+                }
+            }
+            TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R07-actual-old-resize-writer",
+                assembly.Location, sha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(assembly.Location))),
+                mvid = assembly.ManifestModule.ModuleVersionId, isolatedAssemblies = identities,
+                sharedContracts = new[] { typeof(DurableResourcePoolResizeResult), typeof(IDurableResourceGovernanceStore), typeof(IDurableResourcePoolManagement) }
+                    .Select(t => new { type = t.FullName, t.Assembly.Location, mvid = t.Assembly.ManifestModule.ModuleVersionId,
+                        sha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(t.Assembly.Location))) }), receiptPath,
+                fullOldDeploymentQualified = false }));
         }
-        finally { context?.Unload(); }
 
-        async Task<DurableResourcePoolResizeResult.Applied> OldResizeAsync(ResourcePoolName pool, int capacity, ResourcePoolOperationId id)
+        internal async Task<DurableResourcePoolResizeResult.Applied> ResizeAsync(string pool, int capacity, string id)
         {
             DurableResourcePoolResizeResult result;
-            if (oldManager is not null)
-                result = await (ValueTask<DurableResourcePoolResizeResult>)resize!.Invoke(oldManager, [pool, capacity, id, f.Ct])!;
+            if (manager is not null)
+                result = await (ValueTask<DurableResourcePoolResizeResult>)resize!.Invoke(manager,
+                    [ResourcePoolName.Create(pool), capacity, ResourcePoolOperationId.Create(id), f.Ct])!;
             else
             {
-                // Ordinary runs exercise the explicitly controlled missing-response shape.
-                await using var root = ManagementRoot(f, services, f.EventStore, reusePools: false);
-                result = await root.GetRequiredService<IDurableResourcePoolManagement>().ResizeAsync(pool, capacity, id, f.Ct);
-                var modern = Assert.IsType<DurableResourcePoolResizeResult.Applied>(result);
-                var native = await f.Governance.LoadLatestAsync(f.Partition, f.Ct);
-                var raw = JsonNode.Parse(native.Record!.Payload.Span)!;
-                foreach (var binding in raw["State"]!["ResizeOperations"]!.AsArray()) binding!.AsObject().Remove("Snapshot");
-                Assert.IsType<ResourceGovernanceAppendResult.Committed>(await f.Governance.AppendAsync(f.Partition, native.Version,
-                    [ManagementRecord(native.Version + 1, JsonSerializer.SerializeToUtf8Bytes(raw))], f.Ct));
-                var tickets = (await f.Pools.ListPoolsAsync(f.Ct)).Single(p => p.Name == pool.Value).HeldTickets;
-                result = modern with { Snapshot = modern.Snapshot with
-                    { OldestReviewDeadline = tickets.Where(t => t.ReviewMarked).Select(t => t.ReviewDeadline).Where(t => t is not null).Min() } };
+                var head = await f.Governance.LoadLatestAsync(f.Partition, f.Ct);
+                var raw = JsonNode.Parse(head.Record!.Payload.Span)!; var state = raw["State"]!;
+                state["Pools"]!.AsArray().Single(p => p!["Name"]!.GetValue<string>() == pool)!["CurrentCapacity"] = capacity;
+                state["ResizeOperations"]!.AsArray().Add(new JsonObject { ["OperationId"] = id, ["PoolName"] = pool, ["Capacity"] = capacity });
+                raw["Operation"] = "pool-resized";
+                await PublishOverlayAsync(raw, head);
+                var held = state["Tickets"]!.AsArray().Where(t => t!["PoolName"]!.GetValue<string>() == pool).ToArray();
+                var reserved = held.Sum(t => t!["Units"]!.GetValue<int>());
+                var deadline = held.Where(t => t!["ReviewMarked"]!.GetValue<bool>())
+                    .Select(t => t!["ReviewDeadline"]?.GetValue<DateTimeOffset>()).Where(t => t is not null).Min();
+                result = new DurableResourcePoolResizeResult.Applied(ResourcePoolOperationId.Create(id), ResourcePoolName.Create(pool), capacity,
+                    new(ResourcePoolName.Create(pool), capacity, reserved, Math.Max(0, reserved - capacity),
+                        state["Waiters"]!.AsArray().Count(w => w!["Requirements"]!.AsArray().Any(q => q!["PoolName"]!.GetValue<string>() == pool)), deadline));
             }
-            var head = await f.Governance.LoadLatestAsync(f.Partition, f.Ct);
-            using var json = JsonDocument.Parse(head.Record!.Payload);
-            var operation = json.RootElement.GetProperty("State").GetProperty("ResizeOperations").EnumerateArray().Last();
-            Assert.Equal(id.Value, operation.GetProperty("OperationId").GetString());
-            Assert.False(operation.TryGetProperty("Snapshot", out _));
+            var native = await f.Governance.LoadLatestAsync(f.Partition, f.Ct);
+            using var json = JsonDocument.Parse(native.Record!.Payload);
+            var binding = json.RootElement.GetProperty("State").GetProperty("ResizeOperations").EnumerateArray().Last();
+            Assert.Equal(id, binding.GetProperty("OperationId").GetString()); Assert.False(binding.TryGetProperty("Snapshot", out _));
             TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R07-legacy-native-old-write", id,
-                result = JsonSerializer.SerializeToElement(result, result.GetType()),
-                head.PartitionId, head.Version, head.Record.Sequence, head.Record.FormatId, head.Record.Checksum,
-                payload = Convert.ToBase64String(head.Record.Payload.Span) }));
+                result = JsonSerializer.SerializeToElement(result, result.GetType()), head = LegacyHead(native) }));
             return Assert.IsType<DurableResourcePoolResizeResult.Applied>(result);
         }
 
-        async Task ObserveAsync(string cut, ResourcePoolOperationId id, DurableResourcePoolResizeResult.Applied original)
+        internal async Task MarkAsync()
         {
-            var before = await f.Governance.LoadLatestAsync(f.Partition, f.Ct);
-            var audit = await f.Governance.LoadAsync(f.Partition, f.Ct);
-            var observed = new ManagementGovernanceView(f.Governance);
-            await using var root = ManagementRoot(f, services, f.EventStore, reusePools: false, queryGovernance: observed);
-            var manager = root.GetRequiredService<IDurableResourcePoolManagement>();
-            DurableResourcePoolResizeResult? result = null; Exception? error = null;
-            try { result = await manager.ResizeAsync(y, 1, id, f.Ct); } catch (Exception ex) { error = ex; }
-            ManagementSameHead(before, await f.Governance.LoadLatestAsync(f.Partition, f.Ct));
-            Assert.Equal(audit.Records.Select(r => (r.Sequence, r.FormatId, r.Checksum)),
-                (await f.Governance.LoadAsync(f.Partition, f.Ct)).Records.Select(r => (r.Sequence, r.FormatId, r.Checksum)));
-            Assert.NotEmpty(observed.Heads); Assert.Equal(0, observed.AppendAttempts); Assert.Equal(0, observed.HistoryReads);
-            Assert.All(observed.Heads, row =>
+            await (pools ?? f.Pools).ExpireTicketsAsync(f.Clock.Now, f.Ct);
+            if (pools is null)
             {
-                Assert.Equal(f.Partition, row.Requested); Assert.Equal(f.Partition, row.Returned);
-                Assert.Equal(before.Version, row.Version); Assert.Equal(before.Record!.Sequence, row.Sequence);
-                Assert.Equal(before.Record.FormatId, row.Format); Assert.Equal(before.Record.Checksum, row.Checksum);
-                Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(before.Record.Payload.Span)), row.PayloadSha256);
-            });
-            var correct = error is null && original.Equals(result) || cut != "immediate" && error is InvalidOperationException;
-            TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R07-legacy-replay-observation", cut,
-                original, result = result is null ? (JsonElement?)null : JsonSerializer.SerializeToElement(result, result.GetType()),
-                error = error?.ToString(), correct, observations = observed.Heads,
-                observed.AppendAttempts, observed.HistoryReads, before.PartitionId, before.Version,
-                before.Record!.Checksum, payload = Convert.ToBase64String(before.Record.Payload.Span) }));
-            if (!correct) violations.Add(cut);
+                var head = await f.Governance.LoadLatestAsync(f.Partition, f.Ct);
+                await PublishOverlayAsync(JsonNode.Parse(head.Record!.Payload.Span)!, head);
+            }
+            var native = await f.Governance.LoadLatestAsync(f.Partition, f.Ct);
+            using var json = JsonDocument.Parse(native.Record!.Payload);
+            Assert.Equal("tickets-review-marked", json.RootElement.GetProperty("Operation").GetString());
+            TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R07-legacy-native-old-mark", head = LegacyHead(native) }));
         }
+
+        private async Task PublishOverlayAsync(JsonNode raw, ResourceGovernanceHead head)
+        {
+            foreach (var operation in raw["State"]!["ResizeOperations"]!.AsArray()) operation!.AsObject().Remove("Snapshot");
+            Assert.IsType<ResourceGovernanceAppendResult.Committed>(await f.Governance.AppendAsync(f.Partition, head.Version,
+                [ManagementRecord(head.Version + 1, JsonSerializer.SerializeToUtf8Bytes(raw))], f.Ct));
+        }
+        public void Dispose() => context?.Unload();
     }
+
+    private static object LegacyHead(ResourceGovernanceHead head) => new { head.PartitionId, head.Version, head.Record!.Sequence,
+        head.Record.FormatId, head.Record.Checksum, payload = Convert.ToBase64String(head.Record.Payload.Span) };
 }
