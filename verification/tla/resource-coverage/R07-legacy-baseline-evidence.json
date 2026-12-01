@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 1,
+  "stage": "Tests-only legacy resize native ExpectedRed baseline; no production repair",
+  "sourceParent": "91049ca3f532ce92f8acbbd79727ccc4f754bd36",
+  "candidateSourceTree": "046fefab38d55fd500f00aecf86e80e5b867e470",
+  "sourceChanges": [
+    "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementLegacy.cs"
+  ],
+  "sourceClosure": {
+    "paths": 4243,
+    "distinctBlobs": 4045,
+    "index": ".codex-run/resource-coverage/R07-legacy-baseline-packet/candidate-source-blobs.jsonl",
+    "scope": "Every Git tree blob; all Git SHA1/length/SHA256 rehashed"
+  },
+  "historicalSource": "c869b408429773b4b6ecf8d1d3273a2ac5115b75",
+  "historicalSourceClosure": {
+    "paths": 3187,
+    "distinctBlobs": 2993,
+    "index": ".codex-run/resource-coverage/R07-legacy-baseline-packet/historical-source-blobs.jsonl",
+    "scope": "Every Git tree blob; all Git SHA1/length/SHA256 rehashed"
+  },
+  "designSha256": "dabc29d40330a654058194f8b515360253e9040ce92c7f298893c1e8b0605cc7",
+  "native": {
+    "rows": 3,
+    "passed": 0,
+    "expectedRed": 3,
+    "skipped": 0,
+    "observedBadResponsesPerProvider": 2,
+    "originalUnchangedHostingRowPassed": 1,
+    "originalRowSourceRevision": "d3139cdef47213cc3d46b3b117ab06499f48c194",
+    "results": [
+      {
+        "provider": "InMemory",
+        "name": "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)",
+        "nativeExit": 1,
+        "message": "R07.LegacyReplayNeverInventsOriginal: immediate; after-old-B",
+        "oldHostingSha256": "6054e95d01d3e960e053832cfe40bf9dea246e95f53618ec6f2f8c903487a5d9",
+        "oldMvid": "8920bd46-6e58-42e7-94a3-87304bbf0333",
+        "nativeVersions": [
+          6,
+          7
+        ]
+      },
+      {
+        "provider": "PostgreSql",
+        "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)",
+        "nativeExit": 1,
+        "message": "R07.LegacyReplayNeverInventsOriginal: immediate; after-old-B",
+        "oldHostingSha256": "6054e95d01d3e960e053832cfe40bf9dea246e95f53618ec6f2f8c903487a5d9",
+        "oldMvid": "8920bd46-6e58-42e7-94a3-87304bbf0333",
+        "nativeVersions": [
+          6,
+          7
+        ]
+      },
+      {
+        "provider": "SqlServer",
+        "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)",
+        "nativeExit": 1,
+        "message": "R07.LegacyReplayNeverInventsOriginal: immediate; after-old-B",
+        "oldHostingSha256": "6054e95d01d3e960e053832cfe40bf9dea246e95f53618ec6f2f8c903487a5d9",
+        "oldMvid": "8920bd46-6e58-42e7-94a3-87304bbf0333",
+        "nativeVersions": [
+          6,
+          7
+        ]
+      }
+    ]
+  },
+  "limits": [
+    "These are named expected failures, not passing R07 qualification",
+    "Actual historical Hosting private serializer/algorithm with shared current DTO/provider contracts; not a full old deployment or rolling upgrade",
+    "Old upward B retains waiter; no modern promotion inference",
+    "Only immediate and after-old-B baseline cuts execute; other proposed cases/control/API/contract/product decisions remain open",
+    "Earlier development compile errors and pre-identity-capture runs are not qualification evidence",
+    "Owner unrecoverable-response compatibility preference pending; same-session peer design/evidence reviews are not owner/outside approval",
+    "Combined R07/current pins/full local and actual-final-HEAD hosted R08 remain open"
+  ],
+  "files": [
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native-final/InMemory/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native-final/InMemory/native.log",
+      "bytes": 18984,
+      "sha256": "11570bf980d4381d7a509b1cea56bb24f5e7074ec149191eb341c996eb552158"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native-final/InMemory/native.trx",
+      "bytes": 37237,
+      "sha256": "984f36951044c5ed81f3e32e561ea72950e250d68f3aba86860f3f52817fd836"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native-final/InMemory/proof.json",
+      "bytes": 16462,
+      "sha256": "5857e966d5b8054a2ce6ef8a0f9ce275863ae7c1bba88082cd16bd042dcb64b5"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native-final/PostgreSql/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native-final/PostgreSql/native.log",
+      "bytes": 19891,
+      "sha256": "2dc1aab4c3682b0ffdde402f47a1e7ef5e554d86ef8acea6810eff9c12e4550c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native-final/PostgreSql/native.trx",
+      "bytes": 37892,
+      "sha256": "3610859a53edd924c295b3bc983259ab518f65bb6b6ded8c26b80ed1f89e52e1"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native-final/PostgreSql/proof.json",
+      "bytes": 16477,
+      "sha256": "45b1cd53d05891f992d03bc3ac49ba818b30134e7422b18364114807423361bc"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native-final/results.json",
+      "bytes": 1419,
+      "sha256": "317605347f04985a2f6807992f241198ed1089c732ae96d4bd165e8e3de14f96"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native-final/SqlServer/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native-final/SqlServer/native.log",
+      "bytes": 19169,
+      "sha256": "809413cf87c84b5288b99e3662ff23d8b1a245a5faa34766b1e9f62f83c6f971"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native-final/SqlServer/native.trx",
+      "bytes": 36367,
+      "sha256": "7e2c89e8a97d58ee0bfe210d0ac1d4ab998b2e871669d358fc3076c33979e118"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native-final/SqlServer/proof.json",
+      "bytes": 16474,
+      "sha256": "182f73a77b6a58fc8e2a63672282f6bc1c3f393ba69b52f2e8efa3d1b9f5ecb0"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-native.py",
+      "bytes": 5052,
+      "sha256": "a8f3e7b78fd48e1ec73805567987f9e5861d1ef805565a11d7d71a54e71492e0"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-pack.py",
+      "bytes": 5654,
+      "sha256": "369a9d930d6be490145bca6820998ef9ca578687af8d58d20f6b21bfb418d805"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-packet/candidate-source-blobs.jsonl",
+      "bytes": 992310,
+      "sha256": "cca1159a8ee1eac231f410f835cf01666b29acd61e40915e0dbd2521e19b88cd"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-baseline-packet/historical-source-blobs.jsonl",
+      "bytes": 759898,
+      "sha256": "10a9dff2406ef860c811cec5ec6f401e3ee6fcb3867f74aa7303d2b070e7f209"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-old-build.log",
+      "bytes": 1974,
+      "sha256": "86985ba2f0febdd43ded23f7f94568f13b430cc93806533d6d60e0ecc973042f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-original/native.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-original/native.log",
+      "bytes": 2587,
+      "sha256": "97ed145eceb948f11a763089b046a8bd1a0ca91009bd4e069158f0fe466aa787"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-legacy-original/native.trx",
+      "bytes": 3168,
+      "sha256": "df093e52c4fb8cb71b45908073e7cd1e60ebdb908580c7d4fb3d236527ca79d6"
+    },
+    {
+      "path": ".codex-run/resource-old-resize-c869b408/src/OrcaCore.Durable.Hosting/bin/Release/net10.0/OrcaCore.Durable.Hosting.dll",
+      "bytes": 358400,
+      "sha256": "6054e95d01d3e960e053832cfe40bf9dea246e95f53618ec6f2f8c903487a5d9"
+    },
+    {
+      "path": ".codex-run/resource-old-resize-c869b408/src/OrcaCore.Durable.Hosting/bin/Release/net10.0/OrcaCore.Engine.Durable.dll",
+      "bytes": 884224,
+      "sha256": "be428cd8d80cb7126c8148338ae5b4b1c9c67321463acdaeda74adefa4382e99"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs",
+      "bytes": 846,
+      "sha256": "76c54c4c5ab7c6d2b40f0dbe1d7ea1e568310a4af7ab76efa6d79cca7695bc94"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+      "bytes": 23379,
+      "sha256": "7829719305a0ec10ccd810e93dba6faceaa2f87ece06816dcf7e32bab93167cc"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementLegacy.cs",
+      "bytes": 10762,
+      "sha256": "c5fc2cf417a64cc5c4620d1eccab80fa54e12cd1024d8809344ae2d81607aa61"
+    }
+  ]
+}
