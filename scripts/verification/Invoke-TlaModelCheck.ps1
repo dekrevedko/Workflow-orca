@@ -31,7 +31,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve source revision.' }
 $dirty = (& git -C $repo diff --binary HEAD | Out-String)
 $dirtyHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($dirty)))
 $sourceFiles = @(& git -C $repo ls-files --cached --others --exclude-standard -- src/OrcaCore.Engine.Durable src/OrcaCore.Providers.InMemory src/OrcaCore.Provider.Abstractions tests/OrcaCore.Engine.Durable.Tests src/OrcaCore.Engine.Ephemeral src/OrcaCore.Abstractions src/OrcaCore.Core tests/OrcaCore.Engine.Ephemeral.Tests tests/OrcaCore.TestSupport verification/tla scripts/verification .github/workflows/wait-ownership.yml .github/workflows/start-idempotency.yml .github/workflows/ephemeral-protocols.yml .github/workflows/durable-protocols.yml .github/workflows/durable-wait-handoff.yml openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla openspec/specs/wait-ownership-model-verification docs/specs/05-requirements-events-waits-timers.md docs/specs/16-requirements-durable-driver.md docs/specs/09-requirements-management-operations.md openspec/specs/durable-runtime openspec/specs/event-routing-and-waits openspec/specs/management-and-querying Directory.* global.json)
-if ($ModuleName -in @('DurableStopHandoff','ContinuationReset','ContinuationOverlap','ContinuationOrigin','DurableWaitHandoff', 'ContinuationLease','EventTimeout','ResourceGrant','GrantOwnershipProof','MultiPoolAdmission','ResourcePoolResize','DurableStepOutcome','LateProtectedStep','GrantWake','LeaseConfirmationRace')) {
+if ($ModuleName -in @('DurableStopHandoff','ContinuationReset','ContinuationOverlap','ContinuationOrigin','DurableWaitHandoff', 'ContinuationLease','EventTimeout','ResourceGrant','GrantOwnershipProof','LeaseDispatch','MultiPoolAdmission','ResourcePoolResize','DurableStepOutcome','LateProtectedStep','GrantWake','LeaseConfirmationRace')) {
     $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- src/OrcaCore.Providers.PostgreSql src/OrcaCore.Providers.SqlServer src/OrcaCore.Runtime.Protocol src/OrcaCore.Durable.Hosting tests/OrcaCore.Hosting.Tests tests/OrcaCore.ProviderCertification tests/OrcaCore.Providers.PostgreSql.Tests tests/OrcaCore.Providers.SqlServer.Tests docs/durable-driver-lane-host.md .github/workflows/ci.yml)
 }
 if ($ModuleName -in @('LateProtectedStep','GrantWake')) {
@@ -66,7 +66,8 @@ if ($ModuleName -eq 'ResourceGrant') {
 if ($ModuleName -eq 'DagChildJoin') {
     $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- src/OrcaCore.Runtime.Protocol src/OrcaCore.Durable.Hosting src/OrcaCore.Providers.PostgreSql src/OrcaCore.Providers.SqlServer tests/OrcaCore.Hosting.Tests docs/specs/08-requirements-composition.md .github/workflows/dag-child-join.yml)
 }
-if ($ModuleName -in @('GrantOwnershipProof','MultiPoolAdmission','ResourcePoolResize','ResourceGrant','GrantWake','LateProtectedStep','LeaseConfirmationRace')) {
+if ($ModuleName -in @('GrantOwnershipProof','LeaseDispatch','MultiPoolAdmission','ResourcePoolResize','ResourceGrant','GrantWake','LateProtectedStep','LeaseConfirmationRace')) {
+    $sourceFiles += @('openspec/changes/reshape-developer-facing-interfaces/tasks.md')
     $sourceFiles += @('openspec/specs/runtime-resource-governance/spec.md', 'docs/specs/17-selected-mode-capability-matrix.md', 'docs/implementation/tla-resource-governance-verification-plan-2026-11-29.md', '.github/workflows/resource-governance.yml')
 }
 if ($ModuleName -eq 'ResourcePoolResize') {

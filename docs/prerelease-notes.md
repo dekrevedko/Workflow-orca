@@ -1,3 +1,25 @@
+## Unreleased — durable protected-attempt settlement
+
+Protected durable attempts now retain a host-local, single-use admission witness
+through entry and result commit. A recovered in-flight attempt without that local
+acknowledgement first persists ambiguity while retaining the original operation,
+ordinal, deadline, token and complete resource group. This also applies to older
+in-flight records and independent runtimes racing an active invocation. A later
+successful retry cannot establish that earlier external work has stopped.
+
+Failed or completed owners retain ambiguous groups as Quarantined in the same
+workflow commit, including failed parallel children before parent progression.
+Other eligible holders still release normally. Capacity becomes reusable only
+after trusted stop confirmation for the exact original group. Cancellation and
+termination retire local admission authority; a deadline while waiting for or
+holding a transferred step-throttle permit returns that unused permit. A provider
+failure during final entry validation remains a provider failure.
+
+These are user-visible conformance repairs. They add no public API, provider SQL
+schema or persisted dispatch marker. Local admission does not fence external work
+or establish global exactly-once execution. The R03 old-writer upgrade restriction
+below still applies. Qualification boundaries are recorded in the resource plan.
+
 ## Unreleased — durable resource ownership confirmation
 
 Selected durable resource governance now records the original guarded owner and

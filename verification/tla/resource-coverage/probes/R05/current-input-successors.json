@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "runtimeSourceRevision": "721fe5a9",
+  "scope": "Current execution input successors only. Historical evidence remains at its actually executed revision; no qualification is carried forward.",
+  "successors": [
+    {
+      "case": "R01",
+      "registryBeforeSha256": "97cd631dbc453481609da310cbe919e243eb659bfe486038ed464eea0bd977c2",
+      "registryAfterSha256": "97cd631dbc453481609da310cbe919e243eb659bfe486038ed464eea0bd977c2",
+      "controlsBeforeSha256": "df48e43aa489938058c08957877667c9c4901f8ac9b2848756dea0e9d3280fb4",
+      "controlsAfterSha256": "df48e43aa489938058c08957877667c9c4901f8ac9b2848756dea0e9d3280fb4",
+      "wrapperSha256": "e5d1d5d3b3332923f2a4f7bc8ec91971d1a1d67e6b742196b7f68e6a2db284d5"
+    },
+    {
+      "case": "R02",
+      "registryBeforeSha256": "fa0147a814d9d84adb71fae8e3b57da48dc98f4ebb75e21d0b9e6135a9b0973e",
+      "registryAfterSha256": "fa0147a814d9d84adb71fae8e3b57da48dc98f4ebb75e21d0b9e6135a9b0973e",
+      "controlsBeforeSha256": "c3c6b93a01636d5ce8c395d92e31372bfbde72279920dbdc597a8bb3570bc92c",
+      "controlsAfterSha256": "c3c6b93a01636d5ce8c395d92e31372bfbde72279920dbdc597a8bb3570bc92c",
+      "wrapperSha256": "2695336b4b3c45f12c2dfa411a9f584c45a91bcec9fa2b78beb8c52c2cfa67dd"
+    },
+    {
+      "case": "R03",
+      "registryBeforeSha256": "e375c696417c4d0cf6100e11e705b5809581ce42f04042cd01f35085551e3eb8",
+      "registryAfterSha256": "c81575dc33c93953380bd212b8fbb02e6cf43d70426c8ad93da149d340b0e671",
+      "controlsBeforeSha256": "add335422177233cc75ec780bdcfc05f4e9a158f5fc983468627a12f02e1dfe3",
+      "controlsAfterSha256": "49777c0c82e7941679780b9e56bfdce1b5d18e83db9f71ef0351710b77bd2b19",
+      "wrapperSha256": "6edcf4894b621201b10e5ed301e47f60c11caca3a0a5dabbcee520bcfa208e69"
+    },
+    {
+      "case": "R04",
+      "registryBeforeSha256": "e1790bae9af7b9a9fb4fd05185d5270ea57f2de47c91ba115682369b266fdb07",
+      "registryAfterSha256": "2d589be0163f6683ba889e74aa748bcd058b39aa76c8bd1362596508c614b16c",
+      "controlsBeforeSha256": "d6b1c20acebdbd82e598de190f42107f7c73a6a0fb4f412382c693a70adf8c0e",
+      "controlsAfterSha256": "c4a4c3a6d213abdf06133d572bdcaf790118bc099db1924f36a1a181e02525b1",
+      "wrapperSha256": "f3528946b880c4ac4ee7973c63f3975745216bc2728d6093279f17f601af7a80"
+    }
+  ]
+}

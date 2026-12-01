@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "baseRevision": "79f991a4995e692bc169e5b665bf7656902df71a",
+  "path": "docs/prerelease-notes.md",
+  "beforeSha256": "74bccf8c4c529b8ca23f16778895764cd9eba3598329a9e8b0613a2bb437130d",
+  "afterSha256": "a636a24b46f1c324b4a3e4ab88d98351b7417ebddf1be40413c8648c304a1b9d",
+  "prepend": "## Unreleased \u2014 durable protected-attempt settlement\n\nProtected durable attempts now retain a host-local, single-use admission witness\nthrough entry and result commit. A recovered in-flight attempt without that local\nacknowledgement first persists ambiguity while retaining the original operation,\nordinal, deadline, token and complete resource group. This also applies to older\nin-flight records and independent runtimes racing an active invocation. A later\nsuccessful retry cannot establish that earlier external work has stopped.\n\nFailed or completed owners retain ambiguous groups as Quarantined in the same\nworkflow commit, including failed parallel children before parent progression.\nOther eligible holders still release normally. Capacity becomes reusable only\nafter trusted stop confirmation for the exact original group. Cancellation and\ntermination retire local admission authority; a deadline while waiting for or\nholding a transferred step-throttle permit returns that unused permit. A provider\nfailure during final entry validation remains a provider failure.\n\nThese are user-visible conformance repairs. They add no public API, provider SQL\nschema or persisted dispatch marker. Local admission does not fence external work\nor establish global exactly-once execution. The R03 old-writer upgrade restriction\nbelow still applies. Qualification boundaries are recorded in the resource plan.\n\n",
+  "reviewPath": "verification/tla/resource-coverage/R05-astra-prerelease-review.md",
+  "reviewSha256": "4dd0484547ccef6f3f8bf1b2aa93e0c155eb8243bf1eb06ad3873553a629456b"
+}
