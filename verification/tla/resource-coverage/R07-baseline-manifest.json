@@ -1,0 +1,271 @@
+{
+  "schemaVersion": 1,
+  "sourceRevision": "9a92df2e7df0d5f70e4a458396b83578e5c6879c",
+  "master": "9131aacc9b33e66d1e74944af0129795fc9367ac",
+  "stage": "R07 tests-only initial baseline; production unmodified",
+  "nativeBaseline": {
+    "providers": 3,
+    "total": 12,
+    "passed": 3,
+    "expectedRed": 9,
+    "nativeExitPerProvider": 1,
+    "markers": [
+      "R07.FullOriginalGroupDisplayed:",
+      "R07.NativeGReservationVisible:",
+      "R07.FutureReviewDeadlineVisible:"
+    ]
+  },
+  "historicalR02": {
+    "total": 24,
+    "passed": 24,
+    "oldNullDeadlineAssertionsUnchanged": true
+  },
+  "existingHosting": {
+    "total": 20,
+    "passed": 12,
+    "failed": 8,
+    "classification": "fixture preconditions obsolete after R03 exact scoped W admission; not corrected or passing credit"
+  },
+  "files": [
+    {
+      "path": ".codex-run/resource-coverage/R07-baseline-final/InMemory/baseline.trx",
+      "bytes": 165480,
+      "sha256": "1d16b017ba17939b4f4e7c568c131d7f505f706bf22b102d4825db1f35f55104"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-baseline-final/InMemory/native.exit",
+      "bytes": 3,
+      "sha256": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-baseline-final/InMemory/native.log",
+      "bytes": 64958,
+      "sha256": "9399efcedb3e1881cfcf2f5394956ae85d51ca373b1abb836841516a6717acb7"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-baseline-final/PostgreSql/baseline.trx",
+      "bytes": 167356,
+      "sha256": "85f980728c7742f0a47bfe846b4c0855d646e33a28c019e0a76ddcb2520b25d2"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-baseline-final/PostgreSql/native.exit",
+      "bytes": 3,
+      "sha256": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-baseline-final/PostgreSql/native.log",
+      "bytes": 66402,
+      "sha256": "72f389c8257ac225b5fbace17970de69a08ff0184ced9e0701b5834e0fc39b63"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-baseline-final/results.json",
+      "bytes": 5403,
+      "sha256": "9505c199865612bcb043edd86d5fef6fa9bb06d86aecb52a9a939bc104b7ad15"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-baseline-final/SqlServer/baseline.trx",
+      "bytes": 162797,
+      "sha256": "70c790935790bd901471d20b9638bed849b79687813ba3ea30ade4746f4e0cc8"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-baseline-final/SqlServer/native.exit",
+      "bytes": 3,
+      "sha256": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-baseline-final/SqlServer/native.log",
+      "bytes": 64271,
+      "sha256": "1e9d440ac105a0a8c412b30aac6c6fc6d3387d1ca24b6699a195ecedde0f85b9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-discovery/discovery.json",
+      "bytes": 8940,
+      "sha256": "035aa0daa8773fc809a2511125947d333ac2e59afbc138ad5629f18e25715e87"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-discovery/Hosting.list.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-discovery/Hosting.list.log",
+      "bytes": 2728,
+      "sha256": "e774a671d6d17c3618009b7e217485392f5205f5ff5a3c83d4c3838427566930"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-discovery/InMemory.list.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-discovery/InMemory.list.log",
+      "bytes": 1030,
+      "sha256": "e0951807296714c208e0a8c816779096ed6d91adbe6e2f86dfc7a5f373edcce9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-discovery/PostgreSql.list.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-discovery/PostgreSql.list.log",
+      "bytes": 2165,
+      "sha256": "e1141c6a5a68082357fd9820417abd33ed030c5a95426aeabb73416a099cd75c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-discovery/Release.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-discovery/Release.log",
+      "bytes": 4392,
+      "sha256": "7dbe162fe03d5c51437c6c5ed4ae9cd0fa9846d41c3b7d85dff7ecc01704a78a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-discovery/SqlServer.list.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-discovery/SqlServer.list.log",
+      "bytes": 2547,
+      "sha256": "ac981c25c4598b287472ac4719221804748cecc93eb73845461a88a797587b3c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/Hosting/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/Hosting/native.log",
+      "bytes": 8829,
+      "sha256": "a5f48ad606e635ce73bfa222771ffc5264ceb3bce44d7a690e510c0ebcdb3092"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/Hosting/native.trx",
+      "bytes": 43220,
+      "sha256": "fbdb862774f97f022f72c70d4bcac0fa44826e778a8263e4ab974558a1c157c1"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/InMemory/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/InMemory/native.log",
+      "bytes": 2030,
+      "sha256": "e25ce5f4372c8104f9d254f4144ee74eecc160b9f46299d4bc6f2b68ff146189"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/InMemory/native.trx",
+      "bytes": 10902,
+      "sha256": "7d512a2616896eb9fc2cda462a01460831d385fc261aabc1d036f73c95a24f39"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/PostgreSql/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/PostgreSql/native.log",
+      "bytes": 2644,
+      "sha256": "2ef5dbd2a3ad6681a82cdf31547176bdca2ed42e4b1368d6a7c978b5c5dfdc55"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/PostgreSql/native.trx",
+      "bytes": 22292,
+      "sha256": "5c03a73a92a8cd80eca5a5b6e2c552777c637d97822aa09fbd72cfa9cfaf1a3d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/R02-InMemory/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/R02-InMemory/native.log",
+      "bytes": 2035,
+      "sha256": "4dd2d52a9800e6ebddabf5b72c3a607175c32fa90d2b91715ffcd3f47574969b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/R02-InMemory/native.trx",
+      "bytes": 13360,
+      "sha256": "2f9c1216e702fa1b8f17987f470b10dfd6d8257512ba81fedb386fb885af8f6c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/R02-PostgreSql/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/R02-PostgreSql/native.log",
+      "bytes": 2649,
+      "sha256": "37f0ffd9b3f85802bd106ee9e29bf71997190bac60bdb5e4233b0d46a3d62e5d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/R02-PostgreSql/native.trx",
+      "bytes": 13732,
+      "sha256": "4dabf749ce2d3d8a8335b8dffda58618f0081c80df070fff310994d0358e77ee"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/R02-SqlServer/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/R02-SqlServer/native.log",
+      "bytes": 2641,
+      "sha256": "dbe69f8360c9c868ac4f282f9d111745700bb678de8686df7a0fb1b92a9068b1"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/R02-SqlServer/native.trx",
+      "bytes": 13648,
+      "sha256": "c9af661f0c447d0ab4cb7f9bb973955cc4083ad630b6b447eaadc0db233a758a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/remaining-existing.json",
+      "bytes": 1532,
+      "sha256": "e8c9d74f9873d68644a5bb366a81749374f1e68d5f1f9e0dcc74d52c6c57ab02"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/SqlServer/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/SqlServer/native.log",
+      "bytes": 2637,
+      "sha256": "ed9eac8776aa0ef7fd76f9cb6ad919a24ff70cfb28f5d1ba6544830c2c51f172"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-pre-repair/SqlServer/native.trx",
+      "bytes": 25639,
+      "sha256": "4e4b79dc0807ba7e1eb41045a6b2bb8b301c59986c43d9bcc1785ff46662c5b6"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceManagementTests.cs",
+      "bytes": 997,
+      "sha256": "d9b919bcf3b650456b67eb9bca0af4a0da8c8316469348b94ff292c1d2acbe58"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs",
+      "bytes": 702,
+      "sha256": "fe3ff542020efda6bbb574e2ddf35d1f5289ec759017b0b5523b485e630649ab"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+      "bytes": 14830,
+      "sha256": "a703eef45c64d2e9d065fe2da2e4277bd8fc61ed423ff6c9995a4473ee7211f0"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceManagementTests.cs",
+      "bytes": 1235,
+      "sha256": "0fa17abfa80a4990c478be92fac3d4e3ed9f375454c3339f7862e34928d7bbae"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceManagementTests.cs",
+      "bytes": 817,
+      "sha256": "a86c27dfb829ce5af876d0d2f0b9650a4eeb5f69bae541fa8afc07f6650a579c"
+    }
+  ]
+}
