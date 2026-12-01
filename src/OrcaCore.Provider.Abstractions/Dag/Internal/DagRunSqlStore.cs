@@ -310,10 +310,19 @@ internal sealed class DagRunSqlStore(
         var beforeVersion = state?.Snapshot.StreamVersion.Value;
         var knownRequests = state?.Requests.ToDictionary(p => p.Key, p => p.Value) ?? [];
         var knownOperations = state?.Operations.Keys.ToHashSet() ?? [];
+#if ORCACORE_POSTGRESQL_DAG_STORE
+        // A command can replace rows in the loaded dictionary before returning the same state.
+        var persistedObservers = state?.Observers.Count > 0
+            ? new Dictionary<Guid, DagRunObserverRow>(state.Observers)
+            : null;
+#endif
         var (result, updated) = await operation(state, now, workflow).ConfigureAwait(false);
         if (updated is not null)
         {
             await SaveStateAsync(connection, transaction, updated, beforeVersion, knownRequests, knownOperations,
+#if ORCACORE_POSTGRESQL_DAG_STORE
+                persistedObservers,
+#endif
                 cancellationToken).ConfigureAwait(false);
             if (updated.NewOutbox.Count != 0)
                 await workflow.AddOutboxAsync(updated, cancellationToken).ConfigureAwait(false);
@@ -488,6 +497,9 @@ internal sealed class DagRunSqlStore(
     private async Task SaveStateAsync(DbConnection connection, DbTransaction transaction, DagRunStoredState state,
         long? beforeVersion, IReadOnlyDictionary<Guid, DagRunLeaseRow> knownRequests,
         IReadOnlySet<Guid> knownOperations,
+#if ORCACORE_POSTGRESQL_DAG_STORE
+        IReadOnlyDictionary<Guid, DagRunObserverRow>? persistedObservers,
+#endif
         CancellationToken cancellationToken)
     {
         var snapshot = state.Snapshot;
@@ -602,6 +614,12 @@ internal sealed class DagRunSqlStore(
         foreach (var observer in state.Observers.Values)
         {
             var sub = observer.Subscription;
+#if ORCACORE_POSTGRESQL_DAG_STORE
+            if (persistedObservers is not null && persistedObservers.TryGetValue(sub.SubscriptionId, out var stored) &&
+                stored.Subscription.RunId == sub.RunId && stored.Subscription.RecipientHostId == sub.RecipientHostId &&
+                stored.Subscription.AfterVersion == sub.AfterVersion && stored.ExpiresAt == observer.ExpiresAt)
+                continue;
+#endif
             var args = new (string, object?)[]
             {
                 ("runId", snapshot.RunId), ("subscriptionId", sub.SubscriptionId),

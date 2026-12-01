@@ -1,0 +1,91 @@
+{
+  "base": {
+    "sourceRevision": "bc6f142b4381cf132b8584749f39727a52dd6805",
+    "assemblyInformationalRevision": "bc6f142b4381cf132b8584749f39727a52dd6805",
+    "fileSha256": "5b10c55671486510f325fb8725f34049723dc5c77d8249d7570777ac8950b728",
+    "moduleVersionId": "02299bf3-0546-4038-8d03-d432430ae44c",
+    "perMethodBodySha256": "7a5d674b0d4c72d4f3a5509aac653f0d06e4f3c1a6a4986d19f4c57df84cfe04",
+    "disassemblySha256": "fef0761d4f1c47b3cdb0cc63982038c416192261c11e4adb872bf1d6fcae6514"
+  },
+  "initialRuntimeGuard": {
+    "sourceRevision": "59d20639c419b9720aae1908f559c8304b9305c1",
+    "assemblyInformationalRevision": "bc6f142b4381cf132b8584749f39727a52dd6805",
+    "fileSha256": "6720a50e02adc4f15860285066338b98a3edf710ca8546e047061980dd947ca9",
+    "moduleVersionId": "26434daa-851f-4d90-ace0-d287cfc8a91c",
+    "perMethodBodySha256": "24e75771e8c972751e916b308e43d8efb1e9873b3ac7f3b76deaa970d9ad42ee",
+    "disassemblySha256": "7e333c6ba7ee63f77252660721b50d40387eb6ba5b7cb6453cd0502ae971ce77"
+  },
+  "production": {
+    "sourceRevision": "f81a9a07d6e5b1ea173ae66a4a9b9846e7fe8b83",
+    "assemblyInformationalRevision": "f81a9a07d6e5b1ea173ae66a4a9b9846e7fe8b83",
+    "fileSha256": "6b8dc96b32cd5e8f71d1c4893e7df488fa59f78158a3b9ed2a031fa1842a633a",
+    "moduleVersionId": "0db47bc3-7cf0-4552-9cdd-ac8218ccb5fb",
+    "perMethodBodySha256": "7a5d674b0d4c72d4f3a5509aac653f0d06e4f3c1a6a4986d19f4c57df84cfe04",
+    "disassemblySha256": "fef0761d4f1c47b3cdb0cc63982038c416192261c11e4adb872bf1d6fcae6514"
+  },
+  "productionSourceTree": "59f56cf4e8db7df54436f8b238bfdca3fa19b7e8",
+  "build": {
+    "sdk": "10.0.403",
+    "configuration": "Release",
+    "targetFramework": "net10.0",
+    "initialBuildIdentity": "The pre-commit sensitivity build contains the source of 59d20639 and embeds its parent bc6f142b as the informational revision."
+  },
+  "baseAndProduction": {
+    "equivalent": true,
+    "typeDefs": 238,
+    "fieldDefs": 1541,
+    "methodDefs": 1566,
+    "methodsWithBody": 1563,
+    "bodiesWithLocalSignature": 448,
+    "exceptionClauses": 241,
+    "standaloneSig": 385,
+    "fieldRvas": 0,
+    "manifestResources": 1,
+    "managedCodeAreaBytes": 163988,
+    "identicalRuntimeSha256": {
+      "all_method_bodies": "7a5d674b0d4c72d4f3a5509aac653f0d06e4f3c1a6a4986d19f4c57df84cfe04",
+      "cli_code_area": "7c846111115b0b3bfd86201fcd4fd6a1a651aae1d2bb564710675c7f0e215108",
+      "#~": "3fcf0e637a8d0f28e7226a723a4682ba0c05504edeed1cb1927a4072c2072e0a",
+      "#Strings": "20d5db51b35c04b6bd077c34339aba78d70ba12e187689e11283d8928f891c07",
+      "#US": "9d7e779b176d7d725af2718f07d0796573ad2fc44da08397b519396f86381d97",
+      "#Blob": "d03d9ad037690080c70a61ed364f06b2f6e99415817d2d061daa5b3925aade54",
+      "cli_resources": "92bec93631ab1b23fb9a29a0739770f44b4167d6ea952d0ce490f2ea64b607c7"
+    }
+  },
+  "comparison": {
+    "method": "Read every CLR MethodDef token, parse its body header, IL and exception sections, then compare the entire managed code area, metadata tables, names, user strings, signatures and embedded resources. Independently compare the complete SDK ILDASM listing with tokens, raw instruction bytes, operands, locals and raw EH.",
+    "allowedMetadataDifferences": [
+      "module version ID",
+      "40 hex characters of the AssemblyInformationalVersion commit suffix"
+    ],
+    "listingOnlyDifference": "The disassembler also prints its process load address.",
+    "scope": "Managed SQL Server provider executable and embedded migration. File hashes include build and debugging metadata.",
+    "ildasmVersion": "4.8.3928.0"
+  },
+  "negativeControl": {
+    "equivalent": false,
+    "differentRuntimeDigests": [
+      "all_method_bodies",
+      "cli_code_area",
+      "#~",
+      "#Strings",
+      "#Blob"
+    ],
+    "targetedStateMachines": {
+      "ChangeAsync.MoveNext": {
+        "baseAndProduction": "1c4064a8bd03d818f88b96d5dba09e0c798fbb0a96d85f7b402760164cd394da",
+        "initialRuntimeGuard": "c7ea9fb9bb8a9eb39cddc35f4cd5d25d84a654819cb01dba1e7c12d9c2e4804a"
+      },
+      "SaveStateAsync.MoveNext": {
+        "baseAndProduction": "3f82d84febb750b3c4ae0e93fda3c9a934ea06b6fff118873c89f90a520815bf",
+        "initialRuntimeGuard": "01c71320943121b396c879d6bf13240fc36a58ed3f4a3303d77d8bc62a70b4f2"
+      }
+    }
+  },
+  "reproduceListing": {
+    "positive": "./Verify-SqlProviderListing.ps1 <base-release.dll> <production-release.dll>",
+    "expectedExit": 0,
+    "negative": "./Verify-SqlProviderListing.ps1 <base-release.dll> <initial-runtime-guard-release.dll>",
+    "negativeExpectedExit": 1
+  }
+}

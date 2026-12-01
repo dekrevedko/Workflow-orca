@@ -40,7 +40,7 @@
     {
       "id": "OrcaCore.Provider.Abstractions",
       "project": "src/OrcaCore.Provider.Abstractions/OrcaCore.Provider.Abstractions.csproj",
-      "sourceSha256": "8b9a2ff5e86c6800c96af7f89391773c6e0007db5b2138f57a455d164a7b95f8"
+      "sourceSha256": "0603725e5177eb3ef1b62693d0638c38d2f2099bbf9bff5169e4c3844f91e26d"
     },
     {
       "id": "OrcaCore.Providers.InMemory",
@@ -50,12 +50,12 @@
     {
       "id": "OrcaCore.Providers.PostgreSql",
       "project": "src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj",
-      "sourceSha256": "5c707825633ea30c7b1b2f28f546b33745524e75a90c220fe7d74e054cd2331e"
+      "sourceSha256": "66eb4262a642ab12c622808c8c2919a982677ceae5e3237cb240a057d355936d"
     },
     {
       "id": "OrcaCore.Providers.SqlServer",
       "project": "src/OrcaCore.Providers.SqlServer/OrcaCore.Providers.SqlServer.csproj",
-      "sourceSha256": "bfdb16cdf35771e8e01cb8338f1548d7bc94d176b8850b5641f0999c38ac3162"
+      "sourceSha256": "02e3d44a81b0ad088dcec110b62d881fa7d5fc71e5fd844858170141bdf157d0"
     },
     {
       "id": "OrcaCore.Runtime.Protocol",

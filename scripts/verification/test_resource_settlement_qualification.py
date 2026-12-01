@@ -15,9 +15,9 @@ NS = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
 COUNTERS = {'total', 'executed', 'passed', 'failed', 'error', 'timeout', 'aborted',
             'inconclusive', 'passedButRunAborted', 'notRunnable', 'notExecuted',
             'disconnected', 'warning', 'completed', 'inProgress', 'pending'}
-RUNTIME_SHA = '7ba9613b56933a8a2cc5183fb32fa062e69353d95747d2f07437009004361546'
+RUNTIME_SHA = 'fdf43b831bf29089f49a4b5842675d992f46e8159ce7eae8a2fa1054227ce1a1'
 MODELS_SHA = '1ad93e647c8911ace1f90e09e55d441aed8592483135e1bc644f2b8e41be9bbd'
-CONTROLS_SHA = '97400c54e6fa3f00ac681e5a2f674dbf0e625e9f10caaa5ba974614c8487b041'
+CONTROLS_SHA = 'de73cb173886b9bb7e95e4d800ecdbfe6a7094d4876bae46d27a93061100f35f'
 
 
 def sha(path):
@@ -147,7 +147,7 @@ def assert_process(proof_path, group, output):
 def runtime(registry, output):
     groups = registry['groups']
     assert [group['id'] for group in groups] == ['InMemory', 'PostgreSql', 'SqlServer', 'Hosted']
-    assert [len(group['names']) for group in groups] == [29, 21, 21, 20]
+    assert [len(group['names']) for group in groups] == [33, 21, 21, 20]
     results = []
     for group in groups:
         where = output / group['id']

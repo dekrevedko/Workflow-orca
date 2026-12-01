@@ -135,12 +135,20 @@
       "sha256": "ae9179504992ede37cf82718a6240b7cb5ee6d1544e84d4f083fe2a1d9191b92"
     },
     {
+      "path": "src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs",
+      "sha256": "01c278865cc843ef5903a12268070914795062f57895df8d7c13f8db728a07b8"
+    },
+    {
       "path": "src/OrcaCore.Providers.InMemory/InMemoryResourceGovernanceStore.cs",
       "sha256": "4cdae537d678938408b141e75f161afa6b12e05ecd0fd231b7bb3a09745d1525"
     },
     {
+      "path": "src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj",
+      "sha256": "004119e6e1cf9d24732b98205fda2bff0d98dd8d93a1be9cc089c0cc24b96957"
+    },
+    {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "df5ce98eff945e74144e628433393ced22a874dddfb38080fd79fb365bc3d329"
+      "sha256": "e37e3f649c50977f7236e1dd4753b5ce553cb565a486c1a18359781690d38adf"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -189,6 +197,10 @@
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.cs",
       "sha256": "16f13aca38e4ab76716ca653384d179ea3972ed2fc10057429b22170754183d8"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceLeaseBarrierCertificationTests.MissingObligation.cs",
+      "sha256": "77e3fb2a6ded0c1ad758ad054d18e08eea733b1c6c8326251d998b1a9fd3e459"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceLeaseBarrierCertificationTests.cs",
@@ -300,7 +312,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-      "sha256": "54c9ba87ab433e8c2adc0a3b73dd8baac4fca538cf23e520523f7dcb241ecdeb"
+      "sha256": "7d2473280ef52294fe3d8b463174dff72c0ae5f0621acc53ffdeac57ad7b84f5"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceGovernanceCertificationTests.cs",
@@ -358,24 +370,28 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "6920cedbe0fa1a0ed3332ac0df4d30e4a9ef5d0287bc50b6bd47f8768a86e274"
+      "sha256": "b8e88ce642dff888e905b9db4dbaa0e89371cc3f9adeaecfa6f4f6b643e44ae3"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "1fddccd66ebaad15ae9500e26fe569b7435b65e371f61346d35498118b87e0e3"
+      "sha256": "ea14a1317145f26c58c858396e76767a37feb69bfe56fa18af16e88ce0be3a6f"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "e644640ce33c4cbe8119c728f1ae0711d27836ce8d973237b4fedcf854b10ea6"
+      "sha256": "1693d3bfa5098ea69a6b07c0f5e12e65a597d7730a12a9c586dd10e6c5c3e41e"
     }
   ],
   "groups": [
     {
       "id": "InMemory",
       "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
-      "filter": "FullyQualifiedName~ResourceAdmissionWitnessTests|(FullyQualifiedName~ResourceSettlementTests|FullyQualifiedName~ResourceSettlementProcessTests)|((FullyQualifiedName~ResourceOwnershipTests)&(DisplayName~ConfirmationCut|DisplayName~LegacyAttemptInFlight))",
+      "filter": "FullyQualifiedName~ResourceAdmissionWitnessTests|(FullyQualifiedName~ResourceSettlementTests|FullyQualifiedName~ResourceSettlementProcessTests)|((FullyQualifiedName~ResourceOwnershipTests)&(DisplayName~ConfirmationCut|DisplayName~LegacyAttemptInFlight))|FullyQualifiedName~ProtectedChildStepRestart_RequiresItsOwnLease",
       "explicit": false,
       "names": [
+        "OrcaCore.ProviderCertification.DurableResourceLeaseBarrierCertificationTests.ProtectedChildStepRestart_RequiresItsOwnLease(admittedItem: False, removeObligation: False)",
+        "OrcaCore.ProviderCertification.DurableResourceLeaseBarrierCertificationTests.ProtectedChildStepRestart_RequiresItsOwnLease(admittedItem: False, removeObligation: True)",
+        "OrcaCore.ProviderCertification.DurableResourceLeaseBarrierCertificationTests.ProtectedChildStepRestart_RequiresItsOwnLease(admittedItem: True, removeObligation: False)",
+        "OrcaCore.ProviderCertification.DurableResourceLeaseBarrierCertificationTests.ProtectedChildStepRestart_RequiresItsOwnLease(admittedItem: True, removeObligation: True)",
         "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ConfirmationCut)",
         "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyAttemptInFlight)",
         "OrcaCore.ProviderCertification.InMemoryResourceSettlementTests.ResourceSettlement_Protocol(schedule: BlockedThrottleExpiresBeforePhysicalReturn)",
@@ -416,7 +432,8 @@
         "tests/OrcaCore.ProviderCertification/ResourceSettlementProcessCertification.Controller.cs",
         "tests/OrcaCore.ProviderCertification/ResourceSettlementProcessCertification.cs",
         "tests/OrcaCore.ProviderCertification/ResourceAdmissionWitnessTests.cs",
-        "tests/OrcaCore.ProviderCertification/InMemoryResourceSettlementTests.cs"
+        "tests/OrcaCore.ProviderCertification/InMemoryResourceSettlementTests.cs",
+        "tests/OrcaCore.ProviderCertification/DurableResourceLeaseBarrierCertificationTests.MissingObligation.cs"
       ],
       "excludedSources": []
     },

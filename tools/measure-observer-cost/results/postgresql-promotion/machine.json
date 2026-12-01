@@ -1,0 +1,14 @@
+{
+  "os": "Microsoft Windows 11 Pro",
+  "cpu": "AMD Ryzen 9 9950X 16-Core Processor",
+  "sdk": "10.0.403",
+  "docker": "29.9.3",
+  "docker_cpus": 32,
+  "docker_memory_bytes": 32408518656,
+  "image_digests": [
+    "postgres@sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4",
+    "mcr.microsoft.com/mssql/server@sha256:e07b9699a2b749969f19d86563ceeea22bd3a69f7f1db85a8d1ac4bdaf0c6f56"
+  ],
+  "harness": "558864d5ace547a26d54721714763c4b8e623a94",
+  "baseline_src": "def71f5aa80d135def359019f44e8308826c2b79"
+}

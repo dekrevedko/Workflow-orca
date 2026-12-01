@@ -314,6 +314,43 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
     }
 
     [Fact]
+    public async Task DagObserverUpdates_OnlyWriteChangedRegistrations()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var now = DagRunCertification.WakeTestTime();
+        var store = certificationStore!;
+        store.DagTransactionClock.TestUtcNow = () => now;
+        await using var monitor = new NpgsqlConnection(container.GetConnectionString());
+        await monitor.OpenAsync(token);
+        await using var setup = monitor.CreateCommand();
+        // A statement trigger also catches UPDATEs that make a round trip but match zero rows.
+        setup.CommandText = """
+            create table subscription_update_probe (calls integer not null, rows_touched integer not null);
+            insert into subscription_update_probe values (0, 0);
+            create function record_subscription_update() returns trigger language plpgsql as $$
+            begin
+                update subscription_update_probe set calls = calls + 1,
+                        rows_touched = rows_touched + (select count(*) from touched);
+                return null;
+            end;
+            $$;
+            create trigger observe_subscription_update after update on dag_run_subscriptions
+                referencing new table as touched for each statement execute function record_subscription_update();
+            """;
+        await setup.ExecuteNonQueryAsync(token);
+        async Task<(int Statements, int Rows)> CountUpdates()
+        {
+            await using var query = new NpgsqlCommand("select calls, rows_touched from subscription_update_probe", monitor);
+            await using var reader = await query.ExecuteReaderAsync(token);
+            (await reader.ReadAsync(token)).Should().BeTrue();
+            return (reader.GetInt32(0), reader.GetInt32(1));
+        }
+
+        await DagRunCertification.PostgreSqlObserverUpdatesAsync(store, monitor, CountUpdates, now,
+            duration => now += duration, token);
+    }
+
+    [Fact]
     public Task DagFirstUsableWake_DeliveryRetainsPayloadClaimLeaseAndHistory()
     {
         var now = DagRunCertification.WakeTestTime();

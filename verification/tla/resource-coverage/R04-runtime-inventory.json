@@ -188,7 +188,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-      "sha256": "54c9ba87ab433e8c2adc0a3b73dd8baac4fca538cf23e520523f7dcb241ecdeb"
+      "sha256": "7d2473280ef52294fe3d8b463174dff72c0ae5f0621acc53ffdeac57ad7b84f5"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceGovernanceCertificationTests.cs",
@@ -230,15 +230,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "6920cedbe0fa1a0ed3332ac0df4d30e4a9ef5d0287bc50b6bd47f8768a86e274"
+      "sha256": "b8e88ce642dff888e905b9db4dbaa0e89371cc3f9adeaecfa6f4f6b643e44ae3"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "1fddccd66ebaad15ae9500e26fe569b7435b65e371f61346d35498118b87e0e3"
+      "sha256": "ea14a1317145f26c58c858396e76767a37feb69bfe56fa18af16e88ce0be3a6f"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "e644640ce33c4cbe8119c728f1ae0711d27836ce8d973237b4fedcf854b10ea6"
+      "sha256": "1693d3bfa5098ea69a6b07c0f5e12e65a597d7730a12a9c586dd10e6c5c3e41e"
     }
   ],
   "providers": [

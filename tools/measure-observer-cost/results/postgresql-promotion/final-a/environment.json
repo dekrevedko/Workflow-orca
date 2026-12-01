@@ -1,0 +1,11 @@
+{
+  "revision": "f81a9a07d6e5b1ea173ae66a4a9b9846e7fe8b83",
+  "sdk": "10.0.403",
+  "providers": [
+    "PostgreSql",
+    "SqlServer"
+  ],
+  "variant": "baseline",
+  "profile": false,
+  "races": false
+}

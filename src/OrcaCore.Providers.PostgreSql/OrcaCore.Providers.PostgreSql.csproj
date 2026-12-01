@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>OrcaCore.Providers.PostgreSql</AssemblyName>
+    <DefineConstants>$(DefineConstants);ORCACORE_POSTGRESQL_DAG_STORE</DefineConstants>
     <PackageId>OrcaCore.Providers.PostgreSql</PackageId>
   </PropertyGroup>
   <ItemGroup>

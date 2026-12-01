@@ -78,6 +78,37 @@ public static partial class DagRunCertification
         (await outbox.MarkPoisonedAsync(stale.OutboxRecordId, stale.DispatchAttempt, "stale", "stale delivery", token)).Should().BeFalse();
     }
 
+    public static async Task PostgreSqlObserverUpdatesAsync(IWorkflowEventStore store, DbConnection monitor,
+        Func<Task<(int Statements, int Rows)>> countUpdates, DateTimeOffset start, Action<TimeSpan> advanceClock, CancellationToken token)
+    {
+        var run = await WakeRun.CreateAsync(store, 1, token);
+        var sub = run.Subscription;
+        var peer = sub with { SubscriptionId = Guid.NewGuid(), RecipientHostId = Guid.NewGuid() };
+
+        async Task Subscribe(DagRunSubscriptionV1 registration) =>
+            (await store.SubscribeDagRunAsync(registration, token)).Outcome.Should().Be(DagRunSubscribeOutcomeV1.Subscribed);
+
+        await Subscribe(peer);
+        var seeded = await countUpdates();
+        await Subscribe(sub);
+        (await countUpdates()).Should().Be(seeded, "an identical registration needs no UPDATE statement");
+
+        seeded.Rows.Should().Be(0, "seeding a second registration leaves the first row alone");
+
+        advanceClock(TimeSpan.FromSeconds(2));
+        await Subscribe(sub);
+        (await countUpdates()).Should().Be((seeded.Statements + 1, 1), "only the renewed lease changes");
+        var renewedExpiry = start.AddSeconds(32);
+        await AssertWakeCursorStoredAsync(monitor, "dag_run_subscriptions", sub.SubscriptionId, 1, renewedExpiry, token);
+
+        await run.AdvanceAsync(token);
+        (await countUpdates()).Should().Be((seeded.Statements + 1, 1), "acquiring, appending and releasing leave both registrations intact");
+        await Subscribe(sub with { AfterVersion = run.Head.StreamVersion });
+        (await countUpdates()).Should().Be((seeded.Statements + 2, 2), "advancing the cursor at the same expiry changes one registration");
+        await AssertWakeCursorStoredAsync(monitor, "dag_run_subscriptions", sub.SubscriptionId, 2, renewedExpiry, token);
+        await AssertWakeCursorStoredAsync(monitor, "dag_run_subscriptions", peer.SubscriptionId, 1, start.AddSeconds(30), token);
+    }
+
     public static async Task WakeCursorRaceAsync(IWorkflowEventStore writer, IWorkflowEventStore reader, bool cursorFirst,
         Func<DateTimeOffset> now, Action<TimeSpan> advance,
         Func<DagRunSubscriptionV1, Func<Task>, Func<Task>, CancellationToken, Task> exerciseOrder, CancellationToken caller)
