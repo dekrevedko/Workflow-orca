@@ -1,3 +1,4 @@
+using System.Text.Json;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
@@ -7,6 +8,7 @@ using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Hosting;
 using OrcaCore.Hosting.Tests;
 using OrcaCore.Providers.InMemory;
+using OrcaCore.Runtime.Protocol.ResourceGovernance;
 using Xunit;
 
 namespace OrcaCore.ProviderCertification;
@@ -100,7 +102,53 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
         Assert.Equal(DurableSegmentOutcome.Terminal, result.Outcome);
         Assert.Collection(steps.Invocations, scoped => Assert.Equal(occurrence, scoped), outside => Assert.Null(outside));
         Assert.Single(tail.OfType<WorkflowStepCompletedEvent>(), step => step.StepPath == stepPath);
-        Assert.Equal(original, Assert.Single(Assert.Single(tail.OfType<WorkflowResourcePoolReleasedEvent>()).Tickets));
         Assert.Equal(WorkflowInstanceStatus.Completed, Assert.Single(tail.OfType<WorkflowTerminalEvent>()).Status);
+        if (!admittedItem)
+        {
+            Assert.Equal(original, Assert.Single(Assert.Single(tail.OfType<WorkflowResourcePoolReleasedEvent>()).Tickets));
+            return;
+        }
+
+        // This cut lost the actual admission acknowledgement. A new runtime cannot
+        // infer first dispatch from the persisted in-flight frame. Its completed,
+        // synchronous replacement body does not erase that recovered ambiguity.
+        var completed = (await events.LoadCheckpointAsync(instance, token)).Value;
+        var retained = DurableExecutionEnvelopeV2.Deserialize(completed.Payload);
+        var child = Assert.Single(retained.OwnedObligations, row => row.ProtectionToken == occurrence.Value);
+        Assert.True(child.LeasePhase == "Quarantined", "R05.RecoveredChildRetainsExactLease: an acknowledged-lost child retains ownership after successful recovery");
+        Assert.Equal(JsonSerializer.Serialize(lease with { LeasePhase = "Quarantined" }), JsonSerializer.Serialize(child));
+        Assert.Equal(JsonSerializer.Serialize(previous), JsonSerializer.Serialize(Assert.Single(retained.OwnedObligations,
+            row => row.ProtectionToken == previous.ProtectionToken)));
+        Assert.Equal(original, Assert.Single((await pools.GetPoolAsync(pool.Value, token)).Value.HeldTickets));
+        Assert.Empty(tail.OfType<WorkflowResourcePoolReleasedEvent>());
+        Assert.False((await pools.GetReleaseEvidenceAsync(occurrence, token)).HasValue);
+
+        // The original body never entered, and this fixture's only replacement
+        // ValueTask and the complete drive have joined. It owns no external actor.
+        var confirmation = StopConfirmationId.Create("r05-child-joined-" + instance.Value);
+        var recovery = new DurableResourceLeaseRecovery(new DurableCommandProcessor(events, pools), provider.ProjectionStore);
+        Assert.Equal(ProtectedWorkStopConfirmationStatus.Released,
+            await recovery.ConfirmProtectedWorkStoppedAsync(occurrence, confirmation, token));
+        var receipt = (await pools.GetReleaseEvidenceAsync(occurrence, token)).Value;
+        Assert.Equal(confirmation, receipt.ConfirmationId); Assert.Equal(occurrence, receipt.ProtectionToken);
+        Assert.Equal(original.HolderKey, receipt.HolderKey); Assert.Equal(original, Assert.Single(receipt.ReleasedTickets));
+        var released = (await events.LoadCheckpointAsync(instance, token)).Value;
+        var tombstone = Assert.Single(DurableExecutionEnvelopeV2.Deserialize(released.Payload).OwnedObligations,
+            row => row.ProtectionToken == occurrence.Value);
+        Assert.Equal(JsonSerializer.Serialize(lease with { LeasePhase = "Released", AcceptedConfirmationId = confirmation.Value }), JsonSerializer.Serialize(tombstone));
+        var confirmationTail = await events.LoadTailAsync(stream, completed.StreamVersion, token);
+        Assert.IsType<WorkflowExecutionPositionChangedEvent>(Assert.Single(confirmationTail));
+        var settledPool = (await pools.GetPoolAsync(pool.Value, token)).Value;
+        Assert.Empty(settledPool.HeldTickets); Assert.Equal(1, settledPool.AvailableCapacity);
+        var history = await events.LoadTailAsync(stream, StreamVersion.Empty, token);
+        Assert.Equal(ProtectedWorkStopConfirmationStatus.AlreadyConfirmed,
+            await recovery.ConfirmProtectedWorkStoppedAsync(occurrence, confirmation, token));
+        var replayed = (await events.LoadCheckpointAsync(instance, token)).Value;
+        Assert.Equal(released.StreamVersion, replayed.StreamVersion); Assert.Equal(released.Payload, replayed.Payload);
+        Assert.Equal(history.Select(row => row.EventId), (await events.LoadTailAsync(stream, StreamVersion.Empty, token)).Select(row => row.EventId));
+        Assert.Equal(JsonSerializer.Serialize(receipt), JsonSerializer.Serialize((await pools.GetReleaseEvidenceAsync(occurrence, token)).Value));
+        Assert.Equal(JsonSerializer.Serialize(settledPool), JsonSerializer.Serialize((await pools.GetPoolAsync(pool.Value, token)).Value));
+        TestContext.Current.TestOutputHelper!.WriteLine("R05 standalone child acknowledgement loss=" + JsonSerializer.Serialize(new
+            { original, quarantined = child, receipt, released = tombstone, beforeW = completed.StreamVersion.Value, afterW = released.StreamVersion.Value }));
     }
 }
