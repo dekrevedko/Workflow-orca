@@ -192,6 +192,41 @@ public sealed partial class OpenSpecCorpusGuards
         Sha256(BeforeD07CancellationNotes(root, path, current)).Should().Be(row.GetProperty("beforeSha256").GetString());
     }
 
+    private static JsonElement ReadR06PrereleaseNotes(string root)
+    {
+        const string path = "verification/tla/resource-coverage/probes/R06/prerelease-note-successor.json";
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+        Sha256(text).Should().Be("071dcefe8f50c39aff1835061a693e38ae07e919e530afebeb3dac11991388c7");
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
+    }
+
+    private static string BeforeR06PrereleaseNotes(string root, string path, string current)
+    {
+        if (path != "docs/prerelease-notes.md") return current;
+        var row = ReadR06PrereleaseNotes(root);
+        if (Sha256(current) != row.GetProperty("afterSha256").GetString()) return current;
+        var prior = DagFacadeApprovedHistory.TextAt(root, row.GetProperty("baseRevision").GetString()!, path);
+        Sha256(prior).Should().Be(row.GetProperty("beforeSha256").GetString());
+        (row.GetProperty("prepend").GetString()! + prior).Should().Be(current,
+            "only the exact reviewed R06 note prefix may precede R05 history");
+        return prior;
+    }
+
+    private static void ValidateR06PrereleaseNotes(string root)
+    {
+        var row = ReadR06PrereleaseNotes(root);
+        row.GetProperty("schemaVersion").GetInt32().Should().Be(1);
+        row.GetProperty("baseRevision").GetString().Should().Be("7b402f2b656024bf64a81b39e287acc863c3e81f");
+        row.GetProperty("path").GetString().Should().Be("docs/prerelease-notes.md");
+        var review = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, row.GetProperty("reviewPath").GetString()!)));
+        Sha256(review).Should().Be(row.GetProperty("reviewSha256").GetString());
+        review.Should().Contain("same-authoring-session");
+        var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, "docs/prerelease-notes.md")));
+        Sha256(current).Should().Be(row.GetProperty("afterSha256").GetString());
+        Sha256(BeforeR06PrereleaseNotes(root, "docs/prerelease-notes.md", current)).Should().Be(row.GetProperty("beforeSha256").GetString());
+    }
+
     private static JsonElement ReadR05PrereleaseNotes(string root)
     {
         const string path = "verification/tla/resource-coverage/probes/R05/prerelease-note-successor.json";
@@ -204,6 +239,7 @@ public sealed partial class OpenSpecCorpusGuards
     private static string BeforeR05PrereleaseNotes(string root, string path, string current)
     {
         if (path != "docs/prerelease-notes.md") return current;
+        current = BeforeR06PrereleaseNotes(root, path, current);
         var row = ReadR05PrereleaseNotes(root);
         if (Sha256(current) != row.GetProperty("afterSha256").GetString()) return current;
         var prior = DagFacadeApprovedHistory.TextAt(root, row.GetProperty("baseRevision").GetString()!, path);
@@ -215,6 +251,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static void ValidateR05PrereleaseNotes(string root)
     {
+        ValidateR06PrereleaseNotes(root);
         var row = ReadR05PrereleaseNotes(root);
         row.GetProperty("schemaVersion").GetInt32().Should().Be(1);
         row.GetProperty("baseRevision").GetString().Should().Be("79f991a4995e692bc169e5b665bf7656902df71a");
@@ -222,7 +259,7 @@ public sealed partial class OpenSpecCorpusGuards
         var review = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, row.GetProperty("reviewPath").GetString()!)));
         Sha256(review).Should().Be(row.GetProperty("reviewSha256").GetString());
         review.Should().Contain("same-authoring-session");
-        var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, "docs/prerelease-notes.md")));
+        var current = BeforeR06PrereleaseNotes(root, "docs/prerelease-notes.md", NormalizeLineEndings(File.ReadAllText(Path.Combine(root, "docs/prerelease-notes.md"))));
         Sha256(current).Should().Be(row.GetProperty("afterSha256").GetString());
         Sha256(BeforeR05PrereleaseNotes(root, "docs/prerelease-notes.md", current)).Should().Be(row.GetProperty("beforeSha256").GetString());
     }

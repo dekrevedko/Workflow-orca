@@ -1,3 +1,21 @@
+## Unreleased — durable stop-confirmation evidence
+
+Durable stop confirmation now validates the complete original workflow grant
+independently of a partial or empty cached ticket list. A matching retained receipt
+repairs the full released ticket projection and preserves the winning confirmation
+identity across concurrent workflow changes. Malformed or mismatched evidence
+keeps a detached child quarantined while healthy parent work can still complete.
+Ticket identity includes the acquisition time, expiry time and review deadline.
+Review marking remains mutable.
+
+For an unresolved terminal obligation, recovery can read that workflow's retained
+journal. It considers only events through the observed checkpoint version. Missing
+or ambiguous original evidence leaves quarantine unresolved. Discovery, polling
+without a receipt and settled replay do not add full journal reads. These
+conformance repairs add no public API or provider SQL schema. Governance
+Released/AlreadyConfirmed status continues to describe the provider release
+separately from workflow repair.
+
 ## Unreleased — durable protected-attempt settlement
 
 Protected durable attempts now retain a host-local, single-use admission witness

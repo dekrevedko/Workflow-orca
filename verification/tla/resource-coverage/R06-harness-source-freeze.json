@@ -1,0 +1,101 @@
+{
+  "parent": "7b402f2b656024bf64a81b39e287acc863c3e81f",
+  "files": [
+    {
+      "path": ".github/workflows/resource-governance.yml",
+      "sha256": "d9596557998094cdbc1a8ea29f433b1ebe4dd75c7d549f6ce3a46ada0e500955"
+    },
+    {
+      "path": "docs/prerelease-notes.md",
+      "sha256": "13deb33ab0f10972392825cba85db5977654b994d137f8a7378e36a362a1d079"
+    },
+    {
+      "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
+      "sha256": "ec2697fa151cc780a751bc21f8d98bd5533aa4fbee51cd21141a360e89037954"
+    },
+    {
+      "path": "scripts/verification/Invoke-ResourceOwnershipQualification.ps1",
+      "sha256": "c448ea443ff9d5f8ae45925b96e7b1268419327c6cd2c8fffcb03963c921f158"
+    },
+    {
+      "path": "scripts/verification/Invoke-ResourceWakeQualification.ps1",
+      "sha256": "2dc0741450155c3e5a9634227f9a13d9288b8627a3b50b9790c973f71042e36d"
+    },
+    {
+      "path": "scripts/verification/test_resource_confirmation_controls.py",
+      "sha256": "7dfc0e7da7b285672318a50635d133f9b7ab84017f7c2bff3508ddf6951f4494"
+    },
+    {
+      "path": "scripts/verification/test_resource_confirmation_qualification.py",
+      "sha256": "0de5fb371e3ca46d858eb07471ccf1e6baf9b96ee3b8c6deb6856928adf23c5a"
+    },
+    {
+      "path": "scripts/verification/test_resource_ownership_controls.py",
+      "sha256": "d60c7e429ce73f097758ae799c20f8f5171c024c031c199ee4c79c0b89f2f204"
+    },
+    {
+      "path": "scripts/verification/test_resource_settlement_controls.py",
+      "sha256": "018175add589b515906b7fba734f4b914ae7bcb4d1681df751b9b3dea529e1b6"
+    },
+    {
+      "path": "scripts/verification/test_resource_settlement_qualification.py",
+      "sha256": "d39c6a5290fc1dad839f680325b84ca8ae165177946e4939506725b5be2c1e58"
+    },
+    {
+      "path": "scripts/verification/test_resource_wake_controls.py",
+      "sha256": "6eec1c27824b2188456dba2809efc1942e6b332993f45101ef9a84730a184068"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
+      "sha256": "13509ee10e0fafdfe8bf40e0a57ddf704e049bff9e3a4fe254f20ed1cea0e52a"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
+      "sha256": "805c194de188424adc244637c865920fd2dd160fe8a15f9dff5249198945c64a"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
+      "sha256": "ece7e74031b166048b5b77677274c07f0c00b1a484c55b04b09562c43b382fde"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
+      "sha256": "64815885731053afbef45059869fb933780ce78c5db2a7cebfb399d4db2681cd"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R03-runtime-inventory.json",
+      "sha256": "3e21db93cc149d932bc226cada43cb3cbfaf96f41bcbf27710d89e2e90334359"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R04-runtime-inventory.json",
+      "sha256": "4810c983569da8e1960d39a16737d0fd9b7c65716c0466facc867a802311a2da"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R05-runtime-inventory.json",
+      "sha256": "f05871a4de175fdeb942cdf56e6e2c1c95fbc8fed6857541fa0fabdab448279d"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R06-astra-prerelease-review.md",
+      "sha256": "5a1e7ca9be48877d53f8a2b0abc7a7542694a090e59069a60a4167086ba2ffc2"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R06-model-inventory.json",
+      "sha256": "15f68f59d1bcaa22adcefbe3b226a810012facf14ef2abdef02a603e8ced6967"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R06-qualification-design.md",
+      "sha256": "afafdb6b064f086936a25acf953cff30f751504cf837ce2061288fd456df0143"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R06-runtime-inventory.json",
+      "sha256": "6b71e9c7679adde679727b2647e23db1418392d570d4dfa7ab5d296a1bbb41ea"
+    },
+    {
+      "path": "verification/tla/resource-coverage/probes/R06/current-input-successors.json",
+      "sha256": "8e284bdb4bd8aacd85c8234a7ec1d22f3201d8bb132a2e850a52b61745af610f"
+    },
+    {
+      "path": "verification/tla/resource-coverage/probes/R06/prerelease-note-successor.json",
+      "sha256": "071dcefe8f50c39aff1835061a693e38ae07e919e530afebeb3dac11991388c7"
+    }
+  ]
+}
