@@ -375,3 +375,11 @@ result externally/read-only rather than creating a self-referential commit loop.
   pins requirezero derivededits. FocusedWindows3/3 is development only. Commit and
   runfreshaffectedD/controls,both135+10routes,324/40 andall13hostedworkflows; actual
   finalHEAD attestation stillmandatory. See exact implementationmanifest/review.
+
+- R08 successor82f passes complete localheadreadiness again (324/40/304ordinary,
+  installedSQL/36harness/twoactualdamagedtrees). NewhostedR02Controls correctly
+  rejects the seventh mutant's CS0103/noTRX after sixkills; old injected state is
+  outside R07's extracted replayhelper. AllthreeAstra peers approve exactsingle-
+  expression successor83eb27aa/designfa081957, preserving all9cases/oracles and
+  requiringfresh9kills/18flanks. No product change; allother22resource jobs passed
+  the earlierE931campaign. Currentactual-final-HEAD hosted qualification staysopen.

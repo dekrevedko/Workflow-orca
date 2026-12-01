@@ -29,7 +29,7 @@ def mutate(name,s):
         new='                if (recorded.Capacity == capacity)' if name=='IgnorePoolBinding' else '                if (string.Equals(recorded.PoolName, pool.Value, StringComparison.Ordinal))'
         return replace_once(s,old,new)
     if name=='CurrentReceiptOnReplay':
-        return replace_once(s,'if (recorded.Snapshot is { } snapshot) return snapshot;', 'if (recorded.Snapshot is { }) return ManagementSnapshot(state, pool);')
+        return replace_once(s,'if (recorded.Snapshot is { } snapshot) return snapshot;', 'if (recorded.Snapshot is { }) return ManagementSnapshot(loaded.State, pool);')
     if name=='AppendOnResizeReplay':
         old='            if (recorded is not null)\n            {'
         return replace_once(s,old,old+'\n                await TryAppendAsync(version, "mutated-resize-replay", state, cancellationToken);')
