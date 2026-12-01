@@ -21,7 +21,7 @@ public static partial class ResourceSettlementCertification
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(2));
         await using var f = new Fixture(services, deadline.Token, Case.TerminationRetiresReadyAdmission, TimeSpan.FromHours(2),
-            nestedLease: schedule == ResourceManagementCertification.Case.ActivePartial);
+            nestedLease: schedule is ResourceManagementCertification.Case.ActivePartial or ResourceManagementCertification.Case.ActiveEmpty);
         await f.InitializeAsync(providerType);
         var events = new ConfirmationEventView { Inner = f.EventStore };
         await using var reader = ManagementRoot(f, services, events);
@@ -29,16 +29,19 @@ public static partial class ResourceSettlementCertification
         { await ManagementAdmissionAsync(f, reader); return; }
         var actor = f.Actor(); await PrepareRequiredAdmissionAsync(f, actor); await QueueRivalAsync(f);
         Assert.Equal(0, f.OwnerCalls); Assert.Empty(f.Physical);
+        if (schedule is ResourceManagementCertification.Case.QuarantinePartial or ResourceManagementCertification.Case.QuarantineEmpty)
+        { await ManagementQuarantineAsync(f, actor, reader, events, schedule); return; }
         if (schedule == ResourceManagementCertification.Case.PoolStateAndCreation)
         { await ManagementPoolStateAsync(f, actor, reader, services); return; }
         var token = LeaseProtectionToken.Parse(f.Lease.ProtectionToken!);
         var first = await ReadManagementAsync(f, reader, token, "R07-full-view-before-cache-shape");
         AssertManagementGroup(first, f.Original, "R07.FullViewOriginalGroup:");
-        if (schedule == ResourceManagementCertification.Case.ActivePartial)
+        if (schedule is ResourceManagementCertification.Case.ActivePartial or ResourceManagementCertification.Case.ActiveEmpty)
         {
             var cp = await f.CheckpointAsync(); var envelope = DurableExecutionEnvelopeV2.Deserialize(cp.Payload);
             var modified = envelope with { OwnedObligations = envelope.OwnedObligations.Select(row => row.ProtectionToken == token.Value
-                ? row with { LeaseTickets = row.LeaseTickets.Where(ticket => ticket.PoolName == "X").ToArray() } : row).ToArray() };
+                ? row with { LeaseTickets = schedule == ResourceManagementCertification.Case.ActiveEmpty
+                    ? [] : row.LeaseTickets.Where(ticket => ticket.PoolName == "X").ToArray() } : row).ToArray() };
             var w = await f.VersionAsync();
             Assert.True((await f.EventStore.AppendAsync(new ProviderCommitBatch
             {
@@ -48,7 +51,8 @@ public static partial class ResourceSettlementCertification
                 Checkpoint = cp with { Payload = modified.Serialize(), StreamVersion = new(w.Value + 1) }
             }, f.Ct)).IsSuccess);
             Assert.Equal(2, (await f.CheckpointAsync()).RuntimeState.ActiveResourceTickets.Count);
-            Assert.Single(ConfirmationLease(await f.CheckpointAsync(), token).LeaseTickets);
+            Assert.Equal(schedule == ResourceManagementCertification.Case.ActiveEmpty ? 0 : 1,
+                ConfirmationLease(await f.CheckpointAsync(), token).LeaseTickets.Count);
             Assert.NotNull(f.Lease.ScopeId); // Real routed child positive flank.
         }
         f.Clock.Advance(TimeSpan.FromHours(1)); await f.Pools.ExpireTicketsAsync(f.Clock.Now, f.Ct);
@@ -80,17 +84,24 @@ public static partial class ResourceSettlementCertification
     }
 
     private static async Task<DurableResourceLeaseObligationSnapshot> ReadManagementAsync(Fixture f, ServiceProvider root,
-        LeaseProtectionToken token, string phase, DurableResourceLeaseObligationStatus? expectedStatus = null)
+        LeaseProtectionToken token, string phase, DurableResourceLeaseObligationStatus? expectedStatus = null,
+        bool expectedOutstanding = true, ConfirmationEventView? observedEvents = null)
     {
         var w = await f.VersionAsync(); var cp = (await f.CheckpointAsync()).Payload;
         var g = await f.Governance.LoadLatestAsync(f.Partition, f.Ct); var payload = g.Record!.Payload.ToArray();
         var history = (await f.HistoryAsync()).Select(row => row.EventId).ToArray();
         var diagnostics = root.GetRequiredService<IDurableResourceLeaseDiagnostics>();
+        var beforeHistory = observedEvents?.FullReads.Count;
         var get = await diagnostics.GetAsync(token, f.Ct); Assert.NotNull(get);
+        var afterGetHistory = observedEvents?.FullReads.Count;
         var all = new List<DurableResourceLeaseObligationSnapshot>();
         await foreach (var row in diagnostics.EnumerateOutstandingAsync(f.Ct)) all.Add(row);
-        var listed = Assert.Single(all, row => row.ProtectionToken.Equals(token));
-        Assert.Equal(JsonSerializer.Serialize(get), JsonSerializer.Serialize(listed));
+        if (expectedOutstanding)
+        {
+            var listed = Assert.Single(all, row => row.ProtectionToken.Equals(token));
+            Assert.Equal(JsonSerializer.Serialize(get), JsonSerializer.Serialize(listed));
+        }
+        else Assert.DoesNotContain(all, row => row.ProtectionToken.Equals(token));
         Assert.Equal(f.Owner, get.InstanceId); Assert.Equal(token, get.ProtectionToken);
         var checkpoint = await f.CheckpointAsync(); var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
         var lease = Assert.Single(envelope.OwnedObligations, row => row.ProtectionToken == token.Value);
@@ -106,7 +117,8 @@ public static partial class ResourceSettlementCertification
         Assert.Equal(payload, (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Record!.Payload.ToArray());
         Assert.Equal(history, (await f.HistoryAsync()).Select(row => row.EventId));
         TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase, W = w.Value, G = g.Version,
-            get, outstanding = all, original = f.Original, ownerCalls = f.OwnerCalls }));
+            get, outstanding = all, original = f.Original, ownerCalls = f.OwnerCalls,
+            historyReads = new { beforeHistory, afterGetHistory, afterOutstandingHistory = observedEvents?.FullReads.Count } }));
         await f.ObserveAsync(phase + "-raw-native");
         return get;
     }

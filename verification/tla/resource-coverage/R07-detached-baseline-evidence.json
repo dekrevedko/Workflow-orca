@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "stage": "tests-only detached baseline; no production edits",
+  "sourceParent": "3e8a65d1f8d12921f5363c97a4addfef533c33f7",
+  "candidateSourceTree": "8564e2d008779cdd8baf904d320f747961398b07",
+  "sourceChanges": [
+    "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementDetached.cs"
+  ],
+  "designSha256": "57b0a5ba31a6be6f4a37fc9227b00ba0970d0ff11ace7b670467224cee63d27f",
+  "newRows": {
+    "total": 9,
+    "passed": 3,
+    "expectedRed": 6
+  },
+  "currentClass": {
+    "total": 21,
+    "passed": 15,
+    "expectedRed": 6,
+    "nativeExits": [
+      1,
+      1,
+      1
+    ],
+    "all16CountersAndExactNamesValidated": true,
+    "failedMarker": "R07.DetachedOriginalGroupDisplayed:"
+  },
+  "cut": {
+    "W": 7,
+    "G": 7,
+    "status": "Quarantined",
+    "expectedGroup": "original X1:g2/Y2:g1",
+    "observedMembership": "only X or empty",
+    "getAndEnumerationFullHistoryReads": 0,
+    "bodyCalls": 0
+  },
+  "remaining": "later assertions and prospective repair unqualified; other R07 and final R08 gates open",
+  "files": [
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-baseline-v4/InMemory/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-baseline-v4/InMemory/native.log",
+      "bytes": 66978,
+      "sha256": "41aa6e96b68cb931907b349a2665d7e44e2374f5a5efb906fa21be5373c24051"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-baseline-v4/InMemory/native.trx",
+      "bytes": 302652,
+      "sha256": "c50c4c941fc33e7dc35df15cdb29c4be4c828b6d9e78945ae8a3277cd50717d2"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-baseline-v4/PostgreSql/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-baseline-v4/PostgreSql/native.log",
+      "bytes": 68145,
+      "sha256": "8eda76489f89907353254a296202247b13c407391f7d8dbe7e87b87c59a03843"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-baseline-v4/PostgreSql/native.trx",
+      "bytes": 304087,
+      "sha256": "f3f07d1ba4b5fbaa07acacca2fbc87c36814a74e3c2d388c3213065230dd24b8"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-baseline-v4/results.json",
+      "bytes": 5220,
+      "sha256": "0b016eea3652ede56d077bfe09ec6db9d5946e30e069cb43a114feaa809a25b8"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-baseline-v4/SqlServer/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-baseline-v4/SqlServer/native.log",
+      "bytes": 66720,
+      "sha256": "ab2100d06d11acd54fa72cc969ed070914b891e68aa1bb96b80e64257aabc97b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-baseline-v4/SqlServer/native.trx",
+      "bytes": 301003,
+      "sha256": "3d0bd54334249b2ac09a8b12e0c831e6687e4712f6c1691ec6ad50573b6cd488"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-baseline-v4.py",
+      "bytes": 2402,
+      "sha256": "49d7bff3e51f9a84b6f090fb3fdc8091028ac2c3dc1059087dd5a2da75e7930d"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs",
+      "bytes": 752,
+      "sha256": "b3d631e6af96271252662d918d7144c68fecfe5da5b67ab7032374cc8b522ed2"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+      "bytes": 21369,
+      "sha256": "48f7a0b0859da01554fd245cf3ba4a7f3204af4ee44fbcc29aa6f140b8626f0a"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementDetached.cs",
+      "bytes": 8524,
+      "sha256": "6631abc65369ccfcb067c3da03d425088c06b7bd964d330811ff1465cec98d68"
+    }
+  ]
+}

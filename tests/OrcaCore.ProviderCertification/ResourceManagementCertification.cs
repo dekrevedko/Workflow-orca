@@ -5,8 +5,8 @@ namespace OrcaCore.ProviderCertification;
 
 public static class ResourceManagementCertification
 {
-    // The reviewed initial subset; the remaining R07 schedules have no execution credit.
-    public enum Case { FullView, AdmissionVisibility, ActivePartial, PoolStateAndCreation }
+    // Reviewed implemented subsets; the remaining R07 schedules have no execution credit.
+    public enum Case { FullView, AdmissionVisibility, ActivePartial, PoolStateAndCreation, ActiveEmpty, QuarantinePartial, QuarantineEmpty }
     public sealed class Schedules : TheoryData<Case>
     {
         public Schedules() { foreach (var schedule in Enum.GetValues<Case>()) Add(schedule); }
