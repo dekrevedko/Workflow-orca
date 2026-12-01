@@ -107,7 +107,9 @@ internal sealed class DurableResourceLeaseDiagnostics(
         var status = Enum.TryParse<DurableResourceLeaseObligationStatus>(
             obligation.LeasePhase, out var parsed) ? parsed : DurableResourceLeaseObligationStatus.Queued;
         IReadOnlyList<ResourcePoolTicket> original = [];
+        ResourcePoolReleaseEvidence? receiptMarks = null;
         var owningWorkflow = checkpoint.InstanceId.Equals(workflow.InstanceId) && envelope.InstanceId.Equals(workflow.InstanceId);
+        var quarantined = owningWorkflow && obligation.LeasePhase == nameof(DurableLeaseObligationPhase.Quarantined);
         if (owningWorkflow && obligation.LeasePhase is (nameof(DurableLeaseObligationPhase.Held) or
             nameof(DurableLeaseObligationPhase.ReviewMarked) or nameof(DurableLeaseObligationPhase.AmbiguousHeld)))
         {
@@ -137,9 +139,29 @@ internal sealed class DurableResourceLeaseDiagnostics(
                 }
             }
         }
+        else if (quarantined)
+        {
+            var completeCache = HasCompleteDisplayGroup(obligation);
+            var receipt = await processor.GetResourceReleaseEvidenceAsync(
+                LeaseProtectionToken.Parse(obligation.ProtectionToken!), cancellationToken).ConfigureAwait(false);
+            var usableReceipt = receipt.HasValue && receipt.Value.HolderInstanceId.Equals(workflow.InstanceId) &&
+                receipt.Value.HolderKey == obligation.HolderKey && receipt.Value.ProtectionToken?.Value == obligation.ProtectionToken &&
+                DurableLeaseGrantAuthority.IsCompleteGroup(workflow.InstanceId, obligation, receipt.Value.ReleasedTickets);
+            if (!completeCache || usableReceipt || providerTickets.Values.Any(ticket => ticket.ReviewMarked))
+            {
+                original = await DurableLeaseGrantAuthority.ResolveAsync(processor.EventStore, workflow.InstanceId,
+                    checkpoint.StreamVersion, envelope, obligation, checkpoint.RuntimeState.ActiveResourceTickets,
+                    cancellationToken).ConfigureAwait(false);
+                if (!completeCache && original.Count == 0)
+                    throw new InvalidOperationException("A resource lease diagnostic has incomplete original grant evidence.");
+                if (usableReceipt && original.Count > 0 && DurableResourceLeaseRecovery.CanCloseQuarantinedLease(
+                    workflow.InstanceId, obligation, original, receipt.Value)) receiptMarks = receipt.Value;
+            }
+        }
         var display = original.Count == 0 ? obligation.LeaseTickets : DurableLeaseGrantAuthority.Retain(original)
             .Select(ticket => ticket with { ReviewMarked = ticket.ReviewMarked || obligation.LeaseTickets.Any(known =>
-                known.ReviewMarked && SameDisplayTicket(known, ticket)) }).ToArray();
+                known.ReviewMarked && SameDisplayTicket(known, ticket)) || receiptMarks?.ReleasedTickets.Any(known =>
+                known.ReviewMarked && known.TicketId.ToString("N") == ticket.TicketId) == true }).ToArray();
         var tickets = display
             .OrderBy(ticket => ticket.PoolName, StringComparer.Ordinal)
             .ThenBy(ticket => ticket.ProviderGeneration)
@@ -147,6 +169,8 @@ internal sealed class DurableResourceLeaseDiagnostics(
             {
                 providerTickets.TryGetValue(ticket.TicketId, out var current);
                 var independent = original.SingleOrDefault(row => row.TicketId.ToString("N") == ticket.TicketId);
+                // Complete legacy display facts without independent evidence retain only their known marks.
+                if (quarantined && independent is null) current = null;
                 if (current is not null && independent is not null && !SameTicket(independent, current)) current = null;
                 return new DurableResourceLeaseTicketSnapshot(
                     ticket.TicketId,
@@ -183,4 +207,17 @@ internal sealed class DurableResourceLeaseDiagnostics(
     private static bool SameDisplayTicket(DurableLeaseTicketState expected, DurableLeaseTicketState actual) =>
         expected.TicketId == actual.TicketId && expected.PoolName == actual.PoolName && expected.Units == actual.Units &&
         expected.ProviderGeneration == actual.ProviderGeneration && expected.ReviewDeadline == actual.ReviewDeadline;
+
+    private static bool HasCompleteDisplayGroup(DurableOwnedObligationState obligation)
+    {
+        var requirements = obligation.LeaseRequirements; var tickets = obligation.LeaseTickets;
+        return requirements.Count > 0 && requirements.All(row => row.Count > 0) &&
+            requirements.Select(row => row.PoolName).Distinct(StringComparer.Ordinal).Count() == requirements.Count &&
+            tickets.Count == requirements.Count &&
+            tickets.Select(row => row.PoolName).Distinct(StringComparer.Ordinal).Count() == tickets.Count &&
+            tickets.Count > 0 && tickets.All(row => Guid.TryParse(row.TicketId, out var id) && id != Guid.Empty &&
+                row.Units > 0 && row.ProviderGeneration > 0 && requirements.Any(required => required.PoolName == row.PoolName)) &&
+            tickets.Select(row => Guid.Parse(row.TicketId)).Distinct().Count() == tickets.Count &&
+            requirements.All(required => tickets.Where(row => row.PoolName == required.PoolName).Sum(row => (long)row.Units) == required.Count);
+    }
 }

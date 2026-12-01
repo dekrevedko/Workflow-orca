@@ -29,8 +29,10 @@ public static partial class ResourceSettlementCertification
         { await ManagementAdmissionAsync(f, reader); return; }
         var actor = f.Actor(); await PrepareRequiredAdmissionAsync(f, actor); await QueueRivalAsync(f);
         Assert.Equal(0, f.OwnerCalls); Assert.Empty(f.Physical);
+        if (schedule == ResourceManagementCertification.Case.QuarantineSplitCache)
+        { await ManagementSplitCacheAsync(f, actor, reader, events); return; }
         if (schedule is ResourceManagementCertification.Case.QuarantinePartial or ResourceManagementCertification.Case.QuarantineEmpty)
-        { await ManagementQuarantineAsync(f, actor, reader, events, schedule); return; }
+        { await ManagementQuarantineAsync(f, actor, reader, events, services, schedule); return; }
         if (schedule == ResourceManagementCertification.Case.PoolStateAndCreation)
         { await ManagementPoolStateAsync(f, actor, reader, services); return; }
         var token = LeaseProtectionToken.Parse(f.Lease.ProtectionToken!);
@@ -68,7 +70,7 @@ public static partial class ResourceSettlementCertification
     }
 
     private static ServiceProvider ManagementRoot(Fixture f, Func<IServiceCollection> services, IWorkflowEventStore events,
-        bool reusePools = true, int creationY = 2, TimeSpan? reviewY = null, string nameY = "Y")
+        bool reusePools = true, int creationY = 2, TimeSpan? reviewY = null, string nameY = "Y", IResourcePoolStore? queryPools = null)
     {
         var collection = services().AddSingleton<TimeProvider>(f.Clock.TimeProvider);
         collection.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
@@ -79,7 +81,7 @@ public static partial class ResourceSettlementCertification
                  DurableResourcePoolDefinition.Create(ResourcePoolName.Create(nameY), creationY, reviewY ?? TimeSpan.FromHours(2))] }
         });
         collection.AddSingleton(events).AddSingleton<IWorkflowProjectionStore>(f.ProjectionStore).AddSingleton(f.Governance);
-        if (reusePools) collection.AddSingleton<IResourcePoolStore>(f.Pools);
+        if (reusePools) collection.AddSingleton(queryPools ?? f.Pools);
         return collection.BuildServiceProvider();
     }
 

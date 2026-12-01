@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R06 locally qualified; R07 first repairs/fixtures reviewed and detached native baseline reviewed, detached diagnostic repair next. Final area/hosted gates remain open. The owner authorized automatic
+Status: R00–R06 locally qualified; R07 first repairs/fixtures and detached diagnostic repair reviewed, remaining cases next. Final area/hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -79,7 +79,7 @@ models for similar names. Do not begin implementation of R01 before its design g
 | R04 — grant wake and continuation | Can duplicate/stale wakes, ingress/timeout or host replacement drive an unowned continuation or lose newly runnable work? | Local qualification complete at25d11f4f:10 profiles,28 rows (4 unsafe-caller controls),5 source faults/10 positives,324 guards/40 specs/12 packages and243 ordinary rows; Astra reviewed; final actual-head/hosted gates open. |
 | R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Local qualification complete atc803525a with master9131:37 profiles,95 rows (4 unsafe caller controls),14 faults/28 positives,143 R03 +33 policy/capacity +270 ordinary +1 masterPG rows,12 packages,324 guards,40 specs. All three Astra peers approved exact4.28MB packet; final R08 actual-head/hosted gates remain open. |
 | R06 — confirmation and quarantine | Do concurrent/replayed Released/AlreadyConfirmed receipts identify the complete original ticket set and preserve quarantine on mismatch? | Local qualification complete ate5a2d3c1:15profiles,33runtime rows,13faults/26flanks,9harness negatives,R05reg95/R03reg143/policy33/ordinary270/masterPG1,12packages/324guards/40specs. All three Astra peers approved exact1.37MB623-payload packet; see R06-astra-evidence-review.md. Final R08 actual-head/hosted gates remain open. |
-| R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | Bounded source8d9cfb86 passed12management/24current R02/3faults/6flanks; inherited54 pass at test-onlya673fc65. Detached tests-only8564e2d0 current21=15pass/6ExpectedRed; all three Astra peers approved bounded original-Q membership/validated metadata repair direction. Other integrity/time/legacy/latest/read-cut/backoff/current-pins/full-local gates open; installed/hosted remains R08. |
+| R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | First repairs8d9cfb86 passed12management/24R02/3faults/6flanks; inherited54 pass at a673fc65. Detached6b29558a passed current24/7faults/14flanks/directR06reg33 and all three Astra implementation/evidence reviews. Integrity/time/legacy/latest/read-cut/backoff/current-pins/full-local gates open; installed/hosted remains R08. |
 | R08 — final area qualification | Does the final actual branch head satisfy all scoped model/runtime/control/provider/process/package/CI gates? | Pending; final source freeze, exact hosted artifacts, compact closeout and final HEAD CI. |
 
 ## Existing foundations to verify
@@ -203,3 +203,14 @@ result externally/read-only rather than creating a self-referential commit loop.
   evidence/receipt-metadata/unavailable-history/transfer/tombstone conditions.
   See R07-astra-detached-baseline-review.md. No later assertions or new product
   qualification are inferred; continue the approved bounded repair automatically.
+- R07 detached candidate6b29558a is approved by all three peers:24management,
+  7actual source kills/14 passing flanks, and33 direct R06 regressions including6
+  native SQL controllers/4 recorded kills/2 live winners. Exact packet808,217bytes/
+  240payloads plus manifest. Review found and reproduced an additional unmarked
+  X1/Y1/Y1 false-completeness shape on all three providers before the cache-only
+  correction; that authentic3-red supplement is45,893bytes. The added
+  QuarantineSplitCache schedule increases the provisional R07 target from12 to13
+  logical provider schedules (39 rows), hence96 total with existing54, memory
+  retry1 and hosted2. Remaining cases and final clean/hosted gates are still open.
+  See R07-astra-detached-implementation-review.md; do not inherit its proof as a
+  whole-tree qualification of the later metadata checkpoint.
