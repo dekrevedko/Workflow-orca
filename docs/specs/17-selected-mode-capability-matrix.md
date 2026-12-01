@@ -2215,9 +2215,13 @@ host `Capacity` to, or overwrites, the current configured capacity or resize deb
 Capacity changes use idempotent `ResizeAsync`; changing
 review policy after creation is deferred. Queue order is fixed FIFO by committed request sequence; v1 has no author/provider
 queue-policy plug-in. Downward resize records debt rather than revoking tickets. `ResizeAsync` is
-idempotent by its caller-stable operation ID: same ID/same mutation returns the originally recorded
-`Applied`, while same ID/different pool or capacity returns `Conflict` with recorded and attempted
-facts and performs no mutation.
+idempotent by its caller-stable operation ID: same ID/same mutation with a stored response
+returns the originally recorded `Applied`. A legacy binding genuinely missing that response
+returns the historical `Applied` only when the validated latest full state is the poststate of that same operation and proves its original
+response; otherwise replay throws `InvalidOperationException` reporting the unavailable original
+response without append or mutation. Known same ID/different pool or capacity returns `Conflict`
+with recorded and attempted facts and no mutation. Current reads and fresh operation IDs remain
+available under the ordinary validation rules.
 There is no force-release API. Stop/fence confirmation uses `IDurableResourceLeaseRecovery`.
 
 V1 providers implement one serialized **resource-governance aggregate per configured provider

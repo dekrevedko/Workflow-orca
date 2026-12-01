@@ -136,6 +136,7 @@ public sealed partial class OpenSpecCorpusGuards
     // positions by applying the recovery edits to the reviewed grant files.
     internal static string BeforeScopedGrantAdmission(string root, string path, string current)
     {
+        current = BeforeR07ReplayOwnerSynchronization(root, path, current);
         current = BeforeDurableMetadata(root, path, current);
         current = BeforeAddressedWake(root, path, current);
         if (path is not ("README.md" or "docs/production-readiness.md"))

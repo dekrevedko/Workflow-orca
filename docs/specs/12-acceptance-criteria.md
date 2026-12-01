@@ -520,8 +520,12 @@ first-release evidence for AC-512…517.
   [MG-065, PR-017/024]
 - **AC-531** *Pool management has no force release* - `ListAsync` and `GetAsync` return exact
   configured/reserved/debt/queue/review snapshots. `ResizeAsync` returns closed `Applied` for the
-  first mutation and exact replay, `Conflict` with recorded/attempted facts for changed intent,
-  mutates nothing on conflict, and public/advanced reflection contains no force-release member.
+  first mutation and exact replay with a stored response. A legacy binding genuinely missing
+  that response returns the historical `Applied` only when the validated latest full state is the poststate of that same operation and proves
+  its original response; otherwise replay throws `InvalidOperationException` reporting the
+  unavailable original response without append or mutation. Known changed intent returns
+  `Conflict` with recorded/attempted facts and no mutation. Current reads and fresh operation
+  IDs remain available. Public/advanced reflection contains no force-release member.
   Unknown `GetAsync`/`ResizeAsync` pool names fail with
   `ResourcePoolNotConfiguredException` / `WF-RESOURCE-POOL-NOT-CONFIGURED`; resize capacity must be
   positive and zero/negative throws `ArgumentOutOfRangeException`. Validation precedes operation-ID

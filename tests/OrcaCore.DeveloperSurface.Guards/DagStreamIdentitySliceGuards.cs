@@ -104,7 +104,7 @@ public sealed class DagStreamIdentitySliceGuards
         Hash(ContentRecord(beforeRecovery)).Should().Be(BeforeRecoveryRecordSha256);
         const string grantPath = "openspec/specs/durable-runtime/spec.md";
         var grantIndex = Array.FindIndex(beforePilot, row => row.Path == grantPath);
-        var liveGrant = Normalize(File.ReadAllText(Path.Combine(root, grantPath)));
+        var liveGrant = projected[grantPath];
         var beforeResize = beforeSqlSupport.ToArray();
         beforeResize[grantIndex] = Content(grantPath, OpenSpecCorpusGuards.BeforeFifoResizeSynchronization(root, liveGrant));
         Hash(ContentRecord(beforeResize)).Should().Be(BeforeFifoResizeRecordSha256);

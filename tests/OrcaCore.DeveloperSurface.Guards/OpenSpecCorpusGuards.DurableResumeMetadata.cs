@@ -73,6 +73,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     internal static string BeforeD07Traceability(string root, string path, string current)
     {
+        current = BeforeR07ReplayOwnerSynchronization(root, path, current);
         var row = ReadD07Traceability(root).GetProperty("edits").EnumerateArray()
             .SingleOrDefault(edit => edit.GetProperty("path").GetString() == path);
         if (row.ValueKind == JsonValueKind.Undefined) return current;
@@ -108,7 +109,8 @@ public sealed partial class OpenSpecCorpusGuards
         foreach (var row in rows)
         {
             var path = row.GetProperty("path").GetString()!;
-            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+            var current = BeforeR07ReplayOwnerSynchronization(root, path,
+                NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))));
             Sha256(current).Should().Be(row.GetProperty("afterSha256").GetString());
             Sha256(BeforeD07Traceability(root, path, current)).Should().Be(row.GetProperty("beforeSha256").GetString());
         }
@@ -230,8 +232,84 @@ public sealed partial class OpenSpecCorpusGuards
         Sha256(BeforeR06PrereleaseNotes(root, "docs/prerelease-notes.md", current)).Should().Be(row.GetProperty("beforeSha256").GetString());
     }
 
+    private static JsonElement ReadR07ReplayOwners(string root)
+    {
+        const string path = "verification/tla/resource-coverage/probes/R07/replay-owner-successor.json";
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+        Sha256(text).Should().Be("481716c96131d41025c6e3d4ed869b45998e0284cec74210cbbb103dcf16b30b");
+        using var document = JsonDocument.Parse(text);
+        var value = document.RootElement.Clone();
+        value.GetProperty("schemaVersion").GetInt32().Should().Be(1);
+        value.GetProperty("sourceBase").GetString().Should().Be("c458bca464de4beae11731a0382bb7a706cfbe0a");
+        value.GetProperty("documents").EnumerateArray().Select(row => row.GetProperty("path").GetString())
+            .Should().BeEquivalentTo(new[]
+            {
+                "docs/specs/09-requirements-management-operations.md",
+                "docs/specs/12-acceptance-criteria.md",
+                "docs/specs/17-selected-mode-capability-matrix.md",
+                "openspec/specs/durable-runtime/spec.md",
+                "openspec/specs/quality-and-verification/spec.md"
+            }, options => options.WithStrictOrdering());
+        var review = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, value.GetProperty("reviewPath").GetString()!)));
+        Sha256(review).Should().Be(value.GetProperty("reviewSha256").GetString());
+        review.Should().Contain("APPROVE").And.Contain("same-authoring-session");
+        return value;
+    }
+
+    private static string RequireR07ReplayOwner(string root, JsonElement row, string current)
+    {
+        var path = row.GetProperty("path").GetString()!;
+        if (Sha256(current) != row.GetProperty("afterSha256").GetString())
+            throw new InvalidDataException($"Unreviewed R07 replay owner: {path}");
+        var prior = DagFacadeApprovedHistory.TextAt(root, "c458bca464de4beae11731a0382bb7a706cfbe0a", path);
+        Sha256(prior).Should().Be(row.GetProperty("beforeSha256").GetString());
+        var reconstructed = prior;
+        foreach (var replacement in row.GetProperty("replacements").EnumerateArray())
+        {
+            var before = replacement.GetProperty("before").GetString()!;
+            var after = replacement.GetProperty("after").GetString()!;
+            before.Should().NotBeEmpty();
+            reconstructed.Split(before, StringSplitOptions.None).Should().HaveCount(2);
+            reconstructed = reconstructed.Replace(before, after, StringComparison.Ordinal);
+        }
+        reconstructed.Should().Be(current, "only the exact reviewed R07 owner replacements are admitted");
+        return prior;
+    }
+
+    internal static string BeforeR07ReplayOwnerSynchronization(string root, string path, string current)
+    {
+        if (path is not ("docs/specs/09-requirements-management-operations.md" or
+            "docs/specs/12-acceptance-criteria.md" or "docs/specs/17-selected-mode-capability-matrix.md" or
+            "openspec/specs/durable-runtime/spec.md" or "openspec/specs/quality-and-verification/spec.md")) return current;
+        var value = ReadR07ReplayOwners(root);
+        var row = value.GetProperty("documents").EnumerateArray()
+            .SingleOrDefault(item => item.GetProperty("path").GetString() == path);
+        if (row.ValueKind == JsonValueKind.Undefined) return current;
+        // Check the live successor even when an earlier projection already supplied a parent buffer.
+        var live = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+        var prior = RequireR07ReplayOwner(root, row, live);
+        return current == live ? prior : current;
+    }
+
+    private static void ValidateR07ReplayOwnerSynchronization(string root)
+    {
+        var value = ReadR07ReplayOwners(root);
+        foreach (var row in value.GetProperty("documents").EnumerateArray())
+        {
+            var path = row.GetProperty("path").GetString()!;
+            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+            var prior = RequireR07ReplayOwner(root, row, current);
+            BeforeR07ReplayOwnerSynchronization(root, path, current).Should().Be(prior);
+            Action rollback = () => RequireR07ReplayOwner(root, row, prior);
+            rollback.Should().Throw<InvalidDataException>().WithMessage($"*{path}*");
+            Action unrelated = () => RequireR07ReplayOwner(root, row, current + "\nUnreviewed replay owner edit.\n");
+            unrelated.Should().Throw<InvalidDataException>().WithMessage($"*{path}*");
+        }
+    }
+
     internal static string BeforeR07LegacyResizeCanonical(string root, string path, string current)
     {
+        current = BeforeR07ReplayOwnerSynchronization(root, path, current);
         if (path != "openspec/specs/management-and-querying/spec.md") return current;
         const string manifest = "verification/tla/resource-coverage/probes/R07/canonical-successor.json";
         var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, manifest)));

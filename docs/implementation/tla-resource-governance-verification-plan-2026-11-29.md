@@ -323,3 +323,11 @@ result externally/read-only rather than creating a self-referential commit loop.
   The prior v2 omission is closed; qualification stays atc458,not this evidence
   checkpoint. Fiveowner mirrors still require the separately reviewed docs/guard/
   derived-pin alignment and324/40;no R07localcompletionorR08credityet.
+
+- R07 five-owner replay alignment implementation is approved by all three Astra
+  peers at manifest481716c9: five exact documents/seven replacements, mandatory
+  live successor/reverse/rollback/drift guards, six guard integrations and nine
+  digest-only pin files. Historical approvals and runtime/model bodies stay exact.
+  See R07-astra-replay-owner-implementation-review.md and the prospective split-
+  source amendment. Committed-successor324/40 and local closeout remain pending;
+  c458 code evidence is not relabeled. Continue automatically through R08.

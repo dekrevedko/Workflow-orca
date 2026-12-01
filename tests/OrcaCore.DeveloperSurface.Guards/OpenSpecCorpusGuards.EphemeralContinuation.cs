@@ -125,6 +125,7 @@ public sealed partial class OpenSpecCorpusGuards
         {
             var path = edit.GetProperty("path").GetString()!;
             var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+            current = BeforeR07ReplayOwnerSynchronization(root, path, current);
             current = BeforeSqlContinuationIntegration(root, path, current, true);
             Sha256(current).Should().Be(edit.GetProperty("afterSha256").GetString());
             BeforeContinuationAmendment(root, path, current).Should().Be(DagFacadeApprovedHistory.TextAt(root,

@@ -96,6 +96,7 @@ public sealed partial class OpenSpecCorpusGuards
         {
             var path = row.GetProperty("path").GetString()!;
             var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+            current = BeforeR07ReplayOwnerSynchronization(root, path, current);
             ProjectAmendmentDocument(root, path, projectSuccessor(path, current), contract, row, synchronized);
         }
         return keys;
@@ -159,6 +160,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static string BeforeAmendmentCanonicalFile(string root, string path, string current, JsonElement contract, string proposal)
     {
+        current = BeforeR07ReplayOwnerSynchronization(root, path, current);
         var replacements = contract.GetProperty("successors").EnumerateArray()
             .Where(row => path == $"openspec/specs/{row.GetProperty("capability").GetString()}/spec.md").ToArray();
         if (replacements.Length == 0) return current;
@@ -182,6 +184,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static string ProjectAmendmentDocument(string root, string path, string current, JsonElement contract, JsonElement row, bool synchronized)
     {
+        current = BeforeR07ReplayOwnerSynchronization(root, path, current);
         var prior = DagFacadeApprovedHistory.TextAt(root, contract.GetProperty("base").GetString()!, path);
         Sha256(prior).Should().Be(row.GetProperty("beforeSha256").GetString());
         var amended = ApplyAmendmentDocumentEdits(prior, row);

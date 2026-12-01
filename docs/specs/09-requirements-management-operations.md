@@ -512,9 +512,14 @@ or infrastructure label alone is never confirmation.
 `ResizeAsync` using caller-stable `ResourcePoolOperationId`. `DurableResourcePoolSnapshot`
 reports configured capacity, reserved units, resize debt, queued request count, and oldest review
 deadline. `ResizeAsync` returns the closed `DurableResourcePoolResizeResult.Applied` or
-`.Conflict`: first application persists `Applied`; exact same-ID/pool/capacity replay returns the
-originally recorded `Applied`; changed pool or capacity returns `Conflict` containing recorded
-and attempted facts and changes no state. Shrink never revokes reservations; debt is
+`.Conflict` on success: first application persists `Applied`; exact same-ID/pool/capacity replay
+with a stored response returns the originally recorded `Applied`. For a legacy binding genuinely
+missing its stored response, exact replay returns the historical `Applied` only when the
+validated latest full state is that same operation's own poststate and proves its original
+response; otherwise it throws `InvalidOperationException`
+explaining that the original response is unavailable, without append or mutation. Known changed
+pool or capacity returns `Conflict` containing recorded and attempted facts and changes no state.
+Current reads and fresh operation IDs remain available under the ordinary validation rules. Shrink never revokes reservations; debt is
 `max(0, reserved - configured)` and blocks new grants until release/upward resize makes the next
 request fit. `GetAsync` and `ResizeAsync` fail with `ResourcePoolNotConfiguredException` and code
 `WF-RESOURCE-POOL-NOT-CONFIGURED` when the well-formed pool name is absent. `ResizeAsync` requires

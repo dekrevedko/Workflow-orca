@@ -1654,6 +1654,7 @@ public sealed partial class OpenSpecCorpusGuards
     public void CanonicalSynchronizationGate_EnumeratesCapabilitiesDeltasAndRequirementOwners()
     {
         var root = FixtureDefinitions.RepositoryRoot();
+        ValidateR07ReplayOwnerSynchronization(root);
         Sha256(NormalizeLineEndings(File.ReadAllText(RequireNonEmptyFile(root,
             DurableDagChildContractArtifact, "durable DAG child/progression contract"))))
             .Should().Be(DurableDagChildContractSha256,
