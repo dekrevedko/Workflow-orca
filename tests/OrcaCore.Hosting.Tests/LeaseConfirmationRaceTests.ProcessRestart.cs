@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using AwesomeAssertions;
 using DotNet.Testcontainers.Containers;
@@ -82,9 +83,24 @@ public sealed partial class LeaseConfirmationRaceTests
                 new[] { winner.Id, contender.Id, verifier.Id }.Should().NotContain(repair.Id);
                 output.WriteLine($"Synthetic legacy tombstone repair={legacyResult}");
             }
+            await File.WriteAllTextAsync(Path.Combine(directory.FullName, "controller.json"),
+                JsonSerializer.Serialize(new { provider, stale, keepWinnerAlive, ControllerPid = Environment.ProcessId,
+                    WinnerPid = winner.Id, ContenderPid = contender.Id, VerifierPid = verifier.Id,
+                    ActualWinnerKill = !keepWinnerAlive, Passed = true }), token);
         }
         finally
         {
+            var retained = Environment.GetEnvironmentVariable("ORCA_R06_PROCESS_OUTPUT");
+            if (!string.IsNullOrWhiteSpace(retained))
+            {
+                var target = Path.Combine(Path.GetFullPath(retained), provider + "-" + stale + "-" + keepWinnerAlive + "-" + directory.Name);
+                Directory.CreateDirectory(target);
+                foreach (var file in directory.GetFiles()) File.Copy(file.FullName, Path.Combine(target, file.Name));
+                TestContext.Current.TestOutputHelper!.WriteLine("R06 retained process evidence: " + target);
+            }
+            var temporaryRoot = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (!Path.GetFullPath(directory.FullName).StartsWith(temporaryRoot, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Confirmation fixture temporary cleanup escaped the temporary directory.");
             directory.Delete(recursive: true);
         }
     }
@@ -95,10 +111,13 @@ public sealed partial class LeaseConfirmationRaceTests
         private readonly string directory;
         private readonly Task<string> stdout;
         private readonly Task<string> stderr;
+        private readonly string phase;
+        private bool killed;
 
         public ConfirmationWorker(string phase, string provider, string connection, string directory, bool stale, bool keepWinnerAlive)
         {
             this.directory = directory;
+            this.phase = phase;
             var start = new ProcessStartInfo("dotnet")
             {
                 UseShellExecute = false,
@@ -109,6 +128,8 @@ public sealed partial class LeaseConfirmationRaceTests
             foreach (var argument in new[] { typeof(LeaseConfirmationRaceTests).Assembly.Location,
                 "-explicit", "only", "-method", $"{typeof(LeaseConfirmationRaceTests).FullName}.{nameof(DatabaseWorker)}" })
                 start.ArgumentList.Add(argument);
+            start.ArgumentList.Add("-xml");
+            start.ArgumentList.Add(Path.Combine(directory, phase + ".xml"));
             start.Environment["ORCA_CONFIRM_PHASE"] = phase;
             start.Environment["ORCA_CONFIRM_DB"] = provider;
             start.Environment["ORCA_CONFIRM_CONNECTION"] = connection;
@@ -151,6 +172,7 @@ public sealed partial class LeaseConfirmationRaceTests
         public async Task KillAsync()
         {
             process.Kill(entireProcessTree: true);
+            killed = true;
             await process.WaitForExitAsync(CancellationToken.None);
         }
 
@@ -163,9 +185,23 @@ public sealed partial class LeaseConfirmationRaceTests
             }
             finally
             {
-                process.Dispose();
+                try
+                {
+                    await File.WriteAllTextAsync(Path.Combine(directory, phase + ".stdout.log"), await stdout);
+                    await File.WriteAllTextAsync(Path.Combine(directory, phase + ".stderr.log"), await stderr);
+                    await File.WriteAllTextAsync(Path.Combine(directory, phase + ".process.json"), JsonSerializer.Serialize(new
+                    {
+                        phase, Pid = process.Id, process.HasExited, NativeExit = process.HasExited ? process.ExitCode : (int?)null, Killed = killed,
+                        AssemblyPath = typeof(LeaseConfirmationRaceTests).Assembly.Location,
+                        HostingTestsSha256 = Hash(typeof(LeaseConfirmationRaceTests).Assembly.Location),
+                        EngineSha256 = Hash(Path.Combine(Path.GetDirectoryName(typeof(LeaseConfirmationRaceTests).Assembly.Location)!, "OrcaCore.Engine.Durable.dll"))
+                    }));
+                }
+                finally { process.Dispose(); }
             }
         }
+
+        private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
     }
 
     public static bool IsWorker => Environment.GetEnvironmentVariable("ORCA_CONFIRM_PHASE") is "winner" or "contender" or "verify" or "repair";

@@ -101,6 +101,7 @@ public static partial class ResourceSettlementCertification
     private sealed class Fixture : IProviderCertificationFixture, IAsyncDisposable
     {
         private readonly Func<IServiceCollection> services;
+        private readonly TimeSpan yReviewAfter;
         private readonly List<ServiceProvider> roots = [];
         internal readonly List<Task> Tasks = [];
         internal readonly List<Action> Finally = [];
@@ -144,9 +145,9 @@ public static partial class ResourceSettlementCertification
         internal IResourcePoolStore Pools => Host.GetRequiredService<IResourcePoolStore>();
         internal IDurableResourceGovernanceStore Governance => Host.GetRequiredService<IDurableResourceGovernanceStore>();
 
-        internal Fixture(Func<IServiceCollection> services, CancellationToken ct, Case schedule)
+        internal Fixture(Func<IServiceCollection> services, CancellationToken ct, Case schedule, TimeSpan? yReviewAfter = null, bool nestedLease = false)
         {
-            this.services = services; Ct = ct; Schedule = schedule;
+            this.services = services; Ct = ct; Schedule = schedule; this.yReviewAfter = yReviewAfter ?? TimeSpan.FromHours(1);
             Structured = new StructuredExecutionHostOptions { MaxConcurrentExecutionPathsPerInstance = 2,
                 StepThrottles = Throttled ? [StepExecutionThrottle.For<Body>(1)] : [] };
             Gate.OnFact = fact => { if (Owner is null) Owner = fact.InstanceId; };
@@ -154,7 +155,7 @@ public static partial class ResourceSettlementCertification
             if (schedule == Case.EntryValidationFailureAfterDeadline)
                 GovernanceProbe = new((ICheckpointGuardedResourceGovernanceStore)Host.GetRequiredService<IDurableResourceGovernanceStore>());
             var request = Request();
-            if (schedule is Case.FailedOutcomeQuarantinesBeforeMerge or Case.MixedFailedOwnerTerminalCleanup)
+            if (nestedLease || schedule is Case.FailedOutcomeQuarantinesBeforeMerge or Case.MixedFailedOwnerTerminalCleanup)
             {
                 OwnerDefinition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State())
                     .Parallel<string>(branches => branches
@@ -198,7 +199,7 @@ public static partial class ResourceSettlementCertification
                 StructuredExecution = Structured,
                 ResourcePools = new DurableResourcePoolOptions { PartitionId = Partition, Pools =
                     [DurableResourcePoolDefinition.Create(ResourcePoolName.Create("X"), Throttled ? 2 : 1, TimeSpan.FromHours(1)),
-                     DurableResourcePoolDefinition.Create(ResourcePoolName.Create("Y"), Throttled ? 4 : 2, TimeSpan.FromHours(1)),
+                     DurableResourcePoolDefinition.Create(ResourcePoolName.Create("Y"), Throttled ? 4 : 2, yReviewAfter),
                      .. Schedule == Case.MixedFailedOwnerTerminalCleanup ? new[] { DurableResourcePoolDefinition.Create(ResourcePoolName.Create("Z"), 1, TimeSpan.FromHours(1)) } : []] }
             });
             var host = collection.BuildServiceProvider(); roots.Add(host); return host;

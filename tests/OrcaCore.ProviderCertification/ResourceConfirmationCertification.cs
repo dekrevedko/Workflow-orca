@@ -5,8 +5,8 @@ namespace OrcaCore.ProviderCertification;
 
 public static class ResourceConfirmationCertification
 {
-    // Initial native baseline subset. The other five reviewed schedules remain unqualified.
-    public enum Case { FullReleased, PartialReleased, MatchingPartialReceipt }
+    public enum Case { FullReleased, EmptyAlreadyConfirmed, PartialReleased, PartialConfirmerRace,
+        MatchingPartialReceipt, WrongStableTicket, StartupGap, NoIndependentAuthority }
     public sealed class Schedules : TheoryData<Case>
     {
         public Schedules() { foreach (var schedule in Enum.GetValues<Case>()) Add(schedule); }

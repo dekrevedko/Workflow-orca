@@ -1,0 +1,54 @@
+{
+  "parent": "170dd69e5b5b8db3ca13ccd9ff3298825e6efc02",
+  "sources": [
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseReconciliation.cs",
+      "sha256": "9a5d9789e58a9c8e3996b8521f9cbac2cc7ced21641ff358a40135c99ccd30f3"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableLeaseGrantAuthority.cs",
+      "sha256": "07747c0663c1d90785fb4fba52f8ded9c31072e16b1a2551aec3b44186e0943d"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseRecovery.cs",
+      "sha256": "9ea9bfa838c9aadd3496092366f77103cc882b62a41842eca7f19886506ac5d1"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.ProcessRestart.cs",
+      "sha256": "a2282d946c4a442cdf56e1f583beab73a1c90b1cf20c6e1ed755a7d39d7457cb"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceConfirmationLiveTests.cs",
+      "sha256": "e86e84036213e10ca8bdbae8f9653d7ef84a18fdaa5fc2c343217b938e4385cb"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceConfirmationCertification.cs",
+      "sha256": "2e3f46ab4c7ac16e3a8944502a96563cce21fce82c4d474ca5aa6800838a19c5"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceConfirmationLiveCertification.cs",
+      "sha256": "53d2a65916fa7b10dfe713d1877bac4a8f5d3f60860d78bbc0196a355d60779a"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Confirmation.cs",
+      "sha256": "56efa56ba18cbaeec62cc5c19322efe725cace57f46c1237e7d0b328f034dd8d"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ConfirmationFlanks.cs",
+      "sha256": "ad435e598bb9deda4f04b8d65a47852af8ada9a5b6b40392bd5ff44512cb17b7"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.cs",
+      "sha256": "8ab64cf115190ce3adb423033bbe2075339422852a1a69568ddeaa8222ef6c64"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceConfirmationLiveTests.cs",
+      "sha256": "caa4fca7e0cb8917b37ab10fa9cbfbed0ae9a6c79a760df091c968248a38bc15"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceConfirmationLiveTests.cs",
+      "sha256": "9eb593cd71b6f8e1d0188b7dc6f42e9d7850f1f0dcfe02c4fc7811daea06884b"
+    }
+  ],
+  "notesSha256": "9d549080243e03ffc7f614e9344a0a1670101a2a03939f242c4681689b3b2906"
+}

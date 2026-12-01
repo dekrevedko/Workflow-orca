@@ -73,9 +73,16 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         ownedObligations[index] = obligation with
                         {
                             LeasePhase = nameof(DurableLeaseObligationPhase.Released),
-                            AcceptedConfirmationId = released.Value.ConfirmationId?.Value
+                            AcceptedConfirmationId = released.Value.ConfirmationId?.Value,
+                            LeaseTickets = DurableLeaseGrantAuthority.Retain(released.Value.ReleasedTickets)
                         };
                         changed = true;
+                        continue;
+                    }
+                    if (released.HasValue)
+                    {
+                        // A detached owner's rejected receipt is not evidence of a new
+                        // live-owner loss. Retain Q while unrelated parent work proceeds.
                         continue;
                     }
                 }

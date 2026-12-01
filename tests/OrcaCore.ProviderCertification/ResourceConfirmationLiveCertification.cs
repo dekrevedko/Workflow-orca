@@ -1,0 +1,79 @@
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Providers;
+using OrcaCore.Engine.Durable.Execution;
+using OrcaCore.Hosting.ResourceLeases;
+using OrcaCore.Runtime.Protocol.ResourceGovernance;
+using Xunit;
+
+namespace OrcaCore.ProviderCertification;
+
+public static class ResourceConfirmationLiveCertification
+{
+    public static Task RunAsync(Func<IServiceCollection> services, Type? providerType) =>
+        ResourceSettlementCertification.RunLiveConfirmationAsync(services, providerType);
+}
+
+public static partial class ResourceSettlementCertification
+{
+    internal static async Task RunLiveConfirmationAsync(Func<IServiceCollection> services, Type? providerType)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromMinutes(2));
+        await using var f = new Fixture(services, deadline.Token, Case.FailedOutcomeQuarantinesBeforeMerge, TimeSpan.FromHours(2));
+        await f.InitializeAsync(providerType);
+        var actor = f.Actor(); var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); f.Finally.Add(() => resume.TrySetResult());
+        actor.After = async (cut, ct) =>
+        {
+            if (f.Lease is null || cut.Batch.Checkpoint is not { } cp) return;
+            var envelope = DurableExecutionEnvelopeV2.Deserialize(cp.Payload);
+            if (envelope.Fibers.Any(row => row.FiberId == f.Lease.FiberId && row.Phase == DurableFiberPhase.Failed) && failed.TrySetResult())
+                await resume.Task.WaitAsync(ct);
+        };
+        var running = StartOwnerAsync(f, actor);
+        try
+        {
+            await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R06.LiveChildPhysicalEntry");
+            f.Clock.Advance(Timeout); await AwaitSignalAsync(f, f.TimeoutObserved.Task, running, "R06.LiveChildTimeout");
+            await QueueRivalAsync(f); f.FirstReturn.TrySetResult();
+            await AwaitSignalAsync(f, failed.Task, running, "R06.LiveChildNativeQuarantine");
+            Assert.True(f.FirstAuthorTask!.IsCompleted); Assert.Equal(0, f.LiveCalls);
+            var checkpoint = await f.CheckpointAsync(); var token = LeaseProtectionToken.Parse(f.Lease.ProtectionToken!);
+            Assert.NotEqual(WorkflowInstanceStatus.Completed, checkpoint.Status);
+            Assert.Equal("Quarantined", ConfirmationLease(checkpoint, token).LeasePhase);
+            Assert.Equal(f.Original, await f.TicketsAsync(f.Owner)); Assert.Equal(0, f.AfterMergeCalls);
+            var priorFailures = (await f.HistoryAsync()).OfType<WorkflowStepFailedEvent>().Select(row => row.EventId).ToArray();
+            var confirmation = StopConfirmationId.Create("live-returned-" + f.Partition.Value);
+            Assert.Equal(ResourcePoolStopConfirmationStatus.Released, await f.Pools.ConfirmAndReleaseAsync(new(f.Owner,
+                f.Lease.HolderKey!, token, confirmation, f.Clock.Now), f.Ct));
+            var g = (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version;
+            var pools = new ConfirmationPoolView(f.Pools, f, true);
+            // This root owns only the parent continuation; the failed child's physical Task is joined.
+            await using var root = ConfirmationRoot(f, () => services().AddTransient(_ => new Body(f)).AddTransient(_ => new AfterMerge(f)),
+                pools, new ConfirmationEventView { Inner = f.EventStore });
+            var fresh = root.GetRequiredService<DurableWorkflowRuntime>(); fresh.RegisterDefinition(f.OwnerDefinition);
+            await f.ObserveAsync("R06-live-parent-before-mismatched-receipt");
+            await fresh.DriveAsync(f.Owner, f.Ct);
+            await f.ObserveAsync("R06-live-parent-after-mismatched-receipt");
+            var retained = ConfirmationLease(await f.CheckpointAsync(), token);
+            Assert.True(retained.LeasePhase == "Quarantined" && retained.AcceptedConfirmationId is null,
+                "R06.LiveMismatchKeepsQuarantine: detached child receipt mismatch cannot become LeaseLost, Released or an accepted confirmation");
+            Assert.True(pools.DecoratedReads > 0);
+            Assert.Equal(priorFailures, (await f.HistoryAsync()).OfType<WorkflowStepFailedEvent>().Select(row => row.EventId));
+            Assert.Equal(1, f.OwnerCalls); Assert.Equal(0, f.LiveCalls); Assert.Equal(g, (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version);
+            Assert.Empty(await f.TicketsAsync(f.Owner)); Assert.Equal(2, (await f.TicketsAsync(f.Rival)).Length);
+            Assert.Equal(WorkflowInstanceStatus.Completed, (await f.CheckpointAsync()).Status); Assert.Equal(1, f.AfterMergeCalls);
+            var stable = await f.VersionAsync(); await fresh.DriveAsync(f.Owner, f.Ct); Assert.Equal(stable, await f.VersionAsync());
+            pools.Partial = false;
+            Assert.Equal(ProtectedWorkStopConfirmationStatus.AlreadyConfirmed,
+                await root.GetRequiredService<IDurableResourceLeaseRecovery>().ConfirmProtectedWorkStoppedAsync(token, confirmation, f.Ct));
+            Assert.Equal("Released", ConfirmationLease(await f.CheckpointAsync(), token).LeasePhase);
+            Assert.Equal(2, ConfirmationLease(await f.CheckpointAsync(), token).LeaseTickets.Count);
+            resume.TrySetResult(); await running.WaitAsync(f.Ct); Assert.Equal(1, f.AfterMergeCalls);
+            TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R06-live-Q-repaired-after-parent-progress", G = g, f.OwnerCalls, f.AfterMergeCalls }));
+        }
+        finally { resume.TrySetResult(); }
+    }
+}
