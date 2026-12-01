@@ -17,7 +17,7 @@ def sha(path):
 
 
 def git(*args):
-    return subprocess.check_output(['git', *args], cwd=ROOT)
+    return subprocess.check_output(['git', '-c', 'core.longpaths=true', *args], cwd=ROOT)
 
 
 def native(arguments, log):
@@ -69,7 +69,7 @@ def build_probes(output):
         ('resize', OLD_RESIZE, 'OrcaCore.Durable.Hosting'),
         ('protocol', OLD_PROTOCOL, 'OrcaCore.Runtime.Protocol')]:
         directory = output / ('old-' + role)
-        native(['git', 'worktree', 'add', '--detach', str(directory), revision], output / (role + '-worktree.log'))
+        native(['git', '-c', 'core.longpaths=true', 'worktree', 'add', '--detach', str(directory), revision], output / (role + '-worktree.log'))
         assert git('-C', str(directory), 'rev-parse', 'HEAD').decode().strip() == revision
         assert not git('-C', str(directory), 'status', '--porcelain=v1', '-z')
         native(['dotnet', 'build', str(directory / ('src/' + project + '/' + project + '.csproj')),

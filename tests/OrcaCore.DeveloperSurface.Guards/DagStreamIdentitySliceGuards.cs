@@ -37,10 +37,14 @@ public sealed class DagStreamIdentitySliceGuards
         var root = FixtureDefinitions.RepositoryRoot();
         using var fixture = ReadFixture(root, "openspec-provenance-checkpoint.json");
         var expected = fixture.RootElement.GetProperty("canonicalContents").Deserialize<CanonicalFile[]>(JsonOptions)!;
+        var projected = Directory.EnumerateDirectories(Path.Combine(root, "openspec", "specs"))
+            .Select(directory => Path.GetRelativePath(root, Path.Combine(directory, "spec.md")).Replace('\\', '/'))
+            .ToDictionary(path => path, path => OpenSpecCorpusGuards.BeforeR07LegacyResizeCanonical(root, path,
+                Normalize(File.ReadAllText(Path.Combine(root, path)))), StringComparer.Ordinal);
         var actual = Directory.EnumerateDirectories(Path.Combine(root, "openspec", "specs"))
             .Select(directory => Path.GetRelativePath(root, Path.Combine(directory, "spec.md")).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)
-            .Select(path => Content(path, Normalize(File.ReadAllText(Path.Combine(root, path)))))
+            .Select(path => Content(path, projected[path]))
             .ToArray();
         RequireSameInventory(expected, actual);
         var record = ContentRecord(actual);
@@ -69,7 +73,7 @@ public sealed class DagStreamIdentitySliceGuards
         var beforePilot = actual.Where(row => row.Path != pilotPath).ToArray();
         var beforeSqlSupport = beforePilot.Select(row =>
         {
-            var live = Normalize(File.ReadAllText(Path.Combine(root, row.Path)));
+            var live = projected[row.Path];
             var beforeWake = OpenSpecCorpusGuards.BeforeAddressedWake(root, row.Path, live);
             return Content(row.Path, OpenSpecCorpusGuards.BeforeSqlSupport(root, row.Path, beforeWake));
         }).ToArray();
@@ -94,7 +98,7 @@ public sealed class DagStreamIdentitySliceGuards
             "openspec/specs/workflow-contracts/spec.md");
         var beforeRecovery = beforePilot.Select(row =>
         {
-            var live = Normalize(File.ReadAllText(Path.Combine(root, row.Path)));
+            var live = projected[row.Path];
             return Content(row.Path, OpenSpecCorpusGuards.BeforeRecoverySynchronization(root, row.Path, live));
         }).ToArray();
         Hash(ContentRecord(beforeRecovery)).Should().Be(BeforeRecoveryRecordSha256);
@@ -112,7 +116,7 @@ public sealed class DagStreamIdentitySliceGuards
         Hash(ContentRecord(grantOnly)).Should().Be(ScopedGrantOnlyRecordSha256);
         var beforeObservation = beforePilot.Select(row =>
         {
-            var live = Normalize(File.ReadAllText(Path.Combine(root, row.Path)));
+            var live = projected[row.Path];
             return Content(row.Path, OpenSpecCorpusGuards.BeforeObservationCanonicalFile(root, row.Path, live));
         }).ToArray();
         Hash(ContentRecord(beforeObservation)).Should().Be(BeforeObservationRecordSha256);

@@ -1677,7 +1677,7 @@ public sealed partial class OpenSpecCorpusGuards
             GetDirectoryName,
             capabilityDirectory => ReadCanonicalRequirements(
                 root,
-                Path.Combine(capabilityDirectory, "spec.md")),
+                Path.Combine(capabilityDirectory, "spec.md"), beforeR07: true),
             StringComparer.Ordinal);
 
         var activeRequirementOwners = new List<RequirementOwner>();
@@ -2092,6 +2092,7 @@ public sealed partial class OpenSpecCorpusGuards
     internal static string BeforeShutdownStartReservationSync(string root, string path, string current)
     {
         var live = current;
+        current = BeforeR07LegacyResizeCanonical(root, path, current);
         current = RuntimeCorrectnessDeclarationGuards.BeforeSynchronization(root, path, current);
         if (path is not (
             "openspec/specs/management-and-querying/spec.md" or
@@ -4988,9 +4989,13 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static IReadOnlyDictionary<string, CanonicalRequirement> ReadCanonicalRequirements(
         string root,
-        string specPath)
+        string specPath,
+        bool beforeR07 = false)
     {
-        var requirements = ReadRequirementBlocks(root, specPath, isDelta: false);
+        var requirements = beforeR07
+            ? ReadRequirementBlocks(BeforeR07LegacyResizeCanonical(root, RelativePath(root, specPath),
+                NormalizeLineEndings(File.ReadAllText(specPath))).Split('\n'), RelativePath(root, specPath), false)
+            : ReadRequirementBlocks(root, specPath, isDelta: false);
         var duplicates = requirements
             .GroupBy(requirement => requirement.Requirement, StringComparer.Ordinal)
             .Where(group => group.Count() > 1)

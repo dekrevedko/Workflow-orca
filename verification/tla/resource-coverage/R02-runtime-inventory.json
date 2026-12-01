@@ -8,7 +8,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.QueueResize.cs",
-      "sha256": "1e4151da3c82ec2c2709523017f039d40a004a487b590ca88a461c968b3a431c"
+      "sha256": "cd58d7b1412814693d3c0989fb009f2cfb2fb3c14ecffd28e7278a609a2711f6"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.Recovery.cs",

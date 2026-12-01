@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R06 locally qualified; all R07 bounded implementations, including legacy replay, are reviewed. Combined current-source qualification, guards, models and maintained CI remain. Final area/hosted gates remain open. The owner authorized automatic
+Status: R00–R06 locally qualified; all R07 bounded implementations, including legacy replay, are reviewed. Combined harness implementation and current-input reconciliation are under review; clean entrypoint runtime/control/model execution remains. Final area/hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -301,3 +301,16 @@ result externally/read-only rather than creating a self-referential commit loop.
   duplicate full-payload copy was fixed and all runtime/controls refreshed.
   Continue automatically to the approved combined gate; no full R07 or later-HEAD
   qualification, owner/deployment approval or hosted R08 completion is implied.
+
+- R07 combined implementation candidate consolidates96 exact runtime identities,
+  36 reused profiles and43 source faults with two native passing flanks each.
+  Development execution passes96/43/86 with actual old binaries; strengthened
+  parsers recheck raw ownership, age, legacy identity and provider-cell evidence.
+  Tracked read-only harness probes reject23 runtime/parser/function-level cases
+  plus five control-stack/outcome/fresh-output cases. These are development and validator facts,
+  not fresh clean-entry or final-head qualification. Current runtime inventories
+  and acyclic cross-pins are reconciled; source inventory516/1918, active360/1230,
+  immutable866-row retired ledger unchanged. Exact R07 canonical/prerelease
+  projections preserve historical approval bytes. See the combined implementation
+  candidate/review; clean entrypoints, actual clean damaged candidates, combined
+  evidence review and R08 installed/whole-area/hosted remain open.

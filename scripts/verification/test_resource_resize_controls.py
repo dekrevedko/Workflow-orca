@@ -29,7 +29,7 @@ def mutate(name,s):
         new='                if (recorded.Capacity == capacity)' if name=='IgnorePoolBinding' else '                if (string.Equals(recorded.PoolName, pool.Value, StringComparison.Ordinal))'
         return replace_once(s,old,new)
     if name=='CurrentReceiptOnReplay':
-        return replace_once(s,'recorded.Snapshot ?? ManagementSnapshot(state, found)','ManagementSnapshot(state, found)')
+        return replace_once(s,'if (recorded.Snapshot is { } snapshot) return snapshot;', 'if (recorded.Snapshot is { }) return ManagementSnapshot(state, pool);')
     if name=='AppendOnResizeReplay':
         old='            if (recorded is not null)\n            {'
         return replace_once(s,old,old+'\n                await TryAppendAsync(version, "mutated-resize-replay", state, cancellationToken);')
@@ -62,7 +62,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     inventory=json.loads((ROOT/'verification/tla/resource-coverage/R02-runtime-inventory.json').read_text())
-    assert sha((ROOT/'verification/tla/resource-coverage/R02-runtime-inventory.json').read_bytes())=='4a840f79414365057e2778b93f11290bf2f09b083902a9d06ab38def8407f45e'
+    assert sha((ROOT/'verification/tla/resource-coverage/R02-runtime-inventory.json').read_bytes())=='4965decb0330e27267dc31b4c12f750921d21f00439d20233acd221d04f4c17b'
     for entry in inventory['sourceInputs']:assert sha((ROOT/entry['path']).read_bytes())==entry['sha256'],entry['path']
     cases=[('RevokeOnShrink','MixedPoolDebt','AssertOriginalQueueTickets','R02.ShrinkRetainsTickets:'),
         ('FalseFreeOnRestore','MixedPoolDebt','QueueResizeAsync','R02.DebtBlocksAdmission:'),

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "case": "R07",
+  "models": [
+    {
+      "directory": "verification/tla/resource-pool-resize",
+      "module": "ResourcePoolResize",
+      "count": 21,
+      "sourceSha256": "58ab1d01901756464b04e334442b5eb53c280603ef0849d8e14e54d7996ffe3e",
+      "profilesSha256": "3f0f36c8c2a7fc814c6a27050cd9f1c5aa6a612844de3165d27d41d3acf20b44",
+      "configClosureSha256": "dfde67ca5bc3fb1f725d15e1c1bed6dabb3e93af50e8198f7f4fe33bfe7ac115"
+    },
+    {
+      "directory": "verification/tla/lease-confirmation-race",
+      "module": "LeaseConfirmationRace",
+      "count": 15,
+      "sourceSha256": "bff5a42c6da8434497e59eaf2c3c110771ee748d92ae8c3ea219084fff6547da",
+      "profilesSha256": "8a5c9755af60ef127a123aeb3cf24496a28cca111b396581017d297bac071554",
+      "configClosureSha256": "8079a877a5cdced5864e87c600d7e9515930bce1c7adbd3ad4a36b8263089ca8"
+    }
+  ],
+  "limits": "36 freshly reused executions, historical witness/accounting limits unchanged; native read/wire/metadata checks do not establish model refinement or physical stop.",
+  "runtimeOnlyInputs": [
+    "OrcaCore.slnx"
+  ],
+  "runtimeOnlyReason": "Solution membership is qualified by native build/Compile/discovery and captured in the full Git index; the unchanged generic TLC runner does not read the .slnx file. This is an explicit input role, never derived from a missing capture."
+}

@@ -204,6 +204,7 @@ public sealed partial class OpenSpecCorpusGuards
     private static string BeforeR06PrereleaseNotes(string root, string path, string current)
     {
         if (path != "docs/prerelease-notes.md") return current;
+        current = BeforeR07PrereleaseNotes(root, path, current);
         var row = ReadR06PrereleaseNotes(root);
         if (Sha256(current) != row.GetProperty("afterSha256").GetString()) return current;
         var prior = DagFacadeApprovedHistory.TextAt(root, row.GetProperty("baseRevision").GetString()!, path);
@@ -215,6 +216,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static void ValidateR06PrereleaseNotes(string root)
     {
+        ValidateR07PrereleaseNotes(root);
         var row = ReadR06PrereleaseNotes(root);
         row.GetProperty("schemaVersion").GetInt32().Should().Be(1);
         row.GetProperty("baseRevision").GetString().Should().Be("7b402f2b656024bf64a81b39e287acc863c3e81f");
@@ -222,9 +224,69 @@ public sealed partial class OpenSpecCorpusGuards
         var review = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, row.GetProperty("reviewPath").GetString()!)));
         Sha256(review).Should().Be(row.GetProperty("reviewSha256").GetString());
         review.Should().Contain("same-authoring-session");
-        var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, "docs/prerelease-notes.md")));
+        var current = BeforeR07PrereleaseNotes(root, "docs/prerelease-notes.md",
+            NormalizeLineEndings(File.ReadAllText(Path.Combine(root, "docs/prerelease-notes.md"))));
         Sha256(current).Should().Be(row.GetProperty("afterSha256").GetString());
         Sha256(BeforeR06PrereleaseNotes(root, "docs/prerelease-notes.md", current)).Should().Be(row.GetProperty("beforeSha256").GetString());
+    }
+
+    internal static string BeforeR07LegacyResizeCanonical(string root, string path, string current)
+    {
+        if (path != "openspec/specs/management-and-querying/spec.md") return current;
+        const string manifest = "verification/tla/resource-coverage/probes/R07/canonical-successor.json";
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, manifest)));
+        Sha256(text).Should().Be("06cb0a96757fbbbc4a49ff7fdb8bd6e156ca3d703d03d87829eeef6cb584ece8");
+        using var document = JsonDocument.Parse(text);
+        var row = document.RootElement;
+        row.GetProperty("schemaVersion").GetInt32().Should().Be(1);
+        row.GetProperty("path").GetString().Should().Be(path);
+        var prior = DagFacadeApprovedHistory.TextAt(root, "97f7cca8fc62ad1446f2f13d61f7201fa61db4a5", path);
+        var approved = DagFacadeApprovedHistory.TextAt(root, "de595fc7da568ab6cba54f8ff10bd53801dc3b70", path);
+        row.GetProperty("baseRevision").GetString().Should().Be("97f7cca8fc62ad1446f2f13d61f7201fa61db4a5");
+        row.GetProperty("implementationRevision").GetString().Should().Be("de595fc7da568ab6cba54f8ff10bd53801dc3b70");
+        Sha256(prior).Should().Be(row.GetProperty("beforeSha256").GetString());
+        Sha256(approved).Should().Be(row.GetProperty("afterSha256").GetString());
+        if (current != approved) throw new InvalidDataException($"Unreviewed R07 canonical content: {path}");
+        var review = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, row.GetProperty("reviewPath").GetString()!)));
+        Sha256(review).Should().Be(row.GetProperty("reviewSha256").GetString());
+        review.Should().Contain("APPROVE").And.Contain("same-authoring-session");
+        return prior;
+    }
+
+    private static JsonElement ReadR07PrereleaseNotes(string root)
+    {
+        const string path = "verification/tla/resource-coverage/probes/R07/prerelease-note-successor.json";
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+        Sha256(text).Should().Be("69841d5f60a1c1b4e81823ac2905f07fe48d2a0bb98d9079e883f7cff0f9f859");
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
+    }
+
+    private static string BeforeR07PrereleaseNotes(string root, string path, string current)
+    {
+        if (path != "docs/prerelease-notes.md") return current;
+        var row = ReadR07PrereleaseNotes(root);
+        if (Sha256(current) != row.GetProperty("afterSha256").GetString()) return current;
+        var prior = DagFacadeApprovedHistory.TextAt(root, row.GetProperty("baseRevision").GetString()!, path);
+        Sha256(prior).Should().Be(row.GetProperty("beforeSha256").GetString());
+        (row.GetProperty("prepend").GetString()! + prior).Should().Be(current,
+            "only the exact reviewed R07 prefix may precede R06 history");
+        return prior;
+    }
+
+    private static void ValidateR07PrereleaseNotes(string root)
+    {
+        var row = ReadR07PrereleaseNotes(root);
+        row.GetProperty("schemaVersion").GetInt32().Should().Be(1);
+        row.GetProperty("baseRevision").GetString().Should().Be("97f7cca8fc62ad1446f2f13d61f7201fa61db4a5");
+        row.GetProperty("implementationRevision").GetString().Should().Be("de595fc7da568ab6cba54f8ff10bd53801dc3b70");
+        row.GetProperty("path").GetString().Should().Be("docs/prerelease-notes.md");
+        var review = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, row.GetProperty("reviewPath").GetString()!)));
+        Sha256(review).Should().Be(row.GetProperty("reviewSha256").GetString());
+        review.Should().Contain("APPROVE").And.Contain("same-authoring-session");
+        var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, "docs/prerelease-notes.md")));
+        Sha256(current).Should().Be(row.GetProperty("afterSha256").GetString());
+        Sha256(BeforeR07PrereleaseNotes(root, "docs/prerelease-notes.md", current)).Should().Be(row.GetProperty("beforeSha256").GetString());
     }
 
     private static JsonElement ReadR05PrereleaseNotes(string root)
