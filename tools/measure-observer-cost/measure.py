@@ -19,6 +19,7 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="A new output directory")
     parser.add_argument("--dotnet", default="dotnet")
+    parser.add_argument("--revision", default=BASE, help="Product revision for a clean benchmark or wake qualification")
     parser.add_argument("--variant", choices=("baseline", "skip"), default="baseline")
     parser.add_argument("--races", action="store_true", help="Run wake certification and renewal controls")
     parser.add_argument("--profile", action="store_true", help="Measure UPDATE calls in an instrumented build")
@@ -29,6 +30,12 @@ def run():
     dotnet = shutil.which(args.dotnet)
     if not dotnet:
         parser.error("Cannot locate .NET SDK")
+    repo = HERE.parents[1]
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "--verify", "--end-of-options", f"{args.revision}^{{commit}}"], cwd=repo, text=True
+    ).strip()
+    if revision != BASE and (args.profile or args.variant == "skip"):
+        parser.error("The instrumentation and prototype patches are calibrated for the original benchmark revision")
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     env = os.environ.copy()
@@ -39,16 +46,16 @@ def run():
     with tempfile.TemporaryDirectory(prefix="orca-observer-cost-") as scratch:
         checkout = Path(scratch) / "src"
         subprocess.run(["git", "clone", "--quiet", "--local", "--shared", "--no-checkout", "-c", "core.longpaths=true",
-                        str(HERE.parents[1]), str(checkout)], check=True)
+                        str(repo), str(checkout)], check=True)
         def command(argv):
             subprocess.run(argv, cwd=checkout, env=env, check=True)
-        command(["git", "checkout", "--quiet", "--detach", BASE])
+        command(["git", "checkout", "--quiet", "--detach", revision])
         if args.profile:
             command(["git", "apply", str(HERE / "timing.patch")])
         if args.variant == "skip":
             command(["git", "apply", str(HERE / "skip.patch")])
         sdk = subprocess.check_output([dotnet, "--version"], cwd=checkout, env=env, text=True).strip()
-        metadata = dict(revision=BASE, sdk=sdk, providers=providers, variant=args.variant, profile=args.profile, races=args.races)
+        metadata = dict(revision=revision, sdk=sdk, providers=providers, variant=args.variant, profile=args.profile, races=args.races)
         (output / "environment.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
         common = checkout / "tests/OrcaCore.ProviderCertification"
         def exercise(project, label, target, expected_count):
