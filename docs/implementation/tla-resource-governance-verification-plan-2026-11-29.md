@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R06 locally qualified. Complete R07 code-source/regression evidence at c458bca4 is approved; five-owner documentation/guard alignment remains. R08 installed/whole-area/final-head hosted gates remain open. The owner authorized automatic
+Status: R00–R07 locally qualified. R07 code/regressions remain at c458bca4; its reviewed five-owner documentation/guard successor passes fresh324/40 at0da3098c. R08 installed/whole-area/final-head hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -79,7 +79,7 @@ models for similar names. Do not begin implementation of R01 before its design g
 | R04 — grant wake and continuation | Can duplicate/stale wakes, ingress/timeout or host replacement drive an unowned continuation or lose newly runnable work? | Local qualification complete at25d11f4f:10 profiles,28 rows (4 unsafe-caller controls),5 source faults/10 positives,324 guards/40 specs/12 packages and243 ordinary rows; Astra reviewed; final actual-head/hosted gates open. |
 | R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Local qualification complete atc803525a with master9131:37 profiles,95 rows (4 unsafe caller controls),14 faults/28 positives,143 R03 +33 policy/capacity +270 ordinary +1 masterPG rows,12 packages,324 guards,40 specs. All three Astra peers approved exact4.28MB packet; final R08 actual-head/hosted gates remain open. |
 | R06 — confirmation and quarantine | Do concurrent/replayed Released/AlreadyConfirmed receipts identify the complete original ticket set and preserve quarantine on mismatch? | Local qualification complete ate5a2d3c1:15profiles,33runtime rows,13faults/26flanks,9harness negatives,R05reg95/R03reg143/policy33/ordinary270/masterPG1,12packages/324guards/40specs. All three Astra peers approved exact1.37MB623-payload packet; see R06-astra-evidence-review.md. Final R08 actual-head/hosted gates remain open. |
-| R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | All bounded repairs reviewed. Legacy8bbbadd5 freshly passes96 runtime rows,8faults/16flanks,Release0/0,12exactpackages/API1. Current pins, compiled fixtures, note projection, full Infrastructure/regressions/36models/consolidated runner+CI qualification remain. Actual compiled target96 is confirmed; installed/actual-head hosted remains R08. |
+| R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | Local qualification complete: c458bca4 passes96runtime+3wire/36reusedprofiles/43faults+86flanks/all608requiredregressions/12packages/324guards/40specs. Exact five-owner docs/guard/pin successor0da3098c freshly passes324/40/12packages; allthreeAstra peers approve split-source closeout. See R07-astra-replay-owner-evidence-review.md. Installed/whole-area/final-head hosted remains R08. |
 | R08 — final area qualification | Does the final actual branch head satisfy all scoped model/runtime/control/provider/process/package/CI gates? | Pending; final source freeze, exact hosted artifacts, compact closeout and final HEAD CI. |
 
 ## Existing foundations to verify
@@ -331,3 +331,12 @@ result externally/read-only rather than creating a self-referential commit loop.
   See R07-astra-replay-owner-implementation-review.md and the prospective split-
   source amendment. Committed-successor324/40 and local closeout remain pending;
   c458 code evidence is not relabeled. Continue automatically through R08.
+
+- R07 local closeout is approved by all three Astra peers. Code/TLC/control/all608
+  regression evidence remains atc458; exact five-owner docs/guard/pin successor0da
+  independently passes Release0/0,12source-boundpackages,324Infrastructure and
+  40strict. Its 1,001,800-byte91-payload packet rehashes every source/member and
+  preserves 4,285 path entries/4,087 distinct Git blobs. Final v4 completes with
+  MSBuild reuse disabled; earlier interrupted/assisted trials earn no final credit.
+  See R07-replay-owner-evidence.json/.zip and the exact evidence review. R07 local
+  scope is complete; continue to reviewed R08 installed/whole-area/final-HEAD CI.
