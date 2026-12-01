@@ -4,6 +4,8 @@ using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Aggregates;
+using OrcaCore.Engine.Durable.Driver;
+using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Engine.Durable.ResourceGovernance;
 using OrcaCore.Hosting;
 using OrcaCore.Hosting.ResourceLeases;
@@ -51,6 +53,7 @@ public static partial class ResourceSettlementCertification
         }
         f.Clock.Advance(TimeSpan.FromHours(1)); await f.Pools.ExpireTicketsAsync(f.Clock.Now, f.Ct);
         var current = await f.TicketsAsync(f.Owner);
+        Assert.Equal(f.Original.Select(row => row with { ReviewMarked = false }), current.Select(row => row with { ReviewMarked = false }));
         Assert.True(current.Single(row => row.PoolName == "X").ReviewMarked);
         Assert.False(current.Single(row => row.PoolName == "Y").ReviewMarked);
         var observed = await ReadManagementAsync(f, reader, token, "R07-active-current-review-and-membership");
@@ -61,7 +64,7 @@ public static partial class ResourceSettlementCertification
     }
 
     private static ServiceProvider ManagementRoot(Fixture f, Func<IServiceCollection> services, IWorkflowEventStore events,
-        bool reusePools = true, int creationY = 2, TimeSpan? reviewY = null)
+        bool reusePools = true, int creationY = 2, TimeSpan? reviewY = null, string nameY = "Y")
     {
         var collection = services().AddSingleton<TimeProvider>(f.Clock.TimeProvider);
         collection.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
@@ -69,7 +72,7 @@ public static partial class ResourceSettlementCertification
             StructuredExecution = f.Structured,
             ResourcePools = new DurableResourcePoolOptions { PartitionId = f.Partition, Pools =
                 [DurableResourcePoolDefinition.Create(ResourcePoolName.Create("X"), 1, TimeSpan.FromHours(1)),
-                 DurableResourcePoolDefinition.Create(ResourcePoolName.Create("Y"), creationY, reviewY ?? TimeSpan.FromHours(2))] }
+                 DurableResourcePoolDefinition.Create(ResourcePoolName.Create(nameY), creationY, reviewY ?? TimeSpan.FromHours(2))] }
         });
         collection.AddSingleton(events).AddSingleton<IWorkflowProjectionStore>(f.ProjectionStore).AddSingleton(f.Governance);
         if (reusePools) collection.AddSingleton<IResourcePoolStore>(f.Pools);
@@ -77,7 +80,7 @@ public static partial class ResourceSettlementCertification
     }
 
     private static async Task<DurableResourceLeaseObligationSnapshot> ReadManagementAsync(Fixture f, ServiceProvider root,
-        LeaseProtectionToken token, string phase)
+        LeaseProtectionToken token, string phase, DurableResourceLeaseObligationStatus? expectedStatus = null)
     {
         var w = await f.VersionAsync(); var cp = (await f.CheckpointAsync()).Payload;
         var g = await f.Governance.LoadLatestAsync(f.Partition, f.Ct); var payload = g.Record!.Payload.ToArray();
@@ -89,6 +92,15 @@ public static partial class ResourceSettlementCertification
         var listed = Assert.Single(all, row => row.ProtectionToken.Equals(token));
         Assert.Equal(JsonSerializer.Serialize(get), JsonSerializer.Serialize(listed));
         Assert.Equal(f.Owner, get.InstanceId); Assert.Equal(token, get.ProtectionToken);
+        var checkpoint = await f.CheckpointAsync(); var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+        var lease = Assert.Single(envelope.OwnedObligations, row => row.ProtectionToken == token.Value);
+        Assert.Equal(lease.ObligationId, get.ObligationId); Assert.Equal(envelope.PlanBinding.DefinitionId, get.DefinitionId);
+        Assert.Equal(envelope.PlanBinding.DefinitionVersion, get.DefinitionVersion);
+        Assert.Equal(envelope.ContinueAsNewGeneration, get.Generation);
+        Assert.Equal(lease.FiberId, get.FiberOccurrence); Assert.Equal(lease.ScopeId ?? "root", get.ScopeOccurrence);
+        Assert.True((expectedStatus ?? Enum.Parse<DurableResourceLeaseObligationStatus>(lease.LeasePhase!)) == get.Status,
+            (expectedStatus.HasValue ? "R07.NativeGReservationVisible:" : "R07.ObservedPhaseMatches:") + phase);
+        Assert.Equal(lease.AcceptedConfirmationId, get.AcceptedConfirmationId?.Value);
         Assert.Equal(w, await f.VersionAsync()); Assert.Equal(cp, (await f.CheckpointAsync()).Payload);
         Assert.Equal(g.Version, (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version);
         Assert.Equal(payload, (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Record!.Payload.ToArray());
@@ -114,6 +126,7 @@ public static partial class ResourceSettlementCertification
         var b2 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var allowB1 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var allowB2 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        DurableResourceLeaseCommitBarrierFact? b2Fact = null;
         f.Finally.Add(() => { allowB1.TrySetResult(); allowB2.TrySetResult(); });
         f.Gate.OnFact = fact =>
         {
@@ -122,7 +135,7 @@ public static partial class ResourceSettlementCertification
             if (fact.Barrier == DurableResourceLeaseCommitBarrier.WorkflowPendingObligationCommitted)
             { b1.TrySetResult(); allowB1.Task.WaitAsync(f.Ct).GetAwaiter().GetResult(); }
             if (fact.Barrier == DurableResourceLeaseCommitBarrier.GovernanceReservationCommitted)
-            { b2.TrySetResult(); allowB2.Task.WaitAsync(f.Ct).GetAwaiter().GetResult(); }
+            { b2Fact = fact; b2.TrySetResult(); allowB2.Task.WaitAsync(f.Ct).GetAwaiter().GetResult(); }
         };
         var actor = f.Actor(); var prepared = Task.Run(() => PrepareRequiredAdmissionAsync(f, actor), f.Ct); f.Tasks.Add(prepared);
         try
@@ -137,8 +150,16 @@ public static partial class ResourceSettlementCertification
             Assert.Equal(cp.StreamVersion, (await f.CheckpointAsync()).StreamVersion);
             Assert.Equal(cp.Payload, (await f.CheckpointAsync()).Payload);
             f.Original = await f.TicketsAsync(f.Owner); Assert.Equal(2, f.Original.Length);
+            Assert.True(DurableLeaseGrantAuthority.IsCompleteGroup(f.Owner, lease, f.Original));
+            var owner = new DurableResourceLeaseOwner(f.Owner, checked((int)DurableExecutionEnvelopeV2.Deserialize(cp.Payload).ContinueAsNewGeneration),
+                lease.ObligationId, lease.FiberId, lease.ScopeId ?? "root", lease.HolderKey!, token.Value);
+            var proof = await ((IDurableResourceLeaseOwnershipStore)f.Pools).ReadReservationAsync(owner, f.Original, cp.StreamVersion.Value, f.Ct);
+            Assert.NotNull(proof); Assert.NotNull(b2Fact); Assert.Equal(owner, proof.Owner);
+            Assert.Equal(cp.StreamVersion.Value, proof.WorkflowVersion); Assert.Equal(b2Fact.GovernanceVersion, proof.Position.Version);
+            Assert.Equal(f.Original, proof.Tickets.OrderBy(row => row.PoolName));
+            TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R07-independent-native-B2-proof", proof, lease.LeaseRequirements, fact = b2Fact }));
             await QueueRivalAsync(f);
-            var pending = await ReadManagementAsync(f, reader, token, "R07-native-B2-reserved-before-W-acquisition");
+            var pending = await ReadManagementAsync(f, reader, token, "R07-native-B2-reserved-before-W-acquisition", DurableResourceLeaseObligationStatus.PendingCommit);
             Assert.True(pending.Status == DurableResourceLeaseObligationStatus.PendingCommit,
                 "R07.NativeGReservationVisible: exact G reservation before W acquisition must be discoverable as PendingCommit, not empty Queued");
             AssertManagementGroup(pending, f.Original, "R07.PendingOriginalGroup:");
@@ -167,13 +188,27 @@ public static partial class ResourceSettlementCertification
             Assert.Equal(pool, list.Single(row => row.Name.Value == name));
         }
         Assert.Equal(before.Version, (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version);
+        f.Clock.Advance(TimeSpan.FromHours(1)); await f.Pools.ExpireTicketsAsync(f.Clock.Now, f.Ct);
+        var marked = await f.TicketsAsync(f.Owner);
+        Assert.Equal(f.Original.Select(row => row with { ReviewMarked = false }), marked.Select(row => row with { ReviewMarked = false }));
+        Assert.True(marked.Single(row => row.PoolName == "X").ReviewMarked); Assert.False(marked.Single(row => row.PoolName == "Y").ReviewMarked);
+        foreach (var ticket in f.Original)
+        {
+            var pool = await management.GetAsync(ResourcePoolName.Create(ticket.PoolName), f.Ct);
+            Assert.Equal(ticket.ReviewDeadline, pool.OldestReviewDeadline); Assert.Equal(ticket.Count, pool.ReservedUnits);
+        }
         var y = ResourcePoolName.Create("Y"); var a = ResourcePoolOperationId.Create("r07-shrink-" + f.Partition.Value);
         var original = Assert.IsType<DurableResourcePoolResizeResult.Applied>(await management.ResizeAsync(y, 1, a, f.Ct));
         Assert.Equal(1, original.Snapshot.ResizeDebt); Assert.Equal(2, original.Snapshot.ReservedUnits);
+        Assert.Equal(f.Original.Single(row => row.PoolName == "Y").ReviewDeadline, original.Snapshot.OldestReviewDeadline);
         await using var cold = ManagementRoot(f, services, f.EventStore, reusePools: false);
         var coldManager = cold.GetRequiredService<IDurableResourcePoolManagement>(); Assert.Equal(1, (await coldManager.GetAsync(y, f.Ct)).ConfiguredCapacity);
         await using var wrong = ManagementRoot(f, services, f.EventStore, reusePools: false, creationY: 1);
         await Assert.ThrowsAsync<InvalidOperationException>(() => wrong.GetRequiredService<IDurableResourcePoolManagement>().GetAsync(y, f.Ct).AsTask());
+        await using var wrongReview = ManagementRoot(f, services, f.EventStore, reusePools: false, reviewY: TimeSpan.FromHours(3));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => wrongReview.GetRequiredService<IDurableResourcePoolManagement>().GetAsync(y, f.Ct).AsTask());
+        await using var wrongName = ManagementRoot(f, services, f.EventStore, reusePools: false, nameY: "Z");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => wrongName.GetRequiredService<IDurableResourcePoolManagement>().ListAsync(f.Ct).AsTask());
         var b = ResourcePoolOperationId.Create("r07-upsize-" + f.Partition.Value);
         await coldManager.ResizeAsync(y, 3, b, f.Ct); Assert.Equal(original, await management.ResizeAsync(y, 1, a, f.Ct));
         Assert.Equal(3, (await management.GetAsync(y, f.Ct)).ConfiguredCapacity);
@@ -181,9 +216,27 @@ public static partial class ResourceSettlementCertification
         var invalid = ResourcePoolOperationId.Create("r07-invalid-" + f.Partition.Value);
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => management.ResizeAsync(y, 0, invalid, f.Ct).AsTask());
         await Assert.ThrowsAsync<ResourcePoolNotConfiguredException>(() => management.GetAsync(ResourcePoolName.Create("absent"), f.Ct).AsTask());
+        await Assert.ThrowsAsync<ResourcePoolNotConfiguredException>(() => management.ResizeAsync(ResourcePoolName.Create("absent"), 1, invalid, f.Ct).AsTask());
         Assert.Equal(stable.Version, (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version);
         Assert.Equal(stable.Record!.Payload.ToArray(), (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Record!.Payload.ToArray());
         Assert.IsType<DurableResourcePoolResizeResult.Applied>(await management.ResizeAsync(y, 3, invalid, f.Ct));
         Assert.Equal(0, f.OwnerCalls); Assert.Equal(1, actor.CommandRuntime.Admissions.Count);
+        Assert.Equal(DurableCommandOutcome.Committed, (await actor.Processor.ProcessAsync(new TerminateWorkflowCommand
+        { CommandId = CommandId.New(), InstanceId = f.Owner, RequestedAt = f.Clock.Now }, f.Ct)).Outcome);
+        var token = LeaseProtectionToken.Parse(f.Lease.ProtectionToken!);
+        Assert.Equal(ResourcePoolStopConfirmationStatus.Released, await f.Pools.ConfirmAndReleaseAsync(new(f.Owner,
+            f.Lease.HolderKey!, token, StopConfirmationId.Create("r07-pool-state-" + f.Partition.Value), f.Clock.Now), f.Ct));
+        Assert.Empty(await f.TicketsAsync(f.Owner)); var promoted = await f.TicketsAsync(f.Rival); Assert.Equal(2, promoted.Length);
+        foreach (var name in new[] { "X", "Y" })
+        {
+            var pool = await management.GetAsync(ResourcePoolName.Create(name), f.Ct); var ticket = promoted.Single(row => row.PoolName == name);
+            Assert.Equal(name == "X" ? 1 : 3, pool.ConfiguredCapacity); Assert.Equal(ticket.Count, pool.ReservedUnits);
+            Assert.Equal(0, pool.ResizeDebt); Assert.Equal(0, pool.QueuedRequestCount);
+            Assert.Equal(f.Clock.Now.AddHours(name == "X" ? 1 : 2), ticket.ReviewDeadline);
+            Assert.Equal(ticket.ReviewDeadline, pool.OldestReviewDeadline);
+        }
+        Assert.Equal(original, await management.ResizeAsync(y, 1, a, f.Ct)); // Keep A's saved pre-transfer response.
+        Assert.Equal(1, original.Snapshot.ResizeDebt); Assert.Equal(0, f.OwnerCalls); Assert.Equal(0, f.RivalCalls);
+        await f.ObserveAsync("R07-pool-state-complete-current-and-original-response");
     }
 }

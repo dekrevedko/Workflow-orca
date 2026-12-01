@@ -1,0 +1,323 @@
+{
+  "schemaVersion": 1,
+  "stage": "bounded R07 first repair on frozen dirty candidate; not final area qualification",
+  "sourceParent": "850d3dcf66b39298afd54b56f15457a21288c574",
+  "candidateSourceTree": "8d9cfb86750a041b1dad9fae07a7f58e5992a6b1",
+  "sourceChanges": [
+    "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+    "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+    "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.QueueResize.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs"
+  ],
+  "management": {
+    "passed": 12,
+    "nativeGroups": 3,
+    "exactCountersValidated": true
+  },
+  "R02": {
+    "passed": 24,
+    "nativeGroups": 3,
+    "exactCountersValidated": true,
+    "historicalOriginalUnchangedEvidence": "R07-baseline-native.zip"
+  },
+  "controls": {
+    "killed": 3,
+    "survived": 0,
+    "timeout": 0,
+    "compileError": 0,
+    "ignored": 0,
+    "uncovered": 0,
+    "positiveFlankRuns": 6,
+    "rowsPerFlank": 4,
+    "byteRestored": true,
+    "reversePatchChecks": 3
+  },
+  "remaining": "Eight inherited fixture corrections, other R07 schedules and final local/package/guard/spec/current-input successors; R08 installed and actual-final-HEAD hosted CI",
+  "files": [
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/controls.json",
+      "bytes": 7865,
+      "sha256": "02170f46f0e5c3ec434ec91137c0a9d323c9b397d094cb6f4450de9a930b6bc9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/HideCommittedPending/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/HideCommittedPending/after/native.log",
+      "bytes": 2063,
+      "sha256": "ba10c0443a8a1a2c5ad41766965d1e1ffb272d130f19e22071cbe0d4eef9e4ae"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/HideCommittedPending/after/native.trx",
+      "bytes": 128688,
+      "sha256": "62d32a9e1d85d7c4ce9bad1b30978a081e14becd91a2c65f2937b9536a8d258c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/HideCommittedPending/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/HideCommittedPending/before/native.log",
+      "bytes": 2064,
+      "sha256": "74f4a57f4145b9078f2e9798cf4d12f04c26a1fa36d68f858b02b73ff2231b3a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/HideCommittedPending/before/native.trx",
+      "bytes": 128688,
+      "sha256": "827729f9590e78cd2eed8bdecc1970125b40aa5ddf39632059bf9cbb435a73c9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/HideCommittedPending/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/HideCommittedPending/mutant/native.log",
+      "bytes": 12616,
+      "sha256": "b76ad2af0c0f42112890222b0645dc03e129b8a941eab33fcbf5b04f4588f633"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/HideCommittedPending/mutant/native.trx",
+      "bytes": 113500,
+      "sha256": "db186660f8aa06a297d1b001f3a1d84519a864718861a95b4d7f022ba4027966"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/HideCommittedPending/source.patch",
+      "bytes": 452,
+      "sha256": "891e358ef5780c45a3b33bd7ecfe249aa18fd9f74940468fd0e89835809494c1"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/LexicalPreference/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/LexicalPreference/after/native.log",
+      "bytes": 2060,
+      "sha256": "29da3aeb9022000c963488438580c771fa011b4a7d401adf86f64e7183982992"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/LexicalPreference/after/native.trx",
+      "bytes": 128688,
+      "sha256": "b1ca39f055f1f9ff9457bca849c23e327fdd352b135b13b95799a8773c3b506d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/LexicalPreference/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/LexicalPreference/before/native.log",
+      "bytes": 2061,
+      "sha256": "9ea3e26d8ff003e8b7c7a464eeb9ea9845a3112f7a4915a7db51337c61abdf99"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/LexicalPreference/before/native.trx",
+      "bytes": 128688,
+      "sha256": "43289ebc5796801e9f9218ddbc0cfffe962b3c824dae33f2f4efa6dea330f84d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/LexicalPreference/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/LexicalPreference/mutant/native.log",
+      "bytes": 42258,
+      "sha256": "57a0843ca273b2d72d83aac4dcb1d817f4aa5b9805e390773c88aae764d83a49"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/LexicalPreference/mutant/native.trx",
+      "bytes": 170850,
+      "sha256": "a36dbe7fcf948547ddb037dde852049c8e54d884b791901bc17122be797ce2d1"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/LexicalPreference/source.patch",
+      "bytes": 765,
+      "sha256": "b3cb352227077a3891b84356c93adab1d3d33bc896890ebf55768a5c3e30b678"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/MarkedOnlyDeadline/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/MarkedOnlyDeadline/after/native.log",
+      "bytes": 2061,
+      "sha256": "7a2e52dd817a46b0b56ab2cf3cbdcb27f0b1342471c76c7f32edd5ef122bdf27"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/MarkedOnlyDeadline/after/native.trx",
+      "bytes": 128688,
+      "sha256": "fa5563627de345c47c7ec46f219cc8b3d98f336fe9cfa8e48b9198953cf48c8c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/MarkedOnlyDeadline/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/MarkedOnlyDeadline/before/native.log",
+      "bytes": 2062,
+      "sha256": "30ed59f70234a2a9e66b2c5c5e68b5d009a30a00de8606a0ab0d5b5881599deb"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/MarkedOnlyDeadline/before/native.trx",
+      "bytes": 128688,
+      "sha256": "097c7232843d58bab1f62bf210bbd75de1621dd7447b85903ef4b0a2a59a2d0c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/MarkedOnlyDeadline/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/MarkedOnlyDeadline/mutant/native.log",
+      "bytes": 4876,
+      "sha256": "af5489c5c3a64b7d2b6a0b556bba7f06f8012a3035925ac1009cf1802aca0f7b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/MarkedOnlyDeadline/mutant/native.trx",
+      "bytes": 119843,
+      "sha256": "8cc0c2c8f0d4d46b14a1047f3e804d6a8073f1cfed579fcb81769a214dc37fb1"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical/MarkedOnlyDeadline/source.patch",
+      "bytes": 688,
+      "sha256": "25801e5ab7602d9a4b60b2f84e67d7784b04d4b65ac771afcbaa0048a6f44b85"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-controls-canonical.py",
+      "bytes": 4131,
+      "sha256": "932919efaa47c6287d04f9fdd2f30da2567266442b543f132162e69341261631"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/InMemory-R02/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/InMemory-R02/native.log",
+      "bytes": 2047,
+      "sha256": "f13eb52143aede2c615890913fb2e1b01a1d1f5d82658c1cd26daa18f477ea6e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/InMemory-R02/native.trx",
+      "bytes": 13360,
+      "sha256": "6d5fa6b68adc34ccdf596b26ef9a5e53a443999d25b1eb3194d4ddb9343076cf"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/InMemory-R07/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/InMemory-R07/native.log",
+      "bytes": 2047,
+      "sha256": "eb017182ec8b2975f4b8825ed94de92b3ac73fbca39896bd7fa244efc9866eae"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/InMemory-R07/native.trx",
+      "bytes": 128688,
+      "sha256": "e0561e79fc6145752b721a2bbe343103fa328de509c86a57eedf0f7a5a9d713f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/PostgreSql-R02/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/PostgreSql-R02/native.log",
+      "bytes": 2661,
+      "sha256": "d0aa6b4288dc634c3d43102e51d5a4d80f3e79ee2819b9e9f382ed552958b7f8"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/PostgreSql-R02/native.trx",
+      "bytes": 13732,
+      "sha256": "69cb60b37e572f45cf13b32a84afb24ede5b0daa18bf3b09be07b88ce3189ac9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/PostgreSql-R07/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/PostgreSql-R07/native.log",
+      "bytes": 2660,
+      "sha256": "a508b20a6f7a2ae5e828724a8da8afd5b5398007c59dd0944fec039699f7bbf7"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/PostgreSql-R07/native.trx",
+      "bytes": 128872,
+      "sha256": "d39184bd44bfa947c544f16727694670fa99589767fdade8461f5525f4831b57"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/results.json",
+      "bytes": 3159,
+      "sha256": "1a99015dec0550c9fbb052a7a16d9cc9efe6b47f5593f8005075ece861bd3dd8"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/SqlServer-R02/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/SqlServer-R02/native.log",
+      "bytes": 2653,
+      "sha256": "f5f4b7b9c21019575c95ab9041aceef406d7f5e790340d01705268c18492c984"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/SqlServer-R02/native.trx",
+      "bytes": 13648,
+      "sha256": "3f899b83150328270b708e0d71440bb8cafbe3a1e0589fa0f88386177f41e69f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/SqlServer-R07/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/SqlServer-R07/native.log",
+      "bytes": 2653,
+      "sha256": "c8f9cfc4263374bae2ca0b523ba07e30753b966b005a0b18f35be370c3a34e77"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical/SqlServer-R07/native.trx",
+      "bytes": 128828,
+      "sha256": "208b35e4be15188dc392247a5eefd316bd81b5088bc51e6b24626085babd1938"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-first-repair-canonical.py",
+      "bytes": 1470,
+      "sha256": "b1fac56be0c8d593ff87e7dde7ff084eb331f8ddde4b27a027deff1e0f19fed0"
+    },
+    {
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "bytes": 62398,
+      "sha256": "362fc08be82dcb588dc65ca99a9dea556f4266cb0d5df6d3a6d6999ed907e9a0"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "bytes": 10205,
+      "sha256": "6a3178cb01d9affc81879ddc67dfd072f4be4ecf7743ec24bf00f871d899cda3"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.QueueResize.cs",
+      "bytes": 21017,
+      "sha256": "cd58d7b1412814693d3c0989fb009f2cfb2fb3c14ecffd28e7278a609a2711f6"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+      "bytes": 20380,
+      "sha256": "c1dee17afff77046f5976bc7b3fa6fa9483a16fdaed6138a4fe445afb4891bf9"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R07-first-repair-notes.md",
+      "bytes": 2921,
+      "sha256": "e0bcd4df362a5a6aea751497837c52992024fbe9a91431a412a9d4b3c1f24be1"
+    }
+  ]
+}

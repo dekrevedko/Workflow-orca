@@ -78,7 +78,8 @@ public static partial class DurableResourceGrantRaceCertification
             var afterPrefix = (await pools.GetPoolAsync("X", ct)).Value.QueuedWaiters;
             Assert.InRange(afterPrefix.Count, 0, 1); Assert.All(afterPrefix, waiter => Assert.Equal(wa.WaiterId, waiter.WaiterId));
             Assert.Empty((await pools.GetPoolAsync("Y", ct)).Value.QueuedWaiters);
-            await Snapshot("X", 2, 2, 0, afterPrefix.Count, null); await Snapshot("Y", 2, 1, 0, 0, null);
+            await Snapshot("X", 2, 2, 0, afterPrefix.Count, clock.GetUtcNow().AddHours(1));
+            await Snapshot("Y", 2, 1, 0, 0, clock.GetUtcNow().AddHours(2));
             Assert.Equal(0, host.GetRequiredService<CountedStep>().Calls);
             return;
         }
@@ -89,17 +90,17 @@ public static partial class DurableResourceGrantRaceCertification
             var baseline = await Head(); var applied = await Resize("X", 3, "opA");
             Assert.Equal(baseline.Version + 1, (await Head()).Version);
             Assert.Equal(new DurableResourcePoolResizeResult.Applied(ResourcePoolOperationId.Create("opA"), ResourcePoolName.Create("X"), 3,
-                new(ResourcePoolName.Create("X"), 3, 1, 0, 0, null)), applied);
-            await Snapshot("X", 3, 1, 0, 0, null);
+                new(ResourcePoolName.Create("X"), 3, 1, 0, 0, original.Single(t => t.PoolName == "X").ReviewDeadline)), applied);
+            await Snapshot("X", 3, 1, 0, 0, original.Single(t => t.PoolName == "X").ReviewDeadline);
             var afterA = await Head(); var second = await Resize("X", 1, "opB"); var beforeReplay = await Head();
             Assert.Equal(afterA.Version + 1, beforeReplay.Version);
             Assert.Equal(new DurableResourcePoolResizeResult.Applied(ResourcePoolOperationId.Create("opB"), ResourcePoolName.Create("X"), 1,
-                new(ResourcePoolName.Create("X"), 1, 1, 0, 0, null)), second);
+                new(ResourcePoolName.Create("X"), 1, 1, 0, 0, original.Single(t => t.PoolName == "X").ReviewDeadline)), second);
             await using var reader = Host(); var management = reader.GetRequiredService<IDurableResourcePoolManagement>();
             var replay = await management.ResizeAsync(ResourcePoolName.Create("X"), 3, ResourcePoolOperationId.Create("opA"), ct);
             Assert.True(applied.Equals(replay), "R02.HistoricalReceipt: replay must return original applied snapshot rather than current state");
             AssertHeadEqual(beforeReplay, await Head(), "R02.ResizeReplayReadOnly");
-            await Snapshot("X", 1, 1, 0, 0, null);
+            await Snapshot("X", 1, 1, 0, 0, original.Single(t => t.PoolName == "X").ReviewDeadline);
             foreach (var attempt in new[] { (Pool: "Y", Capacity: 3, Cut: "R02.PoolBinding"), (Pool: "X", Capacity: 4, Cut: "R02.CapacityBinding") })
             {
                 var result = await management.ResizeAsync(ResourcePoolName.Create(attempt.Pool), attempt.Capacity, ResourcePoolOperationId.Create("opA"), ct);
@@ -121,7 +122,8 @@ public static partial class DurableResourceGrantRaceCertification
                 var prior = await Head(); await Resize("X", 1, "shrink");
                 Assert.Equal(prior.Version + 1, (await Head()).Version);
                 AssertOriginalQueueTickets(original, await Tickets(h));
-                await Snapshot("X", 1, 2, 1, 1, null); await Snapshot("Y", 2, 1, 0, 2, null);
+                await Snapshot("X", 1, 2, 1, 1, original.Single(t => t.PoolName == "X").ReviewDeadline);
+                await Snapshot("Y", 2, 1, 0, 2, original.Single(t => t.PoolName == "Y").ReviewDeadline);
                 Assert.Equal(0, (await pools.GetPoolAsync("X", ct)).Value.AvailableCapacity);
                 foreach (var ticket in original.OrderBy(t => t.ReviewDeadline))
                 {
@@ -134,7 +136,7 @@ public static partial class DurableResourceGrantRaceCertification
                     var markedX = current.Single(x => x.PoolName == "X"); var markedY = current.Single(x => x.PoolName == "Y");
                     Assert.True(markedX.ReviewMarked); Assert.Equal(ticket.PoolName == "Y", markedY.ReviewMarked);
                     await Snapshot("X", 1, 2, 1, 1, markedX.ReviewDeadline);
-                    await Snapshot("Y", 2, 1, 0, 2, markedY.ReviewMarked ? markedY.ReviewDeadline : null);
+                    await Snapshot("Y", 2, 1, 0, 2, original.Single(t => t.PoolName == "Y").ReviewDeadline);
                     var beforeRepeat = await Head(); Assert.Empty((await pools.ExpireTicketsAsync(clock.GetUtcNow(), ct)).ExpiredTickets);
                     AssertHeadEqual(beforeRepeat, await Head());
                 }
@@ -157,7 +159,8 @@ public static partial class DurableResourceGrantRaceCertification
                 var promoted = tt.Concat(dt).ToArray();
                 Assert.Equal(3, promoted.Select(ticket => ticket.TicketId).Distinct().Count());
                 Assert.All(promoted, ticket => Assert.DoesNotContain(original, old => old.TicketId == ticket.TicketId));
-                await Snapshot("X", 2, 1, 0, 0, null); await Snapshot("Y", 2, 2, 0, 0, null);
+                await Snapshot("X", 2, 1, 0, 0, clock.GetUtcNow().AddHours(1));
+                await Snapshot("Y", 2, 2, 0, 0, clock.GetUtcNow().AddHours(2));
             }
             else
             {
@@ -188,7 +191,8 @@ public static partial class DurableResourceGrantRaceCertification
                     .ResizeAsync(ResourcePoolName.Create("X"), 1, ResourcePoolOperationId.Create("racing-shrink"), ct));
                 Assert.Equal(2, attempts); Assert.Equal(winning!.Version + 1, (await Head()).Version);
                 Assert.Equal(transferred, await Tickets(t)); Assert.Empty(await Tickets(h));
-                await Snapshot("X", 1, 1, 0, 0, null); await Snapshot("Y", 2, 1, 0, 0, null);
+                await Snapshot("X", 1, 1, 0, 0, transferred.Single(t => t.PoolName == "X").ReviewDeadline);
+                await Snapshot("Y", 2, 1, 0, 0, transferred.Single(t => t.PoolName == "Y").ReviewDeadline);
                 var beforeReplay = await Head(); Assert.Equal(resized, await Resize("X", 1, "racing-shrink")); AssertHeadEqual(beforeReplay, await Head());
                 Assert.Equal(0, shrinker.GetRequiredService<CountedStep>().Calls);
             }

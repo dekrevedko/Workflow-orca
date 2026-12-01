@@ -4,6 +4,7 @@ using OrcaCore.Abstractions.Providers;
 using OrcaCore.Core.Execution;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Engine.Durable.Diagnostics;
+using OrcaCore.Engine.Durable.ResourceGovernance;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
 namespace OrcaCore.Engine.Durable.Driver;
@@ -39,7 +40,8 @@ internal sealed class DurableResourceLeaseDiagnostics(
                                  nameof(DurableLeaseObligationPhase.CancelledBeforeGrant)))
                          .OrderBy(candidate => candidate.RegistrationSequence))
             {
-                materialized.Add(Materialize(workflow, envelope, obligation, pools));
+                materialized.Add(await MaterializeAsync(workflow, checkpoint.Value, envelope, obligation, pools,
+                    cancellationToken).ConfigureAwait(false));
             }
         }
 
@@ -80,18 +82,21 @@ internal sealed class DurableResourceLeaseDiagnostics(
                     StringComparison.Ordinal));
             if (obligation is not null)
             {
-                return Materialize(workflow, envelope, obligation, pools);
+                return await MaterializeAsync(workflow, checkpoint.Value, envelope, obligation, pools,
+                    cancellationToken).ConfigureAwait(false);
             }
         }
 
         return null;
     }
 
-    private static DurableResourceLeaseObligationSnapshot Materialize(
+    private async ValueTask<DurableResourceLeaseObligationSnapshot> MaterializeAsync(
         ProjectionWorkflowInstanceSnapshot workflow,
+        CheckpointWrite checkpoint,
         DurableExecutionEnvelopeV2 envelope,
         DurableOwnedObligationState obligation,
-        IReadOnlyList<ResourcePoolSnapshot> pools)
+        IReadOnlyList<ResourcePoolSnapshot> pools,
+        CancellationToken cancellationToken)
     {
         var providerTickets = pools
             .SelectMany(pool => pool.HeldTickets)
@@ -99,12 +104,50 @@ internal sealed class DurableResourceLeaseDiagnostics(
                 ticket.HolderInstanceId.Equals(workflow.InstanceId) &&
                 string.Equals(ticket.HolderKey, obligation.HolderKey, StringComparison.Ordinal))
             .ToDictionary(ticket => ticket.TicketId.ToString("N"), StringComparer.Ordinal);
-        var tickets = obligation.LeaseTickets
+        var status = Enum.TryParse<DurableResourceLeaseObligationStatus>(
+            obligation.LeasePhase, out var parsed) ? parsed : DurableResourceLeaseObligationStatus.Queued;
+        IReadOnlyList<ResourcePoolTicket> original = [];
+        var owningWorkflow = checkpoint.InstanceId.Equals(workflow.InstanceId) && envelope.InstanceId.Equals(workflow.InstanceId);
+        if (owningWorkflow && obligation.LeasePhase is (nameof(DurableLeaseObligationPhase.Held) or
+            nameof(DurableLeaseObligationPhase.ReviewMarked) or nameof(DurableLeaseObligationPhase.AmbiguousHeld)))
+        {
+            var active = checkpoint.RuntimeState.ActiveResourceTickets.Where(ticket =>
+                ticket.HolderKey == obligation.HolderKey).ToArray();
+            if (DurableLeaseGrantAuthority.IsCompleteGroup(workflow.InstanceId, obligation, active)) original = active;
+        }
+        else if (owningWorkflow && obligation.LeasePhase is (nameof(DurableLeaseObligationPhase.Queued) or
+                 nameof(DurableLeaseObligationPhase.PendingCommit)))
+        {
+            var candidate = providerTickets.Values.ToArray();
+            if (DurableLeaseGrantAuthority.IsCompleteGroup(workflow.InstanceId, obligation, candidate))
+            {
+                var owner = new DurableResourceLeaseOwner(workflow.InstanceId, checked((int)envelope.ContinueAsNewGeneration),
+                    obligation.ObligationId, obligation.FiberId, obligation.ScopeId ?? "root", obligation.HolderKey!,
+                    obligation.ProtectionToken!);
+                // This is a separate current G observation, not an atomic W/G read or a historical B2 stamp.
+                var proof = await processor.ReadLeaseReservationAsync(owner, candidate, checkpoint.StreamVersion.Value,
+                    cancellationToken).ConfigureAwait(false);
+                if (proof is not null && proof.Owner == owner &&
+                    DurableLeaseGrantAuthority.IsCompleteGroup(workflow.InstanceId, obligation, proof.Tickets) &&
+                    proof.Tickets.Count == candidate.Length && proof.Tickets.All(ticket => candidate.Any(sample =>
+                        SameTicket(ticket, sample))))
+                {
+                    original = proof.Tickets;
+                    status = DurableResourceLeaseObligationStatus.PendingCommit;
+                }
+            }
+        }
+        var display = original.Count == 0 ? obligation.LeaseTickets : DurableLeaseGrantAuthority.Retain(original)
+            .Select(ticket => ticket with { ReviewMarked = ticket.ReviewMarked || obligation.LeaseTickets.Any(known =>
+                known.ReviewMarked && SameDisplayTicket(known, ticket)) }).ToArray();
+        var tickets = display
             .OrderBy(ticket => ticket.PoolName, StringComparer.Ordinal)
             .ThenBy(ticket => ticket.ProviderGeneration)
             .Select(ticket =>
             {
                 providerTickets.TryGetValue(ticket.TicketId, out var current);
+                var independent = original.SingleOrDefault(row => row.TicketId.ToString("N") == ticket.TicketId);
+                if (current is not null && independent is not null && !SameTicket(independent, current)) current = null;
                 return new DurableResourceLeaseTicketSnapshot(
                     ticket.TicketId,
                     ResourcePoolName.Create(ticket.PoolName),
@@ -114,12 +157,6 @@ internal sealed class DurableResourceLeaseDiagnostics(
                     ticket.ReviewMarked || current?.ReviewMarked == true);
             })
             .ToArray();
-        var status = Enum.TryParse<DurableResourceLeaseObligationStatus>(
-            obligation.LeasePhase,
-            out var parsed)
-            ? parsed
-            : DurableResourceLeaseObligationStatus.Queued;
-
         return new DurableResourceLeaseObligationSnapshot(
             obligation.ObligationId,
             workflow.InstanceId,
@@ -139,4 +176,11 @@ internal sealed class DurableResourceLeaseDiagnostics(
                 ? null
                 : StopConfirmationId.Create(obligation.AcceptedConfirmationId));
     }
+
+    private static bool SameTicket(ResourcePoolTicket expected, ResourcePoolTicket actual) =>
+        (expected with { ReviewMarked = false }) == (actual with { ReviewMarked = false });
+
+    private static bool SameDisplayTicket(DurableLeaseTicketState expected, DurableLeaseTicketState actual) =>
+        expected.TicketId == actual.TicketId && expected.PoolName == actual.PoolName && expected.Units == actual.Units &&
+        expected.ProviderGeneration == actual.ProviderGeneration && expected.ReviewDeadline == actual.ReviewDeadline;
 }

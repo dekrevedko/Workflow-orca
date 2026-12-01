@@ -1097,8 +1097,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
             Math.Max(0, reserved - pool.CurrentCapacity),
             state.Waiters.Count(waiter => waiter.Requirements.Any(requirement =>
                 string.Equals(requirement.PoolName, pool.Name, StringComparison.Ordinal))),
-            tickets.Where(ticket => ticket.ReviewMarked)
-                .Select(ticket => ticket.ReviewDeadline)
+            tickets.Select(ticket => ticket.ReviewDeadline)
                 .Where(deadline => deadline is not null)
                 .Min());
     }
