@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R06 locally qualified; R07 management/current-state recovery is next. Final area/hosted gates remain open. The owner authorized automatic
+Status: R00–R06 locally qualified; R07 initial tests-only design approved, native baseline next. Final area/hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -79,7 +79,7 @@ models for similar names. Do not begin implementation of R01 before its design g
 | R04 — grant wake and continuation | Can duplicate/stale wakes, ingress/timeout or host replacement drive an unowned continuation or lose newly runnable work? | Local qualification complete at25d11f4f:10 profiles,28 rows (4 unsafe-caller controls),5 source faults/10 positives,324 guards/40 specs/12 packages and243 ordinary rows; Astra reviewed; final actual-head/hosted gates open. |
 | R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Local qualification complete atc803525a with master9131:37 profiles,95 rows (4 unsafe caller controls),14 faults/28 positives,143 R03 +33 policy/capacity +270 ordinary +1 masterPG rows,12 packages,324 guards,40 specs. All three Astra peers approved exact4.28MB packet; final R08 actual-head/hosted gates remain open. |
 | R06 — confirmation and quarantine | Do concurrent/replayed Released/AlreadyConfirmed receipts identify the complete original ticket set and preserve quarantine on mismatch? | Local qualification complete ate5a2d3c1:15profiles,33runtime rows,13faults/26flanks,9harness negatives,R05reg95/R03reg143/policy33/ordinary270/masterPG1,12packages/324guards/40specs. All three Astra peers approved exact1.37MB623-payload packet; see R06-astra-evidence-review.md. Final R08 actual-head/hosted gates remain open. |
-| R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | Pending; corruption/unsupported states and provider parity scoped explicitly. |
+| R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | Design085cc41e approved by all three Astra peers for initial4-schedule/12-row tests-only baseline; source-backed pending-reservation/cache/deadline candidates, current discovery next. Legacy resize compatibility and optional quarantine-time wire/API changes require separate decisions. Installed operator journeys remain R08. |
 | R08 — final area qualification | Does the final actual branch head satisfy all scoped model/runtime/control/provider/process/package/CI gates? | Pending; final source freeze, exact hosted artifacts, compact closeout and final HEAD CI. |
 
 ## Existing foundations to verify
