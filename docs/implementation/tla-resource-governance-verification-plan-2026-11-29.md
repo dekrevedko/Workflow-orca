@@ -80,7 +80,7 @@ models for similar names. Do not begin implementation of R01 before its design g
 | R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Local qualification complete atc803525a with master9131:37 profiles,95 rows (4 unsafe caller controls),14 faults/28 positives,143 R03 +33 policy/capacity +270 ordinary +1 masterPG rows,12 packages,324 guards,40 specs. All three Astra peers approved exact4.28MB packet; final R08 actual-head/hosted gates remain open. |
 | R06 — confirmation and quarantine | Do concurrent/replayed Released/AlreadyConfirmed receipts identify the complete original ticket set and preserve quarantine on mismatch? | Local qualification complete ate5a2d3c1:15profiles,33runtime rows,13faults/26flanks,9harness negatives,R05reg95/R03reg143/policy33/ordinary270/masterPG1,12packages/324guards/40specs. All three Astra peers approved exact1.37MB623-payload packet; see R06-astra-evidence-review.md. Final R08 actual-head/hosted gates remain open. |
 | R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | Local qualification complete: c458bca4 passes96runtime+3wire/36reusedprofiles/43faults+86flanks/all608requiredregressions/12packages/324guards/40specs. Exact five-owner docs/guard/pin successor0da3098c freshly passes324/40/12packages; allthreeAstra peers approve split-source closeout. See R07-astra-replay-owner-evidence-review.md. Installed/whole-area/final-head hosted remains R08. |
-| R08 — final area qualification | Does the final actual branch head satisfy all scoped model/runtime/control/provider/process/package/CI gates? | Exact design1fc688fd approved by allthreeAstra peers after R07 checkpointf85514f8. Implement public installed operator/qualification harness and exact-head CI; implementation/native/whole-area/finalHEAD gates pending. |
+| R08 — final area qualification | Does the final actual branch head satisfy all scoped model/runtime/control/provider/process/package/CI gates? | Design1fc688fd and exact seven-file implementationabfb75de approved by allthreeAstra peers. Both SQL development journeys+36harness/checkout/4optimized controls pass with earlier0dapackages. Clean committed head readiness,23resource lanes/inherited campaigns and actual finalHEAD CI remain pending. |
 
 ## Existing foundations to verify
 
@@ -348,3 +348,12 @@ result externally/read-only rather than creating a self-referential commit loop.
   area lanes and ordinary304. Then review compact artifacts and rerun hosted checks
   on the actual final evidence/status HEAD. Counts are scoped and recomputed from
   the frozen workflow. PR51 remains OPEN/unmerged; no publication/merge authority.
+
+- R08 exact implementationabfb75de is approved by allthreeAstra peers against5324.
+  New public external consumer and controller, full semantic/identity harness and
+  exact-head installed/readiness workflow are reviewable. Dirty developmentv5 uses
+  actual0dapackages:6journeyPIDs+1BCLmetadata process,12/8packages,13PEmeasurements,
+  36harnesscontrols; separate actual wrong-checkout+4optimized negatives pass.
+  See R08-implementation-manifest.json and R08-astra-implementation-review.md.
+  Commit this coherent source phase, run fresh clean readiness/both damaged trees,
+  then all23area lanes/inherited hosted campaigns and exact finalHEAD attestation.

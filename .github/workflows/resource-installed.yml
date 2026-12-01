@@ -1,0 +1,58 @@
+name: Resource installed operator qualification
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['src/**', 'tests/**', 'verification/tla/**', 'scripts/verification/**', '.github/workflows/**', 'openspec/**', 'docs/**', 'Directory.*', 'global.json', 'OrcaCore.slnx', '.gitattributes', '.editorconfig']
+  push:
+    branches: [master]
+    paths: ['src/**', 'tests/**', 'verification/tla/**', 'scripts/verification/**', '.github/workflows/**', 'openspec/**', 'docs/**', 'Directory.*', 'global.json', 'OrcaCore.slnx', '.gitattributes', '.editorconfig']
+permissions:
+  contents: read
+jobs:
+  installed:
+    name: R08 exact-head installed and readiness
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MSBUILDDISABLENODEREUSE: '1'
+      DOTNET_CLI_USE_MSBUILD_SERVER: '0'
+      UseSharedCompilation: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Record exact checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/resource-installed-ci/checkout.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned OpenSpec CLI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --version | Tee-Object .codex-run/resource-installed-ci/node-version.log
+          if ($LASTEXITCODE -ne 0) { throw 'Node version failed.' }
+          npm --version | Tee-Object .codex-run/resource-installed-ci/npm-version.log
+          if ($LASTEXITCODE -ne 0) { throw 'npm version failed.' }
+          npm install --global @fission-ai/openspec@1.6.0 2>&1 | Tee-Object .codex-run/resource-installed-ci/openspec-install.log
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned OpenSpec installation failed.' }
+          $version = & openspec --version
+          $version | Set-Content .codex-run/resource-installed-ci/openspec-version.log
+          if ($LASTEXITCODE -ne 0 -or $version.Trim() -cne '1.6.0') { throw 'Wrong OpenSpec CLI version.' }
+      - name: Qualify public installed operator and exact head
+        shell: pwsh
+        run: |
+          python3 scripts/verification/test_resource_area_closeout.py --output .codex-run/resource-installed-ci/R08
+          if ($LASTEXITCODE -ne 0) { throw 'R08 exact-head qualification failed.' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resource-R08-exact-head
+          path: .codex-run/resource-installed-ci/**
+          include-hidden-files: true
+          if-no-files-found: error
