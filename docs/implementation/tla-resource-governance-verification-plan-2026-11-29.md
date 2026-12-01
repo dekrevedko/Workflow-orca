@@ -1,6 +1,6 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R06 locally qualified; all R07 bounded implementations, including legacy replay, are reviewed. Combined harness implementation and current-input reconciliation are under review; clean entrypoint runtime/control/model execution remains. Final area/hosted gates remain open. The owner authorized automatic
+Status: R00–R06 locally qualified. Complete R07 code-source/regression evidence at c458bca4 is approved; five-owner documentation/guard alignment remains. R08 installed/whole-area/final-head hosted gates remain open. The owner authorized automatic
 sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
@@ -314,3 +314,12 @@ result externally/read-only rather than creating a self-referential commit loop.
   projections preserve historical approval bytes. See the combined implementation
   candidate/review; clean entrypoints, actual clean damaged candidates, combined
   evidence review and R08 installed/whole-area/hosted remain open.
+
+- R07 complete code-source c458bca4/tree d522873e is approved by allthreeAstra
+  peers:96native+3wire,36profiles,43sourcekills/86flanks(49failed/98passingrows),
+  23/4/5validator probes and2actual damaged trees;all608required predecessor/
+  process/old/ordinary executions,Release0/0,12actualpackages/324Infra/40strict.
+  See R07-combined-evidence.json/.zip andR07-astra-combined-evidence-review.md.
+  The prior v2 omission is closed; qualification stays atc458,not this evidence
+  checkpoint. Fiveowner mirrors still require the separately reviewed docs/guard/
+  derived-pin alignment and324/40;no R07localcompletionorR08credityet.
