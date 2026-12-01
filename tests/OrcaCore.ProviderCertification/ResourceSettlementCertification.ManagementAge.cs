@@ -151,17 +151,35 @@ public static partial class ResourceSettlementCertification
         var directory = Path.Combine(Environment.GetEnvironmentVariable("ORCA_R07_OUTPUT") ?? Path.GetTempPath(), "old-protocol-" + Guid.CreateVersion7().ToString("N"));
         Directory.CreateDirectory(directory); var input = Path.Combine(directory, "new-Q.json"); var output = Path.Combine(directory, "old-rewritten-Q.json");
         await File.WriteAllBytesAsync(input, checkpoint.Payload, f.Ct);
+        var nonce = Guid.CreateVersion7().ToString("N");
+        var workerPath = Path.GetFullPath(worker);
+        var workerSha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(workerPath, f.Ct)));
         var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in new[] { Path.GetFullPath(worker), input, output }) start.ArgumentList.Add(argument);
+        foreach (var argument in new[] { workerPath, input, output, nonce }) start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the pinned old protocol serializer.");
-        var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
-        try { await process.WaitForExitAsync(f.Ct); }
-        finally { if (!process.HasExited) { process.Kill(entireProcessTree: true); await process.WaitForExitAsync(CancellationToken.None); } }
+        Task<string> stdout = Task.FromResult(string.Empty), stderr = Task.FromResult(string.Empty);
+        try
+        {
+            stdout = process.StandardOutput.ReadToEndAsync(); stderr = process.StandardError.ReadToEndAsync();
+            await File.WriteAllTextAsync(Path.Combine(directory, "worker.launch.json"), JsonSerializer.Serialize(new
+            { workerPath, workerSha256, workerPid = process.Id, controllerPid = Environment.ProcessId, nonce, input, output }), f.Ct);
+            await process.WaitForExitAsync(f.Ct);
+        }
+        finally
+        {
+            if (!process.HasExited) { process.Kill(entireProcessTree: true); await process.WaitForExitAsync(CancellationToken.None); }
+            await Task.WhenAll(stdout, stderr);
+        }
         var receipt = await stdout; var error = await stderr;
         await File.WriteAllTextAsync(Path.Combine(directory, "worker.stdout.json"), receipt, f.Ct);
         await File.WriteAllTextAsync(Path.Combine(directory, "worker.stderr.log"), error, f.Ct);
+        await File.WriteAllTextAsync(Path.Combine(directory, "worker.exit"), process.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n", f.Ct);
         Assert.True(process.ExitCode == 0, "R07.OldProtocolNativeRoundtrip: " + error);
         using var proof = JsonDocument.Parse(receipt); Assert.True(proof.RootElement.GetProperty("memberAbsent").GetBoolean());
+        Assert.True(process.Id == proof.RootElement.GetProperty("workerPid").GetInt32() && process.Id != Environment.ProcessId &&
+            nonce == proof.RootElement.GetProperty("nonce").GetString(), "R07.OldProtocolProcessIdentity:");
+        Assert.Equal(workerPath, Path.GetFullPath(proof.RootElement.GetProperty("worker").GetProperty("path").GetString()!));
+        Assert.Equal(workerSha256, proof.RootElement.GetProperty("worker").GetProperty("sha256").GetString());
         var payload = await File.ReadAllBytesAsync(output, f.Ct);
         Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(expected), System.Text.Json.Nodes.JsonNode.Parse(payload)),
             "R07.OldWriterDropsOnlyTimestamp:");

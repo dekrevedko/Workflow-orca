@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Reference Include="OrcaCore.Runtime.Protocol">
+      <HintPath>$(ProtocolAssemblyDirectory)/OrcaCore.Runtime.Protocol.dll</HintPath>
+    </Reference>
+    <Reference Include="OrcaCore">
+      <HintPath>$(ProtocolAssemblyDirectory)/OrcaCore.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <Target Name="RequireProtocolAssemblies" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(ProtocolAssemblyDirectory)' == '' Or !Exists('$(ProtocolAssemblyDirectory)/OrcaCore.Runtime.Protocol.dll') Or !Exists('$(ProtocolAssemblyDirectory)/OrcaCore.dll')"
+           Text="Supply the pinned historical ProtocolAssemblyDirectory." />
+  </Target>
+</Project>

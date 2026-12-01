@@ -269,3 +269,11 @@ result externally/read-only rather than creating a self-referential commit loop.
   credit. Owner choice for unavailable original responses remains pending; the
   proposed narrow latest proof preserves provable old replay. Other independent
   qualification preparation may proceed while that compatibility gate is open.
+- R07 combined gate design0187e566 is approved by all three peers. Reusable
+  protocol probe preparation candidate614e4658 passes3existing Age rows plus
+  3separate precise wire regressions and14harness negatives. All189payloads and
+  fullcurrent/twohistoricalGitindices were independently checked; receipt-write
+  cleanup, exact stage paths/nativeW8→9, and trusted PE identities are repaired.
+  See R07-astra-probes-preparation-review.md. Direct helper sourceClean=false is
+  explicit; clean main entry, complete96/current pins/CI/combined and R08 remain
+  open. No production or accepted legacy policy is implied.
