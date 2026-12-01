@@ -367,3 +367,11 @@ result externally/read-only rather than creating a self-referential commit loop.
   Astra peers approve exactboundedrepairdesign35aa1677; see hosted-gates design
   and review. Preservehistoricalevidence, fixcurrentgates, freshlyqualify successor
   and all13workflows/76jobs/75artifacts, thenrepeatactualfinalHEAD. No R08 completion.
+
+- R08 hostedrepair12-file implementation2c1627d7 is approved by allthreeAstra peers
+  ondesigncheckpoint1d9aefe2. Three guard portability lines,18currentDdigestfields,
+  honest145/135/10 Hostinginventory with53sourceinputs, andcurrentdrivercommitment/
+  count literals preserveallpriorrows/exclusions/oracles/historicalbytes. Current477R
+  pins requirezero derivededits. FocusedWindows3/3 is development only. Commit and
+  runfreshaffectedD/controls,both135+10routes,324/40 andall13hostedworkflows; actual
+  finalHEAD attestation stillmandatory. See exact implementationmanifest/review.

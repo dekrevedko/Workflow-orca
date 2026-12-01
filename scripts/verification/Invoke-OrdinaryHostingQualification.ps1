@@ -12,14 +12,14 @@ if((Get-Location).Path -cne $repo){throw 'Run from the repository root'}
 $source=Assert-EphemeralRepositoryClean $repo
 $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,$repo))
 $fixturePath=Join-Path $repo 'verification/tla/durable-coverage/probes/D07/expected-HostingOrdinary.json'
-if((Get-LfSha256 $fixturePath) -cne 'fe7c66d43e9f3ee9d275ab7edc1145bede5591407d7f4e3f53d567cc5f37594b'){throw 'Exact reviewed Hosting inventory changed'}
+if((Get-LfSha256 $fixturePath) -cne 'f3eda7836ae2fa0b5582aa10122827b7eda02bc34db7715313ff641ad144cc30'){throw 'Exact reviewed Hosting inventory changed'}
 $fixture=Get-Content $fixturePath -Raw | ConvertFrom-Json
-if($fixture.schemaVersion -ne 1 -or $fixture.fullCount -ne 143 -or $fixture.nonDockerCount -ne 133 -or $fixture.dockerCount -ne 10){throw 'Unknown ordinary Hosting inventory'}
-if(@($fixture.names).Count -ne 143 -or @($fixture.nonDockerNames).Count -ne 133 -or @($fixture.dockerNames).Count -ne 10 -or @($fixture.excludedExplicitNames).Count -ne 42 -or @($fixture.excludedExplicitMethods).Count -ne 14){throw 'Incomplete exact inventory'}
+if($fixture.schemaVersion -ne 1 -or $fixture.fullCount -ne 145 -or $fixture.nonDockerCount -ne 135 -or $fixture.dockerCount -ne 10){throw 'Unknown ordinary Hosting inventory'}
+if(@($fixture.names).Count -ne 145 -or @($fixture.nonDockerNames).Count -ne 135 -or @($fixture.dockerNames).Count -ne 10 -or @($fixture.excludedExplicitNames).Count -ne 42 -or @($fixture.excludedExplicitMethods).Count -ne 14){throw 'Incomplete exact inventory'}
 $all=[Collections.Generic.HashSet[string]]::new([string[]]$fixture.names,[StringComparer]::Ordinal)
 $nonDocker=[Collections.Generic.HashSet[string]]::new([string[]]$fixture.nonDockerNames,[StringComparer]::Ordinal)
 $docker=[Collections.Generic.HashSet[string]]::new([string[]]$fixture.dockerNames,[StringComparer]::Ordinal)
-if($all.Count -ne 143 -or $nonDocker.Count -ne 133 -or $docker.Count -ne 10 -or $nonDocker.Overlaps($docker)){throw 'Duplicate or overlapping ordinary routing'}
+if($all.Count -ne 145 -or $nonDocker.Count -ne 135 -or $docker.Count -ne 10 -or $nonDocker.Overlaps($docker)){throw 'Duplicate or overlapping ordinary routing'}
 $union=[Collections.Generic.HashSet[string]]::new($nonDocker,[StringComparer]::Ordinal)
 $union.UnionWith($docker)
 if(!$union.SetEquals($all)){throw 'Ordinary routing leaves missing cases'}

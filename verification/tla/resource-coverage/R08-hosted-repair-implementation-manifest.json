@@ -1,0 +1,56 @@
+{
+  "sourceParent": "1d9aefe2e1ece1f87dde7a0dfbe8f5f08093c8a1",
+  "designSha256": "35aa16776018bac46b6dd30f1bfe97ac7d332052d0daa452aedf34afed6a8bc9",
+  "files": [
+    {
+      "path": "scripts/verification/Invoke-OrdinaryHostingQualification.ps1",
+      "sha256": "a1b124c57a5776aca03fc9f2e6304aa9de40ad5f15d1be489da8105804f23ed8"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/AuthoringContractGuards.cs",
+      "sha256": "0032a9aed096b035e1235a5b0eec4abf80a7ffc9f50c3077fb71d97cd610e33f"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/NormativeContractGuards.cs",
+      "sha256": "24c719f4baba40d4a9db41b10830582b67367e2b46b1dc8cb8f2c914134f59a9"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/PackageConsumerGuards.cs",
+      "sha256": "4b2245187257634d4d1e785479d4df0a3a8a03092fc738c237ce6dd6d5456855"
+    },
+    {
+      "path": "verification/tla/durable-coverage/probes/D02/expected-PostgreSQL.json",
+      "sha256": "6085d6b5b58322764bfcd837e332c1d0dd3801a5e4aa55454d7ac86c767ac9d1"
+    },
+    {
+      "path": "verification/tla/durable-coverage/probes/D02/expected-SQLServer.json",
+      "sha256": "0ced29f5ba47e6662b91f97e98dbb3a5c09ff363b75f758d37bc4cc1bd6aea08"
+    },
+    {
+      "path": "verification/tla/durable-coverage/probes/D03/expected-InMemory.json",
+      "sha256": "3b4a4bed5a74000ea062c8963b7b1a871eb4293e71dd016b5e335a4f36a97ec6"
+    },
+    {
+      "path": "verification/tla/durable-coverage/probes/D03/expected-PostgreSQL.json",
+      "sha256": "4f792d6ca6000aa2ecd30d1c029ae804efae6e8b3bc27b1f2d6fd191f7891879"
+    },
+    {
+      "path": "verification/tla/durable-coverage/probes/D03/expected-SQLServer.json",
+      "sha256": "bf75cd410a598afe309575f375f4896dd6815398c57869bdbe32e00997894d1f"
+    },
+    {
+      "path": "verification/tla/durable-coverage/probes/D05/expected-PostgreSQL.json",
+      "sha256": "85a27ae58dee15bf16dbb7396b91d5fdb03f776c1555928728da63613b5340d1"
+    },
+    {
+      "path": "verification/tla/durable-coverage/probes/D05/expected-SQLServer.json",
+      "sha256": "01098c8d6a50d8a4d093be6c2205fc628c4938098ed6dee66726a04d6605ac9f"
+    },
+    {
+      "path": "verification/tla/durable-coverage/probes/D07/expected-HostingOrdinary.json",
+      "sha256": "f3eda7836ae2fa0b5582aa10122827b7eda02bc34db7715313ff641ad144cc30"
+    }
+  ],
+  "utc": "2026-12-01T20:20:12.844102+00:00",
+  "scope": "Exactly3guardportability callsites/8currentDexpectations/currentOrdinaryHostingdriver; no product/model/normative changes"
+}

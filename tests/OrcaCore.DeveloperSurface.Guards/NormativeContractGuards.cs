@@ -336,7 +336,7 @@ public sealed class NormativeContractProductGuards
             Value(project, "PackageId", package.Id).Should().Be(package.Id);
             Value(project, "AssemblyName", package.Id).Should().Be(package.Id);
             var references = project.Descendants("ProjectReference")
-                .Select(x => Path.GetFileNameWithoutExtension(x.Attribute("Include")!.Value))
+                .Select(x => Path.GetFileNameWithoutExtension(x.Attribute("Include")!.Value.Replace('\\', '/')))
                 .ToArray();
             references.Should().Equal(package.Dependencies);
         }
