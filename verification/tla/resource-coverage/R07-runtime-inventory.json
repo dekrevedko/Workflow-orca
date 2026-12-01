@@ -52,7 +52,7 @@
     },
     {
       "path": "scripts/verification/test_resource_management_harness.py",
-      "sha256": "e45e2108b5e8bf200345a6a2c69abd21c5ad472faa8e0f452ae8c4e96aa94f6d"
+      "sha256": "994da5a410be0dfccebb72ca001af99a2299520bd26fd77a4af77bdb16afc453"
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",

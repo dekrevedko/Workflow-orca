@@ -9,8 +9,8 @@ from prepare_resource_management_probes import build_probes, capture_tree, curre
 from test_resource_management_evidence import verify_legacy, verify_latest_read_cut, verify_detached, verify_integrity, verify_retry_hosted, verify_admission_and_age
 from test_resource_settlement_qualification import ROOT, NS, assert_trx, assert_compile
 
-RUNTIME_SHA = '837a670b0db974c66a8162d71476b9f9fd552425cc339721231de64ac06de3cd'
-MODEL_SHA = '9812bb82bfd757ff1c45d9ab50f927929f986e0a6a0759787279df6202971d27'
+RUNTIME_SHA = 'a0dbad45a1f5467bdb5916427d8b369731de46d176d9521464c12f10049e47f7'
+MODEL_SHA = '9ac3e6ca8ee26cae1c70e2928d5f49703762e300fe43b2f7d326cf3bc81c1c79'
 CONTROL_SHA = '78940158007a1718babe66c6ece79e1f27353e548eae4ac9f251067de8a7c528'
 
 
@@ -110,11 +110,22 @@ def verify_model_capture(captured, full_index, required):
     return {'capturedPaths': len(rows), 'requiredCorrespondencePaths': len(required), 'fullGitPaths': len(committed)}
 
 
+def model_correspondence(registry, required, full_index):
+    runtime_only = registry['runtimeOnlyInputs']; assert runtime_only == ['OrcaCore.slnx']
+    dedicated = registry['moduleSpecificInputs']
+    assert dedicated == {'.github/workflows/lease-confirmation-race.yml': ['LeaseConfirmationRace']}, '[R07.ReviewedModelInputRoles]'
+    assert not set(runtime_only) & set(dedicated) and set(runtime_only) | set(dedicated) <= set(required)
+    committed = {p['path']: p for p in (json.loads(line) for line in full_index.read_text(encoding='utf-8').splitlines())}
+    for path in runtime_only + list(dedicated):
+        assert sha(ROOT / path) == committed[path]['sha256'], path
+    return {model['module']: [path for path in required if path not in runtime_only and
+        (path not in dedicated or model['module'] in dedicated[path])] for model in registry['models']}
+
+
 def models(registry, output, revision, required, full_index):
     assert registry['schemaVersion'] == 1 and registry['case'] == 'R07'
     assert [(m['module'], m['count']) for m in registry['models']] == [('ResourcePoolResize', 21), ('LeaseConfirmationRace', 15)]
-    runtime_only = registry['runtimeOnlyInputs']; assert runtime_only == ['OrcaCore.slnx']
-    correspondence = [p for p in required if p not in runtime_only]
+    correspondence = model_correspondence(registry, required, full_index)
     # Authenticate every suite before any native TLC process is started.
     for model in registry['models']:
         folder = ROOT / model['directory']; module = model['module']
@@ -159,7 +170,9 @@ def models(registry, output, revision, required, full_index):
                 assert 'Temporal properties were violated.' in log and re.search(r'State \d+: Stuttering|Back to state', log) and re.search(r'\b0 states left on queue\b', row['stateCounts'])
         own = [str((folder / (module + '.tla')).relative_to(ROOT)).replace('\\', '/'), str((folder / 'profiles.json').relative_to(ROOT)).replace('\\', '/')]
         own += [str(p.relative_to(ROOT)).replace('\\', '/') for p in folder.glob('*.cfg')]
-        capture = verify_model_capture(where / 'source-manifest.json', full_index, correspondence + own)
+        capture = verify_model_capture(where / 'source-manifest.json', full_index, correspondence[module] + own)
+        capture['runtimeOnlyInputs'] = registry['runtimeOnlyInputs']
+        capture['moduleSpecificInputs'] = registry['moduleSpecificInputs']
         results.append({'module': module, 'profiles': len(rows), 'capture': capture, 'resultsSha256': sha(where / 'results.json')})
     return results
 
@@ -173,15 +186,19 @@ def main():
     registry = json.loads(runtime_path.read_text(encoding='utf-8')); model = json.loads(model_path.read_text(encoding='utf-8')); inputs = check_inventory(registry)
     output = Path(args.output).resolve(); output.mkdir(parents=True, exist_ok=False)
     index = output / 'current-source-blobs.jsonl'; closure = capture_tree('HEAD', index)
+    metadata = {}
     if args.lane == 'Runtime':
         builds = build_probes(output / 'probe-builds'); result = runtime(registry, output, builds)
     else:
         required = [p['path'] for p in inputs] + ['scripts/verification/test_resource_management_qualification.py', 'scripts/verification/test_resource_management_controls.py',
             'verification/tla/resource-coverage/R07-runtime-inventory.json', 'verification/tla/resource-coverage/R07-model-inventory.json']
         result = models(model, output, revision, required, index)
+        from test_resource_management_harness import model_capture_probes
+        model_capture_probes(output, output / 'model-harness.json')
+        metadata['modelInputRoleHarnessSha256'] = sha(output / 'model-harness.json')
     assert not git('status', '--porcelain=v1', '-z') and revision == git('rev-parse', 'HEAD').decode().strip() and tree == git('rev-parse', 'HEAD^{tree}').decode().strip()
     (output / 'qualification.json').write_text(json.dumps({'status': 'passed', 'sourceRevision': revision, 'sourceTree': tree,
-        'lane': args.lane, 'sourceClosure': closure, 'results': result}, indent=2) + '\n', encoding='utf-8', newline='\n')
+        'lane': args.lane, 'sourceClosure': closure, 'results': result, **metadata}, indent=2) + '\n', encoding='utf-8', newline='\n')
 
 
 if __name__ == '__main__':

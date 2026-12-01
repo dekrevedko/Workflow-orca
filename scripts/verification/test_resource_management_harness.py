@@ -137,6 +137,14 @@ def execute(directory, output):
         model = json.loads((ROOT / 'verification/tla/resource-coverage/R07-model-inventory.json').read_text(encoding='utf-8'))
         for item in model['models']:
             shutil.copytree(ROOT / item['directory'], root / item['directory'])
+        role_paths = ['OrcaCore.slnx', '.github/workflows/resource-governance.yml', '.github/workflows/lease-confirmation-race.yml']
+        role_index = root / 'role-index.jsonl'
+        indexed = []
+        for path in role_paths:
+            target_role = root / path; target_role.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / path, target_role)
+            indexed.append({'path': path, 'sha256': qualification.sha(target_role)})
+        role_index.write_text(''.join(json.dumps(p) + '\n' for p in indexed), encoding='utf-8', newline='\n')
         calls = []
         class NativeReached(RuntimeError):
             pass
@@ -145,7 +153,7 @@ def execute(directory, output):
             raise NativeReached('native reached after complete preflight')
         with patch.object(qualification, 'ROOT', root), patch.object(qualification, 'native', native):
             try:
-                qualification.models(model, root / 'models', 'unused', [], root / 'unused')
+                qualification.models(model, root / 'models', 'unused', role_paths, role_index)
             except NativeReached:
                 pass
             assert len(calls) == 1
@@ -154,7 +162,7 @@ def execute(directory, output):
             text = cfg.read_text(encoding='utf-8')
             assert text.count('INVARIANTS TypeOK ') == 1
             cfg.write_text(text.replace('INVARIANTS TypeOK ', 'INVARIANTS ', 1), encoding='utf-8', newline='\n')
-            reject('second-model-weakened-config', lambda: qualification.models(model, root / 'models', 'unused', [], root / 'unused'), '[R07.ReviewedConfigClosure]')
+            reject('second-model-weakened-config', lambda: qualification.models(model, root / 'models', 'unused', role_paths, role_index), '[R07.ReviewedConfigClosure]')
             assert not calls and not (root / 'models').exists()
 
     with tempfile.TemporaryDirectory(prefix='R07-inventory-') as temporary:
@@ -188,6 +196,53 @@ def execute(directory, output):
     assert all(path.read_bytes() == before for path, before in retained_bytes.items())
     output.write_text(json.dumps({'status': 'passed', 'scope': 'Read-only raw-parser and function-level model/provider preflight rejection probes; optimized-Python checks launch real entrypoints. No clean-candidate or additional product runtime credit.', 'probes': results}, indent=2) + '\n', encoding='utf-8', newline='\n')
     return results
+
+
+def model_capture_probes(directory, output):
+    directory, output = Path(directory).resolve(), Path(output).resolve()
+    runtime = json.loads((ROOT / 'verification/tla/resource-coverage/R07-runtime-inventory.json').read_text(encoding='utf-8'))
+    model = json.loads((ROOT / 'verification/tla/resource-coverage/R07-model-inventory.json').read_text(encoding='utf-8'))
+    required = [p['path'] for p in runtime['sourceInputs'] + runtime['bookkeepingInputs']] + [
+        'scripts/verification/test_resource_management_qualification.py', 'scripts/verification/test_resource_management_controls.py',
+        'verification/tla/resource-coverage/R07-runtime-inventory.json', 'verification/tla/resource-coverage/R07-model-inventory.json']
+    full = directory / 'current-source-blobs.jsonl'
+    roles = qualification.model_correspondence(model, required, full)
+    rejected = []
+    originals = {}
+    with tempfile.TemporaryDirectory(prefix='R07-model-capture-') as temporary:
+        root = Path(temporary)
+        for item in model['models']:
+            module = item['module']; source = directory / module / 'source-manifest.json'
+            originals[source] = source.read_bytes()
+            own = [str(p.relative_to(ROOT)).replace('\\', '/') for p in (ROOT / item['directory']).iterdir() if p.suffix in {'.tla', '.cfg'} or p.name == 'profiles.json']
+            expected = roles[module] + own
+            qualification.verify_model_capture(source, full, expected)
+            rows = json.loads(source.read_text(encoding='utf-8-sig'))
+            targets = ['.github/workflows/resource-governance.yml']
+            if module == 'LeaseConfirmationRace': targets.append('.github/workflows/lease-confirmation-race.yml')
+            for target in targets:
+                assert sum(p['path'] == target for p in rows) == 1
+                candidate = root / 'capture.json'
+                candidate.write_text(json.dumps([p for p in rows if p['path'] != target]), encoding='utf-8', newline='\n')
+                try:
+                    qualification.verify_model_capture(candidate, full, expected)
+                except AssertionError as error:
+                    assert '[R07.ModelCorrespondenceCaptureClosure]' in str(error)
+                    rejected.append({'module': module, 'removedRequiredPath': target})
+                else:
+                    raise AssertionError('Missing model correspondence was accepted')
+        wrong = copy.deepcopy(model)
+        wrong['moduleSpecificInputs']['.github/workflows/lease-confirmation-race.yml'] = ['ResourcePoolResize']
+        try:
+            qualification.model_correspondence(wrong, required, full)
+        except AssertionError as error:
+            assert '[R07.ReviewedModelInputRoles]' in str(error)
+            rejected.append({'wrongModuleRole': 'rejected'})
+        else:
+            raise AssertionError('Unreviewed model input role was accepted')
+    assert len(rejected) == 4 and all(p.read_bytes() == raw for p, raw in originals.items()) and not output.exists()
+    output.write_text(json.dumps({'status': 'passed', 'scope': 'Read-only function-level rejection probes over actual two-module captures', 'rejected': rejected}, indent=2) + '\n', encoding='utf-8', newline='\n')
+    return rejected
 
 
 def control_probes(directory, output):

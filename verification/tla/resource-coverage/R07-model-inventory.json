@@ -23,5 +23,10 @@
   "runtimeOnlyInputs": [
     "OrcaCore.slnx"
   ],
-  "runtimeOnlyReason": "Solution membership is qualified by native build/Compile/discovery and captured in the full Git index; the unchanged generic TLC runner does not read the .slnx file. This is an explicit input role, never derived from a missing capture."
+  "runtimeOnlyReason": "Solution membership is qualified by native build/Compile/discovery and captured in the full Git index; the unchanged generic TLC runner does not read the .slnx file. This is an explicit input role, never derived from a missing capture.",
+  "moduleSpecificInputs": {
+    ".github/workflows/lease-confirmation-race.yml": [
+      "LeaseConfirmationRace"
+    ]
+  }
 }
