@@ -29,6 +29,8 @@ public static partial class ResourceSettlementCertification
         { await ManagementAdmissionAsync(f, reader); return; }
         var actor = f.Actor(); await PrepareRequiredAdmissionAsync(f, actor); await QueueRivalAsync(f);
         Assert.Equal(0, f.OwnerCalls); Assert.Empty(f.Physical);
+        if (schedule == ResourceManagementCertification.Case.IntegrityViews)
+        { await ManagementIntegrityAsync(f, actor, reader, events, services); return; }
         if (schedule == ResourceManagementCertification.Case.QuarantineSplitCache)
         { await ManagementSplitCacheAsync(f, actor, reader, events); return; }
         if (schedule is ResourceManagementCertification.Case.QuarantinePartial or ResourceManagementCertification.Case.QuarantineEmpty)

@@ -17,13 +17,17 @@ public static partial class ResourceSettlementCertification
         internal Func<ResourcePoolReleaseEvidence, ResourcePoolReleaseEvidence>? Rewrite;
         internal IReadOnlyList<ResourcePoolSnapshot>? PoolSample;
         internal int DecoratedReads;
+        internal int PoolSampleReads;
         private IDurableResourceLeaseOwnershipStore Ownership => (IDurableResourceLeaseOwnershipStore)inner;
         public Task UpsertPoolAsync(ResourcePoolDefinition definition, CancellationToken ct) => inner.UpsertPoolAsync(definition, ct);
         public Task<ResourcePoolAcquireResult> AcquireAsync(ResourcePoolAcquireRequest request, CancellationToken ct) => inner.AcquireAsync(request, ct);
         public Task<ResourcePoolReleaseResult> ReleaseAsync(ResourcePoolReleaseRequest request, CancellationToken ct) => inner.ReleaseAsync(request, ct);
         public Task<Option<ResourcePoolSnapshot>> GetPoolAsync(string pool, CancellationToken ct) => inner.GetPoolAsync(pool, ct);
-        public Task<IReadOnlyList<ResourcePoolSnapshot>> ListPoolsAsync(CancellationToken ct) =>
-            PoolSample is { } sample ? Task.FromResult(sample) : inner.ListPoolsAsync(ct);
+        public Task<IReadOnlyList<ResourcePoolSnapshot>> ListPoolsAsync(CancellationToken ct)
+        {
+            if (PoolSample is not { } sample) return inner.ListPoolsAsync(ct);
+            PoolSampleReads++; return Task.FromResult(sample);
+        }
         public Task<ResourcePoolExpiryResult> ExpireTicketsAsync(DateTimeOffset now, CancellationToken ct) => inner.ExpireTicketsAsync(now, ct);
         public Task<Option<LeaseProtectionToken>> GetConfirmationBindingAsync(StopConfirmationId id, CancellationToken ct = default) => inner.GetConfirmationBindingAsync(id, ct);
         public Task<ResourcePoolStopConfirmationStatus> ConfirmAndReleaseAsync(ResourcePoolStopConfirmationRequest request, CancellationToken ct = default) => inner.ConfirmAndReleaseAsync(request, ct);
