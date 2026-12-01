@@ -12,7 +12,7 @@ Prototype skipping writes if time inside UPDATEs of unchanged persisted subscrip
 
 ## DAG measurements
 
-Use `--revision <commit>` to run the clean benchmark or `--races` against a specific product revision. The default reproduces the original study at `ed1caad9`. [PostgreSQL production qualification](results/postgresql-promotion/README.md)
+Use `--revision <commit>` to run the clean benchmark or `--races` against a specific product revision. The default reproduces the original study at `ed1caad9`. [PostgreSQL production qualification](results/postgresql-promotion/qualification.md)
 
 Run `python tools/measure-observer-cost/measure.py --output <new-directory>` with Git, Python 3, the repository .NET SDK and Docker. Pass `--dotnet <path>` to select the SDK or `--provider PostgreSql` or `--provider SqlServer` for a single database. PostgreSQL uses a fresh Testcontainer per case. SQL Server uses a shared Testcontainer with a fresh schema per case. SQL Server requires an environment that can run the repository's SQL Server Linux image.
 

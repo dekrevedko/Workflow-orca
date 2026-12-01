@@ -1,5 +1,7 @@
 # PostgreSQL DAG observer write qualification
 
+[Final PostgreSQL-only build, certification and timings](qualification.md)
+
 Product base `bc6f142b4381cf132b8584749f39727a52dd6805`. First production checkpoint `59d20639c419b9720aae1908f559c8304b9305c1`. The linked relational store snapshots loaded registration values only for PostgreSQL. Under the existing ownership lock, an exact match on subscription ID, run, recipient, cursor and absolute expiry bypasses the subscription UPDATE. SQL Server continues through its existing UPDATE/insert path.
 
 ## Reproduction
