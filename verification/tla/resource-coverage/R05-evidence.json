@@ -1,0 +1,771 @@
+{
+  "schemaVersion": 1,
+  "status": "R05 locally qualified; final actual-head hosted gates remain open",
+  "sourceRevision": "c803525af75497bb5ba3fc1bc7af511d6a96e56d",
+  "sourceTree": "b0b2fce468bb63ae3a0d00796ccda92e736e3672",
+  "resourceRepairRevision": "721fe5a9172fd30c5c5afc8463766d451741a5ef",
+  "integratedMaster": "9131aacc9b33e66d1e74944af0129795fc9367ac",
+  "models": {
+    "status": "passed",
+    "sourceRevision": "c803525af75497bb5ba3fc1bc7af511d6a96e56d",
+    "sourceTree": "b0b2fce468bb63ae3a0d00796ccda92e736e3672",
+    "lane": "Models",
+    "runtimeInventorySha256": "fdf43b831bf29089f49a4b5842675d992f46e8159ce7eae8a2fa1054227ce1a1",
+    "modelInventorySha256": "1ad93e647c8911ace1f90e09e55d441aed8592483135e1bc644f2b8e41be9bbd",
+    "results": [
+      {
+        "module": "LeaseDispatch",
+        "profiles": 30,
+        "resultsSha256": "d558d046c798d0dc2fb7e5733a456dd4c03485be06f39833fa86ea772e8503c7"
+      },
+      {
+        "module": "LateProtectedStep",
+        "profiles": 7,
+        "resultsSha256": "8907e6d71ce0e2f3b9272831604ba9b3c0750a5f8efc50e11ebeda0ba4117e67"
+      }
+    ]
+  },
+  "modelScope": {
+    "profiles": 37,
+    "kinds": {
+      "witness": 19,
+      "mutation": 13,
+      "normal": 4,
+      "assumption": 1
+    },
+    "normals": [
+      {
+        "module": "LeaseDispatch",
+        "profile": "LeaseDispatchSafety",
+        "stateCounts": "32885237 states generated, 8050915 distinct states found, 0 states left on queue"
+      },
+      {
+        "module": "LateProtectedStep",
+        "profile": "Safety",
+        "stateCounts": "497 states generated, 227 distinct states found, 0 states left on queue"
+      },
+      {
+        "module": "LateProtectedStep",
+        "profile": "Progress",
+        "stateCounts": "497 states generated, 227 distinct states found, 0 states left on queue"
+      },
+      {
+        "module": "LateProtectedStep",
+        "profile": "AfterProof",
+        "stateCounts": "497 states generated, 227 distinct states found, 0 states left on queue"
+      }
+    ],
+    "limits": "Bounded safety/reachability experiments and separately assumed external-stop/service liveness, not composition, refinement, global exactly-once, unbounded retries or a database restart."
+  },
+  "runtime": {
+    "status": "passed",
+    "sourceRevision": "c803525af75497bb5ba3fc1bc7af511d6a96e56d",
+    "sourceTree": "b0b2fce468bb63ae3a0d00796ccda92e736e3672",
+    "lane": "Runtime",
+    "runtimeInventorySha256": "fdf43b831bf29089f49a4b5842675d992f46e8159ce7eae8a2fa1054227ce1a1",
+    "modelInventorySha256": "1ad93e647c8911ace1f90e09e55d441aed8592483135e1bc644f2b8e41be9bbd",
+    "results": [
+      {
+        "id": "InMemory",
+        "passed": 33,
+        "counters": {
+          "total": 33,
+          "executed": 33,
+          "passed": 33,
+          "failed": 0,
+          "error": 0,
+          "timeout": 0,
+          "aborted": 0,
+          "inconclusive": 0,
+          "passedButRunAborted": 0,
+          "notRunnable": 0,
+          "notExecuted": 0,
+          "disconnected": 0,
+          "warning": 0,
+          "completed": 0,
+          "inProgress": 0,
+          "pending": 0
+        },
+        "trxSha256": "dc6743073a2f8ba5c36489fcb9addfa61d2427632b06eedd439ddfc862501b86"
+      },
+      {
+        "id": "PostgreSql",
+        "passed": 21,
+        "counters": {
+          "total": 21,
+          "executed": 21,
+          "passed": 21,
+          "failed": 0,
+          "error": 0,
+          "timeout": 0,
+          "aborted": 0,
+          "inconclusive": 0,
+          "passedButRunAborted": 0,
+          "notRunnable": 0,
+          "notExecuted": 0,
+          "disconnected": 0,
+          "warning": 0,
+          "completed": 0,
+          "inProgress": 0,
+          "pending": 0
+        },
+        "trxSha256": "0fc73b9e81bbfd3ffe36e6791882f199894aab8a230c289b357f4c13ace1ec39",
+        "processProofs": [
+          {
+            "provider": "PostgreSql",
+            "expired": true,
+            "nonce": "r05-01a230764c737f6da658e0c668cc27f5",
+            "pids": [
+              88772,
+              20204,
+              79516
+            ],
+            "proofSha256": "c375c9f493ffc4ee06edcd01e3db5b7eb009f3317ea35574515d3b353fa723a1",
+            "artifacts": [
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/01-before-kill-job-running.json",
+                "sha256": "c4afd0aa769fda9101a545ab425dfe7da71665f1b1791e242d6204edb8063848"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/02-after-death-before-recovery.json",
+                "sha256": "ec112cf150eeba43174f028c7d6e078b2119b3912232e35b137256c07a2eae18"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/03-live-recovery-entry-or-native-expired-failure.json",
+                "sha256": "928353f83f24bda33ed155ff1c502c438a6aea2b04bce34415999a36a74d5de4"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/04-recovered-worker-joined-before-external-stop.json",
+                "sha256": "c586dc9350c416fab0f9f9fba50334f38ab341c7060da8724fd7b52bc29919e2"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/05-confirmed-after-actual-job-join-and-rival-progress.json",
+                "sha256": "d040c72d1d8cf02e68c3deb499151cbb2d88b8ec0538ae1763ddb8c62c6703cd"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/boundary.json",
+                "sha256": "e5a5be75c25b8bcc3345886456fb590a2107f61df35dbdfe04c9e4e495ac6be3"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/entered.json",
+                "sha256": "6e256ea9e77387be2309075e2fa82c0b186e926c9f69e7876915df6c71b13675"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/recover-commits.jsonl",
+                "sha256": "28e30d5279451d478081a962b6a20c03159a88d75660bf6e229bcc249eefc6ea"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/recover-xunit.xml",
+                "sha256": "813b1be371549ebd5d6a5f54ea5484d5c490dec8fa07f5f236af6130fdc172a7"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/recover.stderr.log",
+                "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/recover.stdout.log",
+                "sha256": "d95f2d944c887eb7733a326f495150c2a8344784cb1662bc74b145842b7e4d4e"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/recovered.json",
+                "sha256": "e5a5be75c25b8bcc3345886456fb590a2107f61df35dbdfe04c9e4e495ac6be3"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/resume",
+                "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/seed-body-checkpoint.json",
+                "sha256": "7689574ef6ab76693f1809d0b1a7bf55ec6365c348852d235c5bd51c91aa71c7"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/seed-body-envelope.json",
+                "sha256": "ce563ef99b300e8be19c561764bd63c4d7b6428c22630d2161d94e413f5915d0"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/seed-commits.jsonl",
+                "sha256": "a2ac465cb06a45f05682e9aad84e01e4da2478e4d54a3772e9e1575853cd866e"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/seed.stderr.log",
+                "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/seed.stdout.log",
+                "sha256": "ff2719af04689c3a101049c9158b8b0ab76d042e8b8982de92ce5a615aab9827"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a230764c737f6da658e0c668cc27f5/verified.json",
+                "sha256": "c375c9f493ffc4ee06edcd01e3db5b7eb009f3317ea35574515d3b353fa723a1"
+              }
+            ]
+          },
+          {
+            "provider": "PostgreSql",
+            "expired": false,
+            "nonce": "r05-01a2307657437da88ef9714e81692c82",
+            "pids": [
+              111188,
+              108724,
+              79516
+            ],
+            "proofSha256": "020ae5a8a8a1ff50dd645ca67788519ea8692072923b8e112b8aae2bd8025545",
+            "artifacts": [
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/01-before-kill-job-running.json",
+                "sha256": "32ea04759824c834144b5205df5944cd02bfbad4b06b0bfcca9734008d13316d"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/02-after-death-before-recovery.json",
+                "sha256": "9515d0d8e961ebcf318b3e2ed550f1fa256b89cf2e29b51c7599a756088ed5d7"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/03-live-recovery-entry-or-native-expired-failure.json",
+                "sha256": "96adcf0b0b1b5c1999550f16d1fa323566d126a4693a80b439b4c18897f7289f"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/04-recovered-worker-joined-before-external-stop.json",
+                "sha256": "805df8a7879dea8df8ea71257b80c3f3ce8352ad36c68fd7248dc8a67d201bfc"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/05-confirmed-after-actual-job-join-and-rival-progress.json",
+                "sha256": "ee7f89eb98a83b495e7f4966157c6a6ff673d9e28cc81f94a38a9de35272140b"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/boundary.json",
+                "sha256": "93ac2f03a1729a12f26b5edb8f31844db63c34c4c338fc55acc5b980a874d2d5"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/entered.json",
+                "sha256": "bdacde3bdd3a3856c3e67d675bb9fb5d5b25396a3480d7aa3f048af3876340c7"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/recover-body-checkpoint.json",
+                "sha256": "176e4a72c72d003a2cfb87e9ee587d28b652d3128949a35cf626729d59c0b9df"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/recover-body-envelope.json",
+                "sha256": "09268aa36083c6f1757e7b3071b965d533b3b6683860cecc90c4a09294c0ced3"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/recover-commits.jsonl",
+                "sha256": "6910af09ed981d8c8e1ee1d786f9fd1eac8a5164f5814867ba30d85f856a19f3"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/recover-xunit.xml",
+                "sha256": "6dfeb83cf86520f56cd3a3967fba0704eab883b79727c74de7e1704ab9295235"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/recover.stderr.log",
+                "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/recover.stdout.log",
+                "sha256": "d11b1a9d20ecc0a302fb4dc81e06df28d6a8e00e07d637b99cf318d13371b42f"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/recovered.json",
+                "sha256": "93ac2f03a1729a12f26b5edb8f31844db63c34c4c338fc55acc5b980a874d2d5"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/resume",
+                "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/seed-body-checkpoint.json",
+                "sha256": "0a2b80ed0e26c1aeb8f79b5359c47c587791d3d7b288b98928ae4d17c7da81de"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/seed-body-envelope.json",
+                "sha256": "c1402ebe9c6ea6a7b76c08ffe018a6e2521fa16ed1e721324ffd42441e594ff8"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/seed-commits.jsonl",
+                "sha256": "a2ac465cb06a45f05682e9aad84e01e4da2478e4d54a3772e9e1575853cd866e"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/seed.stderr.log",
+                "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/seed.stdout.log",
+                "sha256": "ff2719af04689c3a101049c9158b8b0ab76d042e8b8982de92ce5a615aab9827"
+              },
+              {
+                "path": "PostgreSql/process-evidence/r05-01a2307657437da88ef9714e81692c82/verified.json",
+                "sha256": "020ae5a8a8a1ff50dd645ca67788519ea8692072923b8e112b8aae2bd8025545"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "SqlServer",
+        "passed": 21,
+        "counters": {
+          "total": 21,
+          "executed": 21,
+          "passed": 21,
+          "failed": 0,
+          "error": 0,
+          "timeout": 0,
+          "aborted": 0,
+          "inconclusive": 0,
+          "passedButRunAborted": 0,
+          "notRunnable": 0,
+          "notExecuted": 0,
+          "disconnected": 0,
+          "warning": 0,
+          "completed": 0,
+          "inProgress": 0,
+          "pending": 0
+        },
+        "trxSha256": "414c756f284d08c49d3c193aad11318821e4cf18ba2b464c3b8b3edf45437fbd",
+        "processProofs": [
+          {
+            "provider": "SqlServer",
+            "expired": false,
+            "nonce": "r05-01a2307763ac7f8d8e47f1793fd4369e",
+            "pids": [
+              73092,
+              85544,
+              83164
+            ],
+            "proofSha256": "7b7884f4c3ce3a72f361e8d9c4eb0f7d5146e4324faa3f5c9c6dcf228cdb71ba",
+            "artifacts": [
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/01-before-kill-job-running.json",
+                "sha256": "f93d3b2c500ac746eaed38c1a68ace257139ce5b391b628968ee11b76bf300fd"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/02-after-death-before-recovery.json",
+                "sha256": "864acc150851b36c067c65109f84853312aca12141db0f7309a21107e6f0e019"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/03-live-recovery-entry-or-native-expired-failure.json",
+                "sha256": "9b29a7b7c275a888cafb0565cd2e1ef76939d3fe7c6c7ec2aa588aeb2307984a"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/04-recovered-worker-joined-before-external-stop.json",
+                "sha256": "8f4e482589bf3408193664da3238505a22f81cf9cbabe04f5a9b8ca81f6c4fab"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/05-confirmed-after-actual-job-join-and-rival-progress.json",
+                "sha256": "255216beee47325121736f5aee84f05e425c64a67c72c281cdbcc3d99b610896"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/boundary.json",
+                "sha256": "e3071d9823cfa337f900a7d066b67cf4b130cde00af8ff420206f2913ff5bc47"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/entered.json",
+                "sha256": "b24ea5d758932b2e082f928f93e0c81c378718cd13a6b7b7f5492797cad75ea8"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/recover-body-checkpoint.json",
+                "sha256": "3346f617ba033a20c10cb906f05a3674b9a58b9e243c7b75bb3ef4065c354d02"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/recover-body-envelope.json",
+                "sha256": "6a6d5791780a7fc28bffb27bb2e8d68e6f640f96fe6f563116e7cb8003635bee"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/recover-commits.jsonl",
+                "sha256": "6910af09ed981d8c8e1ee1d786f9fd1eac8a5164f5814867ba30d85f856a19f3"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/recover-xunit.xml",
+                "sha256": "6ec770edcacea3b9642d91d7dccf5bd4dd1fb70ee94e3857e4e3cb70dcdea2a5"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/recover.stderr.log",
+                "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/recover.stdout.log",
+                "sha256": "0b3a7acfc1814378313e1c98a4ea99c9c2525c1670268e08697c0988a4f222b6"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/recovered.json",
+                "sha256": "e3071d9823cfa337f900a7d066b67cf4b130cde00af8ff420206f2913ff5bc47"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/resume",
+                "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/seed-body-checkpoint.json",
+                "sha256": "95cb9c2597f750398b4e2e2da3c3699f592cb3a233548ba2a7a3c74f94a2e0e9"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/seed-body-envelope.json",
+                "sha256": "84b484a6de48aed2482defacc72f339dc3a055749ef473ec293a34ab0f912528"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/seed-commits.jsonl",
+                "sha256": "a2ac465cb06a45f05682e9aad84e01e4da2478e4d54a3772e9e1575853cd866e"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/seed.stderr.log",
+                "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/seed.stdout.log",
+                "sha256": "bb728bc7f7131a239e0836334575bacde57922643ed11f2037fbf84585e67031"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307763ac7f8d8e47f1793fd4369e/verified.json",
+                "sha256": "7b7884f4c3ce3a72f361e8d9c4eb0f7d5146e4324faa3f5c9c6dcf228cdb71ba"
+              }
+            ]
+          },
+          {
+            "provider": "SqlServer",
+            "expired": true,
+            "nonce": "r05-01a2307777637acc9ad3bfe0e5da5f88",
+            "pids": [
+              73000,
+              63080,
+              83164
+            ],
+            "proofSha256": "3654a94f84465b6fdaaf6dc4731c07126d62f36cd8fad3c84ba2e02b99d147c3",
+            "artifacts": [
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/01-before-kill-job-running.json",
+                "sha256": "a439c76877238dc712f0c84bac083693d10355068673942359f4366ca2c6f085"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/02-after-death-before-recovery.json",
+                "sha256": "95bef7822fcc1ba0caa5f7897c82b913513a1bc2567b657c5da63c9ab1cd4c5f"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/03-live-recovery-entry-or-native-expired-failure.json",
+                "sha256": "213d932f55ac7a0447e0253dc6c0312591c055e109bd5b6419625f55df8f59bf"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/04-recovered-worker-joined-before-external-stop.json",
+                "sha256": "64d0d6223edb42dfcec1a32c357e2606face4d3cc83b64da53fd58818d874668"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/05-confirmed-after-actual-job-join-and-rival-progress.json",
+                "sha256": "5fc4045e5b389e3cda5664f3e188cfac3677dd85adb96176af8813556dad1c03"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/boundary.json",
+                "sha256": "8dab3081d8daeb9dcedb805d76f1995c31cfa25ffddfef12063faab4f3f012f4"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/entered.json",
+                "sha256": "ac1349100879885564c19b68efefaa19cc0285dfc079e7255394b33b21080141"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/recover-commits.jsonl",
+                "sha256": "28e30d5279451d478081a962b6a20c03159a88d75660bf6e229bcc249eefc6ea"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/recover-xunit.xml",
+                "sha256": "61657800f8ad2aca677a5bd58b38444a4997171018a69b5768101550b83d95ad"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/recover.stderr.log",
+                "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/recover.stdout.log",
+                "sha256": "c2a9fc6f7e7305e925c352aa39f5c77a69272ac66c122dad9445a046bb1840c6"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/recovered.json",
+                "sha256": "8dab3081d8daeb9dcedb805d76f1995c31cfa25ffddfef12063faab4f3f012f4"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/resume",
+                "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/seed-body-checkpoint.json",
+                "sha256": "935b403863b81c6b7823970edd76088f31d6ea4a2e41ff1dad8b6ed5a21c489c"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/seed-body-envelope.json",
+                "sha256": "a5b7400f72019a1f349e67d1d59cb0b897c1a077b5903d10d7df762cddb5389c"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/seed-commits.jsonl",
+                "sha256": "a2ac465cb06a45f05682e9aad84e01e4da2478e4d54a3772e9e1575853cd866e"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/seed.stderr.log",
+                "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/seed.stdout.log",
+                "sha256": "bb728bc7f7131a239e0836334575bacde57922643ed11f2037fbf84585e67031"
+              },
+              {
+                "path": "SqlServer/process-evidence/r05-01a2307777637acc9ad3bfe0e5da5f88/verified.json",
+                "sha256": "3654a94f84465b6fdaaf6dc4731c07126d62f36cd8fad3c84ba2e02b99d147c3"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Hosted",
+        "passed": 20,
+        "counters": {
+          "total": 20,
+          "executed": 20,
+          "passed": 20,
+          "failed": 0,
+          "error": 0,
+          "timeout": 0,
+          "aborted": 0,
+          "inconclusive": 0,
+          "passedButRunAborted": 0,
+          "notRunnable": 0,
+          "notExecuted": 0,
+          "disconnected": 0,
+          "warning": 0,
+          "completed": 0,
+          "inProgress": 0,
+          "pending": 0
+        },
+        "trxSha256": "9ed34420aff24f859f650e3320a057950dc64d49abfb0b4d9bf792eaef8e9c8e"
+      }
+    ]
+  },
+  "sourceControls": {
+    "qualified": 14,
+    "killed": 14,
+    "survived": 0,
+    "timeout": 0,
+    "compileError": 0,
+    "uncovered": 0,
+    "ignored": 0,
+    "positiveFlanks": 28,
+    "controlsSha256": "c4b9d242c8083808bd7e171de2a2a91aaa5ad4f637be966bc8985a84e12f2b95",
+    "names": [
+      "ExpiredSettlementSkipsClaim",
+      "PreEntryProviderErrorSwallowed",
+      "UnusedGrantNotDisposed",
+      "TerminalCommitNotObserved",
+      "RunnableScopeAcquireThrows",
+      "FailedOwnerNotQuarantined",
+      "PreparedEntrySkipsNativeValidation",
+      "RetiredAdmissionAckUpserts",
+      "QuarantinePreservesEveryHolder",
+      "LexicalAuthoredPathIgnored",
+      "LeasedPhysicalReturnNotJoined",
+      "TimeoutAmbiguityNotRetained",
+      "RecoveredHeldDispatchSkipsAmbiguity",
+      "RecoveredOriginalDeadlineRenewed"
+    ]
+  },
+  "candidateGates": {
+    "status": "passed",
+    "sourceRevision": "c803525af75497bb5ba3fc1bc7af511d6a96e56d",
+    "results": [
+      {
+        "name": "weaken-model-config",
+        "sourceRevision": "7480624ec15af1b153995cf27aacd9bf333fe035",
+        "sourceTree": "ea7ef3fd9148e444a56c134d4dfd24f5eda076bc",
+        "nativeExit": 1,
+        "diagnostic": "[R05.ConfigClosure]",
+        "patchSha256": "c46efef7dae48330c59d9b0644f0c3feba3b790f905d136357c5355565b0de77",
+        "logSha256": "77b9fe3f464a814969f30f35bc67246c204579a7a3bf1249c517d3b3acbd6a13",
+        "launchedNativeWork": false
+      },
+      {
+        "name": "reassign-provider-project",
+        "sourceRevision": "7622dee8d284c66a5e1b6dfbb9ef38d8b9d9b50b",
+        "sourceTree": "320b8f8437bccee529fc7d9ed2084eef97e7c5bf",
+        "nativeExit": 1,
+        "diagnostic": "[R05.ReviewedInputs]",
+        "patchSha256": "7d6751f5a4c9190cb9391f39a8cab82d718262dfede7572a48b324f7187a38ab",
+        "logSha256": "2605154d301118c20a3c3b5ff3cf10b896741706cef749761a1cb7badeba9167",
+        "launchedNativeWork": false
+      },
+      {
+        "name": "test_resource_settlement_qualification.py-optimized-mode",
+        "nativeExit": 1,
+        "launchedNativeWork": false,
+        "logSha256": "fbfeb4702a606143cda711a5080b01bc12c45f60dbe0f44f62b051ed6bda3fee"
+      },
+      {
+        "name": "test_resource_settlement_controls.py-optimized-mode",
+        "nativeExit": 1,
+        "launchedNativeWork": false,
+        "logSha256": "638a26b49e85bfb04002a6757ca7d0512f3a7ebfd732e3639d30a4e101178467"
+      }
+    ]
+  },
+  "regressions": {
+    "status": "passed",
+    "sourceRevision": "c803525af75497bb5ba3fc1bc7af511d6a96e56d",
+    "sourceTree": "b0b2fce468bb63ae3a0d00796ccda92e736e3672",
+    "masterPostgreSql": {
+      "passed": 1,
+      "counters": {
+        "total": 1,
+        "executed": 1,
+        "passed": 1,
+        "failed": 0,
+        "error": 0,
+        "timeout": 0,
+        "aborted": 0,
+        "inconclusive": 0,
+        "passedButRunAborted": 0,
+        "notRunnable": 0,
+        "notExecuted": 0,
+        "disconnected": 0,
+        "warning": 0,
+        "completed": 0,
+        "inProgress": 0,
+        "pending": 0
+      },
+      "trxSha256": "a8c2c168523af0ab966119ef81d3b4025f5c19a29d9e57dc49173867fc466724"
+    },
+    "policy": {
+      "passed": 33,
+      "counters": {
+        "total": 33,
+        "executed": 33,
+        "passed": 33,
+        "failed": 0,
+        "error": 0,
+        "timeout": 0,
+        "aborted": 0,
+        "inconclusive": 0,
+        "passedButRunAborted": 0,
+        "notRunnable": 0,
+        "notExecuted": 0,
+        "disconnected": 0,
+        "warning": 0,
+        "completed": 0,
+        "inProgress": 0,
+        "pending": 0
+      },
+      "trxSha256": "7f7864af90a0841e878b9ba45c8a8bad067f89288471f6ecef1e56fcd5af1641"
+    },
+    "ordinary": {
+      "passed": 270,
+      "counters": {
+        "total": 270,
+        "executed": 270,
+        "passed": 270,
+        "failed": 0,
+        "error": 0,
+        "timeout": 0,
+        "aborted": 0,
+        "inconclusive": 0,
+        "passedButRunAborted": 0,
+        "notRunnable": 0,
+        "notExecuted": 0,
+        "disconnected": 0,
+        "warning": 0,
+        "completed": 0,
+        "inProgress": 0,
+        "pending": 0
+      },
+      "trxSha256": "8412e396cad26d48d81565cdc19ae766d63627940dd373b805be3d4617a9773b"
+    },
+    "guards": {
+      "passed": 324,
+      "counters": {
+        "total": 324,
+        "executed": 324,
+        "passed": 324,
+        "failed": 0,
+        "error": 0,
+        "timeout": 0,
+        "aborted": 0,
+        "inconclusive": 0,
+        "passedButRunAborted": 0,
+        "notRunnable": 0,
+        "notExecuted": 0,
+        "disconnected": 0,
+        "warning": 0,
+        "completed": 0,
+        "inProgress": 0,
+        "pending": 0
+      },
+      "trxSha256": "5f1be756c35f9334c84c61d98d01f43123c3f742ef6d47ec206a44ae0f593345"
+    },
+    "packages": [
+      {
+        "path": "OrcaCore.0.0.0-phase0.nupkg",
+        "sha256": "9a48bb34b2d11577d083bd69b4103c48d3048dcd1f15492fd8e36df37006c598"
+      },
+      {
+        "path": "OrcaCore.Core.0.0.0-phase0.nupkg",
+        "sha256": "768c578120e60b0d392211ace4972b0ba6d6041c71ba5700b4f144e28268cf1a"
+      },
+      {
+        "path": "OrcaCore.Dag.0.0.0-phase0.nupkg",
+        "sha256": "894a5cd422f981991a5fbbbe9f2dff3efcd65f079848c0dc944b4bb84ed47ba0"
+      },
+      {
+        "path": "OrcaCore.Dag.Hosting.0.0.0-phase0.nupkg",
+        "sha256": "f06223d79df319bed6f679d37e418e91e9cf98061708fd79ebfa3ae570aa6424"
+      },
+      {
+        "path": "OrcaCore.Durable.Hosting.0.0.0-phase0.nupkg",
+        "sha256": "8d09d181f847638c17da8759766912d2c3980ad3d1c390c6fea58996a6a18bd4"
+      },
+      {
+        "path": "OrcaCore.Engine.Durable.0.0.0-phase0.nupkg",
+        "sha256": "a00ba6100e81ae4f216023e822a7ef465e4243f4c362d2de47566958d2825322"
+      },
+      {
+        "path": "OrcaCore.Engine.Ephemeral.0.0.0-phase0.nupkg",
+        "sha256": "602a4fd278901e3d09e7f64e946d2af1e1e8242fe850550731906e031533a69c"
+      },
+      {
+        "path": "OrcaCore.Provider.Abstractions.0.0.0-phase0.nupkg",
+        "sha256": "a72059f0752fef8b80eb58262e743194aba080172c965018b28be9c5e125a31a"
+      },
+      {
+        "path": "OrcaCore.Providers.InMemory.0.0.0-phase0.nupkg",
+        "sha256": "11004cf1c10a68687986e4f0cd67d2f4609168d7ac12f327220856cdf519a916"
+      },
+      {
+        "path": "OrcaCore.Providers.PostgreSql.0.0.0-phase0.nupkg",
+        "sha256": "8f9a78dee1059e50393144b9c045d5916d4ff94fc15b8e7ffb15ed2c979436a2"
+      },
+      {
+        "path": "OrcaCore.Providers.SqlServer.0.0.0-phase0.nupkg",
+        "sha256": "2f7af1ef04d24aca336fd3be4b8db085d63b563a8454643e61143db8993c9b7d"
+      },
+      {
+        "path": "OrcaCore.Runtime.Protocol.0.0.0-phase0.nupkg",
+        "sha256": "13da8f18e367413a1a348ee3db06e48a971ab34c1799b3b197afea42805d23f0"
+      }
+    ],
+    "strictSpecsPassed": 40
+  },
+  "inventory": {
+    "physicalFiles": 490,
+    "physicalDeclarations": 1908,
+    "activeFiles": 334,
+    "activeDeclarations": 1220,
+    "compileExcludedFiles": 131,
+    "compileExcludedDeclarations": 688,
+    "outOfBandFixtureFiles": 25
+  },
+  "evidenceArchive": {
+    "path": "verification/tla/resource-coverage/R05-native-evidence.zip",
+    "bytes": 4282989,
+    "sha256": "bb7b0bbf38c2e24b91e829a7632b3ab215d7f567c8f3740831218a5fb65b6eff",
+    "payloads": 1432,
+    "manifestSha256": "416fb8beaff34a35c3e5b8865ff5d99756358659d118b5e3a5ad0265ea4ca9ef"
+  },
+  "limits": [
+    "All current qualification reported here executed at c803525a after integration of master9131. The d00 primary37/91/14 passed but its ordinary269/270 retained an old child recovery oracle. That oracle was reviewed and fixed, its four focused cases passed and are mandatory in the current95-row lane. Earlier 7d82 native proof is retained at its actual source; that raw LeaseDispatch manifest mislabels one mutation as witness (11/18 declared vs12/17 semantic). The d00 successor fixed the role. The current c803 successor freshly executes all lanes and the repaired child oracle; no predecessor qualification is carried forward.",
+    "95 native controller/test rows include4 unsafe EmptyLookup caller controls. Worker XML is subordinate evidence, not additional test rows. Native regression selections overlap these rows.",
+    "External work is a fixture-owned controller Task with actual SQL effects and join, not provider-native jobs, a database restart, or proof of global exactly-once.",
+    "Clean wake-CAS fixtures order post-native facade acknowledgements through winner body/result; independent-root ambiguity is covered separately by native recovery and finite experiments.",
+    "Same-authoring-session Astra technical approval does not establish outside-session or owner acceptance. PR51 inherited dependency and its acceptance/merge authority remain separate.",
+    "Final R08 qualification must execute the final actual branch HEAD with hosted checkout/check/artifact identities; no whole-tree qualification is inherited by a later evidence commit."
+  ]
+}

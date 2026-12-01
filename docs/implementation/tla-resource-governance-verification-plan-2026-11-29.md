@@ -77,7 +77,7 @@ models for similar names. Do not begin implementation of R01 before its design g
 | R02 — queues and resize | Do upsize/downsize/release/cancel races preserve the specified partition-wide eligible FIFO prefix, conditional disjoint progress and issued/quarantined capacity? | Local qualification complete at51e9f491:24 provider rows,21 profiles,9 source mutants/18 positives,194 ordinary cases; Astra approved. |
 | R03 — grant ownership and adoption | Which committed grant survives workflow publication/CAS loss, crash or replacement, and when can it be adopted or released? | Local qualification complete at f0a24648:143 runtime rows,33 profiles,8 OS cuts,1 old-binary case,15 source mutants/30 positives; metadata f6eea6eb passed324 guards/40 specs and12 packages. Astra approved; final actual-head/hosted gates remain open. |
 | R04 — grant wake and continuation | Can duplicate/stale wakes, ingress/timeout or host replacement drive an unowned continuation or lose newly runnable work? | Local qualification complete at25d11f4f:10 profiles,28 rows (4 unsafe-caller controls),5 source faults/10 positives,324 guards/40 specs/12 packages and243 ordinary rows; Astra reviewed; final actual-head/hosted gates open. |
-| R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Runtime721fe5a9 and corrected-role d00 source qualified37/91/14; broader regression found one old child-recovery oracle, reviewed and fixed atf36. Master9131 integration approved with95 mandatory runtime rows. Fresh integrated37/95/14 plus regressions/packages/guards pending; no prior whole-tree qualification carried forward. |
+| R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Local qualification complete atc803525a with master9131:37 profiles,95 rows (4 unsafe caller controls),14 faults/28 positives,143 R03 +33 policy/capacity +270 ordinary +1 masterPG rows,12 packages,324 guards,40 specs. All three Astra peers approved exact4.28MB packet; final R08 actual-head/hosted gates remain open. |
 | R06 — confirmation and quarantine | Do concurrent/replayed Released/AlreadyConfirmed receipts identify the complete original ticket set and preserve quarantine on mismatch? | Pending; two-pool and stale-confirmer schedules, operator outcome correspondence. |
 | R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | Pending; corruption/unsupported states and provider parity scoped explicitly. |
 | R08 — final area qualification | Does the final actual branch head satisfy all scoped model/runtime/control/provider/process/package/CI gates? | Pending; final source freeze, exact hosted artifacts, compact closeout and final HEAD CI. |
@@ -163,3 +163,12 @@ result externally/read-only rather than creating a self-referential commit loop.
   Astra approved LeaseDispatch41b9f67c bounded development gate:30 profiles,
   normal8,050,915 distinct/zero queue,12 named mutation and17 reachability traces.
   Runtime repair and fresh current-source/provider/guard/hosted gates remain open.
+
+- R05 local evidence atc803525a integrates master9131 and freshly passes37 model
+  profiles/95 native rows/14 faults with28 positive flanks plus the scoped current
+  regressions, packages,324 guards and40 specs. Three Astra6.2 peers independently
+  approved the exact archive (1,432 payloads,4,282,989bytes). Historical7d raw role
+  metadata and d00 ordinary269/270 remain attributable to those actual trees; the
+  child acknowledgement-loss oracle was reviewed and corrected, then all270
+  ordinary identities passed on c803. No full-tree proof is inherited by a later
+  evidence commit. R06/R07 and final actual-head hosted R08 remain pending.
