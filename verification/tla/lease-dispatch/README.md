@@ -65,3 +65,10 @@ and byte-identical source/configs. Earlier timed-out or semantically deficient
 model drafts are development artifacts and earn no qualification credit. The
 normal search and all traces require Astra6.2 implementation/evidence review
 before the R05 runtime repair. No liveness assumptions are hidden in safety.
+
+The 30 profiles comprise one normal search, twelve fault mutations and seventeen
+reachability witnesses. Roles follow the actual Fault/Goal constants: normal uses
+None/None, a mutation enables Fault with Goal=None, and a reachability witness uses
+Fault=None with a non-None Goal. LeaseDispatchReuseWitness is a fault mutation:
+its name describes the reused admission witness, not a reachability experiment.
+The qualification preflight checks this correspondence before launching TLC.

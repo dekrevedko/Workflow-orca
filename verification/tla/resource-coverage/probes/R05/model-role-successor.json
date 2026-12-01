@@ -1,0 +1,25 @@
+{
+  "baseRevision": "7d82dd4dcba9e8570293d538a5680e27d14f20b4",
+  "files": [
+    {
+      "path": "verification/tla/lease-dispatch/profiles.json",
+      "beforeSha256": "637e0b5da16c924ba60a7dc762ba2bb56c47984b2581c6f53ecda583c4c961ce",
+      "afterSha256": "3fc7f77bf01b479cd2e4c212fcca2b142017e2b450c894a5d873f9102c29f521"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R05-model-inventory.json",
+      "beforeSha256": "6e2a02ff5addf25162197e30b4ab488cfe4617961f24d39d67e192270087d311",
+      "afterSha256": "1ad93e647c8911ace1f90e09e55d441aed8592483135e1bc644f2b8e41be9bbd"
+    },
+    {
+      "path": "scripts/verification/test_resource_settlement_qualification.py",
+      "beforeSha256": "27b786d15c3cbecd97e23e9d96e529ffe9cd71fa4c14e7174ce1c1da33ebcac9",
+      "afterSha256": "e6ecc95b60b747d2718accbd3691136b88d0dfea1c1d91d5162a2fbd270c637a"
+    },
+    {
+      "path": "verification/tla/lease-dispatch/README.md",
+      "beforeSha256": "a9b2863d016788401c6109ba3106a610c6ab7082b9d0942cf25be9f3d7379ce8",
+      "afterSha256": "9e9a5ea7b43c189ed4d7416a27e1227a61013abdd4f530ba24f59b4394768ef0"
+    }
+  ]
+}

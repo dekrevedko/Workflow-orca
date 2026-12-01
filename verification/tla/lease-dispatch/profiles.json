@@ -127,7 +127,7 @@
   },
   {
     "name": "LeaseDispatchReuseWitness",
-    "kind": "witness",
+    "kind": "mutation",
     "config": "LeaseDispatchReuseWitness.cfg",
     "expected": "NoFreshReuse"
   },

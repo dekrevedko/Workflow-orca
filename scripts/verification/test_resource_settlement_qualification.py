@@ -16,7 +16,7 @@ COUNTERS = {'total', 'executed', 'passed', 'failed', 'error', 'timeout', 'aborte
             'inconclusive', 'passedButRunAborted', 'notRunnable', 'notExecuted',
             'disconnected', 'warning', 'completed', 'inProgress', 'pending'}
 RUNTIME_SHA = '7ba9613b56933a8a2cc5183fb32fa062e69353d95747d2f07437009004361546'
-MODELS_SHA = '6e2a02ff5addf25162197e30b4ab488cfe4617961f24d39d67e192270087d311'
+MODELS_SHA = '1ad93e647c8911ace1f90e09e55d441aed8592483135e1bc644f2b8e41be9bbd'
 CONTROLS_SHA = '97400c54e6fa3f00ac681e5a2f674dbf0e625e9f10caaa5ba974614c8487b041'
 
 
@@ -187,6 +187,17 @@ def models(registry, output, revision, source_inputs):
         profiles = json.loads((directory / 'profiles.json').read_text(encoding='utf-8'))
         assert len(profiles) == model['count']
         assert len({p['name'] for p in profiles}) == len(profiles)
+        if module == 'LeaseDispatch':
+            kinds = [p['kind'] for p in profiles]
+            assert {kind: kinds.count(kind) for kind in set(kinds)} == {'normal': 1, 'mutation': 12, 'witness': 17}
+            for profile in profiles:
+                config = (directory / profile['config']).read_text(encoding='utf-8')
+                faults = re.findall(r'^\s*Fault\s*=\s*"([^"]+)"\s*$', config, re.M)
+                goals = re.findall(r'^\s*Goal\s*=\s*"([^"]+)"\s*$', config, re.M)
+                assert len(faults) == len(goals) == 1, '[R05.ProfileRole] Fault and Goal must be explicit'
+                fault, goal = faults[0], goals[0]
+                role = 'normal' if fault == goal == 'None' else 'mutation' if fault != 'None' and goal == 'None' else 'witness' if fault == 'None' and goal != 'None' else 'invalid'
+                assert profile['kind'] == role, '[R05.ProfileRole] Experiment kind must match its actual Fault/Goal'
         if module == 'LateProtectedStep':
             assert re.search(r'^PROPERTIES AfterProofProgress EventualReuse\s*$', (directory / 'Progress.cfg').read_text(), re.M)
     results = []
