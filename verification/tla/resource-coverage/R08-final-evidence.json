@@ -1,0 +1,218 @@
+{
+  "schemaVersion": 1,
+  "status": "reviewed-precursor-hosted-evidence-final-checkpoint-ci-required",
+  "sourceRevision": "b504cc731a21d586d99b99e96d0b94da1e0ba05b",
+  "sourceTree": "61289841550f96cf64feca9c7913c9933f35eb2c",
+  "masterRevision": "9131aacc9b33e66d1e74944af0129795fc9367ac",
+  "pr": "https://github.com/dekrevedko/Workflow-orca/pull/54",
+  "dependency": "Unmerged PR51 E/D source; no merge or release",
+  "reviewAuthority": "Astra6.2 same-authoring-session technical reviews; no outside author/owner/deploy approval",
+  "hosted": {
+    "workflows": 13,
+    "jobs": 76,
+    "artifacts": 75,
+    "allSuccessful": true,
+    "checkoutCategories": {
+      "exactHead": 57,
+      "observedIntegration": 18,
+      "metadataOnly": 1
+    },
+    "runs": [
+      {
+        "workflow": ".github/workflows/ci.yml",
+        "id": 46739346862,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46739346862"
+      },
+      {
+        "workflow": ".github/workflows/dag-child-join.yml",
+        "id": 46739347289,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46739347289"
+      },
+      {
+        "workflow": ".github/workflows/durable-protocols.yml",
+        "id": 46739347009,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46739347009"
+      },
+      {
+        "workflow": ".github/workflows/durable-resource-grant.yml",
+        "id": 46739347340,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46739347340"
+      },
+      {
+        "workflow": ".github/workflows/durable-step-outcome.yml",
+        "id": 46739347125,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46739347125"
+      },
+      {
+        "workflow": ".github/workflows/durable-wait-handoff.yml",
+        "id": 46739346885,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46739346885"
+      },
+      {
+        "workflow": ".github/workflows/ephemeral-protocols.yml",
+        "id": 46739346847,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46739346847"
+      },
+      {
+        "workflow": ".github/workflows/late-protected-step.yml",
+        "id": 46739347032,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46739347032"
+      },
+      {
+        "workflow": ".github/workflows/lease-confirmation-race.yml",
+        "id": 46739347103,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46739347103"
+      },
+      {
+        "workflow": ".github/workflows/resource-governance.yml",
+        "id": 46739346991,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46739346991"
+      },
+      {
+        "workflow": ".github/workflows/resource-installed.yml",
+        "id": 46739347093,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46739347093"
+      },
+      {
+        "workflow": ".github/workflows/start-idempotency.yml",
+        "id": 46739346882,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46739346882"
+      },
+      {
+        "workflow": ".github/workflows/wait-ownership.yml",
+        "id": 46739347077,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46739347077"
+      }
+    ],
+    "artifactZipBytes": 31749085,
+    "artifactRawMembers": 4842
+  },
+  "resource": {
+    "maintainedLanes": 23,
+    "nativeRuntimeRows": 452,
+    "wireRegressions": 3,
+    "modelExecutions": 169,
+    "distinctBoundedProfiles": 133,
+    "modelNativeOutcomes": {
+      "normalExit0CompleteEmptyQueue": 18,
+      "namedInvariantExit12": 144,
+      "soleConfiguredTemporalExit13": 7
+    },
+    "caseQualifiedFaultExecutions": 107,
+    "positiveFlankExecutions": 214,
+    "rawControlRows": {
+      "expectedFailed": 113,
+      "passed": 226
+    },
+    "zeroSurvivorsTimeoutsCompilerOrSkippedKillCredit": true
+  },
+  "installed": {
+    "sqlProviders": [
+      "PostgreSQL",
+      "SQLServer"
+    ],
+    "journeyProcesses": 6,
+    "independentBclMetadataProcesses": 1,
+    "packageFeed": 12,
+    "restoredProductPackages": 8,
+    "peMetadataMeasurements": 13,
+    "offlineReviewerResolverAndOptimizedRejections": 5,
+    "infrastructureRows": 324,
+    "strictItems": 40,
+    "ordinaryRows": 304,
+    "actualDamagedCandidateTrees": 2,
+    "buildWarnings": 0,
+    "buildErrors": 0,
+    "installedHarnessRejections": 36,
+    "harnessBreakdown": {
+      "pythonEvidenceManifestXmlValidationCases": 35,
+      "actualPostPopenChildIoFailureKillJoinCase": 1
+    }
+  },
+  "inherited": {
+    "integrationXmlRows": 38,
+    "exactHeadD04XmlRows": 8,
+    "coldCases": 8,
+    "durableControlKills": 40,
+    "durablePositiveFlankSuiteExecutions": 12,
+    "hostingInventory": {
+      "total": 145,
+      "ordinary": 135,
+      "docker": 10,
+      "retainedPriorRows": 143,
+      "addedPacingRows": 2
+    }
+  },
+  "rawAudit": {
+    "nonFixtureTrx": 472,
+    "syntheticEphemeralTrxExcluded": 16,
+    "ephemeralValidatorChecks": 49,
+    "noNamedFaultCreditFromGenericHashReferenceAlone": true
+  },
+  "packet": {
+    "path": "R08-final-evidence.zip",
+    "sha256": "289715718a6b6715f1b7e8d9b4d9ca2fda2fb46b81198b3194cb347e5cce6579",
+    "bytes": 13744145,
+    "retainedResourceArtifacts": 24,
+    "resourceDistinctPayloads": 1720,
+    "members": 2164,
+    "format": "All resource raw members content-addressed once plus all75 artifact member/service provenance, reports and executed offline auditors; original ZIP containers retained locally and hosted until service expiration"
+  },
+  "reports": [
+    {
+      "path": "astra-formal-review/b504-model-verification.json",
+      "sha256": "03c1146e035d90567593445faadf8b7ddce569b87c48bac5d8e6472c0e221c66"
+    },
+    {
+      "path": "astra-formal-review/b504-all-runtime-and-controls-verified.json",
+      "sha256": "a687873ea3c01a318f042de12c4e248f0457d6c328baea9509eaca5fae1312ea"
+    },
+    {
+      "path": "astra-installed-zip-review.json",
+      "sha256": "32c1afe605ffe5c48220dae0fd63f558d89ec0aaba7a88bee2f09c4ef86bca99"
+    },
+    {
+      "path": "inherited-case-review.json",
+      "sha256": "f2755660fa0a0b7622ad05730bb60c41d5530a19218e29e03e60665881d5f066"
+    },
+    {
+      "path": "payload-audit.json",
+      "sha256": "e54e57897f61b2e4e063501843f696c9ed4fa0a121453192dd6f1571cbbeaa0f"
+    },
+    {
+      "path": "provenance/qualification.json",
+      "sha256": "cf7995f96cc8131350f0ac0e5f7938ae20eb68ad713f5e202071c9279b8d0914"
+    },
+    {
+      "path": "offline-auditor-entrypoint-controls.json",
+      "sha256": "d1327fa70411a636be4bf159d1771f95b45ac36a8a1fd5a8df07a213f45913a6"
+    }
+  ],
+  "qualificationLimits": [
+    "Counts are case-qualified executions, not globally unique behaviors or patches",
+    "Models are bounded protocol checks, not implementation refinement proofs",
+    "Trusted release confirmation requires definite physical settlement or external fencing",
+    "SQLServer remains experimental",
+    "C2 local affected durable evidence remains at82f5673b; not relabeled asC3",
+    "Precursor CI is not final evidence/status HEAD qualification"
+  ],
+  "finalHeadGate": {
+    "required": true,
+    "trigger": "Push reviewed closeout/status commit; all13 applicable workflows/76jobs/75artifacts must execute at that immutable source",
+    "attestation": "Read-only ignored R08-final-head-attestation.json and PR54 completion record; no self-referential follow-up commit",
+    "noMergeReleaseOrNextArea": true
+  }
+}

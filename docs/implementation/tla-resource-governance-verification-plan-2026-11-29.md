@@ -1,7 +1,12 @@
 # Resource-governance protocol verification plan
 
-Status: R00–R07 locally qualified. R07 code/regressions remain at c458bca4; its reviewed five-owner documentation/guard successor passes fresh324/40 at0da3098c. R08 installed/whole-area/final-head hosted gates remain open. The owner authorized automatic
-sequential completion of this area, with Astra 6.2 reviews and periodic master sync.
+Status: R00–R08 source, test and precursor hosted evidence gates are reviewed at
+b504cc73. The final evidence/status checkpoint is qualified only when its own
+PR54 hosted matrix and source-bound read-only attestation pass; see R08-closeout.md
+and R08-final-evidence.json. The PR54 completion record carries the final commit,
+run and artifact identities without a self-referential evidence commit loop.
+The owner authorized automatic sequential completion, Astra 6.2 reviews and
+periodic master synchronization.
 This file is the resumable plan; a planning checkbox is not execution evidence.
 
 Branch: `codex/resource-governance-tla-coverage`.
@@ -80,7 +85,7 @@ models for similar names. Do not begin implementation of R01 before its design g
 | R05 — protected body and physical settlement | Can recovery/retry/termination enter a protected body without the exact scoped obligation, or release capacity before definite return/fence? | Local qualification complete atc803525a with master9131:37 profiles,95 rows (4 unsafe caller controls),14 faults/28 positives,143 R03 +33 policy/capacity +270 ordinary +1 masterPG rows,12 packages,324 guards,40 specs. All three Astra peers approved exact4.28MB packet; final R08 actual-head/hosted gates remain open. |
 | R06 — confirmation and quarantine | Do concurrent/replayed Released/AlreadyConfirmed receipts identify the complete original ticket set and preserve quarantine on mismatch? | Local qualification complete ate5a2d3c1:15profiles,33runtime rows,13faults/26flanks,9harness negatives,R05reg95/R03reg143/policy33/ordinary270/masterPG1,12packages/324guards/40specs. All three Astra peers approved exact1.37MB623-payload packet; see R06-astra-evidence-review.md. Final R08 actual-head/hosted gates remain open. |
 | R07 — management and current-state recovery | Do latest-state reads, version/CAS/backoff, configuration changes and public management/installed-package paths preserve authoritative accounting? | Local qualification complete: c458bca4 passes96runtime+3wire/36reusedprofiles/43faults+86flanks/all608requiredregressions/12packages/324guards/40specs. Exact five-owner docs/guard/pin successor0da3098c freshly passes324/40/12packages; allthreeAstra peers approve split-source closeout. See R07-astra-replay-owner-evidence-review.md. Installed/whole-area/final-head hosted remains R08. |
-| R08 — final area qualification | Does the final actual branch head satisfy all scoped model/runtime/control/provider/process/package/CI gates? | Design1fc688fd and exact seven-file implementationabfb75de approved by allthreeAstra peers. Both SQL development journeys+36harness/checkout/4optimized controls pass with earlier0dapackages. Clean committed head readiness,23resource lanes/inherited campaigns and actual finalHEAD CI remain pending. |
+| R08 — final area qualification | Does the final actual branch head satisfy all scoped model/runtime/control/provider/process/package/CI gates? | Implementation b504cc73 passes all13 hosted workflows/76jobs/75artifacts, all23resource lanes (452native+3wire,169model executions/133distinct,107faults/214flanks), installedSQL/36harness/12packages/324guards/40strict/304ordinary and bothdamagedtrees. Astra reviews and compact raw evidence are in R08-final-evidence.json and R08-astra-evidence-review.md. The evidence/status successor requires its own actualHEAD CI and read-only attestation recorded on PR54; earlier green results do not satisfy that final gate. |
 
 ## Existing foundations to verify
 
@@ -383,3 +388,21 @@ result externally/read-only rather than creating a self-referential commit loop.
   expression successor83eb27aa/designfa081957, preserving all9cases/oracles and
   requiringfresh9kills/18flanks. No product change; allother22resource jobs passed
   the earlierE931campaign. Currentactual-final-HEAD hosted qualification staysopen.
+
+- R08 implementation b504cc73/tree61289841 passes all13applicable hosted workflows,
+  76successful jobs and75downloaded service-digest-matched artifacts. Allthree
+  Astra peers approve the source-bound native evidence:452selected passing rows,
+  3wire workers,169TLCexecutions/133distinct profiles,107case-qualified source
+  faults/214passingflanks; all472nonfixtureTRXs inspected. Installed public
+  packages pass sixproviderjourneys+separatePEhelper,36harness rejections,
+  12packages/8restoredproducts,324Infrastructure/40strict/304ordinary,2actual
+  damagedtrees andcheckout/optimizedentrypoint negatives. Offline reviewer
+  resolver negatives are separately counted. All75artifacts have actual producing
+  job/attempt/check/uploadID/digest provenance;57head/18observedmerge/1metadata.
+  Inherited ordinary Hosting retains143priornames andadds2pacingrows,145=135+10;
+  separately audited inherited controls/restart/consumer/package outputs retain
+  their actual source. Fresh affectedDqualification remains attributed to82f.
+  See compact R08-final-evidence.zip/.json andexactreview. Commit the coherent
+  closeout and repeatall13/76/75 atits actualHEAD. Record that finalresult in
+  PR54 andignored R08-final-head-attestation.json without amendingthecheckpoint.
+  No merge/release/outsideapproval ornextarea is implied.
