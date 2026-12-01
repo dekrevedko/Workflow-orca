@@ -17,7 +17,7 @@ COUNTERS = {'total', 'executed', 'passed', 'failed', 'error', 'timeout', 'aborte
             'disconnected', 'warning', 'completed', 'inProgress', 'pending'}
 RUNTIME_SHA = 'fc2a2506135cce8e513d30a1f068ed93913116e16903337084c3aa8f2333f950'
 MODELS_SHA = '1ad93e647c8911ace1f90e09e55d441aed8592483135e1bc644f2b8e41be9bbd'
-CONTROLS_SHA = '018175add589b515906b7fba734f4b914ae7bcb4d1681df751b9b3dea529e1b6'
+CONTROLS_SHA = '755abce646d32317563e4b82a18425411f3fa7998244ed75db26461eb709b571'
 
 
 def sha(path):
