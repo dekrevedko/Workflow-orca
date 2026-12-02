@@ -126,8 +126,10 @@ public sealed partial class DagFacadeTests
             await StopAsync(host);
         }
     }
-    [Fact]
-    public async Task CapacityDenialRechecksTerminalState()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CapacityDenialRechecksTerminalOrFaultedState(bool fault)
     {
         using var deadline = Deadline(60);
         var token = deadline.Token;
@@ -157,10 +159,18 @@ public sealed partial class DagFacadeTests
         {
             var waiter = run.WaitForTerminalAsync(token).AsTask();
             await entered.Task.WaitAsync(token);
-            gate.TrySetResult();
-            await terminalCommitted.Task.WaitAsync(token);
+            if (fault)
+                await FaultAsync(host, run.RunId.Value, token);
+            else
+            {
+                gate.TrySetResult();
+                await terminalCommitted.Task.WaitAsync(token);
+            }
             release.TrySetResult();
-            (await waiter.WaitAsync(token)).Status.Should().Be(DagRunStatus.Succeeded);
+            if (fault)
+                await Assert.ThrowsAsync<DagRunFaultedException>(() => waiter.WaitAsync(token));
+            else
+                (await waiter.WaitAsync(token)).Status.Should().Be(DagRunStatus.Succeeded);
         }
         finally
         {
@@ -170,9 +180,10 @@ public sealed partial class DagFacadeTests
         }
     }
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task CapacityDenialWithNewerPendingSnapshotStillThrows(bool renewal)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task CapacityDenialRequiresAnAdvancedSettledSnapshot(bool renewal, bool alreadyFaulted)
     {
         using var deadline = Deadline(90);
         var token = deadline.Token;
@@ -201,6 +212,7 @@ public sealed partial class DagFacadeTests
         try
         {
             var runs = host.Services.GetRequiredService<DurableDagRunStore>();
+            if (alreadyFaulted) await FaultAsync(host, run.RunId.Value, token);
             var before = (await runs.ReadAsync(run.RunId.Value, token))!;
             var wait = notifications.WaitForChangeAsync(run.RunId.Value, before.StreamVersion, token).AsTask();
             if (renewal)
@@ -209,25 +221,32 @@ public sealed partial class DagFacadeTests
                 clock.Advance(TimeSpan.FromSeconds(8));
             }
             await entered.Task.WaitAsync(token);
-            probe.RewriteCheckpoint = checkpoint =>
+            if (alreadyFaulted)
             {
-                var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
-                options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
-                using var document = System.Text.Json.JsonDocument.Parse(checkpoint.Payload);
-                var original = System.Text.Json.JsonSerializer.Deserialize<OrcaCore.Abstractions.Durable.Dag.DagRunSnapshotV1>(
-                    document.RootElement.GetProperty("snapshot"), options)!;
-                var next = checkpoint.StreamVersion.Next();
-                var updated = original with { StreamVersion = next };
-                var payload = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+                before.State.Should().Be(DagRunStateV1.IntegrityFault);
+            }
+            else
+            {
+                probe.RewriteCheckpoint = checkpoint =>
                 {
-                    aggregateKind = "dag-run-v1", version = 1, runId = updated.RunId,
-                    streamVersion = next.Value, snapshot = updated
-                }, options);
-                return checkpoint with { StreamVersion = next, Payload = payload,
-                    Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(payload)).ToLowerInvariant() };
-            };
-            var after = (await runs.ReadAsync(run.RunId.Value, token))!;
-            after.StreamVersion.Value.Should().BeGreaterThan(before.StreamVersion.Value);
+                    var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+                    options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+                    using var document = System.Text.Json.JsonDocument.Parse(checkpoint.Payload);
+                    var original = System.Text.Json.JsonSerializer.Deserialize<DagRunSnapshotV1>(
+                        document.RootElement.GetProperty("snapshot"), options)!;
+                    var next = checkpoint.StreamVersion.Next();
+                    var updated = original with { StreamVersion = next };
+                    var payload = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+                    {
+                        aggregateKind = "dag-run-v1", version = 1, runId = updated.RunId,
+                        streamVersion = next.Value, snapshot = updated
+                    }, options);
+                    return checkpoint with { StreamVersion = next, Payload = payload,
+                        Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(payload)).ToLowerInvariant() };
+                };
+                var after = (await runs.ReadAsync(run.RunId.Value, token))!;
+                after.StreamVersion.Value.Should().BeGreaterThan(before.StreamVersion.Value);
+            }
             release.TrySetResult();
             await Assert.ThrowsAsync<DurableDagObserverCapacityException>(() => wait);
         }

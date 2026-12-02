@@ -145,7 +145,7 @@ internal sealed class DurableDagNotifications(IWorkflowEventStore events, Durabl
                     throw new InvalidOperationException("DAG run does not exist.");
                 var current = await ReadAsync(runId, token).ConfigureAwait(false);
                 if (subscribed.Outcome == DagRunSubscribeOutcomeV1.CapacityExceeded)
-                    return RequireSettledAfterCapacity(current);
+                    return RequireSettledAfterCapacity(current, afterVersion);
                 if (current.StreamVersion.Value > afterVersion.Value) return current;
                 if (subscribed.Outcome == DagRunSubscribeOutcomeV1.AlreadyChanged) continue;
                 var capacityExceeded = false;
@@ -165,7 +165,7 @@ internal sealed class DurableDagNotifications(IWorkflowEventStore events, Durabl
                         throw new InvalidOperationException("DAG run no longer exists.");
                 }
                 current = await ReadAsync(runId, token).ConfigureAwait(false);
-                if (capacityExceeded) return RequireSettledAfterCapacity(current);
+                if (capacityExceeded) return RequireSettledAfterCapacity(current, afterVersion);
                 if (current.StreamVersion.Value > afterVersion.Value) return current;
             }
             finally
@@ -183,8 +183,9 @@ internal sealed class DurableDagNotifications(IWorkflowEventStore events, Durabl
     private async ValueTask<DagRunSnapshotV1> ReadAsync(Guid id, CancellationToken token) =>
         await runs.ReadAsync(id, token).ConfigureAwait(false) ?? throw new InvalidOperationException("DAG run does not exist.");
 
-    private static DagRunSnapshotV1 RequireSettledAfterCapacity(DagRunSnapshotV1 current) =>
-        current.State is DagRunStateV1.Succeeded or DagRunStateV1.Failed or DagRunStateV1.Cancelled or DagRunStateV1.IntegrityFault
+    private static DagRunSnapshotV1 RequireSettledAfterCapacity(DagRunSnapshotV1 current, StreamVersion afterVersion) =>
+        current.StreamVersion.Value > afterVersion.Value &&
+        current.State is (DagRunStateV1.Succeeded or DagRunStateV1.Failed or DagRunStateV1.Cancelled or DagRunStateV1.IntegrityFault)
             ? current : throw new DurableDagObserverCapacityException();
 
     // A null version identifies the separate, child-only recheck lane.
