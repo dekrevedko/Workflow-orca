@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using OrcaCore.Abstractions.Durable.Dag;
 using OrcaCore.Durable.Hosting.Dag;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Providers.Dag;
@@ -133,7 +134,15 @@ public sealed partial class DagFacadeTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var probe = new DagEventStoreProbe();
+        var terminalCommitted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var probe = new DagEventStoreProbe
+        {
+            AfterAppend = batch =>
+            {
+                if (batch.DagRun?.Records.Any(record => record.Kind == DagRunRecordKindV1.Terminal) == true)
+                    terminalCommitted.TrySetResult();
+            }
+        };
         var (host, run) = await StartGatedRunAsync(gate, "observer-capacity-terminal", token, probe);
         probe.BeforeSubscription = async (subscription, cancellationToken) =>
         {
@@ -149,8 +158,7 @@ public sealed partial class DagFacadeTests
             var waiter = run.WaitForTerminalAsync(token).AsTask();
             await entered.Task.WaitAsync(token);
             gate.TrySetResult();
-            while ((await run.GetSnapshotAsync(token)).Status != DagRunStatus.Succeeded)
-                await Task.Delay(20, token);
+            await terminalCommitted.Task.WaitAsync(token);
             release.TrySetResult();
             (await waiter.WaitAsync(token)).Status.Should().Be(DagRunStatus.Succeeded);
         }
@@ -173,7 +181,7 @@ public sealed partial class DagFacadeTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var probe = new DagEventStoreProbe();
         var (host, run) = await StartGatedRunAsync(gate, "capacity-newer-" + renewal, token, probe);
-        var clock = new FakeTimeProvider();
+        var clock = new RecordingTimeProvider();
         var notifications = new DurableDagNotifications(probe,
             host.Services.GetRequiredService<DurableDagRunStore>(),
             host.Services.GetRequiredService<DurableDagHostIdentity>(), clock);
@@ -195,11 +203,10 @@ public sealed partial class DagFacadeTests
             var runs = host.Services.GetRequiredService<DurableDagRunStore>();
             var before = (await runs.ReadAsync(run.RunId.Value, token))!;
             var wait = notifications.WaitForChangeAsync(run.RunId.Value, before.StreamVersion, token).AsTask();
-            while (renewal && !entered.Task.IsCompleted)
+            if (renewal)
             {
+                (await clock.FirstTimer.Task.WaitAsync(token)).Should().Be(TimeSpan.FromSeconds(8));
                 clock.Advance(TimeSpan.FromSeconds(8));
-                await Task.WhenAny(entered.Task, Task.Delay(20, token));
-                token.ThrowIfCancellationRequested();
             }
             await entered.Task.WaitAsync(token);
             probe.RewriteCheckpoint = checkpoint =>
@@ -280,13 +287,16 @@ public sealed partial class DagFacadeTests
     {
         private readonly FakeTimeProvider inner = new();
         internal List<TimeSpan> Delays { get; } = [];
+        internal TaskCompletionSource<TimeSpan> FirstTimer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public override DateTimeOffset GetUtcNow() => inner.GetUtcNow();
         public override long GetTimestamp() => inner.GetTimestamp();
         public override long TimestampFrequency => inner.TimestampFrequency;
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             Delays.Add(dueTime);
-            return inner.CreateTimer(callback, state, dueTime, period);
+            var timer = inner.CreateTimer(callback, state, dueTime, period);
+            FirstTimer.TrySetResult(dueTime);
+            return timer;
         }
         internal void Advance(TimeSpan duration) => inner.Advance(duration);
     }
