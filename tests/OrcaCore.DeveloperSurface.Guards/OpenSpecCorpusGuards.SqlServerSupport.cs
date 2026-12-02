@@ -51,7 +51,7 @@ public sealed partial class OpenSpecCorpusGuards
         ValidateTaskReference(root, new(SqlSupportChange, "1.2", state));
         ValidateTaskReference(root, new(SqlSupportChange, "2.1", state));
         return ValidateAmendmentOwners(root, active, contract, SqlSupportChange, SqlSupportSynchronized,
-            (path, text) => BeforeReadinessWaitGuide(root, path, BeforeAddressedWake(root, path, BeforeSqlContinuationIntegration(root, path, text, false))));
+            (path, text) => BeforeSupportGuideUpdates(root, path, BeforeAddressedWake(root, path, BeforeSqlContinuationIntegration(root, path, text, false))));
     }
 
     // The two approved changes commute; validate both entire parent paths before
@@ -85,8 +85,14 @@ public sealed partial class OpenSpecCorpusGuards
         return removeSql ? continuationParent : sqlParent;
     }
 
-    private static string BeforeReadinessWaitGuide(string root, string path, string current)
+    private static string BeforeSupportGuideUpdates(string root, string path, string current)
     {
+        if (path == "docs/packages.md")
+        {
+            Sha256(current).Should().Be("6ffe6bd0b5eafc879fddc313bbea6b1003d7acffcf9061cea22f64ddf0749e8a",
+                "only the reviewed description of the packed companion and DAG checks may be projected");
+            return DagFacadeApprovedHistory.TextAt(root, "057ec062959c2a7f4703a3ae16138f821836abf1", path);
+        }
         if (path != "docs/production-readiness.md") return current;
         Sha256(current).Should().Be("8d3f63834558acf79be67acf2bd1fb50c54d819efbfdcb4a1f707be60e60c526",
             "only the reviewed correction to the readiness guide's completion waits may be projected");
@@ -96,7 +102,7 @@ public sealed partial class OpenSpecCorpusGuards
     internal static string BeforeSqlSupport(string root, string path, string current)
     {
         if (!SqlSupportSynchronized) return current;
-        current = BeforeSqlContinuationIntegration(root, path, BeforeReadinessWaitGuide(root, path, current), false);
+        current = BeforeSqlContinuationIntegration(root, path, BeforeSupportGuideUpdates(root, path, current), false);
         var contract = ReadSqlSupportContract(root);
         var row = contract.GetProperty("documents").EnumerateArray().SingleOrDefault(item => item.GetProperty("path").GetString() == path);
         if (row.ValueKind != JsonValueKind.Undefined)
