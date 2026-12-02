@@ -59,7 +59,10 @@ internal sealed partial class SqlServerWorkflowStore
         return statistics with { Pressure = pressure };
     }
 
-    private DagRunSqlStore DagStore => new(() => new SqlConnection(documents.ConnectionString), true,
+    private DagRunSqlStore? dagStore;
+    private DagRunSqlStore DagStore => LazyInitializer.EnsureInitialized(ref dagStore, CreateDagStore);
+
+    private DagRunSqlStore CreateDagStore() => new(() => new SqlConnection(documents.ConnectionString), true,
         SqlServerSchema.QuoteSchema(documents.Schema) + ".", DagTransactionClock,
         exception => exception is SqlException { Number: 2601 or 2627 }, documents.InitializeAsync,
         async (connection, transaction, token) =>

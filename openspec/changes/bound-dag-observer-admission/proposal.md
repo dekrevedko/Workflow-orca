@@ -20,13 +20,17 @@ providers still pay per-subscription work when an append generates its first add
 
 ## Capabilities
 
+### New Capabilities
+
+None.
+
 ### Modified Capabilities
 
-- `management-and-querying` defines the capacity outcome for public DAG terminal waiting.
-- `developer-facing-surface` keeps the public wait signature and specifies the additional outcome.
-- `durable-runtime` defines the internal child-observation fallback at saturation.
-- `durable-persistence-and-outbox` defines atomic admission, renewal and expiry maintenance.
-- `quality-and-verification` adds executable admission, wake and measurement evidence.
+- `management-and-querying`: Defines the capacity outcome for public DAG terminal waiting.
+- `developer-facing-surface`: Keeps the public wait signature and specifies the additional outcome.
+- `durable-runtime`: Defines the internal child-observation fallback at saturation.
+- `durable-persistence-and-outbox`: Defines atomic admission, renewal and expiry maintenance.
+- `quality-and-verification`: Adds executable admission, wake and measurement evidence.
 
 ## Impact
 

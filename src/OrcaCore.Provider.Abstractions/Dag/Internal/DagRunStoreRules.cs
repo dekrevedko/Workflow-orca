@@ -328,6 +328,9 @@ internal static class DagRunStoreRules
             return new(DagRunSubscribeOutcomeV1.AlreadyChanged, state.Snapshot.StreamVersion);
         if (subscription.AfterVersion != state.Snapshot.StreamVersion)
             throw Invalid("subscription is ahead of the run");
+        if ((old is null || old.ExpiresAt <= now) &&
+            state.Observers.Values.Count(observer => observer.ExpiresAt > now) >= DagRunSubscriptionV1.MaximumLivePerRun)
+            return new(DagRunSubscribeOutcomeV1.CapacityExceeded, state.Snapshot.StreamVersion);
         state.Observers[subscription.SubscriptionId] =
             new DagRunObserverRow(subscription, now + subscription.LeaseDuration);
         return new(DagRunSubscribeOutcomeV1.Subscribed, state.Snapshot.StreamVersion);

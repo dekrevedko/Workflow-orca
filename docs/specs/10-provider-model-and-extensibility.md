@@ -394,3 +394,15 @@ Caller-supplied writes, unaddressed progression, child work and settled or poiso
 their separate ownership. An identity collision rolls back the entire append. The
 [provider requirement](../../openspec/specs/durable-persistence-and-outbox/spec.md#requirement-addressed-dag-observers-retain-their-first-usable-wake)
 defines both commit orders and applies to InMemory, PostgreSQL and SQL Server.
+
+### DAG observer admission
+
+Each run admits up to 64 live subscriptions across host boots. Providers serialize admission with the
+committed head and effective run clock. A matching live renewal can proceed at capacity. An expired
+registration competes for a slot. A behind-head request returns the current head. At-head saturation
+returns `CapacityExceeded` and preserves existing registrations and notices.
+
+Ordinary relational mutations read live registrations and any exact identity they must verify.
+Maintenance scans bounded pages past protected poison and active claims, then rechecks expiry and
+ownership before removing eligible rows. Expired registrations occupy no live slots.
+[Provider admission requirement](../../openspec/specs/durable-persistence-and-outbox/spec.md#requirement-dag-observer-admission-is-bounded-per-run)

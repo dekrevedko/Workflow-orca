@@ -19,6 +19,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     internal static string BeforeDurableMetadata(string root, string path, string current)
     {
+        current = BeforeDagObserverSynchronization(root, path, current);
         current = BeforeD07Traceability(root, path, BeforeD07PrereleaseNotes(root, path, current));
         var row = ReadMetadataAmendment(root).GetProperty("edits").EnumerateArray()
             .SingleOrDefault(edit => edit.GetProperty("path").GetString() == path);
@@ -51,7 +52,9 @@ public sealed partial class OpenSpecCorpusGuards
         foreach (var row in amendment.GetProperty("edits").EnumerateArray())
         {
             var path = row.GetProperty("path").GetString()!;
-            var current = BeforeD07Traceability(root, path, BeforeD07PrereleaseNotes(root, path, NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)))));
+            var live = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+            var current = BeforeD07Traceability(root, path,
+                BeforeD07PrereleaseNotes(root, path, BeforeDagObserverSynchronization(root, path, live)));
             Sha256(current).Should().Be(row.GetProperty("afterSha256").GetString());
             Sha256(BeforeDurableMetadata(root, path, current)).Should().Be(row.GetProperty("beforeSha256").GetString());
         }
@@ -295,6 +298,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     internal static string BeforeR07ReplayOwnerSynchronization(string root, string path, string current)
     {
+        current = BeforeDagObserverSynchronization(root, path, current);
         if (path is not ("docs/specs/09-requirements-management-operations.md" or
             "docs/specs/12-acceptance-criteria.md" or "docs/specs/17-selected-mode-capability-matrix.md" or
             "openspec/specs/durable-runtime/spec.md" or "openspec/specs/quality-and-verification/spec.md")) return current;
@@ -303,7 +307,7 @@ public sealed partial class OpenSpecCorpusGuards
             .SingleOrDefault(item => item.GetProperty("path").GetString() == path);
         if (row.ValueKind == JsonValueKind.Undefined) return current;
         // Check the live successor even when an earlier projection already supplied a parent buffer.
-        var live = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+        var live = BeforeDagObserverSynchronization(root, path, NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))));
         var prior = RequireR07ReplayOwner(root, row, live);
         return current == live ? prior : current;
     }
@@ -314,7 +318,7 @@ public sealed partial class OpenSpecCorpusGuards
         foreach (var row in value.GetProperty("documents").EnumerateArray())
         {
             var path = row.GetProperty("path").GetString()!;
-            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+            var current = BeforeDagObserverSynchronization(root, path, NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))));
             var prior = RequireR07ReplayOwner(root, row, current);
             BeforeR07ReplayOwnerSynchronization(root, path, current).Should().Be(prior);
             Action rollback = () => RequireR07ReplayOwner(root, row, prior);

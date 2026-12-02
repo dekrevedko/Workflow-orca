@@ -80,7 +80,7 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
-      "sha256": "971fca677bd74bbfb42d2a2c41ee3fdd2285954abc1778c237edcd602f921d79"
+      "sha256": "cd72b0f847570d459a5f70e20af020e2cce5de98299924ce505a814958698761"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
@@ -188,7 +188,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-      "sha256": "bb72247c254e2becba77ec8774c3c1b8ae034a0b375339e52f4d3017943cc983"
+      "sha256": "6537ad284198c4890482b104c28204b8e78048e98e0967507250a440bad3c6e8"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceGovernanceCertificationTests.cs",
@@ -212,7 +212,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-      "sha256": "a9c935769e2199220192f3a55151aef463c08eac592c5138ce0bd9736e050398"
+      "sha256": "4cfe5975157fcec9bb511f82cf3ecfeec990499ab84c597ddd88426ae1d7410a"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceOwnershipProcessTests.cs",
@@ -230,15 +230,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "e65d70fc5621e2f04c2e4a3d5d3bb83ac1adec7d74ef28aa3cbc14bcb7138ae8"
+      "sha256": "68f2db726371fa598214bb1f3c3b9978f2eb2550c4642bf6ac4fffb999b83de4"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "1624f3d46539a7c32a4e8540496813a49965e4cb49af39d52ef1b6d50465a69d"
+      "sha256": "79f8aad23b6302622b464d3f13f2ed9315e54334ea48d22b6b79336a2cf1c9fa"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "249d2cd4a4e4c83bc65a6bb4b6cfbf411ec66cb3fce1564aaaeb383a9c498b74"
+      "sha256": "bdc7c979cdeb78de12fea7822e1de939a4de597e1c1e0d4fa28da10f5133d39e"
     }
   ],
   "providers": [

@@ -8,15 +8,15 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InMemoryProviderCertificationTests.cs",
-      "sha256": "43fe94091d7408d1e9d0f1f3f9e6699edc095887b3568eca72ebe05bc29d6177"
+      "sha256": "dcf00744e6b60fe3ee24d68a3eed07da0e4fabb2170c9283974bef317e36ea7e"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-      "sha256": "bb72247c254e2becba77ec8774c3c1b8ae034a0b375339e52f4d3017943cc983"
+      "sha256": "6537ad284198c4890482b104c28204b8e78048e98e0967507250a440bad3c6e8"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-      "sha256": "a9c935769e2199220192f3a55151aef463c08eac592c5138ce0bd9736e050398"
+      "sha256": "4cfe5975157fcec9bb511f82cf3ecfeec990499ab84c597ddd88426ae1d7410a"
     }
   ],
   "providers": [

@@ -306,7 +306,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "0fc8ea1f38c764116e0bfa01242b843b9e64d8ed42474ff385108ed8ef95156c";
+        "a11d262680d7fb4538ee1cbe4c68ce05de5093dc5184068fa0a94e93ce253efc";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -351,12 +351,14 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "6f5f5bc5b3d31fbac2918c0ab090aaaa3320a203c24324c4f636e334038d3536";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 58;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 59;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "1d7e8b21ef25abda7adb7c8c2fb435ca5876816f9c637b0b92bfcda1094d0806";
+        "e9001546abacf1523dcf4c38190d7ece87e8fa2aa2e2f7413fb9666305f67c01";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
+            ("openspec/changes/repair-durable-resume-metadata/artifacts/sync-openspec-provenance-2026-11-28.md",
+                "0fc8ea1f38c764116e0bfa01242b843b9e64d8ed42474ff385108ed8ef95156c"),
             ("openspec/changes/repair-durable-resume-metadata/artifacts/master-integration-openspec-provenance-2026-11-28.md",
                 "778fbeceda4604d8f326fa1792d4a46ff9182761595f1caf1d28ddba7c8e8dcf"),
             ("openspec/changes/add-ephemeral-host-shutdown/artifacts/contract-openspec-provenance-2026-10-18.md",
@@ -1751,8 +1753,9 @@ public sealed partial class OpenSpecCorpusGuards
 
         var postGateCheckpoint = FixtureDefinitions.Read<PostGateAmendmentCheckpoint>(
             "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/post-gate-amendment-path.json");
+        var beforeDagObserver = PriorDagObserverCanonical(root, canonicalRequirements);
         var support = ReadSqlSupportContract(root);
-        var beforeSupport = PriorAmendmentCanonical(root, canonicalRequirements, support, SqlSupportSynchronized);
+        var beforeSupport = PriorAmendmentCanonical(root, beforeDagObserver, support, SqlSupportSynchronized);
         ValidateAddressedWakeApproval(root);
         var recovery = ReadRecoveryContract(root);
         var beforeRecovery = PriorAmendmentCanonical(root, beforeSupport, recovery, RecoverySynchronized);
@@ -1760,7 +1763,8 @@ public sealed partial class OpenSpecCorpusGuards
         var beforeObservation = PriorAmendmentCanonical(root, beforeRecovery, observation, ObservationSynchronized);
         var fidelity = ReadFidelityContract(root);
         var previous = PriorValueFidelityCanonical(root, beforeObservation, fidelity);
-        var earlierOwners = activeDeltaRequirements.Where(item => item.Change != SqlSupportChange).ToList();
+        var beforeDagObserverOwners = activeDeltaRequirements.Where(item => item.Change != DagObserverChange).ToList();
+        var earlierOwners = beforeDagObserverOwners.Where(item => item.Change != SqlSupportChange).ToList();
         var predecessors = earlierOwners.Where(item => item.Change != ValueFidelityChange && item.Change != ObservationChange && item.Change != RecoveryChange).ToArray();
         var registeredSuccessorKeys = ValidateProposedRequirementSuccessors(
             root,
@@ -1771,7 +1775,8 @@ public sealed partial class OpenSpecCorpusGuards
         registeredSuccessorKeys.UnionWith(ValidateObservationOwners(root, earlierOwners, observation));
         registeredSuccessorKeys.UnionWith(ValidateRecoveryOwners(root, earlierOwners, recovery));
 
-        registeredSuccessorKeys.UnionWith(ValidateSqlSupport(root, activeDeltaRequirements, support));
+        registeredSuccessorKeys.UnionWith(ValidateSqlSupport(root, beforeDagObserverOwners, support));
+        registeredSuccessorKeys.UnionWith(ValidateDagObserverOwners(root, activeDeltaRequirements));
 
         var duplicateOwners = activeRequirementOwners
             .GroupBy(
@@ -2458,7 +2463,7 @@ public sealed partial class OpenSpecCorpusGuards
         Sha256(NormalizeLineEndings(File.ReadAllText(RequireNonEmptyFile(root,
             RuntimeViewAtomicTransitionArtifact, "atomic runtime-view transition"))))
             .Should().Be(RuntimeViewAtomicTransitionSha256);
-        var runtimeOwner = ReadCanonicalRequirements(root, Path.Combine(root, "openspec", "specs", "durable-runtime", "spec.md"));
+        var runtimeOwner = canonicalRequirements["durable-runtime"];
         Sha256(runtimeOwner["Durable DAG progression is runtime owned"].Block).Should().Be("81fe1db4624403098328534bb4903b4bf8df5c99d382783ce567077414a83904",
             "the later approved DAG run successor replaces the historical runtime-view dependency");
         var authoringOwner = ReadCanonicalRequirements(root, Path.Combine(root, "openspec", "specs", "workflow-authoring", "spec.md"));
@@ -4997,6 +5002,16 @@ public sealed partial class OpenSpecCorpusGuards
             ? ReadRequirementBlocks(BeforeR07LegacyResizeCanonical(root, RelativePath(root, specPath),
                 NormalizeLineEndings(File.ReadAllText(specPath))).Split('\n'), RelativePath(root, specPath), false)
             : ReadRequirementBlocks(root, specPath, isDelta: false);
+        if (beforeR07)
+        {
+            var path = RelativePath(root, specPath);
+            var currentHeadings = DagObserverOwners.Where(owner => path == $"openspec/specs/{owner.Capability}/spec.md")
+                .Select(owner => owner.Heading).ToHashSet(StringComparer.Ordinal);
+            if (currentHeadings.Count != 0)
+                requirements = requirements.Where(block => !currentHeadings.Contains(block.Requirement))
+                    .Concat(ReadRequirementBlocks(root, specPath, isDelta: false)
+                        .Where(block => currentHeadings.Contains(block.Requirement))).ToArray();
+        }
         var duplicates = requirements
             .GroupBy(requirement => requirement.Requirement, StringComparer.Ordinal)
             .Where(group => group.Count() > 1)
@@ -5157,8 +5172,9 @@ public sealed partial class OpenSpecCorpusGuards
             "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/openspec-provenance-checkpoint.json");
         var postGateCheckpoint = FixtureDefinitions.Read<PostGateAmendmentCheckpoint>(
             "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/post-gate-amendment-path.json");
+        var beforeDagObserver = PriorDagObserverCanonical(root, canonicalRequirements);
         var support = ReadSqlSupportContract(root);
-        var beforeSupport = PriorAmendmentCanonical(root, canonicalRequirements, support, SqlSupportSynchronized);
+        var beforeSupport = PriorAmendmentCanonical(root, beforeDagObserver, support, SqlSupportSynchronized);
         var recovery = ReadRecoveryContract(root);
         var beforeRecovery = PriorAmendmentCanonical(root, beforeSupport, recovery, RecoverySynchronized);
         var observation = ReadObservationContract(root);
@@ -5166,10 +5182,14 @@ public sealed partial class OpenSpecCorpusGuards
         var fidelity = ReadFidelityContract(root);
         var previous = PriorValueFidelityCanonical(root, beforeObservation, fidelity);
         var rows = activeDeltaRequirements
-            .Select(requirement => requirement.Change == SqlSupportChange
+            .Select(requirement => requirement.Change == DagObserverChange
                 ? ClassifyProvenance(canonicalRequirements, requirement)
-                : AfterAmendment(canonicalRequirements, beforeSupport, requirement,
-                    ClassifyRecoveryProvenance(root, beforeSupport, beforeRecovery, beforeObservation, previous, requirement, postGateCheckpoint)))
+                : AfterAmendment(canonicalRequirements, beforeDagObserver, requirement,
+                    requirement.Change == SqlSupportChange
+                        ? ClassifyProvenance(beforeDagObserver, requirement)
+                        : AfterAmendment(beforeDagObserver, beforeSupport, requirement,
+                            ClassifyRecoveryProvenance(root, beforeSupport, beforeRecovery, beforeObservation, previous,
+                                requirement, postGateCheckpoint))))
             .OrderBy(row => row.RecordLine, StringComparer.Ordinal)
             .ToArray();
         var record = string.Join('\n', rows.Select(row => row.RecordLine)) + "\n";

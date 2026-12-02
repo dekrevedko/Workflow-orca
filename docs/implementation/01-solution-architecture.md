@@ -175,11 +175,14 @@ compilation.
   continuation dispatcher.
 - Workflow/DAG registration and start return inspectable closed result unions. Their typed
   `GetHandleOrThrow()` helpers are only cast-free success projections. Workflow output subscribes before its first authoritative
-  output read. A pending DAG observer subscribes at the observed version and rechecks.
+  output read. Pending DAG observers at the same version share a host-local registration and recheck.
   Durable workflow output uses a local hint
   and rechecks after one second of pending time even if a remote host supplies no hint.
-  Ephemeral output and DAG terminal waits rely on notifications without polling. Caller
-  cancellation cancels only the local wait.
+  Ephemeral output and DAG terminal waits rely on notifications without polling. An unshared
+  DAG observer can exhaust the 64 live registrations per run. A final authoritative read can
+  still return a terminal result or report a run integrity fault. A pending public wait returns
+  `DagObserverCapacityException`. Internal child observers retain their local wake and share a
+  bounded recheck during saturation. Caller cancellation cancels only the local wait.
 - The four Phase 0 resource-governance crash barriers are friend-only test seams named
   `WorkflowPendingObligationCommitted`, `GovernanceReservationCommitted`,
   `WorkflowActivationCommitted`, and `GovernanceOwnershipConfirmed`. They expose fixed-codec

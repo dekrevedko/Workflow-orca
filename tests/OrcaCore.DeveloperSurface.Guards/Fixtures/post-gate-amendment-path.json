@@ -1170,5 +1170,15 @@
     "mergeEvidenceCommit": "94e9aca5632bd77d0c6ecde9d7fe689bcdee18d1",
     "ownerDirectionPath": "openspec/changes/admit-dag-public-handle-seam/artifacts/task-3-2-owner-authority-2026-11-16.md",
     "ownerDirectionSha256": "5ebb2522aa95ee2a38e240991ba3299e2075391551806754a8672772abf41655"
+  },
+  "boundedDagObserverAdmission": {
+    "stage": "Synchronized",
+    "reviewedCheckpoint": "ba1d27d3fb90d784ff70aafe4694946f2c898bb2",
+    "verdictPath": "openspec/changes/bound-dag-observer-admission/artifacts/contract-approval.md",
+    "verdictSha256": "e550e6834d11db91b101fc2e1631a59a4045fefa32d1eed9999c49dfc8e41c72",
+    "synchronizationPath": "openspec/changes/bound-dag-observer-admission/artifacts/synchronization.json",
+    "synchronizationSha256": "c0e3c9a8d72e4c290a08553c57ee7aa2d0a37d6039419aa9ed9f0b15c7a8109a",
+    "reviewTask": "1.1",
+    "canonicalSyncTask": "1.2"
   }
 }

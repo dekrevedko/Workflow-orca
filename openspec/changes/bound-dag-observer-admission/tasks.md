@@ -1,7 +1,7 @@
 ## 1. Contract
 
-- [ ] 1.1 Review the exact observer capacity contract, internal child fallback, expiry rules and benchmark evidence. Record ownership for the three amended completion-wait requirements and the amended DAG progression requirement, plus the two new requirements.
-- [ ] 1.2 Synchronize approved canonical and numbered text and verify its provenance.
+- [x] 1.1 Review the exact observer capacity contract, internal child fallback, expiry rules and benchmark evidence. Record ownership for the three amended completion-wait requirements and the amended DAG progression requirement, plus the two new requirements. [Contract review](artifacts/contract-approval.md).
+- [x] 1.2 Synchronize approved canonical and numbered text and verify its provenance. [Exact synchronization](artifacts/synchronization.json).
 
 ## 2. Implementation
 

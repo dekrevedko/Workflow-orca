@@ -18,6 +18,13 @@ internal class DagEventStoreProbe : IWorkflowEventStore
     internal TaskCompletionSource NextSubscription { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Guid heldRun;
     private int subscriptions;
+    private int unsubscribeInFlight;
+    internal TaskCompletionSource UnsubscribeEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    internal TaskCompletionSource ReleaseUnsubscribe { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    internal bool HoldUnsubscribe { get; set; }
+    internal bool SubscriptionDuringUnsubscribe { get; private set; }
+    internal Func<DagRunSubscriptionV1, DagRunSubscribeResultV1?>? OverrideSubscription { get; set; }
+    internal Func<DagRunSubscriptionV1, CancellationToken, Task>? BeforeSubscription { get; set; }
     internal Func<DagRunCheckpointV1, DagRunCheckpointV1>? RewriteCheckpoint { get; set; }
     internal Func<CancellationToken, Task>? AfterKeyLookup { get; set; }
     internal System.Collections.Concurrent.ConcurrentQueue<string> AppendFailures { get; } = new();
@@ -29,7 +36,10 @@ internal class DagEventStoreProbe : IWorkflowEventStore
 
     public async Task<DagRunSubscribeResultV1> SubscribeDagRunAsync(DagRunSubscriptionV1 subscription, CancellationToken token)
     {
-        var result = await Inner.SubscribeDagRunAsync(subscription, token);
+        if (subscription.RunId == heldRun && Volatile.Read(ref unsubscribeInFlight) != 0)
+            SubscriptionDuringUnsubscribe = true;
+        if (BeforeSubscription is { } before) await before(subscription, token);
+        var result = OverrideSubscription?.Invoke(subscription) ?? await Inner.SubscribeDagRunAsync(subscription, token);
         if (subscription.RunId == heldRun)
         {
             if (Interlocked.Increment(ref subscriptions) == 1)
@@ -86,7 +96,17 @@ internal class DagEventStoreProbe : IWorkflowEventStore
         if (BeforeDiscovery is { } before) await before(token);
         return await Inner.ListRecoverableDagRunsAsync(request, token);
     }
-    public Task UnsubscribeDagRunAsync(Guid subscription, Guid host, CancellationToken token) => Inner.UnsubscribeDagRunAsync(subscription, host, token);
+    public async Task UnsubscribeDagRunAsync(Guid subscription, Guid host, CancellationToken token)
+    {
+        if (HoldUnsubscribe)
+        {
+            Interlocked.Exchange(ref unsubscribeInFlight, 1);
+            UnsubscribeEntered.TrySetResult();
+            await ReleaseUnsubscribe.Task.WaitAsync(token);
+        }
+        try { await Inner.UnsubscribeDagRunAsync(subscription, host, token); }
+        finally { Interlocked.Exchange(ref unsubscribeInFlight, 0); }
+    }
     public Task<int> PruneExpiredDagRunObserversAsync(int maxCount, CancellationToken token) => Inner.PruneExpiredDagRunObserversAsync(maxCount, token);
 }
 

@@ -63,8 +63,8 @@ ready/running nodes continue and the run fails. A DAG cancellation request preve
 cancels pending/ready nodes, requests running-child cancellation, and completes as `Cancelled`
 after running children terminate. DAG-host `MaxConcurrentNodes` remains separate from workflow
 path tokens and resource pools and counts every started nonterminal child, including one parked
-inside its workflow wait, until terminal. `DagRunHandle.WaitForTerminalAsync` uses notification
-subscribe/recheck without polling; caller cancellation cancels only that local wait.
+inside its workflow wait, until terminal. `DagRunHandle.WaitForTerminalAsync` shares a local observation or subscribes and rechecks.
+Public waits use notifications without polling and expose retryable observer saturation under MG-005. Caller cancellation ends only that wait.
 
 ### JS-003 Immutable DAG and workflow versions
 Every DAG and referenced workflow identity/version is bound to a structural fingerprint. Graph

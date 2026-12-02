@@ -48,6 +48,7 @@ public sealed class DagRuntimeViewBoundaryGuards
     private static readonly string[] AllowedMembers =
     [
         .. RuntimeViewMembers,
+        "OrcaCore.Dag.DagObserverCapacityException::.ctor([OrcaCore.Dag]OrcaCore.Dag.DagRunId,Int32):Void",
         "OrcaCore.Dag.DagDefinitionHandle`1::.ctor([OrcaCore]OrcaCore.DefinitionId,[OrcaCore]OrcaCore.DefinitionVersion,[OrcaCore]OrcaCore.DefinitionFingerprint,[System.Runtime]System.Func`4<!0,[OrcaCore]OrcaCore.StartIdempotencyKey,[System.Runtime]System.Threading.CancellationToken,[System.Runtime]System.Threading.Tasks.ValueTask`1<[OrcaCore.Dag]OrcaCore.Dag.DagStartResult>>,[System.Runtime]System.Func`3<[OrcaCore.Dag]OrcaCore.Dag.DagRunId,[System.Runtime]System.Threading.CancellationToken,[System.Runtime]System.Threading.Tasks.ValueTask`1<[System.Runtime]System.ValueTuple`5<[OrcaCore.Dag]OrcaCore.Dag.DagRunHandle,[OrcaCore]OrcaCore.DefinitionId,[OrcaCore]OrcaCore.DefinitionVersion,[OrcaCore]OrcaCore.DefinitionFingerprint,Boolean>>>):Void",
         "OrcaCore.Dag.DagRunHandle::.ctor([OrcaCore.Dag]OrcaCore.Dag.DagRunId,[System.Runtime]System.Collections.Generic.IReadOnlyList`1<[OrcaCore.Dag]OrcaCore.Dag.DagNodeRef>,[System.Runtime]System.Func`2<[System.Runtime]System.Threading.CancellationToken,[System.Runtime]System.Threading.Tasks.ValueTask`1<[OrcaCore.Dag]OrcaCore.Dag.DagRunSnapshot>>,[System.Runtime]System.Func`3<[OrcaCore.Dag]OrcaCore.Dag.DagNodeRef,[System.Runtime]System.Threading.CancellationToken,[System.Runtime]System.Threading.Tasks.ValueTask`1<[System.Runtime]System.ValueTuple`4<[OrcaCore.Dag]OrcaCore.Dag.DagNodeStatus,Boolean,Object,[OrcaCore]OrcaCore.WorkflowFailure>>>,[System.Runtime]System.Func`2<[System.Runtime]System.Threading.CancellationToken,[System.Runtime]System.Threading.Tasks.ValueTask`1<[OrcaCore.Dag]OrcaCore.Dag.DagRunSnapshot>>,[System.Runtime]System.Func`2<[System.Runtime]System.Threading.CancellationToken,[System.Runtime]System.Threading.Tasks.ValueTask`1<[System.Runtime]System.Nullable`1<[OrcaCore.Dag]OrcaCore.Dag.DagCancellationRequestStatus>>>):Void"
     ];
@@ -78,12 +79,19 @@ public sealed class DagRuntimeViewBoundaryGuards
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
             File.ReadAllText(candidate).Replace("\r\n", "\n", StringComparison.Ordinal)))).Should()
             .Be("39e156fa651c647087f5b19cbda362b840a2f33eab12849325b5e2cc15a3a64a");
-        actual.Should().Equal(File.ReadAllLines(candidate),
+        string[] observerReferences =
+        [
+            "type OrcaCore.Durable.Hosting.Dag.DurableDagObserverCapacityException",
+            "member OrcaCore.Durable.Hosting.Dag.DurableDagObserverCapacityException::get_Limit():Int32"
+        ];
+        var expected = File.ReadAllLines(candidate).Concat(observerReferences)
+            .OrderByDescending(line => line.StartsWith("type ", StringComparison.Ordinal)).ThenBy(line => line, StringComparer.Ordinal);
+        actual.Should().Equal(expected,
             "each compiled type, overload and getter must be explicitly reviewable");
     }
 
     [Fact]
-    public void Hosting_ConsumesExactlyTheThreeTypesAndSeventeenReviewedSignatures()
+    public void Hosting_ConsumesOnlyReviewedDagTypesAndSignatures()
     {
         var validation = File.ReadAllText(Path.Combine(FixtureDefinitions.RepositoryRoot(),
             "openspec", "changes", "admit-dag-hosting-runtime-view", "artifacts",

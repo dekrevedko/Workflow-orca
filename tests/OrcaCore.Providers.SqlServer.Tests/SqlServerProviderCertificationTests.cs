@@ -328,6 +328,18 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
         DagRunCertification.WakeCollisionAsync(certificationStore!, previouslyStored, TestContext.Current.CancellationToken);
 
     [Fact]
+    public async Task DagObserverCapacity_SerializesAcrossStoresAndPreservesRenewal()
+    {
+        var time = DagRunCertification.WakeTestTime();
+        var connection = new SqlConnectionStringBuilder(container.ConnectionString) { MaxPoolSize = 1, ConnectTimeout = 5 };
+        var documents = new SqlServerStateDocumentStore(connection.ConnectionString, certificationDocuments!.Schema);
+        var other = new SqlServerWorkflowStore(documents, TimeProvider.System);
+        certificationStore!.DagTransactionClock.TestUtcNow = () => time;
+        other.DagTransactionClock.TestUtcNow = () => time;
+        await DagRunCertification.ObserverCapacityAsync(certificationStore, other, duration => time += duration, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task DagConcurrentLeaseRequests_SerializeAcrossStoreInstances()
     {
         var documents = new SqlServerStateDocumentStore(container.ConnectionString, certificationDocuments!.Schema);

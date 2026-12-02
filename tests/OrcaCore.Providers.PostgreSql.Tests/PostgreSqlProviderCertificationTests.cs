@@ -384,6 +384,18 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
         DagRunCertification.WakeCollisionAsync(certificationStore!, previouslyStored, TestContext.Current.CancellationToken);
 
     [Fact]
+    public async Task DagObserverCapacity_SerializesAcrossStoresAndPreservesRenewal()
+    {
+        var time = DagRunCertification.WakeTestTime();
+        var connection = new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { MaxPoolSize = 1, Timeout = 5 };
+        await using var other = new PostgreSqlWorkflowStore(connection.ConnectionString);
+        await other.InitializeAsync(TestContext.Current.CancellationToken);
+        certificationStore!.DagTransactionClock.TestUtcNow = () => time;
+        other.DagTransactionClock.TestUtcNow = () => time;
+        await DagRunCertification.ObserverCapacityAsync(certificationStore, other, duration => time += duration, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task DagConcurrentLeaseRequests_SerializeAcrossStoreInstances()
     {
         await using var other = new PostgreSqlWorkflowStore(container.GetConnectionString());

@@ -31,6 +31,9 @@ internal sealed class DagRunSqlStore(
     Func<CancellationToken, Task>? initialize = null,
     Func<DbConnection, DbTransaction, CancellationToken, Task<IDagRunWorkflowTransaction>>? workflowFactory = null)
 {
+    private readonly SemaphoreSlim observerPageGate = new(1);
+    private Guid? lastObserverScanned;
+
     private string Table(string name) => tablePrefix + (sqlServer ? "[" + name + "]" : name);
     private string Limit(int count) => sqlServer ? "top (" + count.ToString(CultureInfo.InvariantCulture) + ") " : "";
     private string TailLimit(int count) => sqlServer ? "" : " limit " + count.ToString(CultureInfo.InvariantCulture);
@@ -124,7 +127,7 @@ internal sealed class DagRunSqlStore(
                             state);
                     var result = DagRunStoreRules.Append(state, batch, now, 0, out var updated);
                     return (result, result.IsSuccess ? updated : null);
-                }, cancellationToken).ConfigureAwait(false);
+                }, cancellationToken, includeObservers: true).ConfigureAwait(false);
         }
         catch (DbException exception) when (uniqueViolation(exception))
         {
@@ -186,7 +189,7 @@ internal sealed class DagRunSqlStore(
         {
             return await ChangeAsync(subscription.RunId, null, null, (state, now, _) =>
                 Task.FromResult((DagRunStoreRules.Subscribe(state, subscription, now), state)),
-                cancellationToken, subscription).ConfigureAwait(false);
+                cancellationToken, includeObservers: true, registration: subscription).ConfigureAwait(false);
         }
         catch (DbException exception) when (uniqueViolation(exception))
         {
@@ -274,39 +277,25 @@ internal sealed class DagRunSqlStore(
     private async Task<T> ChangeAsync<T>(Guid runId, Guid? requestId, Guid? operationId,
         Func<DagRunStoredState?, DateTimeOffset, IDagRunWorkflowTransaction, Task<(T Result, DagRunStoredState? State)>>
             operation,
-        CancellationToken cancellationToken, DagRunSubscriptionV1? registration = null)
+        CancellationToken cancellationToken, bool includeObservers = false, DagRunSubscriptionV1? registration = null)
     {
         if (runId == Guid.Empty) throw new ArgumentException("DAG run identity is empty.", nameof(runId));
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(
                 sqlServer ? IsolationLevel.Serializable : IsolationLevel.ReadCommitted, cancellationToken)
             .ConfigureAwait(false);
-        IDagRunWorkflowTransaction workflow;
-        if (workflowFactory is not null)
-            workflow = await workflowFactory(connection, transaction, cancellationToken).ConfigureAwait(false);
-        else
-        {
-            await ExecuteAsync(connection, transaction, "select pg_advisory_xact_lock(hashtextextended(@lockKey,0))",
-                cancellationToken, ("lockKey", "orcacore:aggregate:" + runId.ToString("D"))).ConfigureAwait(false);
-            workflow = new PostgreSqlOutboxTransaction(connection, transaction);
-        }
+        var workflow = await OpenWorkflowTransactionAsync(connection, transaction, runId, cancellationToken)
+            .ConfigureAwait(false);
 
         var state = await ReadStateAsync(connection, transaction, runId, requestId, operationId, cancellationToken)
             .ConfigureAwait(false);
-        if (registration is not null && (state is null || (state.Snapshot.StreamVersion.Value > registration.AfterVersion.Value &&
-                !state.Observers.ContainsKey(registration.SubscriptionId))))
-        {
-            // New registrations at the head use the global primary key in SaveStateAsync.
-            // A missing run or a behind-head caller can return without attempting an insert.
-            await using var owner = Command(connection, transaction,
-                $"select 1 from {Table("dag_run_subscriptions")} where subscription_id=@subscriptionId and run_id<>@runId",
-                ("subscriptionId", registration.SubscriptionId), ("runId", runId));
-            if (await owner.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null)
-                throw new InvalidDataException("DAG_INTEGRITY_CONFLICT: subscription identity changed.");
-        }
         // Read the transaction clock only AFTER ownership locks, including the absent-run advisory lock.
         var now = clock.TestUtcNow?.Invoke() ??
                   await DatabaseTimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        var beforeOperationalAt = state?.LastOperationalAt;
+        if (includeObservers && state is not null)
+            await ReadObserversAsync(connection, transaction, state, EffectiveNow(now, state.LastOperationalAt),
+                registration?.SubscriptionId, cancellationToken).ConfigureAwait(false);
         var beforeVersion = state?.Snapshot.StreamVersion.Value;
         var knownRequests = state?.Requests.ToDictionary(p => p.Key, p => p.Value) ?? [];
         var knownOperations = state?.Operations.Keys.ToHashSet() ?? [];
@@ -317,7 +306,23 @@ internal sealed class DagRunSqlStore(
             : null;
 #endif
         var (result, updated) = await operation(state, now, workflow).ConfigureAwait(false);
-        if (updated is not null)
+        if (registration is not null && result is DagRunSubscribeResultV1 { Outcome: not DagRunSubscribeOutcomeV1.Subscribed })
+        {
+            // Accepted registrations are checked by the global primary key during the write.
+            // Rejected registrations may return without writing and still must verify their identity.
+            if (state?.Observers.ContainsKey(registration.SubscriptionId) != true)
+            {
+                await using var owner = Command(connection, transaction,
+                    $"select 1 from {Table("dag_run_subscriptions")} where subscription_id=@subscriptionId and run_id<>@runId",
+                    ("subscriptionId", registration.SubscriptionId), ("runId", runId));
+                if (await owner.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null)
+                    throw new InvalidDataException("DAG_INTEGRITY_CONFLICT: subscription identity changed.");
+            }
+            if (updated is not null && updated.LastOperationalAt > beforeOperationalAt)
+                await SaveOperationalAtAsync(connection, transaction, runId, updated.LastOperationalAt, cancellationToken)
+                    .ConfigureAwait(false);
+        }
+        else if (updated is not null)
         {
             await SaveStateAsync(connection, transaction, updated, beforeVersion, knownRequests, knownOperations,
 #if ORCACORE_POSTGRESQL_DAG_STORE
@@ -333,6 +338,25 @@ internal sealed class DagRunSqlStore(
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return result;
     }
+
+    private async Task<IDagRunWorkflowTransaction> OpenWorkflowTransactionAsync(DbConnection connection,
+        DbTransaction transaction, Guid runId, CancellationToken cancellationToken)
+    {
+        if (workflowFactory is not null)
+            return await workflowFactory(connection, transaction, cancellationToken).ConfigureAwait(false);
+        await ExecuteAsync(connection, transaction, "select pg_advisory_xact_lock(hashtextextended(@lockKey,0))",
+            cancellationToken, ("lockKey", "orcacore:aggregate:" + runId.ToString("D"))).ConfigureAwait(false);
+        return new PostgreSqlOutboxTransaction(connection, transaction);
+    }
+
+    private static DateTimeOffset EffectiveNow(DateTimeOffset now, DateTimeOffset lastOperationalAt) =>
+        now > lastOperationalAt ? now : lastOperationalAt;
+
+    private Task<int> SaveOperationalAtAsync(DbConnection connection, DbTransaction transaction,
+        Guid runId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        ExecuteAsync(connection, transaction,
+            $"update {Table("dag_runs")} set last_operational_at=@operationalAt where run_id=@runId",
+            cancellationToken, ("operationalAt", now), ("runId", runId));
 
     private async Task<DbConnection> OpenAsync(CancellationToken cancellationToken)
     {
@@ -431,9 +455,19 @@ internal sealed class DagRunSqlStore(
             }
         }
 
+        return state;
+    }
+
+    private async Task ReadObserversAsync(DbConnection connection, DbTransaction transaction, DagRunStoredState state,
+        DateTimeOffset now, Guid? subscriptionId, CancellationToken cancellationToken)
+    {
+        var runId = state.Snapshot.RunId;
         await using (var command = Command(connection, transaction,
-                         $"select subscription_id,recipient_host_id,after_version,lease_expires_at from {Table("dag_run_subscriptions")} where run_id=@runId",
-                         ("runId", runId)))
+                         $"select subscription_id,recipient_host_id,after_version,lease_expires_at from {Table("dag_run_subscriptions")} " +
+                         "where run_id=@runId and (lease_expires_at>@expiresAt" +
+                         (subscriptionId is null ? ")" : " or subscription_id=@subscriptionId)"),
+                         subscriptionId is null ? [("runId", runId), ("expiresAt", now)] :
+                             [("runId", runId), ("expiresAt", now), ("subscriptionId", subscriptionId.Value)]))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -442,7 +476,6 @@ internal sealed class DagRunSqlStore(
                 state.Observers.Add(subscription.SubscriptionId, new(subscription, Timestamp(reader, 3)));
             }
 
-        return state;
     }
 
     private static DagRunDiscoveryV1 Discovery(DbDataReader reader) => new(reader.GetInt64(0), reader.GetGuid(1),
@@ -683,93 +716,124 @@ internal sealed class DagRunSqlStore(
 
     internal async Task UnsubscribeAsync(Guid subscriptionId, Guid recipientHostId, CancellationToken cancellationToken)
     {
-        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         Guid? runId;
+        await using (var connection = await OpenAsync(cancellationToken).ConfigureAwait(false))
         await using (var command = Command(connection, null,
                          $"select run_id from {Table("dag_run_subscriptions")} where subscription_id=@subscriptionId and recipient_host_id=@recipientId",
                          ("subscriptionId", subscriptionId), ("recipientId", recipientHostId)))
         {
             var value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-            runId = value is Guid id ? id : null;
+            runId = value is Guid foundRunId ? foundRunId : null;
         }
 
-        if (runId is null) return;
-        await ChangeAsync(runId.Value, null, null, (state, now, _) =>
-        {
-            if (state?.Observers.TryGetValue(subscriptionId, out var observer) == true &&
-                observer.Subscription.RecipientHostId == recipientHostId)
-                state.Observers[subscriptionId] = observer with { ExpiresAt = DagRunStoreRules.Clamp(state, now) };
-            return Task.FromResult((true, state));
-        }, cancellationToken).ConfigureAwait(false);
-        await PruneObserversAsync(1000, cancellationToken).ConfigureAwait(false);
+        if (runId is { } id)
+            await PruneRunAsync(id, [new(id, subscriptionId, recipientHostId)], expire: true, cancellationToken)
+                .ConfigureAwait(false);
     }
 
     internal async Task<int> PruneObserversAsync(int maxCount, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxCount);
         if (maxCount > 1000) throw new ArgumentOutOfRangeException(nameof(maxCount));
-        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        var sqlNow = sqlServer ? "SYSUTCDATETIME()" : "clock_timestamp()";
-        var now = clock.TestUtcNow?.Invoke();
-        var runs = new List<Guid>();
-        await using (var command = Command(connection, null,
-                         $"select distinct {Limit(maxCount)}run_id from {Table("dag_run_subscriptions")} where lease_expires_at<=" +
-                         (now is null ? sqlNow : "@expiresAt") + $" order by run_id{TailLimit(maxCount)}",
-                         now is null ? [] : [("expiresAt", now.Value)]))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-                runs.Add(reader.GetGuid(0));
+        var observers = await ReadExpiredObserverPageAsync(maxCount, cancellationToken).ConfigureAwait(false);
         var removed = 0;
-        foreach (var runId in runs)
-        {
-            if (removed == maxCount) break;
-            removed += await PruneRunAsync(runId, maxCount - removed, cancellationToken).ConfigureAwait(false);
-        }
+        foreach (var run in observers.GroupBy(observer => observer.RunId))
+            removed += await PruneRunAsync(run.Key, run, expire: false, cancellationToken).ConfigureAwait(false);
 
         return removed;
     }
 
-    private async Task<int> PruneRunAsync(Guid runId, int remaining, CancellationToken cancellationToken)
+    private async Task<List<ObserverIdentity>> ReadExpiredObserverPageAsync(int maxCount, CancellationToken cancellationToken)
+    {
+        await observerPageGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+            var now = clock.TestUtcNow?.Invoke();
+            var sqlNow = now is not null ? "@expiresAt" : sqlServer ? "SYSUTCDATETIME()" : "clock_timestamp()";
+            var parameters = new List<(string, object?)>();
+            if (now is { } sample) parameters.Add(("expiresAt", sample));
+            var after = "";
+            if (lastObserverScanned is { } cursor)
+            {
+                parameters.Add(("cursor", cursor));
+                after = " and s.subscription_id>@cursor";
+            }
+            var rows = new List<ObserverIdentity>(maxCount);
+            await using var command = Command(connection, null,
+                $"select {Limit(maxCount)}s.run_id,s.subscription_id,s.recipient_host_id " +
+                $"from {Table("dag_run_subscriptions")} s join {Table("dag_runs")} r on r.run_id=s.run_id " +
+                $"where (s.lease_expires_at<={sqlNow} or s.lease_expires_at<=r.last_operational_at){after} " +
+                $"order by s.subscription_id{TailLimit(maxCount)}", parameters.ToArray());
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                rows.Add(new(reader.GetGuid(0), reader.GetGuid(1), reader.GetGuid(2)));
+            // Advance even when every row is protected by a live claim or poison evidence.
+            lastObserverScanned = rows.Count == maxCount ? rows[^1].SubscriptionId : null;
+            return rows;
+        }
+        finally { observerPageGate.Release(); }
+    }
+
+    private async Task<int> PruneRunAsync(Guid runId, IEnumerable<ObserverIdentity> observers, bool expire,
+        CancellationToken cancellationToken)
     {
         // Cleanup needs the same ownership lock, clock sample and shared outbox transaction.
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(
                 sqlServer ? IsolationLevel.Serializable : IsolationLevel.ReadCommitted, cancellationToken)
             .ConfigureAwait(false);
-        IDagRunWorkflowTransaction workflow;
-        if (workflowFactory is not null)
-            workflow = await workflowFactory(connection, transaction, cancellationToken).ConfigureAwait(false);
-        else
-        {
-            await ExecuteAsync(connection, transaction, "select pg_advisory_xact_lock(hashtextextended(@lockKey,0))",
-                cancellationToken,
-                ("lockKey", "orcacore:aggregate:" + runId.ToString("D"))).ConfigureAwait(false);
-            workflow = new PostgreSqlOutboxTransaction(connection, transaction);
-        }
-
-        var state = await ReadStateAsync(connection, transaction, runId, null, null, cancellationToken)
+        var workflow = await OpenWorkflowTransactionAsync(connection, transaction, runId, cancellationToken)
             .ConfigureAwait(false);
-        if (state is null) return 0;
-        var now = DagRunStoreRules.Clamp(state, clock.TestUtcNow?.Invoke() ??
-                                                await DatabaseTimeAsync(connection, transaction, cancellationToken)
-                                                    .ConfigureAwait(false));
-        var count = 0;
-        foreach (var observer in state.Observers.Values.Where(o => o.ExpiresAt <= now).Take(remaining))
+        await using var head = Command(connection, transaction,
+            $"select last_operational_at from {Table("dag_runs")}{(sqlServer ? " with (updlock,holdlock)" : "")} " +
+            $"where run_id=@runId{(sqlServer ? "" : " for update")}", ("runId", runId));
+        DateTimeOffset last;
+        await using (var reader = await head.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
-            if (!await workflow.PruneObserverAsync(observer, now, cancellationToken).ConfigureAwait(false)) continue;
-            await ExecuteAsync(connection, transaction,
-                $"delete from {Table("dag_run_subscriptions")} where subscription_id=@subscriptionId and recipient_host_id=@recipientId and lease_expires_at<=@expiresAt",
-                cancellationToken, ("subscriptionId", observer.Subscription.SubscriptionId),
-                ("recipientId", observer.Subscription.RecipientHostId), ("expiresAt", now)).ConfigureAwait(false);
-            count++;
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) return 0;
+            last = Timestamp(reader, 0);
+        }
+        var now = EffectiveNow(clock.TestUtcNow?.Invoke() ??
+            await DatabaseTimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false), last);
+        var count = 0;
+        foreach (var identity in observers)
+        {
+            const string coordinates = "run_id=@runId and subscription_id=@subscriptionId and recipient_host_id=@recipientId";
+            var args = new (string, object?)[] { ("runId", runId), ("subscriptionId", identity.SubscriptionId),
+                ("recipientId", identity.RecipientHostId), ("expiresAt", now) };
+            if (expire)
+                await ExecuteAsync(connection, transaction,
+                    $"update {Table("dag_run_subscriptions")} set lease_expires_at=@expiresAt where {coordinates} and lease_expires_at>@expiresAt",
+                    cancellationToken, args).ConfigureAwait(false);
+            var observer = await ReadExpiredObserverAsync(connection, transaction, identity, coordinates, args, cancellationToken)
+                .ConfigureAwait(false);
+            if (observer is null || !await workflow.PruneObserverAsync(observer, now, cancellationToken).ConfigureAwait(false))
+                continue;
+            count += await ExecuteAsync(connection, transaction,
+                $"delete from {Table("dag_run_subscriptions")} where {coordinates} and lease_expires_at<=@expiresAt",
+                cancellationToken, args).ConfigureAwait(false);
         }
 
-        await ExecuteAsync(connection, transaction,
-            $"update {Table("dag_runs")} set last_operational_at=@operationalAt where run_id=@runId",
-            cancellationToken, ("operationalAt", now), ("runId", runId)).ConfigureAwait(false);
+        if (now > last)
+            await SaveOperationalAtAsync(connection, transaction, runId, now, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return count;
     }
+
+    private async Task<DagRunObserverRow?> ReadExpiredObserverAsync(DbConnection connection, DbTransaction transaction,
+        ObserverIdentity identity, string coordinates, (string, object?)[] args, CancellationToken cancellationToken)
+    {
+        await using var command = Command(connection, transaction,
+            $"select after_version,lease_expires_at from {Table("dag_run_subscriptions")} where {coordinates} and lease_expires_at<=@expiresAt",
+            args);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) return null;
+        return new(new(identity.SubscriptionId, identity.RecipientHostId, identity.RunId,
+            new StreamVersion(reader.GetInt64(0)), TimeSpan.FromSeconds(30)), Timestamp(reader, 1));
+    }
+
+    private readonly record struct ObserverIdentity(Guid RunId, Guid SubscriptionId, Guid RecipientHostId);
 
     private sealed class PostgreSqlOutboxTransaction(DbConnection connection, DbTransaction transaction)
         : IDagRunWorkflowTransaction

@@ -64,8 +64,11 @@ never live query values or mutable runtime authority. MG-071 permits only the
 separate ephemeral exception carrier, which is not a query value or disposal proof.
 `DagRunHandle.WaitForTerminalAsync` SHALL return
 one committed terminal `DagRunSnapshot`, or throw `DagRunFaultedException` when its authoritative
-recheck observes a nonterminal integrity fault, through the same notification/recheck, no-poll,
-caller-cancellation-local contract. A fault reconciled before recheck is not reported. Fault
+recheck observes a nonterminal integrity fault. Pending callers share a subscription per host boot, run and observed
+version. If admission or renewal is denied at the 64-subscription limit, one authoritative read for that
+observation gives terminal and integrity-fault outcomes precedence. Otherwise each pending public caller
+receives retryable `DagObserverCapacityException` with the run ID and limit. Public waits do not poll.
+Cancellation ends only that caller's wait. The last departure cleans up its own subscription. A fault reconciled before recheck is not reported. Fault
 snapshots retain Running or CancellationRequested as derived from checkpoint nodes; cancellation
 while faulted returns AlreadyRequested only for a committed request, otherwise throws without
 committing. See doc 17 §17.2.6 for run-input binding and integrity classifications.

@@ -110,6 +110,7 @@ internal sealed class DurableDagChildBridge(DurableDagRunStore runs, DurableDagM
         var run = await LoadAsync(node, cancellationToken).ConfigureAwait(false);
         var child = run.Nodes[node.AuthoredOrdinal].ChildInstanceId
             ?? throw new InvalidOperationException("DAG child start was not authorized.");
+        using var childObservation = runNotifications.ObserveChild(run.RunId);
         while (true)
         {
             var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -122,7 +123,7 @@ internal sealed class DurableDagChildBridge(DurableDagRunStore runs, DurableDagM
                 if (observed.IsTerminal) return Snapshot(observed);
                 // A remote child commit is visible on this host via its durable join.
                 using var round = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                var remote = runNotifications.WaitForChangeAsync(run.RunId, run.StreamVersion, round.Token).AsTask();
+                var remote = WaitForRemoteAsync(round.Token);
                 try
                 {
                     if (await Task.WhenAny(signal.Task, remote).ConfigureAwait(false) == remote)
@@ -136,6 +137,18 @@ internal sealed class DurableDagChildBridge(DurableDagRunStore runs, DurableDagM
                 }
             }
             finally { notifications.InstanceCommitted -= OnCommit; }
+        }
+
+        async Task<DagRunSnapshotV1> WaitForRemoteAsync(CancellationToken token)
+        {
+            try
+            {
+                return await runNotifications.WaitForChangeAsync(run.RunId, run.StreamVersion, token).ConfigureAwait(false);
+            }
+            catch (DurableDagObserverCapacityException)
+            {
+                return await childObservation.RecheckAsync(token).ConfigureAwait(false);
+            }
         }
     }
 
