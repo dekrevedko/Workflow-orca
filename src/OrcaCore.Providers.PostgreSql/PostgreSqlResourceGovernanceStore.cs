@@ -94,14 +94,27 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
         CancellationToken cancellationToken = default) =>
         AppendIfCurrentAsync(partitionId, expectedVersion, records, new Dictionary<InstanceId, long>(), cancellationToken);
 
-    public async ValueTask<ResourceGovernanceAppendResult> AppendIfCurrentAsync(
+    public ValueTask<ResourceGovernanceAppendResult> AppendIfCurrentAsync(
         ResourceGovernancePartitionId partitionId, long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records,
         IReadOnlyDictionary<InstanceId, long> checkpoints, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(checkpoints);
+        return AppendGuardedAsync(partitionId, expectedVersion, records, checkpoints, null, cancellationToken);
+    }
+
+    public ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
+        ResourceGovernancePartitionId partitionId, long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records,
+        InstanceId instanceId, long workflowVersion, CancellationToken cancellationToken = default) =>
+        AppendGuardedAsync(partitionId, expectedVersion, records, null, (instanceId, workflowVersion), cancellationToken);
+
+    private async ValueTask<ResourceGovernanceAppendResult> AppendGuardedAsync(
+        ResourceGovernancePartitionId partitionId, long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records,
+        IReadOnlyDictionary<InstanceId, long>? checkpoints, (InstanceId Instance, long Version)? workflowHead,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(partitionId);
         ArgumentOutOfRangeException.ThrowIfNegative(expectedVersion);
         ArgumentNullException.ThrowIfNull(records);
-        ArgumentNullException.ThrowIfNull(checkpoints);
         if (records.Count == 0)
         {
             throw new ArgumentException("A governance append batch cannot be empty.", nameof(records));
@@ -173,12 +186,25 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
             return new ResourceGovernanceAppendResult.Conflict(actualVersion);
         }
 
-        foreach (var (instance, version) in checkpoints.OrderBy(pair => pair.Key.Value))
+        if (checkpoints is not null)
         {
+            foreach (var (instance, version) in checkpoints.OrderBy(pair => pair.Key.Value))
+            {
+                await using var check = new NpgsqlCommand(
+                    "select stream_version from orcacore_checkpoints where instance_id = @id for share", connection, transaction);
+                check.Parameters.AddWithValue("id", instance.Value);
+                if (await check.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long current || current != version)
+                    return new ResourceGovernanceAppendResult.Conflict(actualVersion);
+            }
+        }
+
+        if (workflowHead is { } head)
+        {
+            // Workflow appends update this row in the same transaction as their journal facts.
             await using var check = new NpgsqlCommand(
-                "select stream_version from orcacore_checkpoints where instance_id = @id for share", connection, transaction);
-            check.Parameters.AddWithValue("id", instance.Value);
-            if (await check.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long current || current != version)
+                "select stream_version from orcacore_stream_heads where instance_id = @id for share", connection, transaction);
+            check.Parameters.AddWithValue("id", head.Instance.Value);
+            if (await check.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long current || current != head.Version)
                 return new ResourceGovernanceAppendResult.Conflict(actualVersion);
         }
 

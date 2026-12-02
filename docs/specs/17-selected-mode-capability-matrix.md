@@ -2079,6 +2079,16 @@ public interface ICheckpointGuardedResourceGovernanceStore : IDurableResourceGov
         IReadOnlyList<ResourceGovernanceRecord> records,
         IReadOnlyDictionary<InstanceId, long> checkpoints,
         CancellationToken cancellationToken = default);
+
+    // Active lease confirmation fences the verified journal head, including a committed wait-match tail.
+    // A stale head returns Conflict without committing a governance record.
+    ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
+        ResourceGovernancePartitionId partitionId,
+        long expectedVersion,
+        IReadOnlyList<ResourceGovernanceRecord> records,
+        InstanceId instanceId,
+        long workflowVersion,
+        CancellationToken cancellationToken = default);
 }
 
 internal enum DurableResourceLeaseCommitBarrier

@@ -93,6 +93,15 @@ public sealed class ResourceGovernanceHostedPacingTests
         public async ValueTask<ResourceGovernanceAppendResult> AppendIfCurrentAsync(ResourceGovernancePartitionId partition, long expected,
             IReadOnlyList<ResourceGovernanceRecord> records, IReadOnlyDictionary<InstanceId, long> checkpoints, CancellationToken ct = default)
         { var result = await inner.AppendIfCurrentAsync(partition, expected, records, checkpoints, ct); Observe(partition, expected, records, result); return result; }
+        public async ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
+            ResourceGovernancePartitionId partition, long expected, IReadOnlyList<ResourceGovernanceRecord> records,
+            InstanceId instance, long workflowVersion, CancellationToken ct)
+        {
+            var result = await inner.AppendIfWorkflowHeadCurrentAsync(partition, expected, records, instance, workflowVersion, ct);
+            Observe(partition, expected, records, result);
+            return result;
+        }
+
         private void Observe(ResourceGovernancePartitionId partition, long expected, IReadOnlyList<ResourceGovernanceRecord> records, ResourceGovernanceAppendResult result)
         {
             if (!Hosted) return; Interlocked.Increment(ref HostedAppends);

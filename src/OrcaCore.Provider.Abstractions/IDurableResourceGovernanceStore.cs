@@ -33,4 +33,11 @@ public interface ICheckpointGuardedResourceGovernanceStore : IDurableResourceGov
     ValueTask<ResourceGovernanceAppendResult> AppendIfCurrentAsync(
         ResourceGovernancePartitionId partitionId, long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records,
         IReadOnlyDictionary<InstanceId, long> checkpoints, CancellationToken cancellationToken = default);
+
+    /// <summary>Appends only if the owning workflow still has the supplied journal head version.
+    /// The check and governance append must serialize with concurrent workflow journal writes.
+    /// </summary>
+    ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
+        ResourceGovernancePartitionId partitionId, long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records,
+        InstanceId instanceId, long workflowVersion, CancellationToken cancellationToken = default);
 }

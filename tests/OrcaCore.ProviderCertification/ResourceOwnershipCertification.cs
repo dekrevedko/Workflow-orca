@@ -26,7 +26,7 @@ public static partial class ResourceOwnershipCertification
     {
         PendingCut, ReservationCut, ActivationCut, ConfirmationCut,
         DirectAdoptionAfterDrift, PromotionAdoptionAfterDrift, ActualAdmissionCheckpoint,
-        ConcurrentConfirmation, OwnerChangesBeforeConfirmation, GovernanceChangesBeforeConfirmation,
+        ConcurrentConfirmation, OwnerChangesBeforeConfirmation, JournalMovesBeforeConfirmation, GovernanceChangesBeforeConfirmation,
         MissingSecondTicket, ReplacedSecondTicket, PartialLexicalCache,
         LegacyJournalledActivation, LegacyHeld, LegacyAttemptInFlight,
         NullReservationProof, NullConfirmationProof, FutureOrigin, FutureConfirmation,
@@ -363,6 +363,17 @@ public static partial class ResourceOwnershipCertification
         public ValueTask<ResourceGovernanceAppendResult> AppendAsync(ResourceGovernancePartitionId id, long v, IReadOnlyList<ResourceGovernanceRecord> rows, CancellationToken ct) => Attempt(id, v, rows, null, ct);
         public ValueTask<ResourceGovernanceAppendResult> AppendIfCurrentAsync(ResourceGovernancePartitionId id, long v, IReadOnlyList<ResourceGovernanceRecord> rows,
             IReadOnlyDictionary<InstanceId, long> owners, CancellationToken ct) => Attempt(id, v, rows, owners, ct);
+        public async ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
+            ResourceGovernancePartitionId partition, long expected, IReadOnlyList<ResourceGovernanceRecord> records,
+            InstanceId instance, long workflowVersion, CancellationToken ct)
+        {
+            if (Before is { } before) await before(expected, new Dictionary<InstanceId, long> { [instance] = workflowVersion });
+            var result = await ((ICheckpointGuardedResourceGovernanceStore)inner)
+                .AppendIfWorkflowHeadCurrentAsync(partition, expected, records, instance, workflowVersion, ct);
+            if (After is { } after) await after(result);
+            return result;
+        }
+
         private async ValueTask<ResourceGovernanceAppendResult> Attempt(ResourceGovernancePartitionId id, long v, IReadOnlyList<ResourceGovernanceRecord> rows,
             IReadOnlyDictionary<InstanceId, long>? owners, CancellationToken ct)
         {
