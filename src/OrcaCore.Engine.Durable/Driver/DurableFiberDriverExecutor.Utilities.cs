@@ -25,10 +25,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         }
 
         consumedWaitId = pending.WaitId;
-        var authoredContract = ownedObligations
-            .FirstOrDefault(obligation =>
-                obligation.ObligationId == waitId &&
-                obligation.InstructionId is not null) is { InstructionId: { } instructionId }
+        var obligation = ownedObligations.SingleOrDefault(candidate => candidate.ObligationId == waitId);
+        if (obligation is not null && obligation.FiberId != fiber.Id.Value)
+            throw new InvalidOperationException($"Pending resume '{pending.WaitId}' is owned by a different fiber.");
+        var payloadTypeBinding = obligation?.PayloadTypeBinding;
+        var authoredContract = obligation?.InstructionId is { } instructionId
             ? plan.GetInstruction(new InstructionId(instructionId)).EventContract
             : null;
         var eventName = EventName.Create(pending.EventName ?? "(unnamed)");
@@ -44,8 +45,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             pending.MatchedEventId,
             authoredContract ?? WorkflowEventContract.Create(eventName, eventVersion),
             pending.CorrelationId ?? CorrelationId.Create("(uncorrelated)"),
-            pending.MatchedAt,
-            pending.Payload ?? []);
+            pending.OriginalOccurredAt ?? pending.MatchedAt,
+            pending.Payload ?? [],
+            pending.OriginalCausationEventId,
+            global::OrcaCore.Internal.ResumedPayloadBinding.Resolve(payloadTypeBinding, authoredContract));
     }
 
     private static FiberRecord ClearResume(FiberRecord fiber)
@@ -126,12 +129,19 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
     private static TerminalFiberCleanup RemoveTerminalFiberObligations(
         StructuredExecutionState execution,
-        IList<DurableOwnedObligationState> ownedObligations)
+        IList<DurableOwnedObligationState> ownedObligations,
+        DateTimeOffset occurredAt)
     {
         var terminalFiberIds = execution.Fibers.Values
             .Where(fiber => fiber.Phase is FiberPhase.Completed or FiberPhase.Failed or FiberPhase.Cancelled)
             .Select(fiber => fiber.Id)
             .ToHashSet();
+        foreach (var obligation in ownedObligations.Where(row =>
+                     terminalFiberIds.Contains(new FiberId(row.FiberId)) &&
+                     row.Kind == DurableOwnedObligationKind.Resource &&
+                     row.LeasePhase == nameof(DurableLeaseObligationPhase.AmbiguousHeld)).ToArray())
+            ownedObligations[ownedObligations.IndexOf(obligation)] = obligation with
+            { LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined), LeaseQuarantinedAt = occurredAt };
         var cancelled = ownedObligations
             .Where(obligation =>
                 terminalFiberIds.Contains(new FiberId(obligation.FiberId)) &&
@@ -196,7 +206,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         StreamVersion? position = null)
     {
         var version = position ?? context.Aggregate.StreamVersion;
-        var result = await context.Processor.ProcessAsync(
+        var result = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableParkCommand(
                 CommandId.New(),
                 context.InstanceId,
@@ -208,7 +218,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 ExpectedStreamVersion = version
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)).ConfigureAwait(false);
         return result.Outcome == DurableCommandOutcome.Committed
             ? new DurableSegmentResult(DurableSegmentOutcome.Parked, diagnostic)
             : Conflict(result);

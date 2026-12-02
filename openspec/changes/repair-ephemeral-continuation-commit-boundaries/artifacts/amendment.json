@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "change": "repair-ephemeral-continuation-commit-boundaries",
+  "capability": "ephemeral-continuation-ownership",
+  "requirementCount": 4,
+  "stage": "Proposed",
+  "entryCommit": "d53c91130c9d3bacc8adf377cce82af3cdf8c6b0",
+  "ownerAuthority": "Owner authorized automatic E03–E08 completion on 2026-11-27; necessary local fixes retain pre-implementation Astra review.",
+  "design": "verification/tla/ephemeral-coverage/E06-wait-timer-test-design.md",
+  "verdict": "verification/tla/ephemeral-coverage/E06-astra-design-review.md",
+  "postGateCompanionProperty": "ephemeralContinuationOwnership",
+  "stages": [
+    {
+      "name": "amendment-approval",
+      "task": "1.1",
+      "state": "Open"
+    },
+    {
+      "name": "canonical-open-spec",
+      "task": "1.2",
+      "state": "Open"
+    },
+    {
+      "name": "numbered-requirements",
+      "task": "1.2",
+      "state": "Open"
+    },
+    {
+      "name": "acceptance-criteria",
+      "task": "1.2",
+      "state": "Open"
+    },
+    {
+      "name": "implementation-tasks",
+      "task": "1.3",
+      "state": "Open"
+    },
+    {
+      "name": "executable-evidence",
+      "task": "3.3",
+      "state": "Open"
+    },
+    {
+      "name": "refreeze",
+      "task": "3.4",
+      "state": "Open"
+    },
+    {
+      "name": "independent-approval",
+      "task": "3.4",
+      "state": "Open"
+    }
+  ],
+  "edits": [
+    {
+      "path": "docs/specs/17-selected-mode-capability-matrix.md",
+      "beforeSha256": "513928c6cca802945521e43d68101feff4fe1dd0386c99295f2b65b01a7e9a34",
+      "afterSha256": "c094310a85668ac53e6f562218463f6bf2229540eaeb565e4475c9c6cf56b43e",
+      "replacements": [
+        {
+          "before": "    internal EventEnvelope(\n        EventId eventId,\n        WorkflowEventContract eventContract,\n        CorrelationId correlationId,\n        DateTimeOffset occurredAt,\n        ReadOnlyMemory<byte> payload);\n    public EventId EventId { get; }",
+          "after": "    internal EventEnvelope(\n        EventId eventId,\n        WorkflowEventContract eventContract,\n        CorrelationId correlationId,\n        DateTimeOffset occurredAt,\n        ReadOnlyMemory<byte> payload);\n    internal EventEnvelope(\n        EventId eventId,\n        WorkflowEventContract eventContract,\n        CorrelationId correlationId,\n        DateTimeOffset occurredAt,\n        ReadOnlyMemory<byte> payload,\n        EventId? causationEventId);\n    public EventId? CausationEventId { get; }\n    public EventId EventId { get; }"
+        }
+      ],
+      "append": "\n## E06 ephemeral continuation ownership amendment (2026-11-27)\n\nThe reviewed E06 amendment preserves resumed causation already required by\n`workflow-contracts`. EventEnvelope gains exactly one get-only nullable property\nand one internal cause-carrying constructor; its original internal constructor\nremains available and supplies null. No public constructor, setter or ephemeral\nlive ingress is introduced. Shared-package compatibility does not qualify the\nexisting durable pending-resume timestamp/cause projection; that is next-area work.\n\nThe ephemeral continuation contract SHALL preserve exact optional metadata,\ncompensate only registrations created by a discarded precommit timer turn, retain\nunaffected owners, and never replay admitted attempt authority or committed\nchild/merge/event/timeout progress after a later structural fault. A committed\nwait timeout SHALL keep its event arm consumed and release its exact\nreservation once on unwind. Internal manual dispatch SHALL respect pre-delegate\ncaller cancellation while accepted callback execution belongs to the instance/host;\ncompleted timers stay discharged and unprocessed batch claims remain claimable.\nExisting bare Delay/selector precommit failures remain retryable.\n\nThe amendment, exact predecessor/successor edits, eight post-gate stages and\nindependent verdict are owned by `repair-ephemeral-continuation-commit-boundaries`.\nFinite proof and current compiled evidence are recorded under E06; they add no\nunbounded, durable or native-support claim.\n"
+    },
+    {
+      "path": "docs/specs/12-acceptance-criteria.md",
+      "beforeSha256": "745eb32557b1a966af11bae22792940c3d9f8136029c40a91730b56fec4e3939",
+      "afterSha256": "c8808db5d0ded2f5e8b6f4e8e103a0638a61ce2423e7b92bcf8c58b4021ee722",
+      "replacements": [],
+      "append": "\n## E06 ephemeral continuation ownership acceptance (2026-11-27)\n\n- **AC-639** Structural/dynamic and typed/payloadless resumed events retain nullable cause, descriptor/version, event/correlation identity, UTC occurrence and fixed-codec payload until first admitted consumption. A changed cause on a repeated internal per-target event reports conflict while an exact repeat remains duplicate; neither consumes its successor. [workflow-contracts; ephemeral-continuation-ownership]\n- **AC-640** A precommit Delay continuation fault releases only speculative waits/reservations/timers before graph rewind. Retry retains an unaffected parked sibling's exact identity/deadline; old captured delays cannot fire a replacement early. E04's exact off-lane resource authority remains governed independently. [ephemeral-continuation-ownership]\n- **AC-641** A committed timeout never restores its old event arm or reservation after a later fault/cancellation. Completed step/child/merge state is selected once; a later structural fault publishes the owning failure without replay. Generic precommit rollback remains retryable, and all work reaches observed settlement. [ephemeral-continuation-ownership]\n- **AC-642** Internal manual dispatch cancellation before delegate entry leaves two same-time due timers claimable. After accepted entry, local observer cancellation cannot cancel the actual body, replay a completed timer or strand a later unprocessed claim; subsequent dispatch completes each timer once. Instance and host cancellation retain their authority. [ephemeral-continuation-ownership]\n"
+    }
+  ]
+}

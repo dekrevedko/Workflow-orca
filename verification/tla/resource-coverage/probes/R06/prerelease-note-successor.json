@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "baseRevision": "7b402f2b656024bf64a81b39e287acc863c3e81f",
+  "path": "docs/prerelease-notes.md",
+  "beforeSha256": "a636a24b46f1c324b4a3e4ab88d98351b7417ebddf1be40413c8648c304a1b9d",
+  "afterSha256": "13deb33ab0f10972392825cba85db5977654b994d137f8a7378e36a362a1d079",
+  "prepend": "## Unreleased \u2014 durable stop-confirmation evidence\n\nDurable stop confirmation now validates the complete original workflow grant\nindependently of a partial or empty cached ticket list. A matching retained receipt\nrepairs the full released ticket projection and preserves the winning confirmation\nidentity across concurrent workflow changes. Malformed or mismatched evidence\nkeeps a detached child quarantined while healthy parent work can still complete.\nTicket identity includes the acquisition time, expiry time and review deadline.\nReview marking remains mutable.\n\nFor an unresolved terminal obligation, recovery can read that workflow's retained\njournal. It considers only events through the observed checkpoint version. Missing\nor ambiguous original evidence leaves quarantine unresolved. Discovery, polling\nwithout a receipt and settled replay do not add full journal reads. These\nconformance repairs add no public API or provider SQL schema. Governance\nReleased/AlreadyConfirmed status continues to describe the provider release\nseparately from workflow repair.\n\n",
+  "reviewPath": "verification/tla/resource-coverage/R06-astra-prerelease-review.md",
+  "reviewSha256": "5a1e7ca9be48877d53f8a2b0abc7a7542694a090e59069a60a4167086ba2ffc2"
+}

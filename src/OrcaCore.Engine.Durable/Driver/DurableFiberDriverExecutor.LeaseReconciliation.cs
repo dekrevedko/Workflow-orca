@@ -16,7 +16,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         TState state,
         List<DurableOwnedObligationState> ownedObligations,
         StreamVersion currentVersion,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool commitProjectionChanges = true)
     {
         var changed = false;
         for (var index = 0; index < ownedObligations.Count; index++)
@@ -51,9 +52,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
             var actual = await context.Processor.GetResourceTicketsAsync(
                 context.InstanceId, obligation.HolderKey, cancellationToken).ConfigureAwait(false);
-            var expected = obligation.LeaseTickets.Count == 0
-                ? committedTickets.Select(ToPersistedTicket).ToArray()
-                : obligation.LeaseTickets;
+            // The complete committed grant is authoritative, including when a legacy
+            // or partially persisted lexical cache is nonempty.
+            var expected = committedTickets.Select(ToPersistedTicket).ToArray();
             var missing = MissingExactPools(expected, actual);
             if (missing.Count > 0)
             {
@@ -72,9 +73,16 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         ownedObligations[index] = obligation with
                         {
                             LeasePhase = nameof(DurableLeaseObligationPhase.Released),
-                            AcceptedConfirmationId = released.Value.ConfirmationId?.Value
+                            AcceptedConfirmationId = released.Value.ConfirmationId?.Value,
+                            LeaseTickets = DurableLeaseGrantAuthority.Retain(released.Value.ReleasedTickets)
                         };
                         changed = true;
+                        continue;
+                    }
+                    if (released.HasValue)
+                    {
+                        // A detached owner's rejected receipt is not evidence of a new
+                        // live-owner loss. Retain Q while unrelated parent work proceeds.
                         continue;
                     }
                 }
@@ -85,7 +93,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     LeasePhase = nameof(DurableLeaseObligationPhase.LeaseLost),
                     LeaseTickets = expected
                 };
-                var committed = await context.Processor.ProcessAsync(
+                var committed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                     new DurableStepFailedCommand(
                         CommandId.New(),
                         context.InstanceId,
@@ -98,7 +106,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         ExpectedStreamVersion = currentVersion,
                         PreserveOwnership = true
                     },
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken)).ConfigureAwait(false);
                 return committed.Outcome == DurableCommandOutcome.Committed
                     ? DurableSegmentResult.Terminal
                     : Conflict(committed);
@@ -129,12 +137,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             }
         }
 
-        if (!changed)
+        if (!changed || !commitProjectionChanges)
         {
             return null;
         }
 
-        var checkpoint = await context.Processor.ProcessAsync(
+        var checkpoint = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableYieldCommand(
                 CommandId.New(),
                 context.InstanceId,
@@ -144,7 +152,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 ExpectedStreamVersion = currentVersion
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)).ConfigureAwait(false);
         return checkpoint.Outcome == DurableCommandOutcome.Committed
             ? DurableSegmentResult.PolicyBoundary
             : Conflict(checkpoint);
@@ -188,17 +196,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
     private static IReadOnlyList<ResourcePoolName> MissingExactPools(
         IReadOnlyList<DurableLeaseTicketState> expected,
-        IReadOnlyList<ResourcePoolTicket> actual) =>
-        expected
-            .Where(ticket => !actual.Any(candidate =>
-                string.Equals(candidate.TicketId.ToString("N"), ticket.TicketId, StringComparison.Ordinal) &&
-                string.Equals(candidate.PoolName, ticket.PoolName, StringComparison.Ordinal) &&
-                candidate.Count == ticket.Units &&
-                candidate.ProviderGeneration == ticket.ProviderGeneration))
-            .Select(ticket => ResourcePoolName.Create(ticket.PoolName))
-            .Distinct()
-            .OrderBy(pool => pool.Value, StringComparer.Ordinal)
-            .ToArray();
+        IReadOnlyList<ResourcePoolTicket> actual)
+    {
+        static bool Matches(DurableLeaseTicketState ticket, ResourcePoolTicket candidate) =>
+            candidate.TicketId.ToString("N") == ticket.TicketId && candidate.PoolName == ticket.PoolName &&
+            candidate.Count == ticket.Units && candidate.ProviderGeneration == ticket.ProviderGeneration;
+        return expected.Where(ticket => actual.Count(candidate => Matches(ticket, candidate)) != 1)
+            .Select(ticket => ticket.PoolName)
+            .Concat(actual.Where(candidate => expected.Count(ticket => Matches(ticket, candidate)) != 1)
+                .Select(candidate => candidate.PoolName))
+            .Select(ResourcePoolName.Create).Distinct().OrderBy(pool => pool.Value, StringComparer.Ordinal).ToArray();
+    }
 
     private static DurableLeaseTicketState ToPersistedTicket(ResourcePoolTicket ticket) =>
         new()

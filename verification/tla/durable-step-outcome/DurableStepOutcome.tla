@@ -11,7 +11,7 @@ VARIABLES now, row, journal, local, abandoned, lateAfterTimeout
 vars == <<now, row, journal, local, abandoned, lateAfterTimeout>>
 
 Blank == [phase |-> "Idle", op |-> "none", ordinal |-> 0, deadline |-> 0,
-          version |-> 0, readAt |-> 0, afterLoss |-> FALSE, base |-> Empty]
+          version |-> 0, readAt |-> 0, selectedAt |-> MaxAttempts + 1, afterLoss |-> FALSE, base |-> Empty]
 
 \* Admission version 1 is durable before any invocation. Each later append
 \* stands for a winning policy command, regardless of its provider event count.
@@ -39,14 +39,14 @@ ReadAttempt(w) ==
         /\ local' = [local EXCEPT ![w] =
               [phase |-> IF now < cap THEN "Body" ELSE "Timeout",
                op |-> row.op, ordinal |-> row.ordinal, deadline |-> cap,
-               version |-> row.version, readAt |-> now,
+               version |-> row.version, readAt |-> now, selectedAt |-> MaxAttempts + 1,
                afterLoss |-> local["A"].phase = "Gone", base |-> row.state]]
         /\ UNCHANGED <<now, row, journal, abandoned, lateAfterTimeout>>
 
 SelectSuccess(w) ==
     /\ local[w].phase = "Body"
-    /\ now < local[w].deadline
-    /\ local' = [local EXCEPT ![w].phase = "Success"]
+    /\ (now < local[w].deadline \/ Mutation = "LateBusinessElection")
+    /\ local' = [local EXCEPT ![w].phase = "Success", ![w].selectedAt = now]
     /\ UNCHANGED <<now, row, journal, abandoned, lateAfterTimeout>>
 
 SelectTimeout(w) ==
@@ -67,7 +67,7 @@ Submit(w) ==
         result == IF success THEN Bytes(w, a) ELSE a.base
         entry == [worker |-> w, kind |-> a.phase, op |-> a.op,
                   ordinal |-> a.ordinal, deadline |-> a.deadline,
-                  expected |-> a.version, at |-> now, bytes |-> result]
+                  expected |-> a.version, at |-> now, selectedAt |-> a.selectedAt, bytes |-> result]
     IN  /\ a.phase \in {"Success", "Timeout"}
         /\ IF a.version = row.version \/ Mutation = "SkipCAS"
            THEN /\ journal' = Append(journal, entry)
@@ -145,6 +145,13 @@ UniqueWinner ==
         /\ journal[i].ordinal = i /\ journal[i].expected = i
         /\ journal[i].op = Operation /\ journal[i].deadline = DeadlineFor(i)
         /\ (i < Len(journal) => journal[i].kind = "Timeout")
+
+\* Observe election time, independently of commit latency and the action guard.
+TimelyBusinessSelection ==
+    /\ (\A w \in Workers : local[w].phase = "Success" =>
+           local[w].selectedAt \in 0..(local[w].deadline - 1))
+    /\ (\A i \in 1..Len(journal) : journal[i].kind = "Success" =>
+           journal[i].selectedAt \in 0..(DeadlineFor(i) - 1))
 
 PolicyBudget ==
     /\ row.ordinal \in 1..MaxAttempts

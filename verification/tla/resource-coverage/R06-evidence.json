@@ -1,0 +1,332 @@
+{
+  "schemaVersion": 1,
+  "case": "R06",
+  "status": "locally-qualified",
+  "sourceRevision": "e5a2d3c18773c1f9cb7c4b186216c2378f0d98c3",
+  "sourceTree": "a176b2ecc2b34e6d1cb586eee9c9d437b87d3420",
+  "master": "9131aacc9b33e66d1e74944af0129795fc9367ac",
+  "capturedAtUtc": "2026-12-01T09:12:23.337936+00:00",
+  "sourceInputs": {
+    "runtimeInventorySha256": "6b71e9c7679adde679727b2647e23db1418392d570d4dfa7ab5d296a1bbb41ea",
+    "modelInventorySha256": "15f68f59d1bcaa22adcefbe3b226a810012facf14ef2abdef02a603e8ced6967",
+    "qualifierSha256": "0de5fb371e3ca46d858eb07471ccf1e6baf9b96ee3b8c6deb6856928adf23c5a",
+    "controlsSha256": "7dfc0e7da7b285672318a50635d133f9b7ab84017f7c2bff3508ddf6951f4494",
+    "selectedInputs": 113,
+    "capturedCommittedPaths": 1819,
+    "distinctRehashedBlobs": 1815
+  },
+  "modelProfiles": {
+    "count": 15,
+    "roles": {
+      "normal": 2,
+      "witness": 10,
+      "mutation": 2,
+      "assumption": 1
+    },
+    "normalSearches": [
+      {
+        "profile": "Source",
+        "stateCounts": "4,523 states generated, 2,699 distinct states found, 0 states left on queue",
+        "exitCode": 0
+      },
+      {
+        "profile": "HistoricalAccounting",
+        "stateCounts": "3467 states generated, 2147 distinct states found, 0 states left on queue",
+        "exitCode": 0
+      }
+    ],
+    "qualificationSha256": "aef1dab9c9469995658cdd145b28dacdf91ee3d6d27506224fde6b380fc212a5"
+  },
+  "runtime": {
+    "count": 33,
+    "groups": [
+      {
+        "id": "InMemory",
+        "passed": 9,
+        "trxSha256": "436431975179025c9f2df187434f0d7118900abd74296e5653b6ee1678fd4099"
+      },
+      {
+        "id": "PostgreSql",
+        "passed": 9,
+        "trxSha256": "7bf4f72127d437648788e5404607a52ad545b4dcf5782a756d656f9c54a682c8"
+      },
+      {
+        "id": "SqlServer",
+        "passed": 9,
+        "trxSha256": "31a30f0fd48d120ab266d232835fa3c43414a4bc1cd24153ce6b5a102a01468b"
+      },
+      {
+        "id": "Processes",
+        "passed": 6,
+        "trxSha256": "fa12307460743def7f3ad019fa301095b1ed10be080d177f1cffaa57428a7c0f"
+      }
+    ],
+    "malformedVariantsPerProvider": 14,
+    "boundedAuthorityViewsPerProvider": 4,
+    "syntheticGenerationSubcasePerProvider": 1,
+    "sqlControllers": 6,
+    "killedWinners": 4,
+    "liveWinners": 2,
+    "successfulWorkerXmls": 18,
+    "qualificationSha256": "54a7344527e08fbceaf7fcf4b7e5ba9295291777c63cd6d26d2b4eb277c47b12"
+  },
+  "sourceControls": {
+    "count": 13,
+    "killed": 13,
+    "timeout": 0,
+    "survived": 0,
+    "uncovered": 0,
+    "compileError": 0,
+    "ignored": 0,
+    "passingFlanks": 26,
+    "nativeTrxCount": 39,
+    "qualificationSha256": "4c40c95d93965bbe4da44c22722f6514bf46b32b5cd6a5c4bfa1da7a284813ba",
+    "controls": [
+      {
+        "name": "PartialCacheAuthority",
+        "source": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseRecovery.cs",
+        "patchSha256": "878aaa1818ba23c0ce0ed1594e1d3654b8abed2d361397f0d361737b5e2a633d",
+        "namedFailure": "R06.CompleteOriginalGrantCloses:",
+        "oracle": "RunConfirmationAsync"
+      },
+      {
+        "name": "IgnoreProviderGeneration",
+        "source": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseRecovery.cs",
+        "patchSha256": "340209f84dd7a33576daf3a8c4b23d65aeaaeee2dbd5a8833de255b7570c703f",
+        "namedFailure": "R06.InvalidReceiptPreservesQuarantine:YGeneration",
+        "oracle": "ConfirmationMalformedAsync"
+      },
+      {
+        "name": "ReceiptSuppliesOriginal",
+        "source": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseRecovery.cs",
+        "patchSha256": "f323e91b5673a4ee2483b3c830e1af9fb71cbaad30d5da38bae9c0692e59248a",
+        "namedFailure": "R06.IndependentAuthorityRequired:Missing",
+        "oracle": "ConfirmationNoAuthorityAsync"
+      },
+      {
+        "name": "PublishLosingCallerId",
+        "source": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseRecovery.cs",
+        "patchSha256": "5f2a0b2922a04fd15c285f583636cd28fe1d196b5a7edf1b4b971c6d87570efb",
+        "namedFailure": "R06.WinnerReceiptOwnsTombstone:",
+        "oracle": "ConfirmationRaceAsync"
+      },
+      {
+        "name": "BypassNativeExpectedW",
+        "source": "src/OrcaCore.Providers.InMemory/InMemoryWorkflowProvider.cs",
+        "patchSha256": "d77ef4d9352e39f552aa40c873f47f6c764032d6885c2e4a9e853de2d6df8451",
+        "namedFailure": "R06.ActualNativeWConflict:",
+        "oracle": "ConfirmationRaceAsync"
+      },
+      {
+        "name": "RetainPartialReleasedFacts",
+        "source": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseRecovery.cs",
+        "patchSha256": "695b912efe6d27dfec545e2e1378b046c90c896765f83f32a5acd6eecea82679",
+        "namedFailure": "R06.ReleasedFactsComplete:",
+        "oracle": "RunConfirmationAsync"
+      },
+      {
+        "name": "IgnoreReceiptRouting",
+        "source": "src/OrcaCore.Engine.Durable/Driver/DurableLeaseGrantAuthority.cs",
+        "patchSha256": "4f59486f4a2de8487da128984bc33e788ce6daed556d3865546c182198f86315",
+        "namedFailure": "R06.InvalidReceiptPreservesQuarantine:YFiber",
+        "oracle": "ConfirmationMalformedAsync"
+      },
+      {
+        "name": "IgnoreAcquiredAt",
+        "source": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseRecovery.cs",
+        "patchSha256": "c65d41b1b5a61d7e71df6e69c77f1ba1159cfcc4e299b529985059f3c391308e",
+        "namedFailure": "R06.InvalidReceiptPreservesQuarantine:YAcquiredAt",
+        "oracle": "ConfirmationMalformedAsync"
+      },
+      {
+        "name": "IgnoreExpiresAt",
+        "source": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseRecovery.cs",
+        "patchSha256": "fcf83d0ba1d089d57549b1fd0d7cc241089945dffa346b87baeadb41fbd25f14",
+        "namedFailure": "R06.InvalidReceiptPreservesQuarantine:YExpiresAt",
+        "oracle": "ConfirmationMalformedAsync"
+      },
+      {
+        "name": "ReadBeyondObservedW",
+        "source": "src/OrcaCore.Engine.Durable/Driver/DurableLeaseGrantAuthority.cs",
+        "patchSha256": "e9f8ccf9e95f0766b590732555c50dc1035aa0031f62d545cd8666c8f9d74cef",
+        "namedFailure": "R06.IndependentAuthorityRequired:OnlyAfterObservedW",
+        "oracle": "ConfirmationNoAuthorityAsync"
+      },
+      {
+        "name": "IgnoreAcquisitionGeneration",
+        "source": "src/OrcaCore.Engine.Durable/Driver/DurableLeaseGrantAuthority.cs",
+        "patchSha256": "0ee9c4f63244f73d29b53fae8a1a7aceab98c786f6bcbe8d1e3a931d637d82d1",
+        "namedFailure": "R06.OlderGenerationCannotSupplyOriginal:",
+        "oracle": "ConfirmationNoAuthorityAsync"
+      },
+      {
+        "name": "IgnoreAcquisitionAmbiguity",
+        "source": "src/OrcaCore.Engine.Durable/Driver/DurableLeaseGrantAuthority.cs",
+        "patchSha256": "a30bfa58a7a8689710628d4e38bffeb1a7667f24f433ea214a847d442c9a4ea6",
+        "namedFailure": "R06.IndependentAuthorityRequired:Ambiguous",
+        "oracle": "ConfirmationNoAuthorityAsync"
+      },
+      {
+        "name": "LiveMismatchBecomesLoss",
+        "source": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseReconciliation.cs",
+        "patchSha256": "6cbc45316b26f618954590d76cd92412de28575d21a466e6094eb4ebcd15d5bc",
+        "namedFailure": "R06.LiveMismatchKeepsQuarantine:",
+        "oracle": "RunLiveConfirmationAsync"
+      }
+    ]
+  },
+  "negativeGates": {
+    "count": 9,
+    "qualificationSha256": "ed423fe471cd91a4c489c12e379030e19446aa72017959ac428f7a626e02ca4d",
+    "cases": [
+      {
+        "name": "NullKilledExit",
+        "tag": "[R06.ProcessExit]"
+      },
+      {
+        "name": "WrongLaunchSameBasename",
+        "tag": "[R06.ProcessLaunch]"
+      },
+      {
+        "name": "MissingPreparedMarker",
+        "tag": "[R06.PreparedMarker]"
+      },
+      {
+        "name": "MissingWinnerReturnMarker",
+        "tag": "[R06.WinnerReturnMarker]"
+      },
+      {
+        "name": "WrongWorkerIdentity",
+        "tag": "[R06.WorkerIdentity]"
+      },
+      {
+        "name": "WrongOuterEvidenceDirectory",
+        "tag": "[R06.ControllerDirectory]"
+      },
+      {
+        "name": "WeakenedConfigClosure",
+        "tag": "[R06.ConfigClosure]"
+      },
+      {
+        "name": "EmptyRuntimeInventory",
+        "tag": "[R06.ReviewedInputs]"
+      },
+      {
+        "name": "DisabledAssertions",
+        "tag": "Qualification requires enabled assertions."
+      }
+    ]
+  },
+  "regressions": {
+    "R05": {
+      "passed": 95,
+      "qualificationSha256": "bb7696d1ff89f1ccf56de5c08857b8f3b23d9b413e1304595458758012beb1d3"
+    },
+    "R03": {
+      "passed": 143,
+      "qualificationSha256": "afeb0aed609f4f175d383dde1c574387d6f77e095c5c62cd5910d6a36cee260e"
+    },
+    "policy": {
+      "passed": 33,
+      "trxSha256": "3eaa92709fc72d07758fa2ea1efa7bbb2a983d5a0bdbe0f241982a73d3c22d00"
+    },
+    "ordinary": {
+      "passed": 270,
+      "trxSha256": "2c2efc1f2b202d3333d68d5e099c0625b8ef94a2700bd0ca8ef18fc78c67c6b9"
+    },
+    "Infrastructure": {
+      "passed": 324,
+      "trxSha256": "171c32f1a18ab39c6d869bf28a83ad5819cca31f80d9698a42cbd95edff055ec"
+    },
+    "masterPostgreSql": {
+      "passed": 1,
+      "trxSha256": "b81ae21208004d91c8abe4e83566048c9632d26e6446496b6a300dea23333734"
+    },
+    "releaseWarnings": 0,
+    "releaseErrors": 0,
+    "packages": [
+      {
+        "path": "OrcaCore.0.0.0-phase0.nupkg",
+        "sha256": "b3f44f1fdd05271018ce71a78bbf3ec4d712715c7fd449f7b2022e209cf5f3bb"
+      },
+      {
+        "path": "OrcaCore.Core.0.0.0-phase0.nupkg",
+        "sha256": "47aabe33771c5dba6fb7bed55d7f7bb38588f79abeb102b6d1c00fb02e1db95a"
+      },
+      {
+        "path": "OrcaCore.Dag.0.0.0-phase0.nupkg",
+        "sha256": "fe21214363ed60f90b46c2f82f11df75f13a8cb4c7fb6e4d5e12f84cd15452e1"
+      },
+      {
+        "path": "OrcaCore.Dag.Hosting.0.0.0-phase0.nupkg",
+        "sha256": "ac8c25873fae2e324e9a0e38d6ce2033715c6f97ad43c61bf1d023494b7f967a"
+      },
+      {
+        "path": "OrcaCore.Durable.Hosting.0.0.0-phase0.nupkg",
+        "sha256": "5f306e91b28edaf91bb8ac47c8264d0ee98196e0c9ee8fcbea813a6115041426"
+      },
+      {
+        "path": "OrcaCore.Engine.Durable.0.0.0-phase0.nupkg",
+        "sha256": "c2e8dd7a32275e658311c05e1a6711849d7a2bef3589adbd3669a94711204f8d"
+      },
+      {
+        "path": "OrcaCore.Engine.Ephemeral.0.0.0-phase0.nupkg",
+        "sha256": "6152ed27dd8190101425e2023ee692fdc247f17deea278b201fae47816df6776"
+      },
+      {
+        "path": "OrcaCore.Provider.Abstractions.0.0.0-phase0.nupkg",
+        "sha256": "b8ba0d35e1577dcd735ca9edbd06af0771318d88fa1d744bfb5ca27a75850059"
+      },
+      {
+        "path": "OrcaCore.Providers.InMemory.0.0.0-phase0.nupkg",
+        "sha256": "03ebbec82cad965656e6c88290c31c611ca9545b35a5091096fdddf19202d933"
+      },
+      {
+        "path": "OrcaCore.Providers.PostgreSql.0.0.0-phase0.nupkg",
+        "sha256": "84d8cc3f2a481fa4fefe15a233439cc11e00b68f34a826221519c3e13c5adb78"
+      },
+      {
+        "path": "OrcaCore.Providers.SqlServer.0.0.0-phase0.nupkg",
+        "sha256": "57c9d6868e2d24581da0a5b1492f8d607a5e7f2b336d0020a1b8de3fa3b45a53"
+      },
+      {
+        "path": "OrcaCore.Runtime.Protocol.0.0.0-phase0.nupkg",
+        "sha256": "7bbd7909b54526df356f58b9356c97b93dd07c8446befe6a8bc07232a82a4821"
+      }
+    ],
+    "strictSpecsPassed": 40,
+    "qualificationSha256": "fc8247cac9ed4d18a03bc863f87f8fa2d935b3e2d9d951e840d18eb4eae073e4"
+  },
+  "baselines": [
+    {
+      "path": "R06-baseline-evidence.zip",
+      "parent": "11f3d9adec720025d3633755b31518c3262df96b",
+      "passed": 3,
+      "expectedRed": 6,
+      "sha256": "c70b0f26ed6d41c7cba208fad2b76aa66123de32cb85510537b4ddcf02e30fe9"
+    },
+    {
+      "path": "R06-live-baseline-evidence.zip",
+      "parent": "170dd69e5b5b8db3ca13ccd9ff3298825e6efc02",
+      "passed": 0,
+      "expectedRed": 3,
+      "sha256": "2eed5e99d93ded1e9036d5ddae3e889407ff995a2ecebe731945f6634ecdadfd"
+    }
+  ],
+  "archive": {
+    "path": "R06-native-evidence.zip",
+    "bytes": 1374326,
+    "sha256": "6a4215a3c53260c0ff231f0bbe33ba2005350d3efbbba988151f44199ec34fcc",
+    "payloads": 623,
+    "manifestSha256": "bfcb430d7c7771c4a839070526a631b1746c08a7e22d10cb30b5a609571f4bb5"
+  },
+  "limits": [
+    "Same-authoring-session Astra technical review; no owner/outside acceptance or merge authority.",
+    "Model assumes valid one-unit receipt membership and fair repair; not provider refinement, history integrity, global exactly-once or unbounded proof.",
+    "Generation1 subcases are controlled resolver observations, not native ContinueAsNew runs.",
+    "Phase launch-path/hash facts are controller observations bound by worker PID markers/XML, not worker in-memory self-attestation.",
+    "Corrupt historical caches/receipt/history views do not claim normal selected providers write corrupt data.",
+    "R05 process regression retains its fixture-owned SQL-job and external-stop assumptions.",
+    "Final actual-HEAD hosted qualification remains R08."
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "suites": [
+    {
+      "id": "Hosting",
+      "count": 17,
+      "project": "tests/OrcaCore.Hosting.Tests",
+      "filter": "FullyQualifiedName~DurableLifecycleOwnershipTests|FullyQualifiedName~LifecyclePublications_UseOnlyTheConfiguredInternalDispatcher|FullyQualifiedName~InboxSweepFailure_DoesNotGateTheSharedContinuationLane",
+      "expectation": "verification/tla/durable-coverage/probes/D06/expected-Hosting.json"
+    },
+    {
+      "id": "Durable",
+      "count": 47,
+      "project": "tests/OrcaCore.Engine.Durable.Tests",
+      "filter": "FullyQualifiedName~DurableLifecycleOutboxTests|FullyQualifiedName~DurableLifecycleFacadeTests|FullyQualifiedName~CancellationStillWinsWhenAnotherHostCommitsAWakeBeforeFinalization|FullyQualifiedName~RequestedCancellation_IsNotAnEligibleDeadlineRetry|FullyQualifiedName~RemoteTerminationAndSubsequentPurgeSurfaceTypedOutcomes|FullyQualifiedName~VersionBindingInboxPoisonFailure_RemainsRetryableInsteadOfBeingDispatched",
+      "expectation": "verification/tla/durable-coverage/probes/D06/expected-Durable.json"
+    },
+    {
+      "id": "Bridge",
+      "count": 2,
+      "project": "tests/OrcaCore.DeveloperSurface.Guards",
+      "filter": "FullyQualifiedName~Section6Scenario&(DisplayName~quarantine-before-progression|DisplayName~obligation-state-machine)",
+      "expectation": "verification/tla/durable-coverage/probes/D06/expected-Bridge.json"
+    }
+  ]
+}

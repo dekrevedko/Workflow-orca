@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 1,
+  "case": "R07",
+  "status": "passed",
+  "scope": "Clean code/model/core/predecessor/ordinary qualification at named source; five-owner documentation successor and technical peer verdict are separate",
+  "sourceRevision": "c458bca464de4beae11731a0382bb7a706cfbe0a",
+  "sourceTree": "d522873e3ffe6b8967a2640fd650e98a8e419f7a",
+  "runtime": {
+    "nativeRows": 96,
+    "groups": [
+      22,
+      20,
+      26,
+      28
+    ],
+    "discovered": 99,
+    "observationalExclusions": 3,
+    "compileExclusions": 5,
+    "separateCurrentWireRows": 3
+  },
+  "models": {
+    "profileExecutions": 36,
+    "distinctAreaProfilesAdded": 0,
+    "reusedFrom": [
+      "R02",
+      "R06"
+    ],
+    "captures": [
+      {
+        "capturedPaths": 1932,
+        "requiredCorrespondencePaths": 186,
+        "fullGitPaths": 4279,
+        "runtimeOnlyInputs": [
+          "OrcaCore.slnx"
+        ],
+        "moduleSpecificInputs": {
+          ".github/workflows/lease-confirmation-race.yml": [
+            "LeaseConfirmationRace"
+          ]
+        }
+      },
+      {
+        "capturedPaths": 1927,
+        "requiredCorrespondencePaths": 181,
+        "fullGitPaths": 4279,
+        "runtimeOnlyInputs": [
+          "OrcaCore.slnx"
+        ],
+        "moduleSpecificInputs": {
+          ".github/workflows/lease-confirmation-race.yml": [
+            "LeaseConfirmationRace"
+          ]
+        }
+      }
+    ]
+  },
+  "predecessorAndOrdinaryRegressions": {
+    "executedRows": 608,
+    "groups": [
+      {
+        "id": "R02",
+        "executedRows": 24,
+        "qualificationSha256": "615d84ebf8c75aa40b525635381e1015e3356ff52577c5c6dd419d4b1fdba30e",
+        "scope": "Native maintained predecessor entrypoints and exact reviewed ordinary regressions; no old execution credit"
+      },
+      {
+        "id": "R03",
+        "executedRows": 152,
+        "qualificationSha256": "21bb4f222d73e7c7db57dd1ab51dcac622f86f8fca664396217eaa60b469803d",
+        "scope": "Native maintained predecessor entrypoints and exact reviewed ordinary regressions; no old execution credit"
+      },
+      {
+        "id": "R05",
+        "executedRows": 95,
+        "qualificationSha256": "18da3b26529e92f68145fe5f8c67db46ae0cabff154de4bffdb5e8e1d1ae90d4",
+        "scope": "Native maintained predecessor entrypoints and exact reviewed ordinary regressions; no old execution credit"
+      },
+      {
+        "id": "R06",
+        "executedRows": 33,
+        "qualificationSha256": "86c71e4765ded07473e0cd5340d1e4091185b855c6ba7022ac4e16bc1c33f69a",
+        "scope": "Native maintained predecessor entrypoints and exact reviewed ordinary regressions; no old execution credit"
+      },
+      {
+        "id": "Ordinary",
+        "executedRows": 304,
+        "qualificationSha256": "ac58c7057ceeb8982e9c5a185cf6b75382fb62a9a2df7120e87910ca0951a41b",
+        "scope": "Native maintained predecessor entrypoints and exact reviewed ordinary regressions; no old execution credit"
+      }
+    ],
+    "note": "These are executed rows, including overlaps with core/other lanes; not608 unique behaviors."
+  },
+  "sourceControls": {
+    "distinctMutants": 43,
+    "nativeFaultExecutions": 43,
+    "nativeFailedRows": 49,
+    "passingFlankExecutions": 86,
+    "nativePassingFlankRows": 98,
+    "killed": 43,
+    "survived": 0,
+    "timeout": 0,
+    "uncovered": 0,
+    "compileError": 0,
+    "ignored": 0,
+    "skipped": 0
+  },
+  "validatorControls": {
+    "runtime": 23,
+    "models": 4,
+    "controls": 5,
+    "actualCleanCandidateTrees": 2
+  },
+  "buildAndPackages": {
+    "warnings": 0,
+    "errors": 0,
+    "byteExactPackages": 12,
+    "InfrastructurePassed": 324,
+    "packageApiRowIncludedInInfrastructure": true
+  },
+  "strictOpenSpec": {
+    "passed": 40,
+    "nativeExit": 0,
+    "sourceRevision": "c458bca464de4beae11731a0382bb7a706cfbe0a"
+  },
+  "sourceClosures": {
+    "current": {
+      "revision": "HEAD",
+      "paths": 4279,
+      "distinctBlobs": 4081,
+      "index": "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R07-final-runtime\\current-source-blobs.jsonl",
+      "sha256": "2fdb270bb986a00b506f0027d01aa3e20100d5f83a3fea904ba72f86cc8cba50"
+    },
+    "historical": {
+      "resize": {
+        "revision": "c869b408429773b4b6ecf8d1d3273a2ac5115b75",
+        "tree": "257293e808353d6b9c6288ab29c777b87423a727",
+        "source": {
+          "revision": "c869b408429773b4b6ecf8d1d3273a2ac5115b75",
+          "paths": 3187,
+          "distinctBlobs": 2993,
+          "index": "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R07-final-runtime\\probe-builds\\resize-source-blobs.jsonl",
+          "sha256": "10a9dff2406ef860c811cec5ec6f401e3ee6fcb3867f74aa7303d2b070e7f209"
+        },
+        "directory": "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R07-final-runtime\\probe-builds\\old-resize\\src\\OrcaCore.Durable.Hosting\\bin\\Release\\net10.0",
+        "assemblies": [
+          {
+            "path": "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R07-final-runtime\\probe-builds\\old-resize\\src\\OrcaCore.Durable.Hosting\\bin\\Release\\net10.0\\OrcaCore.Durable.Hosting.dll",
+            "sha256": "898b8fea50a0bd1e18d72eefb37a5e6733e8f9fd46eeeddce933175c5e4b3842",
+            "mvid": "ca1c09ff-164e-4063-af14-ed063e3ada29"
+          },
+          {
+            "path": "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R07-final-runtime\\probe-builds\\old-resize\\src\\OrcaCore.Durable.Hosting\\bin\\Release\\net10.0\\OrcaCore.Engine.Durable.dll",
+            "sha256": "d16750ab0d46247737117d31a336605fd6349e5c84037ccc130b211f6569ec4e",
+            "mvid": "911a8b20-ca12-4d16-b647-7fdd02c1ad14"
+          }
+        ]
+      },
+      "protocol": {
+        "revision": "58725195c991c3c86ddf8d193e35181d8c8414f4",
+        "tree": "a7266ab9cf1dc7ab698845e243d9e609f2837dca",
+        "source": {
+          "revision": "58725195c991c3c86ddf8d193e35181d8c8414f4",
+          "paths": 4217,
+          "distinctBlobs": 4019,
+          "index": "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R07-final-runtime\\probe-builds\\protocol-source-blobs.jsonl",
+          "sha256": "d2e050be46b3a30afe2117d5fff5771ec18ddb5f3849e706647270e03a7a8fda"
+        },
+        "directory": "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R07-final-runtime\\probe-builds\\old-protocol\\src\\OrcaCore.Runtime.Protocol\\bin\\Release\\net10.0",
+        "assemblies": [
+          {
+            "path": "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R07-final-runtime\\probe-builds\\old-protocol\\src\\OrcaCore.Runtime.Protocol\\bin\\Release\\net10.0\\OrcaCore.Runtime.Protocol.dll",
+            "sha256": "140fe7c8ea40353703747e9e3470f6376d9157f9337849dd1ce5160a03210d73",
+            "mvid": "67b187d1-1f8b-48fd-abf5-8251412303ce"
+          },
+          {
+            "path": "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R07-final-runtime\\probe-builds\\old-protocol\\src\\OrcaCore.Runtime.Protocol\\bin\\Release\\net10.0\\OrcaCore.dll",
+            "sha256": "0cbc8401b92742e685b423e1407a4ddf1e0503b231e0cb0147666631ce9dea71",
+            "mvid": "c99ce302-9b5c-4ce8-a64e-6aca650b33dc"
+          }
+        ]
+      }
+    }
+  },
+  "limits": [
+    "Qualification is at the named code source, not the later five-owner documentation/guard/pin or evidence/status successor; see approved split-source amendment.",
+    "Model executions are bounded and do not prove implementation refinement or arbitrary physical stop.",
+    "Intermediate competing CAS digests are reported; terminal competing head has the complete retained preimage.",
+    "Stage PE identities bind each native provider stage, not later rebuilt assemblies.",
+    "Same-authoring-session technical review is not outside/owner/deployment approval.",
+    "R08 installed public SQL journeys, whole-area and actual-final-head hosted CI remain open."
+  ],
+  "archive": {
+    "file": "R07-combined-evidence.zip",
+    "bytes": 7993844,
+    "sha256": "a9501223a36e7d6b951bff0be063d4a7df6ccde7158d6b99546875943d0257ed",
+    "payloads": 1297,
+    "manifestSha256": "af5f3349af0e482ced2ce31c636654b6b1af0e0b892dc53eea67c7f71a3445a0"
+  }
+}

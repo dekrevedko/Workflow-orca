@@ -1,0 +1,1279 @@
+{
+  "schemaVersion": 1,
+  "stage": "bounded detached diagnostic candidate; no final clean-head qualification claimed",
+  "sourceParent": "c8aaf9eb99cf0a0a76f85ea631ce5f490beee56a",
+  "candidateSourceTree": "6b29558ac8409ec222c42db1e230c266b9e5cad2",
+  "sourceChanges": [
+    "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementDetached.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementViews.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs"
+  ],
+  "reviewAmendment": {
+    "baseline": "R07-split-cache-baseline.zip",
+    "nativeExpectedRed": 3,
+    "runtimePredecessor": "7f650416935b5fc2c59c2b8adbf3c3efa5530ffe"
+  },
+  "management": {
+    "passed": 24,
+    "providers": 3,
+    "qRows": 6,
+    "splitCacheRows": 3,
+    "unavailableQueryProbes": 36,
+    "malformedReceiptObservations": 12,
+    "exactWGCuts": [
+      [
+        7,
+        7
+      ],
+      [
+        7,
+        8
+      ],
+      [
+        8,
+        8
+      ],
+      [
+        9,
+        8
+      ]
+    ]
+  },
+  "controls": {
+    "killed": 7,
+    "survived": 0,
+    "timeout": 0,
+    "compileError": 0,
+    "ignored": 0,
+    "uncovered": 0,
+    "positiveFlankRuns": 14,
+    "flanksByScope": {
+      "sixOriginalFaults": {
+        "runs": 12,
+        "rowsPerRun": 7,
+        "failedQRowsPerMutant": 2
+      },
+      "splitCacheFault": {
+        "runs": 2,
+        "rowsPerRun": 1,
+        "failedRowsPerMutant": 1
+      }
+    },
+    "reversePatchChecks": 7,
+    "byteRestored": true
+  },
+  "R06CurrentRegression": {
+    "passed": 33,
+    "providerRows": 27,
+    "nativeProcessControllers": 6,
+    "actualWinnerKills": 4,
+    "liveWinners": 2,
+    "successfulWorkerXml": 18,
+    "strictProofValidator": "scripts/verification/test_resource_confirmation_qualification.py runtime/process_proofs; direct current-candidate execution only"
+  },
+  "remaining": "other R07 cases, source/input/harness/clean full qualification, final R08 installed actual-final-HEAD hosted CI",
+  "files": [
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-check-proofs.py",
+      "bytes": 6434,
+      "sha256": "b6e51bd4e4d344b6988ce4f4ee4d9eb735a380a683f3556aff717cc3dd58fe08"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AcceptMismatchedReceipt/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AcceptMismatchedReceipt/after/native.log",
+      "bytes": 2065,
+      "sha256": "69b94763d0dd46bbc8ecf84131857c2983f1f0a442cb3c4cc563e2ed364b6776"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AcceptMismatchedReceipt/after/native.trx",
+      "bytes": 617392,
+      "sha256": "2f0d8d4e1d639ad64726715772a285f36ddfc96134b7cf42a793f5a6e8477902"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AcceptMismatchedReceipt/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AcceptMismatchedReceipt/before/native.log",
+      "bytes": 2066,
+      "sha256": "f3aad24c795105bb9be0036aada3a840ca6ff92e5de20a05886acbafc4ef7a8f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AcceptMismatchedReceipt/before/native.trx",
+      "bytes": 617392,
+      "sha256": "70f540ae95be04edffa8932237e0f4f447ee7c7bcac98f86c49c2031f4497249"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AcceptMismatchedReceipt/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AcceptMismatchedReceipt/mutant/native.log",
+      "bytes": 368637,
+      "sha256": "cf28cc78f1f951be16a817a2e5d52376bb2939bccf760dcf5d7a3d3095cb1fae"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AcceptMismatchedReceipt/mutant/native.trx",
+      "bytes": 908126,
+      "sha256": "a95d539f554c3012f99c064cff2654d7b940680240480a37aeb4126967505e4d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AcceptMismatchedReceipt/source.patch",
+      "bytes": 878,
+      "sha256": "e94125143be899a57687bde2a5261f59867fa3e97568851490e4b8b98d87dd9c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AllowPartialWithoutEvidence/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AllowPartialWithoutEvidence/after/native.log",
+      "bytes": 2069,
+      "sha256": "bb483ffa9888385d08380b5a00d4992071a7a8766c7530e4b55ba48741a63d74"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AllowPartialWithoutEvidence/after/native.trx",
+      "bytes": 617392,
+      "sha256": "34cb58b3fa1c59a486391a6060e2a19197cecb289ae6c5621bea09c8269c9007"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AllowPartialWithoutEvidence/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AllowPartialWithoutEvidence/before/native.log",
+      "bytes": 2070,
+      "sha256": "8e123ffb68c66ea78ce1e859b13787893c835be14225f9c5cd5e6f8f4761e927"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AllowPartialWithoutEvidence/before/native.trx",
+      "bytes": 617392,
+      "sha256": "7de2d065d9fd8b0e71ae909edc1ed526d782bed4053dbc3cb645043c3944820f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AllowPartialWithoutEvidence/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AllowPartialWithoutEvidence/mutant/native.log",
+      "bytes": 68705,
+      "sha256": "27a560aa6b98492d3bd3aa0713f7102ae094732463e4b0f2325c69ce91a73b08"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AllowPartialWithoutEvidence/mutant/native.trx",
+      "bytes": 306114,
+      "sha256": "f90ed3a9a582768b7952fc3eeb79389214c302b02231c81145f5cf0270f02f7f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/AllowPartialWithoutEvidence/source.patch",
+      "bytes": 941,
+      "sha256": "5a0ca54641bc697c618f9f574c269c8e1ad8deda75e30d1c70b4159ac96ef61f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/CacheAllowsSplitPools/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/CacheAllowsSplitPools/after/native.log",
+      "bytes": 2063,
+      "sha256": "80bbfdd1210a19a0b9a3d0828376b3b49bc76db5c2ff87ba164335d980f97c30"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/CacheAllowsSplitPools/after/native.trx",
+      "bytes": 22348,
+      "sha256": "6e0f4ff09254f985e606555885eca12246e621c0b2e8cf43a997a4976ba20d1d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/CacheAllowsSplitPools/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/CacheAllowsSplitPools/before/native.log",
+      "bytes": 2064,
+      "sha256": "67ce8558559118c7b912ff1a092a7d2c3701d2cb7295f0aa47f48818afe5c9c9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/CacheAllowsSplitPools/before/native.trx",
+      "bytes": 22348,
+      "sha256": "81cd00ad09d3b7637629511471628635d4126443a5d957843006bca4a1ae9f03"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/CacheAllowsSplitPools/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/CacheAllowsSplitPools/mutant/native.log",
+      "bytes": 23819,
+      "sha256": "788ddaa2694be35ea37c0c0c842af3eccdfec832785c6ff9471a72400dbd9054"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/CacheAllowsSplitPools/mutant/native.trx",
+      "bytes": 46996,
+      "sha256": "0c16b9bb193602d7b52e7e58d738b45dd4738ff93b2a3c905bc8175648b6427c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/CacheAllowsSplitPools/source.patch",
+      "bytes": 983,
+      "sha256": "711ab01ba5153624227357fee031c439610ef248041dd5a341cbe6598b7d6860"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/controls.json",
+      "bytes": 18619,
+      "sha256": "f71ffa56ffa43465a3f91ab572cc697c8f2f8b5bf26e697a12d9593825e1843a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/IgnoreCompleteCacheReceipt/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/IgnoreCompleteCacheReceipt/after/native.log",
+      "bytes": 2068,
+      "sha256": "502ae6123c90651a2616f9fe7acbc8422d5a78d21a7c7740e334d7ee5606c31f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/IgnoreCompleteCacheReceipt/after/native.trx",
+      "bytes": 617392,
+      "sha256": "e3e398526acfa98aeebe0946f2a5afb45d10176d012837247a372411a2c7b249"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/IgnoreCompleteCacheReceipt/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/IgnoreCompleteCacheReceipt/before/native.log",
+      "bytes": 2069,
+      "sha256": "33322af35259292f5659df7644171e7dad96387632b325e707f9b4778253fa29"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/IgnoreCompleteCacheReceipt/before/native.trx",
+      "bytes": 617392,
+      "sha256": "851e7e5b0100ffe9e07d97b8604d7eab8e79ada0af5b09afb1825ba3313504fb"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/IgnoreCompleteCacheReceipt/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/IgnoreCompleteCacheReceipt/mutant/native.log",
+      "bytes": 399042,
+      "sha256": "b5b39d99bff007950d74a5e386a1b81553f1fed45582815c2e146a95ef2e1b89"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/IgnoreCompleteCacheReceipt/mutant/native.trx",
+      "bytes": 969002,
+      "sha256": "b216afa7114be06f2673bae28b32e0453f5f783f729d6edd6563eec994bd9b85"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/IgnoreCompleteCacheReceipt/source.patch",
+      "bytes": 1003,
+      "sha256": "b7b00b133a887b8db0b32496101562c909fdcd4b5e70ff15dc7a013641231b0c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/LegacyAdoptsUnprovenGMark/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/LegacyAdoptsUnprovenGMark/after/native.log",
+      "bytes": 2067,
+      "sha256": "0c8451746e6d2134f42388f2c027ffb4a058acd5b7e70d729466b561dcbe2883"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/LegacyAdoptsUnprovenGMark/after/native.trx",
+      "bytes": 617392,
+      "sha256": "cf448fc096e1cfdb11a7bb030bc5c379791cdd96ad466686e2f9ae129a036788"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/LegacyAdoptsUnprovenGMark/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/LegacyAdoptsUnprovenGMark/before/native.log",
+      "bytes": 2068,
+      "sha256": "9a2bd3ea7128cd30df97d90f418b85ef4f7a14e9211ff79c3b7e2931e4656a43"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/LegacyAdoptsUnprovenGMark/before/native.trx",
+      "bytes": 617392,
+      "sha256": "4a49d920bec671bfcd78c83dfa763ba5539a6b7ee7b4b0db283db105e8b1e9e9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/LegacyAdoptsUnprovenGMark/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/LegacyAdoptsUnprovenGMark/mutant/native.log",
+      "bytes": 327185,
+      "sha256": "5ffa0b7acc1c0b16b8a39f897ccab694c54c4bff50c7da880fd1b5198bffd66b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/LegacyAdoptsUnprovenGMark/mutant/native.trx",
+      "bytes": 824900,
+      "sha256": "9ab08acfcefe764d8dbea4708274ebd03598082777cfe0e52e486fa530c4a25f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/LegacyAdoptsUnprovenGMark/source.patch",
+      "bytes": 774,
+      "sha256": "acd06d70522e4fe2517d5f3433404c68975e059441bd89b8d0ed9628d2140cee"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/ReceiptSelfAuthority/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/ReceiptSelfAuthority/after/native.log",
+      "bytes": 2062,
+      "sha256": "422558f524788c8dda3a96931a048350b586b80ac1c2633edf814ace0bad72c2"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/ReceiptSelfAuthority/after/native.trx",
+      "bytes": 617392,
+      "sha256": "858d81144460fbe2017dea0a44b9b10f82aeb79d7ae05017c254f92ddcbb2ff8"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/ReceiptSelfAuthority/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/ReceiptSelfAuthority/before/native.log",
+      "bytes": 2063,
+      "sha256": "272de9b666b117a85c597f45d2679bd7be7254582ac07e2c0b9a1c8b4dd337f1"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/ReceiptSelfAuthority/before/native.trx",
+      "bytes": 617392,
+      "sha256": "778c881c3dc425bdea2ba1d58d74235c5088f6d6ed3efa638dcbda57839d6520"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/ReceiptSelfAuthority/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/ReceiptSelfAuthority/mutant/native.log",
+      "bytes": 198811,
+      "sha256": "58f0ffe8a179949d61ea8ffd11c746a8f7464fb4f73f5bc0560044dc62f15ce9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/ReceiptSelfAuthority/mutant/native.trx",
+      "bytes": 567250,
+      "sha256": "71a06bc82576775005153f01b4202068daab419a9e02734825b30e414e795f5e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/ReceiptSelfAuthority/source.patch",
+      "bytes": 873,
+      "sha256": "16c77bb593e68abc0b2f0cd6ce065745fa38dfb0a6edcf1e552275ec1b94e69c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/SkipOriginalMembership/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/SkipOriginalMembership/after/native.log",
+      "bytes": 2064,
+      "sha256": "6fb70f26301123c89f262fafcd4fe631cc2cca62f0e74a762826e139b9d73704"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/SkipOriginalMembership/after/native.trx",
+      "bytes": 617392,
+      "sha256": "722e1f80ab79e3d50d1d2f15a306570e9b21af0a817c5da1ba124afc38fd2351"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/SkipOriginalMembership/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/SkipOriginalMembership/before/native.log",
+      "bytes": 2065,
+      "sha256": "9f101535a710fb16e7daeb4e82f16232ff3c2b4e68ce0087a4567942565504f9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/SkipOriginalMembership/before/native.trx",
+      "bytes": 617392,
+      "sha256": "a5053dca02c04115e1edf75a97756b45952eb66ce5dbc89ff80d708ff1d17dfd"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/SkipOriginalMembership/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/SkipOriginalMembership/mutant/native.log",
+      "bytes": 67036,
+      "sha256": "4cae095c5c7d04dc7f083bc1b610c8a4ff8f8d8d6dd85e05cf8857b4a729f264"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/SkipOriginalMembership/mutant/native.trx",
+      "bytes": 302720,
+      "sha256": "66a282cc87b1234250242a927766e34ad20cc7752155e2095a276dc778b05e6d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls/SkipOriginalMembership/source.patch",
+      "bytes": 465,
+      "sha256": "19eb98f402a6620919742caaae0eaa889ff0fce0e46561385c16e0a05cd5416f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-controls.py",
+      "bytes": 5485,
+      "sha256": "1359d513c8b11a00b6f546b9166eea9c70aff9667562bd56f8b6613211df89db"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-green/InMemory/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-green/InMemory/native.log",
+      "bytes": 2041,
+      "sha256": "0ca7f638951c76bd88927c7a7ab3cedc94b3744f5c520766a58d54610e06c750"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-green/InMemory/native.trx",
+      "bytes": 637994,
+      "sha256": "12b493271b4dde0ce77bfa891021addd8cef6b750960151176e27316e908cdcf"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-green/PostgreSql/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-green/PostgreSql/native.log",
+      "bytes": 2654,
+      "sha256": "2adfb94ae6d90893730007a7fc3527ea9d67b680f5c5cb97f830739e7857127e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-green/PostgreSql/native.trx",
+      "bytes": 638342,
+      "sha256": "e1ab227630e309e9690d50d82ab81da7a9e5a586dbdbf7bdda32d585944ddd13"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-green/query-proofs.json",
+      "bytes": 7503,
+      "sha256": "ed35134f19d7c03b4029d0c9bdf02573db8d6ec6433fa9f63adf28aa464bda7b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-green/results.json",
+      "bytes": 1542,
+      "sha256": "75a79bfe080766d90df019a4006d33aac626d78abe3194fedbf9211a5c1583ae"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-green/split-query-proofs.json",
+      "bytes": 3297,
+      "sha256": "fe6165089bdc72984a2c6074c974d88abdf3b6efd286508c7aa823097919e614"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-green/SqlServer/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-green/SqlServer/native.log",
+      "bytes": 2648,
+      "sha256": "eeca41a2b4da66215b76e3f1e46cc15af100f1aadfdb33c4c49a6620695aa327"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-green/SqlServer/native.trx",
+      "bytes": 638258,
+      "sha256": "d725f9058982e9d3e2045d5d7ad791436f8a12815e7a0ab202770e49e6fabe63"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-green.py",
+      "bytes": 1402,
+      "sha256": "8795d42431115848221f1d685e41718636db709484bdd8af0fedb925b4043bec"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/excluded-compile.json",
+      "bytes": 31355,
+      "sha256": "2d964de4ff8c1bc148463961c80ded210f2c4eb10518fc321a84411a4ce375db"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/excluded-compile.json.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/InMemory/compile.json",
+      "bytes": 64247,
+      "sha256": "8b8e48eacba20110afd45a3ce1188ef86de1f319ad4ae0614388522a70fc9e20"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/InMemory/compile.json.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/InMemory/native.log",
+      "bytes": 2125,
+      "sha256": "983e162add87bcdcde3d137ba3f60a36ebc32697a004db46b9a603d6ea375483"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/InMemory/native.log.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/InMemory/runtime.trx",
+      "bytes": 610215,
+      "sha256": "08d4903547c647eb57849d32341e319489c52a50623eb628a0a44114f95f5b66"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/PostgreSql/compile.json",
+      "bytes": 17534,
+      "sha256": "24e56b50250a8db4e1d244cb085513e0e71dc941dfe660502e70340591aa591e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/PostgreSql/compile.json.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/PostgreSql/native.log",
+      "bytes": 2738,
+      "sha256": "668520c07b6673923d702e021026146c9bc6c12b0037df3655ffae509e568a53"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/PostgreSql/native.log.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/PostgreSql/runtime.trx",
+      "bytes": 610584,
+      "sha256": "4c44f2730b382d329e7352385601ff0591b630c5ba77a434818b8c26a510569f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/compile.json",
+      "bytes": 27372,
+      "sha256": "57530e0ecb1fa73098d1e46acbe7fc63ec75e967b10fb55b2a569ce244af11b2"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/compile.json.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/native.log",
+      "bytes": 2602,
+      "sha256": "b7f2482cd16b05b981484ebb6a89a53072015e7c9f1132adf3dc78095607cad9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/native.log.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/committed.json",
+      "bytes": 165,
+      "sha256": "974a92a0c1d434321ae1373ff1465954494d8664bfa112b7254d9f992a63db13"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/contender.json",
+      "bytes": 338,
+      "sha256": "83ec4982ca4a83cb1b4f05ce7f36f59a2521afa16451b1a73ae70e7c192aa2b5"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/contender.process.json",
+      "bytes": 375,
+      "sha256": "d41689d587e362a377e483c7802ffb5012e3762ff2823840b9bae4db85eb516d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/contender.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/contender.stdout.log",
+      "bytes": 431,
+      "sha256": "187bb025a5d23736a761e0eb757edc566b89a36eb13f485f1cc49622100a053e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/contender.xml",
+      "bytes": 1677,
+      "sha256": "4d31a0af2ff08b723e4757aa79be488110241f6ceb9f0ad8cab574771d239f69"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/controller.json",
+      "bytes": 184,
+      "sha256": "b18d8002d9db0d10c4fa66849e86436dfd9bb37418746e11199ab5a3cda1ad8e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/legacy-repair.json",
+      "bytes": 521,
+      "sha256": "08ca46de8676512d6ff3de47cbfc107e1a16e2ede11957d476fe98a6338ca7de"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/repair.process.json",
+      "bytes": 372,
+      "sha256": "e3e1904ce7d181943c2d60fdad5047ea776aa7cab4b97da88fdc0bb0e0cbf09f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/repair.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/repair.stdout.log",
+      "bytes": 431,
+      "sha256": "e38d70a1ea83d76763a424be27284f1bca8cd6056dfd0a928be9e4936018c35c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/repair.xml",
+      "bytes": 1677,
+      "sha256": "c72e3f07bb65ba88062dcbfcd6fd0d844a8856452a7d3956bcf01b31d09c8ef2"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/seed.json",
+      "bytes": 1024,
+      "sha256": "11176d815fa5792a201ee1bc95f8946a2dc61dc1e7067dd78fc072eeef7b4f12"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/verified.json",
+      "bytes": 975,
+      "sha256": "9a6ca04159e07d847bc7d21a13f3b1a5aa66838120857a6c4461dbb486f1e7db"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/verify.process.json",
+      "bytes": 372,
+      "sha256": "5d02bf9b219cef5c47b366a789d8ee3928ff99d15e45b28de17903080ca69b9b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/verify.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/verify.stdout.log",
+      "bytes": 431,
+      "sha256": "fd8c51210284db4eb05fb4b6cf6ca62d8865bab27a69ab253cc214f83309a071"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/verify.xml",
+      "bytes": 1677,
+      "sha256": "a295ca72faf9aaa6e216dc38fedc5f1a965dd68688f3c0cdcb3f355a98c495af"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/winner.process.json",
+      "bytes": 371,
+      "sha256": "208adb409d912ced532796e297a32d48eb213beba01a3b8668997446d6375346"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/winner.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-False-False-orca-confirmation-0v4i5ham.4in/winner.stdout.log",
+      "bytes": 189,
+      "sha256": "5ef3b8cd42c328568cec1c6873ae3a4adacbf97077d79c40880d318dc145db7b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/committed.json",
+      "bytes": 166,
+      "sha256": "464e4123ecf7b74e5641980763cfdf13a50346c57a03f7f90e1cd0d4f993d735"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/contender.json",
+      "bytes": 338,
+      "sha256": "67c4cf26cdac869cf429b07418843ef9c2e340607279092fdf9ea84eff1abaef"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/contender.process.json",
+      "bytes": 375,
+      "sha256": "d8fef06bfc00f85d938b39ba57107316b9a9bf98b380e03e08cf996882cec3a4"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/contender.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/contender.stdout.log",
+      "bytes": 431,
+      "sha256": "deb8eae6f1eda3edb011ea255cdd0ab9c1bcc9ba248e32053dfda9e54bffd261"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/contender.xml",
+      "bytes": 1677,
+      "sha256": "1828a315604778e52b2021ef8cf9a176f4923714a97701b91d499e7911a1afef"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/controller.json",
+      "bytes": 183,
+      "sha256": "0aff5da8ea57734b90e3ca2b64d5bcff99cfd34e3ef21b426a75744db4e2e05c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/legacy-repair.json",
+      "bytes": 520,
+      "sha256": "62db397c29df6eeb5c037f866be5637c45274c81124a16f17b97e6f27e070d0c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/prepared.json",
+      "bytes": 33,
+      "sha256": "3345b7401ac08ea0f61f90183a669e0652ec74416deff1d991b8d009fcbb28fb"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/repair.process.json",
+      "bytes": 371,
+      "sha256": "ae7ff361754a4ce954ab703e87ec17011083b34ddb3ac720b7c28c66231c6b33"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/repair.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/repair.stdout.log",
+      "bytes": 431,
+      "sha256": "bf9915d602ca8e1d2b79fd87d86a4a0603d1901e7d1587337b4e9964ef725dae"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/repair.xml",
+      "bytes": 1677,
+      "sha256": "a800bb0136410ae6428875456876ff5c55541bd09ef6f1b909d4ac47bdde8e5d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/seed.json",
+      "bytes": 1025,
+      "sha256": "33c3023f57c7348e81578fefc643372f6e6eead2ef9abf12a6cd334e709aba77"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/verified.json",
+      "bytes": 974,
+      "sha256": "52758114875382fdcace8e36a6838745186bc37b38d761c6e89c20223fdaf2c6"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/verify.process.json",
+      "bytes": 371,
+      "sha256": "d690124fb8e9baa0c3d4673546d538d0eb8d247183a4d417999e66664eb4c9ac"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/verify.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/verify.stdout.log",
+      "bytes": 431,
+      "sha256": "2c5ede7e858f015c2969a7c108c8ef334b26d97ab66cf00c69c57434c4838116"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/verify.xml",
+      "bytes": 1677,
+      "sha256": "cf0c7df2a444dbacb8dbd50186c378feabd1893c6d5c497097c42058f641491b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/winner.process.json",
+      "bytes": 372,
+      "sha256": "7501c0c2aadc8050a05c34ccd8ce56854ea6e9536fdc0672f8314fb330fbcb26"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/winner.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-False-orca-confirmation-5jy1axj1.l0q/winner.stdout.log",
+      "bytes": 189,
+      "sha256": "5ef3b8cd42c328568cec1c6873ae3a4adacbf97077d79c40880d318dc145db7b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/committed.json",
+      "bytes": 165,
+      "sha256": "49d47458abac68bc47db3256fb59a5331df798ab32256da54bdb0f9b24749b23"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/contender.json",
+      "bytes": 337,
+      "sha256": "264f129e7a6c63f73807086bd8b44a46655219bf26a9754bd5edeb157544f0cf"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/contender.process.json",
+      "bytes": 374,
+      "sha256": "3c302b9c578ecc927f9d5ea4a90ed3dcd11c898f1e880fcb634e15bc00260eed"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/contender.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/contender.stdout.log",
+      "bytes": 431,
+      "sha256": "fad7e5f45d753660331048af8c3f641c0f1f0225a21332cd3a86b9ef17e493c1"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/contender.xml",
+      "bytes": 1677,
+      "sha256": "758fcfc9d45e83a8104bc9aa9f8c2e3b303fbc086d6c298df86caede58c48dd6"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/controller.json",
+      "bytes": 181,
+      "sha256": "65a62a21bc4b1a6c3ce8262227180893826c324124ea56ca4be5f103b9479032"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/prepared.json",
+      "bytes": 32,
+      "sha256": "54f221318ad301caca63a0f522d23b8c3961ac21bf25745cae675ec9b97e106a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/seed.json",
+      "bytes": 1024,
+      "sha256": "bf3c60797fec5d2d1cd6bf9fcda449160ade98597947b948fe8acb146b6b746a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/verified.json",
+      "bytes": 974,
+      "sha256": "0ad21d2510d7c6952ed78428ddefe5d4c7dfd14f3e36baebdd75c8202dab8972"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/verify.process.json",
+      "bytes": 371,
+      "sha256": "e385bdb8418d7d2cab0595e42e4c3ef4b70ba7f217252fe740428056d252365e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/verify.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/verify.stdout.log",
+      "bytes": 431,
+      "sha256": "666af8df68a441735c39661b6d41acad4d94126cebacd7e6d611c51d28e96bf9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/verify.xml",
+      "bytes": 1677,
+      "sha256": "8e5fb433d5bd7871014819bb39245a6cf4d0233607bffd085cee7bb4449c1b9a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/winner-returned.json",
+      "bytes": 39,
+      "sha256": "6a69a12737c722411a0b222cc0cea4f749525995860140c590748c6b64c6e127"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/winner.process.json",
+      "bytes": 371,
+      "sha256": "9fac3ad7c973c1f2bdabbb7d54cc02df6e65e5aabfb8e83656cb7c7571038ec1"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/winner.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/winner.stdout.log",
+      "bytes": 431,
+      "sha256": "d07fa449b6dca607e3601c2d7916c7c32b206f98228902ea2143a05a7fae2a0f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/PostgreSql-True-True-orca-confirmation-453rwkcv.vgp/winner.xml",
+      "bytes": 1676,
+      "sha256": "8a1325782dc008e950382590dbc58f2bbbba5a51caa797fc2dc1219eb47f7239"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/committed.json",
+      "bytes": 165,
+      "sha256": "549e257fc900940eb2fd999466e3d4565354aba16a5474708e01af49c3ede357"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/contender.json",
+      "bytes": 338,
+      "sha256": "c71073603392e331e10edf3783e004e42de84fd843baee193d68143062f6222b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/contender.process.json",
+      "bytes": 375,
+      "sha256": "2d78832fe53ade2f454225c1e05a354ef44ee156a9967ad5a819358c8810c4e7"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/contender.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/contender.stdout.log",
+      "bytes": 431,
+      "sha256": "7ddce61ec491d8ef693be7cabaa5cb5b41888313babaf5e811a862af7e569d6e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/contender.xml",
+      "bytes": 1677,
+      "sha256": "c3485ba1476d54d598257be857a70782b0ba156a583286da034a678b42b9773f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/controller.json",
+      "bytes": 183,
+      "sha256": "c418d5a383fd0eac08ce870c7f99d401761bb19933a67aed35bc061f2c87f84b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/legacy-repair.json",
+      "bytes": 520,
+      "sha256": "789254c4b13c7b721bb285705a1b7fec8efa8133fe0738ae70ce75774835e467"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/repair.process.json",
+      "bytes": 371,
+      "sha256": "a30ab4ec8f52b7d710c483e106993c1487e2aed25c59e1f3f64205059ae1f22d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/repair.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/repair.stdout.log",
+      "bytes": 431,
+      "sha256": "b3fb0b4f54353517fdaed8e05af40480fe8dcf4bfc20253112a0eed4d35b2f5b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/repair.xml",
+      "bytes": 1677,
+      "sha256": "99d59722d039bd0e43b799c285a72c2f679326702bc2f30eaafad5c1641b2171"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/seed.json",
+      "bytes": 1024,
+      "sha256": "9cfb77de0ad54bf451038e8eb943d631147a934b7b482b9fc2f916545b1fb651"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/verified.json",
+      "bytes": 975,
+      "sha256": "d05f688d3b46c4e46a2d44469ee95947e0ec5c09d03cf651df30b7cdf367a7ab"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/verify.process.json",
+      "bytes": 372,
+      "sha256": "49096a25f61d83eda1cf31f03c751a27657b479f2952fe972a6064207ef88767"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/verify.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/verify.stdout.log",
+      "bytes": 431,
+      "sha256": "cf17de821c7572c428607072369806df16e67e7dad180a52a0ce278e6d4f518a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/verify.xml",
+      "bytes": 1677,
+      "sha256": "817aa30e2308b3d7d6e7bb966b6140434dea2988bb13e97c8629ab2e1bb0882d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/winner.process.json",
+      "bytes": 371,
+      "sha256": "5971bc47a614c5dc84fe55b706d3889864872bb416f541645ab5e4824027dfdc"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/winner.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-False-False-orca-confirmation-iflkwugz.gd1/winner.stdout.log",
+      "bytes": 189,
+      "sha256": "5ef3b8cd42c328568cec1c6873ae3a4adacbf97077d79c40880d318dc145db7b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/committed.json",
+      "bytes": 165,
+      "sha256": "1b1a3447c54d9ee7a1a1d2e6c2f63526fec7d9b2231292df7061c5fd809ff5b0"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/contender.json",
+      "bytes": 338,
+      "sha256": "d1c26bf57539318129b8c96a15c2d204e04a91010121b1ff822f582f9f475a31"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/contender.process.json",
+      "bytes": 375,
+      "sha256": "b75c29bbd96b74ffeb5297224462bf4831fb251b5f795c20517635b5fe8a6687"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/contender.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/contender.stdout.log",
+      "bytes": 431,
+      "sha256": "ce60cfebd2d12c4aa4eddf1efac1185dfe93148deb2154db82fb4ed258d88bcc"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/contender.xml",
+      "bytes": 1677,
+      "sha256": "7372fd8f08dad134853e95851e1bae5f5f504bb73140fa2302bea0eba2f5863f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/controller.json",
+      "bytes": 181,
+      "sha256": "a57d6208a5f82d02a3a506e00e10c7793775ea2926505ccf0156fbb75a03832b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/legacy-repair.json",
+      "bytes": 520,
+      "sha256": "376efcc400d476693a9d8971e3a32bcad9dac965162eb13bbd4e181891387ec3"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/prepared.json",
+      "bytes": 33,
+      "sha256": "cb5979d420716d7cb0143126d38ea23ed79662c1aa2ac9e77271800d9e6e733b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/repair.process.json",
+      "bytes": 371,
+      "sha256": "957a91edd99a25712af23b74d44471bab78083826a68759535aabd4809ba9d38"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/repair.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/repair.stdout.log",
+      "bytes": 431,
+      "sha256": "c2b2efc4a5d3bef652e458f391786e8d501c3b894d9da989d38f75eeaaaa0016"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/repair.xml",
+      "bytes": 1677,
+      "sha256": "a0d6858ba9c04246b581a58b75462fbcb035d563f6a97786df48ff42e3e86202"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/seed.json",
+      "bytes": 1024,
+      "sha256": "cc8008f51333696bfbe415d58ec5473955147aa77c7502c8ee8bb9770c24be91"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/verified.json",
+      "bytes": 974,
+      "sha256": "982eacbbe02f1411b7aa3e0b0f6e573d28c1f515387dca7a52d0ea664a04378f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/verify.process.json",
+      "bytes": 371,
+      "sha256": "e6df3a6af012022c8c2dbc1db5f1e52c7a31182d280d955a8455337dc63b97c1"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/verify.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/verify.stdout.log",
+      "bytes": 431,
+      "sha256": "d71b0eab1519326aa976216acec5405b252992b9fd2e3b7350403f92afc8ae55"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/verify.xml",
+      "bytes": 1677,
+      "sha256": "b9f9ab33d809b36352b3be86cf510ce05a834086d9e4d75fa85fcdb510d1a190"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/winner.process.json",
+      "bytes": 371,
+      "sha256": "45f1025198bfaa9d1d999bc365545d349bf534c71c82a9e3887d9685197be8c3"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/winner.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-False-orca-confirmation-bk5hvamm.xrm/winner.stdout.log",
+      "bytes": 189,
+      "sha256": "5ef3b8cd42c328568cec1c6873ae3a4adacbf97077d79c40880d318dc145db7b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/committed.json",
+      "bytes": 166,
+      "sha256": "e1d3c70556f9566cc4b96df3533c446ee6dfbaf07661eb9b36f7e0c98782ccb5"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/contender.json",
+      "bytes": 337,
+      "sha256": "78dfa3c24aaf3fe708e9d6e6201ed378405e8b6943c8d676faf9e1b472db995c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/contender.process.json",
+      "bytes": 374,
+      "sha256": "0b4c92897860cd36ba6e75d8e06e411e433fde06ed5f10854585cfaeb2205696"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/contender.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/contender.stdout.log",
+      "bytes": 431,
+      "sha256": "9a79bf568321e6d732092e326b226d568a3b16aae6b1ebb2d76edb5c15f96675"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/contender.xml",
+      "bytes": 1677,
+      "sha256": "75647736d48ffcb3a652951d9c325a9853b8859cf21449693ebbeba08ff38560"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/controller.json",
+      "bytes": 181,
+      "sha256": "3e958e75ba391a4aa3a23b720fbb76f481cd0260f13ad4c47907fc3ccaa642d5"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/prepared.json",
+      "bytes": 32,
+      "sha256": "5ec942e4d60c568617639fbf47f0dbf523bd039c527b90c3fab5a64f01aa5582"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/seed.json",
+      "bytes": 1025,
+      "sha256": "ee08f874a57a8571b68484ee49cd3eda07195e4510cced34324dedb029503a5d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/verified.json",
+      "bytes": 974,
+      "sha256": "bfbbb9a900379522d52b5fb281cb2a15d617caa4234b91bc94feefe389864187"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/verify.process.json",
+      "bytes": 371,
+      "sha256": "8f9da6611bbe7e10a80e4c3daa07e8c45db0e57c337c2208112a554b7baa06a6"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/verify.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/verify.stdout.log",
+      "bytes": 431,
+      "sha256": "7bdf205d85baf3a8b0eb9ca977f8c6dd8f4aa6f4cfd66a3ad105c7d4c729a1e4"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/verify.xml",
+      "bytes": 1677,
+      "sha256": "172f2029d19e4260cb07e414d99fc153e503856fa1bf40bca55cb45ec2ae37c2"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/winner-returned.json",
+      "bytes": 40,
+      "sha256": "3c78d2f2350d1fb141599780fe987484a265f5adb78b991e92b9322c9c6d8d66"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/winner.process.json",
+      "bytes": 372,
+      "sha256": "1f1bf05d6b1dc7b52a570f3fd9d6edb53a7d2eacd47dd0f61d89f23971543c1d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/winner.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/winner.stdout.log",
+      "bytes": 431,
+      "sha256": "84a57d3f9013d86d58a844513042b3b2b47e6c54466fd8cca4b31fe23c7d0cf2"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/process-evidence/SqlServer-True-True-orca-confirmation-rfmogltw.p1s/winner.xml",
+      "bytes": 1677,
+      "sha256": "4272595d56ce34e86e184ae3d752c31b86eb43b4bc9e3432de367efeabaa250b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/Processes/runtime.trx",
+      "bytes": 20509,
+      "sha256": "d899160b5481aca144bdbe3cebc2dbf31d2f778d6933fc4d26c1cb4ee72575f7"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/results.json",
+      "bytes": 34206,
+      "sha256": "2a024c8d87d129e786c94f4ec925bad90f1e85ac063ff786e36bb11481f7e784"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/SqlServer/compile.json",
+      "bytes": 15671,
+      "sha256": "58eca73eb11a4b0a272735e702da786288ddef01ea8aee9c11bb6b751ea6dc72"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/SqlServer/compile.json.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/SqlServer/native.log",
+      "bytes": 2732,
+      "sha256": "bcda1a1da5b57bdf01e495a5337e0f7769367717d60585d1312d6b287dedec24"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/SqlServer/native.log.exit",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg/SqlServer/runtime.trx",
+      "bytes": 610510,
+      "sha256": "6638d6ebb17e6da600fec16fdd7494a5a08649333d5812874e706091a3eff1a9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-detached-final-R06reg.py",
+      "bytes": 976,
+      "sha256": "39ec06a5ba88149733aa7f8eb8584c7b5f835e2b0241b74f8288ad2249099659"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "bytes": 13277,
+      "sha256": "fd560e197c0dc11f715f3a93fe8be2c6a293206df06f8e936d21b15743096cc6"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs",
+      "bytes": 774,
+      "sha256": "d2d9d35bd5029bbc1f80abb59befab0f5df0ec70b68df3006309b59e33b20992"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+      "bytes": 21574,
+      "sha256": "5eb622358f22bd09076f4a31f1f9707ec2edb17b1df22d712de6f5863caed8b3"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementDetached.cs",
+      "bytes": 21850,
+      "sha256": "7ff5ab2cba0dd6a480aa896aa1d18d0738e1a24ddb6aba7af6b3ae8e8964983d"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementViews.cs",
+      "bytes": 4194,
+      "sha256": "0c1b7771e4cb7441c91c1b7f056541be0d198ffbbbfebe8b29264f4cce766804"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R07-detached-implementation-notes.md",
+      "bytes": 4464,
+      "sha256": "3749e8f6bea0624947da61af3bbd8782d4b388d70d434b0858a02428a3b21850"
+    }
+  ]
+}

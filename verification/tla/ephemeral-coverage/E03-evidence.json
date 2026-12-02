@@ -1,0 +1,1225 @@
+{
+  "case": "E03",
+  "date": "2026-11-27",
+  "implementationCommit": "9c1d8123b5bd0f017f0b9f995de90bf06d1c7b4e",
+  "implementationTree": "095783ec432f559ad01343b9f2ffe5f67944a168",
+  "master": "2e1afcc2",
+  "masterFull": "2e1afcc2f70e71e6554074a785984c8ccb64b121",
+  "initialMaster": "2e1afcc2f70e71e6554074a785984c8ccb64b121",
+  "modelDirtyDiffSha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+  "sdk": "10.0.403",
+  "safetyOnly": true,
+  "sourceManifestPaths": 854,
+  "archive": {
+    "path": "verification/tla/ephemeral-coverage/evidence/2026-11-27-E03.zip",
+    "sha256": "e333c3a21b65f7d80b3df3b00ad76eb1516f23d8d9ced0964362791935cfa990",
+    "bytes": 443335
+  },
+  "modelProfiles": [
+    {
+      "profile": "Safety-Start",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "847492 states generated, 184136 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-Start-Fault",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "2883898 states generated, 595528 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-Physical",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "6261382 states generated, 1168300 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-Physical-Fault",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "21554574 states generated, 3864056 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-Callback",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "59552 states generated, 18699 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-Callback-Fault",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "192940 states generated, 56292 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Witness-ClosedAcceptance",
+      "kind": "witness",
+      "expected": "NoClosedAcceptance",
+      "status": "expected-counterexample",
+      "stateCounts": "287 states generated, 167 distinct states found, 100 states left on queue",
+      "violatedProperties": [
+        "NoClosedAcceptance"
+      ]
+    },
+    {
+      "profile": "Witness-DirectStop",
+      "kind": "witness",
+      "expected": "NoDirectStop",
+      "status": "expected-counterexample",
+      "stateCounts": "13 states generated, 13 distinct states found, 8 states left on queue",
+      "violatedProperties": [
+        "NoDirectStop"
+      ]
+    },
+    {
+      "profile": "Witness-PreInstance",
+      "kind": "witness",
+      "expected": "NoPreInstance",
+      "status": "expected-counterexample",
+      "stateCounts": "907 states generated, 456 distinct states found, 264 states left on queue",
+      "violatedProperties": [
+        "NoPreInstance"
+      ]
+    },
+    {
+      "profile": "Witness-AcceptedBeforeStop",
+      "kind": "witness",
+      "expected": "NoAcceptedBeforeStop",
+      "status": "expected-counterexample",
+      "stateCounts": "2016 states generated, 885 distinct states found, 470 states left on queue",
+      "violatedProperties": [
+        "NoAcceptedBeforeStop"
+      ]
+    },
+    {
+      "profile": "Witness-LateBodyEntry",
+      "kind": "witness",
+      "expected": "NoLateBodyEntry",
+      "status": "expected-counterexample",
+      "stateCounts": "2126 states generated, 954 distinct states found, 517 states left on queue",
+      "violatedProperties": [
+        "NoLateBodyEntry"
+      ]
+    },
+    {
+      "profile": "Witness-EnteredCallback",
+      "kind": "witness",
+      "expected": "NoEnteredCallback",
+      "status": "expected-counterexample",
+      "stateCounts": "341 states generated, 189 distinct states found, 108 states left on queue",
+      "violatedProperties": [
+        "NoEnteredCallback"
+      ]
+    },
+    {
+      "profile": "Witness-SuccessorLast",
+      "kind": "witness",
+      "expected": "NoSuccessorLast",
+      "status": "expected-counterexample",
+      "stateCounts": "95817 states generated, 24801 distinct states found, 7240 states left on queue",
+      "violatedProperties": [
+        "NoSuccessorLast"
+      ]
+    },
+    {
+      "profile": "Witness-ZeroCleanup",
+      "kind": "witness",
+      "expected": "NoZeroCleanup",
+      "status": "expected-counterexample",
+      "stateCounts": "3413 states generated, 1302 distinct states found, 524 states left on queue",
+      "violatedProperties": [
+        "NoZeroCleanup"
+      ]
+    },
+    {
+      "profile": "Witness-ObserverCleanup",
+      "kind": "witness",
+      "expected": "NoObserverCleanup",
+      "status": "expected-counterexample",
+      "stateCounts": "8436 states generated, 2874 distinct states found, 860 states left on queue",
+      "violatedProperties": [
+        "NoObserverCleanup"
+      ]
+    },
+    {
+      "profile": "Witness-ReportZeroCleanup",
+      "kind": "witness",
+      "expected": "NoReportZeroCleanup",
+      "status": "expected-counterexample",
+      "stateCounts": "11725 states generated, 3852 distinct states found, 998 states left on queue",
+      "violatedProperties": [
+        "NoReportZeroCleanup"
+      ]
+    },
+    {
+      "profile": "Witness-ObserverIsolation",
+      "kind": "witness",
+      "expected": "NoObserverIsolation",
+      "status": "expected-counterexample",
+      "stateCounts": "15946 states generated, 5138 distinct states found, 1229 states left on queue",
+      "violatedProperties": [
+        "NoObserverIsolation"
+      ]
+    },
+    {
+      "profile": "Witness-CompletedPrecedence",
+      "kind": "witness",
+      "expected": "NoCompletedPrecedence",
+      "status": "expected-counterexample",
+      "stateCounts": "3625 states generated, 1377 distinct states found, 551 states left on queue",
+      "violatedProperties": [
+        "NoCompletedPrecedence"
+      ]
+    },
+    {
+      "profile": "Witness-HeldIncomplete",
+      "kind": "witness",
+      "expected": "NoHeldIncomplete",
+      "status": "expected-counterexample",
+      "stateCounts": "150570 states generated, 42750 distinct states found, 18074 states left on queue",
+      "violatedProperties": [
+        "NoHeldIncomplete"
+      ]
+    },
+    {
+      "profile": "Witness-StickyFault",
+      "kind": "witness",
+      "expected": "NoStickyFault",
+      "status": "expected-counterexample",
+      "stateCounts": "111229 states generated, 31900 distinct states found, 5325 states left on queue",
+      "violatedProperties": [
+        "NoStickyFault"
+      ]
+    },
+    {
+      "profile": "GapHandoff",
+      "kind": "mutation",
+      "expected": "StableQuiescence",
+      "status": "expected-counterexample",
+      "stateCounts": "45924 states generated, 13254 distinct states found, 4822 states left on queue",
+      "violatedProperties": [
+        "StableQuiescence"
+      ]
+    },
+    {
+      "profile": "IgnoreCallback",
+      "kind": "mutation",
+      "expected": "StableQuiescence",
+      "status": "expected-counterexample",
+      "stateCounts": "816 states generated, 391 distinct states found, 204 states left on queue",
+      "violatedProperties": [
+        "StableQuiescence"
+      ]
+    },
+    {
+      "profile": "PrematureTimerDone",
+      "kind": "mutation",
+      "expected": "StableQuiescence",
+      "status": "expected-counterexample",
+      "stateCounts": "3413 states generated, 1302 distinct states found, 524 states left on queue",
+      "violatedProperties": [
+        "StableQuiescence"
+      ]
+    },
+    {
+      "profile": "CancelShared",
+      "kind": "mutation",
+      "expected": "ObserverDecisions",
+      "status": "expected-counterexample",
+      "stateCounts": "53 states generated, 39 distinct states found, 25 states left on queue",
+      "violatedProperties": [
+        "ObserverDecisions"
+      ]
+    },
+    {
+      "profile": "CrossCancel",
+      "kind": "mutation",
+      "expected": "ObserverDecisions",
+      "status": "expected-counterexample",
+      "stateCounts": "16 states generated, 14 distinct states found, 9 states left on queue",
+      "violatedProperties": [
+        "ObserverDecisions"
+      ]
+    },
+    {
+      "profile": "InventDeadline",
+      "kind": "mutation",
+      "expected": "ObserverDecisions",
+      "status": "expected-counterexample",
+      "stateCounts": "1874 states generated, 781 distinct states found, 359 states left on queue",
+      "violatedProperties": [
+        "ObserverDecisions"
+      ]
+    },
+    {
+      "profile": "ClearFault",
+      "kind": "mutation",
+      "expected": "StickyProof",
+      "status": "expected-counterexample",
+      "stateCounts": "175 states generated, 111 distinct states found, 71 states left on queue",
+      "violatedProperties": [
+        "StickyProof"
+      ]
+    },
+    {
+      "profile": "AcceptAfterStop",
+      "kind": "mutation",
+      "expected": "AcceptanceAuthority",
+      "status": "expected-counterexample",
+      "stateCounts": "873 states generated, 436 distinct states found, 251 states left on queue",
+      "violatedProperties": [
+        "AcceptanceAuthority"
+      ]
+    },
+    {
+      "profile": "CallbackAfterStop",
+      "kind": "mutation",
+      "expected": "AdmissionSafety",
+      "status": "expected-counterexample",
+      "stateCounts": "51 states generated, 37 distinct states found, 23 states left on queue",
+      "violatedProperties": [
+        "AdmissionSafety"
+      ]
+    }
+  ],
+  "runtime": {
+    "total": 609,
+    "passed": 609,
+    "failed": 0,
+    "skipped": 0,
+    "creditedDisplayNames": [
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.AdmittedObservationCancellation_IsDetached_AndDeadlineUsesMonotonicClock",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.EmptyHost_CompletesAndCachesTheCompletedObservation",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.HostedPreCancelledToken_StartsShutdownAndReturnsTypedIncomplete",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.InitializedPendingStart_IsAcceptedDuringClosed_WithoutCancellingItsBody(bounded: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.InitializedPendingStart_IsAcceptedDuringClosed_WithoutCancellingItsBody(bounded: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.InvalidExactTickBudget_HasPrecedenceOverCancellationAndNoEffect(ticks: -1)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.InvalidExactTickBudget_HasPrecedenceOverCancellationAndNoEffect(ticks: -10001)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.InvalidExactTickBudget_HasPrecedenceOverCancellationAndNoEffect(ticks: 42949672940001)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.PreCancelledPublicObservation_DoesNotCloseAdmission_AndStillWinsAfterCompletion",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.QueuedPreInitStart_IsRefusedAtClosed_WhileInitializedStartDrains",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Registration_IsReservedIdempotentAndScopedToTheActualRoot",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"branch\", capacity: \"none\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"branch\", capacity: \"none\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"branch\", capacity: \"pool\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"branch\", capacity: \"pool\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"branch\", capacity: \"throttle\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"branch\", capacity: \"throttle\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"item\", capacity: \"none\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"item\", capacity: \"none\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"item\", capacity: \"pool\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"item\", capacity: \"pool\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"item\", capacity: \"throttle\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"item\", capacity: \"throttle\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"root\", capacity: \"none\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"root\", capacity: \"none\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"root\", capacity: \"pool\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"root\", capacity: \"pool\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"root\", capacity: \"throttle\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: False, shape: \"root\", capacity: \"throttle\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"branch\", capacity: \"none\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"branch\", capacity: \"none\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"branch\", capacity: \"pool\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"branch\", capacity: \"pool\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"branch\", capacity: \"throttle\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"branch\", capacity: \"throttle\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"item\", capacity: \"none\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"item\", capacity: \"none\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"item\", capacity: \"pool\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"item\", capacity: \"pool\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"item\", capacity: \"throttle\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"item\", capacity: \"throttle\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"root\", capacity: \"none\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"root\", capacity: \"none\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"root\", capacity: \"pool\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"root\", capacity: \"pool\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"root\", capacity: \"throttle\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: False, cooperative: True, shape: \"root\", capacity: \"throttle\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"branch\", capacity: \"none\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"branch\", capacity: \"none\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"branch\", capacity: \"pool\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"branch\", capacity: \"pool\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"branch\", capacity: \"throttle\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"branch\", capacity: \"throttle\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"item\", capacity: \"none\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"item\", capacity: \"none\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"item\", capacity: \"pool\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"item\", capacity: \"pool\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"item\", capacity: \"throttle\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"item\", capacity: \"throttle\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"root\", capacity: \"none\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"root\", capacity: \"none\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"root\", capacity: \"pool\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"root\", capacity: \"pool\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"root\", capacity: \"throttle\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: False, shape: \"root\", capacity: \"throttle\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"branch\", capacity: \"none\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"branch\", capacity: \"none\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"branch\", capacity: \"pool\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"branch\", capacity: \"pool\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"branch\", capacity: \"throttle\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"branch\", capacity: \"throttle\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"item\", capacity: \"none\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"item\", capacity: \"none\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"item\", capacity: \"pool\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"item\", capacity: \"pool\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"item\", capacity: \"throttle\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"item\", capacity: \"throttle\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"root\", capacity: \"none\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"root\", capacity: \"none\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"root\", capacity: \"pool\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"root\", capacity: \"pool\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"root\", capacity: \"throttle\", stepTimeout: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.HostShutdownTests.Stopping_PreHandleAttempts_AreAbortedAndJoinedPhysically(bounded: True, cooperative: True, shape: \"root\", capacity: \"throttle\", stepTimeout: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.AccountingFailure_IsStickyAndRetainsAPositiveFaultObligation",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.AdmissionBudgetClockFailures_ReturnStickyIncompleteInsteadOfLosingTheStop(timestamp: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.AdmissionBudgetClockFailures_ReturnStickyIncompleteInsteadOfLosingTheStop(timestamp: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.AnAuthoritativeCancellationErrorAfterInit_IsNotReplacedByConcurrentHostStop(bounded: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.AnAuthoritativeCancellationErrorAfterInit_IsNotReplacedByConcurrentHostStop(bounded: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.Completed_DoesNotReadTheClock_OrEnterStaleTimerCallbacks",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.Completed_RejectsStartsAndTypedIngressBeforeInvokingPayloadCode",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.DependencyUsingObserverCleanup_IsOwnedBeforeCompleted_AndCannotEscapeAsAnException",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.DisposedRoot_IsCheckedAfterValidationAndCancellation",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.FailingHostLifetimeDependency_CannotLeaveAnUnownedRetentionTimer(property: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.FailingHostLifetimeDependency_CannotLeaveAnUnownedRetentionTimer(property: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.RawProviderDisposal_OnlyClosesAndDiagnosesAbortiveTeardown_WithoutJoiningOrCancelling(bounded: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.RawProviderDisposal_OnlyClosesAndDiagnosesAbortiveTeardown_WithoutJoiningOrCancelling(bounded: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownBoundaryTests.RetentionSweepOwner_IsEstablishedBeforeItsFirstTimerCanBeArmed",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownDrainTests.Closed_AcceptsNewOutputWaits_AndLetsEventsAndDelayAttemptsDrain(bounded: False, delay: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownDrainTests.Closed_AcceptsNewOutputWaits_AndLetsEventsAndDelayAttemptsDrain(bounded: False, delay: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownDrainTests.Closed_AcceptsNewOutputWaits_AndLetsEventsAndDelayAttemptsDrain(bounded: True, delay: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownDrainTests.Closed_AcceptsNewOutputWaits_AndLetsEventsAndDelayAttemptsDrain(bounded: True, delay: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownDrainTests.Closed_RetryBackoffCanAdmitAnotherAttempt_WithoutCancellation",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownDrainTests.Completed_RejectsLiveOperations_PreservesMetadataPrecedenceAndPassiveIdentity",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownDrainTests.DelayedApplicationStoppingCallback_StillClosesAdmission_WithoutStoppingAcceptedWork",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownDrainTests.ResolvingOnAnAlreadyStoppingHost_ClosesOnlyAdmission",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.AdmittedInit_RemainsOwnedBeforeAnInstanceExists_AndOnlyStoppingAbortsIt(bounded: False, stopping: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.AdmittedInit_RemainsOwnedBeforeAnInstanceExists_AndOnlyStoppingAbortsIt(bounded: False, stopping: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.AdmittedInit_RemainsOwnedBeforeAnInstanceExists_AndOnlyStoppingAbortsIt(bounded: True, stopping: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.AdmittedInit_RemainsOwnedBeforeAnInstanceExists_AndOnlyStoppingAbortsIt(bounded: True, stopping: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.ALogicalTimeout_DoesNotLetShutdownForgetPhysicalWorkOrCapacity(bounded: False, shape: \"branch\", capacity: \"throttle\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.ALogicalTimeout_DoesNotLetShutdownForgetPhysicalWorkOrCapacity(bounded: False, shape: \"item\", capacity: \"pool\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.ALogicalTimeout_DoesNotLetShutdownForgetPhysicalWorkOrCapacity(bounded: False, shape: \"root\", capacity: \"none\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.ALogicalTimeout_DoesNotLetShutdownForgetPhysicalWorkOrCapacity(bounded: True, shape: \"branch\", capacity: \"throttle\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.ALogicalTimeout_DoesNotLetShutdownForgetPhysicalWorkOrCapacity(bounded: True, shape: \"item\", capacity: \"pool\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.ALogicalTimeout_DoesNotLetShutdownForgetPhysicalWorkOrCapacity(bounded: True, shape: \"root\", capacity: \"none\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.AnAdmittedPinnedOperation_IsJoinedThroughItsReturnOrNormalTerminalError(operation: \"output\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.AnAdmittedPinnedOperation_IsJoinedThroughItsReturnOrNormalTerminalError(operation: \"snapshot\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.AnAdmittedPinnedOperation_IsJoinedThroughItsReturnOrNormalTerminalError(operation: \"state\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.AnAdmittedPinnedOperation_IsJoinedThroughItsReturnOrNormalTerminalError(operation: \"wait\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.AThrowingOrBlockedStepTimeoutHandler_CannotEscapeTheTimer_AndRemainsJoined(throwing: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.AThrowingOrBlockedStepTimeoutHandler_CannotEscapeTheTimer_AndRemainsJoined(throwing: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.CancellationOfOneObserver_DoesNotCancelOtherObserversOrTheSharedJoin",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.CommitNotificationAndLaneTail_AreOwnedUntilTheirCallbacksReturn",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.CompletionHandoffs_AreJoinedAfterTheirLogicalOperationEnded(bounded: False, kind: \"resource\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.CompletionHandoffs_AreJoinedAfterTheirLogicalOperationEnded(bounded: False, kind: \"retry\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.CompletionHandoffs_AreJoinedAfterTheirLogicalOperationEnded(bounded: False, kind: \"timer\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.CompletionHandoffs_AreJoinedAfterTheirLogicalOperationEnded(bounded: True, kind: \"resource\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.CompletionHandoffs_AreJoinedAfterTheirLogicalOperationEnded(bounded: True, kind: \"retry\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.CompletionHandoffs_AreJoinedAfterTheirLogicalOperationEnded(bounded: True, kind: \"timer\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.EnqueueNotificationFailure_CannotAbandonAnAlreadyRunningPreInstanceInit",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.FirstCancellationDispatch_IsJoinedAcrossRepeatedRequests_EvenAfterBodyReturn(priorRequest: False, throwing: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.FirstCancellationDispatch_IsJoinedAcrossRepeatedRequests_EvenAfterBodyReturn(priorRequest: False, throwing: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.FirstCancellationDispatch_IsJoinedAcrossRepeatedRequests_EvenAfterBodyReturn(priorRequest: True, throwing: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.FirstCancellationDispatch_IsJoinedAcrossRepeatedRequests_EvenAfterBodyReturn(priorRequest: True, throwing: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.ShutdownOwnershipTests.LogicalTimeout_CannotDisposeTheSourceBeforeAllQueuedCancellationHandlersReturn",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.EnteredRetentionSweep_OutlivesProducerSeal_AndOwnsItsFinalReturn(throwing: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.EnteredRetentionSweep_OutlivesProducerSeal_AndOwnsItsFinalReturn(throwing: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.ObserverTimerCleanup_RemainsOwnedAcrossEitherTakePath(detached: False, throwing: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.ObserverTimerCleanup_RemainsOwnedAcrossEitherTakePath(detached: False, throwing: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.ObserverTimerCleanup_RemainsOwnedAcrossEitherTakePath(detached: True, throwing: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.ObserverTimerCleanup_RemainsOwnedAcrossEitherTakePath(detached: True, throwing: True)"
+    ],
+    "newDisplayNames": [
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.EnteredRetentionSweep_OutlivesProducerSeal_AndOwnsItsFinalReturn(throwing: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.EnteredRetentionSweep_OutlivesProducerSeal_AndOwnsItsFinalReturn(throwing: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.ObserverTimerCleanup_RemainsOwnedAcrossEitherTakePath(detached: False, throwing: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.ObserverTimerCleanup_RemainsOwnedAcrossEitherTakePath(detached: False, throwing: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.ObserverTimerCleanup_RemainsOwnedAcrossEitherTakePath(detached: True, throwing: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.ObserverTimerCleanup_RemainsOwnedAcrossEitherTakePath(detached: True, throwing: True)"
+    ]
+  },
+  "guards": {
+    "total": 27,
+    "passed": 27,
+    "failed": 0,
+    "skipped": 0,
+    "creditedDisplayNames": [
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownSurfaceGuards.ExternalConsumer_CannotConstructOrSubclassRuntimeShutdownResults",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownSurfaceGuards.SevenShutdownDeclarations_HaveTheExactOwnerConstructionAndClosedResultShape",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.CanonicalAndSourceApprovals_BindTheirCheckpointsAndSoleVerdictChildrenThroughGit",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.ContractApproval_BindsExactCheckpointAndVerdictThroughGit",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.CorrectedBlocks_AppendExactlyAndPreserveTheSevenDeclarations",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.EveryOriginalOccurrence_HasAnAccountableIndividualResolution",
+      "OrcaCore.DeveloperSurface.Guards.EphemeralShutdownTransitionGuards.SourceApproved_EarlierRecordsStayExact_AndApprovedSourceScopeIsPreserved",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.CanonicalSynchronizationGate_EnumeratesCapabilitiesDeltasAndRequirementOwners",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.DagRunRegistryTransition_ResolutionWithdrawalAndArchivalFailClosed",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.ReviewCheckpointProvenance_BlocksTask52CheckpointUntilTask51ApprovalExists",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.ReviewManifests_PreserveRawGitOrderOrDiscloseSetOnlyEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task53_ReshapeSolelyOwnsFriendTopologyAndDurableGovernanceAggregate",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task61_CoreRuntimeDocumentsAuthoringSessionLifecycleAndExecutableEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task62_CoreRuntimeDocumentsWorkflowFailureProvenanceAndExecutableEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task63_AcceptanceCriteriaMapLifecycleAndFailureProvenanceBidirectionally",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task64_MaxActiveFibersMentionsAreHistoricalOrExplicitlyNegative",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task65_PublicAuthoringCompanionRemainsUnchangedAndLifecycleInternalsStayNonPublic",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task66_FutureCapabilityRegistryUsesOneCrossTreeNameAndSeparatesRemovedConcepts",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task71_ActiveGuidesContainNoPositiveRemovedOrDeferredApiCalls",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task72_ArchivedAndReviewRecordsAreImmutableAndNewRecordsAreClassified",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task73_ActiveDocumentationMatchesTheApprovedSection7BContract",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task74_OrleansFutureBoundaryIsSingularCurrentAndArchivePinned",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task75_ActiveTreeRejectsRemovedDeferredCallsAndStaleSection7BClaims",
+      "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.GuardDocumentationInputs_ExcludeHistoricalArchiveAndRecursiveDocsScans",
+      "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.TestSourceInventory_AndEveryRetiredDeclarationHaveExactNonCreditedDispositions",
+      "OrcaCore.DeveloperSurface.Guards.TaskAccountingGuards.ChangeTaskLedger_CountsLetterSuffixedIdsAndHasNoDuplicates",
+      "OrcaCore.DeveloperSurface.Guards.TaskAccountingGuards.Task720CompletionNote_MatchesTheExecutableCrosswalkAccounting"
+    ]
+  },
+  "csharpMutations": [
+    {
+      "name": "PrematureTimerDone",
+      "source": "src/OrcaCore.Engine.Ephemeral/Hosting/EphemeralHostLifetime.cs",
+      "originalSha256": "A8CD15546DA59C7F1D7BA9E53BA4F23246E3A79DB9C2177AB7BB6501B150FD13",
+      "mutantSha256": "E457F0C86D2A050C9AC5652A70EB2AA4602BD77F9EE67F84E107D79539396C0A",
+      "testSourceSha256": "1A01EBFB1D7DD735EC7E78DB68D5B9D4135EA45FE4CC44AD535DA3C9FA7747FE",
+      "filter": "FullyQualifiedName~ObserverTimerCleanup_RemainsOwnedAcrossEitherTakePath",
+      "exitCode": 1,
+      "total": 4,
+      "failed": 2,
+      "passed": 2,
+      "diagnostic": "Assert.IsType() Failure: Value is not the exact type",
+      "failures": [
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.ObserverTimerCleanup_RemainsOwnedAcrossEitherTakePath(detached: False, throwing: True)",
+          "message": "Assert.IsType() Failure: Value is not the exact type\r\nExpected: typeof(OrcaCore.Hosting.EphemeralHostShutdownResult+Incomplete)\r\nActual:   typeof(OrcaCore.Hosting.EphemeralHostShutdownResult+Completed)"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.ObserverTimerCleanup_RemainsOwnedAcrossEitherTakePath(detached: False, throwing: False)",
+          "message": "Assert.IsType() Failure: Value is not the exact type\r\nExpected: typeof(OrcaCore.Hosting.EphemeralHostShutdownResult+Incomplete)\r\nActual:   typeof(OrcaCore.Hosting.EphemeralHostShutdownResult+Completed)"
+        }
+      ],
+      "passingNames": [
+        "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.ObserverTimerCleanup_RemainsOwnedAcrossEitherTakePath(detached: True, throwing: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.ObserverTimerCleanup_RemainsOwnedAcrossEitherTakePath(detached: True, throwing: True)"
+      ]
+    },
+    {
+      "name": "IgnoreEnteredSweep",
+      "source": "src/OrcaCore.Engine.Ephemeral/Execution/EphemeralRetentionCoordinator.cs",
+      "originalSha256": "D9F178E021F40DFC9176DC41BB31F170C8E1979FA5A5864A2F69783C3DDB2214",
+      "mutantSha256": "B323FC02215E09E8BB9BB747D8324BB315FEE1A9234BED9D357D99BE3418CBDC",
+      "testSourceSha256": "1A01EBFB1D7DD735EC7E78DB68D5B9D4135EA45FE4CC44AD535DA3C9FA7747FE",
+      "filter": "FullyQualifiedName~EnteredRetentionSweep_OutlivesProducerSeal_AndOwnsItsFinalReturn",
+      "exitCode": 1,
+      "total": 2,
+      "failed": 2,
+      "passed": 0,
+      "diagnostic": "Expected: 2",
+      "failures": [
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.EnteredRetentionSweep_OutlivesProducerSeal_AndOwnsItsFinalReturn(throwing: True)",
+          "message": "Assert.Equal() Failure: Values differ\r\nExpected: 2\r\nActual:   1"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Shutdown.StableQuiescenceTests.EnteredRetentionSweep_OutlivesProducerSeal_AndOwnsItsFinalReturn(throwing: False)",
+          "message": "Assert.Equal() Failure: Values differ\r\nExpected: 2\r\nActual:   1"
+        }
+      ],
+      "passingNames": []
+    }
+  ],
+  "retainedFiles": [
+    {
+      "path": "controls/IgnoreEnteredSweep/negative.trx",
+      "sha256": "88cbe92efc810e6b00e40d6daeeff4163b44bb9ea51468f5dd4821f9b0956901",
+      "bytes": 9641
+    },
+    {
+      "path": "controls/IgnoreEnteredSweep/test.log",
+      "sha256": "bcdaba4f128fbf19b488829f0117537f48433dca1ade6135d61582fe1ecddeef",
+      "bytes": 4137
+    },
+    {
+      "path": "controls/mutation-results.json",
+      "sha256": "8737bcce98b7692ea4642fb94bf2f3f20204a2f0ed293956ac7cb738465f53bf",
+      "bytes": 3407
+    },
+    {
+      "path": "controls/PrematureTimerDone/negative.trx",
+      "sha256": "3afa7d2869d5cff776fff6e634b25eaa4f0bbbec90a8d5f7c2d94a24513d749e",
+      "bytes": 14835
+    },
+    {
+      "path": "controls/PrematureTimerDone/test.log",
+      "sha256": "19db23fc82527fb2f6619f12af263697948a52ec2644f10f308de2ae9eb4c4ee",
+      "bytes": 5055
+    },
+    {
+      "path": "controls/run-production-mutations.ps1",
+      "sha256": "f91a1d6504a9d319bfbb7569d31367bd832e20db35f829367963cf726aa93b21",
+      "bytes": 5632
+    },
+    {
+      "path": "guards/guards.log",
+      "sha256": "752229c8015aa76180d83ab7d3dba693381203f816c40b944070f5c6acb92588",
+      "bytes": 2669
+    },
+    {
+      "path": "guards/guards.trx",
+      "sha256": "1e81e4498cd29942485352a2a2bbc5fae4964672d0d8c1a2c27aaa5d77bd46fe",
+      "bytes": 42674
+    },
+    {
+      "path": "model/AcceptAfterStop/AcceptAfterStop.cfg",
+      "sha256": "afcb90e4fb0f8e3722c78dac81c6bb0e0b35aeb289fb03007ff165c8c724d148",
+      "bytes": 168
+    },
+    {
+      "path": "model/AcceptAfterStop/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/AcceptAfterStop/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/AcceptAfterStop/tlc.log",
+      "sha256": "b06d220cfe65bddf39d05aaa240e7ede2e31d72af59e00f333806050cd7e9e31",
+      "bytes": 12096
+    },
+    {
+      "path": "model/CallbackAfterStop/CallbackAfterStop.cfg",
+      "sha256": "3259b08998bf63d4f4fb74e8e0bcf0080a3310b5601f4ccad08849cfc3b6da0e",
+      "bytes": 169
+    },
+    {
+      "path": "model/CallbackAfterStop/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/CallbackAfterStop/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/CallbackAfterStop/tlc.log",
+      "sha256": "f285c3786144982a44f852c3168daf1dda82b06f859165088282ce68ffccf298",
+      "bytes": 7578
+    },
+    {
+      "path": "model/CancelShared/CancelShared.cfg",
+      "sha256": "baaaed6619d594c01b811f50f747a88968acb9cab4b18084ea0ca50e75b63ff7",
+      "bytes": 166
+    },
+    {
+      "path": "model/CancelShared/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/CancelShared/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/CancelShared/tlc.log",
+      "sha256": "431c0aa242f0d53142307f0a716401868d29d9fee0e9bbff2e79fa705698b691",
+      "bytes": 7534
+    },
+    {
+      "path": "model/ClearFault/ClearFault.cfg",
+      "sha256": "903960337b79cdde91eaad8227011007af02078e544f4fe459ae4a14ef10917b",
+      "bytes": 157
+    },
+    {
+      "path": "model/ClearFault/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/ClearFault/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/ClearFault/tlc.log",
+      "sha256": "2909b58857654108d7aff479f7f5438e584b01a5ecbbc369f4eb21ad2e8ab759",
+      "bytes": 9034
+    },
+    {
+      "path": "model/CrossCancel/CrossCancel.cfg",
+      "sha256": "a570bf0120c8fca97ef3d482214c568693ccffa04fd5939621ec1d83eb3287a1",
+      "bytes": 165
+    },
+    {
+      "path": "model/CrossCancel/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/CrossCancel/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/CrossCancel/tlc.log",
+      "sha256": "254b40c2ad896ccf9c4569cfde4933b08796bda190960f5523b3dc77c41cca78",
+      "bytes": 6000
+    },
+    {
+      "path": "model/crosswalk.md",
+      "sha256": "ce7855921711d06e9fc31ad48227f457a7e580bcb2a4aa28f16da2ab4338587f",
+      "bytes": 8345
+    },
+    {
+      "path": "model/GapHandoff/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/GapHandoff/GapHandoff.cfg",
+      "sha256": "5d297ca851ccde2f32806c6641bf090543d66cd28ef7bf7d284127c9740f0bef",
+      "bytes": 160
+    },
+    {
+      "path": "model/GapHandoff/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/GapHandoff/tlc.log",
+      "sha256": "829372ef24af95118da20986ed951a0173d4ebd61cdec3a205a68901176c4d04",
+      "bytes": 21100
+    },
+    {
+      "path": "model/IgnoreCallback/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/IgnoreCallback/IgnoreCallback.cfg",
+      "sha256": "4a1991b605640029137163127d7e11fb77d00c298518dda87cc528ebbfab3787",
+      "bytes": 167
+    },
+    {
+      "path": "model/IgnoreCallback/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/IgnoreCallback/tlc.log",
+      "sha256": "992e373147e985e8d88a7418e064ae848e2d01b90df68109f79b4ecbe4f4d162",
+      "bytes": 12026
+    },
+    {
+      "path": "model/InventDeadline/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/InventDeadline/InventDeadline.cfg",
+      "sha256": "e127926e707e8570e6dc286c3e119ba30f3f186178ba1dc8ef4199f81ae37ebf",
+      "bytes": 168
+    },
+    {
+      "path": "model/InventDeadline/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/InventDeadline/tlc.log",
+      "sha256": "ca84f82dad3e30ff924acab6dea404ed6554ae854ec3dfaa993e895da7e27ffb",
+      "bytes": 13583
+    },
+    {
+      "path": "model/PrematureTimerDone/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/PrematureTimerDone/PrematureTimerDone.cfg",
+      "sha256": "7f53d28bb04d2484681e8a4e3a665817da5f0185e85fb5e5207903e007489e5c",
+      "bytes": 171
+    },
+    {
+      "path": "model/PrematureTimerDone/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/PrematureTimerDone/tlc.log",
+      "sha256": "088fc8a1ef8d57a4cfccd59f04e54d96ad19c8c22c5b5a07cd4b9a88ab348813",
+      "bytes": 15107
+    },
+    {
+      "path": "model/profiles.json",
+      "sha256": "84697f5a03b5cf5365b29b3b674654d9b6fbdec8c8a44e74828e0ea95907493b",
+      "bytes": 4029
+    },
+    {
+      "path": "model/README.md",
+      "sha256": "1278f714a508b783604a8d25e27e65e2ad1089e7101acb26965c3fe307b219cd",
+      "bytes": 7477
+    },
+    {
+      "path": "model/results.json",
+      "sha256": "419f3e74dc3772da70cd38e93bed256759620efbc31cd7c8448101a99a0d6352",
+      "bytes": 40584
+    },
+    {
+      "path": "model/Safety-Callback-Fault/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Safety-Callback-Fault/Safety-Callback-Fault.cfg",
+      "sha256": "7fee5e80cb010dacff89f95f5b0087823b5630063552453a057832cabf13a6be",
+      "bytes": 241
+    },
+    {
+      "path": "model/Safety-Callback-Fault/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Safety-Callback-Fault/tlc.log",
+      "sha256": "06e2773462e04e95c10dfb37512564728904710e9c5666bb973618540bb7e73b",
+      "bytes": 1824
+    },
+    {
+      "path": "model/Safety-Callback/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Safety-Callback/Safety-Callback.cfg",
+      "sha256": "af87878503676f2dec6a6a331403315c72c046f8fb28bbffee1803a518be8015",
+      "bytes": 242
+    },
+    {
+      "path": "model/Safety-Callback/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Safety-Callback/tlc.log",
+      "sha256": "71cba1e36e238e407c6a54e09f9eba59d79124f0a5e532e067446fb09bad54bb",
+      "bytes": 1743
+    },
+    {
+      "path": "model/Safety-Physical-Fault/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Safety-Physical-Fault/Safety-Physical-Fault.cfg",
+      "sha256": "c6e7a3b6d76f2b00fcb10a126b187ea2a4f393c9144305ab508b6fe3acc6cf0e",
+      "bytes": 241
+    },
+    {
+      "path": "model/Safety-Physical-Fault/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Safety-Physical-Fault/tlc.log",
+      "sha256": "31726db8be91121f2799b970dee0fe4c23d5fa186dcd7adefb6c64b06f49ce14",
+      "bytes": 2158
+    },
+    {
+      "path": "model/Safety-Physical/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Safety-Physical/Safety-Physical.cfg",
+      "sha256": "7d8e578308ed72faa83f9eb959613c7b3e0f83f0a0bde23d5d0c0030352530d2",
+      "bytes": 242
+    },
+    {
+      "path": "model/Safety-Physical/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Safety-Physical/tlc.log",
+      "sha256": "71d17a73cd0f4030c8df02bf4c43094397b817f6fc62e3d5ce7144a999447501",
+      "bytes": 1953
+    },
+    {
+      "path": "model/Safety-Start-Fault/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Safety-Start-Fault/Safety-Start-Fault.cfg",
+      "sha256": "4eb59716d478dbd29de7c17c4d4afeebd2eca3d06b19a3dcc3c5667396d6daec",
+      "bytes": 238
+    },
+    {
+      "path": "model/Safety-Start-Fault/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Safety-Start-Fault/tlc.log",
+      "sha256": "33254c8d1c28cdbdda5971c7fd5bd3383b29cf3b1e54592ddb860c7f971e0bb2",
+      "bytes": 1967
+    },
+    {
+      "path": "model/Safety-Start/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Safety-Start/Safety-Start.cfg",
+      "sha256": "2ac87830e2869a4a6124b2e30e5b05a3ee480ec5a29c331cbed269d6415bc9bd",
+      "bytes": 239
+    },
+    {
+      "path": "model/Safety-Start/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Safety-Start/tlc.log",
+      "sha256": "c3a2b76f39454f6b9728584f9df7c1a382f78bca82596f2c6e8ca5292c444bc4",
+      "bytes": 1936
+    },
+    {
+      "path": "model/source-manifest.json",
+      "sha256": "7a1461a952e866414e497ce2ca59af5ab0a2abfe985609becc51995971aab552",
+      "bytes": 148313
+    },
+    {
+      "path": "model/Witness-AcceptedBeforeStop/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-AcceptedBeforeStop/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-AcceptedBeforeStop/tlc.log",
+      "sha256": "839fbe2a481012225109ee24d54244c708130811b7c2ff47f59ef5ee7c785b39",
+      "bytes": 13572
+    },
+    {
+      "path": "model/Witness-AcceptedBeforeStop/Witness-AcceptedBeforeStop.cfg",
+      "sha256": "84aec30809aa92dd553af29339be95f4978fe775c2bda71f3db533606c22f5ed",
+      "bytes": 158
+    },
+    {
+      "path": "model/Witness-ClosedAcceptance/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-ClosedAcceptance/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-ClosedAcceptance/tlc.log",
+      "sha256": "1dcb62a5f21a1b53d558430477ac1853fc34a5d534ecd4022f333c3f2d26d19a",
+      "bytes": 10527
+    },
+    {
+      "path": "model/Witness-ClosedAcceptance/Witness-ClosedAcceptance.cfg",
+      "sha256": "80fc0ea38b7238b36948966b15debb2455a9389a43ca3ad596ad8baf8a38980c",
+      "bytes": 156
+    },
+    {
+      "path": "model/Witness-CompletedPrecedence/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-CompletedPrecedence/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-CompletedPrecedence/tlc.log",
+      "sha256": "e07dee3544ea66e762477437b3c0df3b7e5a885078a21d60fe765f9a0504ba66",
+      "bytes": 15030
+    },
+    {
+      "path": "model/Witness-CompletedPrecedence/Witness-CompletedPrecedence.cfg",
+      "sha256": "722e2ed72c50bd341a1caff9f078e75f4b5603faa60d5a602f89c02cadddc2a1",
+      "bytes": 162
+    },
+    {
+      "path": "model/Witness-DirectStop/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-DirectStop/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-DirectStop/tlc.log",
+      "sha256": "e8af4e938c977c0f3010ce284347550c64f92e2738d7c29999fb5cf9d808a041",
+      "bytes": 6045
+    },
+    {
+      "path": "model/Witness-DirectStop/Witness-DirectStop.cfg",
+      "sha256": "72eb979bf2afb4059157b7c085713b8d58db8a5c04861896b85a7256be26dc4e",
+      "bytes": 153
+    },
+    {
+      "path": "model/Witness-EnteredCallback/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-EnteredCallback/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-EnteredCallback/tlc.log",
+      "sha256": "b32061e05a0cb01d8e0cc1440f63276b2d93921e376c99a90c75191734e92c76",
+      "bytes": 10656
+    },
+    {
+      "path": "model/Witness-EnteredCallback/Witness-EnteredCallback.cfg",
+      "sha256": "c1c8c5d8372d24b87ad37df61c16736a712ba4da21ff71e8d0b3f204e1fb80a5",
+      "bytes": 158
+    },
+    {
+      "path": "model/Witness-HeldIncomplete/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-HeldIncomplete/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-HeldIncomplete/tlc.log",
+      "sha256": "3f8a2a984c4783d5c3155a19f6dd54ba7915d0c2a05415180186b561258f5da2",
+      "bytes": 22934
+    },
+    {
+      "path": "model/Witness-HeldIncomplete/Witness-HeldIncomplete.cfg",
+      "sha256": "8a7f9588d749ec07406e26e8e0e40086496c42a84b2588283d2b9c8369cb9137",
+      "bytes": 157
+    },
+    {
+      "path": "model/Witness-LateBodyEntry/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-LateBodyEntry/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-LateBodyEntry/tlc.log",
+      "sha256": "1aff7f9ff0122a7e6978ca6a4bdf2c8b567b07acf783351e9fd25ab1fb7b0898",
+      "bytes": 13696
+    },
+    {
+      "path": "model/Witness-LateBodyEntry/Witness-LateBodyEntry.cfg",
+      "sha256": "c4c283a05403ee57d95d798628d8f97febedd76c6344cf19b10ea6df1d908fd3",
+      "bytes": 156
+    },
+    {
+      "path": "model/Witness-ObserverCleanup/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-ObserverCleanup/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-ObserverCleanup/tlc.log",
+      "sha256": "2f273dd41ee0633a3b9e0ccb8097620abe4397b2c30d0907a84d9ab0151bb4a3",
+      "bytes": 18044
+    },
+    {
+      "path": "model/Witness-ObserverCleanup/Witness-ObserverCleanup.cfg",
+      "sha256": "30e0450d874320d6a9aa40542540de44b10b3a6d7a05f168c34e1b40fb1bdde9",
+      "bytes": 158
+    },
+    {
+      "path": "model/Witness-ObserverIsolation/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-ObserverIsolation/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-ObserverIsolation/tlc.log",
+      "sha256": "a96871d340953715e36f7cc670c55016146f260cf5f233e08727e63734e16668",
+      "bytes": 21079
+    },
+    {
+      "path": "model/Witness-ObserverIsolation/Witness-ObserverIsolation.cfg",
+      "sha256": "978781d7cbf65e38504c9aa200d7aec6c97728fa62f3c0fc6030d5cf42de98fa",
+      "bytes": 160
+    },
+    {
+      "path": "model/Witness-PreInstance/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-PreInstance/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-PreInstance/tlc.log",
+      "sha256": "c798b3e1093245b916b51a676fdfb787771fd3e514d791e154762e8ae545be30",
+      "bytes": 12087
+    },
+    {
+      "path": "model/Witness-PreInstance/Witness-PreInstance.cfg",
+      "sha256": "8790c833294fd20e8c5bac1e79051a69b24b146f3455d494d21716c30231fb01",
+      "bytes": 151
+    },
+    {
+      "path": "model/Witness-ReportZeroCleanup/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-ReportZeroCleanup/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-ReportZeroCleanup/tlc.log",
+      "sha256": "76de547ec279a766426d1bdf86eb13f2b2a1877d99fcf975ba0c85eb19a660be",
+      "bytes": 19540
+    },
+    {
+      "path": "model/Witness-ReportZeroCleanup/Witness-ReportZeroCleanup.cfg",
+      "sha256": "41191ebefb2e535d95060d3a6f6a01f22facc5cb6d975745f755b516be3cb9d2",
+      "bytes": 160
+    },
+    {
+      "path": "model/Witness-StickyFault/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-StickyFault/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-StickyFault/tlc.log",
+      "sha256": "441779873b6f5e0b3731cd00fcc6bc9eda747a26f7caa5d4d67b837bb5d18dd9",
+      "bytes": 28379
+    },
+    {
+      "path": "model/Witness-StickyFault/Witness-StickyFault.cfg",
+      "sha256": "762e34d2a9392b9269873e9fbe328ac661593cc35378f12e42b14dd5593160e0",
+      "bytes": 153
+    },
+    {
+      "path": "model/Witness-SuccessorLast/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-SuccessorLast/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-SuccessorLast/tlc.log",
+      "sha256": "04547bf930626691a4544434d176d664bed498bbeb329f4349cd15e2220ec9cc",
+      "bytes": 24142
+    },
+    {
+      "path": "model/Witness-SuccessorLast/Witness-SuccessorLast.cfg",
+      "sha256": "b0ca0a49c98dd6008a70261a0e1b556e270ab4b5581746dc42a9f07019f739c2",
+      "bytes": 153
+    },
+    {
+      "path": "model/Witness-ZeroCleanup/EphemeralShutdown.tla",
+      "sha256": "a29400151b29e48e11309ffa5806adaa6c63984e98ca43f07d8561a370c59509",
+      "bytes": 14391
+    },
+    {
+      "path": "model/Witness-ZeroCleanup/ShutdownContract.tla",
+      "sha256": "6539521c5244c3702990383f31e2e62325e1a6846d82c33e5aa2522b0182f4cb",
+      "bytes": 2867
+    },
+    {
+      "path": "model/Witness-ZeroCleanup/tlc.log",
+      "sha256": "f4c09eb03de4c9a6102797f84164cedc797ce66d8d17252e03f81af61452a27b",
+      "bytes": 15108
+    },
+    {
+      "path": "model/Witness-ZeroCleanup/Witness-ZeroCleanup.cfg",
+      "sha256": "94fd41ca283be687f16c272e4e54edd00339212d14ba9d0451b7d111e152a4cb",
+      "bytes": 154
+    },
+    {
+      "path": "runner/Initialize-TlaTools.ps1",
+      "sha256": "3530147de6ded6f1a0feef7682ba5fe2aedc96ce09d972c9d94a4728e0f9ecc4",
+      "bytes": 1967
+    },
+    {
+      "path": "runner/Invoke-TlaModelCheck.ps1",
+      "sha256": "9f1b556af9918753984ca6d99f7b49c2c7ba07d12e38025ad341098ceb8474dc",
+      "bytes": 12542
+    },
+    {
+      "path": "runtime/baseline-shutdown.log",
+      "sha256": "7b479ed9f3522ed557166a95d6c7491138e1255df46474c121fee3bf9803c1a7",
+      "bytes": 1350
+    },
+    {
+      "path": "runtime/baseline-shutdown.trx",
+      "sha256": "65a81272e574d5227f7c6115e218ce8b49a4c383faaefe443a7b88601e41a806",
+      "bytes": 222548
+    },
+    {
+      "path": "runtime/ephemeral.log",
+      "sha256": "21cc3a439483db7300b9eb169b372d89dce63b16ed19e6493b86f2eec73892c4",
+      "bytes": 1354
+    },
+    {
+      "path": "runtime/ephemeral.trx",
+      "sha256": "1eca2b89912ae93c26c708c2b4b6e75ca4dcadf13ecc5c4d655759c7cb67b7cd",
+      "bytes": 977548
+    },
+    {
+      "path": "runtime/StableQuiescenceTests.cs",
+      "sha256": "1a01ebfb1d7dd735ec7e78db68d5b9d4135ea45fe4cc44ad535da3c9fa7747fe",
+      "bytes": 10656
+    }
+  ]
+}

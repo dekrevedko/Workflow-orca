@@ -19,6 +19,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         int commands,
         Stopwatch elapsed,
         FiberQuantumBudget quantumBudget,
+        Dictionary<StepThrottleOwner, DurableStepThrottleLease> grantedStepThrottles,
         CancellationToken cancellationToken)
     {
         var joinable = execution.Scopes.Values
@@ -44,6 +45,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         commands,
                         blockedFiber,
                         blockedInstruction,
+                        grantedStepThrottles,
                         cancellationToken).ConfigureAwait(false);
                 }
 
@@ -69,14 +71,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 execution,
                 execution.Fibers[failedScope.ParentFiberId],
                 joinFailure);
+            var occurredAt = context.TimeProvider.GetUtcNow();
             var cleanup = RemoveTerminalFiberObligations(
                 execution,
-                ownedObligations);
-            var failedJoin = await context.Processor.ProcessAsync(
+                ownedObligations, occurredAt);
+            var failedJoin = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 new DurableStepFailedCommand(
                     CommandId.New(),
                     context.InstanceId,
-                    context.TimeProvider.GetUtcNow(),
+                    occurredAt,
                     $"{failedScope.ScopePlanId.Value}:join",
                     $"{joinFailure.Code}: {joinFailure.Message}",
                     BuildEnvelope(context, execution, state, ownedObligations))
@@ -86,7 +89,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     CancelTimerIds = cleanup.TimerIds,
                     TerminalFiberIds = cleanup.TerminalFiberIds
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken)).ConfigureAwait(false);
             return new NoRunnableResolution(
                 execution,
                 state,
@@ -121,14 +124,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 execution,
                 execution.Fibers[joinable.ParentFiberId],
                 failure);
+            var occurredAt = context.TimeProvider.GetUtcNow();
             var cleanup = RemoveTerminalFiberObligations(
                 execution,
-                ownedObligations);
-            var failedMerge = await context.Processor.ProcessAsync(
+                ownedObligations, occurredAt);
+            var failedMerge = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 new DurableStepFailedCommand(
                     CommandId.New(),
                     context.InstanceId,
-                    context.TimeProvider.GetUtcNow(),
+                    occurredAt,
                     $"{joinable.ScopePlanId.Value}:merge",
                     $"{failure.Code}: {failure.Message}",
                     BuildEnvelope(context, execution, state, ownedObligations))
@@ -138,7 +142,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     CancelTimerIds = cleanup.TimerIds,
                     TerminalFiberIds = cleanup.TerminalFiberIds
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken)).ConfigureAwait(false);
             return new NoRunnableResolution(
                 execution,
                 state,
@@ -149,7 +153,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     : Conflict(failedMerge));
         }
 
-        var merge = await context.Processor.ProcessAsync(
+        var merge = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableStepCompletedCommand(
                 CommandId.New(),
                 context.InstanceId,
@@ -159,7 +163,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 ExpectedStreamVersion = currentVersion
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)).ConfigureAwait(false);
         if (merge.Outcome != DurableCommandOutcome.Committed)
         {
             return new NoRunnableResolution(

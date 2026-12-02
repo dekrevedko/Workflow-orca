@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "case": "R02",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.AtomicAdmission.cs",
+      "sha256": "1c38bb9fd02fb07b686790d64d42ff7c04635381fe537bb3b409aa7f474c2a50"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.QueueResize.cs",
+      "sha256": "cd58d7b1412814693d3c0989fb009f2cfb2fb3c14ecffd28e7278a609a2711f6"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.Recovery.cs",
+      "sha256": "4adb9f7fc4695bae572096a9d9cf52fc384d5260364e09cc954958dc805a051e"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.Resize.cs",
+      "sha256": "69b158e01e75640dd3aca09fe21f5c26b6d1be1c1d8fc8972280465c7abd2c63"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.ResizeRaces.cs",
+      "sha256": "84702233102ae670872881de4d0f3b1a00dfc2d550b73017d26044683b2e3627"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.cs",
+      "sha256": "16f13aca38e4ab76716ca653384d179ea3972ed2fc10057429b22170754183d8"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceQueueResizeTests.cs",
+      "sha256": "ccebdbf1b1af01c11ccbae438d4e905365719cb518eac3389b8bed3640452d42"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceQueueResizeTests.cs",
+      "sha256": "bba8bfb077f5ad3a9256767d9bf8a5ffcce75803b00a572e5c2951da68798578"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceQueueResizeTests.cs",
+      "sha256": "ad7379224f9e0cb8f7713435f51c4ccb2bacffc1cfb11111114cbe3c590964b9"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceGovernanceCertificationTests.cs",
+      "sha256": "b26843d3b5973e362977b8a7c8692b1640a198750bdeb025855109fedd8c6c9d"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
+      "sha256": "7d2473280ef52294fe3d8b463174dff72c0ae5f0621acc53ffdeac57ad7b84f5"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
+      "sha256": "b1f32a55e40152eedb0aea616d697d70bca2d9a1bf695175e7cb5a697eb10ee8"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
+      "sha256": "971fca677bd74bbfb42d2a2c41ee3fdd2285954abc1778c237edcd602f921d79"
+    }
+  ],
+  "providers": [
+    {
+      "id": "InMemory",
+      "project": "tests/OrcaCore.ProviderCertification",
+      "filter": "FullyQualifiedName~InMemoryResourceQueueResizeTests",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: ClosedHeadPrefix)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: HistoricalOperationBinding)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: MixedPoolDebt)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: ReleaseWinsShrink)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceResize_FifoRace(schedule: BlockedHead)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceResize_FifoRace(schedule: HolderReleases)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceResize_FifoRace(schedule: OwnerCancels)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceResize_GrantsEligiblePartitionQueue"
+      ]
+    },
+    {
+      "id": "PostgreSql",
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests",
+      "filter": "FullyQualifiedName~ResourceResize_|FullyQualifiedName~ResourceQueueResize_MixedPool",
+      "names": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceResize_FifoRace(schedule: BlockedHead)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceResize_FifoRace(schedule: HolderReleases)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceResize_FifoRace(schedule: OwnerCancels)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceResize_GrantsEligiblePartitionQueue",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: ClosedHeadPrefix)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: HistoricalOperationBinding)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: MixedPoolDebt)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: ReleaseWinsShrink)"
+      ]
+    },
+    {
+      "id": "SqlServer",
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests",
+      "filter": "FullyQualifiedName~ResourceResize_|FullyQualifiedName~ResourceQueueResize_MixedPool",
+      "names": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceResize_FifoRace(schedule: BlockedHead)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceResize_FifoRace(schedule: HolderReleases)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceResize_FifoRace(schedule: OwnerCancels)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceResize_GrantsEligiblePartitionQueue",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: ClosedHeadPrefix)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: HistoricalOperationBinding)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: MixedPoolDebt)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: ReleaseWinsShrink)"
+      ]
+    }
+  ]
+}

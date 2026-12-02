@@ -207,7 +207,7 @@ public sealed class PackageConsumerProductGuards
             .Should().ContainSingle()
             .Which.Value.Should().Be("true");
         project.Descendants("ProjectReference")
-            .Select(reference => Path.GetFileNameWithoutExtension(reference.Attribute("Include")?.Value))
+            .Select(reference => Path.GetFileNameWithoutExtension(reference.Attribute("Include")?.Value.Replace('\\', '/')))
             .OrderBy(name => name, StringComparer.Ordinal)
             .Should().Equal("OrcaCore", "OrcaCore.Durable.Hosting");
         project.Descendants("PackageReference")

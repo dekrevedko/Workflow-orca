@@ -2,10 +2,19 @@
 
 Use TLA+ when a requirement depends on the order of operations across callers, locks, queues, or retries. Start with a question that can be answered by exploring a small finite model. For example, can a waiter start a different instance after the first caller has already published its result?
 
+The [engine coverage plan](../../docs/implementation/tla-verification-coverage-plan-2026-11-27.md) tracks sequential follow-up by area, starting with the ephemeral engine, including Astra 6.2 reviews and periodic master synchronization.
+
 | Protocol | Question | Local evidence |
 |---|---|---|
 | [Ephemeral starts](start-idempotency/README.md) | Who can own a start key, and which result can waiting callers observe? | Complete bounded safety and progress checks, fault controls, and executable facade tests |
 | [Ephemeral start-key retirement](start-key-retirement/README.md) | Which instance does a caller get if the key is retired and reused before its call returns? | Pin protection, captured replay and conflict results, late cleanup, and ordinary access through an old handle |
+| [Ephemeral attempt election](ephemeral-attempt-election/README.md) | Can a timer, late observation, or wrapper failure change the elected attempt result? | Bounded safety, ten ordered witnesses, six mutations and compiled root/branch/item deadline schedules; safety-only scope |
+| [Ephemeral retry and capacity](ephemeral-retry-capacity/README.md) | Can an expired attempt affect retry state, another owner's capacity or victim settlement? | Eight bounded safety layouts, seventeen ordered witnesses, ten model mutations and 61 compiled retry/capacity rows; safety-only scope |
+| [Ephemeral shutdown quiescence](ephemeral-shutdown-quiescence/README.md) | Can a shutdown observer see Completed while admitted or handed-off work still needs the host? | Six factored safety layouts, fourteen ordered witnesses, nine model mutations, 141 compiled shutdown rows and two production mutation controls; safety-only scope |
+| [Ephemeral resource grants](ephemeral-resource-grant/README.md) | Can an old continuation consume a replacement block or release a newer grant? | Three bounded safety frames, fifteen ordered witnesses, eight model mutations and sixteen compiled rows; three reproduced runtime defects repaired |
+| [Ephemeral structured joins](ephemeral-structured-join/README.md) | Can child completion order or a parked item cause an early, reordered or repeated join? | Eight finite safety layouts, ten witnesses, six model mutations, 34 new compiled rows and three production mutation controls |
+| [Ephemeral continuation ownership](ephemeral-continuation/README.md) | Can speculative registrations or later faults resurrect discharged work? | Committed metadata/timer/timeout boundaries, nine safety frames and independent negative controls |
+| [Ephemeral retention eligibility](ephemeral-retention/README.md) | Can age/count cleanup cross pins, physical work or a replacement's ownership? | Three finite policy searches, ordered witnesses and a real three-generation cleanup schedule |
 | [Wait ownership](wait-ownership/README.md) | Which wait owns a correlation key during handover, cancellation, and rollback? | Both targets passed contention, four key-isolation checks and fair progress at the full pilot bounds. [Results](wait-ownership/full-bound-results.md) |
 | [Durable wait handoff](durable-wait-handoff/README.md) | Can two workers lose or duplicate a committed resume across a crash? | Bounded safety, conditional recovery and in-memory recovery tests |
 | [Durable continuation lease expiry](durable-continuation-lease/README.md) | What can an expired worker change after a replacement claims and dispatches the record? | Fenced dispositions, terminal replay controls and a real replacement pump on in-memory, PostgreSQL and SQL Server providers |
@@ -33,3 +42,5 @@ When changing a modeled protocol, update its transitions and linked tests togeth
 A normal profile passes when TLC completes the search. A witness intentionally violates a named “unreachable” predicate to produce a trace. A timeout leaves the result inconclusive. Each run saves its configuration, command, trace, counts and classifications in the output directory. CI uploads these alongside the C# results.
 
 See the [requirements alignment review and next model candidates](alignment-review.md).
+
+The [ephemeral area record](ephemeral-coverage/area-coverage-2026-11-27.md) links all cases and limits. [Maintained qualification entry points](ephemeral-coverage/qualification.md) verify the registered216 model profiles and required runtime identities; fresh evidence directories are mandatory.

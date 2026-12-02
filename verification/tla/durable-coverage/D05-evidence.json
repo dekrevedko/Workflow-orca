@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "status": "qualified-local; final Astra technical review approved",
+  "sourceRevision": "af888e0b8e7073401d74c654c09a88357382a9f6",
+  "sourceTree": "e97e07d5e176f390e2c0f36221530563333249b3",
+  "master": "ed1caad9de2a0af3f74abbedd7661f8d9c0f6671",
+  "reviewKind": "commissioned Astra 6.2 same-authoring-session technical peer review",
+  "hostedCI": "pending D07",
+  "outsideSessionOwnerApproval": false,
+  "productDelta": {
+    "changedFiles": 0,
+    "publicApiDelta": 0,
+    "persistenceFormatDelta": 0,
+    "newTestDeclarations": 0,
+    "strengthenedTestFiles": 2
+  },
+  "runtime": [
+    {
+      "project": "OrcaCore.Engine.Durable.Tests",
+      "total": 232,
+      "passed": 232,
+      "trxSha256": "9ab2811500fb9a8e94adf79ccbe2c0041fd6192b32dc4bf64c6e640c5ee28fae",
+      "namesSha256": "b7e777bef920b56b420a0f213ff09966769d0cf4417acf39e14172dfb8008809"
+    },
+    {
+      "project": "OrcaCore.ProviderCertification",
+      "total": 178,
+      "passed": 178,
+      "trxSha256": "277f244edb9ec779dc69d5bb220a3369c9a4c7ab5414038e6fc2417db3657e94",
+      "namesSha256": "3b369065b8fbf00ad170fd046601cbfbd88065e2bb1a40fbc09d913a4013e8c8"
+    },
+    {
+      "project": "OrcaCore.DeveloperSurface.Guards",
+      "total": 324,
+      "passed": 324,
+      "trxSha256": "913f7946e52f985401bd4931a52f54622177c3adb8b1eba846ce43809ed24ccf",
+      "namesSha256": "e5072f2f7f3bd932509e3d65bcc2ff8b7e3694f88b1b8470abce7cffe24adc83"
+    }
+  ],
+  "exactTargeted": {
+    "total": 33,
+    "counts": [
+      24,
+      4,
+      4,
+      1
+    ],
+    "strengthenedExistingRows": 6,
+    "newRows": 0
+  },
+  "sourceControls": {
+    "count": 4,
+    "selectedCounts": [
+      8,
+      10,
+      8,
+      24
+    ],
+    "failedCounts": [
+      2,
+      4,
+      2,
+      1
+    ],
+    "flankingPositiveCounts": [
+      33,
+      33
+    ]
+  },
+  "providerScope": "two actual in-process competing actors per PostgreSQL/SQL Server cut; not application-process replacement or database restart",
+  "formalScope": {
+    "executedHere": false,
+    "carriedSource": "9cc435c0fb4af6e9e6250de0569db3bbffba47df",
+    "profiles": 55,
+    "reason": "No product or model-semantic change; D04 retains exact formal executions; D07 will freshly execute final source."
+  },
+  "packages": [
+    {
+      "id": "OrcaCore",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "af888e0b8e7073401d74c654c09a88357382a9f6",
+      "packageSha256": "10b5b15bf6fccfe1adbfa79f91b5ca03f1313c9fa484334fb97f7a7089b69827",
+      "assemblySha256": "dc584280b01d967b6ec6983eb5520d747803e77bf3cb75cd386ec6d6cc295997"
+    },
+    {
+      "id": "OrcaCore.Core",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "af888e0b8e7073401d74c654c09a88357382a9f6",
+      "packageSha256": "0cc39dce2c7d845e420a0e5af8a3fb1911e6951bdab52d6d7b40becca2270261",
+      "assemblySha256": "ee0d7151ed81f477f09c7ca0417fa484c3f0eac10d2d376a1ee0d2445e664302"
+    },
+    {
+      "id": "OrcaCore.Dag",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "af888e0b8e7073401d74c654c09a88357382a9f6",
+      "packageSha256": "54e14c9c3743d340ce384127eac4a418554085e52b9436ddf7f3eb98a2cce693",
+      "assemblySha256": "5067e351ec94777edec439ba7de3da1340e584abe321ab3de1f16908e74afa8a"
+    },
+    {
+      "id": "OrcaCore.Dag.Hosting",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "af888e0b8e7073401d74c654c09a88357382a9f6",
+      "packageSha256": "a1143c715fe05f2092ccd7bec583d23b9cd204b1d52eea1121837abdf7608e1a",
+      "assemblySha256": "d15136a1e4ba9212d37a5113b5e79bb362ba3788a94e713aa93cd8494252a0ea"
+    },
+    {
+      "id": "OrcaCore.Durable.Hosting",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "af888e0b8e7073401d74c654c09a88357382a9f6",
+      "packageSha256": "0d946f06b1e09fbde916974b4d389ea0f28308f63f18856d88f423c4d2668d2d",
+      "assemblySha256": "2869bbf77ef4e68fc44eddc17afb1059458dbcf8b07e705434bc6fdb18dfec2e"
+    },
+    {
+      "id": "OrcaCore.Engine.Durable",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "af888e0b8e7073401d74c654c09a88357382a9f6",
+      "packageSha256": "75dde9c9128638e4d36fd7f8b17cced03b73b61c238e9823fb86c33d52319331",
+      "assemblySha256": "539d36dee7420ad9dada424f3658041b1aff32f8c3deedc6b0cacc9b5047748d"
+    },
+    {
+      "id": "OrcaCore.Engine.Ephemeral",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "af888e0b8e7073401d74c654c09a88357382a9f6",
+      "packageSha256": "df4d8a08220f501bb6a4b3dd86baa8a0d2bb5d1df4007e05a0318d400dbf70c1",
+      "assemblySha256": "2f42611fff1f0ffc05c8ce3b22504097a58d7d149b14ae1ef1eee71ab353ff66"
+    },
+    {
+      "id": "OrcaCore.Provider.Abstractions",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "af888e0b8e7073401d74c654c09a88357382a9f6",
+      "packageSha256": "1f899911e33f0ffd725cfe9224bfc9f86207bd028e7ec55b0c40482061dca857",
+      "assemblySha256": "6408e85edebfd8a37e8371be814594464a0a496021aa7be93c3fd01f76656245"
+    },
+    {
+      "id": "OrcaCore.Providers.InMemory",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "af888e0b8e7073401d74c654c09a88357382a9f6",
+      "packageSha256": "bc7f12cd5ed0e359594937b5208eb17d38728c5c4ac32738a6ce2874fe265ecd",
+      "assemblySha256": "0073ecd90b7c23480898344c8a9e253806949bd63f9180ed33ff0953370af61d"
+    },
+    {
+      "id": "OrcaCore.Providers.PostgreSql",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "af888e0b8e7073401d74c654c09a88357382a9f6",
+      "packageSha256": "e2b30a841c52982d636ec7513c662eb3c840c6db3582a279d6dabf07b948e7e9",
+      "assemblySha256": "1aad1836989ffb2e70d6474aa936290ce2f98b1cabb06c10f0e312afc6c24e55"
+    },
+    {
+      "id": "OrcaCore.Providers.SqlServer",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "af888e0b8e7073401d74c654c09a88357382a9f6",
+      "packageSha256": "259a32bc970d606bc412eb59f2028db3e77dadef831e2a2910f1d1ab2a057481",
+      "assemblySha256": "7f7e39eb83103888097caf5bb78107232b51278c7ddcae1006b5aad38e3ff73b"
+    },
+    {
+      "id": "OrcaCore.Runtime.Protocol",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "af888e0b8e7073401d74c654c09a88357382a9f6",
+      "packageSha256": "5813d82019c66dcdb63389bdbfda0be5ac7f2ce85ed8d1a7f0489972844c15ed",
+      "assemblySha256": "c7f454331ba5cf81df798f4b3b2294114d9fd4062f2f70460c3af9eef4f78bfc"
+    }
+  ],
+  "declarationAccounting": {
+    "physicalFiles": 450,
+    "physicalDeclarations": 1866,
+    "activeFiles": 294,
+    "activeDeclarations": 1178,
+    "compileExcludedFiles": 131,
+    "compileExcludedDeclarations": 688,
+    "outOfBandFixtureFiles": 25,
+    "outOfBandFixtureDeclarations": 0,
+    "inactiveProjectFiles": 0,
+    "inactiveProjectDeclarations": 0,
+    "baselineFiles": 239,
+    "baselineDeclarations": 1007,
+    "baselineRetainedActiveDeclarations": 249,
+    "baselineRetainedCompileExcludedDeclarations": 574,
+    "baselineRetainedRelocatedDeclarations": 6,
+    "newlyExcludedDeclarations": 108,
+    "retiredDeclarations": 866,
+    "physicallyDeletedFiles": 9,
+    "physicallyDeletedDeclarations": 28,
+    "inPlaceRemovedFiles": 53,
+    "inPlaceRemovedDeclarations": 150,
+    "relocatedFiles": 2,
+    "relocatedDeclarations": 6,
+    "supersededTestShapeDeclarations": 688,
+    "removedConceptDeclarations": 12,
+    "futureNonV1Declarations": 128,
+    "section8Declarations": 38,
+    "replacementCreditDeclarations": 0
+  },
+  "archive": {
+    "path": "verification/tla/durable-coverage/evidence/2026-11-28-D05.zip",
+    "bytes": 282195,
+    "sha256": "4650183b42d54f1479f0cbc625dd724420e2f6ff0707c882c61250fe49f53702",
+    "entries": 71,
+    "indexSha256": "fa3766ac335e2dc36c50eb4b1b9dc0af9ff3efcc5403dfec154f3fecaa4d9d98"
+  },
+  "limitations": [
+    "Hosted final tree and installed end-to-end package consumer remain D07.",
+    "Simulated before/after-apply reply loss in InMemory is not an actual process crash.",
+    "Resend semantics reuse the separately named public outbox-pump test; no broker exactly-once claim.",
+    "Initial two relational development failures were incorrect unsafe-fact ordering expectations, not product defects."
+  ]
+}

@@ -64,7 +64,7 @@ public abstract partial class EventStoreCertificationTests
         var applied = retry
             ? await store.MarkAsync(first.OutboxRecordId, first.DispatchAttempt, OutboxRecordState.Retryable, token)
             : await store.ReleaseAsync(first.OutboxRecordId, first.DispatchAttempt, token);
-        applied.Should().BeFalse();
+        applied.Should().BeFalse("[D03.mark.attempt] expired attempt cannot dispose a live replacement claim");
         (await store.MarkAsync(id, first.DispatchAttempt, OutboxRecordState.Dispatched, token)).Should().BeFalse();
         (await store.MarkPoisonedAsync(id, first.DispatchAttempt, "stale", "old owner", token)).Should().BeFalse();
 

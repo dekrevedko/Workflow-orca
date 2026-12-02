@@ -1,0 +1,1090 @@
+{
+  "schemaVersion": 1,
+  "case": "R07",
+  "status": "Current-source implementation review candidate; fresh clean entrypoint execution remains pending",
+  "scope": "Exact failing identities of each historical phase control; full96 run separately. Historical broad flank counts do not carry forward.",
+  "controls": [
+    {
+      "id": "first-repair-evidence/LexicalPreference",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "            if (DurableLeaseGrantAuthority.IsCompleteGroup(workflow.InstanceId, obligation, active)) original = active;\n",
+          "after": "            if (DurableLeaseGrantAuthority.IsCompleteGroup(workflow.InstanceId, obligation, active)) _ = active;\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~ActivePartial)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: ActivePartial)"
+      ],
+      "marker": "R07.FullOriginalGroupDisplayed:",
+      "origin": {
+        "archive": "R07-first-repair-evidence.zip",
+        "archiveSha256": "f59544805190ccca9e445a3560d9bea5da154d8c2b54535c0f89f9bda74e422c",
+        "control": "LexicalPreference",
+        "patchPath": ".codex-run/resource-coverage/R07-first-controls-canonical/LexicalPreference/source.patch",
+        "patchSha256": "b3cb352227077a3891b84356c93adab1d3d33bc896890ebf55768a5c3e30b678",
+        "faultTrx": ".codex-run/resource-coverage/R07-first-controls-canonical/LexicalPreference/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.AssertManagementGroup"
+    },
+    {
+      "id": "first-repair-evidence/HideCommittedPending",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "                    status = DurableResourceLeaseObligationStatus.PendingCommit;\n",
+          "after": "                    _ = proof;\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~AdmissionVisibility)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: AdmissionVisibility)"
+      ],
+      "marker": "R07.NativeGReservationVisible:",
+      "origin": {
+        "archive": "R07-first-repair-evidence.zip",
+        "archiveSha256": "f59544805190ccca9e445a3560d9bea5da154d8c2b54535c0f89f9bda74e422c",
+        "control": "HideCommittedPending",
+        "patchPath": ".codex-run/resource-coverage/R07-first-controls-canonical/HideCommittedPending/source.patch",
+        "patchSha256": "891e358ef5780c45a3b33bd7ecfe249aa18fd9f74940468fd0e89835809494c1",
+        "faultTrx": ".codex-run/resource-coverage/R07-first-controls-canonical/HideCommittedPending/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ReadManagementAsync"
+    },
+    {
+      "id": "first-repair-evidence/MarkedOnlyDeadline",
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "edits": [
+        {
+          "before": "            tickets.Select(ticket => ticket.ReviewDeadline)\n",
+          "after": "            tickets.Where(ticket => ticket.ReviewMarked).Select(ticket => ticket.ReviewDeadline)\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~PoolStateAndCreation)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: PoolStateAndCreation)"
+      ],
+      "marker": "R07.FutureReviewDeadlineVisible:",
+      "origin": {
+        "archive": "R07-first-repair-evidence.zip",
+        "archiveSha256": "f59544805190ccca9e445a3560d9bea5da154d8c2b54535c0f89f9bda74e422c",
+        "control": "MarkedOnlyDeadline",
+        "patchPath": ".codex-run/resource-coverage/R07-first-controls-canonical/MarkedOnlyDeadline/source.patch",
+        "patchSha256": "25801e5ab7602d9a4b60b2f84e67d7784b04d4b65ac771afcbaa0048a6f44b85",
+        "faultTrx": ".codex-run/resource-coverage/R07-first-controls-canonical/MarkedOnlyDeadline/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementPoolStateAsync"
+    },
+    {
+      "id": "detached-implementation-evidence/SkipOriginalMembership",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "        else if (quarantined)\n",
+          "after": "        else if (quarantined && providerTickets.Count < 0)\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineEmpty)|(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantinePartial)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineEmpty)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantinePartial)"
+      ],
+      "marker": "R07.DetachedOriginalGroupDisplayed:",
+      "origin": {
+        "archive": "R07-detached-implementation-evidence.zip",
+        "archiveSha256": "2aaba7a2ac30cfbda74bbb3ca29c54c1ba101d33e948cae39faea20c73995d86",
+        "control": "SkipOriginalMembership",
+        "patchPath": ".codex-run/resource-coverage/R07-detached-final-controls/SkipOriginalMembership/source.patch",
+        "patchSha256": "19eb98f402a6620919742caaae0eaa889ff0fce0e46561385c16e0a05cd5416f",
+        "faultTrx": ".codex-run/resource-coverage/R07-detached-final-controls/SkipOriginalMembership/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.AssertManagementGroup"
+    },
+    {
+      "id": "detached-implementation-evidence/ReceiptSelfAuthority",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "                    cancellationToken).ConfigureAwait(false);\n                if (!completeCache && original.Count == 0)\n",
+          "after": "                    cancellationToken).ConfigureAwait(false);\n                if (original.Count == 0 && usableReceipt) original = receipt.Value.ReleasedTickets;\n                if (!completeCache && original.Count == 0)\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineEmpty)|(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantinePartial)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineEmpty)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantinePartial)"
+      ],
+      "marker": "R07.UnavailableOriginalFailsVisibly:",
+      "origin": {
+        "archive": "R07-detached-implementation-evidence.zip",
+        "archiveSha256": "2aaba7a2ac30cfbda74bbb3ca29c54c1ba101d33e948cae39faea20c73995d86",
+        "control": "ReceiptSelfAuthority",
+        "patchPath": ".codex-run/resource-coverage/R07-detached-final-controls/ReceiptSelfAuthority/source.patch",
+        "patchSha256": "16c77bb593e68abc0b2f0cd6ce065745fa38dfb0a6edcf1e552275ec1b94e69c",
+        "faultTrx": ".codex-run/resource-coverage/R07-detached-final-controls/ReceiptSelfAuthority/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementUnavailableOriginalAsync"
+    },
+    {
+      "id": "detached-implementation-evidence/AcceptMismatchedReceipt",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "                if (usableReceipt && original.Count > 0 && DurableResourceLeaseRecovery.CanCloseQuarantinedLease(\n                    workflow.InstanceId, obligation, original, receipt.Value)) receiptMarks = receipt.Value;\n",
+          "after": "                if (usableReceipt && original.Count > 0) receiptMarks = receipt.Value;\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineEmpty)|(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantinePartial)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineEmpty)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantinePartial)"
+      ],
+      "marker": "R07.MalformedReceiptCannotEnrichMarks:",
+      "origin": {
+        "archive": "R07-detached-implementation-evidence.zip",
+        "archiveSha256": "2aaba7a2ac30cfbda74bbb3ca29c54c1ba101d33e948cae39faea20c73995d86",
+        "control": "AcceptMismatchedReceipt",
+        "patchPath": ".codex-run/resource-coverage/R07-detached-final-controls/AcceptMismatchedReceipt/source.patch",
+        "patchSha256": "e94125143be899a57687bde2a5261f59867fa3e97568851490e4b8b98d87dd9c",
+        "faultTrx": ".codex-run/resource-coverage/R07-detached-final-controls/AcceptMismatchedReceipt/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.AssertManagementGroup"
+    },
+    {
+      "id": "detached-implementation-evidence/IgnoreCompleteCacheReceipt",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "            if (!completeCache || usableReceipt || providerTickets.Values.Any(ticket => ticket.ReviewMarked))\n",
+          "after": "            if (!completeCache || providerTickets.Values.Any(ticket => ticket.ReviewMarked))\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineEmpty)|(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantinePartial)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineEmpty)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantinePartial)"
+      ],
+      "marker": "R07.CompleteCacheUsesOnlyValidatedReceiptMarks:",
+      "origin": {
+        "archive": "R07-detached-implementation-evidence.zip",
+        "archiveSha256": "2aaba7a2ac30cfbda74bbb3ca29c54c1ba101d33e948cae39faea20c73995d86",
+        "control": "IgnoreCompleteCacheReceipt",
+        "patchPath": ".codex-run/resource-coverage/R07-detached-final-controls/IgnoreCompleteCacheReceipt/source.patch",
+        "patchSha256": "b7b00b133a887b8db0b32496101562c909fdcd4b5e70ff15dc7a013641231b0c",
+        "faultTrx": ".codex-run/resource-coverage/R07-detached-final-controls/IgnoreCompleteCacheReceipt/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.AssertManagementGroup"
+    },
+    {
+      "id": "detached-implementation-evidence/LegacyAdoptsUnprovenGMark",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "                if (quarantined && independent is null) current = null;\n",
+          "after": ""
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineEmpty)|(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantinePartial)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineEmpty)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantinePartial)"
+      ],
+      "marker": "R07.CompleteLegacyRetainsOnlyKnownMarks:",
+      "origin": {
+        "archive": "R07-detached-implementation-evidence.zip",
+        "archiveSha256": "2aaba7a2ac30cfbda74bbb3ca29c54c1ba101d33e948cae39faea20c73995d86",
+        "control": "LegacyAdoptsUnprovenGMark",
+        "patchPath": ".codex-run/resource-coverage/R07-detached-final-controls/LegacyAdoptsUnprovenGMark/source.patch",
+        "patchSha256": "acd06d70522e4fe2517d5f3433404c68975e059441bd89b8d0ed9628d2140cee",
+        "faultTrx": ".codex-run/resource-coverage/R07-detached-final-controls/LegacyAdoptsUnprovenGMark/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.AssertManagementGroup"
+    },
+    {
+      "id": "detached-implementation-evidence/AllowPartialWithoutEvidence",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "                if (!completeCache && original.Count == 0)\n",
+          "after": "                if (!completeCache && original.Count < 0)\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineEmpty)|(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantinePartial)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineEmpty)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantinePartial)"
+      ],
+      "marker": "R07.UnavailableOriginalFailsVisibly:",
+      "origin": {
+        "archive": "R07-detached-implementation-evidence.zip",
+        "archiveSha256": "2aaba7a2ac30cfbda74bbb3ca29c54c1ba101d33e948cae39faea20c73995d86",
+        "control": "AllowPartialWithoutEvidence",
+        "patchPath": ".codex-run/resource-coverage/R07-detached-final-controls/AllowPartialWithoutEvidence/source.patch",
+        "patchSha256": "5a0ca54641bc697c618f9f574c269c8e1ad8deda75e30d1c70b4159ac96ef61f",
+        "faultTrx": ".codex-run/resource-coverage/R07-detached-final-controls/AllowPartialWithoutEvidence/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementUnavailableOriginalAsync"
+    },
+    {
+      "id": "detached-implementation-evidence/CacheAllowsSplitPools",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "            tickets.Count == requirements.Count &&\n            tickets.Select(row => row.PoolName).Distinct(StringComparer.Ordinal).Count() == tickets.Count &&\n",
+          "after": ""
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineSplitCache)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineSplitCache)"
+      ],
+      "marker": "R07.SplitCacheRequiresOriginalGroup:",
+      "origin": {
+        "archive": "R07-detached-implementation-evidence.zip",
+        "archiveSha256": "2aaba7a2ac30cfbda74bbb3ca29c54c1ba101d33e948cae39faea20c73995d86",
+        "control": "CacheAllowsSplitPools",
+        "patchPath": ".codex-run/resource-coverage/R07-detached-final-controls/CacheAllowsSplitPools/source.patch",
+        "patchSha256": "711ab01ba5153624227357fee031c439610ef248041dd5a341cbe6598b7d6860",
+        "faultTrx": ".codex-run/resource-coverage/R07-detached-final-controls/CacheAllowsSplitPools/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.AssertManagementGroup"
+    },
+    {
+      "id": "integrity-implementation-evidence/AcceptNumericAlias",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "            !Enum.IsDefined(status) || !string.Equals(obligation.LeasePhase, status.ToString(), StringComparison.Ordinal))\n",
+          "after": "            !Enum.IsDefined(status))\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~IntegrityViews)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: IntegrityViews)"
+      ],
+      "marker": "R07.UnsupportedPhaseFailsVisibly:0",
+      "origin": {
+        "archive": "R07-integrity-implementation-evidence.zip",
+        "archiveSha256": "d1dd8f0afc3b58a12aa58ff6617a1151bfd87784d970b1965ce282f90ce8bf02",
+        "control": "AcceptNumericAlias",
+        "patchPath": ".codex-run/resource-coverage/R07-integrity-alias-controls/AcceptNumericAlias/source.patch",
+        "patchSha256": "5e5141efe114dc27c8f9b289a7c4a722cccc53d93fbadd85d166f99bb04f5c97",
+        "faultTrx": ".codex-run/resource-coverage/R07-integrity-alias-controls/AcceptNumericAlias/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementIntegrityAsync"
+    },
+    {
+      "id": "integrity-implementation-evidence/AcceptUndefinedStatus",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "            !Enum.IsDefined(status) || !string.Equals(obligation.LeasePhase, status.ToString(), StringComparison.Ordinal))\n",
+          "after": "            !string.Equals(obligation.LeasePhase, status.ToString(), StringComparison.Ordinal))\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~IntegrityViews)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: IntegrityViews)"
+      ],
+      "marker": "R07.UnsupportedPhaseFailsVisibly:999",
+      "origin": {
+        "archive": "R07-integrity-implementation-evidence.zip",
+        "archiveSha256": "d1dd8f0afc3b58a12aa58ff6617a1151bfd87784d970b1965ce282f90ce8bf02",
+        "control": "AcceptUndefinedStatus",
+        "patchPath": ".codex-run/resource-coverage/R07-integrity-alias-controls/AcceptUndefinedStatus/source.patch",
+        "patchSha256": "e38573a343e2c6c025d29b8f63adf8c54e62c6c415e0d093ceeb020d5d9b8655",
+        "faultTrx": ".codex-run/resource-coverage/R07-integrity-alias-controls/AcceptUndefinedStatus/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementIntegrityAsync"
+    },
+    {
+      "id": "integrity-implementation-evidence/NormalizeUnknownPhase",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "        if (!Enum.TryParse<DurableResourceLeaseObligationStatus>(obligation.LeasePhase, out var status) ||\n            !Enum.IsDefined(status) || !string.Equals(obligation.LeasePhase, status.ToString(), StringComparison.Ordinal))\n            throw new InvalidOperationException(\"A resource lease diagnostic has an unsupported phase.\");\n",
+          "after": "        var status = Enum.TryParse<DurableResourceLeaseObligationStatus>(obligation.LeasePhase, out var parsed) ? parsed : DurableResourceLeaseObligationStatus.Queued;\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~IntegrityViews)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: IntegrityViews)"
+      ],
+      "marker": "R07.UnsupportedPhaseFailsVisibly:FuturePhase",
+      "origin": {
+        "archive": "R07-integrity-implementation-evidence.zip",
+        "archiveSha256": "d1dd8f0afc3b58a12aa58ff6617a1151bfd87784d970b1965ce282f90ce8bf02",
+        "control": "NormalizeUnknownPhase",
+        "patchPath": ".codex-run/resource-coverage/R07-integrity-controls/NormalizeUnknownPhase/source.patch",
+        "patchSha256": "21bd0e0f7b895eef6527b92e9d3685ebea89a62da5741504cf315ff4fc6da2ed",
+        "faultTrx": ".codex-run/resource-coverage/R07-integrity-controls/NormalizeUnknownPhase/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementIntegrityAsync"
+    },
+    {
+      "id": "integrity-implementation-evidence/ValidateUnrelatedGet",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);\n            var obligation = envelope.OwnedObligations.SingleOrDefault(candidate =>\n",
+          "after": "            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);\n            foreach (var selected in envelope.OwnedObligations.Where(row => row.Kind == DurableOwnedObligationKind.Resource && row.ProtectionToken is not null))\n                _ = await MaterializeAsync(workflow, checkpoint.Value, envelope, selected, pools, cancellationToken).ConfigureAwait(false);\n            var obligation = envelope.OwnedObligations.SingleOrDefault(candidate =>\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~IntegrityViews)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: IntegrityViews)"
+      ],
+      "marker": "R07.UnknownLookupRemainsTargetSelective:",
+      "origin": {
+        "archive": "R07-integrity-implementation-evidence.zip",
+        "archiveSha256": "d1dd8f0afc3b58a12aa58ff6617a1151bfd87784d970b1965ce282f90ce8bf02",
+        "control": "ValidateUnrelatedGet",
+        "patchPath": ".codex-run/resource-coverage/R07-integrity-controls/ValidateUnrelatedGet/source.patch",
+        "patchSha256": "495ba13cca498a5c3f0c2f9b2e17ce9bf66479230ccbef19829242f57c41cf81",
+        "faultTrx": ".codex-run/resource-coverage/R07-integrity-controls/ValidateUnrelatedGet/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementIntegrityAsync"
+    },
+    {
+      "id": "integrity-implementation-evidence/YieldBeforeValidation",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "                materialized.Add(await MaterializeAsync(workflow, checkpoint.Value, envelope, obligation, pools,\n                    cancellationToken).ConfigureAwait(false));\n",
+          "after": "                yield return await MaterializeAsync(workflow, checkpoint.Value, envelope, obligation, pools,\n                    cancellationToken).ConfigureAwait(false);\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~IntegrityViews)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: IntegrityViews)"
+      ],
+      "marker": "R07.UnsupportedPhaseFailsVisibly:FuturePhase",
+      "origin": {
+        "archive": "R07-integrity-implementation-evidence.zip",
+        "archiveSha256": "d1dd8f0afc3b58a12aa58ff6617a1151bfd87784d970b1965ce282f90ce8bf02",
+        "control": "YieldBeforeValidation",
+        "patchPath": ".codex-run/resource-coverage/R07-integrity-controls/YieldBeforeValidation/source.patch",
+        "patchSha256": "41de7304e04a58273d936c764a1d2f66aa52f74d5b7af6735a78bae24529dd02",
+        "faultTrx": ".codex-run/resource-coverage/R07-integrity-controls/YieldBeforeValidation/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementIntegrityAsync"
+    },
+    {
+      "id": "integrity-implementation-evidence/IgnoreImmutableGJoin",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "                if (current is not null && independent is not null && !SameTicket(independent, current)) current = null;\n",
+          "after": ""
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~IntegrityViews)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: IntegrityViews)"
+      ],
+      "marker": "R07.ImmutableTicketMatchOwnsReviewMark:Pool",
+      "origin": {
+        "archive": "R07-integrity-implementation-evidence.zip",
+        "archiveSha256": "d1dd8f0afc3b58a12aa58ff6617a1151bfd87784d970b1965ce282f90ce8bf02",
+        "control": "IgnoreImmutableGJoin",
+        "patchPath": ".codex-run/resource-coverage/R07-integrity-controls/IgnoreImmutableGJoin/source.patch",
+        "patchSha256": "95ea96ba4ac9c7529e8ab20fd8473b2a2ee849f92e1af9cd2145a86f8bedd633",
+        "faultTrx": ".codex-run/resource-coverage/R07-integrity-controls/IgnoreImmutableGJoin/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.AssertManagementGroup"
+    },
+    {
+      "id": "integrity-implementation-evidence/LostUsesCurrentG",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "        }\n        var display = original.Count == 0 ? obligation.LeaseTickets : DurableLeaseGrantAuthority.Retain(original)\n",
+          "after": "        }\n        if (status == DurableResourceLeaseObligationStatus.LeaseLost)\n            obligation = obligation with { LeaseTickets = DurableLeaseGrantAuthority.Retain(providerTickets.Values.ToArray()) };\n        var display = original.Count == 0 ? obligation.LeaseTickets : DurableLeaseGrantAuthority.Retain(original)\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~IntegrityViews)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: IntegrityViews)"
+      ],
+      "marker": "R07.LeaseLostRetainsOriginalGroup:",
+      "origin": {
+        "archive": "R07-integrity-implementation-evidence.zip",
+        "archiveSha256": "d1dd8f0afc3b58a12aa58ff6617a1151bfd87784d970b1965ce282f90ce8bf02",
+        "control": "LostUsesCurrentG",
+        "patchPath": ".codex-run/resource-coverage/R07-integrity-controls/LostUsesCurrentG/source.patch",
+        "patchSha256": "10397bc864483f185cd9b3ab5a1e6a71b050f44cc0ef223a3032696ef7cb566c",
+        "faultTrx": ".codex-run/resource-coverage/R07-integrity-controls/LostUsesCurrentG/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.AssertManagementGroup"
+    },
+    {
+      "id": "quarantine-age-implementation-evidence/UseParentProjection",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "                ? obligation.LeaseQuarantinedAt\n",
+          "after": "                ? workflow.UpdatedAt\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineAge)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineAge)"
+      ],
+      "marker": "R07.QuarantineTimeTracksEntry:",
+      "origin": {
+        "archive": "R07-quarantine-age-implementation-evidence.zip",
+        "archiveSha256": "bc31df58afcea0401e38517c4883326dd32fa49ce88973434ff62ffe8ed3dc77",
+        "control": "UseParentProjection",
+        "patchPath": ".codex-run/resource-coverage/R07-age-controls/UseParentProjection/source.patch",
+        "patchSha256": "15556a18c862da2dacac510e329a7e88db238e70e2d233ff36d1f9337e37455d",
+        "faultTrx": ".codex-run/resource-coverage/R07-age-controls/UseParentProjection/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementQuarantineAgeAsync"
+    },
+    {
+      "id": "quarantine-age-implementation-evidence/OmitTerminalChildEntry",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Utilities.cs",
+      "edits": [
+        {
+          "before": "            { LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined), LeaseQuarantinedAt = occurredAt };\n",
+          "after": "            { LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined) };\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineAge)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineAge)"
+      ],
+      "marker": "R07.NativeQuarantineTransitionStamp:",
+      "origin": {
+        "archive": "R07-quarantine-age-implementation-evidence.zip",
+        "archiveSha256": "bc31df58afcea0401e38517c4883326dd32fa49ce88973434ff62ffe8ed3dc77",
+        "control": "OmitTerminalChildEntry",
+        "patchPath": ".codex-run/resource-coverage/R07-age-controls/OmitTerminalChildEntry/source.patch",
+        "patchSha256": "9b2b993d34aadd31993f8f18eb43d620dc1e9eb5359aa0b8a04a7694b4ccc55e",
+        "faultTrx": ".codex-run/resource-coverage/R07-age-controls/OmitTerminalChildEntry/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.Actor"
+    },
+    {
+      "id": "quarantine-age-implementation-evidence/OmitWorkflowTimeoutEntry",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Terminals.cs",
+      "edits": [
+        {
+          "before": "                    LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined),\n                    LeaseQuarantinedAt = occurredAt\n",
+          "after": "                    LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined)\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineAge)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineAge)"
+      ],
+      "marker": "R07.NativeQuarantineTransitionStamp:",
+      "origin": {
+        "archive": "R07-quarantine-age-implementation-evidence.zip",
+        "archiveSha256": "bc31df58afcea0401e38517c4883326dd32fa49ce88973434ff62ffe8ed3dc77",
+        "control": "OmitWorkflowTimeoutEntry",
+        "patchPath": ".codex-run/resource-coverage/R07-age-controls/OmitWorkflowTimeoutEntry/source.patch",
+        "patchSha256": "5f903cb7ca9e6b70f1d8817fc758d40547c03aeb8f3c01863c0443969fd92c6d",
+        "faultTrx": ".codex-run/resource-coverage/R07-age-controls/OmitWorkflowTimeoutEntry/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.Actor"
+    },
+    {
+      "id": "quarantine-age-implementation-evidence/OmitExternalTerminalEntry",
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandProcessor.cs",
+      "edits": [
+        {
+          "before": "                        LeasePhase = nameof(Driver.DurableLeaseObligationPhase.Quarantined),\n                        LeaseQuarantinedAt = requestedAt\n",
+          "after": "                        LeasePhase = nameof(Driver.DurableLeaseObligationPhase.Quarantined)\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineEmpty)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineEmpty)"
+      ],
+      "marker": "R07.NativeQuarantineTransitionStamp:",
+      "origin": {
+        "archive": "R07-quarantine-age-implementation-evidence.zip",
+        "archiveSha256": "bc31df58afcea0401e38517c4883326dd32fa49ce88973434ff62ffe8ed3dc77",
+        "control": "OmitExternalTerminalEntry",
+        "patchPath": ".codex-run/resource-coverage/R07-age-controls/OmitExternalTerminalEntry/source.patch",
+        "patchSha256": "e1c2f4b7c36379fc39ec8ef7d02f00bbf72eba821a6850fa2362bfeec833223c",
+        "faultTrx": ".codex-run/resource-coverage/R07-age-controls/OmitExternalTerminalEntry/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.Actor"
+    },
+    {
+      "id": "quarantine-age-implementation-evidence/OmitLexicalEntry",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs",
+      "edits": [
+        {
+          "before": "                            LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined),\n                            LeaseQuarantinedAt = releasedAt\n",
+          "after": "                            LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined)\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceSettlementTests.ResourceSettlement_Protocol&DisplayName~LeasedRetryWaitsForPhysicalReturn)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceSettlementTests.ResourceSettlement_Protocol(schedule: LeasedRetryWaitsForPhysicalReturn)"
+      ],
+      "marker": "R07.NativeQuarantineTransitionStamp:",
+      "origin": {
+        "archive": "R07-quarantine-age-implementation-evidence.zip",
+        "archiveSha256": "bc31df58afcea0401e38517c4883326dd32fa49ce88973434ff62ffe8ed3dc77",
+        "control": "OmitLexicalEntry",
+        "patchPath": ".codex-run/resource-coverage/R07-age-controls/OmitLexicalEntry/source.patch",
+        "patchSha256": "db8701a989446707c314ee3c10ceb833b982d5295b227845946322ac588560c6",
+        "faultTrx": ".codex-run/resource-coverage/R07-age-controls/OmitLexicalEntry/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.Actor"
+    },
+    {
+      "id": "quarantine-age-implementation-evidence/OverwriteAtParentMerge",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Scopes.cs",
+      "edits": [
+        {
+          "before": "\n        var merge = await context.ObserveCommitAsync(context.Processor.ProcessAsync(\n",
+          "after": "\n        for (var index = 0; index < ownedObligations.Count; index++)\n            if (ownedObligations[index].LeasePhase == \"Quarantined\")\n                ownedObligations[index] = ownedObligations[index] with { LeaseQuarantinedAt = context.TimeProvider.GetUtcNow() };\n        var merge = await context.ObserveCommitAsync(context.Processor.ProcessAsync(\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineAge)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineAge)"
+      ],
+      "marker": "R07.QuarantineTimeTracksEntry:",
+      "origin": {
+        "archive": "R07-quarantine-age-implementation-evidence.zip",
+        "archiveSha256": "bc31df58afcea0401e38517c4883326dd32fa49ce88973434ff62ffe8ed3dc77",
+        "control": "OverwriteAtParentMerge",
+        "patchPath": ".codex-run/resource-coverage/R07-age-controls/OverwriteAtParentMerge/source.patch",
+        "patchSha256": "e3cde245c46e1d7e692d2d47b4a6865fd34b63dd24c769eb05ad9a851b979564",
+        "faultTrx": ".codex-run/resource-coverage/R07-age-controls/OverwriteAtParentMerge/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementQuarantineAgeAsync"
+    },
+    {
+      "id": "quarantine-age-implementation-evidence/FabricateLegacyTime",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "                ? obligation.LeaseQuarantinedAt\n",
+          "after": "                ? obligation.LeaseQuarantinedAt ?? workflow.UpdatedAt\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineAge)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineAge)"
+      ],
+      "marker": "R07.LegacyQuarantineTimeUnknown:",
+      "origin": {
+        "archive": "R07-quarantine-age-implementation-evidence.zip",
+        "archiveSha256": "bc31df58afcea0401e38517c4883326dd32fa49ce88973434ff62ffe8ed3dc77",
+        "control": "FabricateLegacyTime",
+        "patchPath": ".codex-run/resource-coverage/R07-age-controls/FabricateLegacyTime/source.patch",
+        "patchSha256": "d073a043993bd9716e48341c519aa0fef8a5c97dcdb2c3d26a34dc1b200dfcaf",
+        "faultTrx": ".codex-run/resource-coverage/R07-age-controls/FabricateLegacyTime/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementQuarantineAgeAsync"
+    },
+    {
+      "id": "quarantine-age-implementation-evidence/DropWireField",
+      "path": "src/OrcaCore.Runtime.Protocol/Durable/DurableExecutionEnvelopeV2.cs",
+      "edits": [
+        {
+          "before": "    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]\n",
+          "after": "    [JsonIgnore]\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~QuarantineAge)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineAge)"
+      ],
+      "marker": "R07.NativeQuarantineTransitionStamp:",
+      "origin": {
+        "archive": "R07-quarantine-age-implementation-evidence.zip",
+        "archiveSha256": "bc31df58afcea0401e38517c4883326dd32fa49ce88973434ff62ffe8ed3dc77",
+        "control": "DropWireField",
+        "patchPath": ".codex-run/resource-coverage/R07-age-controls/DropWireField/source.patch",
+        "patchSha256": "6cb240b89089f7b27b72b2d5c03ee86ca65d68cd8187106f901d3e270c9a6759",
+        "faultTrx": ".codex-run/resource-coverage/R07-age-controls/DropWireField/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.Actor"
+    },
+    {
+      "id": "latest-readcut-evidence/InventFreshLostMark",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "        }\n        var display = original.Count == 0 ? obligation.LeaseTickets : DurableLeaseGrantAuthority.Retain(original)\n",
+          "after": "        }\n        if (status == DurableResourceLeaseObligationStatus.LeaseLost && providerTickets.Count == 0)\n            obligation = obligation with { LeaseTickets = obligation.LeaseTickets.Select(ticket => ticket.PoolName == \"X\" ? ticket with { ReviewMarked = true } : ticket).ToArray() };\n        var display = original.Count == 0 ? obligation.LeaseTickets : DurableLeaseGrantAuthority.Retain(original)\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~ReadCut)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: ReadCut)"
+      ],
+      "marker": "R07.ReadCutMarkHasOwnObservedEvidence:",
+      "origin": {
+        "archive": "R07-latest-readcut-evidence.zip",
+        "archiveSha256": "e0fed0b7b82319a741d16d5060ab1347adc6ef82ff962be52f08f97c743cf1f7",
+        "control": "InventFreshLostMark",
+        "patchPath": ".codex-run/resource-coverage/R07-latest-readcut-final-controls/InventFreshLostMark/source.patch",
+        "patchSha256": "82fe8349dc04b1e6fb60e08ceccea3ec08ec28d62a43a6ff458bec314b080c5d",
+        "faultTrx": ".codex-run/resource-coverage/R07-latest-readcut-final-controls/InventFreshLostMark/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification"
+    },
+    {
+      "id": "latest-readcut-evidence/UnsupportedOldBPhase",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "            .ToDictionary(ticket => ticket.TicketId.ToString(\"N\"), StringComparer.Ordinal);\n        IReadOnlyList<ResourcePoolTicket> original = [];\n",
+          "after": "            .ToDictionary(ticket => ticket.TicketId.ToString(\"N\"), StringComparer.Ordinal);\n        if (status == DurableResourceLeaseObligationStatus.Queued && providerTickets.Count == 0)\n            status = DurableResourceLeaseObligationStatus.Held;\n        IReadOnlyList<ResourcePoolTicket> original = [];\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~ReadCut)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: ReadCut)"
+      ],
+      "marker": "R07.ReadCutBPhaseSupported:",
+      "origin": {
+        "archive": "R07-latest-readcut-evidence.zip",
+        "archiveSha256": "e0fed0b7b82319a741d16d5060ab1347adc6ef82ff962be52f08f97c743cf1f7",
+        "control": "UnsupportedOldBPhase",
+        "patchPath": ".codex-run/resource-coverage/R07-latest-readcut-final-controls/UnsupportedOldBPhase/source.patch",
+        "patchSha256": "1c92fc3c0ed7e90379f559a50a8415436394bad9b0fe34f75c7240c637e8fb7f",
+        "faultTrx": ".codex-run/resource-coverage/R07-latest-readcut-final-controls/UnsupportedOldBPhase/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification"
+    },
+    {
+      "id": "latest-readcut-evidence/UseHistoryInsteadOfHead",
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "edits": [
+        {
+          "before": "        var head = await store.LoadLatestAsync(options.PartitionId, cancellationToken).ConfigureAwait(false);\n",
+          "after": "        var stream = await store.LoadAsync(options.PartitionId, cancellationToken).ConfigureAwait(false);\n        var head = ResourceGovernanceHead.Create(options.PartitionId, stream.Version, stream.Records.LastOrDefault());\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~LatestHead)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LatestHead)"
+      ],
+      "marker": "R07.ValidLatestReadDoesNotReplayHistory:List",
+      "origin": {
+        "archive": "R07-latest-readcut-evidence.zip",
+        "archiveSha256": "e0fed0b7b82319a741d16d5060ab1347adc6ef82ff962be52f08f97c743cf1f7",
+        "control": "UseHistoryInsteadOfHead",
+        "patchPath": ".codex-run/resource-coverage/R07-latest-readcut-final-controls/UseHistoryInsteadOfHead/source.patch",
+        "patchSha256": "d76bcc0c25e0bac0b3adafb28de5a76a614a4b7221009900062269407130b344",
+        "faultTrx": ".codex-run/resource-coverage/R07-latest-readcut-final-controls/UseHistoryInsteadOfHead/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification"
+    },
+    {
+      "id": "latest-readcut-evidence/BypassCurrentKind",
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "edits": [
+        {
+          "before": "        if (!string.Equals(envelope.Kind, StateCommitted, StringComparison.Ordinal))\n            throw new InvalidOperationException($\"Unknown durable resource-governance record '{envelope.Kind}'.\");\n",
+          "after": "\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~LatestHead)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LatestHead)"
+      ],
+      "marker": "R07.InvalidLatestFailsVisibly:unknown-kind:List",
+      "origin": {
+        "archive": "R07-latest-readcut-evidence.zip",
+        "archiveSha256": "e0fed0b7b82319a741d16d5060ab1347adc6ef82ff962be52f08f97c743cf1f7",
+        "control": "BypassCurrentKind",
+        "patchPath": ".codex-run/resource-coverage/R07-latest-readcut-final-controls/BypassCurrentKind/source.patch",
+        "patchSha256": "2ad4a1052eb588eff75603d47bf480689b24cbecbf2cc3c0f5e93685196fb19f",
+        "faultTrx": ".codex-run/resource-coverage/R07-latest-readcut-final-controls/BypassCurrentKind/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification"
+    },
+    {
+      "id": "latest-readcut-evidence/StaleGOverridesWPhase",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "            .ToDictionary(ticket => ticket.TicketId.ToString(\"N\"), StringComparer.Ordinal);\n        IReadOnlyList<ResourcePoolTicket> original = [];\n",
+          "after": "            .ToDictionary(ticket => ticket.TicketId.ToString(\"N\"), StringComparer.Ordinal);\n        if (status == DurableResourceLeaseObligationStatus.LeaseLost && providerTickets.Count > 0)\n            status = DurableResourceLeaseObligationStatus.Held;\n        IReadOnlyList<ResourcePoolTicket> original = [];\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~ReadCut)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: ReadCut)"
+      ],
+      "marker": "R07.ReadCutUsesObservedWPhase:",
+      "origin": {
+        "archive": "R07-latest-readcut-evidence.zip",
+        "archiveSha256": "e0fed0b7b82319a741d16d5060ab1347adc6ef82ff962be52f08f97c743cf1f7",
+        "control": "StaleGOverridesWPhase",
+        "patchPath": ".codex-run/resource-coverage/R07-latest-readcut-final-controls/StaleGOverridesWPhase/source.patch",
+        "patchSha256": "8f2440f483cbdf847eb424df35527964d9c771601a8aa3c32b56f94ef362a92e",
+        "faultTrx": ".codex-run/resource-coverage/R07-latest-readcut-final-controls/StaleGOverridesWPhase/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification"
+    },
+    {
+      "id": "latest-readcut-evidence/ForeignGReplacesOriginalGroup",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "edits": [
+        {
+          "before": "        }\n        var display = original.Count == 0 ? obligation.LeaseTickets : DurableLeaseGrantAuthority.Retain(original)\n",
+          "after": "        }\n        if (status == DurableResourceLeaseObligationStatus.LeaseLost)\n            obligation = obligation with { LeaseTickets = DurableLeaseGrantAuthority.Retain(pools.SelectMany(pool => pool.HeldTickets).ToArray()) };\n        var display = original.Count == 0 ? obligation.LeaseTickets : DurableLeaseGrantAuthority.Retain(original)\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~ReadCut)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: ReadCut)"
+      ],
+      "marker": "R07.ReadCutRetainsOriginalGroup:",
+      "origin": {
+        "archive": "R07-latest-readcut-evidence.zip",
+        "archiveSha256": "e0fed0b7b82319a741d16d5060ab1347adc6ef82ff962be52f08f97c743cf1f7",
+        "control": "ForeignGReplacesOriginalGroup",
+        "patchPath": ".codex-run/resource-coverage/R07-latest-readcut-final-controls/ForeignGReplacesOriginalGroup/source.patch",
+        "patchSha256": "af9f4a013f9f245812329d720fa06f819e20c20b9a3838b72190f917e0c8799e",
+        "faultTrx": ".codex-run/resource-coverage/R07-latest-readcut-final-controls/ForeignGReplacesOriginalGroup/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification"
+    },
+    {
+      "id": "retry-hosted-evidence/SkipFailureDelay",
+      "path": "src/OrcaCore.Durable.Hosting/Services/HostedServiceFailureBoundary.cs",
+      "edits": [
+        {
+          "before": "            await Task.Delay(failureBackoff, timeProvider, stoppingToken).ConfigureAwait(false);\n",
+          "after": "            await Task.Delay(TimeSpan.Zero, timeProvider, stoppingToken).ConfigureAwait(false);\n"
+        }
+      ],
+      "project": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing&DisplayName~False)",
+      "names": [
+        "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing(stopDuringDelay: False)"
+      ],
+      "marker": "R07.HostedFailureInstallsDelay:",
+      "origin": {
+        "archive": "R07-retry-hosted-evidence.zip",
+        "archiveSha256": "78f8b5de5cfa6a3091eb6e34dc66ef6641fb4def41514f96657fc1cc49a2c2b8",
+        "control": "SkipFailureDelay",
+        "patchPath": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/SkipFailureDelay/source.patch",
+        "patchSha256": "e9974ed2a2f1e8b6794377a5342a8f4970aad22927315c7b68ab1b1b8e47488c",
+        "faultTrx": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/SkipFailureDelay/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing"
+    },
+    {
+      "id": "retry-hosted-evidence/ImmediateSweepAfterBackoff",
+      "path": "src/OrcaCore.Durable.Hosting/Services/OrcaCoreOperationalSweepHostedService.cs",
+      "edits": [
+        {
+          "before": "\n        using var timer = new PeriodicTimer(value.OperationalSweepInterval, timeProvider);\n",
+          "after": "\n        await RunOnceAsync(stoppingToken).ConfigureAwait(false);\n        using var timer = new PeriodicTimer(value.OperationalSweepInterval, timeProvider);\n"
+        }
+      ],
+      "project": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing&DisplayName~False)",
+      "names": [
+        "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing(stopDuringDelay: False)"
+      ],
+      "marker": "R07.HostedBackoffDoesNotRetryImmediately:",
+      "origin": {
+        "archive": "R07-retry-hosted-evidence.zip",
+        "archiveSha256": "78f8b5de5cfa6a3091eb6e34dc66ef6641fb4def41514f96657fc1cc49a2c2b8",
+        "control": "ImmediateSweepAfterBackoff",
+        "patchPath": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/ImmediateSweepAfterBackoff/source.patch",
+        "patchSha256": "c02ce304fd5dc0e7de91447f75312860f23b7714df9f451a081071091859e6fc",
+        "faultTrx": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/ImmediateSweepAfterBackoff/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing"
+    },
+    {
+      "id": "retry-hosted-evidence/IgnoreStopDuringDelay",
+      "path": "src/OrcaCore.Durable.Hosting/Services/HostedServiceFailureBoundary.cs",
+      "edits": [
+        {
+          "before": "            await Task.Delay(failureBackoff, timeProvider, stoppingToken).ConfigureAwait(false);\n",
+          "after": "            await Task.Delay(failureBackoff, timeProvider, CancellationToken.None).ConfigureAwait(false);\n"
+        }
+      ],
+      "project": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing&DisplayName~True)",
+      "names": [
+        "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing(stopDuringDelay: True)"
+      ],
+      "marker": "R07.HostedStopJoinsWithoutClockAdvance:",
+      "origin": {
+        "archive": "R07-retry-hosted-evidence.zip",
+        "archiveSha256": "78f8b5de5cfa6a3091eb6e34dc66ef6641fb4def41514f96657fc1cc49a2c2b8",
+        "control": "IgnoreStopDuringDelay",
+        "patchPath": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/IgnoreStopDuringDelay/source.patch",
+        "patchSha256": "0cfc74e81205a4988634a986f316513d0cc64d15b2ee925c39cb3109b1dc8a54",
+        "faultTrx": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/IgnoreStopDuringDelay/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests"
+    },
+    {
+      "id": "retry-hosted-evidence/RealConflictReportedCommitted",
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "edits": [
+        {
+          "before": "        if (result is not ResourceGovernanceAppendResult.Committed committed) return false;\n",
+          "after": "        if (result is not ResourceGovernanceAppendResult.Committed committed) return true;\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryGovernanceRetryTests.ExhaustedResizeLeavesNoMutationAndSameOperationCanBeRetried)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryGovernanceRetryTests.ExhaustedResizeLeavesNoMutationAndSameOperationCanBeRetried"
+      ],
+      "marker": "R07.ExhaustedNativeCASDoesNotReportApplied:",
+      "origin": {
+        "archive": "R07-retry-hosted-evidence.zip",
+        "archiveSha256": "78f8b5de5cfa6a3091eb6e34dc66ef6641fb4def41514f96657fc1cc49a2c2b8",
+        "control": "RealConflictReportedCommitted",
+        "patchPath": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/RealConflictReportedCommitted/source.patch",
+        "patchSha256": "91a62c98b445a3477667ecca2e5785b279a4d5b90a9b9665bbc2c3c637782dae",
+        "faultTrx": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/RealConflictReportedCommitted/mutant/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.GovernanceRetryCertificationTests.ExhaustedResizeLeavesNoMutationAndSameOperationCanBeRetried"
+    },
+    {
+      "id": "legacy-implementation-evidence/CurrentStateFallback",
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "edits": [
+        {
+          "before": "        throw new InvalidOperationException(\n            $\"The original response for legacy resource pool resize operation '{recorded.OperationId}' is unavailable in the latest committed state.\");\n",
+          "after": "        return ManagementSnapshot(loaded.State, pool);\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~LegacyResizeReplay)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)"
+      ],
+      "marker": "R07.LegacyUnavailableResponse:same-pool:warm",
+      "origin": {
+        "archive": "R07-legacy-implementation-evidence.zip",
+        "archiveSha256": "0ac19a3acfbb2a58589dead43ef192706efaee7098a66c2b312076130b9dda3c",
+        "control": "CurrentStateFallback",
+        "patchPath": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/CurrentStateFallback/mutation.patch",
+        "patchSha256": "7249ab7f6297b89791dfb750a73400b797a613c2622e4e23c41c95ebbaa1e493",
+        "faultTrx": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/CurrentStateFallback/fault/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementLegacyScenarioAsync"
+    },
+    {
+      "id": "legacy-implementation-evidence/DropOperationTag",
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "edits": [
+        {
+          "before": "        if (loaded.Operation == \"pool-resized\" && last.OperationId == recorded.OperationId &&\n",
+          "after": "        if (loaded.Operation is not null && last.OperationId == recorded.OperationId &&\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~LegacyResizeReplay)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)"
+      ],
+      "marker": "R07.LegacyUnavailableResponse:non-resize:warm",
+      "origin": {
+        "archive": "R07-legacy-implementation-evidence.zip",
+        "archiveSha256": "0ac19a3acfbb2a58589dead43ef192706efaee7098a66c2b312076130b9dda3c",
+        "control": "DropOperationTag",
+        "patchPath": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/DropOperationTag/mutation.patch",
+        "patchSha256": "c4181c56f2daa74f1309f350333e4ad63f2c51a0633dbbe631fe578a3c40138b",
+        "faultTrx": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/DropOperationTag/fault/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementLegacyScenarioAsync"
+    },
+    {
+      "id": "legacy-implementation-evidence/PoolLocalLast",
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "edits": [
+        {
+          "before": "        var last = loaded.State.ResizeOperations[^1];\n",
+          "after": "        var last = loaded.State.ResizeOperations.Last(operation => operation.PoolName == pool.Name);\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~LegacyResizeReplay)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)"
+      ],
+      "marker": "R07.LegacyUnavailableResponse:other-pool:warm",
+      "origin": {
+        "archive": "R07-legacy-implementation-evidence.zip",
+        "archiveSha256": "0ac19a3acfbb2a58589dead43ef192706efaee7098a66c2b312076130b9dda3c",
+        "control": "PoolLocalLast",
+        "patchPath": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/PoolLocalLast/mutation.patch",
+        "patchSha256": "7b081bf2ba4a67a2ca6cef9491e26013fc5072d4d6d5161c6c8fb0d04af75aeb",
+        "faultTrx": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/PoolLocalLast/fault/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementLegacyScenarioAsync"
+    },
+    {
+      "id": "legacy-implementation-evidence/HistoricalAllHeld",
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "edits": [
+        {
+          "before": "                    tickets.Where(ticket => ticket.ReviewMarked).Select(ticket => ticket.ReviewDeadline)\n",
+          "after": "                    tickets.Where(ticket => ticket.Units > 0).Select(ticket => ticket.ReviewDeadline)\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~LegacyResizeReplay)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)"
+      ],
+      "marker": "R07.LegacyOriginalResponse:latest-unmarked:warm",
+      "origin": {
+        "archive": "R07-legacy-implementation-evidence.zip",
+        "archiveSha256": "0ac19a3acfbb2a58589dead43ef192706efaee7098a66c2b312076130b9dda3c",
+        "control": "HistoricalAllHeld",
+        "patchPath": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAllHeld/mutation.patch",
+        "patchSha256": "cd9d125aac6c37b3055c38a7537ab5fb5e760a1e9b111986da3521318acfa369",
+        "faultTrx": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAllHeld/fault/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementLegacyScenarioAsync"
+    },
+    {
+      "id": "legacy-implementation-evidence/HistoricalAlwaysNull",
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "edits": [
+        {
+          "before": "                    tickets.Where(ticket => ticket.ReviewMarked).Select(ticket => ticket.ReviewDeadline)\n                        .Where(deadline => deadline is not null).Min());\n",
+          "after": "                    (DateTimeOffset?)null);\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~LegacyResizeReplay)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)"
+      ],
+      "marker": "R07.LegacyOriginalResponse:latest-marked:warm",
+      "origin": {
+        "archive": "R07-legacy-implementation-evidence.zip",
+        "archiveSha256": "0ac19a3acfbb2a58589dead43ef192706efaee7098a66c2b312076130b9dda3c",
+        "control": "HistoricalAlwaysNull",
+        "patchPath": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAlwaysNull/mutation.patch",
+        "patchSha256": "ffcb4c58e316ddfb4ef073b94b1c8fb8f596026866ceb11309c561840288fc05",
+        "faultTrx": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalAlwaysNull/fault/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementLegacyScenarioAsync"
+    },
+    {
+      "id": "legacy-implementation-evidence/HistoricalMaximum",
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "edits": [
+        {
+          "before": "                        .Where(deadline => deadline is not null).Min());\n",
+          "after": "                        .Where(deadline => deadline is not null).Max());\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~LegacyResizeReplay)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)"
+      ],
+      "marker": "R07.LegacyOriginalResponse:latest-marked:warm",
+      "origin": {
+        "archive": "R07-legacy-implementation-evidence.zip",
+        "archiveSha256": "0ac19a3acfbb2a58589dead43ef192706efaee7098a66c2b312076130b9dda3c",
+        "control": "HistoricalMaximum",
+        "patchPath": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalMaximum/mutation.patch",
+        "patchSha256": "41f36e299c7f65d761750828d8c6dfc910951cd21cd3fef1b7fafa08c081374a",
+        "faultTrx": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/HistoricalMaximum/fault/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementLegacyScenarioAsync"
+    },
+    {
+      "id": "legacy-implementation-evidence/NullAsAbsent",
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "edits": [
+        {
+          "before": "            if (!operation.TryGetProperty(\"Snapshot\", out _))\n",
+          "after": "            if (!operation.TryGetProperty(\"Snapshot\", out var response) || response.ValueKind == JsonValueKind.Null)\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~LegacyResizeReplay)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)"
+      ],
+      "marker": "R07.LegacyUnavailableResponse:modern-null:warm",
+      "origin": {
+        "archive": "R07-legacy-implementation-evidence.zip",
+        "archiveSha256": "0ac19a3acfbb2a58589dead43ef192706efaee7098a66c2b312076130b9dda3c",
+        "control": "NullAsAbsent",
+        "patchPath": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/NullAsAbsent/mutation.patch",
+        "patchSha256": "5fc9c6c1eba8db671db58072891c36aa3fc739cf2537241de6f13700a37287b4",
+        "faultTrx": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/NullAsAbsent/fault/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementLegacyScenarioAsync"
+    },
+    {
+      "id": "legacy-implementation-evidence/RecomputeModern",
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "edits": [
+        {
+          "before": "        if (recorded.Snapshot is { } snapshot) return snapshot;\n",
+          "after": "        if (recorded.Snapshot is not null) return ManagementSnapshot(loaded.State, pool);\n"
+        }
+      ],
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "filter": "(FullyQualifiedName=OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol&DisplayName~LegacyResizeReplay)",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)"
+      ],
+      "marker": "R07.LegacyOriginalResponse:modern-saved:warm",
+      "origin": {
+        "archive": "R07-legacy-implementation-evidence.zip",
+        "archiveSha256": "0ac19a3acfbb2a58589dead43ef192706efaee7098a66c2b312076130b9dda3c",
+        "control": "RecomputeModern",
+        "patchPath": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/RecomputeModern/mutation.patch",
+        "patchSha256": "61f235460d79a2182f3df4c29644bebd8f57bcaacdedbca76dce2262afab150f",
+        "faultTrx": ".codex-run/resource-coverage/R07-legacy-single-copy-controls/RecomputeModern/fault/native.trx"
+      },
+      "stackFrame": "OrcaCore.ProviderCertification.ResourceSettlementCertification.ManagementLegacyScenarioAsync"
+    }
+  ],
+  "unresolved": []
+}

@@ -520,8 +520,12 @@ first-release evidence for AC-512…517.
   [MG-065, PR-017/024]
 - **AC-531** *Pool management has no force release* - `ListAsync` and `GetAsync` return exact
   configured/reserved/debt/queue/review snapshots. `ResizeAsync` returns closed `Applied` for the
-  first mutation and exact replay, `Conflict` with recorded/attempted facts for changed intent,
-  mutates nothing on conflict, and public/advanced reflection contains no force-release member.
+  first mutation and exact replay with a stored response. A legacy binding genuinely missing
+  that response returns the historical `Applied` only when the validated latest full state is the poststate of that same operation and proves
+  its original response; otherwise replay throws `InvalidOperationException` reporting the
+  unavailable original response without append or mutation. Known changed intent returns
+  `Conflict` with recorded/attempted facts and no mutation. Current reads and fresh operation
+  IDs remain available. Public/advanced reflection contains no force-release member.
   Unknown `GetAsync`/`ResizeAsync` pool names fail with
   `ResourcePoolNotConfiguredException` / `WF-RESOURCE-POOL-NOT-CONFIGURED`; resize capacity must be
   positive and zero/negative throws `ArgumentOutOfRangeException`. Validation precedes operation-ID
@@ -854,3 +858,17 @@ Each assertion remains a source/package/native obligation, with both retention m
 - **AC-327** *Measured qualification boundaries* — Long-loop evidence at small/default command budgets counts added facts, serialized bytes and commit boundaries. Evidence records the exact source, compiled scope and actual results without claiming untested migration, mixed-version, process-crash or storage-scale guarantees. [DU-013a, PR-024a]
 
 - **AC-328** A lossy private setter, transforming setter or constructor, or conditionally omitted value is rejected when its declared decode and re-encoding changes the submitted bytes. Exercise durable starts, ephemeral detached state, DAG run and mapped inputs and public event materialization. Verify the owning failure, absence of invalid state/start-key mutation, positive detached values and preserved DAG reopen classifications. [CR-005b, CP-021a, PR-016]
+
+## E06 ephemeral continuation ownership acceptance (2026-11-27)
+
+- **AC-639** Structural/dynamic and typed/payloadless resumed events retain nullable cause, descriptor/version, event/correlation identity, UTC occurrence and fixed-codec payload until first admitted consumption. A changed cause on a repeated internal per-target event reports conflict while an exact repeat remains duplicate; neither consumes its successor. [EV-022; workflow-contracts; ephemeral-continuation-ownership]
+- **AC-640** A precommit Delay continuation fault releases only speculative waits/reservations/timers before graph rewind. Retry retains an unaffected parked sibling's exact identity/deadline; old captured delays cannot fire a replacement early. E04's exact off-lane resource authority remains governed independently. [EV-050a; ephemeral-continuation-ownership]
+- **AC-641** A committed timeout never restores its old event arm or reservation after a later fault/cancellation. Completed step/child/merge state is selected once; a later structural fault publishes the owning failure without replay. Generic precommit rollback remains retryable, and all work reaches observed settlement. [EV-050a; EV-051; ephemeral-continuation-ownership]
+- **AC-642** Internal manual dispatch cancellation before delegate entry leaves two same-time due timers claimable. After accepted entry, local observer cancellation cannot cancel the actual body, replay a completed timer or strand a later unprocessed claim; subsequent dispatch completes each timer once. Instance and host cancellation retain their authority. [EV-050a; ephemeral-continuation-ownership]
+
+## D01 durable resumed metadata acceptance (2026-11-28)
+
+- **AC-643** Structural/dynamic typed/payloadless active/buffered schedules with null/present cause retain independently chosen event/correlation/version, original UTC occurrence/cause and fixed-codec payload through actual first-body capture, matched-tail and materialized-zero-tail checkpoints. Fact and command identities/times stay distinct. [DR-062]
+- **AC-644** A cold process resumes an otherwise undeclared dynamic typed descriptor and rejects a distinct JSON-compatible nominal payload type with the same wire header before codec. Payloadless typed bytes, absent legacy dynamic proof, malformed/unknown tokens and authored-proof conflict fail closed; structural legacy exact-descriptor and no-payload/kernel controls remain. Nominal type rename/assembly compatibility and wire identity are qualified separately. [DR-063]
+- **AC-645** Entered-body failures with zero/positive backoff consume exactly once; inspect journal and reloaded pending state before timer firing, then verify null retry context, stable StepOperationId and next ordinal. Delay/admission/throttle controls retain the resume before eligible consumption; stale/repeated input cannot consume its successor. [DR-064]
+- **AC-646** Actual pre-change codec/provider JSON bytes, positive/negative source controls, exact no-skip/nonzero names and four real PostgreSQL/SQL Server cold-process schedules accompany the tested source/API/package cut. No old-reader/rolling/rename/native/hosted/external approval claim follows from an unexecuted lane or same-session agent review. [DR-065]

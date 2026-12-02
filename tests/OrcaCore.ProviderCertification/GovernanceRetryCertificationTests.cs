@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Hosting;
@@ -30,15 +31,23 @@ public abstract class GovernanceRetryCertificationTests
         Assert.Equal(ResourcePoolAcquireStatus.Granted, held.Status);
         Assert.Equal(ResourcePoolAcquireStatus.Queued, queued.Status);
         var before = await other.GetAsync(Target, token);
+        var originalTarget = (await pools.GetPoolAsync(Target.Value, token)).Value;
         var audit = otherHost.GetRequiredService<IDurableResourceGovernanceStore>();
-        var initialVersion = (await audit.LoadLatestAsync(partition, token)).Version;
+        var initialHead = await audit.LoadLatestAsync(partition, token);
+        var initialVersion = initialHead.Version;
 
         await using var raw = CreateProviderServices().BuildServiceProvider();
         var probe = new CompetingResizeStore(raw.GetRequiredService<IDurableResourceGovernanceStore>(), other);
         await using var victimHost = BuildHost(probe);
         var victim = victimHost.GetRequiredService<IDurableResourcePoolManagement>();
         var operation = ResourcePoolOperationId.Create("victim");
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => victim.ResizeAsync(Target, 2, operation, token).AsTask());
+        DurableResourcePoolResizeResult? outcome = null; Exception? error = null;
+        try { outcome = await victim.ResizeAsync(Target, 2, operation, token); } catch (Exception caught) { error = caught; }
+        TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R07-native-retry-call-outcome", initialVersion,
+            outcome = outcome is null ? (JsonElement?)null : JsonSerializer.SerializeToElement(outcome, outcome.GetType()),
+            errorType = error?.GetType().FullName, error?.Message, attempts = probe.Attempts }));
+        Assert.True(error?.GetType() == typeof(InvalidOperationException) && outcome is null, "R07.ExhaustedNativeCASDoesNotReportApplied:");
+        var failure = Assert.IsType<InvalidOperationException>(error);
         Assert.Equal(ResizeExhausted, failure.Message);
         Assert.Equal(32, probe.Conflicts);
         Assert.Equal(initialVersion + 32, (await audit.LoadAsync(partition, token)).Version);
@@ -46,15 +55,52 @@ public abstract class GovernanceRetryCertificationTests
         var persisted = (await pools.GetPoolAsync(Target.Value, token)).Value;
         Assert.Equal(Assert.Single(held.Tickets), Assert.Single(persisted.HeldTickets));
         Assert.Equal(queued.QueuedWaiter!.WaiterId, Assert.Single(persisted.QueuedWaiters).WaiterId);
+        Assert.Equal(JsonSerializer.Serialize(originalTarget), JsonSerializer.Serialize(persisted));
+        Assert.Equal(JsonSerializer.Serialize(queued.QueuedWaiter), JsonSerializer.Serialize(Assert.Single(persisted.QueuedWaiters)));
+        var exhaustedHead = await audit.LoadLatestAsync(partition, token);
+        using (var state = JsonDocument.Parse(exhaustedHead.Record!.Payload))
+        {
+            using var initialState = JsonDocument.Parse(initialHead.Record!.Payload);
+            foreach (var field in new[] { "Tickets", "Waiters" })
+                Assert.True(JsonElement.DeepEquals(initialState.RootElement.GetProperty("State").GetProperty(field), state.RootElement.GetProperty("State").GetProperty(field)), "R07.ExhaustionPreservesCompleteTicketAndWaiter:");
+            var bindings = state.RootElement.GetProperty("State").GetProperty("ResizeOperations").EnumerateArray().ToArray();
+            Assert.Equal(32, bindings.Length);
+            Assert.DoesNotContain(bindings, row => row.GetProperty("OperationId").GetString() == operation.Value);
+            Assert.Equal(Enumerable.Range(0, 32).Select(i => "rival-" + i), bindings.Select(row => row.GetProperty("OperationId").GetString()));
+        }
+        Assert.Equal(Enumerable.Range(0, 32).Select(i => initialVersion + i), probe.Attempts.Select(row => row.Expected));
 
         await using var restarted = BuildHost();
         var recovery = restarted.GetRequiredService<IDurableResourcePoolManagement>();
         var applied = Assert.IsType<DurableResourcePoolResizeResult.Applied>(await recovery.ResizeAsync(Target, 2, operation, token));
-        Assert.Equal(2, applied.Snapshot.ConfiguredCapacity);
-        Assert.Equal(initialVersion + 33, (await audit.LoadLatestAsync(partition, token)).Version);
-        Assert.Equal(applied, await other.ResizeAsync(Target, 2, operation, token));
-        Assert.IsType<DurableResourcePoolResizeResult.Conflict>(await other.ResizeAsync(Target, 3, operation, token));
+        var expectedApplied = new DurableResourcePoolResizeResult.Applied(operation, Target, 2,
+            new(Target, 2, 2, 0, 0, Assert.Single(held.Tickets).ReviewDeadline));
+        Assert.Equal(expectedApplied, applied);
+        var afterApplied = await audit.LoadLatestAsync(partition, token); Assert.Equal(initialVersion + 33, afterApplied.Version);
+        var promoted = (await pools.GetPoolAsync(Target.Value, token)).Value;
+        Assert.Equal(2, promoted.Capacity); Assert.Equal(0, promoted.AvailableCapacity); Assert.Empty(promoted.QueuedWaiters);
+        Assert.Equal(2, promoted.HeldTickets.Count); Assert.Contains(Assert.Single(held.Tickets), promoted.HeldTickets);
+        var successor = Assert.Single(promoted.HeldTickets, row => row.HolderInstanceId.Equals(queued.QueuedWaiter.HolderInstanceId));
+        Assert.NotEqual(Assert.Single(held.Tickets).TicketId, successor.TicketId); Assert.Equal(Target.Value, successor.PoolName); Assert.Equal(1, successor.Count);
+        Assert.Equal(queued.QueuedWaiter.HolderKey, successor.HolderKey); Assert.Equal(queued.QueuedWaiter.FiberId, successor.FiberId); Assert.Equal(queued.QueuedWaiter.ScopeId, successor.ScopeId);
+        Assert.Equal(Assert.Single(held.Tickets).ProviderGeneration + 1, successor.ProviderGeneration);
+        var replay = await other.ResizeAsync(Target, 2, operation, token); Assert.Equal(expectedApplied, replay);
+        var conflict = await other.ResizeAsync(Target, 3, operation, token);
+        Assert.Equal(new DurableResourcePoolResizeResult.Conflict(operation, Target, 2, Target, 3), conflict);
         Assert.Equal(initialVersion + 33, (await audit.LoadAsync(partition, token)).Version);
+        var final = await audit.LoadLatestAsync(partition, token);
+        Assert.Equal(afterApplied.Version, final.Version); Assert.Equal(afterApplied.Record!.Checksum, final.Record!.Checksum);
+        Assert.Equal(afterApplied.Record.Payload.ToArray(), final.Record.Payload.ToArray());
+        TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new
+        {
+            phase = "R07-native-exhausted-retry", partition, nativeStore = audit.GetType().FullName, initialVersion,
+            initial = new { initialHead.Record!.Sequence, initialHead.Record.FormatId, initialHead.Record.Checksum, payload = Convert.ToBase64String(initialHead.Record.Payload.Span) },
+            exhausted = new { exhaustedHead.Version, exhaustedHead.Record!.Checksum, payload = Convert.ToBase64String(exhaustedHead.Record.Payload.Span) },
+            final = new { final.Version, final.Record!.Checksum, payload = Convert.ToBase64String(final.Record.Payload.Span) },
+            held, queued, before, originalTarget, persisted, promoted, attempts = probe.Attempts, applied,
+            afterApplied = new { afterApplied.Version, afterApplied.Record!.Checksum, payload = Convert.ToBase64String(afterApplied.Record.Payload.Span) },
+            replay = JsonSerializer.SerializeToElement(replay, replay.GetType()), conflict = JsonSerializer.SerializeToElement(conflict, conflict.GetType())
+        }));
     }
 
     [Fact(Explicit = true)]
@@ -150,6 +196,8 @@ public abstract class GovernanceRetryCertificationTests
 
     private sealed class CompetingResizeStore(IDurableResourceGovernanceStore inner, IDurableResourcePoolManagement other) : IDurableResourceGovernanceStore
     {
+        internal sealed record Attempt(long Expected, long CompetingVersion, long ActualConflict, string CompetingOperation, string CompetingChecksum);
+        public List<Attempt> Attempts { get; } = [];
         public int Conflicts { get; private set; }
 
         public ValueTask<ResourceGovernanceHead> LoadLatestAsync(ResourceGovernancePartitionId id, CancellationToken token) =>
@@ -164,10 +212,18 @@ public abstract class GovernanceRetryCertificationTests
             if (Conflicts >= 32)
                 return await inner.AppendAsync(id, expectedVersion, records, token);
 
-            var competing = await other.ResizeAsync(Rival, Conflicts + 2, ResourcePoolOperationId.Create($"rival-{Conflicts}"), token);
+            Assert.Equal(expectedVersion, (await inner.LoadLatestAsync(id, token)).Version);
+            var operation = ResourcePoolOperationId.Create($"rival-{Conflicts}");
+            var competing = await other.ResizeAsync(Rival, Conflicts + 2, operation, token);
             Assert.IsType<DurableResourcePoolResizeResult.Applied>(competing);
+            var committed = await inner.LoadLatestAsync(id, token); Assert.Equal(expectedVersion + 1, committed.Version);
             var result = await inner.AppendAsync(id, expectedVersion, records, token);
             Assert.Equal(new ResourceGovernanceAppendResult.Conflict(expectedVersion + 1), result);
+            var after = await inner.LoadLatestAsync(id, token);
+            Assert.Equal(committed.Version, after.Version); Assert.Equal(committed.Record!.Checksum, after.Record!.Checksum);
+            Assert.Equal(committed.Record.Payload.ToArray(), after.Record.Payload.ToArray());
+            Attempts.Add(new(expectedVersion, committed.Version, Assert.IsType<ResourceGovernanceAppendResult.Conflict>(result).ActualVersion,
+                operation.Value, committed.Record.Checksum));
             Conflicts++;
             return result;
         }

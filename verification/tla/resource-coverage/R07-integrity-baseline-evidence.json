@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "stage": "tests-only supported-phase baseline; no production edits",
+  "sourceParent": "96302d99e401b68d06d9a5909b93fb38b62a27c4",
+  "candidateSourceTree": "8a68c282e6f7e544fcca6000972cec78c7d34bb5",
+  "sourceChanges": [
+    "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementViews.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementIntegrity.cs"
+  ],
+  "designSha256": "342aa29e7fcefdbeb7fc8213fe9baf973f66b4db418f284f2242f8549b1b2e72",
+  "native": {
+    "providers": 3,
+    "expectedRed": 3,
+    "nativeExitEach": 1,
+    "rowsEach": 1,
+    "marker": "R07.UnsupportedPhaseFailsVisibly:FuturePhase",
+    "observed": {
+      "W": 5,
+      "G": 6,
+      "getStatus": "Queued",
+      "getError": null,
+      "enumerationError": null,
+      "firstMoveNext": true,
+      "fullHistoryReads": 0,
+      "unknownLookup": "null"
+    }
+  },
+  "remaining": "other phase/foreign-ticket/ownership-loss assertions unexecuted; prospective repair and final qualification open",
+  "files": [
+    {
+      "path": ".codex-run/resource-coverage/R07-integrity-baseline-v2/InMemory/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-integrity-baseline-v2/InMemory/native.log",
+      "bytes": 6914,
+      "sha256": "d4193341b79bb9ab2db5d4d92c5b1cc010e98cb8faec1fa0db107e65271e4aa8"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-integrity-baseline-v2/InMemory/native.trx",
+      "bytes": 13231,
+      "sha256": "3c10829c286a2f7651c22b575fd1a6ab4d7279e35c81a952f81158bb60bf70c6"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-integrity-baseline-v2/PostgreSql/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-integrity-baseline-v2/PostgreSql/native.log",
+      "bytes": 7800,
+      "sha256": "dcbe3c3bb80a82166df5e3d2f1e2fbc15ff4a98255c3187b363507081094543f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-integrity-baseline-v2/PostgreSql/native.trx",
+      "bytes": 13856,
+      "sha256": "8f38d126ed8a68fe2687bd2eedd036ee3b6ea150702e96a5feb7b75d016b2546"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-integrity-baseline-v2/results.json",
+      "bytes": 1962,
+      "sha256": "3550e8e1d51177737e7f8b6693214b369ea29001d0ae26cdb6b37ababbe86115"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-integrity-baseline-v2/SqlServer/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-integrity-baseline-v2/SqlServer/native.log",
+      "bytes": 7087,
+      "sha256": "e78d85d08a88cfc49e5d7056c05aa67b6c95668dca2d9169464129cbff10fb87"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-integrity-baseline-v2/SqlServer/native.trx",
+      "bytes": 12337,
+      "sha256": "28c7a52deaec1cf316ed5b2639a9685ee84085f3a834dd1dc6d8b8e14151c10e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-integrity-baseline-v2.py",
+      "bytes": 1947,
+      "sha256": "cade12103ac22880100e5977ef41567ca8d1257a73f688bc3157c844723a39fe"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs",
+      "bytes": 790,
+      "sha256": "e5873f889736e70d9d76ee819986fa1cdbe5daf3e5b48fb03fe6e2f604f87e35"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+      "bytes": 21739,
+      "sha256": "4e7252bc62a454646e1b77e9788b11ce5bb91be6d0ea751c121a0a66dc803948"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementIntegrity.cs",
+      "bytes": 12073,
+      "sha256": "898ed947a9dce37d2da0c9f6cdc26557ffd7560f1963dd505447775680584a94"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementViews.cs",
+      "bytes": 4300,
+      "sha256": "bd619a03474692c53a6db858e14293cacfc7b20a1e118f5761fee7db51ae1a07"
+    }
+  ]
+}

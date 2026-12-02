@@ -1,0 +1,5 @@
+# D07 prerelease note successor review
+
+APPROVE exact prerelease-note successor and inverse projection. Commissioned same-authoring-session Astra6.2 astra_d00_review independently reconstructed the exact1800-byte LF prefix against66a260f625d6775e3d15432e9fc450b31c11fb67. Original8987bytes SHA4ad5087faa3bf5adf6e2c384431a419b394155f8d9d223096e37698fe43c6eae; current10787bytes SHAc356e0e75201c210925bbf9b98d7a650596d48e2216c6c514b9a5fb1a196fe52. Manifest8564bddffe09b7e4dc1f53a113320d3e2aa5418d51eb635a4bec13ec99cde6d7.
+
+The header accurately records D03 failure authority, D04 deadline/token lifetime and D06 host admission/private lifecycle protocol, dispatcher configuration and maintenance consequences. It grants no public API/schema addition, historical backfill/migration, rolling qualification or outside-session approval. Pin manifest, review, exact current path/hash and literal prepend reconstruction; only this full successor may unwind before the original D01 and addressed-DAG history checks. No permissive prefix/suffix stripping or historical approval edit. Native guard regreen and final frozen evidence remain pending.

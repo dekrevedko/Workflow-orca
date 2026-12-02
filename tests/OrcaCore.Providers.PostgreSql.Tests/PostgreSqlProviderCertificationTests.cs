@@ -53,12 +53,54 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
             certificationStore ?? throw new InvalidOperationException("PostgreSQL certification store is not initialized."));
     }
 
+    [Theory]
+    [ClassData<DurableResourceGrantRaceCertification.AtomicAdmissionSchedules>]
+    public Task ResourceAdmission_MultiPool(DurableResourceGrantRaceCertification.AtomicAdmissionCase schedule)
+    {
+        return DurableResourceGrantRaceCertification.AtomicAdmissionAsync(
+            () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            typeof(PostgreSqlDurableProviderOptions), schedule);
+    }
+
     [Fact]
     public Task ResourceResize_GrantsEligiblePartitionQueue()
     {
         return DurableResourceGrantRaceCertification.ResizeQueueAsync(
             () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
             typeof(PostgreSqlDurableProviderOptions));
+    }
+
+    [Theory]
+    [ClassData<DurableContinuationCertification.Schedules>]
+    public async Task DurableContinuation_StaleOwner(DurableContinuationCertification.Schedule schedule)
+    {
+        var actors = new List<PostgreSqlWorkflowStore>();
+        try
+        {
+            await DurableContinuationCertification.RunAsync(() =>
+            {
+                var store = new PostgreSqlWorkflowStore(container.GetConnectionString(), new FixedTimeProvider(MigrationAppliedAt()));
+                actors.Add(store); return new PostgreSqlProviderCertificationFixture(store);
+            }, schedule);
+        }
+        finally { foreach (var store in actors) await store.DisposeAsync(); }
+    }
+
+    [Theory]
+    [ClassData<DurableHandoffCertification.Cuts>]
+    public async Task DurableHandoff_IndependentOwners(DurableHandoffCertification.Cut cut)
+    {
+        var actors = new List<PostgreSqlWorkflowStore>();
+        try
+        {
+            await DurableHandoffCertification.RunAsync(() =>
+            {
+                var store = new PostgreSqlWorkflowStore(container.GetConnectionString(), new FixedTimeProvider(MigrationAppliedAt()));
+                actors.Add(store);
+                return new PostgreSqlProviderCertificationFixture(store);
+            }, cut);
+        }
+        finally { foreach (var store in actors) await store.DisposeAsync(); }
     }
 
     [Theory]

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 30,
+  "names": [
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.BackoffCommittedAfterThePumpCheckKeepsItsWakeRetryable",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.CancellationStillWinsWhenAnotherHostCommitsAWakeBeforeFinalization(wake: \"delay\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.CancellationStillWinsWhenAnotherHostCommitsAWakeBeforeFinalization(wake: \"wait-match\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.CancellationStillWinsWhenAnotherHostCommitsAWakeBeforeFinalization(wake: \"wait-timeout\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.ContinuouslyAdvancingCheckpointsKeepTheContinuationRetryable",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.InterleavedCheckpointLoadMustNotCommitPublishTwice(afterTail: False)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.InterleavedCheckpointLoadMustNotCommitPublishTwice(afterTail: True)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.LongLoopCountsPositionFactsWithoutAddingCommitBoundaries(commandBudget: 1)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.LongLoopCountsPositionFactsWithoutAddingCommitBoundaries(commandBudget: 256)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.MatchedWaitAndTimeoutPairsResumeTheCapturedBlockedPosition(timeoutWins: False)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.MatchedWaitAndTimeoutPairsResumeTheCapturedBlockedPosition(timeoutWins: True)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.ParkAppendConflictReloadsAndHonorsTheConcurrentCommit",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.PositionOnlyCommitRejectsASecondHostAtTheOldVersion(fiberFailure: False)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.PositionOnlyCommitRejectsASecondHostAtTheOldVersion(fiberFailure: True)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.RearmingAnUnreconciledPositionParksAgainWithoutReplacingItsCheckpoint",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.RolloverTailRequiresTheReplacementCheckpoint",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.UnchangedUnreconciledTailParksWithTheOffendingEventInItsDiagnostic",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.CallbackOnlyAcceptance_CommitsHandoffAndCompetingDefinitionOwnersResumeOnce",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.CallbackOnlyStartOrDeliver_PersistsDistinctInputThenColdOwnerMaterializesOnce",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.CheckpointPlusTail_RehydratesWithoutGenesisReplay",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.ContinuationPump_RequiresExactBindingAndPoisonsTheOwnedInboxEvent(registerFingerprintDrift: False)",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.ContinuationPump_RequiresExactBindingAndPoisonsTheOwnedInboxEvent(registerFingerprintDrift: True)",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.DefinitionFanout_SnapshotsAllCurrentVersionsAndColdOwnerAppliesEachTargetOnce",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.FailedInlineConsumption_IsLaterAppliedWithoutBrokerResubmission(throwProviderFailure: False)",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.FailedInlineConsumption_IsLaterAppliedWithoutBrokerResubmission(throwProviderFailure: True)",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.HostKilledBeforeShutdownHook_LosesNoCommittedTransition",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.InboxPump_IsolatesRecordsAndRevisitsFailuresWithoutDrainingNewAcceptance",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.OwningStartPump_PoisonsAcceptedIntentWhenExactVersionIsUnavailable",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.VersionBindingInboxPoisonFailure_RemainsRetryableInsteadOfBeingDispatched",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.WaitingInstance_RehydrateAfterRestart_RemainsResumable"
+  ],
+  "sourceTestPath": "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableRecoveryTests.cs",
+  "sourceTestSha256": "1218229f2c0e998da34807583473b530abac90feb91d90bee97e7b2c8c4dde42",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Events/DurableCoherentLoadTests.cs",
+      "sha256": "ae68e76d8a2a83fd7b6acc241073cb0c206d5d679b1350a2eed3e295113efdd2"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableRecoveryTests.cs",
+      "sha256": "1218229f2c0e998da34807583473b530abac90feb91d90bee97e7b2c8c4dde42"
+    }
+  ]
+}

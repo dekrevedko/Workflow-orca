@@ -55,16 +55,18 @@ internal sealed class DurableResourceLeaseRecovery(
             {
                 // An already released tombstone may carry a losing confirmation ID from an older writer.
                 // Closing a still-detached lease requires evidence for its complete original grant.
-                if (target is not null &&
-                    ((target.Obligation.LeasePhase == nameof(DurableLeaseObligationPhase.Released) &&
-                      target.Obligation.AcceptedConfirmationId != retainedRelease.Value.ConfirmationId.Value) ||
-                     CanCloseQuarantinedLease(target.InstanceId, target.Obligation,
-                         target.ActiveTickets, retainedRelease.Value)))
+                var correctLegacyId = target is not null &&
+                    target.Obligation.LeasePhase == nameof(DurableLeaseObligationPhase.Released) &&
+                    target.Obligation.AcceptedConfirmationId != retainedRelease.Value.ConfirmationId.Value;
+                var closeQuarantine = target is not null &&
+                    await CanCloseAsync(target, retainedRelease.Value, cancellationToken).ConfigureAwait(false);
+                if (target is not null && (correctLegacyId || closeQuarantine))
                 {
                     var closed = await CommitReleasedTombstoneAsync(
                         target,
                         retainedRelease.Value.ConfirmationId.Value,
-                        cancellationToken).ConfigureAwait(false);
+                        cancellationToken,
+                        closeQuarantine ? retainedRelease.Value.ReleasedTickets : null).ConfigureAwait(false);
                     if (closed == DurableCommandOutcome.Conflict)
                     {
                         continue;
@@ -141,7 +143,7 @@ internal sealed class DurableResourceLeaseRecovery(
 
             // Both provider outcomes describe governance. Only a receipt for the original
             // grant authorizes closing this workflow's quarantined obligation.
-            if (!CanCloseQuarantinedLease(target.InstanceId, target.Obligation, target.ActiveTickets, winner.Value))
+            if (!await CanCloseAsync(target, winner.Value, cancellationToken).ConfigureAwait(false))
             {
                 return releasedByThisCall
                     ? ProtectedWorkStopConfirmationStatus.Released
@@ -151,7 +153,7 @@ internal sealed class DurableResourceLeaseRecovery(
             var commit = await CommitReleasedTombstoneAsync(
                 target,
                 winner.Value.ConfirmationId.Value,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, winner.Value.ReleasedTickets).ConfigureAwait(false);
             if (commit == DurableCommandOutcome.Committed)
             {
                 return releasedByThisCall
@@ -200,13 +202,15 @@ internal sealed class DurableResourceLeaseRecovery(
     private async Task<DurableCommandOutcome> CommitReleasedTombstoneAsync(
         LeaseRecord target,
         string? confirmationId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<ResourcePoolTicket>? releasedTickets = null)
     {
         var obligations = target.Envelope.OwnedObligations.ToArray();
         obligations[target.ObligationIndex] = target.Obligation with
         {
             LeasePhase = nameof(DurableLeaseObligationPhase.Released),
-            AcceptedConfirmationId = confirmationId
+            AcceptedConfirmationId = confirmationId,
+            LeaseTickets = releasedTickets is null ? target.Obligation.LeaseTickets : DurableLeaseGrantAuthority.Retain(releasedTickets)
         };
         var updated = target.Envelope with { OwnedObligations = obligations };
         var commit = await processor.ProcessAsync(
@@ -248,8 +252,7 @@ internal sealed class DurableResourceLeaseRecovery(
                 var evidence = await processor.GetResourceReleaseEvidenceAsync(
                     token,
                     cancellationToken).ConfigureAwait(false);
-                if (!evidence.HasValue || !CanCloseQuarantinedLease(candidate.InstanceId, candidate.Obligation,
-                    candidate.ActiveTickets, evidence.Value))
+                if (!evidence.HasValue || !await CanCloseAsync(candidate, evidence.Value, cancellationToken).ConfigureAwait(false))
                 {
                     continue;
                 }
@@ -257,7 +260,7 @@ internal sealed class DurableResourceLeaseRecovery(
                 var outcome = await CommitReleasedTombstoneAsync(
                     candidate,
                     evidence.Value.ConfirmationId?.Value,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken, evidence.Value.ReleasedTickets).ConfigureAwait(false);
                 if (outcome == DurableCommandOutcome.Conflict)
                 {
                     conflict = true;
@@ -292,15 +295,23 @@ internal sealed class DurableResourceLeaseRecovery(
             return false;
         }
 
-        // Older checkpoints retained ticket identities only in the workflow acquisition.
-        var expected = obligation.LeaseTickets.Count > 0
-            ? obligation.LeaseTickets.Select(t => (t.TicketId, t.PoolName, t.Units, t.ProviderGeneration)).ToHashSet()
-            : workflowTickets.Where(t => t.HolderInstanceId.Equals(instanceId) && t.HolderKey == receipt.HolderKey)
-                .Select(t => (t.TicketId.ToString("N"), t.PoolName, t.Count, t.ProviderGeneration)).ToHashSet();
-        return expected.Count > 0 && expected.Count == receipt.ReleasedTickets.Count &&
-            receipt.ReleasedTickets.All(t => t.HolderInstanceId.Equals(instanceId) && t.HolderKey == receipt.HolderKey) &&
-            expected.SetEquals(receipt.ReleasedTickets.Select(t =>
-                (t.TicketId.ToString("N"), t.PoolName, t.Count, t.ProviderGeneration)));
+        if (!DurableLeaseGrantAuthority.IsCompleteGroup(instanceId, obligation, workflowTickets) ||
+            !DurableLeaseGrantAuthority.IsCompleteGroup(instanceId, obligation, receipt.ReleasedTickets)) return false;
+        return workflowTickets.Count == receipt.ReleasedTickets.Count && workflowTickets.All(expected =>
+            receipt.ReleasedTickets.Any(actual => actual.TicketId == expected.TicketId &&
+                actual.PoolName == expected.PoolName && actual.Count == expected.Count &&
+                actual.ProviderGeneration == expected.ProviderGeneration && actual.ReviewDeadline == expected.ReviewDeadline &&
+                actual.AcquiredAt == expected.AcquiredAt && actual.ExpiresAt == expected.ExpiresAt));
+    }
+
+    private async Task<bool> CanCloseAsync(LeaseRecord target, ResourcePoolReleaseEvidence receipt, CancellationToken token)
+    {
+        if (target.Obligation.LeasePhase != nameof(DurableLeaseObligationPhase.Quarantined) ||
+            !target.InstanceId.Equals(receipt.HolderInstanceId) || target.Obligation.HolderKey != receipt.HolderKey ||
+            target.Obligation.ProtectionToken != receipt.ProtectionToken?.Value || receipt.ReleasedTickets.Count == 0) return false;
+        var original = await DurableLeaseGrantAuthority.ResolveAsync(processor.EventStore, target.InstanceId,
+            target.StreamVersion, target.Envelope, target.Obligation, target.ActiveTickets, token).ConfigureAwait(false);
+        return CanCloseQuarantinedLease(target.InstanceId, target.Obligation, original, receipt);
     }
 
     private async Task<IReadOnlyList<LeaseRecord>> LoadLeaseRecordsAsync(

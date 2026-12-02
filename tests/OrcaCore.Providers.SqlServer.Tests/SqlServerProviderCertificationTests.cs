@@ -35,6 +35,16 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
             certificationStore
             ?? throw new InvalidOperationException("SQL Server certification store is not initialized."));
 
+    [Theory]
+    [ClassData<DurableResourceGrantRaceCertification.AtomicAdmissionSchedules>]
+    public Task ResourceAdmission_MultiPool(DurableResourceGrantRaceCertification.AtomicAdmissionCase schedule)
+    {
+        var schema = SqlServerContainerFixture.CreateSchemaName();
+        return DurableResourceGrantRaceCertification.AtomicAdmissionAsync(
+            () => new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(new(container.ConnectionString, schema)),
+            typeof(SqlServerDurableProviderOptions), schedule);
+    }
+
     [Fact]
     public Task ResourceResize_GrantsEligiblePartitionQueue()
     {
@@ -43,6 +53,18 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
             () => new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(new(container.ConnectionString, schema)),
             typeof(SqlServerDurableProviderOptions));
     }
+
+    [Theory]
+    [ClassData<DurableContinuationCertification.Schedules>]
+    public Task DurableContinuation_StaleOwner(DurableContinuationCertification.Schedule schedule) =>
+        DurableContinuationCertification.RunAsync(() => new SqlServerProviderCertificationFixture(
+            new SqlServerWorkflowStore(new SqlServerStateDocumentStore(container.ConnectionString, certificationDocuments!.Schema), TimeProvider.System)), schedule);
+
+    [Theory]
+    [ClassData<DurableHandoffCertification.Cuts>]
+    public Task DurableHandoff_IndependentOwners(DurableHandoffCertification.Cut cut) =>
+        DurableHandoffCertification.RunAsync(() => new SqlServerProviderCertificationFixture(
+            new SqlServerWorkflowStore(new SqlServerStateDocumentStore(container.ConnectionString, certificationDocuments!.Schema), TimeProvider.System)), cut);
 
     [Theory]
     [InlineData(DurableResourceGrantRaceCertification.ResizeRace.BlockedHead)]

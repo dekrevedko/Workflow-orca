@@ -37,28 +37,43 @@ public sealed class DagStreamIdentitySliceGuards
         var root = FixtureDefinitions.RepositoryRoot();
         using var fixture = ReadFixture(root, "openspec-provenance-checkpoint.json");
         var expected = fixture.RootElement.GetProperty("canonicalContents").Deserialize<CanonicalFile[]>(JsonOptions)!;
+        var projected = Directory.EnumerateDirectories(Path.Combine(root, "openspec", "specs"))
+            .Select(directory => Path.GetRelativePath(root, Path.Combine(directory, "spec.md")).Replace('\\', '/'))
+            .ToDictionary(path => path, path => OpenSpecCorpusGuards.BeforeR07LegacyResizeCanonical(root, path,
+                Normalize(File.ReadAllText(Path.Combine(root, path)))), StringComparer.Ordinal);
         var actual = Directory.EnumerateDirectories(Path.Combine(root, "openspec", "specs"))
             .Select(directory => Path.GetRelativePath(root, Path.Combine(directory, "spec.md")).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)
-            .Select(path => Content(path, Normalize(File.ReadAllText(Path.Combine(root, path)))))
+            .Select(path => Content(path, projected[path]))
             .ToArray();
         RequireSameInventory(expected, actual);
         var record = ContentRecord(actual);
         var data = fixture.RootElement;
         data.GetProperty("canonicalContentRecordFormat").GetString().Should().Be(
             "path\\tLF-normalized UTF-8 bytes\\tSHA-256; ordinal path order, LF rows and one final LF");
-        actual.Should().HaveCount(15);
+        actual.Should().HaveCount(17);
         data.GetProperty("canonicalContentCount").GetInt32().Should().Be(actual.Length);
         data.GetProperty("canonicalContentBytes").GetInt32().Should().Be(Encoding.UTF8.GetByteCount(record));
-        Hash(record).Should().Be(CanonicalContentRecordSha256,
+        Hash(record).Should().Be("b073aa229e017e7d793b59481890a9a92022318fd7ea767b3e95965ea1e346ac",
             "whole canonical text is pinned for this owner-authorized review candidate; unrelated edits remain forbidden");
-        data.GetProperty("canonicalContentSha256").GetString().Should().Be(CanonicalContentRecordSha256);
+        data.GetProperty("canonicalContentSha256").GetString().Should().Be("b073aa229e017e7d793b59481890a9a92022318fd7ea767b3e95965ea1e346ac");
+        const string metadata = "openspec/specs/durable-resume-metadata/spec.md";
+        actual.Single(row => row.Path == metadata).Sha256.Should().Be("860b9641033e9a960428520293db45087249352bf5bd0ea4a34f0f1cef1cbc72");
+        actual = actual.Where(row => row.Path != metadata).ToArray();
+        expected = expected.Where(row => row.Path != metadata).ToArray();
+        Hash(ContentRecord(actual)).Should().Be("3092a5c99ea02142647a91a08663ba1daea63bc8d78970b4720540197a4e91ce");
+        const string continuation = "openspec/specs/ephemeral-continuation-ownership/spec.md";
+        actual.Single(row => row.Path == continuation).Should().Be(Content(continuation,
+            DagFacadeApprovedHistory.TextAt(root, "efc2694ceb93e2bf2a9fe56c544301a1ac9a9142", continuation)));
+        actual = actual.Where(row => row.Path != continuation).ToArray();
+        expected = expected.Where(row => row.Path != continuation).ToArray();
+        Hash(ContentRecord(actual)).Should().Be(CanonicalContentRecordSha256);
 
         const string pilotPath = "openspec/specs/wait-ownership-model-verification/spec.md";
         var beforePilot = actual.Where(row => row.Path != pilotPath).ToArray();
         var beforeSqlSupport = beforePilot.Select(row =>
         {
-            var live = Normalize(File.ReadAllText(Path.Combine(root, row.Path)));
+            var live = projected[row.Path];
             var beforeWake = OpenSpecCorpusGuards.BeforeAddressedWake(root, row.Path, live);
             return Content(row.Path, OpenSpecCorpusGuards.BeforeSqlSupport(root, row.Path, beforeWake));
         }).ToArray();
@@ -83,13 +98,13 @@ public sealed class DagStreamIdentitySliceGuards
             "openspec/specs/workflow-contracts/spec.md");
         var beforeRecovery = beforePilot.Select(row =>
         {
-            var live = Normalize(File.ReadAllText(Path.Combine(root, row.Path)));
+            var live = projected[row.Path];
             return Content(row.Path, OpenSpecCorpusGuards.BeforeRecoverySynchronization(root, row.Path, live));
         }).ToArray();
         Hash(ContentRecord(beforeRecovery)).Should().Be(BeforeRecoveryRecordSha256);
         const string grantPath = "openspec/specs/durable-runtime/spec.md";
         var grantIndex = Array.FindIndex(beforePilot, row => row.Path == grantPath);
-        var liveGrant = Normalize(File.ReadAllText(Path.Combine(root, grantPath)));
+        var liveGrant = projected[grantPath];
         var beforeResize = beforeSqlSupport.ToArray();
         beforeResize[grantIndex] = Content(grantPath, OpenSpecCorpusGuards.BeforeFifoResizeSynchronization(root, liveGrant));
         Hash(ContentRecord(beforeResize)).Should().Be(BeforeFifoResizeRecordSha256);
@@ -101,7 +116,7 @@ public sealed class DagStreamIdentitySliceGuards
         Hash(ContentRecord(grantOnly)).Should().Be(ScopedGrantOnlyRecordSha256);
         var beforeObservation = beforePilot.Select(row =>
         {
-            var live = Normalize(File.ReadAllText(Path.Combine(root, row.Path)));
+            var live = projected[row.Path];
             return Content(row.Path, OpenSpecCorpusGuards.BeforeObservationCanonicalFile(root, row.Path, live));
         }).ToArray();
         Hash(ContentRecord(beforeObservation)).Should().Be(BeforeObservationRecordSha256);

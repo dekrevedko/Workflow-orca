@@ -11,6 +11,7 @@ using OrcaCore.Engine.Durable.Definitions;
 using OrcaCore.Engine.Durable.Diagnostics;
 using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Execution;
+using OrcaCore.Engine.Durable.ResourceGovernance;
 using OrcaCore.Engine.Durable.Outbox;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting.Services;
@@ -50,7 +51,8 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                     Pools = copied.ResourcePools.Values
                         .OrderBy(pool => pool.Name.Value, StringComparer.Ordinal)
                         .ToArray()
-                }, provider.GetRequiredService<IWorkflowEventStore>(), provider.GetRequiredService<TimeProvider>()));
+                }, provider.GetRequiredService<IWorkflowEventStore>(), provider.GetRequiredService<TimeProvider>(),
+                provider.GetService<IDurableResourceLeaseCertificationGate>()));
         services.Replace(ServiceDescriptor.Singleton<IResourcePoolStore>(provider =>
             provider.GetRequiredService<SerializedResourceGovernanceAggregate>()));
         services.AddOptions<DurableHostedServiceOptions>();
@@ -176,7 +178,8 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             provider.GetService<IResourcePoolStore>()));
         services.TryAddSingleton(provider => new DurableCommandProcessor(
             provider.GetRequiredService<DurableCommandRuntime>(),
-            provider.GetRequiredService<IWorkflowRuntimeObserver>()));
+            provider.GetRequiredService<IWorkflowRuntimeObserver>())
+        { LeaseCertificationGate = provider.GetService<IDurableResourceLeaseCertificationGate>() ?? NullDurableResourceLeaseCertificationGate.Instance });
     }
 
     private static void AddProgressionLoops(IServiceCollection services)

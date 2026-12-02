@@ -29,7 +29,33 @@ internal sealed record DurableDriverContext(
     DurableCommandProcessor Processor,
     JsonWorkflowPayloadSerializer Serializer,
     TimeProvider TimeProvider,
-    DurableDriverBudget Budget);
+    DurableDriverBudget Budget,
+    DurableDriveFailureCursor? FailureCursor = null)
+{
+    internal Task<DurableCommandResult> ObserveCommitAsync(Task<DurableCommandResult> operation) =>
+        FailureCursor is null ? operation : ObserveCommitCoreAsync(operation);
+
+    private async Task<DurableCommandResult> ObserveCommitCoreAsync(Task<DurableCommandResult> operation)
+    {
+        var result = await operation.ConfigureAwait(false);
+        if (result.Outcome == DurableCommandOutcome.Committed)
+            FailureCursor!.Observe(result.StreamVersion);
+        return result;
+    }
+
+}
+
+/// <summary>Last positively observed stream boundary of one claimed drive; never shared by hosts.</summary>
+internal sealed class DurableDriveFailureCursor
+{
+    internal StreamVersion? ObservedThrough { get; private set; }
+
+    internal void Observe(StreamVersion version)
+    {
+        if (ObservedThrough is not { } previous || version.Value > previous.Value)
+            ObservedThrough = version;
+    }
+}
 
 /// <summary>
 /// Hard segment budgets (DR-051). Reaching either budget while runnable ends the segment with

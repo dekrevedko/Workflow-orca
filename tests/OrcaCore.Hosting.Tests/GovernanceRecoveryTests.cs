@@ -11,7 +11,7 @@ using Xunit;
 
 namespace OrcaCore.Hosting.Tests;
 
-public sealed class GovernanceRecoveryTests
+public sealed partial class GovernanceRecoveryTests
 {
     private static readonly ResourcePoolName Pool = ResourcePoolName.Create("jobs");
     private static readonly DurableResourcePoolOptions Options = new()
@@ -114,17 +114,15 @@ public sealed class GovernanceRecoveryTests
             Pools = new[] { "db", "io" }.Select(name => DurableResourcePoolDefinition.Create(
                 ResourcePoolName.Create(name), 1, TimeSpan.FromMinutes(1))).ToArray()
         };
-        SerializedResourceGovernanceAggregate Restart() => new(store, options);
+        var workflows = services.GetRequiredService<IWorkflowEventStore>();
+        SerializedResourceGovernanceAggregate Restart() => new(store, options, workflows);
         var time = DateTimeOffset.UnixEpoch;
-        ResourcePoolAcquireRequest Request(string key, int seconds) =>
-            new(InstanceId.Parse(Guid.CreateVersion7().ToString("D")), key, [new("db", 1), new("io", 1)], time.AddSeconds(seconds), null)
-            {
-                ProtectionToken = LeaseProtectionToken.Parse(key)
-            };
-        var first = Request("first", 0);
-        var second = Request("second", 1);
-        var third = Request("third", thirdRequestedAtSeconds);
+        var first = await PendingScopedRequestAsync(services, options, [new("db", 1), new("io", 1)], time, "first");
+        var second = await PendingScopedRequestAsync(services, options, [new("db", 1), new("io", 1)], time.AddSeconds(1), "second");
+        var third = await PendingScopedRequestAsync(services, options, [new("db", 1), new("io", 1)], time.AddSeconds(thirdRequestedAtSeconds), "third");
+        var checkpoints = await CaptureScopedCheckpointsAsync(workflows, first, second, third);
         var active = await Restart().AcquireAsync(first, token);
+        Assert.Equal(ResourcePoolAcquireStatus.Granted, active.Status);
         Assert.Equal(2, active.Tickets.Count);
         Assert.Equal(ResourcePoolAcquireStatus.Queued, (await Restart().AcquireAsync(second, token)).Status);
         Assert.Equal(ResourcePoolAcquireStatus.Queued, (await Restart().AcquireAsync(third, token)).Status);
@@ -137,7 +135,7 @@ public sealed class GovernanceRecoveryTests
             var expected = active.Tickets.Single(ticket => ticket.PoolName == pool.Name);
             Assert.Equal(expected with { ReviewMarked = true }, Assert.Single(pool.HeldTickets));
             Assert.Equal(0, pool.AvailableCapacity);
-            Assert.Equal(new[] { "second", "third" }, pool.QueuedWaiters.Select(waiter => waiter.HolderKey));
+            Assert.Equal(new[] { second.HolderKey, third.HolderKey }, pool.QueuedWaiters.Select(waiter => waiter.HolderKey));
         }
 
         var confirmed = new ResourcePoolStopConfirmationRequest(first.HolderInstanceId, first.HolderKey,
@@ -148,9 +146,25 @@ public sealed class GovernanceRecoveryTests
         Assert.Equal(first.ProtectionToken, (await replacement.GetConfirmationBindingAsync(confirmed.ConfirmationId, token)).Value);
         var evidence = (await replacement.GetReleaseEvidenceAsync(first.ProtectionToken!, token)).Value;
         Assert.Equal(2, evidence.ReleasedTickets.Count);
+        Assert.Equal(active.Tickets.Select(ticket => ticket with { ReviewMarked = true }).OrderBy(ticket => ticket.PoolName),
+            evidence.ReleasedTickets.OrderBy(ticket => ticket.PoolName));
+        var secondGroup = (await replacement.ListPoolsAsync(token)).SelectMany(pool => pool.HeldTickets)
+            .Where(ticket => ticket.HolderInstanceId.Equals(second.HolderInstanceId)).OrderBy(ticket => ticket.PoolName).ToArray();
+        Assert.Equal(new[] { "db", "io" }, secondGroup.Select(ticket => ticket.PoolName));
+        Assert.Equal(2, secondGroup.Select(ticket => ticket.TicketId).Distinct().Count());
+        Assert.All(secondGroup, ticket =>
+        {
+            Assert.Equal(1, ticket.Count); Assert.Equal(second.HolderKey, ticket.HolderKey);
+            Assert.Equal(second.FiberId, ticket.FiberId); Assert.Equal(second.ScopeId, ticket.ScopeId);
+            Assert.Equal(2, ticket.ProviderGeneration);
+            Assert.DoesNotContain(active.Tickets, old => old.TicketId == ticket.TicketId);
+        });
         var duplicate = await replacement.AcquireAsync(second, token);
         Assert.Equal(ResourcePoolAcquireStatus.Granted, duplicate.Status);
+        Assert.True(secondGroup.SequenceEqual(duplicate.Tickets.OrderBy(ticket => ticket.PoolName)),
+            "R07.InheritedReplayFullGroup: replay must return the complete independently observed second-owner grant");
         Assert.All(duplicate.Tickets, ticket => Assert.Equal(2, ticket.ProviderGeneration));
+        Assert.All(duplicate.Tickets, ticket => Assert.DoesNotContain(active.Tickets, old => old.TicketId == ticket.TicketId));
         var transferred = await replacement.ReleaseAsync(
             new ResourcePoolReleaseRequest(second.HolderInstanceId, second.HolderKey, time.AddMinutes(4)), token);
         Assert.Equal(third.HolderInstanceId, Assert.Single(transferred.GrantedWaiters).HolderInstanceId);
@@ -160,6 +174,14 @@ public sealed class GovernanceRecoveryTests
             Assert.Empty(pool.QueuedWaiters);
             Assert.Equal(0, pool.AvailableCapacity);
         }
+        Assert.Equal(checkpoints, await CaptureScopedCheckpointsAsync(workflows, first, second, third));
+        var finalHead = await store.LoadLatestAsync(options.PartitionId, token);
+        TestContext.Current.TestOutputHelper!.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            phase = "R07-inherited-fifo-current-assertions-complete", thirdRequestedAtSeconds,
+            first, second, third, active, evidence, duplicate, transferred, checkpoints,
+            finalHead.Version, Payload = finalHead.Record!.Payload.ToArray()
+        }));
     }
 
     [Fact]
@@ -266,13 +288,18 @@ public sealed class GovernanceRecoveryTests
     {
         using var services = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
         var store = services.GetRequiredService<IDurableResourceGovernanceStore>();
-        var original = new SerializedResourceGovernanceAggregate(store, Options);
-        var owner = InstanceId.Parse(Guid.CreateVersion7().ToString("D"));
-        var occurrence = LeaseProtectionToken.Parse("occurrence");
-        var request = new ResourcePoolAcquireRequest(owner, "holder", [new(Pool.Value, 1)], DateTimeOffset.UnixEpoch, null)
-            { ProtectionToken = occurrence };
-        await original.AcquireAsync(request, token);
+        var workflows = services.GetRequiredService<IWorkflowEventStore>();
+        var original = new SerializedResourceGovernanceAggregate(store, Options, workflows);
+        var request = await PendingScopedRequestAsync(services, Options, [new(Pool.Value, 1)], DateTimeOffset.UnixEpoch, "receipt");
+        var owner = request.HolderInstanceId; var occurrence = request.ProtectionToken!;
+        var checkpoints = await CaptureScopedCheckpointsAsync(workflows, request);
+        var granted = await original.AcquireAsync(request, token);
+        Assert.Equal(ResourcePoolAcquireStatus.Granted, granted.Status); Assert.Single(granted.Tickets);
         await original.ReleaseAsync(new ResourcePoolReleaseRequest(owner, request.HolderKey, request.RequestedAt), token);
+        var retained = (await original.GetReleaseEvidenceAsync(occurrence, token)).Value;
+        Assert.Equal(owner, retained.HolderInstanceId); Assert.Equal(request.HolderKey, retained.HolderKey);
+        Assert.Equal(occurrence, retained.ProtectionToken); Assert.Null(retained.ConfirmationId);
+        Assert.Equal(granted.Tickets, retained.ReleasedTickets);
 
         var head = await store.LoadLatestAsync(Options.PartitionId, token);
         var envelope = JsonNode.Parse(head.Record!.Payload.Span)!;
@@ -283,7 +310,7 @@ public sealed class GovernanceRecoveryTests
             case "empty": tickets.Clear(); break;
             case "empty-without-token": tickets.Clear(); receipt["ProtectionToken"] = null; break;
             case "empty-with-confirmation": tickets.Clear(); receipt["ConfirmationId"] = "confirmed"; break;
-            case "padded-token": tickets.Clear(); receipt["ProtectionToken"] = " occurrence"; break;
+            case "padded-token": tickets.Clear(); receipt["ProtectionToken"] = " " + occurrence.Value; break;
             case "foreign-ticket-owner": tickets[0]!["InstanceId"] = Guid.CreateVersion7().ToString("D"); break;
             case "foreign-ticket-token": tickets[0]!["ProtectionToken"] = "other-occurrence"; break;
             default: throw new ArgumentOutOfRangeException(nameof(shape));
@@ -291,7 +318,8 @@ public sealed class GovernanceRecoveryTests
 
         var latest = Record(head.Version + 1, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(envelope));
         await store.AppendAsync(Options.PartitionId, head.Version, [latest], token);
-        var restarted = new SerializedResourceGovernanceAggregate(new HeadOnlyStore(store), Options);
+        var headOnly = new HeadOnlyStore(store);
+        var restarted = new SerializedResourceGovernanceAggregate(headOnly, Options, workflows);
         if (shape == "empty")
         {
             var closed = (await restarted.GetReleaseEvidenceAsync(occurrence, token)).Value;
@@ -300,13 +328,25 @@ public sealed class GovernanceRecoveryTests
             Assert.Equal(occurrence, closed.ProtectionToken);
             Assert.Null(closed.ConfirmationId);
             Assert.Empty(closed.ReleasedTickets);
-            Assert.Equal(ResourcePoolAcquireStatus.Rejected, (await restarted.AcquireAsync(request, token)).Status);
+            var rejected = await restarted.AcquireAsync(request, token);
+            Assert.Equal(ResourcePoolAcquireStatus.Rejected, rejected.Status);
+            Assert.Equal("Lease occurrence is closed.", rejected.Error);
         }
         else
         {
-            await Assert.ThrowsAsync<InvalidOperationException>(() => restarted.AcquireAsync(request, token));
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => restarted.AcquireAsync(request, token));
+            Assert.Equal("A governance state contains malformed resource accounting.", error.Message);
         }
-        Assert.Equal(latest.Sequence, (await store.LoadLatestAsync(Options.PartitionId, token)).Version);
+        Assert.Equal(0, headOnly.HistoryReads); Assert.Empty(headOnly.ExpectedVersions);
+        var after = await store.LoadLatestAsync(Options.PartitionId, token);
+        Assert.Equal(latest.Sequence, after.Version); Assert.Equal(latest.Payload.ToArray(), after.Record!.Payload.ToArray());
+        Assert.Equal(checkpoints, await CaptureScopedCheckpointsAsync(workflows, request));
+        TestContext.Current.TestOutputHelper!.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            phase = "R07-inherited-receipt-current-assertions-complete", shape, request, granted, retained, checkpoints,
+            expectedVersion = latest.Sequence, expectedPayload = latest.Payload.ToArray(),
+            after.Version, actualPayload = after.Record.Payload.ToArray(), headOnly.HistoryReads, headOnly.ExpectedVersions
+        }));
     }
 
     [Fact]
@@ -325,6 +365,7 @@ public sealed class GovernanceRecoveryTests
         internal List<long> ExpectedVersions { get; } = [];
         internal Func<Task>? BeforeAppend { get; set; }
         internal ResourceGovernancePartitionId? ReturnedPartition { get; init; }
+        internal int HistoryReads { get; private set; }
 
         public async ValueTask<ResourceGovernanceHead> LoadLatestAsync(
             ResourceGovernancePartitionId partitionId, CancellationToken cancellationToken = default)
@@ -334,8 +375,11 @@ public sealed class GovernanceRecoveryTests
         }
 
         public ValueTask<ResourceGovernanceStream> LoadAsync(
-            ResourceGovernancePartitionId partitionId, CancellationToken cancellationToken = default) =>
+            ResourceGovernancePartitionId partitionId, CancellationToken cancellationToken = default)
+        {
+            HistoryReads++;
             throw new InvalidOperationException("Recovery attempted a history read.");
+        }
 
         public async ValueTask<ResourceGovernanceAppendResult> AppendAsync(ResourceGovernancePartitionId partitionId,
             long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records, CancellationToken cancellationToken = default)

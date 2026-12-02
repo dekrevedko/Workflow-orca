@@ -58,5 +58,71 @@
     "kind": "witness",
     "config": "OwnerClosesBeforeAppend.cfg",
     "expected": "NoCancelRetryWitness"
+  },
+  {
+    "name": "DebtSafety",
+    "kind": "normal",
+    "config": "DebtSafety.cfg",
+    "expected": ""
+  },
+  {
+    "name": "DebtRevoke",
+    "kind": "mutation",
+    "config": "DebtRevoke.cfg",
+    "expected": "DebtNoRevocation"
+  },
+  {
+    "name": "DebtStaleCAS",
+    "kind": "mutation",
+    "config": "DebtStaleCAS.cfg",
+    "expected": "DebtNoResurrection"
+  },
+  {
+    "name": "DebtCurrentSnapshot",
+    "kind": "mutation",
+    "config": "DebtCurrentSnapshot.cfg",
+    "expected": "DebtOriginalResponse"
+  },
+  {
+    "name": "DebtIgnorePool",
+    "kind": "mutation",
+    "config": "DebtIgnorePool.cfg",
+    "expected": "DebtPoolBinding"
+  },
+  {
+    "name": "DebtIgnoreCapacity",
+    "kind": "mutation",
+    "config": "DebtIgnoreCapacity.cfg",
+    "expected": "DebtCapacityBinding"
+  },
+  {
+    "name": "DebtReplayAppend",
+    "kind": "mutation",
+    "config": "DebtReplayAppend.cfg",
+    "expected": "DebtReplayReadOnly"
+  },
+  {
+    "name": "DebtLifecycle",
+    "kind": "witness",
+    "config": "DebtLifecycle.cfg",
+    "expected": "NoDebtLifecycleWitness"
+  },
+  {
+    "name": "DebtRetry",
+    "kind": "witness",
+    "config": "DebtRetry.cfg",
+    "expected": "NoDebtRetryWitness"
+  },
+  {
+    "name": "DebtBinding",
+    "kind": "witness",
+    "config": "DebtBinding.cfg",
+    "expected": "NoDebtBindingWitness"
+  },
+  {
+    "name": "DebtFalseFree",
+    "kind": "mutation",
+    "config": "DebtFalseFree.cfg",
+    "expected": "DebtRetainedUnitsBlockAdmission"
   }
 ]

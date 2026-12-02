@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "runtimeParent": "f36c9dc988ce0e1a187bd3c0fa7892707b578320",
+  "integratedMaster": "9131aacc9b33e66d1e74944af0129795fc9367ac",
+  "selectedRows": 95,
+  "sourceInputs": 91,
+  "bookkeepingInputs": 3,
+  "successors": [
+    {
+      "case": "R01",
+      "registryBeforeSha256": "97cd631dbc453481609da310cbe919e243eb659bfe486038ed464eea0bd977c2",
+      "registryAfterSha256": "ea8a60c2033f270fd9f514688e71ae5606d74186d9dcfcb9f03f27811cf8697a",
+      "controlsAfterSha256": "b9d99cc8fb8c7ce4ec4e72d71c28bf3e2f54b2d5a6bfe681c3ee7721d6e7eeb1",
+      "wrapperSha256": "a937041c92958de5181a7055bf97890c2523a2a6e486eaa540b27a559064e93b"
+    },
+    {
+      "case": "R02",
+      "registryBeforeSha256": "fa0147a814d9d84adb71fae8e3b57da48dc98f4ebb75e21d0b9e6135a9b0973e",
+      "registryAfterSha256": "4a840f79414365057e2778b93f11290bf2f09b083902a9d06ab38def8407f45e",
+      "controlsAfterSha256": "cfbdf03638ee55c12cba4ada219bafd2b4e816bf87d1acbe8c40f9c79410cbfb",
+      "wrapperSha256": "b1b983cb4d629e04d0ddcc85b31a57c9d1ffa9b25f53e6bd139b85abdf0196e0"
+    },
+    {
+      "case": "R03",
+      "registryBeforeSha256": "c81575dc33c93953380bd212b8fbb02e6cf43d70426c8ad93da149d340b0e671",
+      "registryAfterSha256": "5639b06fa72631e7dd86eda610ef7d045b23a7981c8da7b468c63f8bec466e73",
+      "controlsAfterSha256": "8488e27fc749c3aafd083ae5693be0cbf830ce68a0a389ba888c203a11498f6c",
+      "wrapperSha256": "555339d722159c76e848ac0f80e2d8268713404d73edcd7624063afe5435a857"
+    },
+    {
+      "case": "R04",
+      "registryBeforeSha256": "2d589be0163f6683ba889e74aa748bcd058b39aa76c8bd1362596508c614b16c",
+      "registryAfterSha256": "f1a34eb1f2fc17568fbb42c0c775ec87984ab48358813926ac625e9264f4b526",
+      "controlsAfterSha256": "62ce81e91a798476da6c01016437a7493ac643428d1b0505f6b48f4ab0c5ba10",
+      "wrapperSha256": "93a515ba7802dadbda3c3846459dbe7957b4c613cc94ffba6e3f4acccd733757"
+    },
+    {
+      "case": "R05",
+      "registryBeforeSha256": "7ba9613b56933a8a2cc5183fb32fa062e69353d95747d2f07437009004361546",
+      "registryAfterSha256": "fdf43b831bf29089f49a4b5842675d992f46e8159ce7eae8a2fa1054227ce1a1",
+      "controlsAfterSha256": "de73cb173886b9bb7e95e4d800ecdbfe6a7094d4876bae46d27a93061100f35f",
+      "wrapperSha256": "e1a903de69d5ac578b97e8934c72f6ac1bcdbba9ba3797ad214d7b67725a6001"
+    }
+  ],
+  "limits": "Current execution successors only. Historical D00 and earlier native proof remain at their actual revisions; fresh integrated source qualification is pending."
+}

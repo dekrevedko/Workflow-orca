@@ -1,0 +1,577 @@
+{
+  "schemaVersion": 1,
+  "fullCount": 145,
+  "nonDockerCount": 135,
+  "dockerCount": 10,
+  "names": [
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.CancellationBeforeRunBarrier_DoesNotMaterializeOrMutateAChild",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.CancellationPump_MaterializesAnAuthorizedChildBeforeCancellingAndKeepsAdmissionUntilJoin",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_PoisonsTerminalOutputWithWrongSchemaAndKeepsAdmission",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_RecoversDeterministicStartAndAtomicTerminalJoinWithoutDagOrDispatcher",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_RejectsOutputRoleUsedAsInputBeforeStartingChild",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.CompetingCancellationRequests_AfterBarrierKeepFirstWinner(independentFirst: False)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.CompetingCancellationRequests_AfterBarrierKeepFirstWinner(independentFirst: True)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.DeterministicChildCollision_IsPoisonedWithoutAdoptingOrMutatingTheForeignStream",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.FailedJoin_BlocksDescendantsButPreservesIndependentReadyWork",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.JoinRace_ChangedTerminalOutputOnRedelivery_FaultsWithoutASecondJoin",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.JoinRace_LostAckThenParentCancellation_ReplaysTheCommittedJoin",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.JoinRace_ParentCancellationBeforeFirstJoin_PreservesIndependentCause",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.LegacyWinner_RequiresConsistentTerminalFactsAndProvableFirstJoin(barrierBeforeJoin: False, conflictingTerminal: False)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.LegacyWinner_RequiresConsistentTerminalFactsAndProvableFirstJoin(barrierBeforeJoin: False, conflictingTerminal: True)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.LegacyWinner_RequiresConsistentTerminalFactsAndProvableFirstJoin(barrierBeforeJoin: True, conflictingTerminal: False)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.MalformedChildSignal_FaultsItsTrustedRunAndPreservesUncertainAdmissionBeforePoison",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.MissingInstalledDefinition_RetriesWithoutPoisonOrSuccessfulAcknowledgement",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.UnknownChildSignalVersion_IsRejectedBeforeChildEffects(version: 0)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.UnknownChildSignalVersion_IsRejectedBeforeChildEffects(version: 2)",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.CanonicalCorruptRunInput_ReachesIntegrityCheckBeforeReplayOrMapping(corruption: \"json\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.CanonicalCorruptRunInput_ReachesIntegrityCheckBeforeReplayOrMapping(corruption: \"key\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.CompetingCreates_ResolveOneAuthoritativeOwner",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.CreateReplayReopen_AreConsistentUnderOneBinding",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.FaultedRun_ThrowsFromWaitAndCancel_KeepsPreFaultStatus_ThenRecovers",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.IncompatibleHost_ConsumesCancellationCommittedByCompatibleHost",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.InvalidCheckpointOrValue_IsRejectedOnReopenReplayAndRead(corruption: \"fingerprint\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.InvalidCheckpointOrValue_IsRejectedOnReopenReplayAndRead(corruption: \"format\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.InvalidCheckpointOrValue_IsRejectedOnReopenReplayAndRead(corruption: \"json\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.InvalidCheckpointOrValue_IsRejectedOnReopenReplayAndRead(corruption: \"key\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.LossyInput_IsRejectedOnReplay_WithoutChangingOwner",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.LossyMappedInput_FailsTheNodeBeforeAChildStarts",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.LossyRunInput_IsRejectedBeforeAnyRunExists",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.MappingFailure_IsProjectedWithBlockedDependents",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.MissingOrMismatchedChildBinding_HasPublicConfigurationErrorWithoutStart(mismatched: False)",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.MissingOrMismatchedChildBinding_HasPublicConfigurationErrorWithoutStart(mismatched: True)",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"CHILD_CANCELLED\", message: \"The node child workflow was cancelled without a ru\"\u00b7\u00b7\u00b7)",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"CHILD_FAILED\", message: \"The node child workflow failed.\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"CHILD_TERMINATED\", message: \"The node child workflow was terminated.\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"CHILD_TIMED_OUT\", message: \"The node child workflow timed out.\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"DAG_INPUT_MAPPING_INVALID\", message: \"The node input mapping was invalid.\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"DEPENDENCY_BLOCKED\", message: \"A dependency of the node did not succeed.\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.RegistrationAndStart_UseDistinctClosedConflicts_AndReopenReportsFullTriple",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.SameFullNameAndShape_DoesNotMakeDifferentClrTypesCompatible",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.SnapshotsOutputsAndCancellation_UseAuthoredNodesAndDetachedPublicValues",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.StoredInputThatNoLongerRoundTrips_IsSkippedNotFailed_AndACompatibleHostFinishesIt",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.Waiter_HeldAcrossFaultAndReconciliation_ContinuesWithoutException",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ChildLane_AcknowledgesOnlyAfterHandlerCommit",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ChildLane_DefersWithoutPoisonWhenOwningFaultCouldNotCommit",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ChildLane_PoisonWaitsForVisibleOwningFaultAndDoesNotAcknowledgeSuccess",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ChildLane_ReleasesForeignRecordsWithoutCallingHandlerOrAcknowledging",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_AcknowledgesOnlyAfterAuthoritativeReadAndWakeAcceptance(claimStillCurrent: False)",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_AcknowledgesOnlyAfterAuthoritativeReadAndWakeAcceptance(claimStillCurrent: True)",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_ReleasesForeignBootAndWrongKindBeforeCallingSink",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_SinkInfrastructureFailureReleasesInsteadOfPoisoningHint",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_WithoutCapableSinkMakesNoClaimCall",
+    "OrcaCore.Hosting.Tests.DagRunCreationTests.Admission_RejectsCopiedReceiptAndRetainsTheOriginalAcrossOrdinalDeferral",
+    "OrcaCore.Hosting.Tests.DagRunCreationTests.Create_EmptyPlanTerminatesAtomicallyAndMissingBindingWritesNothing",
+    "OrcaCore.Hosting.Tests.DagRunCreationTests.Create_ReopensExactGraphAndRejectsConflictingInputOrIdentity",
+    "OrcaCore.Hosting.Tests.DagRunCreationTests.IntegrityReconciliation_RebuildsOnlyOwningChildWorkAndReplaysOperation",
+    "OrcaCore.Hosting.Tests.DagRunInputBindingTests.Restart_ResolvesOnlyExactLocallyInstalledRunInput",
+    "OrcaCore.Hosting.Tests.DagRunInputBindingTests.Shape_RejectsRecursiveDeclaredGraphWithoutInstallingIt",
+    "OrcaCore.Hosting.Tests.DagRunInputBindingTests.Shape_UsesCodecMemberNamesOrderAndNullableValueTypes",
+    "OrcaCore.Hosting.Tests.DagSchedulerTests.FullRun_ReleasesItsMapperThreadWhileAnotherRootIsReady",
+    "OrcaCore.Hosting.Tests.DagSchedulerTests.ShippedHost_DiscardsHigherReceiptWhenAChildJoinMakesLowerOrdinalReady",
+    "OrcaCore.Hosting.Tests.DagSchedulerTests.ShippedHost_SlowMapperDoesNotBlockAnotherRunOrHoldTurn",
+    "OrcaCore.Hosting.Tests.DagSchedulerTests.ShippedHost_TwoReadyRootsWithOneSlotMapAndAdmitInAuthoredOrder",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: ClaimedDrainExpiry)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: StopBetweenInboxAndContinuation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: StopDuringClaimPreparation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: TerminalBeforePhysicalReturn)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: TerminalCleanup)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: ClaimedDrainExpiry)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: StopBetweenInboxAndContinuation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: StopDuringClaimPreparation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: TerminalBeforePhysicalReturn)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: TerminalCleanup)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: ClaimedDrainExpiry)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: StopBetweenInboxAndContinuation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: StopDuringClaimPreparation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: TerminalBeforePhysicalReturn)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: TerminalCleanup)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.DelimitersInPoolNamesCannotHideAConflictingProfile(durable: False)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.DelimitersInPoolNamesCannotHideAConflictingProfile(durable: True)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EquivalentProfilesAreIdempotentRegardlessOfPoolOrder(durable: False)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EquivalentProfilesAreIdempotentRegardlessOfPoolOrder(durable: True)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EquivalentThrottleOrderAndRetentionValuesAreIdempotent(durable: False)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EquivalentThrottleOrderAndRetentionValuesAreIdempotent(durable: True)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: False, change: \"capacity\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: False, change: \"paths\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: False, change: \"retention\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: False, change: \"throttles\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"capacity\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"partition\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"paths\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"review\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"throttles\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.ConflictingResizeRecoversWinningIdentitiesBeforeRetry",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.DuplicatePoolRequirementsCannotReserveCapacityFromAnIncomingOrPersistedRequest",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"duplicate-pool\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"empty-pools\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"missing-history-field\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"unknown-kind\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.LegacyResizeIdentityReplaysFromTheLatestHeadAndACorruptReceiptFailsClosed",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"ReleaseEvidence\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"Tickets\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"Waiters\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartPreservesMultiPoolOwnershipAndFifo(thirdRequestedAtSeconds: 0)",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartPreservesMultiPoolOwnershipAndFifo(thirdRequestedAtSeconds: 2)",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartUsesLatestStateAndRetainsResizeIdentityDespiteAnUnreadableEarlierEnvelope",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty-with-confirmation\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty-without-token\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"foreign-ticket-owner\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"foreign-ticket-token\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"padded-token\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.WrongPartitionCannotInitializeOrMutate",
+    "OrcaCore.Hosting.Tests.OperationalTelemetryAndMaintenanceTests.CanonicalStructuredLogs_ExposeStableEventIdsAndStructuredProperties",
+    "OrcaCore.Hosting.Tests.OperationalTelemetryAndMaintenanceTests.DurableHost_UsesProviderOwnedOperationalAndMaintenancePorts",
+    "OrcaCore.Hosting.Tests.OperationalTelemetryAndMaintenanceTests.DurableOperationalPolicy_RejectsNonpositiveOrUnrepresentableThresholds",
+    "OrcaCore.Hosting.Tests.OperationalTelemetryAndMaintenanceTests.OperationalSweep_RefreshesBclGaugesFromTheProviderSnapshot",
+    "OrcaCore.Hosting.Tests.PublicSurfaceBoundaryTests.DurableHosting_ExportsOnlyTheDocumentedOptionsContractsAndExtension",
+    "OrcaCore.Hosting.Tests.PublicSurfaceBoundaryTests.DurableHosting_HidesTheResourcePoolImplementation",
+    "OrcaCore.Hosting.Tests.PublicSurfaceBoundaryTests.DurableHosting_UsesOnlyTheApprovedFriendAssemblies",
+    "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing(stopDuringDelay: False)",
+    "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing(stopDuringDelay: True)",
+    "OrcaCore.Hosting.Tests.SampleHostSmokeTests.SampleHost_StartsWithInMemoryProvider_ResolvesHostedServices",
+    "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.DurableHost_RejectsAConflictingStagedBatchAtReadiness",
+    "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.InboxContinuationPump_IsOwnedOnlyByTheDefinitionEngineRole",
+    "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.InboxSweepFailure_DoesNotGateTheSharedContinuationLane",
+    "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.PendingDurableOutputWaitEndsWhenItsObservingHostStops(useGenericHost: False)",
+    "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.PendingDurableOutputWaitEndsWhenItsObservingHostStops(useGenericHost: True)",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.Adapter_ClassifiesPayloadSchemaMismatchAsPermanentBeforeApplicationDispatch",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.Adapter_ExposesOnlyTheCompleteApplicationEventAndMapsClosedResults",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.Adapter_RejectsInternalContinuationBeforeInvokingTheApplication",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.BrokerAdapterExamples_AcknowledgeOnlyDurablyOwnedInboundEvents",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.BrokerAdapterExamples_FailureCodesRemainValidatedWhenCopied",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.BrokerAdapterExamples_MapApplicationPublishOutcomesWithoutProviderTypes",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.DispatchFailure_RequiresANonblankStableCode",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.DispatcherRegistrationOrder_DoesNotDisablePublishProgression",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.LifecyclePublications_UseOnlyTheConfiguredInternalDispatcher",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublicOutboxPump_PermanentFailurePersistsImmutableFailureCodeAndDetail",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublicOutboxPump_PoisonsStructurallyInvalidRecordsWithoutApplicationDispatch",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublicOutboxPump_RetryRedispatchesTheSameOutboundEventIdentity",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublishDefinition_RegistersWhenTheApplicationDispatcherIsPresent",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublishDefinition_RequiresTheApplicationDispatcherBeforeRegistryMutation"
+  ],
+  "nonDockerNames": [
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.CancellationBeforeRunBarrier_DoesNotMaterializeOrMutateAChild",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.CancellationPump_MaterializesAnAuthorizedChildBeforeCancellingAndKeepsAdmissionUntilJoin",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_PoisonsTerminalOutputWithWrongSchemaAndKeepsAdmission",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_RecoversDeterministicStartAndAtomicTerminalJoinWithoutDagOrDispatcher",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_RejectsOutputRoleUsedAsInputBeforeStartingChild",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.CompetingCancellationRequests_AfterBarrierKeepFirstWinner(independentFirst: False)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.CompetingCancellationRequests_AfterBarrierKeepFirstWinner(independentFirst: True)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.DeterministicChildCollision_IsPoisonedWithoutAdoptingOrMutatingTheForeignStream",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.FailedJoin_BlocksDescendantsButPreservesIndependentReadyWork",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.JoinRace_ChangedTerminalOutputOnRedelivery_FaultsWithoutASecondJoin",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.JoinRace_LostAckThenParentCancellation_ReplaysTheCommittedJoin",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.JoinRace_ParentCancellationBeforeFirstJoin_PreservesIndependentCause",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.LegacyWinner_RequiresConsistentTerminalFactsAndProvableFirstJoin(barrierBeforeJoin: False, conflictingTerminal: False)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.LegacyWinner_RequiresConsistentTerminalFactsAndProvableFirstJoin(barrierBeforeJoin: False, conflictingTerminal: True)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.LegacyWinner_RequiresConsistentTerminalFactsAndProvableFirstJoin(barrierBeforeJoin: True, conflictingTerminal: False)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.MalformedChildSignal_FaultsItsTrustedRunAndPreservesUncertainAdmissionBeforePoison",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.MissingInstalledDefinition_RetriesWithoutPoisonOrSuccessfulAcknowledgement",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.UnknownChildSignalVersion_IsRejectedBeforeChildEffects(version: 0)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.UnknownChildSignalVersion_IsRejectedBeforeChildEffects(version: 2)",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.CanonicalCorruptRunInput_ReachesIntegrityCheckBeforeReplayOrMapping(corruption: \"json\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.CanonicalCorruptRunInput_ReachesIntegrityCheckBeforeReplayOrMapping(corruption: \"key\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.CompetingCreates_ResolveOneAuthoritativeOwner",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.CreateReplayReopen_AreConsistentUnderOneBinding",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.FaultedRun_ThrowsFromWaitAndCancel_KeepsPreFaultStatus_ThenRecovers",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.IncompatibleHost_ConsumesCancellationCommittedByCompatibleHost",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.InvalidCheckpointOrValue_IsRejectedOnReopenReplayAndRead(corruption: \"fingerprint\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.InvalidCheckpointOrValue_IsRejectedOnReopenReplayAndRead(corruption: \"format\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.InvalidCheckpointOrValue_IsRejectedOnReopenReplayAndRead(corruption: \"json\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.InvalidCheckpointOrValue_IsRejectedOnReopenReplayAndRead(corruption: \"key\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.LossyInput_IsRejectedOnReplay_WithoutChangingOwner",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.LossyMappedInput_FailsTheNodeBeforeAChildStarts",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.LossyRunInput_IsRejectedBeforeAnyRunExists",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.MappingFailure_IsProjectedWithBlockedDependents",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.MissingOrMismatchedChildBinding_HasPublicConfigurationErrorWithoutStart(mismatched: False)",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.MissingOrMismatchedChildBinding_HasPublicConfigurationErrorWithoutStart(mismatched: True)",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"CHILD_CANCELLED\", message: \"The node child workflow was cancelled without a ru\"\u00b7\u00b7\u00b7)",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"CHILD_FAILED\", message: \"The node child workflow failed.\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"CHILD_TERMINATED\", message: \"The node child workflow was terminated.\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"CHILD_TIMED_OUT\", message: \"The node child workflow timed out.\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"DAG_INPUT_MAPPING_INVALID\", message: \"The node input mapping was invalid.\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"DEPENDENCY_BLOCKED\", message: \"A dependency of the node did not succeed.\")",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.RegistrationAndStart_UseDistinctClosedConflicts_AndReopenReportsFullTriple",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.SameFullNameAndShape_DoesNotMakeDifferentClrTypesCompatible",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.SnapshotsOutputsAndCancellation_UseAuthoredNodesAndDetachedPublicValues",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.StoredInputThatNoLongerRoundTrips_IsSkippedNotFailed_AndACompatibleHostFinishesIt",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.Waiter_HeldAcrossFaultAndReconciliation_ContinuesWithoutException",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ChildLane_AcknowledgesOnlyAfterHandlerCommit",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ChildLane_DefersWithoutPoisonWhenOwningFaultCouldNotCommit",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ChildLane_PoisonWaitsForVisibleOwningFaultAndDoesNotAcknowledgeSuccess",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ChildLane_ReleasesForeignRecordsWithoutCallingHandlerOrAcknowledging",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_AcknowledgesOnlyAfterAuthoritativeReadAndWakeAcceptance(claimStillCurrent: False)",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_AcknowledgesOnlyAfterAuthoritativeReadAndWakeAcceptance(claimStillCurrent: True)",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_ReleasesForeignBootAndWrongKindBeforeCallingSink",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_SinkInfrastructureFailureReleasesInsteadOfPoisoningHint",
+    "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_WithoutCapableSinkMakesNoClaimCall",
+    "OrcaCore.Hosting.Tests.DagRunCreationTests.Admission_RejectsCopiedReceiptAndRetainsTheOriginalAcrossOrdinalDeferral",
+    "OrcaCore.Hosting.Tests.DagRunCreationTests.Create_EmptyPlanTerminatesAtomicallyAndMissingBindingWritesNothing",
+    "OrcaCore.Hosting.Tests.DagRunCreationTests.Create_ReopensExactGraphAndRejectsConflictingInputOrIdentity",
+    "OrcaCore.Hosting.Tests.DagRunCreationTests.IntegrityReconciliation_RebuildsOnlyOwningChildWorkAndReplaysOperation",
+    "OrcaCore.Hosting.Tests.DagRunInputBindingTests.Restart_ResolvesOnlyExactLocallyInstalledRunInput",
+    "OrcaCore.Hosting.Tests.DagRunInputBindingTests.Shape_RejectsRecursiveDeclaredGraphWithoutInstallingIt",
+    "OrcaCore.Hosting.Tests.DagRunInputBindingTests.Shape_UsesCodecMemberNamesOrderAndNullableValueTypes",
+    "OrcaCore.Hosting.Tests.DagSchedulerTests.FullRun_ReleasesItsMapperThreadWhileAnotherRootIsReady",
+    "OrcaCore.Hosting.Tests.DagSchedulerTests.ShippedHost_DiscardsHigherReceiptWhenAChildJoinMakesLowerOrdinalReady",
+    "OrcaCore.Hosting.Tests.DagSchedulerTests.ShippedHost_SlowMapperDoesNotBlockAnotherRunOrHoldTurn",
+    "OrcaCore.Hosting.Tests.DagSchedulerTests.ShippedHost_TwoReadyRootsWithOneSlotMapAndAdmitInAuthoredOrder",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: ClaimedDrainExpiry)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: StopBetweenInboxAndContinuation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: StopDuringClaimPreparation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: TerminalBeforePhysicalReturn)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: TerminalCleanup)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.DelimitersInPoolNamesCannotHideAConflictingProfile(durable: False)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.DelimitersInPoolNamesCannotHideAConflictingProfile(durable: True)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EquivalentProfilesAreIdempotentRegardlessOfPoolOrder(durable: False)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EquivalentProfilesAreIdempotentRegardlessOfPoolOrder(durable: True)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EquivalentThrottleOrderAndRetentionValuesAreIdempotent(durable: False)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EquivalentThrottleOrderAndRetentionValuesAreIdempotent(durable: True)",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: False, change: \"capacity\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: False, change: \"paths\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: False, change: \"retention\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: False, change: \"throttles\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"capacity\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"partition\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"paths\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"review\")",
+    "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"throttles\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.ConflictingResizeRecoversWinningIdentitiesBeforeRetry",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.DuplicatePoolRequirementsCannotReserveCapacityFromAnIncomingOrPersistedRequest",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"duplicate-pool\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"empty-pools\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"missing-history-field\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"unknown-kind\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.LegacyResizeIdentityReplaysFromTheLatestHeadAndACorruptReceiptFailsClosed",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"ReleaseEvidence\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"Tickets\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"Waiters\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartPreservesMultiPoolOwnershipAndFifo(thirdRequestedAtSeconds: 0)",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartPreservesMultiPoolOwnershipAndFifo(thirdRequestedAtSeconds: 2)",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartUsesLatestStateAndRetainsResizeIdentityDespiteAnUnreadableEarlierEnvelope",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty-with-confirmation\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty-without-token\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"foreign-ticket-owner\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"foreign-ticket-token\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"padded-token\")",
+    "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.WrongPartitionCannotInitializeOrMutate",
+    "OrcaCore.Hosting.Tests.OperationalTelemetryAndMaintenanceTests.CanonicalStructuredLogs_ExposeStableEventIdsAndStructuredProperties",
+    "OrcaCore.Hosting.Tests.OperationalTelemetryAndMaintenanceTests.DurableHost_UsesProviderOwnedOperationalAndMaintenancePorts",
+    "OrcaCore.Hosting.Tests.OperationalTelemetryAndMaintenanceTests.DurableOperationalPolicy_RejectsNonpositiveOrUnrepresentableThresholds",
+    "OrcaCore.Hosting.Tests.OperationalTelemetryAndMaintenanceTests.OperationalSweep_RefreshesBclGaugesFromTheProviderSnapshot",
+    "OrcaCore.Hosting.Tests.PublicSurfaceBoundaryTests.DurableHosting_ExportsOnlyTheDocumentedOptionsContractsAndExtension",
+    "OrcaCore.Hosting.Tests.PublicSurfaceBoundaryTests.DurableHosting_HidesTheResourcePoolImplementation",
+    "OrcaCore.Hosting.Tests.PublicSurfaceBoundaryTests.DurableHosting_UsesOnlyTheApprovedFriendAssemblies",
+    "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing(stopDuringDelay: False)",
+    "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing(stopDuringDelay: True)",
+    "OrcaCore.Hosting.Tests.SampleHostSmokeTests.SampleHost_StartsWithInMemoryProvider_ResolvesHostedServices",
+    "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.DurableHost_RejectsAConflictingStagedBatchAtReadiness",
+    "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.InboxContinuationPump_IsOwnedOnlyByTheDefinitionEngineRole",
+    "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.InboxSweepFailure_DoesNotGateTheSharedContinuationLane",
+    "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.PendingDurableOutputWaitEndsWhenItsObservingHostStops(useGenericHost: False)",
+    "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.PendingDurableOutputWaitEndsWhenItsObservingHostStops(useGenericHost: True)",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.Adapter_ClassifiesPayloadSchemaMismatchAsPermanentBeforeApplicationDispatch",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.Adapter_ExposesOnlyTheCompleteApplicationEventAndMapsClosedResults",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.Adapter_RejectsInternalContinuationBeforeInvokingTheApplication",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.BrokerAdapterExamples_AcknowledgeOnlyDurablyOwnedInboundEvents",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.BrokerAdapterExamples_FailureCodesRemainValidatedWhenCopied",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.BrokerAdapterExamples_MapApplicationPublishOutcomesWithoutProviderTypes",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.DispatchFailure_RequiresANonblankStableCode",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.DispatcherRegistrationOrder_DoesNotDisablePublishProgression",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.LifecyclePublications_UseOnlyTheConfiguredInternalDispatcher",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublicOutboxPump_PermanentFailurePersistsImmutableFailureCodeAndDetail",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublicOutboxPump_PoisonsStructurallyInvalidRecordsWithoutApplicationDispatch",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublicOutboxPump_RetryRedispatchesTheSameOutboundEventIdentity",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublishDefinition_RegistersWhenTheApplicationDispatcherIsPresent",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublishDefinition_RequiresTheApplicationDispatcherBeforeRegistryMutation"
+  ],
+  "dockerNames": [
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: ClaimedDrainExpiry)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: StopBetweenInboxAndContinuation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: StopDuringClaimPreparation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: TerminalBeforePhysicalReturn)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: TerminalCleanup)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: ClaimedDrainExpiry)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: StopBetweenInboxAndContinuation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: StopDuringClaimPreparation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: TerminalBeforePhysicalReturn)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: TerminalCleanup)"
+  ],
+  "excludedExplicitNames": [
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.DatabaseRestartWorker",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.PostgreSqlProcessRestart(loseAcknowledgement: False)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.PostgreSqlProcessRestart(loseAcknowledgement: True)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.SqlServerProcessRestart(loseAcknowledgement: False)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.SqlServerProcessRestart(loseAcknowledgement: True)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.DatabaseWorker",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.PostgreSqlProcessRestart(loseAcknowledgement: False, maxAttempts: 1)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.PostgreSqlProcessRestart(loseAcknowledgement: False, maxAttempts: 2)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.PostgreSqlProcessRestart(loseAcknowledgement: True, maxAttempts: 1)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.PostgreSqlProcessRestart(loseAcknowledgement: True, maxAttempts: 2)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.SqlServerProcessRestart(loseAcknowledgement: False, maxAttempts: 1)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.SqlServerProcessRestart(loseAcknowledgement: False, maxAttempts: 2)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.SqlServerProcessRestart(loseAcknowledgement: True, maxAttempts: 1)",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.SqlServerProcessRestart(loseAcknowledgement: True, maxAttempts: 2)",
+    "OrcaCore.Hosting.Tests.LeaseConfirmationRaceTests.DatabaseWorker",
+    "OrcaCore.Hosting.Tests.LeaseConfirmationRaceTests.PostgreSqlProcessRestart(stale: False, keepWinnerAlive: False)",
+    "OrcaCore.Hosting.Tests.LeaseConfirmationRaceTests.PostgreSqlProcessRestart(stale: True, keepWinnerAlive: False)",
+    "OrcaCore.Hosting.Tests.LeaseConfirmationRaceTests.PostgreSqlProcessRestart(stale: True, keepWinnerAlive: True)",
+    "OrcaCore.Hosting.Tests.LeaseConfirmationRaceTests.SqlServerProcessRestart(stale: False, keepWinnerAlive: False)",
+    "OrcaCore.Hosting.Tests.LeaseConfirmationRaceTests.SqlServerProcessRestart(stale: True, keepWinnerAlive: False)",
+    "OrcaCore.Hosting.Tests.LeaseConfirmationRaceTests.SqlServerProcessRestart(stale: True, keepWinnerAlive: True)",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.OwnerWorker",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlLateProtectedStep(schedule: \"EmptyLookup\", wakePath: \"GrantEvent\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlLateProtectedStep(schedule: \"EmptyLookup\", wakePath: \"Redrive\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlLateProtectedStep(schedule: \"Fenced\", wakePath: \"GrantEvent\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlLateProtectedStep(schedule: \"Fenced\", wakePath: \"Redrive\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlLateProtectedStep(schedule: \"Stopped\", wakePath: \"GrantEvent\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlLateProtectedStep(schedule: \"Stopped\", wakePath: \"GrantEventWins\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlLateProtectedStep(schedule: \"Stopped\", wakePath: \"Redrive\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlLateProtectedStep(schedule: \"Stopped\", wakePath: \"RedriveWins\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlMissingObligationRestart(afterAdmission: False)",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlMissingObligationRestart(afterAdmission: True)",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerLateProtectedStep(schedule: \"EmptyLookup\", wakePath: \"GrantEvent\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerLateProtectedStep(schedule: \"EmptyLookup\", wakePath: \"Redrive\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerLateProtectedStep(schedule: \"Fenced\", wakePath: \"GrantEvent\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerLateProtectedStep(schedule: \"Fenced\", wakePath: \"Redrive\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerLateProtectedStep(schedule: \"Stopped\", wakePath: \"GrantEvent\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerLateProtectedStep(schedule: \"Stopped\", wakePath: \"GrantEventWins\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerLateProtectedStep(schedule: \"Stopped\", wakePath: \"Redrive\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerLateProtectedStep(schedule: \"Stopped\", wakePath: \"RedriveWins\")",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerMissingObligationRestart(afterAdmission: False)",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerMissingObligationRestart(afterAdmission: True)"
+  ],
+  "excludedExplicitMethods": [
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.DatabaseRestartWorker",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.PostgreSqlProcessRestart",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.SqlServerProcessRestart",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.DatabaseWorker",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.PostgreSqlProcessRestart",
+    "OrcaCore.Hosting.Tests.DurableStepOutcomeTests.SqlServerProcessRestart",
+    "OrcaCore.Hosting.Tests.LeaseConfirmationRaceTests.DatabaseWorker",
+    "OrcaCore.Hosting.Tests.LeaseConfirmationRaceTests.PostgreSqlProcessRestart",
+    "OrcaCore.Hosting.Tests.LeaseConfirmationRaceTests.SqlServerProcessRestart",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.OwnerWorker",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlLateProtectedStep",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlMissingObligationRestart",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerLateProtectedStep",
+    "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerMissingObligationRestart"
+  ],
+  "sourceInputs": [
+    {
+      "path": "Directory.Build.props",
+      "sha256": "5ae95e754fee43c4b747012a7c6444310e146f8a27e193c6240439a3fadfceae"
+    },
+    {
+      "path": "Directory.Packages.props",
+      "sha256": "294db11ee9f450c89abc200ebe8824c8f2c16b5e1214d94222caa637cfd218f1"
+    },
+    {
+      "path": "global.json",
+      "sha256": "18303059fe920620f05e25d0157b7ed4a74934841e6a34b0b86d713fbf631444"
+    },
+    {
+      "path": "samples/OrcaCore.SampleHost/BrokerAdapters/BrokerAdapterExamples.cs",
+      "sha256": "8f071be226053efdb2e431a76f74fc8bf4e077a436479c5183c2ebaef67eecff"
+    },
+    {
+      "path": "samples/OrcaCore.SampleHost/BrokerAdapters/OrcaCore.SampleHost.BrokerAdapters.csproj",
+      "sha256": "e93ef94dfd53abb61458037d775bca117120ad19cbfb7bf3202e551611092c0b"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ContinuationPumpHostedServiceTests.cs",
+      "sha256": "ace6957dd07c53e9d763b7767702f3190f05a022bed7cf1803fa4b8859d1a0ec"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.JoinRace.cs",
+      "sha256": "72b72de72ff4bab27a819c384144677a6132be3c54236e8c44de3b3ed0199b43"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.LegacyCancellation.cs",
+      "sha256": "faaaad82741a3ba000d3c5420fc4d2b56e2aa3373e576275dd399740b159eba6"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ProcessRestart.cs",
+      "sha256": "9b420b19f3cc44a712c3a42c6b6d151dcfca180be919189a8d071ad110ebeac3"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ProcessRestartWorker.cs",
+      "sha256": "f709b25cad797cd1ee573f752bfc2926be4a91ed3c17c5b58700275ba71b9776"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.cs",
+      "sha256": "6e37798e5c6c39861d2cd68094bff4b9d599393762323f1251ddbbb1b282b555"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
+      "sha256": "971fca677bd74bbfb42d2a2c41ee3fdd2285954abc1778c237edcd602f921d79"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagFacadeBindingTests.cs",
+      "sha256": "2d3a72cbcab0aa1539a6d5200f1e23517a55ebfd136d63fd9c591eea7a179043"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagFacadeTests.cs",
+      "sha256": "ae586da354112af229b5ca928495219d41bf486625265f8c6d699ff2e7a37d8c"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagOutboxPumpTests.cs",
+      "sha256": "29049433f5143725cb496736cea4c2ba5217f000f50720163f666755b8048b1f"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagPumpRunFixture.cs",
+      "sha256": "fb800fb2602db77a60c640c38c6c9b44d11d8ca1a8ed6dfe7c8a683cc33190e2"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagRunCreationTests.cs",
+      "sha256": "2669739ce3ac0aa1e1c0b5ef903c4a7ebe96994cd481d304e32fa70a44675762"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagRunInputBindingTests.cs",
+      "sha256": "b6c6ff61bff6d6a18a8c0edd4fdcd5408e69a135fd813881a8764dd61f0f24c1"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagSchedulerTests.cs",
+      "sha256": "6da316c6ee893c03c4d5789d5df638225687e689d7bce00be13e18a86a156829"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DurableDriverTelemetryAndOptionsTests.cs",
+      "sha256": "03a9156ead991155230648ecdd1512befb0abbc225c27bc37ba80039974245a3"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs",
+      "sha256": "f38d928addf6b22dbe392da6ac44976b5da09656a197d56c8ff1413634d2726c"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.ProcessRestart.cs",
+      "sha256": "12547730e990320cbd4322fd5754b7694ced9c3d3347aa344da31248e1248db9"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.Scenarios.cs",
+      "sha256": "5441f345b5f46458361f0f02c3867b24fbacd3c6e072a3e58f1cbc76f3e9af88"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/EngineRegistrationProfileTests.cs",
+      "sha256": "046b278b104520fa19d2c93e5b927c3fd559abd51f6d60a1f9b9484f150b51e8"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.cs",
+      "sha256": "cde19e05fa462479d07ea4bb7f4ab39abcc06d83acb0834cecf6558c2431f8db"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.ProcessRestart.cs",
+      "sha256": "a2282d946c4a442cdf56e1f583beab73a1c90b1cf20c6e1ed755a7d39d7457cb"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.Scenarios.cs",
+      "sha256": "1bf463edc777652de5c6db0297de616c36773faa6fee6619367ff77ffb84c15b"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/OperationalTelemetryAndMaintenanceTests.cs",
+      "sha256": "93614bd6085ee24ba9bda3a0945f0f8db4ff5d906d49d1773f00250111d87f6b"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "sha256": "49ba3f131ece2789ddbb4ad1d44ad542aa5427970193dcac7633eae7a17dbea0"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/OrcaCoreHostingServiceCollectionTests.cs",
+      "sha256": "3476d3da40f8c830f7b42b1f44f7c763dc941798a1e00310a9a9389b7b88a77c"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.CompetingWakes.cs",
+      "sha256": "25e953f1c9784f535c796adef9e2d0a0350017811a46413a68c37c0d75474149"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.JobResource.cs",
+      "sha256": "d7c684cb8aa9c5bc82b991eec2778cc0d0668ccd7849d7c75a14fc7bc903aa0b"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.MissingObligation.cs",
+      "sha256": "9c78f273d7f1580a2775eb87f120cbe68622a2e71a5334a48786b0585c0e7f90"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.Worker.cs",
+      "sha256": "cb18fd7ffbb919fb928eee3f967341a47a913ab33d0ed84556a7fbed91f69583"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.cs",
+      "sha256": "4475d99eea204732ffe87ad93996e627e9f226ba8f5ab306fa3a73892abfb074"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/PublicSurfaceBoundaryTests.cs",
+      "sha256": "65a1b339ebeb4c942dd01514ed50e1cc7fd316cab8e1478bb4117bec08bcc9c1"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/SampleHostSmokeTests.cs",
+      "sha256": "720f3aa0ae46ec0f5d8ae54e9f94bf6fdb151cb715621d3c577713f40acfd057"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/WorkflowCatalogReadinessTests.cs",
+      "sha256": "c94f6986310ea23267608850ac42b534a3e5b36dfbfb8ebc1aede3016a2ca640"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs",
+      "sha256": "fc97f486dfeafb1d96ccd92bc524aa0ceb87857ab34f702419ffa43df2a84531"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/WorkflowPayloadSerializationRegistrationTests.cs",
+      "sha256": "4b9e474d634b4fe8cfa112fe7796e2238f2be4aab4109d03c24b6b9c86290d8b"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/AsyncSignalCounter.cs",
+      "sha256": "a625399dd8a7c9f643631fccd948d80b76d14e26f1b6490a84937983f03d303c"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/Clock.cs",
+      "sha256": "e1c885d6c7d3de86561865bc8623cd01641b9cade8285154036f476ef55e19fd"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/DagFacadeWire.cs",
+      "sha256": "0bb9ac6652f677f4db573e9c97544cdeb47a3a4400a32a1bfc524093592ba56e"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/OrcaCore.TestSupport.csproj",
+      "sha256": "3369c02954d20f4e13618730df8631429246d7f8fc1dabf2c2d2b17a7bb3e7fa"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/ProcessLocalEventRouter.cs",
+      "sha256": "47d55f0f6e7d8b8e9e66e9df5d5878e5c81899d83b77836e1ddf1c9a53816cf0"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/Providers/FakeMessageDispatcher.cs",
+      "sha256": "3d9d30c0992d788e1df9c849009d449999b26499f8199a0742895bc186b82b5f"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs",
+      "sha256": "9b02d1e73347fa69988ead773a634aab70f9316bd99ec454d3643b4417020ac1"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/RaceCoordinator.cs",
+      "sha256": "e89baae4dda31fb9ed61a007a16900d78c6362960d8ede49e0545ba2026283fc"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/StructuredExecution/StructuredExecutionReferenceModel.cs",
+      "sha256": "bba1eadffe1438b233db7a62443073a8eee3514a48d78b58f487893f696a8bf5"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/TestSupportProject.cs",
+      "sha256": "8d3c779c22e0574dc2eb385d44b928494e5557b13ac21ec1f5c16b3de40e056e"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/Traits.cs",
+      "sha256": "45e20ef472d54ac7a523ac934a90fac35eebe8a764629568688db49e2a6f2a9a"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.ScopedFixtures.cs",
+      "sha256": "f128a2c8bdfb89626d4ae9044dfe9796cd658628d83e9b67d1586c7afd6fec67"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ResourceGovernanceHostedPacingTests.cs",
+      "sha256": "5b35d9cb2f4a446171ba77691292c9b56457da5cb9a929fc6ea11cab93fbedc8"
+    }
+  ],
+  "scope": "Ordinary non-explicit Hosting discovery;42 explicit process rows receive no ordinary credit and retain deliberate controller qualification. Native filter excludes exact explicit method set, and full145 must equal disjoint135+10."
+}

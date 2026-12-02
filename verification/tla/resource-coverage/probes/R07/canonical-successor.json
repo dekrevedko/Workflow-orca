@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "baseRevision": "97f7cca8fc62ad1446f2f13d61f7201fa61db4a5",
+  "implementationRevision": "de595fc7da568ab6cba54f8ff10bd53801dc3b70",
+  "path": "openspec/specs/management-and-querying/spec.md",
+  "beforeSha256": "3993c56dbc8c2782e495f574527f95f00492acd974019428703e790503dbd703",
+  "afterSha256": "650a9e4c0e0677da842d0f9adf92d03307522b447eb87072893f4b3292a2b1de",
+  "reviewPath": "verification/tla/resource-coverage/R07-astra-legacy-implementation-review.md",
+  "reviewSha256": "9c43db84d94c072efa1423dc0c3dbdbd941348323fd9dbc5cdf9270646f14b99"
+}

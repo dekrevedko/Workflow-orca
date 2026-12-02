@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "id": "repair-durable-resume-metadata",
+  "entryCommit": "f31435adca42d46e9aa6ac12f2d23145ae856fac",
+  "sourceProductUnchanged": false,
+  "durablePersistenceSourceUnchangedSinceCapture": true,
+  "proposalSha256": "eb8f5664db6e98da1348aee77958a94ffb375cadfdfb11e4418c3e928328d015",
+  "designSha256": "f17a1906a6f05f9814f8d1c2ce0c3b070de521675f4daabbc33a50ca7ccadd66",
+  "testDesignPath": "verification/tla/durable-coverage/D01-resumed-metadata-test-design.md",
+  "testDesignSha256": "4307e073dc226ae6bef036c6b2225d6b8e2576e72b79bb66ff256c2107c30d6b",
+  "deltaPath": "openspec/changes/repair-durable-resume-metadata/specs/durable-resume-metadata/spec.md",
+  "deltaSha256": "3dc603ff71ca790181e296d425a7dbfe645eb74e82549c1234bd64116c2e77ef",
+  "canonicalPath": "openspec/specs/durable-resume-metadata/spec.md",
+  "canonicalSha256": "860b9641033e9a960428520293db45087249352bf5bd0ea4a34f0f1cef1cbc72",
+  "canonicalText": "# Durable resumed-event metadata\n\n## Purpose\n\nPreserve accepted metadata and trustworthy awaited payload binding through durable replay, checkpoint and exact consumption, with explicit compatibility and qualification scope.\n\n## Requirements\n\n### Requirement: Durable resumes preserve original inbound metadata\nBoth active-wait matching and buffered registration matching SHALL preserve the\naccepted event's own ID, name/version, correlation, original UTC occurrence,\nnullable original causation and fixed-codec payload through facts, pending state,\ncheckpoint/reload and first eligible step consumption. Original time/cause SHALL\nremain separate from matched fact identity, command causation and match time.\nLegacy records lacking the new original fields SHALL use null original cause and\nstored match time, never the current clock. Kernel matches without an inbound\nenvelope SHALL retain registered-wait fallback. [DR-062; AC-643]\n\n#### Scenario: Match and occurrence clocks differ\n- **WHEN** an accepted inbound event matches before or during wait registration and a replacement later drives the persisted resume\n- **THEN** the first eligible consumer observes the independently supplied original metadata, while the fact retains its own match time and identity\n\n#### Scenario: Historical metadata is absent\n- **WHEN** a new reader loads an actual pre-change matched fact or pending checkpoint without original fields\n- **THEN** it deterministically preserves known old fields with null original cause and stored match time, without inventing original metadata\n\n### Requirement: Durable typed materialization uses the awaited nominal binding\nThe exact owned wait obligation SHALL persist a versioned awaited nominal\npayload-type verifier or explicit payloadless marker, retained across pending\nreconciliation and all pre-consumption execution checkpoints. Durable resumed\nmaterialization SHALL check it before decoding. Structural legacy waits MAY use\ntheir exact trusted authored descriptor. Dynamic waits without trustworthy proof,\npayloadless waits with submitted bytes, malformed/unknown proof and authored-proof\ndisagreement SHALL NOT authorize arbitrary typed materialization. The verifier\nSHALL use the documented closed-type nominal identity, not claim exact Type-object\nidentity over arbitrary load contexts, and SHALL NOT become routing/dedup identity\nor cause reverse type loading, scanning or a new registration API. The public\ndynamic descriptor SHALL preserve name/version; no reconstructed generic-instance\nguarantee is added. [DR-063; AC-644]\n\n#### Scenario: New process checks a dynamic typed resume\n- **WHEN** a dynamic descriptor not declared by any structural wait or Publish resumes in a new process\n- **THEN** the known compatible typed descriptor materializes the preserved value and a distinct JSON-compatible nominal payload type with the same wire name/version is rejected before decoding\n\n#### Scenario: Payloadless or unprovable legacy dynamic data contains typed bytes\n- **WHEN** a same-route payload is present but the awaited descriptor is payloadless or an old dynamic obligation lacks a trustworthy binding\n- **THEN** typed materialization fails closed instead of guessing an awaited type from the bytes, ingress descriptor, current clock or unrelated cache\n\n#### Scenario: Type name changes without wire identity changes\n- **WHEN** an application renames its CLR payload type or changes its assembly identity while retaining explicit wire name/version\n- **THEN** routing identity remains unchanged, but old persisted nominal bindings are not silently reinterpreted as the new type and require separately qualified drain/migration compatibility\n\n### Requirement: Retry parking commits exact resume consumption\nAn entered attempt's retry transition SHALL consume its exact prior resume once\nin the same expected-version commit as positive-backoff timer parking and the\nresulting checkpoint. Before the retry timer fires, the prior pending resume SHALL\nbe absent from aggregate and checkpoint and its consumed fact SHALL be recorded\nonce. A later retry/following step SHALL not re-expose that envelope. Ordinary\nstructural Delay, budget yield and throttle queueing before eligible consumption\nSHALL retain it. StepOperationId/attempt and physical-effect authority retain their\nexisting contracts. [DR-064; AC-645]\n\n#### Scenario: Failed resumed body parks for positive backoff\n- **WHEN** a body has observed its resume and the retry policy commits a timer-backed retry\n- **THEN** exact consumption and cleared pending state are visible before timer advancement and the later retry has no old envelope, with the same logical operation and next policy ordinal\n\n#### Scenario: Structural delay precedes the consumer\n- **WHEN** a matched continuation parks at a structural delay or admission/throttle boundary before eligible business consumption\n- **THEN** that checkpoint retains its exact pending metadata and binding rather than consuming them as retry cleanup\n\n### Requirement: Durable metadata qualification states compatibility and review scope\nThe change SHALL retain old-writer bytes, deterministic current-source metadata\nand journal assertions, representative source-removal failures, exact discovery and\nactual cold-process PostgreSQL/SQL Server proof before source qualification. It\nSHALL state public/persisted DTO changes and the legacy dynamic drain requirement\nin numbered requirements, phase/prerelease records and source mapping. Local,\nhosted, native, provider and mixed-version claims SHALL be limited to actual\nexecutions. Commissioned same-session Astra reviews SHALL be labeled technical\npeer reviews, not represented as outside-session owner approval. [DR-065; AC-646]\n\n#### Scenario: Candidate is handed to a reviewer\n- **WHEN** the candidate claims D01 source qualification\n- **THEN** its exact tested tree, positive/negative evidence, original metadata and binding compatibility, review provenance and local/hosted limits are recorded separately from merge authority\n",
+  "requirementCount": 4,
+  "numberedRequirements": [
+    "DR-062",
+    "DR-063",
+    "DR-064",
+    "DR-065"
+  ],
+  "acceptanceRequirements": [
+    "AC-643",
+    "AC-644",
+    "AC-645",
+    "AC-646"
+  ],
+  "reviewKind": "commissioned-Astra-6.2-same-authoring-session-technical-peer-review",
+  "outsideSessionOwnerApproval": false,
+  "oldWriterCapturePath": "openspec/changes/repair-durable-resume-metadata/artifacts/old-writer-capture.json",
+  "oldWriterCaptureSha256": "3abdce12cbe485cc3d9179c59d0f3972af8f1b73d71db3934cac2af4eb21f512",
+  "edits": [
+    {
+      "path": "docs/specs/16-requirements-durable-driver.md",
+      "beforeSha256": "724a46c2459b6a1cac59d7fc39170055b5ce08614c8a3d73dc93ccb046df8b22",
+      "afterSha256": "e27e53392cb284f87a7b080b4b55c38447f2683438112d8959886e7a3e34ade3",
+      "append": "\n## D01 durable resumed metadata (2026-11-28)\n\n- **DR-062** Both accepted-event match writers SHALL preserve original UTC occurrence and nullable original causation separately from fact match time/identity through pending state, checkpoint/reload and first eligible consumer. Old missing fields use stored match time and null cause; kernel matches preserve registered-wait fallback. [durable-resume-metadata; AC-643]\n- **DR-063** An exact owned wait obligation SHALL retain a versioned nominal awaited payload binding across replay and pre-consumption checkpoints. Strict durable materialization checks it before codec; payloadless, missing legacy dynamic, malformed/unknown or authored-conflicting proof cannot authorize arbitrary typed bytes. The verifier is not wire/dedup identity, exact Type-object equality across arbitrary load contexts or a reverse-loading/registration mechanism. Dynamic public descriptors preserve name/version without a generic-instance reconstruction promise. [durable-resume-metadata; AC-644]\n- **DR-064** Positive retry backoff SHALL consume the entered attempt's exact resume once in the expected-version timer/checkpoint commit before timer advancement. Retry/following context has no old envelope; ordinary structural Delay, admission yield and throttle queueing preserve pending context. Existing logical-attempt and physical-work contracts remain. [durable-resume-metadata; AC-645]\n- **DR-065** Qualification SHALL retain real old bytes, independent metadata/journal assertions, source-removal controls, exact discovery and actual cold-process PostgreSQL/SQL Server evidence, with public/persisted changes and legacy drain compatibility stated. Commissioned same-session agent checks SHALL be labeled technical peer review, separately from hosted/native/provider/version and owner/external merge claims. [durable-resume-metadata; AC-646]\n",
+      "replacements": []
+    },
+    {
+      "path": "docs/specs/12-acceptance-criteria.md",
+      "beforeSha256": "0bda32ee26c40eb7a31240562d4b3d2c06d994e9e2089d09fb37fcdad05d0e93",
+      "afterSha256": "befbc6baf9e42d897207ef5721166efb1daaf9ebaab6ae2dbaae1b633986e899",
+      "append": "\n## D01 durable resumed metadata acceptance (2026-11-28)\n\n- **AC-643** Structural/dynamic typed/payloadless active/buffered schedules with null/present cause retain independently chosen event/correlation/version, original UTC occurrence/cause and fixed-codec payload through actual first-body capture, matched-tail and materialized-zero-tail checkpoints. Fact and command identities/times stay distinct. [DR-062]\n- **AC-644** A cold process resumes an otherwise undeclared dynamic typed descriptor and rejects a distinct JSON-compatible nominal payload type with the same wire header before codec. Payloadless typed bytes, absent legacy dynamic proof, malformed/unknown tokens and authored-proof conflict fail closed; structural legacy exact-descriptor and no-payload/kernel controls remain. Nominal type rename/assembly compatibility and wire identity are qualified separately. [DR-063]\n- **AC-645** Entered-body failures with zero/positive backoff consume exactly once; inspect journal and reloaded pending state before timer firing, then verify null retry context, stable StepOperationId and next ordinal. Delay/admission/throttle controls retain the resume before eligible consumption; stale/repeated input cannot consume its successor. [DR-064]\n- **AC-646** Actual pre-change codec/provider JSON bytes, positive/negative source controls, exact no-skip/nonzero names and four real PostgreSQL/SQL Server cold-process schedules accompany the tested source/API/package cut. No old-reader/rolling/rename/native/hosted/external approval claim follows from an unexecuted lane or same-session agent review. [DR-065]\n",
+      "replacements": []
+    },
+    {
+      "path": "docs/specs/13-phasing-and-open-questions.md",
+      "beforeSha256": "69b9065234144bbec437c27b343bcfb469ccc24abb782ea96d1cced231432ec5",
+      "afterSha256": "3dc96d32e3981b460ceeb581d8fc40f2f26b12c9afde6705dafa274b218f6d77",
+      "append": "",
+      "replacements": [
+        {
+          "before": "### Deferred capabilities\n",
+          "after": "### Durable resume metadata source and upgrade boundary\n\nAt the D00 baseline80bb8234 the shared public CausationEventId getter exists, but\nthe durable factory supplies null and uses matched fact time as occurrence.\nThis is a visible source conformance gap, not a deferred public API promise.\nThe repair and its exact current qualification are tracked by\n`repair-durable-resume-metadata` (DR-062–065, AC-643–646); canonical synchronization\nalone does not establish implementation or hosted/release approval.\n\nThe candidate adds optional original metadata on persisted matched/pending DTOs\nand an awaited nominal payload verifier on the exact owned wait obligation.\nStrict materialization cannot recover a trustworthy type for legacy dynamic\nactive/pending waits that lack proof: drain them with the compatible old build or\nqualify a separate migration before upgrade. Original missing cause/time falls\nback to null/stored match time. Explicit name/version wire identity remains\nstable, but old nominal payload bindings are not silently reinterpreted after a\nCLR/assembly identity change. Mixed readers/writers, rolling upgrades, arbitrary\nload contexts and native/provider/release claims require their own evidence.\nThis adds no deferred registry member or public registration API.\n\n### Deferred capabilities\n"
+        }
+      ]
+    },
+    {
+      "path": "docs/prerelease-notes.md",
+      "beforeSha256": "148ebf96a2eaf397fdb9ccaf2e32e7c8f7300c7fe363044a00ac82552748d107",
+      "afterSha256": "4ad5087faa3bf5adf6e2c384431a419b394155f8d9d223096e37698fe43c6eae",
+      "append": "",
+      "replacements": [
+        {
+          "before": "## Unreleased — addressed DAG wakes\n",
+          "after": "## Unreleased — durable resumed metadata and continuation conformance\n\nThe candidate preserves accepted original occurrence and nullable causation through\ndurable match/replay/checkpoint into the first consuming StepContext, separately\nfrom the matched fact's own time and identity. New dynamic waits retain an awaited\nnominal payload verifier and reject same-header wrong-type materialization after\nprocess replacement. Public persisted DTOs gain optional members; existing\nconstructors remain. Positive retry backoff records exact old-resume consumption\nbefore parking; ordinary pre-consumer Delay retains the envelope.\n\n**Upgrade boundary:** legacy dynamic active/pending waits have no trustworthy\nawaited payload proof. Drain them using the compatible previous build or qualify\na separate migration before upgrading. Missing original fields retain deterministic\nnull-cause/match-time fallback. This is not a mixed-version/rolling, CLR/assembly\nrename materialization, native or released-version qualification.\n\nThe inherited ephemeral E04/E06 changes also include user-visible runtime/API\nconformance: exact resource-grant ownership, resumed-event retention and nullable\nCausationEventId, timer rollback/manual dispatch cancellation, and structural\nwait timeout inside Parallel/ForEach joining as the child's outcome under the\nexisting contract. They are not merely verification additions. Actual local,\nhosted and owner/external review status remains with the corresponding evidence\nand supplied-review follow-up; same-session technical agents are labeled as such.\n\n## Unreleased — addressed DAG wakes\n"
+        }
+      ]
+    },
+    {
+      "path": "docs/normative-source-map.md",
+      "beforeSha256": "7cb1cf7d4678bc897198627ab261e2e50c6040b83a310cf87ce7758e07e2ac40",
+      "afterSha256": "e69be6a4734e9570fe8f4bc6e09b2c5a849812627c200b8387f035cfc8bff35c",
+      "append": "",
+      "replacements": [
+        {
+          "before": "| `durable-runtime` | `06`, `16` | `DU`, `DR` |",
+          "after": "| `durable-runtime` | `06`, `16` | `DU`, `DR` |\n| `durable-resume-metadata` | `16` (DR-062–065), `12` (AC-643–646), `13` §13.4 | `DR`, `AC` |\n| `ephemeral-continuation-ownership` | `12` (AC-639–642), `17-matrix` | `AC` |"
+        }
+      ]
+    }
+  ]
+}

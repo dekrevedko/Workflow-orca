@@ -1,0 +1,15 @@
+# Receipt GC fixture review
+
+Two Astra 6.2 peers reviewed the test-only design, implementation and local native evidence in this authoring session. These reviews are not outside-author, owner, deployment or merge approval.
+
+The reviewed implementation manifest is `c1cac6209b7b42b0a9e123117338f08c32f4824e9be680bbe655737193553120`; the fixed test file is SHA-256 `610d807e481d1c288716042909246efcc0b24c2414bb9d9a794b48e242f98177`. The private factory changes; the original four-row method, its query/cancellation/weak-reference assertions and the source suffix after `DependencyMarker` remain byte-exact. The six declarations and 691 test identities remain unchanged. Only historical evidence pins the earlier source bytes; no current digest update or contract amendment is needed.
+
+The reviewed design uses one fresh, preselected auxiliary ID on the engine's actual execution lane, after the ordinary old and pressure starts. It observes the submitted task and blocked lane tail, then the old receipt. Host stop must remain incomplete until `finally` releases that tail, and must return `Completed` before disposal and collection. This avoids blocking the enqueue-retry caller during startup. It adds no GC retry, collection, sleep or production behavior.
+
+Both peers independently verified the raw retained-registry mutation: four passing rows before, four failures specifically at the existing `dependency.IsAlive` assertion, and four passing rows after byte-exact runtime source restoration. Released authority and cancellation assertions precede the GC failure and remain intact. They also verified 25 fresh native processes/100 passing focused rows and the full 691 exact identities with all sixteen counters.
+
+The compact evidence additionally contains the 47 passing Ephemeral contract guards, warnings-as-errors build with zero warnings/errors, actual native exit files, source patch and diagnostic root log. The final five-file checkpoint manifest and archive are checked before commit. The local archive is 294,640 bytes with SHA-256 `62adf6de2178cd5a9088fe4729c8dadcefd503c34944ae4e9fad3f6016e7e624`; all 111 entries include a payload manifest. The heap dump and diagnostic tool installation remain ignored locally.
+
+The controlled pressure-path dump proves a competing live lane root in that diagnostic schedule. The historical hosted failure's precise root was not captured. Host `Completed` proves ledger drain, not that every CLR epilogue has returned. Earlier selector-timeout and incomplete line-label trials receive no final qualification credit. The permanent auxiliary-lane proof is distinct from the temporary pressure diagnostic.
+
+These source and native approvals apply to the isolated candidate at parent `d6a5468d` with the one declared changed test file. The reviewed checkpoint must receive its own actual-head hosted tests; record that result read-only on PR54 and in ignored final evidence rather than relabeling the earlier R00–R08 packet or adding a self-referential status commit.

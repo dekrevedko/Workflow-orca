@@ -220,6 +220,8 @@ public sealed partial class RetentionInterleavingTests
     private sealed class TestClock : TimeProvider
     {
         private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 10, 17, 12, 0, 0, TimeSpan.Zero));
+        private readonly List<ServiceTimerProbe> serviceTimers = [];
+        internal IReadOnlyList<ServiceTimerProbe> ServiceTimers { get { lock (serviceTimers) return serviceTimers.ToArray(); } }
         internal int Created; internal int Active; internal TimeSpan WallJump;
         public override DateTimeOffset GetUtcNow() => time.GetUtcNow() + WallJump;
         public override long GetTimestamp() => time.GetTimestamp();
@@ -227,14 +229,51 @@ public sealed partial class RetentionInterleavingTests
         internal void Advance(TimeSpan delta) => time.Advance(delta);
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            Created++; Active++;
-            return new Timer(time.CreateTimer(callback, state, dueTime, period), () => Active--);
+            Interlocked.Increment(ref Created); Interlocked.Increment(ref Active);
+            var probe = state is global::OrcaCore.Engine.Ephemeral.Timers.EphemeralTimerService ? new ServiceTimerProbe() : null;
+            var inner = time.CreateTimer(value => { probe?.Fired(); callback(value); }, state, dueTime, period);
+            var timer = new Timer(inner, () => Interlocked.Decrement(ref Active), probe, GetUtcNow);
+            if (probe is not null)
+            {
+                probe.Bind(timer);
+                probe.Armed(GetUtcNow(), dueTime);
+                lock (serviceTimers) serviceTimers.Add(probe);
+            }
+            return timer;
         }
-        private sealed class Timer(ITimer inner, Action closed) : ITimer
+        internal readonly record struct TimerObservation(ITimer Identity, DateTimeOffset? Deadline, int Arms, int Fires, int Disposals, bool IsArmed);
+        internal sealed class ServiceTimerProbe
+        {
+            private readonly object gate = new();
+            private ITimer identity = null!;
+            private DateTimeOffset? deadline;
+            private int arms, fires, disposals;
+            private bool armed;
+            internal void Bind(ITimer timer) { lock (gate) identity = timer; }
+            internal void Armed(DateTimeOffset now, TimeSpan due)
+            {
+                lock (gate)
+                {
+                    armed = due != Timeout.InfiniteTimeSpan;
+                    deadline = armed ? now + due : null;
+                    if (armed) arms++;
+                }
+            }
+            internal void Fired() { lock (gate) { fires++; armed = false; } }
+            internal void Disposed() { lock (gate) { disposals++; armed = false; } }
+            internal TimerObservation Observe() { lock (gate) return new(identity, deadline, arms, fires, disposals, armed); }
+        }
+        private sealed class Timer(ITimer inner, Action closed, ServiceTimerProbe? probe, Func<DateTimeOffset> now) : ITimer
         {
             private int disposed;
-            public bool Change(TimeSpan dueTime, TimeSpan period) => inner.Change(dueTime, period);
-            public void Dispose() { if (Interlocked.Exchange(ref disposed, 1) == 0) { inner.Dispose(); closed(); } }
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                var at = now();
+                var changed = inner.Change(dueTime, period);
+                if (changed) probe?.Armed(at, dueTime);
+                return changed;
+            }
+            public void Dispose() { if (Interlocked.Exchange(ref disposed, 1) == 0) { inner.Dispose(); closed(); probe?.Disposed(); } }
             public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
         }
     }

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 4,
+  "names": [
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.InterleavedCheckpointLoadMustNotCommitPublishTwice(afterTail: False)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.InterleavedCheckpointLoadMustNotCommitPublishTwice(afterTail: True)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.PositionOnlyCommitRejectsASecondHostAtTheOldVersion(fiberFailure: False)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.PositionOnlyCommitRejectsASecondHostAtTheOldVersion(fiberFailure: True)"
+  ],
+  "sourceTestPath": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
+  "sourceTestSha256": "b1f32a55e40152eedb0aea616d697d70bca2d9a1bf695175e7cb5a697eb10ee8",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
+      "sha256": "b1f32a55e40152eedb0aea616d697d70bca2d9a1bf695175e7cb5a697eb10ee8"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/RuntimePositionCertification.cs",
+      "sha256": "1f0f51b03283c9fec5aed51cc5f0aee5c0adb9c87880f63bfef2b23836dd2e21"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
+      "sha256": "971fca677bd74bbfb42d2a2c41ee3fdd2285954abc1778c237edcd602f921d79"
+    }
+  ]
+}

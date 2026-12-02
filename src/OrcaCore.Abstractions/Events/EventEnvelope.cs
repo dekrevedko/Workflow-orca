@@ -8,6 +8,8 @@ namespace OrcaCore;
 public sealed class EventEnvelope
 {
     private readonly byte[] payload;
+    private readonly string? payloadTypeBinding;
+    private readonly bool strictDurableBinding;
 
     internal EventEnvelope(
         EventId eventId,
@@ -15,10 +17,35 @@ public sealed class EventEnvelope
         CorrelationId correlationId,
         DateTimeOffset occurredAt,
         ReadOnlyMemory<byte> payload)
+        : this(eventId, eventContract, correlationId, occurredAt, payload, null)
+    {
+    }
+
+    internal EventEnvelope(
+        EventId eventId,
+        WorkflowEventContract eventContract,
+        CorrelationId correlationId,
+        DateTimeOffset occurredAt,
+        ReadOnlyMemory<byte> payload,
+        EventId? causationEventId)
+        : this(eventId, eventContract, correlationId, occurredAt, payload, causationEventId, null, false)
+    {
+    }
+
+    internal EventEnvelope(
+        EventId eventId,
+        WorkflowEventContract eventContract,
+        CorrelationId correlationId,
+        DateTimeOffset occurredAt,
+        ReadOnlyMemory<byte> payload,
+        EventId? causationEventId,
+        string? payloadTypeBinding,
+        bool strictDurableBinding)
     {
         EventId = eventId ?? throw new ArgumentNullException(nameof(eventId));
         EventContract = eventContract ?? throw new ArgumentNullException(nameof(eventContract));
         CorrelationId = correlationId ?? throw new ArgumentNullException(nameof(correlationId));
+        CausationEventId = causationEventId;
         if (occurredAt == default)
         {
             throw new ArgumentException("Occurrence time must be non-default.", nameof(occurredAt));
@@ -26,6 +53,9 @@ public sealed class EventEnvelope
 
         OccurredAt = occurredAt.ToUniversalTime();
         this.payload = payload.ToArray();
+        this.payloadTypeBinding = payloadTypeBinding;
+        this.strictDurableBinding = strictDurableBinding;
+        if (strictDurableBinding) ResumedPayloadBinding.Validate(payloadTypeBinding);
     }
 
     /// <summary>Gets the event identity used for deduplication.</summary>
@@ -36,6 +66,9 @@ public sealed class EventEnvelope
 
     /// <summary>Gets the request-reply correlation identity.</summary>
     public CorrelationId CorrelationId { get; }
+
+    /// <summary>Gets the optional inbound event that caused this event.</summary>
+    public EventId? CausationEventId { get; }
 
     /// <summary>Gets when the event occurred.</summary>
     public DateTimeOffset OccurredAt { get; }
@@ -56,6 +89,11 @@ public sealed class EventEnvelope
         if (payload.Length == 0)
         {
             throw new InvalidOperationException("The resumed event does not contain a payload.");
+        }
+
+        if (strictDurableBinding && !ResumedPayloadBinding.Allows(payloadTypeBinding, eventContract))
+        {
+            throw new ArgumentException("The requested payload type has no matching durable awaited binding.", nameof(eventContract));
         }
 
         return (TPayload)FixedWorkflowValueCodec.Deserialize(payload, typeof(TPayload))!;

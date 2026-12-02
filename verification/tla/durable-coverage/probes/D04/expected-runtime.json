@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 30,
+  "names": [
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableDeadlineWinnerRaceTests.SelectedTimeout_RemainsWinnerWhenPostSelectionWorkCompletesExecution",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableDeadlineWinnerRaceTests.TimeoutWinnerSelector_SelectsOnceAndDoesNotReobserveTaskCompletion",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.BusinessFailureObservation_UsesSameAbsoluteBoundary(outcome: \"failure\", ticks: -1)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.BusinessFailureObservation_UsesSameAbsoluteBoundary(outcome: \"failure\", ticks: 0)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.BusinessFailureObservation_UsesSameAbsoluteBoundary(outcome: \"failure\", ticks: 1)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.BusinessFailureObservation_UsesSameAbsoluteBoundary(outcome: \"throw\", ticks: -1)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.BusinessFailureObservation_UsesSameAbsoluteBoundary(outcome: \"throw\", ticks: 0)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.BusinessFailureObservation_UsesSameAbsoluteBoundary(outcome: \"throw\", ticks: 1)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.DelayedTimerCallback_UsesAbsoluteDeadlineAtResult(ticks: -1)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.DelayedTimerCallback_UsesAbsoluteDeadlineAtResult(ticks: 0)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.DelayedTimerCallback_UsesAbsoluteDeadlineAtResult(ticks: 1)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.EarlyTimerNotification_RearmsOriginalDeadline",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.ExpiredBeforeFirstDispatch_UsesPersistedOrdinal(ticks: -1, attempts: 1)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.ExpiredBeforeFirstDispatch_UsesPersistedOrdinal(ticks: 0, attempts: 1)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.ExpiredBeforeFirstDispatch_UsesPersistedOrdinal(ticks: 0, attempts: 2)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.InitialTimerArm_ClockRollbackCannotLeavePendingAttemptDisarmed",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.LateFactoryFailure_UsesDeadlineFallbackWithoutDispatch",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.LatePhysicalReturn_AfterCommittedRetryCannotChangeWinner(throwLate: False)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.LatePhysicalReturn_AfterCommittedRetryCannotChangeWinner(throwLate: True)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.RequestedCancellation_IsNotAnEligibleDeadlineRetry(area: \"branch\", byOperator: False)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.RequestedCancellation_IsNotAnEligibleDeadlineRetry(area: \"branch\", byOperator: True)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.RequestedCancellation_IsNotAnEligibleDeadlineRetry(area: \"item\", byOperator: False)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.RequestedCancellation_IsNotAnEligibleDeadlineRetry(area: \"item\", byOperator: True)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.RequestedCancellation_IsNotAnEligibleDeadlineRetry(area: \"root\", byOperator: False)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.RequestedCancellation_IsNotAnEligibleDeadlineRetry(area: \"root\", byOperator: True)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.TimelyBusinessReturn_SurvivesCaptureCrossingDeadline(area: \"branch\")",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.TimelyBusinessReturn_SurvivesCaptureCrossingDeadline(area: \"item\")",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.TimelyBusinessReturn_SurvivesCaptureCrossingDeadline(area: \"root\")",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.TimelySelectedResult_SurvivesDelayedAppendOnSameClock",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.TimerCleanup_DoesNotHoldOwnershipWhileQuiescingCallback"
+  ],
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableStepOutcomeConformanceTests.cs",
+      "sha256": "13fd5d601014fde31a315dd5dbd1103a0432cbb9f3a2516b3bf2e3526f1a783c"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableDeadlineWinnerRaceTests.cs",
+      "sha256": "177c54ff66a6bd2fc877dfc846c8354826fc4c02c0aee7e5a853498dca0fe26c"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Support/DurableTestProvider.cs",
+      "sha256": "634ad2d1832b6bb011dccb47874a65b2b55c2e939d931d7e961a0d8914b305fd"
+    }
+  ]
+}

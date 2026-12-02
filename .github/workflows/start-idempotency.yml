@@ -7,7 +7,9 @@ on:
       - 'verification/tla/start-idempotency/**'
       - 'verification/tla/start-key-retirement/**'
       - 'verification/tla/toolchain.json'
+      - 'verification/tla/ephemeral-coverage/qualification-suites.json'
       - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
       - '.github/workflows/start-idempotency.yml'
       - 'src/OrcaCore.Engine.Ephemeral/**'
       - 'src/OrcaCore.Abstractions/**'
@@ -25,7 +27,9 @@ on:
       - 'verification/tla/start-idempotency/**'
       - 'verification/tla/start-key-retirement/**'
       - 'verification/tla/toolchain.json'
+      - 'verification/tla/ephemeral-coverage/qualification-suites.json'
       - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
       - '.github/workflows/start-idempotency.yml'
       - 'src/OrcaCore.Engine.Ephemeral/**'
       - 'src/OrcaCore.Abstractions/**'
@@ -50,17 +54,22 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/qualification-checkout.json
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
       - name: Check start protocol and controls with private Java
-        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/start-idempotency -ModuleName StartIdempotency -OutputDirectory .codex-run/start-model
+        run: ./scripts/verification/Invoke-EphemeralProtocolQualification.ps1 -Case StartIdempotency -OutputDirectory .codex-run/start-model
       - name: Exercise the corresponding C# start paths
         if: ${{ !cancelled() }}
         run: dotnet test tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj -c Release --filter "FullyQualifiedName~ConcurrentStartTests|FullyQualifiedName~StartKeyConflictAndHostModeMismatchUseClosedResults" --logger "trx;LogFileName=starts.trx" --results-directory .codex-run/start-tests
       - name: Check retention and key reuse with private Java
         if: ${{ !cancelled() }}
-        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/start-key-retirement -ModuleName StartKeyRetirement -OutputDirectory .codex-run/retirement-model
+        run: ./scripts/verification/Invoke-EphemeralProtocolQualification.ps1 -Case StartKeyRetirement -OutputDirectory .codex-run/retirement-model
       - name: Exercise replay across lifetime retirement
         if: ${{ !cancelled() }}
         run: dotnet test tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj -c Release --filter "FullyQualifiedName~RetentionInterleavingTests|FullyQualifiedName~TerminalRetentionTests|FullyQualifiedName~RetentionSweepTests" --logger "trx;LogFileName=retirement.trx" --results-directory .codex-run/start-tests
@@ -71,6 +80,7 @@ jobs:
           name: start-idempotency-evidence
           include-hidden-files: true
           path: |
+            .codex-run/qualification-checkout.json
             .codex-run/start-model/*.json
             .codex-run/start-model/*/tlc.log
             .codex-run/start-model/*/*.cfg

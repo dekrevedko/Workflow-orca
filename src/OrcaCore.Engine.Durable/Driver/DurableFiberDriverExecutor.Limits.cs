@@ -44,7 +44,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     requeueSelected: true)
             };
             RemoveConsumedObligation(ownedObligations, consumedWaitId);
-            var staged = await context.Processor.ProcessAsync(
+            var staged = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 new DurableStepCompletedCommand(
                     CommandId.New(),
                     context.InstanceId,
@@ -55,7 +55,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     ExpectedStreamVersion = currentVersion,
                     ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId)
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken)).ConfigureAwait(false);
             return staged.Outcome == DurableCommandOutcome.Committed
                 ? new BranchReturnCommit(execution, staged.StreamVersion, null)
                 : new BranchReturnCommit(execution, currentVersion, Conflict(staged));
@@ -87,12 +87,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             return new BranchReturnCommit(execution, currentVersion, terminal);
         }
 
-        var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations);
-        var committed = await context.Processor.ProcessAsync(
+        var occurredAt = context.TimeProvider.GetUtcNow();
+        var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations, occurredAt);
+        var committed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableStepCompletedCommand(
                 CommandId.New(),
                 context.InstanceId,
-                context.TimeProvider.GetUtcNow(),
+                occurredAt,
                 $"{instruction.Path}:branch-return",
                 BuildEnvelope(context, execution, state, ownedObligations))
             {
@@ -102,7 +103,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 CancelTimerIds = cleanup.TimerIds,
                 TerminalFiberIds = cleanup.TerminalFiberIds
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)).ConfigureAwait(false);
         return committed.Outcome == DurableCommandOutcome.Committed
             ? new BranchReturnCommit(execution, committed.StreamVersion, null)
             : new BranchReturnCommit(execution, currentVersion, Conflict(committed));
@@ -129,12 +130,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             exception.Message);
         execution = FailFiberAndAncestors(execution, fiber, failure);
         RemoveConsumedObligation(ownedObligations, consumedWaitId);
-        var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations);
-        var failedReturn = await context.Processor.ProcessAsync(
+        var occurredAt = context.TimeProvider.GetUtcNow();
+        var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations, occurredAt);
+        var failedReturn = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableStepFailedCommand(
                 CommandId.New(),
                 context.InstanceId,
-                context.TimeProvider.GetUtcNow(),
+                occurredAt,
                 $"{instruction.Path}:branch-return",
                 $"{failure.Code}: {failure.Message}",
                 BuildEnvelope(context, execution, state, ownedObligations))
@@ -145,7 +147,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 CancelTimerIds = cleanup.TimerIds,
                 TerminalFiberIds = cleanup.TerminalFiberIds
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken)).ConfigureAwait(false);
         return failedReturn.Outcome == DurableCommandOutcome.Committed
             ? DurableSegmentResult.Terminal
             : Conflict(failedReturn);

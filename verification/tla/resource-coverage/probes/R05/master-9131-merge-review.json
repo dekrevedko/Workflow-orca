@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "parentRevision": "f36c9dc988ce0e1a187bd3c0fa7892707b578320",
+  "incomingMaster": "9131aacc9b33e66d1e74944af0129795fc9367ac",
+  "files": [
+    {
+      "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
+      "sha256": "b8e88ce642dff888e905b9db4dbaa0e89371cc3f9adeaecfa6f4f6b643e44ae3"
+    },
+    {
+      "path": "scripts/verification/Invoke-ResourceAdmissionQualification.ps1",
+      "sha256": "a937041c92958de5181a7055bf97890c2523a2a6e486eaa540b27a559064e93b"
+    },
+    {
+      "path": "scripts/verification/Invoke-ResourceOwnershipQualification.ps1",
+      "sha256": "555339d722159c76e848ac0f80e2d8268713404d73edcd7624063afe5435a857"
+    },
+    {
+      "path": "scripts/verification/Invoke-ResourceResizeQualification.ps1",
+      "sha256": "b1b983cb4d629e04d0ddcc85b31a57c9d1ffa9b25f53e6bd139b85abdf0196e0"
+    },
+    {
+      "path": "scripts/verification/Invoke-ResourceWakeQualification.ps1",
+      "sha256": "93a515ba7802dadbda3c3846459dbe7957b4c613cc94ffba6e3f4acccd733757"
+    },
+    {
+      "path": "scripts/verification/test_resource_admission_controls.py",
+      "sha256": "b9d99cc8fb8c7ce4ec4e72d71c28bf3e2f54b2d5a6bfe681c3ee7721d6e7eeb1"
+    },
+    {
+      "path": "scripts/verification/test_resource_ownership_controls.py",
+      "sha256": "8488e27fc749c3aafd083ae5693be0cbf830ce68a0a389ba888c203a11498f6c"
+    },
+    {
+      "path": "scripts/verification/test_resource_resize_controls.py",
+      "sha256": "cfbdf03638ee55c12cba4ada219bafd2b4e816bf87d1acbe8c40f9c79410cbfb"
+    },
+    {
+      "path": "scripts/verification/test_resource_settlement_controls.py",
+      "sha256": "de73cb173886b9bb7e95e4d800ecdbfe6a7094d4876bae46d27a93061100f35f"
+    },
+    {
+      "path": "scripts/verification/test_resource_settlement_qualification.py",
+      "sha256": "e1a903de69d5ac578b97e8934c72f6ac1bcdbba9ba3797ad214d7b67725a6001"
+    },
+    {
+      "path": "scripts/verification/test_resource_wake_controls.py",
+      "sha256": "62ce81e91a798476da6c01016437a7493ac643428d1b0505f6b48f4ab0c5ba10"
+    },
+    {
+      "path": "src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs",
+      "sha256": "01c278865cc843ef5903a12268070914795062f57895df8d7c13f8db728a07b8"
+    },
+    {
+      "path": "src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj",
+      "sha256": "004119e6e1cf9d24732b98205fda2bff0d98dd8d93a1be9cc089c0cc24b96957"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
+      "sha256": "e37e3f649c50977f7236e1dd4753b5ce553cb565a486c1a18359781690d38adf"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
+      "sha256": "ea14a1317145f26c58c858396e76767a37feb69bfe56fa18af16e88ce0be3a6f"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
+      "sha256": "1693d3bfa5098ea69a6b07c0f5e12e65a597d7730a12a9c586dd10e6c5c3e41e"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DagRunCertification.FirstUsableWake.cs",
+      "sha256": "c4ab3e2586cfb7eab753fc35cfa07e56245ebd5e9a425de01426e3bd2bd4f7e9"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
+      "sha256": "7d2473280ef52294fe3d8b463174dff72c0ae5f0621acc53ffdeac57ad7b84f5"
+    },
+    {
+      "path": "tools/measure-observer-cost/README.md",
+      "sha256": "2c1bf5ab6e87d1567d9186bd757cee1fc0fdbfcce06d5af46fda25b62e2fb6e4"
+    },
+    {
+      "path": "tools/measure-observer-cost/measure.py",
+      "sha256": "88519f460f6dc6e9ca6ce9c550e9d5b3a0d0a4880ee1d33431be6506f8ab2924"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/README.md",
+      "sha256": "d0aafe044a01803aadfa91ac29280041b22e313842d0ec10e0eac3bcedf0df99"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/Verify-SqlProviderListing.ps1",
+      "sha256": "7d1e28421b2c5dcea3b8803a568acd5a28e98cd5a907c39e0bfe4d2659ce1719"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/baseline-a/PostgreSql.jsonl",
+      "sha256": "88a1f8ce5ec364b7f0ebe1baf12544e63cc8d6118af506ce5e3a647a6d3d59f6"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/baseline-a/SqlServer.jsonl",
+      "sha256": "4b7b277bc092f465ed7753b3b7d86961c436643108baab1ca1cbbebcdd0c86ad"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/baseline-a/environment.json",
+      "sha256": "1d6811f2a32f812f5fb2fb2ea214e634c1c9f00b4f71b15fcecb79ce1566828d"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/baseline-b/PostgreSql.jsonl",
+      "sha256": "78b04490333ff0d1003285423d23f5bf54ffb80eb30578f5e9900bbadd095e53"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/baseline-b/SqlServer.jsonl",
+      "sha256": "f9b6c2d5a1e32bd21a319420e872cb585872618eaa96c26600d196f277cf138d"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/baseline-b/environment.json",
+      "sha256": "55c3de9c86297f00c6c317841824a67070d5febc6cfd3417db3902b4809afb86"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/baseline-c/PostgreSql.jsonl",
+      "sha256": "f6abbd3c2e6e6f461bdabe856b24795449ec4e38d917802999c9009a67da1496"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/baseline-c/SqlServer.jsonl",
+      "sha256": "f9aa7456edbd102203a719d3bb0732f45d03a7c4099426a28437f76e84597135"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/baseline-c/environment.json",
+      "sha256": "55c3de9c86297f00c6c317841824a67070d5febc6cfd3417db3902b4809afb86"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/final-a/PostgreSql.jsonl",
+      "sha256": "58ca3cc537196fc7452929f0c001f952f327ee993b50edc23873438d36704709"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/final-a/SqlServer.jsonl",
+      "sha256": "62d30b07f500995ff3fd3b9e9304e3939092a30c0974ac09dbb58cfcb404de2e"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/final-a/environment.json",
+      "sha256": "878421b0e677a6d8e1c6e1a2aeb90b9b5f16b91ffbe87b3b8c8dd9d7ac31385c"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/final-b/PostgreSql.jsonl",
+      "sha256": "cbd9b39db2f076182dfa7378f308d3a078c1156acba99555c8c102e0620f836f"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/final-b/SqlServer.jsonl",
+      "sha256": "e9ae700de465eafc2f1bffd9ef46adda1e8043e9514c6d482715cf7b44151121"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/final-b/environment.json",
+      "sha256": "d6430f7e3c642d79af6cd668a174812f0835f0b24fdfaba7619dd217fd3520ad"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/final-workflow/PostgreSql-a.jsonl",
+      "sha256": "7856aab388c58568c1a5ec96e1586a29a6013e2839b332636340f01090d9360b"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/final-workflow/PostgreSql-b.jsonl",
+      "sha256": "8d571f1824c5f17443339c2235d03fce96c926f104878eeb160efce54e63278a"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/final-workflow/SqlServer-a.jsonl",
+      "sha256": "83b1ece61d7378c507ce07be7c8c8fab77806c5e7ac95d45c970f21e6174c54a"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/final-workflow/SqlServer-b.jsonl",
+      "sha256": "fa4d98e7c0d9d75fca5013c02ec6920c96c7427136bac5f7f8757a05eb332c5b"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/final-workflow/metadata.json",
+      "sha256": "01c042531b03a920faaf77eae0ef4e41363469db17acea9dca367e1f7feab19f"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/machine.json",
+      "sha256": "39b8cc2d887492d65535a643e517009b796f36c987e6ec093ba7947bd484dfb4"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/native-audit/ObserverUpdateAudit.cs",
+      "sha256": "ee1597d6fa5a166f03a39a4d36b9614c6b5a78cfdff0a12aa20d8149cf249822"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/native-audit/PostgreSql.counts.jsonl",
+      "sha256": "e356174c8e06e35c019d22932e0868eea86964eb64dff6d324ad85783c35b61f"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/native-audit/SqlServer.counts.jsonl",
+      "sha256": "ea7fe6125f99db35778f0bf2b65499e7ccb82589e4c1168373bcff0fa067aaa8"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/native-audit/metadata.json",
+      "sha256": "8bdf92e1ad05d0ad087f7fc783880034451a5d46c2adcd1e658a50dc0717aac6"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/native-audit/native-attribution.py",
+      "sha256": "2012023013b926562569fe857ad0ab78cc75169496efdb44eb552223494273a0"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/production-a/PostgreSql.jsonl",
+      "sha256": "4fbea29a5ea304e136543998351d84606c0d5ef91ba09b4761ccc01eaf194c16"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/production-a/SqlServer.jsonl",
+      "sha256": "64a32526ba6fa5e38b7f0cb8b62b6edfbbe4d9b3fa2310d1d9bce4bec06a31cb"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/production-a/environment.json",
+      "sha256": "214500ed3c134de1d9b8794e3e8cca02315726b8c81c28260c8e816d4407a808"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/production-b/PostgreSql.jsonl",
+      "sha256": "d33dcd8f42ccd8291421dda39407de1def44b941ad362d82e1d565d619d69f2f"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/production-b/SqlServer.jsonl",
+      "sha256": "4c64f698ff6b2c3cd10057dc13e0610551c1913f1d2aa2e5becb412526b9dbc5"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/production-b/environment.json",
+      "sha256": "b56e7aafd2d52d95036bd62f30196e2574b0a1d54eb6c82b4bc3d5f4c36f63f7"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/qualification.md",
+      "sha256": "851e418eeac7231482851fc89ce41fbf861319a7d5063792d91ae3d33e1b7d10"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/sql-executable-equivalence.json",
+      "sha256": "c64b7b82d202b6717a865839a986aea8ee13664134bbf218de348353a0d426a4"
+    },
+    {
+      "path": "tools/measure-observer-cost/results/postgresql-promotion/wake-certification.json",
+      "sha256": "8ff16f05433eaaa823bfc56162e743379c0acf183d05e43abb850144c6959e22"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R01-runtime-inventory.json",
+      "sha256": "ea8a60c2033f270fd9f514688e71ae5606d74186d9dcfcb9f03f27811cf8697a"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R02-runtime-inventory.json",
+      "sha256": "4a840f79414365057e2778b93f11290bf2f09b083902a9d06ab38def8407f45e"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R03-runtime-inventory.json",
+      "sha256": "5639b06fa72631e7dd86eda610ef7d045b23a7981c8da7b468c63f8bec466e73"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R04-runtime-inventory.json",
+      "sha256": "f1a34eb1f2fc17568fbb42c0c775ec87984ab48358813926ac625e9264f4b526"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R05-runtime-inventory.json",
+      "sha256": "fdf43b831bf29089f49a4b5842675d992f46e8159ce7eae8a2fa1054227ce1a1"
+    },
+    {
+      "path": "verification/tla/resource-coverage/probes/R05/master-9131-input-successors.json",
+      "sha256": "93903d4951ecb11ce64aa1b482957a2efc7872875fc4890482c99d57aeb46012"
+    }
+  ]
+}

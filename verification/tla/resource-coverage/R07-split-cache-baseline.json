@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "stage": "review amendment native baseline against superseded 7f runtime; not a tests-only tree relative to c8 parent",
+  "sourceParent": "c8aaf9eb99cf0a0a76f85ea631ce5f490beee56a",
+  "runtimeCandidate": "7f650416935b5fc2c59c2b8adbf3c3efa5530ffe (runtime file byte-exact, new split fixture added)",
+  "native": {
+    "providers": 3,
+    "expectedRed": 3,
+    "nativeExitEach": 1,
+    "rowsEach": 1,
+    "marker": "R07.SplitCacheRequiresOriginalGroup:",
+    "conditions": "actual Q with empty active W, no native G marks, no receipt, original X1/Y2; coherent cache X1/Y1/Y1 with distinct invented Y IDs"
+  },
+  "files": [
+    {
+      "path": ".codex-run/resource-coverage/R07-split-cache-red/InMemory/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-split-cache-red/InMemory/native.log",
+      "bytes": 23791,
+      "sha256": "af3d99bcc95428c0f54baaff721862da9de21b397da372df7d8aab9a48497bba"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-split-cache-red/InMemory/native.trx",
+      "bytes": 46996,
+      "sha256": "ba3fa13b9fc87f1eb7c6b8de0756c068aa87d5ac5c274320f7375b941caadf47"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-split-cache-red/PostgreSql/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-split-cache-red/PostgreSql/native.log",
+      "bytes": 24683,
+      "sha256": "ae97329c80febeae1f9425d2402417e109f590026b22890f769cf4828dcc7036"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-split-cache-red/PostgreSql/native.trx",
+      "bytes": 47621,
+      "sha256": "125202c0ca6616494e36972301fa0bd2b8229b3f4b491946f17dce0adc1a8b60"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-split-cache-red/results.json",
+      "bytes": 2230,
+      "sha256": "56353bbb27ca571295bde00f9a2a44452d03822e094341a1473b8f7b0f62ccd6"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-split-cache-red/SqlServer/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-split-cache-red/SqlServer/native.log",
+      "bytes": 23964,
+      "sha256": "b4bc1db38c3cb5824229ddabca058c77a2c485b3c5fb2423aed5ba26c6041241"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-split-cache-red/SqlServer/native.trx",
+      "bytes": 46102,
+      "sha256": "c98e915264966c58d121d56f002422ab5d2b067b54fd0eb9860f75b0c09e2ca9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-split-cache-red.py",
+      "bytes": 2053,
+      "sha256": "7b8a31914805249914d9407002a61fe63c73c9a1d9390302d951b809b1e4ea6d"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "bytes": 13117,
+      "sha256": "5dc1f0c4450e7c9d83034dfec3b7929d88ea126af9d7dd3049a8102817ff39c5"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs",
+      "bytes": 774,
+      "sha256": "d2d9d35bd5029bbc1f80abb59befab0f5df0ec70b68df3006309b59e33b20992"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+      "bytes": 21574,
+      "sha256": "5eb622358f22bd09076f4a31f1f9707ec2edb17b1df22d712de6f5863caed8b3"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementDetached.cs",
+      "bytes": 21850,
+      "sha256": "7ff5ab2cba0dd6a480aa896aa1d18d0738e1a24ddb6aba7af6b3ae8e8964983d"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementViews.cs",
+      "bytes": 4194,
+      "sha256": "0c1b7771e4cb7441c91c1b7f056541be0d198ffbbbfebe8b29264f4cce766804"
+    }
+  ]
+}

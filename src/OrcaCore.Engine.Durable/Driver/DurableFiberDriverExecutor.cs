@@ -9,6 +9,7 @@ using OrcaCore.Core.Building;
 using OrcaCore.Core.Compilation;
 using OrcaCore.Core.Definitions;
 using OrcaCore.Core.Execution;
+using OrcaCore.Core.Internal;
 using OrcaCore.Engine.Durable.Aggregates;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Engine.Durable.Outbox;
@@ -18,8 +19,15 @@ namespace OrcaCore.Engine.Durable.Driver;
 
 internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDriverExecutor
 {
-    public async Task<DurableSegmentResult> RunSegmentAsync(
-        DurableDriverContext context,
+    public async Task<DurableSegmentResult> RunSegmentAsync(DurableDriverContext context, CancellationToken cancellationToken)
+    {
+        var grants = new Dictionary<StepThrottleOwner, DurableStepThrottleLease>();
+        try { return await RunSegmentCoreAsync(context, grants, cancellationToken).ConfigureAwait(false); }
+        finally { foreach (var grant in grants.Values) await grant.DisposeAsync().ConfigureAwait(false); }
+    }
+
+    private async Task<DurableSegmentResult> RunSegmentCoreAsync(
+        DurableDriverContext context, Dictionary<StepThrottleOwner, DurableStepThrottleLease> grantedStepThrottles,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -52,18 +60,18 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
             var now = context.TimeProvider.GetUtcNow();
             if (workflowDeadline <= now)
             {
-                QuarantineCapacityReservations(ownedObligations);
+                QuarantineCapacityReservations(ownedObligations, now);
                 return await TimeoutWorkflowAsync(
                     context, workflowDeadline, currentVersion,
                     BuildEnvelope(context, execution, state, ownedObligations),
-                    HasQuarantinedCapacity(ownedObligations)).ConfigureAwait(false);
+                    HasQuarantinedCapacity(ownedObligations), now).ConfigureAwait(false);
             }
 
             if (execution.WorkflowDeadlineTimerId is null)
             {
                 var timerId = TimerId.New();
                 execution = execution with { WorkflowDeadlineTimerId = timerId };
-                var scheduled = await context.Processor.ProcessAsync(
+                var scheduled = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                     new ScheduleTimerCommand
                     {
                         CommandId = CommandId.New(),
@@ -75,7 +83,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         Envelope = BuildEnvelope(context, execution, state, ownedObligations),
                         ExpectedStreamVersion = currentVersion
                     },
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken)).ConfigureAwait(false);
                 return scheduled.Outcome == DurableCommandOutcome.Committed
                     ? DurableSegmentResult.PolicyBoundary
                     : Conflict(scheduled);
@@ -126,6 +134,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     commands,
                     elapsed,
                     quantumBudget,
+                    grantedStepThrottles,
                     cancellationToken).ConfigureAwait(false);
                 if (resolution.Result is { } result)
                 {
@@ -145,6 +154,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                 return await ParkAsync(context, DurableParkReason.Poison,
                     $"Protected instruction '{instruction.Path}' has no active lease obligation for fiber '{fiber.Id}'.",
                     cancellationToken, currentVersion).ConfigureAwait(false);
+            }
+
+            if (instruction.Path.Contains("/lease/", StringComparison.Ordinal) &&
+                FindActiveScopedLease(fiber, ownedObligations) is { } activeLease)
+            {
+                // Also covers persisted AttemptInFlight: it can bypass new attempt admission.
+                var confirmation = await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,
+                    activeLease, currentVersion, cancellationToken).ConfigureAwait(false);
+                if (confirmation is not null) return confirmation;
             }
 
             if (quantumBudget.ShouldRotate(fiber.Id, instruction.Kind))
@@ -275,7 +293,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     fiber = ClearResume(fiber);
                     execution = CompleteStepTurn(execution, fiber, instruction);
                     RemoveConsumedObligation(ownedObligations, consumedWaitId);
-                    var published = await context.Processor.ProcessAsync(
+                    var published = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                         new DurableStepCompletedCommand(
                             CommandId.New(),
                             context.InstanceId,
@@ -293,7 +311,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     DurableWorkflowOutboundEventCodec.Encode(outbound))
                             ]
                         },
-                        CancellationToken.None).ConfigureAwait(false);
+                        CancellationToken.None)).ConfigureAwait(false);
                     if (published.Outcome != DurableCommandOutcome.Committed)
                     {
                         return Conflict(published);
@@ -337,7 +355,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         RegistrationSequence = AllocateRegistrationSequence(ref execution)
                     });
                     var now = context.TimeProvider.GetUtcNow();
-                    var scheduled = await context.Processor.ProcessAsync(
+                    var scheduled = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                         new ScheduleTimerCommand
                         {
                             CommandId = CommandId.New(),
@@ -351,7 +369,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             Envelope = BuildEnvelope(context, execution, state, ownedObligations),
                             ExpectedStreamVersion = currentVersion
                         },
-                        cancellationToken).ConfigureAwait(false);
+                        cancellationToken)).ConfigureAwait(false);
                     if (scheduled.Outcome != DurableCommandOutcome.Committed)
                     {
                         return Conflict(scheduled);
@@ -375,7 +393,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     {
                         if (HasCapacityReservingLeaseAncestor(execution, fiber, ownedObligations))
                         {
-                            var rejected = await context.Processor.ProcessAsync(
+                            var rejected = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                                 new DurableStepFailedCommand(
                                     CommandId.New(),
                                     context.InstanceId,
@@ -387,7 +405,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     ExpectedStreamVersion = currentVersion,
                                     PreserveOwnership = true
                                 },
-                                CancellationToken.None).ConfigureAwait(false);
+                                CancellationToken.None)).ConfigureAwait(false);
                             return rejected.Outcome == DurableCommandOutcome.Committed
                                 ? DurableSegmentResult.Terminal
                                 : Conflict(rejected);
@@ -422,7 +440,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 fiber.Id,
                                 requeueSelected: true)
                         };
-                        var admitted = await context.Processor.ProcessAsync(
+                        var pendingPosition = await context.Processor.ReadLeasePositionForCertificationAsync(cancellationToken).ConfigureAwait(false);
+                        var admitted = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                             new DurableYieldCommand(
                                 CommandId.New(),
                                 context.InstanceId,
@@ -432,7 +451,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             {
                                 ExpectedStreamVersion = currentVersion
                             },
-                            cancellationToken).ConfigureAwait(false);
+                            cancellationToken)).ConfigureAwait(false);
                         if (admitted.Outcome != DurableCommandOutcome.Committed)
                         {
                             return Conflict(admitted);
@@ -448,7 +467,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             lease.ProtectionToken!,
                             admitted.StreamVersion.Value,
                             [],
-                            cancellationToken).ConfigureAwait(false);
+                            cancellationToken, pendingPosition).ConfigureAwait(false);
                         currentVersion = admitted.StreamVersion;
                         commands++;
                         continue;
@@ -474,7 +493,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     };
                     ownedObligations[leaseIndex] = lease;
                     var now = context.TimeProvider.GetUtcNow();
-                    var acquired = await context.Processor.ProcessAsync(
+                    var acquired = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                         new AcquireResourcePoolCommand
                         {
                             CommandId = CommandId.New(),
@@ -496,7 +515,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             LeaseFiberOccurrence = lease.FiberId,
                             LeaseScopeOccurrence = lease.ScopeId ?? "root"
                         },
-                        CancellationToken.None).ConfigureAwait(false);
+                        CancellationToken.None)).ConfigureAwait(false);
                     if (acquired.Outcome != DurableCommandOutcome.Committed)
                     {
                         return acquired.Outcome == DurableCommandOutcome.NoOp
@@ -525,7 +544,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         {
                             LeasePhase = nameof(DurableLeaseObligationPhase.Queued)
                         };
-                        var queued = await context.Processor.ProcessAsync(
+                        var queued = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                             new DurableYieldCommand(
                                 CommandId.New(),
                                 context.InstanceId,
@@ -535,7 +554,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             {
                                 ExpectedStreamVersion = currentVersion
                             },
-                            CancellationToken.None).ConfigureAwait(false);
+                            CancellationToken.None)).ConfigureAwait(false);
                         if (queued.Outcome != DurableCommandOutcome.Committed)
                         {
                             return Conflict(queued);
@@ -564,6 +583,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             cancellationToken).ConfigureAwait(false);
                     }
 
+                    var activationProof = await context.Processor.ReadLeaseReservationAsync(
+                        LeaseOwner(context.InstanceId, execution, lease), acquiredLeaseTickets, currentVersion.Value, cancellationToken).ConfigureAwait(false);
+                    if (context.Processor.UsesSerializedLeaseOwnership && activationProof is null)
+                        return new DurableSegmentResult(DurableSegmentOutcome.Conflict, "Reservation changed before scoped activation.");
                     ownedObligations[leaseIndex] = ActivateLease(lease, acquiredLeaseTickets);
                     RemoveConsumedObligation(ownedObligations, consumedWaitId);
                     var advanced = FiberReducer.Resume(blocked) with
@@ -578,7 +601,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         },
                         Scheduler = FiberScheduler.EnqueueResumed(execution.Scheduler, [fiber.Id])
                     };
-                    var activated = await context.Processor.ProcessAsync(
+                    var activated = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                         new DurableStepCompletedCommand(
                             CommandId.New(),
                             context.InstanceId,
@@ -588,7 +611,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         {
                             ExpectedStreamVersion = currentVersion
                         },
-                        CancellationToken.None).ConfigureAwait(false);
+                        CancellationToken.None)).ConfigureAwait(false);
                     if (activated.Outcome != DurableCommandOutcome.Committed)
                     {
                         return Conflict(activated);
@@ -596,28 +619,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
 
                     currentVersion = activated.StreamVersion;
                     commands++;
-                    await context.Processor.ReportLeaseBarrierAsync(
-                        DurableResourceLeaseCommitBarrier.WorkflowActivationCommitted,
-                        context.InstanceId,
-                        checked((int)execution.ContinueAsNewGeneration),
-                        lease.ObligationId,
-                        lease.FiberId,
-                        lease.ScopeId ?? "root",
-                        lease.ProtectionToken!,
-                        activated.StreamVersion.Value,
-                        acquiredLeaseTickets,
-                        cancellationToken).ConfigureAwait(false);
-                    await context.Processor.ReportLeaseBarrierAsync(
-                        DurableResourceLeaseCommitBarrier.GovernanceOwnershipConfirmed,
-                        context.InstanceId,
-                        checked((int)execution.ContinueAsNewGeneration),
-                        lease.ObligationId,
-                        lease.FiberId,
-                        lease.ScopeId ?? "root",
-                        lease.ProtectionToken!,
-                        activated.StreamVersion.Value,
-                        acquiredLeaseTickets,
-                        cancellationToken).ConfigureAwait(false);
+                    await ReportActivationAsync(context, execution, lease, activated.StreamVersion, activationProof,
+                        acquiredLeaseTickets, cancellationToken).ConfigureAwait(false);
+                    var confirmation = await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,
+                        lease, currentVersion, cancellationToken).ConfigureAwait(false);
+                    if (confirmation is not null) return confirmation;
                     break;
                 }
                 case CompiledInstructionKind.ReleaseResources:
@@ -630,7 +636,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             nameof(DurableLeaseObligationPhase.AmbiguousHeld)) ||
                         string.IsNullOrWhiteSpace(lease.HolderKey))
                     {
-                        var rejected = await context.Processor.ProcessAsync(
+                        var rejected = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                             new DurableStepFailedCommand(
                                 CommandId.New(),
                                 context.InstanceId,
@@ -642,12 +648,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 ExpectedStreamVersion = currentVersion,
                                 PreserveOwnership = true
                             },
-                            CancellationToken.None).ConfigureAwait(false);
+                            CancellationToken.None)).ConfigureAwait(false);
                         return rejected.Outcome == DurableCommandOutcome.Committed
                             ? DurableSegmentResult.Terminal
                             : Conflict(rejected);
                     }
 
+                    var releasedAt = context.TimeProvider.GetUtcNow();
                     var quarantine = lease.LeasePhase ==
                         nameof(DurableLeaseObligationPhase.AmbiguousHeld);
                     if (quarantine)
@@ -655,7 +662,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         var leaseIndex = ownedObligations.IndexOf(lease);
                         ownedObligations[leaseIndex] = lease with
                         {
-                            LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined)
+                            LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined),
+                            LeaseQuarantinedAt = releasedAt
                         };
                     }
                     else
@@ -677,12 +685,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         execution = MoveTo(execution, fiber, RequiredNext(instruction));
                     }
 
-                    var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations);
-                    var released = await context.Processor.ProcessAsync(
+                    var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations, releasedAt);
+                    var released = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                         new DurableStepCompletedCommand(
                             CommandId.New(),
                             context.InstanceId,
-                            context.TimeProvider.GetUtcNow(),
+                            releasedAt,
                             instruction.Path,
                             BuildEnvelope(context, execution, state, ownedObligations))
                         {
@@ -692,7 +700,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             CancelTimerIds = cleanup.TimerIds,
                             TerminalFiberIds = cleanup.TerminalFiberIds
                         },
-                        CancellationToken.None).ConfigureAwait(false);
+                        CancellationToken.None)).ConfigureAwait(false);
                     if (released.Outcome != DurableCommandOutcome.Committed)
                     {
                         return Conflict(released);
@@ -737,7 +745,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 fiber.Id,
                                 requeueSelected: true)
                         };
-                        var admitted = await context.Processor.ProcessAsync(
+                        var admissionLease = FindActiveScopedLease(admittedFiber, ownedObligations);
+                        using var freshAdmission = admissionLease?.LeasePhase is "Held" or "ReviewMarked"
+                            ? context.Processor.Admissions.Begin(AdmissionCoordinate(execution, admittedFiber, instruction, admissionLease), currentVersion)
+                            : null;
+                        if ((admissionLease?.LeasePhase is "Held" or "ReviewMarked") && freshAdmission is null) return LocalAdmissionBusy();
+                        var admitted = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                             new DurableYieldCommand(
                                 CommandId.New(),
                                 context.InstanceId,
@@ -747,12 +760,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             {
                                 ExpectedStreamVersion = currentVersion
                             },
-                            cancellationToken).ConfigureAwait(false);
+                            cancellationToken)).ConfigureAwait(false);
                         if (admitted.Outcome != DurableCommandOutcome.Committed)
                         {
                             return Conflict(admitted);
                         }
 
+                        freshAdmission?.Acknowledge(admitted.StreamVersion);
                         if (instruction.Policy.Timeout is not null)
                         {
                             return DurableSegmentResult.PolicyBoundary;
@@ -763,9 +777,22 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         continue;
                     }
 
+                    var dispatchLease = FindActiveScopedLease(fiber, ownedObligations);
+                    if (dispatchLease is not null && context.Processor.HasRunningStep(context.InstanceId)) return LocalAdmissionBusy();
+                    DurableAdmissionWitnesses.Coordinate? dispatchCoordinate = dispatchLease is null ? null
+                        : AdmissionCoordinate(execution, fiber, instruction, dispatchLease);
+                    if (dispatchCoordinate is { } coordinate)
+                    {
+                        var observedAdmission = context.Processor.Admissions.Inspect(coordinate, currentVersion);
+                        if (observedAdmission == DurableAdmissionWitnesses.Observation.Busy) return LocalAdmissionBusy();
+                        if (observedAdmission == DurableAdmissionWitnesses.Observation.Missing && (dispatchLease!.LeasePhase is "Held" or "ReviewMarked"))
+                            return await CommitRecoveredAmbiguityAsync(context, execution, fiber, instruction, state,
+                                ownedObligations, dispatchLease, currentVersion, cancellationToken).ConfigureAwait(false);
+                    }
+                    var expiredBeforeDispatch = dispatchLease is not null && fiber.TimeoutDeadline is { } originalDeadline && originalDeadline <= context.TimeProvider.GetUtcNow();
                     var stepThrottleOwner = new StepThrottleOwner(context.InstanceId, fiber.Id);
-                    if (!grantedStepThrottles.TryRemove(stepThrottleOwner, out var stepThrottleLease) &&
-                        !stepThrottles.TryEnter(instruction.StepType, out stepThrottleLease))
+                    var alreadyGranted = grantedStepThrottles.Remove(stepThrottleOwner, out var stepThrottleLease);
+                    if (!expiredBeforeDispatch && !alreadyGranted && !stepThrottles.TryEnter(instruction.StepType, out stepThrottleLease))
                     {
                         var obligation = StepThrottleObligation(fiber, instruction);
                         var blockedFiber = FiberReducer.Block(
@@ -783,7 +810,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 fiber.Id,
                                 requeueSelected: false)
                         };
-                        var blocked = await context.Processor.ProcessAsync(
+                        var blocked = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                             new DurableYieldCommand(
                                 CommandId.New(),
                                 context.InstanceId,
@@ -793,7 +820,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             {
                                 ExpectedStreamVersion = currentVersion
                             },
-                            cancellationToken).ConfigureAwait(false);
+                            cancellationToken)).ConfigureAwait(false);
                         if (blocked.Outcome != DurableCommandOutcome.Committed)
                         {
                             return Conflict(blocked);
@@ -805,7 +832,32 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     }
 
                     await using var ownedStepThrottleLease = stepThrottleLease;
-                    var executed = await ExecutePolicyStepAsync(
+                    using var leasedStepCancellation = dispatchLease is not null && !expiredBeforeDispatch
+                        ? context.Processor.TryEnterStep(context.InstanceId, cancellationToken) : null;
+                    if (dispatchLease is not null && !expiredBeforeDispatch && leasedStepCancellation is null)
+                        return LocalAdmissionBusy();
+                    DurableAdmissionWitnesses.Claim? dispatchClaim = null;
+                    if (dispatchCoordinate is { } claimedCoordinate)
+                    {
+                        var claimResult = context.Processor.Admissions.TryClaim(claimedCoordinate, currentVersion,
+                            dispatchLease!.LeasePhase == "AmbiguousHeld", out dispatchClaim);
+                        if (claimResult == DurableAdmissionWitnesses.Observation.Busy) return LocalAdmissionBusy();
+                        if (claimResult == DurableAdmissionWitnesses.Observation.Missing)
+                            return await CommitRecoveredAmbiguityAsync(context, execution, fiber, instruction, state,
+                                ownedObligations, dispatchLease, currentVersion, cancellationToken).ConfigureAwait(false);
+                    }
+                    using var ownedDispatchClaim = dispatchClaim;
+                    DurableSegmentResult? rejectedEntry = null;
+                    async ValueTask<bool> AuthorizePreparedEntryAsync()
+                    {
+                        if (ownedDispatchClaim?.IsCurrent != true) return false;
+                        rejectedEntry = await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,
+                            dispatchLease!, currentVersion, cancellationToken).ConfigureAwait(false);
+                        return rejectedEntry is null && ownedDispatchClaim.AuthorizeEntry();
+                    }
+                    var executed = expiredBeforeDispatch ? TimedOutPolicyStep(context, execution, fiber,
+                        new SerializedPayload(CoreWorkflowValueCodec.Format, CoreWorkflowValueCodec.Serialize(state, typeof(TState), out _)), instruction)
+                        : await ExecutePolicyStepAsync(
                         context,
                         execution,
                         fiber,
@@ -813,17 +865,21 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         state,
                         resumedEvent,
                         ownedObligations,
-                        ownedStepThrottleLease,
-                        cancellationToken).ConfigureAwait(false);
+                        ownedStepThrottleLease!,
+                        cancellationToken,
+                        ownedDispatchClaim is null ? null : AuthorizePreparedEntryAsync,
+                        leasedStepCancellation).ConfigureAwait(false);
+                    if (executed.AdmissionRetired)
+                        return rejectedEntry ?? new DurableSegmentResult(DurableSegmentOutcome.Conflict, "Local physical-entry authority was retired.");
                     execution = executed.Execution;
                     fiber = executed.Fiber;
                     state = executed.State;
                     if (executed.OperatorCancelled)
                     {
-                        var cancelled = await context.Processor.FinalizeCancellationAsync(
+                        var cancelled = await context.ObserveCommitAsync(context.Processor.FinalizeCancellationAsync(
                             context.InstanceId,
                             context.TimeProvider.GetUtcNow(),
-                            CancellationToken.None).ConfigureAwait(false);
+                            CancellationToken.None)).ConfigureAwait(false);
                         return cancelled.Outcome is DurableCommandOutcome.Committed or DurableCommandOutcome.NoOp
                             ? DurableSegmentResult.Terminal
                             : Conflict(cancelled);
@@ -851,7 +907,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 state,
                                 ownedObligations,
                                 completionState: executed.CompletionState);
-                            var completed = await context.Processor.ProcessAsync(
+                            var completed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                                 new DurableStepCompletedCommand(
                                     CommandId.New(),
                                     context.InstanceId,
@@ -864,7 +920,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     StepOperationId = stepOperationId,
                                     StepAttemptNumber = stepAttemptNumber
                                 },
-                                commitCancellationToken).ConfigureAwait(false);
+                                commitCancellationToken)).ConfigureAwait(false);
                             if (completed.Outcome != DurableCommandOutcome.Committed)
                             {
                                 return Conflict(completed);
@@ -918,6 +974,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                         : null
                                 };
                                 RemoveConsumedObligation(ownedObligations, consumedWaitId);
+                                var retryLease = FindActiveScopedLease(retryFiber, ownedObligations);
+                                using var retryAdmission = retryLease?.LeasePhase is "Held" or "ReviewMarked"
+                                    ? context.Processor.Admissions.Begin(AdmissionCoordinate(execution, retryFiber, instruction, retryLease), currentVersion) : null;
+                                if ((retryLease?.LeasePhase is "Held" or "ReviewMarked") && retryAdmission is null) return LocalAdmissionBusy();
                                 if (retry.Backoff > TimeSpan.Zero)
                                 {
                                     var timerId = TimerId.New();
@@ -944,7 +1004,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                         RegistrationSequence = AllocateRegistrationSequence(ref execution)
                                     });
                                     var retryAt = retryFiber.RetryNotBefore!.Value;
-                                    var scheduled = await context.Processor.ProcessAsync(
+                                    var scheduled = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                                         new ScheduleTimerCommand
                                         {
                                             CommandId = CommandId.New(),
@@ -953,6 +1013,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                             TimerId = timerId,
                                             FireAt = retryAt,
                                             WakeupName = $"{instruction.Path}:retry:{nextAttempt}",
+                                            ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),
                                             FiberId = fiber.Id,
                                             ScopeId = fiber.OwningScopeId,
                                             Envelope = BuildEnvelope(
@@ -962,7 +1023,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                                 ownedObligations),
                                             ExpectedStreamVersion = currentVersion
                                         },
-                                        commitCancellationToken).ConfigureAwait(false);
+                                        commitCancellationToken)).ConfigureAwait(false);
+                                    if (scheduled.Outcome == DurableCommandOutcome.Committed) retryAdmission?.Acknowledge(scheduled.StreamVersion);
                                     return scheduled.Outcome == DurableCommandOutcome.Committed
                                         ? DurableSegmentResult.Suspended
                                         : Conflict(scheduled);
@@ -979,7 +1041,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                         fiber.Id,
                                         requeueSelected: true)
                                 };
-                                var retryCommitted = await context.Processor.ProcessAsync(
+                                var retryCommitted = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                                     new DurableYieldCommand(
                                         CommandId.New(),
                                         context.InstanceId,
@@ -990,7 +1052,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                         ExpectedStreamVersion = currentVersion,
                                         ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId)
                                     },
-                                    commitCancellationToken).ConfigureAwait(false);
+                                    commitCancellationToken)).ConfigureAwait(false);
+                                if (retryCommitted.Outcome == DurableCommandOutcome.Committed) retryAdmission?.Acknowledge(retryCommitted.StreamVersion);
                                 return retryCommitted.Outcome == DurableCommandOutcome.Committed
                                     ? DurableSegmentResult.PolicyBoundary
                                     : Conflict(retryCommitted);
@@ -1021,16 +1084,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             }
 
                             RemoveConsumedObligation(ownedObligations, consumedWaitId);
+                            var failedAt = context.TimeProvider.GetUtcNow();
                             var cleanup = RemoveTerminalFiberObligations(
                                 execution,
-                                ownedObligations);
+                                ownedObligations, failedAt);
                             if (!RootFailed(execution))
                             {
-                                var fiberFailed = await context.Processor.ProcessAsync(
+                                var fiberFailed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                                     new DurableFiberFailedCommand(
                                         CommandId.New(),
                                         context.InstanceId,
-                                        context.TimeProvider.GetUtcNow(),
+                                        failedAt,
                                         instruction.Path,
                                         $"{failure.Code}: {failure.Message}",
                                         BuildEnvelope(context, execution, state, ownedObligations))
@@ -1043,17 +1107,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                         StepOperationId = stepOperationId,
                                         StepAttemptNumber = stepAttemptNumber
                                     },
-                                    commitCancellationToken).ConfigureAwait(false);
+                                    commitCancellationToken)).ConfigureAwait(false);
                                 return fiberFailed.Outcome == DurableCommandOutcome.Committed
                                     ? DurableSegmentResult.Yielded
                                     : Conflict(fiberFailed);
                             }
 
-                            var failedResult = await context.Processor.ProcessAsync(
+                            var failedResult = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                                 new DurableStepFailedCommand(
                                     CommandId.New(),
                                     context.InstanceId,
-                                    context.TimeProvider.GetUtcNow(),
+                                    failedAt,
                                     instruction.Path,
                                     $"{failure.Code}: {failure.Message}",
                                     BuildEnvelope(context, execution, state, ownedObligations))
@@ -1066,7 +1130,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     StepOperationId = stepOperationId,
                                     StepAttemptNumber = stepAttemptNumber
                                 },
-                                commitCancellationToken).ConfigureAwait(false);
+                                commitCancellationToken)).ConfigureAwait(false);
                             return failedResult.Outcome == DurableCommandOutcome.Committed
                                 ? DurableSegmentResult.Terminal
                                 : Conflict(failedResult);

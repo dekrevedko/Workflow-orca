@@ -1,0 +1,30 @@
+{
+  "case": "E06",
+  "testedExecutableCommit": "a8ae303d9fac86446a4fb551f8965b1ca39dc478",
+  "postReviewDocumentationOnly": true,
+  "phase": "Complete",
+  "executionStateSha256": "99bb25775910af5e21e802e26c2fbd81030232e914bdd95b7af27afaac590314",
+  "finalReviewSha256": "7ce13cbbc1754fdc3d306615288a06db360af39058819be5a59d71c37a32eff5",
+  "finalGuard": {
+    "total": 1,
+    "passed": 1,
+    "name": "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.EphemeralContinuationAmendment_PreservesReviewedHistoryAndExactExecutionStages"
+  },
+  "archive": {
+    "path": "verification/tla/ephemeral-coverage/evidence/2026-11-27-E06-closeout.zip",
+    "sha256": "dcdcb91f094d85da7d14974af68fef546049dd96238b3d68a7d5020b6ed5c299",
+    "bytes": 1850,
+    "entries": [
+      {
+        "path": "2026-11-27-E06-closeout.trx",
+        "bytes": 3286,
+        "sha256": "4dd34e4042df4d08d92bd2caec5d165cc3124667812b114de6793ec87aa39b4e"
+      },
+      {
+        "path": "closeout-stage-guard.log",
+        "bytes": 472,
+        "sha256": "612788c8bea324d7b7cfd9afea5c28aa612f970510823ecd85601a6173917f8c"
+      }
+    ]
+  }
+}

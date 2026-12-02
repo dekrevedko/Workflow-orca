@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "baseRevision": "97f7cca8fc62ad1446f2f13d61f7201fa61db4a5",
+  "implementationRevision": "de595fc7da568ab6cba54f8ff10bd53801dc3b70",
+  "path": "docs/prerelease-notes.md",
+  "beforeSha256": "13deb33ab0f10972392825cba85db5977654b994d137f8a7378e36a362a1d079",
+  "afterSha256": "fbbef0451a1060c78546172848aec0a1cbdfabcd574eed0294cba436d12bc435",
+  "prepend": "## Unreleased \u2014 durable resource management and recovery views\n\nResource diagnostics now retain the complete original ticket group when a\nlexical cache is partial or empty. Review marks require matching immutable\nownership facts. Unsupported phases and incomplete original evidence fail\nvisibly instead of becoming a legal but incorrect state.\n\nDurableOwnedObligationState adds nullable LeaseQuarantinedAt. It records the\nlogical command time of the first quarantine transition and survives later\nparent workflow writes. It is not a storage commit clock or release authority.\nOlder records without this value retain an unknown quarantine time.\n\nPool snapshots include future, unmarked held-ticket review deadlines. Recorded\nresize responses retain their original values, including older deadline rules.\nLegacy resize records may lack their original response. Exact replay preserves\nthat response when the latest committed state proves it; otherwise it reports\nthat the original response is unavailable and leaves state unchanged. Current\nreads, fresh resize IDs and known changed-intent conflicts remain available.\n\nThese are runtime and compatibility changes. Their bounded native, process and\nformal qualification limits are recorded in the resource verification plan;\ncombined local and final actual-head hosted qualification remain in progress.\n\n",
+  "reviewPath": "verification/tla/resource-coverage/R07-astra-legacy-implementation-review.md",
+  "reviewSha256": "9c43db84d94c072efa1423dc0c3dbdbd941348323fd9dbc5cdf9270646f14b99"
+}

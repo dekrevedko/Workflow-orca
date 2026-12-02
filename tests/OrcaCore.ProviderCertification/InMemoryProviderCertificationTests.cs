@@ -9,6 +9,33 @@ namespace OrcaCore.ProviderCertification;
 public sealed class InMemoryProviderCertificationTests : ContinueAsNewCertificationTests
 {
     [Theory]
+    [ClassData<DurableResourceGrantRaceCertification.AtomicAdmissionSchedules>]
+    public async Task ResourceAdmission_MultiPool(DurableResourceGrantRaceCertification.AtomicAdmissionCase schedule)
+    {
+        await using var backing = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var workflows = backing.GetRequiredService<IWorkflowEventStore>();
+        var governance = backing.GetRequiredService<OrcaCore.Provider.Abstractions.ResourceGovernance.IDurableResourceGovernanceStore>();
+        await DurableResourceGrantRaceCertification.AtomicAdmissionAsync(() => new ServiceCollection().AddOrcaCoreInMemoryDurableProvider()
+            .AddSingleton(workflows.GetType(), workflows).AddSingleton(governance.GetType(), governance), null, schedule);
+    }
+
+    [Theory]
+    [ClassData<DurableContinuationCertification.Schedules>]
+    public async Task DurableContinuation_StaleOwner(DurableContinuationCertification.Schedule schedule)
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await DurableContinuationCertification.RunAsync(() => new InMemoryProviderCertificationFixture(provider), schedule);
+    }
+
+    [Theory]
+    [ClassData<DurableHandoffCertification.Cuts>]
+    public async Task DurableHandoff_IndependentOwners(DurableHandoffCertification.Cut cut)
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await DurableHandoffCertification.RunAsync(() => new InMemoryProviderCertificationFixture(provider), cut);
+    }
+
+    [Theory]
     [ClassData<DurableEventTimeoutCertification.Schedules>]
     public async Task DurableEventTimeout_ReusedKey(DurableEventTimeoutCertification.Schedule schedule)
     {

@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "status": "R02 local technical qualification complete; final-area hosted CI pending",
+  "sourceRevision": "51e9f491a3976745d89bec96d5d090fb65669196",
+  "sourceTree": "c89355151b89d92265691205a9b18e086cdff0cb",
+  "sourceManifest": {
+    "entries": 1644,
+    "sha256": "3c146bc22348e93332125a8302020cf904472f22198a46f6904744217a39b8ff",
+    "scope": "Declared current source closure; actual workflow included, evidence directories/TTrace excluded, no whole-repository refinement claim"
+  },
+  "runtime": {
+    "status": "passed",
+    "sourceRevision": "51e9f491a3976745d89bec96d5d090fb65669196",
+    "sourceTree": "c89355151b89d92265691205a9b18e086cdff0cb",
+    "lane": "Runtime",
+    "results": [
+      {
+        "id": "InMemory",
+        "inventorySha256": "98105812774619142A4FA4CDCEE008D9A322A8E964045869C8CEA3E88033BFB5",
+        "passed": 8,
+        "nativeExit": 0,
+        "buildExit": 0,
+        "trxSha256": "278AA2CA6E38344A18FFB8F49A308349825ED43CB33935C8ADA2E24406B1C915"
+      },
+      {
+        "id": "PostgreSql",
+        "inventorySha256": "98105812774619142A4FA4CDCEE008D9A322A8E964045869C8CEA3E88033BFB5",
+        "passed": 8,
+        "nativeExit": 0,
+        "buildExit": 0,
+        "trxSha256": "75CD13B3C6CBFF89CA5C8F2D2285D32C15D6DD14EF058AD37452DA73CF7498A3"
+      },
+      {
+        "id": "SqlServer",
+        "inventorySha256": "98105812774619142A4FA4CDCEE008D9A322A8E964045869C8CEA3E88033BFB5",
+        "passed": 8,
+        "nativeExit": 0,
+        "buildExit": 0,
+        "trxSha256": "A7BC5F23D85123F9A9F0CC0E26C998B8227E8C4F53AFB434A2E705D2580DF25A"
+      }
+    ]
+  },
+  "models": {
+    "profiles": 21,
+    "normal": 2,
+    "mutations": 11,
+    "witnesses": 7,
+    "legacyAssumption": 1,
+    "normalDistinct": [
+      300,
+      21
+    ],
+    "normalQueues": [
+      0,
+      0
+    ],
+    "invariantNegativeExit": 12,
+    "temporalNegativeExit": 13,
+    "legacyTemporalScope": "Old no-drain algorithm under unchanged fairness, sole PROPERTIES EventuallyDrained, actual state4 stutter,15distinct/0queue",
+    "resultsSha256": "4a61ec5d17d95200d9ea351af492045d256b27e0b1322f8a2962aa8710df67be"
+  },
+  "sourceControls": {
+    "mutants": 9,
+    "expectedNativeFailures": 9,
+    "positiveFlanks": 18,
+    "resultSha256": "75c90439b364eb57001fadca4a090c9bc3bf83972ac6a6a2e601cf08ff71b987",
+    "scope": "Actual InMemory selected aggregate/provider mutations; unique row/message/stack, native16counters, binary patches/reverse checks, exact byte restoration"
+  },
+  "legacyComparison": {
+    "status": "passed",
+    "parentSource": "c8c87aa54a401ed925e9e755798b31be3e888894",
+    "newSource": "51e9f491a3976745d89bec96d5d090fb65669196",
+    "profiles": 10,
+    "normalization": "Sort variable display order only; compare every complete named value, state/action header, depth, count and classification. Raw text print ordering changed after appended operators.",
+    "checks": [
+      {
+        "profile": "SafetyAndProgress",
+        "configSha256": "5117D538314FE57CC85B234482A3443DE0CAA10D7CFAEBFEA1B7295BD977816B",
+        "stateCounts": "427 states generated, 300 distinct states found, 0 states left on queue",
+        "depth": 8,
+        "nativeExit": 0,
+        "expected": "",
+        "allStateVariableValuesAndActionHeadersEqual": true,
+        "canonicalTraceSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      {
+        "profile": "OldNoDrain",
+        "configSha256": "E33C102AE83C5E10C0AEEFEDF44AE3188D780206E6F2B96CA3DBACBA65F9FEEF",
+        "stateCounts": "4 states generated, 4 distinct states found, 1 states left on queue",
+        "depth": 3,
+        "nativeExit": 12,
+        "expected": "DrainedOnResize",
+        "allStateVariableValuesAndActionHeadersEqual": true,
+        "canonicalTraceSha256": "c9b01a8ec763508892006a10102fc190a056a7f18ac8e5b7e2e4d08938deb423"
+      },
+      {
+        "profile": "OldNeedsRelease",
+        "configSha256": "0932EF429E16017943AA2AF7F51E927CA743984569BE52C4902C1BE4EA480D04",
+        "stateCounts": "19 states generated, 15 distinct states found, 0 states left on queue",
+        "depth": null,
+        "nativeExit": 13,
+        "expected": "EventuallyDrained",
+        "allStateVariableValuesAndActionHeadersEqual": true,
+        "canonicalTraceSha256": "802f1cf6f26cbde2f84516a186affac979951769547e2a7a70e2d70e0f488e3d"
+      },
+      {
+        "profile": "BypassHead",
+        "configSha256": "B22B03FFABA332B1059A11064B905F261EC6280456378380BB55426CE2C51A1B",
+        "stateCounts": "16 states generated, 16 distinct states found, 10 states left on queue",
+        "depth": 3,
+        "nativeExit": 12,
+        "expected": "NoBypass",
+        "allStateVariableValuesAndActionHeadersEqual": true,
+        "canonicalTraceSha256": "63e4617e9df8158a8eaa9c6452e938710bf964ab61faaf706d9afe45711f1244"
+      },
+      {
+        "profile": "MissingOwnerFence",
+        "configSha256": "3E41F5EDB6A9422299D0A1A2356DFEF1791691349B2D8A52609804333261BAC4",
+        "stateCounts": "64 states generated, 61 distinct states found, 35 states left on queue",
+        "depth": 4,
+        "nativeExit": 12,
+        "expected": "NoClosedGrant",
+        "allStateVariableValuesAndActionHeadersEqual": true,
+        "canonicalTraceSha256": "c993765411344f54cc9559356ab6b159b4a240bafe93b07afea803456bf9807a"
+      },
+      {
+        "profile": "MissingVersion",
+        "configSha256": "6215325793D05C2DBE8111F5B7A26E434806359170A875DF1A7B59CB7250F344",
+        "stateCounts": "49 states generated, 48 distinct states found, 29 states left on queue",
+        "depth": 4,
+        "nativeExit": 12,
+        "expected": "NoResurrection",
+        "allStateVariableValuesAndActionHeadersEqual": true,
+        "canonicalTraceSha256": "a9a36438ef46f8a9553c8b71158ef7a6bb3f7669380c6fcc0dec025039b1f058"
+      },
+      {
+        "profile": "DisjointFifo",
+        "configSha256": "82147AE6D66A34D332CDE44D6083F41ABDD0ADD8D0FB403EDB411ADCF9DD6982",
+        "stateCounts": "40 states generated, 40 distinct states found, 25 states left on queue",
+        "depth": 3,
+        "nativeExit": 12,
+        "expected": "NoDisjointWitness",
+        "allStateVariableValuesAndActionHeadersEqual": true,
+        "canonicalTraceSha256": "94c3cbc6289045d6c6e6c07884e37c03b88540da1a0f7929328d03fd628e1a5c"
+      },
+      {
+        "profile": "BlockedFirst",
+        "configSha256": "EFC54C5A59FB4210B30CCF81677A187FC0C3A554838F4FA840AA7E85CC4D252E",
+        "stateCounts": "16 states generated, 16 distinct states found, 10 states left on queue",
+        "depth": 3,
+        "nativeExit": 12,
+        "expected": "NoBlockedWitness",
+        "allStateVariableValuesAndActionHeadersEqual": true,
+        "canonicalTraceSha256": "97968dddf42063146708347b57c250faf3d6f95b8d1f552deb872eee2eedf5ef"
+      },
+      {
+        "profile": "ReleaseWinsAppend",
+        "configSha256": "F9BC57FE9ADB921EC781DB74FEBCE8FC587F6EFB3D11C83B0E56CC2337D295D4",
+        "stateCounts": "206 states generated, 173 distinct states found, 69 states left on queue",
+        "depth": 6,
+        "nativeExit": 12,
+        "expected": "NoReleaseRetryWitness",
+        "allStateVariableValuesAndActionHeadersEqual": true,
+        "canonicalTraceSha256": "ff7258e440308ab7d47026665a9e8f88ada8304369eaefac26d70160bcc6f041"
+      },
+      {
+        "profile": "OwnerClosesBeforeAppend",
+        "configSha256": "FD015C85C2BBD0ADE0277776FB13B470E1CFEE1347AD015E9E37D3F5E8771991",
+        "stateCounts": "289 states generated, 220 distinct states found, 56 states left on queue",
+        "depth": 6,
+        "nativeExit": 12,
+        "expected": "NoCancelRetryWitness",
+        "allStateVariableValuesAndActionHeadersEqual": true,
+        "canonicalTraceSha256": "d35ad6287c70cffc332866411359fa0fe06149174e06e7656b5c791adcd4f51f"
+      }
+    ]
+  },
+  "gateControls": {
+    "status": "passed",
+    "baseSource": "51e9f491a3976745d89bec96d5d090fb65669196",
+    "controls": [
+      {
+        "control": "WeakenedDebtInvariant",
+        "sourceRevision": "f88d3ea77d761d0300446b4137fe272a59e9def2",
+        "sourceTree": "fd2766f7741f3fdeb0a225fa8f6cb2fc7ea41b52",
+        "nativeExit": 1,
+        "expectedRejection": "Reviewed config closure changed.",
+        "qualifiedRows": 0,
+        "patchSha256": "b3ded4a0623e4b3573ee40db859e611ca8e18511f78307fa6aed1d3e707f0c94",
+        "forwardIndexCheckExit": 0,
+        "reverseIndexCheckExit": 0
+      },
+      {
+        "control": "ReassignedSqlProvider",
+        "sourceRevision": "882bfc133c46dcd00caab3ba01d07b259a8a37b5",
+        "sourceTree": "904ca86f2fed3def2c468db067522d5c2c5840bb",
+        "nativeExit": 1,
+        "expectedRejection": "Reviewed runtime registry changed.",
+        "qualifiedRows": 0,
+        "patchSha256": "1f2c592f6cc2d10b7f3dd1ffe87a5a534186598f2c007758f5fc000537ac5b41",
+        "forwardIndexCheckExit": 0,
+        "reverseIndexCheckExit": 0
+      }
+    ],
+    "scope": "Clean detached negative commits; actual native gate rejection and zero qualified rows; patch checks against exact candidate indexes"
+  },
+  "ordinaryProviderRegression": {
+    "status": "passed",
+    "sourceRevision": "51e9f491a3976745d89bec96d5d090fb65669196",
+    "nativeExit": 0,
+    "passed": 194,
+    "counters": {
+      "total": "194",
+      "executed": "194",
+      "passed": "194",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "trxSha256": "ee977614c533e1a9533606972a3eeb9e1e97043a8d05465edfdd36eae07b10c2",
+    "namesSha256": "cd9db8f3265822daedf7e473fba627cb25eeface41c68c1981ce2ab4377cac89",
+    "newNames": [
+      "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: ClosedHeadPrefix)",
+      "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: HistoricalOperationBinding)",
+      "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: MixedPoolDebt)",
+      "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: ReleaseWinsShrink)",
+      "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceResize_FifoRace(schedule: BlockedHead)",
+      "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceResize_FifoRace(schedule: HolderReleases)",
+      "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceResize_FifoRace(schedule: OwnerCancels)",
+      "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceResize_GrantsEligiblePartitionQueue"
+    ],
+    "missingNames": [],
+    "explicitExclusion": "MeasureConcurrentResizeBurst timing benchmark excluded"
+  },
+  "qualificationValidatorChecks": 49,
+  "archive": {
+    "path": "R02-native-evidence.zip",
+    "bytes": 482590,
+    "files": 187,
+    "sha256": "4b95d0c4f508774be1c747d75d9c6d51e0fb204c5579a80adb5bb4b2898f0a32"
+  },
+  "reviews": {
+    "provenance": "Astra6.2 same-authoring-session technical peers; no outside/owner/merge approval",
+    "inventory": "design/source runtime identity approved",
+    "formal": "frozen1644 sourceblob identities,21 profiles,old10 comparison and24 native provider rows approved",
+    "providers": "runtime24,actual9mutations/18flanks,ordinary194 and restoration approved"
+  },
+  "limits": [
+    "Multiple actors in one test process with actual selected relational stores; no OS death or DB restart claim",
+    "Direct provider release at injected preactivation cut qualifies governance transfer; lexical exit/physical settlement remains R03/R05",
+    "Source mutations on InMemory; concrete positive schedules cover PostgreSQL and experimental SQL Server",
+    "Finite DebtSpec safety only; exact identity abstracts pool/generation; no GUID generator or unbounded progress proof",
+    "First PostgreSQL fixture authentication failures and development compile/parse attempts receive no passing credit",
+    "R03 barrier metadata discrepancy remains open; no production/API source changed in R02",
+    "Final actual-head hosted CI remains R08"
+  ],
+  "master": {
+    "sha": "bc6f142b4381cf132b8584749f39727a52dd6805",
+    "fetchedUtc": "2026-11-30T08:13:49.264764+00:00"
+  },
+  "next": "R03 grant/adoption/four-barrier design gate"
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 4,
+  "names": [
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.InterleavedCheckpointLoadMustNotCommitPublishTwice(afterTail: False)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.InterleavedCheckpointLoadMustNotCommitPublishTwice(afterTail: True)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.PositionOnlyCommitRejectsASecondHostAtTheOldVersion(fiberFailure: False)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.PositionOnlyCommitRejectsASecondHostAtTheOldVersion(fiberFailure: True)"
+  ],
+  "sourceTestPath": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
+  "sourceTestSha256": "7d2473280ef52294fe3d8b463174dff72c0ae5f0621acc53ffdeac57ad7b84f5",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
+      "sha256": "7d2473280ef52294fe3d8b463174dff72c0ae5f0621acc53ffdeac57ad7b84f5"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/RuntimePositionCertification.cs",
+      "sha256": "1f0f51b03283c9fec5aed51cc5f0aee5c0adb9c87880f63bfef2b23836dd2e21"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
+      "sha256": "971fca677bd74bbfb42d2a2c41ee3fdd2285954abc1778c237edcd602f921d79"
+    }
+  ]
+}

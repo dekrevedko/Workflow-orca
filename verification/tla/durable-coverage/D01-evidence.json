@@ -1,0 +1,553 @@
+{
+  "schemaVersion": 1,
+  "status": "complete-local; final Astra technical review approved",
+  "sourceRevision": "1acf0ed21ef0aeff40b859afc611be32e86f3821",
+  "sourceTree": "c123c53be1cc8033aa431801dcc4c726792a484b",
+  "master": "ed1caad9de2a0af3f74abbedd7661f8d9c0f6671",
+  "reviewKind": "commissioned Astra 6.2 same-authoring-session technical peer review",
+  "hostedCI": "pending D07 area closeout",
+  "outsideSessionOwnerApproval": false,
+  "productDelta": {
+    "changedFiles": 14,
+    "publicAdditiveProperties": 6,
+    "sharedPublicEnvelopeShapeUnchanged": true,
+    "legacyDynamicDrainRequired": true
+  },
+  "runtime": [
+    {
+      "project": "OrcaCore.Engine.Durable.Tests",
+      "passed": 204,
+      "nativeExit": 0,
+      "trxSha256": "e759535eb08746ab1bcfe9b99880cd5af0d26250ed68ee4c4dd64a4d233f9886",
+      "namesSha256": "d7cc435b1b2c7cf92b58a1213dfd77991bc6aa16ee2facc76c8e505d8f629893",
+      "discoveryIdentifiers": 204,
+      "runtimeExpansions": []
+    },
+    {
+      "project": "OrcaCore.Core.Tests",
+      "passed": 408,
+      "nativeExit": 0,
+      "trxSha256": "a991268649dd3f10426c63cd66d776df220c81214810d319bf47c61c9e3b991e",
+      "namesSha256": "8a7faa290e1f50e9183bc14246b1b55d3e58c508b15b168df84b0428a57dd699",
+      "discoveryIdentifiers": 366,
+      "runtimeExpansions": [
+        {
+          "discoveryIdentifier": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName",
+          "runtimeCount": 22
+        },
+        {
+          "discoveryIdentifier": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent",
+          "runtimeCount": 22
+        }
+      ]
+    },
+    {
+      "project": "OrcaCore.Engine.Ephemeral.Tests",
+      "passed": 691,
+      "nativeExit": 0,
+      "trxSha256": "a2a04a9f6ebf26cbf3461738b2835d01e7a5218abb1872f4407b801773083bf5",
+      "namesSha256": "2c4d2edea4b57e25dfbf294f534baf72454902161c3d3ff9789007291ff8384b",
+      "discoveryIdentifiers": 691,
+      "runtimeExpansions": []
+    },
+    {
+      "project": "OrcaCore.ProviderCertification",
+      "passed": 162,
+      "nativeExit": 0,
+      "trxSha256": "ab533172d5d196f66c281418bed8f26bed019fe910239a30a93aedfdad600acf",
+      "namesSha256": "8e904e370afe62efd4111902056fbdb0feb633dbc23ec1bd0bbe3078b275f602",
+      "discoveryIdentifiers": 162,
+      "runtimeExpansions": []
+    },
+    {
+      "project": "OrcaCore.DeveloperSurface.Guards",
+      "passed": 324,
+      "nativeExit": 0,
+      "trxSha256": "ce3a62593fd8146f843683303a16fdf7b3e1af48f45eedd0159c0377cf72376c",
+      "namesSha256": "e5072f2f7f3bd932509e3d65bcc2ff8b7e3694f88b1b8470abce7cffe24adc83",
+      "discoveryIdentifiers": 324,
+      "runtimeExpansions": []
+    }
+  ],
+  "newRuntime": {
+    "exactMetadataCases": 46,
+    "productionProviderLegacyDecoderCases": 4,
+    "qualificationSha256": "e29a8323044dc2424c27105d711c92675bfaa3443c66972306e3881a109f9558"
+  },
+  "sourceControls": {
+    "count": 8,
+    "failedCounts": [
+      4,
+      8,
+      8,
+      12,
+      6,
+      2,
+      18,
+      4
+    ],
+    "positiveBefore": 46,
+    "positiveRestored": 46,
+    "qualificationSha256": "f47b110f87dfdd83479261a772ea748f96c098c1929b16d4ea8ef86407b7f4ad"
+  },
+  "models": {
+    "count": 40,
+    "kinds": {
+      "normal": 9,
+      "mutation": 11,
+      "witness": 18,
+      "assumption": 2
+    },
+    "profiles": [
+      {
+        "suite": "durable-wait-handoff",
+        "profile": "Safety",
+        "kind": "normal",
+        "expected": "",
+        "exitCode": 0,
+        "status": "passed",
+        "logSha256": "d1ea7d02fdf80ae80dc1480b04cda23f2a7a86a61835f2510bf655c187cc575b"
+      },
+      {
+        "suite": "durable-wait-handoff",
+        "profile": "Progress",
+        "kind": "normal",
+        "expected": "",
+        "exitCode": 0,
+        "status": "passed",
+        "logSha256": "8a170e8ea2417548b41592f56b161960dd9364b054ebad07590e4b99525d9bc2"
+      },
+      {
+        "suite": "durable-wait-handoff",
+        "profile": "LostHandoff",
+        "kind": "mutation",
+        "expected": "Ownership",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "064c37262e4c6326aa30ee3aeb0424f011b1f7ae4d7408fa26cb19acaf8b3692"
+      },
+      {
+        "suite": "durable-wait-handoff",
+        "profile": "StaleCommit",
+        "kind": "mutation",
+        "expected": "SingleCompletion",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "2578dfb4da592c801bca91a9df201e0940a1e85c6e39747a405a9e800c3b0d6e"
+      },
+      {
+        "suite": "durable-wait-handoff",
+        "profile": "CrashBeforeCommit",
+        "kind": "witness",
+        "expected": "NoRecoveryBeforeCommit",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "e169dc7aacfc5b26f91634cdcce492faa7596fe6a2fa134da6dac36bb98326a2"
+      },
+      {
+        "suite": "durable-wait-handoff",
+        "profile": "LostCommitReply",
+        "kind": "witness",
+        "expected": "NoRecoveryAfterCommit",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "ed31b4a6e19f17d383c02ed164358916ebefecc935365545cfa1408ab182b08f"
+      },
+      {
+        "suite": "durable-event-timeout",
+        "profile": "Safety",
+        "kind": "normal",
+        "expected": "",
+        "exitCode": 0,
+        "status": "passed",
+        "logSha256": "efd4a98182af4397fed522506d616f0e8eb571632ced5c1b44ceb4a77b45f4b8"
+      },
+      {
+        "suite": "durable-event-timeout",
+        "profile": "RetargetTimer",
+        "kind": "mutation",
+        "expected": "TimerOwnership",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "15b440f12bb9f109d1a3911f7ebd3034499aaa993d0f84843ffdb2381883733d"
+      },
+      {
+        "suite": "durable-event-timeout",
+        "profile": "ForgetApplied",
+        "kind": "mutation",
+        "expected": "EventOwnership",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "f572ff75bfa3bef2fad9c023941c2f0a03d194149fae4343a16284c2bbdd65ac"
+      },
+      {
+        "suite": "durable-event-timeout",
+        "profile": "TimerFirst",
+        "kind": "witness",
+        "expected": "NoTimerFirst",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "a3ca41428d910e33a3d9309cacbee933310b31bb522779f4cac16b485b4ab327"
+      },
+      {
+        "suite": "durable-event-timeout",
+        "profile": "TimerThenReplay",
+        "kind": "witness",
+        "expected": "NoTimerThenReplay",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "15af33207a2a465b19941b41198a2eb32a55ec1c46950020fba84862fe4bf5de"
+      },
+      {
+        "suite": "durable-event-timeout",
+        "profile": "ReplayThenTimer",
+        "kind": "witness",
+        "expected": "NoReplayThenTimer",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "f89cce13f13c50971d093296d97a778f052017086094c9d9911158fd9de9f92b"
+      },
+      {
+        "suite": "durable-event-timeout",
+        "profile": "FreshWin",
+        "kind": "witness",
+        "expected": "NoFreshWin",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "abdfecd201535e299d5fa5869f8f9b65eaa4c00a393705d1f209e6ad932478a8"
+      },
+      {
+        "suite": "durable-event-timeout",
+        "profile": "OwnTimeout",
+        "kind": "witness",
+        "expected": "NoOwnTimeout",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "10db2b464e163b2d8e902101cb0278a5491c559e0a315d78c44cfb75d23bdaaa"
+      },
+      {
+        "suite": "durable-event-timeout",
+        "profile": "ReplayAppliesPending",
+        "kind": "witness",
+        "expected": "NoReplayAppliesPending",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "393228a35f108f0acf7373b5ee97fee4291c432585dd5464862749b7d3e2d10a"
+      },
+      {
+        "suite": "durable-continuation-lease",
+        "profile": "Current",
+        "kind": "normal",
+        "expected": "",
+        "exitCode": 0,
+        "status": "passed",
+        "logSha256": "2915bf549d6f0d3e3bb3f96687b7936ec03a2ec4192a5e5ea35c678b89cd555e"
+      },
+      {
+        "suite": "durable-continuation-lease",
+        "profile": "Settlement",
+        "kind": "normal",
+        "expected": "",
+        "exitCode": 0,
+        "status": "passed",
+        "logSha256": "6f3c6000fd07904847a4af15edc30564324d6ec08ec6e52736c44903b1cd2beb"
+      },
+      {
+        "suite": "durable-continuation-lease",
+        "profile": "MissingAttemptCheck",
+        "kind": "mutation",
+        "expected": "LiveClaimPreserved",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "49aecbd185992aca1860c4a8191762844b5cfd9596e247fec87ac03bec4101f6"
+      },
+      {
+        "suite": "durable-continuation-lease",
+        "profile": "MissingStateCheck",
+        "kind": "mutation",
+        "expected": "DispatchPreserved",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "df6d105e92f9409c98e1363fc3c4397e8502d596dd329c2c647e79ab6d392cde"
+      },
+      {
+        "suite": "durable-continuation-lease",
+        "profile": "UnfencedAppend",
+        "kind": "mutation",
+        "expected": "SingleCommit",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "46168cf0945f8529780fd36e5ca96f413bce6b1a10017aee9eb3bdcb8fab39a2"
+      },
+      {
+        "suite": "durable-continuation-lease",
+        "profile": "EarlyRetryNoOp",
+        "kind": "witness",
+        "expected": "NoEarlyRetryNoOp",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "dc72fbe717185845edde82e2480e380f2200aef6c300b552abd443bd838c1767"
+      },
+      {
+        "suite": "durable-continuation-lease",
+        "profile": "EarlyReleaseNoOp",
+        "kind": "witness",
+        "expected": "NoEarlyReleaseNoOp",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "c78a87db431ad58486041762ec2fe649ffadf963b57e2744a846a4ff0232f824"
+      },
+      {
+        "suite": "durable-continuation-lease",
+        "profile": "LateRetryNoOp",
+        "kind": "witness",
+        "expected": "NoLateRetryNoOp",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "de09c07f497bd588d37e99be04a4724a203400265c8707af0e781093bd3289c2"
+      },
+      {
+        "suite": "durable-continuation-lease",
+        "profile": "LateReleaseNoOp",
+        "kind": "witness",
+        "expected": "NoLateReleaseNoOp",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "666bbd412cfdec38915fbee08a518b68ba20cad7eda48bf1efc6877e49e05fdd"
+      },
+      {
+        "suite": "durable-continuation-lease",
+        "profile": "TerminalReplay",
+        "kind": "witness",
+        "expected": "NoTerminalReplay",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "136f3dbbb89492554402163d243f49f035e17768573f40e5a257e7420eaa3512"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "Safety1",
+        "kind": "normal",
+        "expected": "",
+        "exitCode": 0,
+        "status": "passed",
+        "logSha256": "063bfa8df7397af277de782a27234d5d47069fa30067dfa97ed899356508cc6b"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "Progress1",
+        "kind": "normal",
+        "expected": "",
+        "exitCode": 0,
+        "status": "passed",
+        "logSha256": "24b9a9ba674ccf83337106852c34c81127d415b81178dda8d302513f59d6dfe1"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "Safety2",
+        "kind": "normal",
+        "expected": "",
+        "exitCode": 0,
+        "status": "passed",
+        "logSha256": "6246afd948bb72cc05a4a959e26493c7e492c0dca409ae4f372ba8a013f1d71e"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "Progress2",
+        "kind": "normal",
+        "expected": "",
+        "exitCode": 0,
+        "status": "passed",
+        "logSha256": "bdd2d73330b977494e6ebcf4112773c5418a77b97d3bd6d1c27fe2098ead44b9"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "ReplayBeforeDeadline",
+        "kind": "witness",
+        "expected": "NoReplayBefore",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "bdac3a533f9c9a7def1860ac24aad07c08b5ebe3089751d8e8f3a44e03c93586"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "RecoverAtDeadline",
+        "kind": "witness",
+        "expected": "NoExpiredRead",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "52c681a1bf46fb098607ef953978c90ee4c848671a089ea9302d84b3614895ed"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "LateBodyAfterRetry",
+        "kind": "witness",
+        "expected": "NoLateReturn",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "fc2de3063d68b38dd76bcc2fb0f8948056f0c5e99afd8d6a021c4018dfdce579"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "LostSuccessAck",
+        "kind": "witness",
+        "expected": "NoLostAckRead",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "858a8de2b9155d61f48aa72a216c23fbd46a93733c465937d0158d6d812c89d0"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "TimeoutWinsCAS",
+        "kind": "witness",
+        "expected": "NoStaleSuccess",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "157c980287769b2076cf0a0bc1069d035e57529789f14d3f9c624fd2ae3a1b4c"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "SkipCAS",
+        "kind": "mutation",
+        "expected": "UniqueWinner",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "d1aacb20925e64df7b190efa6677d135f9c1f07311654ab4754b2ad159230d1b"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "RefreshDeadline",
+        "kind": "mutation",
+        "expected": "AttemptIdentity",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "8f93062c4ea9577c1b5fb3e5b6720c3f5f76bc8694edf7456a1fcc3d38018a5e"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "PublishLateBytes",
+        "kind": "mutation",
+        "expected": "CommittedState",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "c0e4a01f49f4e2d778dce82f2154a9def84b2cb3c1d4177e2f10c7d82697b9bc"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "ExtraRetry",
+        "kind": "mutation",
+        "expected": "PolicyBudget",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "logSha256": "904128bd1da6006966951830d485ae0285b19d6c1b2437900dc74704beccc21a"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "NoClock",
+        "kind": "assumption",
+        "expected": "Settles",
+        "exitCode": 13,
+        "status": "expected-counterexample",
+        "logSha256": "6a329f9d18b9a0cc7b0c5f75a9bba438c765d5f66711f8e862e8343b4a677730"
+      },
+      {
+        "suite": "durable-step-outcome",
+        "profile": "NoRecovery",
+        "kind": "assumption",
+        "expected": "Settles",
+        "exitCode": 13,
+        "status": "expected-counterexample",
+        "logSha256": "135e90752f08086a111c9701334ec02aba562de6d0b73907a85bc4e64f7b2917"
+      }
+    ]
+  },
+  "providers": [
+    {
+      "provider": "PostgreSQL",
+      "scenario": "buffered",
+      "processIds": [
+        77864,
+        67920,
+        83676
+      ],
+      "checkpointVersions": [
+        6,
+        6,
+        12
+      ],
+      "workerSha256": "0357448ea0e8f8ace80cb56a369abf80c9c6703ee67c2f0e52ad98cdb806744f",
+      "providerSha256": "8b0c2fa864aedda11dacddbde67325c72c8fc858be33aea086089ccd86a62999",
+      "runtimeSha256": "bee126ac5b96129b65f4033f33f8b16d6a659f9694b49292804e0991bc70a422",
+      "qualificationSha256": "eeef21636e60de0b9439def866ddc9630cb3d6a060fb14990221b6fa87b21977"
+    },
+    {
+      "provider": "PostgreSQL",
+      "scenario": "dynamic",
+      "processIds": [
+        77984,
+        52660,
+        82156
+      ],
+      "checkpointVersions": [
+        5,
+        7,
+        13
+      ],
+      "workerSha256": "755933529f7733de6863330caeb242220ff1af481be913e85af8bd724a6c11e9",
+      "providerSha256": "8b0c2fa864aedda11dacddbde67325c72c8fc858be33aea086089ccd86a62999",
+      "runtimeSha256": "bee126ac5b96129b65f4033f33f8b16d6a659f9694b49292804e0991bc70a422",
+      "qualificationSha256": "3c7453a85c9925d734bc3c398d68f8fd17ded292a95e9a62f32078399c1b8fa2"
+    },
+    {
+      "provider": "SQLServer",
+      "scenario": "buffered",
+      "processIds": [
+        79636,
+        67608,
+        75132
+      ],
+      "checkpointVersions": [
+        6,
+        6,
+        12
+      ],
+      "workerSha256": "5c4f9961bccf12d309f5355766216bda8832ba6d5ed78375c6272206964bf493",
+      "providerSha256": "9d832bb45fe00598e8c955fa22c8f5c6a17713477e2e1dab581855a14feff377",
+      "runtimeSha256": "bee126ac5b96129b65f4033f33f8b16d6a659f9694b49292804e0991bc70a422",
+      "qualificationSha256": "507623c3fe7a0d325d260113851e6a9cad8ba8077d87c124b477d300c2fa9f05"
+    },
+    {
+      "provider": "SQLServer",
+      "scenario": "dynamic",
+      "processIds": [
+        62636,
+        70492,
+        67660
+      ],
+      "checkpointVersions": [
+        5,
+        7,
+        13
+      ],
+      "workerSha256": "4c644bebe2f2caa7edf71073b9c2c5de7340d49575f4adc76337dc9327a08e15",
+      "providerSha256": "9d832bb45fe00598e8c955fa22c8f5c6a17713477e2e1dab581855a14feff377",
+      "runtimeSha256": "bee126ac5b96129b65f4033f33f8b16d6a659f9694b49292804e0991bc70a422",
+      "qualificationSha256": "e1e932ee24992e9b7ef755448dd0ee83addd29e73b07d2995b21ecc74f4b98e8"
+    }
+  ],
+  "packageVersion": "0.0.0-phase0",
+  "packageChecksumsSha256": "0f399c499d04528cb392c999eaf70cd853b1196216265e4683d0c8b11243edf0",
+  "releaseAndFreshConsumers": "passed; all twelve packages",
+  "strictOpenSpec": "native exit0",
+  "legacyImport": "Untouched actual80bb envelope/fact/runtime bytes; exact original plan fingerprints; test-compacted positions1/2; production mapper/driver context. No old-reader/new-writer or rolling/CLR-rename claim.",
+  "qualificationBoundary": "All40 model profiles were executed on1acf0ed2 using the runner own complete input manifests. This record does not claim execution on subsequent evidence/document commits. Metadata/type and positive-backoff oracles are runtime cases, not new formal models.",
+  "archive": {
+    "path": "verification/tla/durable-coverage/evidence/2026-11-28-D01.zip",
+    "bytes": 1115876,
+    "sha256": "c6c947890fae28675ace223d9223f033b88c9a62fa496c5264885d73213fbee3",
+    "entries": 257,
+    "indexSha256": "e25070262698d69802786ebef909b45df67ecbf2acd9dda7f664ae4bd0c4398c"
+  },
+  "finalReview": "verification/tla/durable-coverage/D01-astra-implementation-review.md",
+  "coreDisplayNameCompatibility": "Two ClassData names gain the null OriginalOccurredAt/OriginalCausationEventId record members; count408 retained, no claim of name identity to D00."
+}

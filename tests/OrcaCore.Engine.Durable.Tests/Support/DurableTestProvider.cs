@@ -101,10 +101,23 @@ internal sealed class DurableTestStore :
         CancellationToken cancellationToken) =>
         eventStore.LoadCheckpointAsync(instanceId, cancellationToken);
 
+    internal Func<ProviderCommitBatch, CancellationToken, Task>? BeforeAppend { get; set; }
+
     public Task<Result<AppendEventsResult>> AppendAsync(
         ProviderCommitBatch batch,
         CancellationToken cancellationToken) =>
-        eventStore.AppendAsync(batch, cancellationToken);
+        BeforeAppend is { } before
+            ? AppendAfterGateAsync(batch, before, cancellationToken)
+            : eventStore.AppendAsync(batch, cancellationToken);
+
+    private async Task<Result<AppendEventsResult>> AppendAfterGateAsync(
+        ProviderCommitBatch batch,
+        Func<ProviderCommitBatch, CancellationToken, Task> before,
+        CancellationToken cancellationToken)
+    {
+        await before(batch, cancellationToken);
+        return await eventStore.AppendAsync(batch, cancellationToken);
+    }
 
     public Task<IReadOnlyList<DurableWorkflowEvent>> LoadTailAsync(
         WorkflowStreamId streamId,

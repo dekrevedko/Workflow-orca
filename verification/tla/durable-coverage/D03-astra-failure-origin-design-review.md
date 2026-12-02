@@ -1,0 +1,5 @@
+# D03 failure-origin implementation design gate
+
+APPROVE restricted internal conformance design. Commissioned Astra 6.2 `astra_d01_sync_review`, same-authoring-session technical review, 2026-11-28. The reviewer independently confirmed frozen e4df1f8b red: exact2 intended failures/6 adjacent passes, original prepared P1 append never forwarded, B commits healthy P2. Red TRX SHA-256 `016e0f2344ce876acc62b9b011490e78bb098f8759f390169df127b6a2d78e4e`.
+
+Approval covers an explicitly scoped per-Drive cursor, immediate coherent-load/acknowledged-commit observations including helpers, coherent failure reload, conditional fresh stream append, same-generation bookkeeping-only suffix, and fail-closed retry for stale/unknown origin or non-bookkeeping tail change. Preserve genuine same-position accounting and original exception/cancellation/API/format behavior. Add own-progress, real tail timer-wake and bookkeeping accumulation controls; validate source implementation and real providers before closure. No ambient state/shared processor field or unreviewed public/persisted change is approved. Hosted/external/owner merge approval remain separate.

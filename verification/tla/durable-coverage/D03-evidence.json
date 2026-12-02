@@ -1,0 +1,220 @@
+{
+  "schemaVersion": 1,
+  "status": "qualified-local; Astra technical reviews approved",
+  "sourceRevision": "e9200e192c8117905318a26893f201f3f9b853ee",
+  "sourceTree": "d692bcec55bb8b1616928773e0cd8ac1e36b9fa7",
+  "master": "ed1caad9de2a0af3f74abbedd7661f8d9c0f6671",
+  "reviewKind": "commissioned Astra 6.2 same-authoring-session technical peer review",
+  "hostedCI": "pending D07",
+  "outsideSessionOwnerApproval": false,
+  "productDelta": {
+    "changedFiles": 15,
+    "owningPackage": "OrcaCore.Engine.Durable",
+    "publicApiDelta": 0,
+    "persistenceFormatDelta": 0,
+    "behavior": "Stale thrown drives cannot charge later progress; stale successful drives cannot clear newly recorded failures. Genuine own-progress/bookkeeping accounting and current successful reset remain valid."
+  },
+  "runtime": [
+    {
+      "project": "OrcaCore.ProviderCertification",
+      "total": 178,
+      "passed": 178,
+      "nativeExit": 0,
+      "trxSha256": "fb0622c8c848dcc4451afa96382682c9efc25adb4f5155902d5c8cba056a4495",
+      "namesSha256": "3b369065b8fbf00ad170fd046601cbfbd88065e2bb1a40fbc09d913a4013e8c8"
+    },
+    {
+      "project": "OrcaCore.Engine.Durable.Tests",
+      "total": 204,
+      "passed": 204,
+      "nativeExit": 0,
+      "trxSha256": "c2ece9ee7ff9af7f592aceab086a66b4ecbdd5d841ca228bb152af153052c249",
+      "namesSha256": "d7cc435b1b2c7cf92b58a1213dfd77991bc6aa16ee2facc76c8e505d8f629893"
+    },
+    {
+      "project": "OrcaCore.DeveloperSurface.Guards",
+      "total": 324,
+      "passed": 324,
+      "nativeExit": 0,
+      "trxSha256": "96df84099465fd2dbe8476eec4e5844b3fce5c8df4ff45727341df92ce8a0573",
+      "namesSha256": "e5072f2f7f3bd932509e3d65bcc2ff8b7e3694f88b1b8470abce7cffe24adc83"
+    }
+  ],
+  "exactTargeted": {
+    "total": 96,
+    "counts": [
+      26,
+      20,
+      20,
+      30
+    ],
+    "newSchedulesPerBackend": 14,
+    "qualificationSha256": "07f831bccae1d22b3ac94e61224ac883282bcd0d9fbb88056bef6d1c5b1a6f8d"
+  },
+  "historicalRed": [
+    {
+      "sourceRevision": "e4df1f8bfc6e024da9a685d2ae0ebb5420bc1665",
+      "total": 8,
+      "failed": 2,
+      "trxSha256": "2dad0955bcb2a1b577e96698e6fb910765a6cc8755b0423e2cd0bf93a5828aa0",
+      "failedNames": [
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedPositionBackoff)",
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedPositionPark)"
+      ]
+    },
+    {
+      "sourceRevision": "43ee2c4e9f7a5d91867e63914519587f74af5160",
+      "total": 11,
+      "failed": 3,
+      "trxSha256": "f6fa03e50928008d4a67b39c6bc1f933dc2105aac07671acdd2257b5791c7413",
+      "failedNames": [
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedPositionBackoff)",
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedPositionPark)",
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedTailTimer)"
+      ]
+    },
+    {
+      "sourceRevision": "6525e5a51312fd2cf2190f7c6e10c2a1853b61b1",
+      "total": 14,
+      "failed": 2,
+      "trxSha256": "a6539d38a76c2a6f6d5f5eed614fb825d5581e88939a25c14f6c02b6b843f6d1",
+      "failedNames": [
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: StaleSuccessResetSameCheckpoint)",
+        "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: StaleSuccessReset)"
+      ]
+    }
+  ],
+  "models": {
+    "count": 54,
+    "kinds": {
+      "normal": 12,
+      "mutation": 16,
+      "witness": 22,
+      "assumption": 4
+    },
+    "qualificationSha256": "90a4753f127cc4e6db15b71510119c1bcf34fb01bbf84cb1269b13afdb090675"
+  },
+  "sourceControls": {
+    "count": 7,
+    "failedCounts": [
+      3,
+      3,
+      1,
+      2,
+      1,
+      1,
+      1
+    ],
+    "flankingPositiveCounts": [
+      26,
+      26
+    ],
+    "attemptControlExactSubset": 8,
+    "suffixControl": "Actual All->Any mutation; mixed suffix also discriminates a last-only shortcut but no last-only source mutation was executed.",
+    "qualificationSha256": "0b263d9fa428e6b61ee73d7f157cea9d65b415c82197110f41abf3c9f52c7fd0"
+  },
+  "packages": [
+    {
+      "id": "OrcaCore",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "e9200e192c8117905318a26893f201f3f9b853ee",
+      "packageSha256": "633a95ae2ed268848a60873d42537ab43af7177f27416d0c37e2e3214d245a4f",
+      "assemblySha256": "367fa47aa4fcdaf2a7c742ef5062a7939e236332bba14ab3be07541b1bcb74fb"
+    },
+    {
+      "id": "OrcaCore.Core",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "e9200e192c8117905318a26893f201f3f9b853ee",
+      "packageSha256": "84999c830ba8fb27365e8ee7003d6682e3b028c3062967bcce162eb22d00d609",
+      "assemblySha256": "ac6bbe4641381de5c37343a25d6449cfcf47c57b647f009366ae48bbca0f7ee1"
+    },
+    {
+      "id": "OrcaCore.Dag",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "e9200e192c8117905318a26893f201f3f9b853ee",
+      "packageSha256": "8be84174c1e95c8d0ded02e9715b759935ec114a78a4371c1e6188fd8966aec1",
+      "assemblySha256": "95c124c86b02bba6a5747b1412bc3a6ece96b57b05f75d5ca57ac4ade65afcf1"
+    },
+    {
+      "id": "OrcaCore.Dag.Hosting",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "e9200e192c8117905318a26893f201f3f9b853ee",
+      "packageSha256": "1374f4502cdccd995e4c9da2043067f1a801b27b5b481b72375335baeb270afb",
+      "assemblySha256": "102a4ee18221f72a07537e061cf0d88bb36268b69aeec9942931ae6ef6ed35f7"
+    },
+    {
+      "id": "OrcaCore.Durable.Hosting",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "e9200e192c8117905318a26893f201f3f9b853ee",
+      "packageSha256": "8c3df7ff9f1bf8f05148c5a4637c80b3e30dce7df56e6eed717f8ffe5a1ccfac",
+      "assemblySha256": "0151453dee8a217ef44e94393a307f456dc4de3366e47f427a7a442952804cb5"
+    },
+    {
+      "id": "OrcaCore.Engine.Durable",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "e9200e192c8117905318a26893f201f3f9b853ee",
+      "packageSha256": "7c707302779b99b7a512a02842d000aa8c5bf6fd5dcb6526df756c5cf05f9a3e",
+      "assemblySha256": "a751fab07782030e2ce1f44daeb3bb92b310ad05233fd18b308f65cedfd14f86"
+    },
+    {
+      "id": "OrcaCore.Engine.Ephemeral",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "e9200e192c8117905318a26893f201f3f9b853ee",
+      "packageSha256": "6d115873c61adf449d142290e20e9e8abd714d87b77a424a5813d8d91ae70b72",
+      "assemblySha256": "9ca277fbc7cdb7d48ceb98a5fcd55953d6f31ebaf09d3187a8de2104b98a4aec"
+    },
+    {
+      "id": "OrcaCore.Provider.Abstractions",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "e9200e192c8117905318a26893f201f3f9b853ee",
+      "packageSha256": "c65bc6ff2335570a0dbac63a9aff423b672040a83f48145bf156c93d7d65e608",
+      "assemblySha256": "3f3b9f0ac63d90605854cf73c2e3ea840d32e311e2d63af9e9dc37a106e2900f"
+    },
+    {
+      "id": "OrcaCore.Providers.InMemory",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "e9200e192c8117905318a26893f201f3f9b853ee",
+      "packageSha256": "b021837aface7976da872956d14cad79baeb37821afa80018a5bd6db59e1bee8",
+      "assemblySha256": "caaa844ecab4f8038f808cf5a8607e4200af7553d19a2db057317e44d94eedfa"
+    },
+    {
+      "id": "OrcaCore.Providers.PostgreSql",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "e9200e192c8117905318a26893f201f3f9b853ee",
+      "packageSha256": "50b3b9ec559d257e4533c2bb9672609542a81342990ba29277551183cdfe08f0",
+      "assemblySha256": "fc2eb4544a498a71f049c3e5a141dd7b0cb86227c13081763a37625fbe3da870"
+    },
+    {
+      "id": "OrcaCore.Providers.SqlServer",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "e9200e192c8117905318a26893f201f3f9b853ee",
+      "packageSha256": "3d1059c73745964af05b5e2b48c63610dff2a4ca9cb4bcab13d324e8790aec33",
+      "assemblySha256": "6cb7045fa99a5290f2a1481d50c91bf7d4dd1ea27e6ea3aa3ee4bb9e0ae6c2fd"
+    },
+    {
+      "id": "OrcaCore.Runtime.Protocol",
+      "version": "0.0.0-phase0",
+      "nuspecCommit": "e9200e192c8117905318a26893f201f3f9b853ee",
+      "packageSha256": "887b20b177b202a7d1a2a13f4c94b1aea49522f730b7e919d6bb0ff6f3964d6a",
+      "assemblySha256": "ffd6349a0c8d0147e5c0333e8b8e6f2d8592180afe983db69a98e1e583fc12d7"
+    }
+  ],
+  "approvedPackageSourceRecordSha256": "31f5db8a024f20185949f4c3f88bc5ef98e3bcbb8d56e3cba50404036141b019",
+  "compiledAccounting": {
+    "physicalFiles": 449,
+    "physicalDeclarations": 1855,
+    "activeFiles": 293,
+    "activeDeclarations": 1167,
+    "retiredDeclarations": 866
+  },
+  "strictOpenSpec": "native exit0;40 strict targets",
+  "qualificationBoundary": "All54 profiles ran on exacte9200e19 using complete own declared manifests; no later document commit is relabeled executed. Fourteen runtime schedules each use InMemory or independent PG/SQL stores/contexts in one test process; not new OS/application-process or database-server restart proof. D02 process qualification remains at its own exact cut. No physical exactly-once side-effect claim. Normal and temporal searches empty queue; invariant counterexamples may stop early. Infrastructure validates metadata/compile/package fixtures; separate installed end-to-end durable package consumer is D07.",
+  "archive": {
+    "path": "verification/tla/durable-coverage/evidence/2026-11-28-D03.zip",
+    "bytes": 952464,
+    "sha256": "356baa1459070d110ac5c9cbb6c435db6a8fa6e552ee16fe2a9cb47de4848cec",
+    "entries": 254,
+    "indexSha256": "6f716dd2303ea74eec9554406ff30017228cc2fdcbf52a2e8fafeea1c3693759"
+  },
+  "reviewRecord": "verification/tla/durable-coverage/D03-astra-implementation-review.md"
+}

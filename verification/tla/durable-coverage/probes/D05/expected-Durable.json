@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 24,
+  "names": [
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.BackoffCommittedAfterThePumpCheckKeepsItsWakeRetryable",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.CancellationStillWinsWhenAnotherHostCommitsAWakeBeforeFinalization(wake: \"delay\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.CancellationStillWinsWhenAnotherHostCommitsAWakeBeforeFinalization(wake: \"wait-match\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.CancellationStillWinsWhenAnotherHostCommitsAWakeBeforeFinalization(wake: \"wait-timeout\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.ContinuouslyAdvancingCheckpointsKeepTheContinuationRetryable",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.InterleavedCheckpointLoadMustNotCommitPublishTwice(afterTail: False)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.InterleavedCheckpointLoadMustNotCommitPublishTwice(afterTail: True)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.LongLoopCountsPositionFactsWithoutAddingCommitBoundaries(commandBudget: 1)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.LongLoopCountsPositionFactsWithoutAddingCommitBoundaries(commandBudget: 256)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.MatchedWaitAndTimeoutPairsResumeTheCapturedBlockedPosition(timeoutWins: False)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.MatchedWaitAndTimeoutPairsResumeTheCapturedBlockedPosition(timeoutWins: True)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.ParkAppendConflictReloadsAndHonorsTheConcurrentCommit",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.PositionOnlyCommitRejectsASecondHostAtTheOldVersion(fiberFailure: False)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.PositionOnlyCommitRejectsASecondHostAtTheOldVersion(fiberFailure: True)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.RearmingAnUnreconciledPositionParksAgainWithoutReplacingItsCheckpoint",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.RolloverTailRequiresTheReplacementCheckpoint",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.UnchangedUnreconciledTailParksWithTheOffendingEventInItsDiagnostic",
+    "OrcaCore.Engine.Durable.Tests.Events.DurablePublishTests.DefinitionExceptionFactory_ReturnsTheApprovedDiagnosticException",
+    "OrcaCore.Engine.Durable.Tests.Events.DurablePublishTests.HostFailureAroundPublishCommit_RecoversNeitherOrBothWithoutDuplicateOutboundRecords(failure: AfterApply)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurablePublishTests.HostFailureAroundPublishCommit_RecoversNeitherOrBothWithoutDuplicateOutboundRecords(failure: BeforeApply)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurablePublishTests.Publish_AfterWaitCarriesTheConsumedInboundEventAsCausation",
+    "OrcaCore.Engine.Durable.Tests.Events.DurablePublishTests.Publish_CommitsProgressionAndCompleteRuntimeOwnedOutboundEventAtomically(emitNull: False)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurablePublishTests.Publish_CommitsProgressionAndCompleteRuntimeOwnedOutboundEventAtomically(emitNull: True)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurablePublishTests.Publish_InStructuredBranchCommitsAnOutboundEvent"
+  ],
+  "sourceTestPath": "tests/OrcaCore.Engine.Durable.Tests/Events/DurablePublishTests.cs",
+  "sourceTestSha256": "d03ae94e6405655fb839f3b05e38948f95895fcfa53f50e19e652f10ce8af953",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Events/DurablePublishTests.cs",
+      "sha256": "d03ae94e6405655fb839f3b05e38948f95895fcfa53f50e19e652f10ce8af953"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Events/DurableCoherentLoadTests.cs",
+      "sha256": "ae68e76d8a2a83fd7b6acc241073cb0c206d5d679b1350a2eed3e295113efdd2"
+    }
+  ]
+}

@@ -68,6 +68,8 @@ internal static class DurableWaitTimerCommandHandler
                 OccurredAt = command.RequestedAt,
                 WaitId = command.WaitId,
                 MatchedEventId = pendingEnvelope.EventId,
+                OriginalOccurredAt = pendingEnvelope.OccurredAt.ToUniversalTime(),
+                OriginalCausationEventId = pendingEnvelope.CausationEventId,
                 EventName = pendingEnvelope.EventName,
                 EventContractVersion = pendingEnvelope.EventContractVersion,
                 CorrelationId = pendingEnvelope.CorrelationId,
@@ -257,6 +259,9 @@ internal static class DurableWaitTimerCommandHandler
             }
         };
 
+        AddResumeConsumedEvents(events, aggregate, command.CommandId, command.InstanceId,
+            command.RequestedAt, command.ConsumedResumeWaitIds);
+
         var checkpoint = command.Envelope is { } envelope
             ? DurableLifecycleCommandHandler.CreateEnvelopeCheckpoint(
                 aggregate,
@@ -337,6 +342,8 @@ internal static class DurableWaitTimerCommandHandler
                 OccurredAt = command.RequestedAt,
                 WaitId = wait.WaitId,
                 MatchedEventId = command.Envelope.EventId,
+                OriginalOccurredAt = command.Envelope.OccurredAt.ToUniversalTime(),
+                OriginalCausationEventId = command.Envelope.CausationEventId,
                 EventName = command.Envelope.EventName,
                 EventContractVersion = command.Envelope.EventContractVersion,
                 CorrelationId = command.Envelope.CorrelationId,

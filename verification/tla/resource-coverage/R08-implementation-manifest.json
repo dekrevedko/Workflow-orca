@@ -1,0 +1,35 @@
+{
+  "sourceParent": "532429cb4488318212138270eea8bde8602a2162",
+  "files": [
+    {
+      "path": ".github/workflows/resource-installed.yml",
+      "sha256": "9b206602c06fa54a99556ed3c062f3ce359760ba10b899771e3bcac8207f79df"
+    },
+    {
+      "path": "scripts/verification/test_resource_area_closeout.py",
+      "sha256": "a46776ee466d501b1b7c08346f5d2291fc0de80918c45aae2b31cf17f3ab96c6"
+    },
+    {
+      "path": "scripts/verification/test_resource_installed_evidence.py",
+      "sha256": "553f73f3761637febe3ecf4db38134d1be92c488c7f555368d50d6cf93f31687"
+    },
+    {
+      "path": "scripts/verification/test_resource_installed_harness.py",
+      "sha256": "77783028760aa2533df1e902e46ec44b34e9faa1347563a85fc37cf5bd26b92f"
+    },
+    {
+      "path": "scripts/verification/test_resource_installed_qualification.py",
+      "sha256": "ddbbdffff9df2ff1e7a6c9c909afde3b81b2bebd49d855db9c8d26ffdf2c569e"
+    },
+    {
+      "path": "verification/tla/resource-coverage/probes/R08/Consumer/Program.cs",
+      "sha256": "ccf6ae15fa07e3e9ea52428ba9b30bc55946cb5c319163462a3a629fc3954373"
+    },
+    {
+      "path": "verification/tla/resource-coverage/probes/R08/Consumer/R08Consumer.csproj",
+      "sha256": "be220ec4af30c93489343bc765ac5e3b98b5e5b3a5ac188cea828f7246736422"
+    }
+  ],
+  "scope": "R08 exact seven-file source successor; installed v5/development harness36; entrypoint development5 native negatives; complete clean head driver/workflow qualification pending",
+  "utc": "2026-12-01T20:00:54.823382+00:00"
+}

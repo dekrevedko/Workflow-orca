@@ -1,6 +1,8 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using OrcaCore.Engine.Ephemeral.Execution;
+using OrcaCore.Hosting;
 using OrcaCore.TestSupport;
 using Xunit;
 
@@ -35,25 +37,55 @@ public sealed class SettlementReceiptTests
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static (WorkflowInstanceHandle, WeakReference) RetireAndDropOwner(bool retired, bool resultful)
     {
+        var token = TestContext.Current.CancellationToken;
+        var guard = TimeSpan.FromSeconds(10);
+        var tailId = InstanceId.Parse(Guid.CreateVersion7().ToString());
+        using var releaseTail = new ManualResetEventSlim();
+        var tailEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var lane = new InstanceExecutionLane(onLaneEvicted: id =>
+        {
+            if (!id.Equals(tailId)) return;
+            tailEntered.TrySetResult();
+            releaseTail.Wait(guard, token).Should().BeTrue();
+        });
         using var services = new ServiceCollection().AddSingleton(_ => new DependencyMarker()).BuildServiceProvider();
         var weak = new WeakReference(services.GetRequiredService<DependencyMarker>());
         using var engine = new EphemeralWorkflowEngine(TimeProvider.System, new EphemeralWorkflowEngineOptions
-        { TerminalRetention = new(1, TimeSpan.FromHours(1), TimeSpan.FromMinutes(1)) }, services);
+        { TerminalRetention = new(1, TimeSpan.FromHours(1), TimeSpan.FromMinutes(1)) },
+            new InMemoryInstanceRegistry(), lane, services);
         using var registry = new EphemeralWorkflowDefinitionRegistry(engine);
-        var root = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(value => new State(value));
-        var start = resultful
-            ? new Func<string, WorkflowInstanceHandle>(value => registry.Register(root.End(state => state.Value.Value).Build()).GetHandleOrThrow()
-                .StartOrGetAsync(value, StartIdempotencyKey.Create(value), TestContext.Current.CancellationToken).AsTask().GetAwaiter().GetResult().GetHandleOrThrow())
-            : value => registry.Register(root.End().Build()).GetHandleOrThrow()
-                .StartOrGetAsync(value, StartIdempotencyKey.Create(value), TestContext.Current.CancellationToken).AsTask().GetAwaiter().GetResult().GetHandleOrThrow();
-        var old = start("old");
-        if (retired)
+        WorkflowInstanceHandle old;
+        Task<EphemeralHostShutdownResult> stopping;
+        try
         {
-            var pressure = registry.Register(Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
-                .Init<string>(value => new State(value)).End().Build()).GetHandleOrThrow();
-            _ = pressure.StartOrGetAsync("pressure", StartIdempotencyKey.Create("pressure"), TestContext.Current.CancellationToken).AsTask().GetAwaiter().GetResult();
-            engine.TryGetFacadeInstance(old.InstanceId, out _).Should().BeFalse();
+            var root = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(value => new State(value));
+            var start = resultful
+                ? new Func<string, WorkflowInstanceHandle>(value => registry.Register(root.End(state => state.Value.Value).Build()).GetHandleOrThrow()
+                    .StartOrGetAsync(value, StartIdempotencyKey.Create(value), token).AsTask().GetAwaiter().GetResult().GetHandleOrThrow())
+                : value => registry.Register(root.End().Build()).GetHandleOrThrow()
+                    .StartOrGetAsync(value, StartIdempotencyKey.Create(value), token).AsTask().GetAwaiter().GetResult().GetHandleOrThrow();
+            old = start("old");
+            old.InstanceId.Should().NotBe(tailId);
+            if (retired)
+            {
+                var pressure = registry.Register(Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
+                    .Init<string>(value => new State(value)).End().Build()).GetHandleOrThrow();
+                var newer = pressure.StartOrGetAsync("pressure", StartIdempotencyKey.Create("pressure"), token)
+                    .AsTask().GetAwaiter().GetResult().GetHandleOrThrow();
+                newer.InstanceId.Should().NotBe(tailId);
+                engine.TryGetFacadeInstance(old.InstanceId, out _).Should().BeFalse();
+            }
+            // Use a fresh host lane so the start's own closing-lane retry cannot enter the gate.
+            lane.RunAsync(tailId, _ => Task.CompletedTask, token).WaitAsync(guard, token).GetAwaiter().GetResult();
+            tailEntered.Task.WaitAsync(guard, token).GetAwaiter().GetResult();
+            old.WaitForSettlementAsync(token).AsTask().WaitAsync(guard, token).GetAwaiter().GetResult();
+            // The receipt settles this instance; host shutdown also joins lane tails.
+            stopping = engine.HostLifetime.StopAsync(Timeout.InfiniteTimeSpan, token).AsTask();
+            stopping.IsCompleted.Should().BeFalse("the selected lane still owns its host lease");
         }
+        finally { releaseTail.Set(); }
+        stopping.WaitAsync(guard, token).GetAwaiter().GetResult()
+            .Should().BeOfType<EphemeralHostShutdownResult.Completed>();
         return (old, weak);
     }
 
@@ -138,6 +170,7 @@ public sealed class SettlementReceiptTests
             var instance = (await start.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).GetHandleOrThrow();
             var unavailable = await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(async () => await instance.WaitForOutputAsync(TestContext.Current.CancellationToken));
             unavailable.InnerException.Should().BeNull();
+            unavailable.Failure!.Code.Should().Be("WF-STEP-TIMEOUT");
             var settlement = instance.WaitForSettlementAsync(TestContext.Current.CancellationToken).AsTask();
             settlement.IsCompleted.Should().BeFalse();
             release.TrySetResult();
@@ -145,6 +178,11 @@ public sealed class SettlementReceiptTests
             var after = await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(async () => await instance.WaitForOutputAsync(TestContext.Current.CancellationToken));
             after.InnerException.Should().BeNull();
             after.Failure!.Code.Should().Be(unavailable.Failure!.Code);
+            after.Failure.AuthoredLocation.Should().BeEquivalentTo(unavailable.Failure.AuthoredLocation);
+            after.Failure.Occurrence.Should().BeEquivalentTo(unavailable.Failure.Occurrence);
+            after.Failure.Message.Should().Be(unavailable.Failure.Message);
+            after.Failure.ExceptionType.Should().Be(unavailable.Failure.ExceptionType);
+            after.Failure.Causes.Should().BeEquivalentTo(unavailable.Failure.Causes);
         }
         finally { release.TrySetResult(); }
     }

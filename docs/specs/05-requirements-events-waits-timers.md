@@ -87,6 +87,12 @@ through the step context (`ResumedEvent`-style accessor). It is set only for the
 after resume; subsequent steps in the same run see no resumed event. Resume without payload
 access is non-conforming.
 
+For ephemeral execution, the retained envelope includes nullable original causation,
+awaited descriptor/version, event/correlation identity, original UTC occurrence and
+fixed-codec payload until first admitted consumption. An exact repeated internal
+per-target event remains duplicate; a changed cause reports conflict. Neither may
+consume its successor.
+
 ### EV-023 Exactly-once resume
 A matched wait SHALL resume its instance exactly once. Double resume from one event, or one
 wait matched by two events, is non-conforming.
@@ -170,6 +176,23 @@ transient timers in both modes, durable wake-ups durable-only.
 `Delay` duration, structural wait timeout, `WithStepTimeout`, and `CompleteWithin` SHALL be
 positive. A zero `Delay` is rejected rather than acting as author-controlled yield. Retry
 `fixedDelay` is the only time value that may be zero; no timeout or duration may be negative.
+
+### EV-050a Ephemeral continuation and internal manual-dispatch ownership
+In ephemeral mode:
+- Before rewinding a retryable precommit Delay continuation, the runtime SHALL
+  release only that turn's speculative waits, reservations and timers. Unaffected parked siblings
+  retain their exact wait identity and deadline; an old captured delay cannot fire
+  a replacement early.
+- A committed timeout SHALL NOT restore its old event arm or reservation after a
+  later fault or cancellation. Completed step, child and merge progression SHALL
+  be selected once; a later structural fault publishes the owning failure without
+  replay. Generic precommit rollback remains retryable; the affected callback
+  and owning work are observed as settled after they actually return.
+- Cancellation of internal manual timer dispatch before delegate admission SHALL
+  leave due timer claims eligible. After admission, local observer cancellation
+  SHALL NOT cancel the actual body, replay a completed timer or strand another
+  unprocessed claim. Instance and host cancellation retain their authority. This
+  rule adds no public manual-dispatch API.
 
 ### EV-051 Timer/event races are deterministic
 When an authored wait timeout or another runtime policy arms an event and timer obligation

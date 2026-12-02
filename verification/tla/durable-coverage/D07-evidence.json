@@ -1,0 +1,301 @@
+{
+  "schemaVersion": 1,
+  "status": "qualified frozen source; final same-session technical reviews approved",
+  "sourceRevision": "7fdfc60b25bf2d1cd4bc20c79ba0f029f0492606",
+  "sourceTree": "6db68d50302b1c0e6972feb5a6ce187a2abfc75f",
+  "master": "ed1caad9de2a0af3f74abbedd7661f8d9c0f6671",
+  "reviewKind": "commissioned Astra 6.2 same-authoring-session technical peer review",
+  "outsideSessionOwnerApproval": false,
+  "sourceDelta": "D07 harness/CI/traceability/installed consumer and a hosted-discovered ephemeral cancellation conformance repair; public/API/private-persistence changes from E04/E06 and D01/D03/D04/D06 remain part of the branch",
+  "fullLocal": [
+    {
+      "path": "full-qualified/OrcaCore.Engine.Durable.Tests.trx",
+      "passed": 264,
+      "trxSha256": "d254ec536cc9ba9a89bf81494d6699256cbd381adb68757e90dd7995002004bf",
+      "namesSha256": "246381e8aa3233990572ee4786c4bce2e1e03f5a6fb119eccd3e94e194a9510e"
+    },
+    {
+      "path": "full-qualified/OrcaCore.ProviderCertification.trx",
+      "passed": 178,
+      "trxSha256": "e04f6ba3d919f9ad86a64f9be4016e79a3d76d9d8a573a110515452f163a2bac",
+      "namesSha256": "3b369065b8fbf00ad170fd046601cbfbd88065e2bb1a40fbc09d913a4013e8c8"
+    },
+    {
+      "path": "full-qualified/OrcaCore.DeveloperSurface.Guards.trx",
+      "passed": 324,
+      "trxSha256": "9035c4d39fb2a4bd6d1b87e7cc596013bd3b551afbdcc9b38f2f29c1cc12ef64",
+      "namesSha256": "e5072f2f7f3bd932509e3d65bcc2ff8b7e3694f88b1b8470abce7cffe24adc83"
+    }
+  ],
+  "ephemeralRuntime": [
+    {
+      "path": "ephemeral-runtime-qualified/ephemeral/ephemeral.trx",
+      "passed": 691,
+      "trxSha256": "257be0eda57518a7c7f87cdec06b12b1c06dc9595562da31895873b68b472d90",
+      "namesSha256": "2c4d2edea4b57e25dfbf294f534baf72454902161c3d3ff9789007291ff8384b"
+    },
+    {
+      "path": "ephemeral-runtime-qualified/core/core.trx",
+      "passed": 408,
+      "trxSha256": "3b86dcf947507988b01bb19434ac0a4d8856b3d7eff5270e8fd263ee335b8130",
+      "namesSha256": "8a7faa290e1f50e9183bc14246b1b55d3e58c508b15b168df84b0428a57dd699"
+    },
+    {
+      "path": "ephemeral-runtime-qualified/guards/guards.trx",
+      "passed": 47,
+      "trxSha256": "1cc281b563a83d3912b3a4ba9c4565cdd3947efd0b6c1f550ac963e574c9b0c7",
+      "namesSha256": "58d2a6253db2e06e21a471fa11a618b62ae3f88686b10e82251b0e46133371a6"
+    }
+  ],
+  "campaignExecutions": {
+    "total": 323,
+    "overlap": "intentional between campaigns and full suites",
+    "cases": {
+      "D01": 50,
+      "D02": 48,
+      "D03": 96,
+      "D04": 30,
+      "D05": 33,
+      "D06": 66
+    }
+  },
+  "sourceControls": {
+    "durable": 40,
+    "durableMutationRows": 509,
+    "durableIntendedFailures": 134,
+    "durableAdjacentPasses": 375,
+    "durablePositiveFlankPasses": 414,
+    "cancellationSupplement": 4,
+    "supplementMutantRows": 8,
+    "supplementIntendedFailures": 4,
+    "supplementAdjacentPasses": 4,
+    "supplementPositiveFlankPasses": 4,
+    "timeout": 0,
+    "survived": 0,
+    "compileError": 0,
+    "ignored": 0,
+    "scope": "selected maintained mutations, no whole-repository mutation score"
+  },
+  "models": {
+    "primary": 276,
+    "suites": 17,
+    "kinds": {
+      "normal": 55,
+      "positive-control": 2,
+      "witness": 122,
+      "mutation": 92,
+      "assumption": 5
+    },
+    "waitCompanions": 12,
+    "companionScope": "observer1/2 x SafetySmall, four SafetyIsolation projections and ProgressSmall; not the historical six joint searches",
+    "normalNativeExit": 0,
+    "invariantCounterexampleNativeExit": 12,
+    "soleTemporalCounterexampleNativeExit": 13,
+    "normalSearchQueue": 0,
+    "progressChecks": "both wait ProgressSmall searches check five temporal branches at end; Start Settlement checks temporal graph; StartKey EnforcementSelects is boxed transition safety",
+    "callbackRace": "runtime/control coverage only; current TLA abstractions do not encode independently accepted request versus pending linked-token notification"
+  },
+  "ordinaryHosting": {
+    "total": 143,
+    "nonDocker": 133,
+    "docker": 10,
+    "explicitDefaultRowsExcluded": 42,
+    "explicitMethodsExcluded": 14,
+    "noSkippedCredit": true
+  },
+  "processes": {
+    "existingCases": 16,
+    "D01": 4,
+    "D02": 4,
+    "D04": 8,
+    "boundary": "D01/D02 actual distinct application processes and D04 actual application hard kills; database server remains live",
+    "installedJourneys": 2,
+    "installedProcessesPerProvider": 3,
+    "installedBoundary": "graceful seed/definitionless ingress/recovery; distinct native PIDs; same fresh provider store",
+    "installedRestoredProductPackages": 8,
+    "installedLifecycleAcksPerProvider": 7,
+    "installedAuthoredPublicationAcksPerProvider": 1
+  },
+  "packages": [
+    {
+      "id": "OrcaCore",
+      "packageSha256": "d5bfbc1a63559f562ad1fed343d844388a5321987702bdfe547db35a9a19f789",
+      "assemblySha256": "9024488d7ac163bf806c7e5e3dbc408301b31a72b0befb3a4ac86f147a74916d"
+    },
+    {
+      "id": "OrcaCore.Core",
+      "packageSha256": "6c90ec43e14842dc266e02a4e3786f76bc6653c76ba8229b2c9a6820e4ed354d",
+      "assemblySha256": "ef399886f2b1f0716c15a6928942d922fe94302801d46dbd3c3b830620730792"
+    },
+    {
+      "id": "OrcaCore.Dag",
+      "packageSha256": "5e83be92ea27016ff2c38085a5088574df7725f8789f1cad5bc82a68904fe19d",
+      "assemblySha256": "f55f5197788effa524e0bb3ef3d906686d570b2ec5a0e1cbeb76ad7c086fa94b"
+    },
+    {
+      "id": "OrcaCore.Dag.Hosting",
+      "packageSha256": "7764d74efa1a9deb70e52b3a9269590355ca858618b86436d86f28f81503c9f1",
+      "assemblySha256": "f21c1aad9a10105e2bb5e9d1c2709472c741cf3647fbd26de46355aef18913ce"
+    },
+    {
+      "id": "OrcaCore.Durable.Hosting",
+      "packageSha256": "73ec2cb6a6b5ad5bffe77c6d7c39483196103f04dbf84cc0c0264cde67bbc47b",
+      "assemblySha256": "3681e6c52948559ed2cccedbf2a7d8afca321c30c77432d395e8f69246011d46"
+    },
+    {
+      "id": "OrcaCore.Engine.Durable",
+      "packageSha256": "a6486cc839169b8e2c9cc4458d681f0b02d358893ff9bc82d8742c87ce977469",
+      "assemblySha256": "7ce276d83b58c2c3e99a52e9e4a2e7c9e0895cabb4a9a3f95872dc8e2216cf4e"
+    },
+    {
+      "id": "OrcaCore.Engine.Ephemeral",
+      "packageSha256": "38c775d4a3c2eb46b7eb8905c6600a74564aa00402012aba4010adf27c570572",
+      "assemblySha256": "aace15f0893476360ee071b11c16e173d771e7b1b292bf04aa9572b6a0987a93"
+    },
+    {
+      "id": "OrcaCore.Provider.Abstractions",
+      "packageSha256": "3c3bc01dc4ecaf8514f486eb79d551b3e8576392476dd8fdb90dc56019097c68",
+      "assemblySha256": "0685073dc50ef17c58a80fae6ac7bea54398fc756c7e18e276a6b09f286d7e23"
+    },
+    {
+      "id": "OrcaCore.Providers.InMemory",
+      "packageSha256": "a3d097ec8186dfce4d1a3576c7ffbae9b3d6821df556e0c80cede008aa72a107",
+      "assemblySha256": "cdc67a630ed7063f5644019c13a0a9b833e787611f76069d192e1be293e32346"
+    },
+    {
+      "id": "OrcaCore.Providers.PostgreSql",
+      "packageSha256": "37b0a8d84d3be1708d70eab676f1a71bd8abb99718447eb693754558b104a537",
+      "assemblySha256": "dc6741f05578e5ec09940049b49a5e2a5330fa37f47624b0f39c32c27aac7d78"
+    },
+    {
+      "id": "OrcaCore.Providers.SqlServer",
+      "packageSha256": "6b07b61f064ade01297e7387b8171f6600fd58b6910c874dfd1d3259e903f4ab",
+      "assemblySha256": "a1c95b566a5ab7931a2a9a5a57035fa5ddef8e3000c474b535e7c0e085778065"
+    },
+    {
+      "id": "OrcaCore.Runtime.Protocol",
+      "packageSha256": "7c8f56d400027f56d68226270a8243518917a16971400a8fae8f5557d4e4ec7c",
+      "assemblySha256": "d85698f5dc178c0b8f0a92df7b34bd828ab0f3c47b1b7051e54db79081d615a2"
+    }
+  ],
+  "packageSourceFixtureSha256": "0a92aaa8a1ff3d08ad64951c8a6a9a55497ad76f530227d7b89d3b0dfe2badca",
+  "strictItems": 40,
+  "hosted": {
+    "status": "success",
+    "sourceRevision": "7fdfc60b25bf2d1cd4bc20c79ba0f029f0492606",
+    "sourceTree": "6db68d50302b1c0e6972feb5a6ce187a2abfc75f",
+    "pr": "https://github.com/dekrevedko/Workflow-orca/pull/51",
+    "checks": 52,
+    "runs": 11,
+    "artifacts": 51,
+    "authenticatedArchiveBytes": 15158747,
+    "authenticatedMembers": 2379,
+    "ledgerSha256": "a879e7a724ebe4f7e050c96ad4c4e70899e4c7fc0d5961ffd567ae6dcbdf311e",
+    "dedicatedCheckout": "7fdfc60b25bf2d1cd4bc20c79ba0f029f0492606",
+    "generalCICheckout": "d80f7995b234d765ba7bd6b36ab60cfc7fba1101",
+    "generalCITree": "6db68d50302b1c0e6972feb5a6ce187a2abfc75f",
+    "eventMergeMetadata": "54fc2098df3e2df5e1630e15bdd52143f075634a",
+    "legacy": "successful H3-associated jobs without new per-artifact checkout receipts; no inferred head checkout",
+    "engineLineRate": 0.8769778659333723,
+    "engineLineRateMinimum": 0.75,
+    "runLinks": [
+      {
+        "workflow": "CI",
+        "id": 46360454774,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46360454774"
+      },
+      {
+        "workflow": "DAG child join recovery",
+        "id": 46360454782,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46360454782"
+      },
+      {
+        "workflow": "Durable protocol qualification",
+        "id": 46360454764,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46360454764"
+      },
+      {
+        "workflow": "Durable resource grant verification",
+        "id": 46360454724,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46360454724"
+      },
+      {
+        "workflow": "Durable step outcome recovery",
+        "id": 46360454748,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46360454748"
+      },
+      {
+        "workflow": "Durable wait and continuation verification",
+        "id": 46360454739,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46360454739"
+      },
+      {
+        "workflow": "Ephemeral protocol qualification",
+        "id": 46360454984,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46360454984"
+      },
+      {
+        "workflow": "Ephemeral start idempotency",
+        "id": 46360454847,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46360454847"
+      },
+      {
+        "workflow": "Ephemeral wait ownership",
+        "id": 46360454726,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46360454726"
+      },
+      {
+        "workflow": "Late protected step and lease release",
+        "id": 46360454714,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46360454714"
+      },
+      {
+        "workflow": "Quarantined lease confirmation race",
+        "id": 46360454723,
+        "attempt": 1,
+        "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/46360454723"
+      }
+    ]
+  },
+  "archive": {
+    "path": "verification/tla/durable-coverage/evidence/2026-11-29-D07.zip",
+    "bytes": 4598798,
+    "sha256": "f549f2d5a429b57f03b16ac6e96b873139c345b9bfc5c8783429e0a7693a0545",
+    "indexSha256": "58fecc8911d30c9379006e20fb9725db3f7db9193997a83d7da5ea23c3a2e0e2",
+    "logicalPayloads": 2258,
+    "uniquePayloads": 1490,
+    "sourceRevision": "7fdfc60b25bf2d1cd4bc20c79ba0f029f0492606",
+    "retentionNotes": "Integrated CI SHA256SUMS and rendered coverage SummaryGithub.md are index-only, alongside twelve nupkgs and fourteen per-run coverage XML members. Combined Cobertura and source-specific local/consumer package hashes retained; full original hosted ZIPs remain local."
+  },
+  "closeoutSuccessor": {
+    "allowedPaths": [
+      "docs/implementation/tla-durable-verification-plan-2026-11-27.md",
+      "verification/tla/durable-coverage/D07-area-qualification-design.md",
+      "verification/tla/durable-coverage/D07-closeout.md",
+      "verification/tla/durable-coverage/D07-evidence.json",
+      "verification/tla/durable-coverage/D07-astra-implementation-review.md",
+      "verification/tla/durable-coverage/evidence/2026-11-29-D07.zip",
+      "verification/tla/ephemeral-coverage/E00-E08-owner-review-followup-2026-11-28.md"
+    ],
+    "scope": "evidence/status only; never relabel frozen-source executions",
+    "finalHeadGate": "all 52 checks on the containing branch HEAD must finish success; exact final HEAD and run identities attested in PR51 body and final read-only local receipt, without another commit"
+  },
+  "limitations": [
+    "bounded models and selected mutation schedules; no verified production refinement",
+    "historical six joint wait searches remain inconclusive",
+    "SQL Server experimental; no scale envelope",
+    "legacy dynamic waits require compatible drain or separately qualified migration",
+    "no released-store migration/backfill, rolling-upgrade, native-AOT, broker exactly-once or instantaneous external-stop claim",
+    "owner F1/F2 acknowledgement/outside-session policy and merge/release authority remain separate"
+  ]
+}

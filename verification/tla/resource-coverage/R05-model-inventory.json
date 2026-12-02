@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "case": "R05",
+  "models": [
+    {
+      "directory": "verification/tla/lease-dispatch",
+      "module": "LeaseDispatch",
+      "count": 30,
+      "sourceSha256": "41b9f67ced46bc6f7868cd895c380f1300af1b3a785954fac6c6439b4a889a66",
+      "profilesSha256": "3fc7f77bf01b479cd2e4c212fcca2b142017e2b450c894a5d873f9102c29f521",
+      "configClosureSha256": "bffecb3a5c3a8c06c9ab1d26341e82a3a21b9966196e519e5e00bc0497648a20"
+    },
+    {
+      "directory": "verification/tla/late-protected-step-lease-release",
+      "module": "LateProtectedStep",
+      "count": 7,
+      "sourceSha256": "43d7bffe13a6fdb36f88a64c316ae80e0ef984ffe8084dadc684b5c7d4b3d332",
+      "profilesSha256": "4a3eeaa1b6a0b3b421530317575c49a7c4bf634ff2b900a6d7d13a186016244b",
+      "configClosureSha256": "80ee731feb7f9e6de7a1fdf343ca15db2658835d81bb9d033ae01bba258a3d08"
+    }
+  ],
+  "limits": "LeaseDispatch is bounded safety/reachability, not refinement, composition, liveness or unbounded proof. LateProtectedStep separately assumes truthful external stop/fence and service fairness for reuse. Native recovery jobs are fixture-owned SQL Tasks, not provider-native jobs or a database restart."
+}

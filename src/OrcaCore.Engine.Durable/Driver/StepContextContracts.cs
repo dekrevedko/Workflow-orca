@@ -28,6 +28,8 @@ internal static class StepContextContracts
         WorkflowEventContract eventContract,
         CorrelationId correlationId,
         DateTimeOffset occurredAt,
-        ReadOnlyMemory<byte> payload) =>
-        new(eventId, eventContract, correlationId, occurredAt, payload);
+        ReadOnlyMemory<byte> payload,
+        EventId? causationEventId,
+        string? payloadTypeBinding) =>
+        new(eventId, eventContract, correlationId, occurredAt, payload, causationEventId, payloadTypeBinding, strictDurableBinding: true);
 }

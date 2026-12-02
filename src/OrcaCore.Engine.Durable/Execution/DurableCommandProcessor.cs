@@ -1,3 +1,4 @@
+using OrcaCore.Engine.Durable.Outbox;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using OrcaCore.Abstractions.Diagnostics;
@@ -58,12 +59,14 @@ internal sealed class DurableCommandProcessor
         commitPipeline = new DurableCommitPipeline(
             eventStore,
             new DurableCommitMaterializer(),
-            new DurableResourcePoolCommitEffects(resourcePoolStore));
+            new DurableResourcePoolCommitEffects(resourcePoolStore), runtime.Admissions.ObserveTerminal);
         inboxStore = eventStore as IWorkflowInboxStore;
         startIdempotencyStore = eventStore as IWorkflowStartIdempotencyStore;
     }
 
     internal int ActiveLaneCount => runtime.ActiveLaneCount;
+
+    internal DurableAdmissionWitnesses Admissions => runtime.Admissions;
 
     internal IWorkflowEventStore EventStore => eventStore;
 
@@ -74,6 +77,9 @@ internal sealed class DurableCommandProcessor
         InstanceId instanceId,
         CancellationToken cancellationToken) =>
         runtime.EnterStep(instanceId, cancellationToken);
+
+    internal DurableCommandRuntime.StepCancellationScope? TryEnterStep(InstanceId instanceId, CancellationToken cancellationToken) =>
+        runtime.TryEnterStep(instanceId, cancellationToken);
 
     internal bool HasRunningStep(InstanceId instanceId) =>
         runtime.HasRunningStep(instanceId);
@@ -102,6 +108,12 @@ internal sealed class DurableCommandProcessor
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.ResourcePoolsNotConfigured(missing);
         }
     }
+
+    internal async ValueTask<bool> HasReservationToRecoverAsync(DurableResourceLeaseOwner owner,
+        IReadOnlyList<ResourcePoolRequirement> requirements, CancellationToken cancellationToken) =>
+        resourcePoolStore is IDurableResourceLeaseOwnershipStore ownership
+            ? await ownership.HasReservationAsync(owner, cancellationToken).ConfigureAwait(false)
+            : await HasGrantedResourceTicketsAsync(owner.InstanceId, owner.HolderKey, requirements, cancellationToken).ConfigureAwait(false);
 
     internal async Task<bool> HasGrantedResourceTicketsAsync(
         InstanceId instanceId,
@@ -257,7 +269,8 @@ internal sealed class DurableCommandProcessor
             aggregate => aggregate.DecideStepCompleted(command),
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion,
-            telemetryContext: new(command.StepOperationId, command.StepAttemptNumber));
+            telemetryContext: new(command.StepOperationId, command.StepAttemptNumber),
+            lifecycleContext: new(command.StepOperationId, command.StepAttemptNumber));
     }
 
     internal Task<DurableCommandResult> ProcessAsync(
@@ -270,7 +283,8 @@ internal sealed class DurableCommandProcessor
             aggregate => aggregate.DecideStepFailed(command),
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion,
-            telemetryContext: new(command.StepOperationId, command.StepAttemptNumber));
+            telemetryContext: new(command.StepOperationId, command.StepAttemptNumber),
+            lifecycleContext: new(command.StepOperationId, command.StepAttemptNumber));
     }
 
     internal Task<DurableCommandResult> ProcessAsync(
@@ -283,7 +297,8 @@ internal sealed class DurableCommandProcessor
             aggregate => aggregate.DecideFiberFailed(command),
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion,
-            telemetryContext: new(command.StepOperationId, command.StepAttemptNumber));
+            telemetryContext: new(command.StepOperationId, command.StepAttemptNumber),
+            lifecycleContext: new(command.StepOperationId, command.StepAttemptNumber, command.CommandId, command.InstanceId, command.StepPath, command.ErrorSummary));
     }
 
     internal Task<DurableCommandResult> ProcessAsync(
@@ -402,9 +417,7 @@ internal sealed class DurableCommandProcessor
             command.InstanceId,
             async (aggregate, token) =>
             {
-                var acquireResult = await RequiredResourcePoolStore()
-                    .AcquireAsync(
-                        new ResourcePoolAcquireRequest(
+                var request = new ResourcePoolAcquireRequest(
                             command.InstanceId,
                             command.HolderKey,
                             command.Requirements,
@@ -416,26 +429,29 @@ internal sealed class DurableCommandProcessor
                             ProtectionToken = command.LeaseProtectionToken is null
                                 ? null
                                 : LeaseProtectionToken.Parse(command.LeaseProtectionToken)
-                        },
-                        token)
-                    .ConfigureAwait(false);
+                        };
+                var pools = RequiredResourcePoolStore();
+                var acquired = pools is IDurableResourceLeaseOwnershipStore ownership
+                    ? await ownership.AcquireWithProvenanceAsync(request, token).ConfigureAwait(false)
+                    : new DurableResourceLeaseAcquireResult(await pools.AcquireAsync(request, token).ConfigureAwait(false), null);
+                var acquireResult = acquired.Result;
                 if (acquireResult.Status == ResourcePoolAcquireStatus.Granted &&
                     command.LeaseObligationId is not null &&
                     command.LeaseProtectionToken is not null &&
                     command.LeaseFiberOccurrence is not null &&
                     command.LeaseScopeOccurrence is not null)
                 {
-                    await ReportLeaseBarrierAsync(
-                        DurableResourceLeaseCommitBarrier.GovernanceReservationCommitted,
-                        command.InstanceId,
-                        command.LeaseGeneration,
-                        command.LeaseObligationId,
-                        command.LeaseFiberOccurrence,
-                        command.LeaseScopeOccurrence,
-                        command.LeaseProtectionToken,
-                        command.ExpectedStreamVersion?.Value ?? aggregate.StreamVersion.Value,
-                        acquireResult.Tickets,
-                        token).ConfigureAwait(false);
+                    var owner = new DurableResourceLeaseOwner(command.InstanceId, command.LeaseGeneration,
+                        command.LeaseObligationId, command.LeaseFiberOccurrence, command.LeaseScopeOccurrence,
+                        command.HolderKey, command.LeaseProtectionToken);
+                    var proof = acquired.Proof;
+                    if (proof is not null && proof.Owner != owner)
+                        throw new InvalidOperationException("Resource command conflicts with the committed reservation owner.");
+                    if (proof?.WorkflowVersion is { } originalWorkflowVersion)
+                        await ReportLeaseBarrierAsync(DurableResourceLeaseCommitBarrier.GovernanceReservationCommitted,
+                            proof.Owner.InstanceId, proof.Owner.Generation, proof.Owner.ObligationId,
+                            proof.Owner.FiberOccurrence, proof.Owner.ScopeOccurrence, proof.Owner.ProtectionToken,
+                            originalWorkflowVersion, proof.Tickets, token, proof.Position).ConfigureAwait(false);
                 }
 
                 return aggregate.DecideResourcePoolAcquire(command, acquireResult);
@@ -443,6 +459,38 @@ internal sealed class DurableCommandProcessor
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion,
             telemetryContext: new(LeaseObligationId: command.LeaseObligationId));
+    }
+
+    internal bool UsesSerializedLeaseOwnership => resourcePoolStore is IDurableResourceLeaseOwnershipStore;
+
+    internal ValueTask<DurableResourceLeasePosition?> ReadLeasePositionForCertificationAsync(CancellationToken cancellationToken) =>
+        ReferenceEquals(LeaseCertificationGate, NullDurableResourceLeaseCertificationGate.Instance) ||
+        resourcePoolStore is not IDurableResourceLeaseOwnershipStore
+            ? ValueTask.FromResult<DurableResourceLeasePosition?>(null)
+            : ReadPositionCoreAsync(cancellationToken);
+
+    private async ValueTask<DurableResourceLeasePosition?> ReadPositionCoreAsync(CancellationToken cancellationToken) =>
+        await ((IDurableResourceLeaseOwnershipStore)resourcePoolStore!).ReadPositionAsync(cancellationToken).ConfigureAwait(false);
+
+    internal ValueTask<DurableResourceLeaseProof?> ReadLeaseReservationAsync(DurableResourceLeaseOwner owner,
+        IReadOnlyList<ResourcePoolTicket> tickets, long expectedWorkflowVersion, CancellationToken cancellationToken) =>
+        resourcePoolStore is IDurableResourceLeaseOwnershipStore ownership
+            ? ownership.ReadReservationAsync(owner, tickets, expectedWorkflowVersion, cancellationToken)
+            : ValueTask.FromResult<DurableResourceLeaseProof?>(null);
+
+    internal async ValueTask<bool> ConfirmLeaseOwnershipAsync(DurableResourceLeaseOwner owner, long workflowVersion,
+        IReadOnlyList<ResourcePoolTicket> tickets, CancellationToken cancellationToken)
+    {
+        // Standalone legacy pool fixtures are not selected serialized governance.
+        if (resourcePoolStore is not IDurableResourceLeaseOwnershipStore ownership) return true;
+        var result = await ownership.ConfirmOwnershipAsync(owner, workflowVersion, tickets, cancellationToken).ConfigureAwait(false);
+        if (result is null) return false;
+        if (result.Created)
+            await ReportLeaseBarrierAsync(DurableResourceLeaseCommitBarrier.GovernanceOwnershipConfirmed,
+                owner.InstanceId, owner.Generation, owner.ObligationId, owner.FiberOccurrence, owner.ScopeOccurrence,
+                owner.ProtectionToken, result.Proof.WorkflowVersion!.Value, result.Proof.Tickets, cancellationToken,
+                result.Proof.Position).ConfigureAwait(false);
+        return true;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -456,8 +504,10 @@ internal sealed class DurableCommandProcessor
         string protectionToken,
         long workflowVersion,
         IReadOnlyList<ResourcePoolTicket> tickets,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DurableResourceLeasePosition? position = null)
     {
+        if (position is null || ReferenceEquals(LeaseCertificationGate, NullDurableResourceLeaseCertificationGate.Instance)) return;
         var ticketFacts = tickets
             .OrderBy(ticket => ticket.PoolName, StringComparer.Ordinal)
             .ThenBy(ticket => ticket.ProviderGeneration)
@@ -472,7 +522,7 @@ internal sealed class DurableCommandProcessor
         await LeaseCertificationGate.OnPostCommitAsync(
             new DurableResourceLeaseCommitBarrierFact(
                 barrier,
-                ResourceGovernancePartitionId.Create("default"),
+                position.PartitionId,
                 obligationId,
                 instanceId,
                 generation,
@@ -480,9 +530,7 @@ internal sealed class DurableCommandProcessor
                 scopeOccurrence,
                 LeaseProtectionToken.Parse(protectionToken),
                 workflowVersion,
-                ticketFacts.Length == 0
-                    ? 0
-                    : ticketFacts.Max(ticket => ticket.ProviderGeneration),
+                position.Version,
                 ticketFacts),
             cancellationToken).ConfigureAwait(false);
     }
@@ -725,7 +773,8 @@ internal sealed class DurableCommandProcessor
         DurableInboxDelivery? inboxDelivery = null,
         string commandType = "DurableCommand",
         StreamVersion? expectedVersion = null,
-        WorkflowRuntimeTelemetryContext? telemetryContext = null)
+        WorkflowRuntimeTelemetryContext? telemetryContext = null,
+        DurableLifecyclePublicationContext? lifecycleContext = null)
     {
         return await RunInLaneAsync(
             instanceId,
@@ -734,7 +783,8 @@ internal sealed class DurableCommandProcessor
             inboxDelivery,
             commandType,
             expectedVersion,
-            telemetryContext).ConfigureAwait(false);
+            telemetryContext,
+            lifecycleContext).ConfigureAwait(false);
     }
 
     private async Task<DurableTerminalLifecycleCommand> CreateTerminalLifecycleCommandAsync(
@@ -798,7 +848,8 @@ internal sealed class DurableCommandProcessor
                     preserveHolderKeys.Add(obligation.HolderKey);
                     return obligation with
                     {
-                        LeasePhase = nameof(Driver.DurableLeaseObligationPhase.Quarantined)
+                        LeasePhase = nameof(Driver.DurableLeaseObligationPhase.Quarantined),
+                        LeaseQuarantinedAt = requestedAt
                     };
                 }
 
@@ -832,7 +883,8 @@ internal sealed class DurableCommandProcessor
         DurableInboxDelivery? inboxDelivery = null,
         string commandType = "DurableCommand",
         StreamVersion? expectedVersion = null,
-        WorkflowRuntimeTelemetryContext? telemetryContext = null)
+        WorkflowRuntimeTelemetryContext? telemetryContext = null,
+        DurableLifecyclePublicationContext? lifecycleContext = null)
     {
         return await runtime.RunAsync(
             instanceId,
@@ -843,7 +895,8 @@ internal sealed class DurableCommandProcessor
                 inboxDelivery,
                 commandType,
                 expectedVersion,
-                telemetryContext),
+                telemetryContext,
+                lifecycleContext),
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -854,7 +907,8 @@ internal sealed class DurableCommandProcessor
         DurableInboxDelivery? inboxDelivery,
         string commandType,
         StreamVersion? expectedVersion = null,
-        WorkflowRuntimeTelemetryContext? telemetryContext = null)
+        WorkflowRuntimeTelemetryContext? telemetryContext = null,
+        DurableLifecyclePublicationContext? lifecycleContext = null)
     {
         var stopwatch = Stopwatch.StartNew();
         using var activity = OrcaCoreDurableDiagnostics.ActivitySource.StartActivity(
@@ -900,6 +954,7 @@ internal sealed class DurableCommandProcessor
 
             // Stage 2: load and guard the optimistic stream version.
             var aggregate = await aggregateLoader.LoadAsync(instanceId, cancellationToken).ConfigureAwait(false);
+            if (aggregate.IsTerminal) runtime.Admissions.ObserveTerminal(instanceId);
             if (GuardExpectedVersion(aggregate, expectedVersion) is { } conflictResult)
             {
                 return await CompleteWithoutCommitAsync(
@@ -930,7 +985,8 @@ internal sealed class DurableCommandProcessor
                         inboxDelivery,
                         providerCommitAttempted,
                         providerName,
-                        cancellationToken)
+                        cancellationToken,
+                        lifecycleContext)
                     .ConfigureAwait(false);
             }
             catch (Exception exception) when (
@@ -1104,12 +1160,13 @@ internal sealed class DurableCommandProcessor
         DurableInboxDelivery? inboxDelivery,
         bool providerCommitAttempted,
         string providerName,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DurableLifecyclePublicationContext? lifecycleContext)
     {
         if (!providerCommitAttempted)
         {
             return await commitPipeline
-                .CommitAsync(instanceId, aggregate, decision, inboxDelivery, cancellationToken)
+                .CommitAsync(instanceId, aggregate, decision, inboxDelivery, cancellationToken, lifecycleContext)
                 .ConfigureAwait(false);
         }
 
@@ -1122,7 +1179,7 @@ internal sealed class DurableCommandProcessor
         try
         {
             var result = await commitPipeline
-                .CommitAsync(instanceId, aggregate, decision, inboxDelivery, cancellationToken)
+                .CommitAsync(instanceId, aggregate, decision, inboxDelivery, cancellationToken, lifecycleContext)
                 .ConfigureAwait(false);
             activity?.SetTag(OrcaCoreDiagnostics.CommandOutcomeKey, result.Outcome.ToString());
             activity?.SetTag(OrcaCoreDiagnostics.StreamVersionKey, result.StreamVersion.Value);

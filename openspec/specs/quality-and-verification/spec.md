@@ -310,8 +310,12 @@ Lease verification SHALL use only scoped `AcquireResources(ResourceLeaseRequest,
 - **THEN** the isolated case restores the prior reserved count exactly, while the contended case may transfer immediately but preserves `sum(reserved obligation units) == pool ReservedUnits`, releases the old ticket once, and assigns a distinct successor ticket
 
 #### Scenario: Resize operation ID changes intent
-- **WHEN** certification repeats one resize ID with the same mutation and then with another pool or capacity
+- **WHEN** certification repeats one resize ID whose binding contains a stored response with the same mutation and then with another pool or capacity
 - **THEN** exact replay returns the originally recorded `Applied`, changed intent returns `Conflict` with recorded/attempted facts, and the conflict mutates no state
+
+#### Scenario: Legacy resize response is absent
+- **WHEN** a supported legacy resize binding genuinely lacks its stored response
+- **THEN** certification covers both the selected latest full state being that same operation's own poststate and proving its original response before returning its historical `Applied` and unavailable original responses throwing `InvalidOperationException` without append or mutation, while preserving validation precedence, known changed-intent conflicts, current reads and fresh operation IDs
 
 #### Scenario: Host restarts after pool resize
 - **WHEN** a pool is created at N, resized to M with possible debt, and the host restarts with the original creation definition N

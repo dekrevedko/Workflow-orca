@@ -1,0 +1,857 @@
+{
+  "schemaVersion": 1,
+  "case": "R07",
+  "sourceInputs": [
+    {
+      "path": ".github/workflows/lease-confirmation-race.yml",
+      "sha256": "f3c65b519c2354b9f7b0f7d1e7d9d394144a660fd3f18183f7c2eda05f1768a0"
+    },
+    {
+      "path": ".github/workflows/resource-governance.yml",
+      "sha256": "e5b3a216540785fc53f2ee4d729323673e034c2f72d5fb9921cf1d1c8bbb8f9a"
+    },
+    {
+      "path": "Directory.Build.props",
+      "sha256": "5ae95e754fee43c4b747012a7c6444310e146f8a27e193c6240439a3fadfceae"
+    },
+    {
+      "path": "Directory.Packages.props",
+      "sha256": "294db11ee9f450c89abc200ebe8824c8f2c16b5e1214d94222caa637cfd218f1"
+    },
+    {
+      "path": "OrcaCore.slnx",
+      "sha256": "38b88e66f5a227b7a53f902d6a8beab9b3349a90a655b396701bfd9eeb8f857a"
+    },
+    {
+      "path": "docs/prerelease-notes.md",
+      "sha256": "fbbef0451a1060c78546172848aec0a1cbdfabcd574eed0294cba436d12bc435"
+    },
+    {
+      "path": "global.json",
+      "sha256": "18303059fe920620f05e25d0157b7ed4a74934841e6a34b0b86d713fbf631444"
+    },
+    {
+      "path": "openspec/specs/management-and-querying/spec.md",
+      "sha256": "650a9e4c0e0677da842d0f9adf92d03307522b447eb87072893f4b3292a2b1de"
+    },
+    {
+      "path": "scripts/verification/Invoke-TlaModelCheck.ps1",
+      "sha256": "e5141d0b89c9755dc569674c60bb0dd0af15ab681260d5d0a047513dbf67575f"
+    },
+    {
+      "path": "scripts/verification/Test-HistoricalWaitQualification.ps1",
+      "sha256": "c11344bb9170de898a8ba6e04f6946747cd0e35205abe5fa4d1a50acf93d0088"
+    },
+    {
+      "path": "scripts/verification/prepare_resource_management_probes.py",
+      "sha256": "db063cb6d04aba99fa27265697322499996b1526f6afa42aae2a46d8b6f10de5"
+    },
+    {
+      "path": "scripts/verification/test_resource_management_evidence.py",
+      "sha256": "89290b9297ba3cc7d2747560cc1c4732d150b446801e375015f699bb517dd812"
+    },
+    {
+      "path": "scripts/verification/test_resource_management_harness.py",
+      "sha256": "994da5a410be0dfccebb72ca001af99a2299520bd26fd77a4af77bdb16afc453"
+    },
+    {
+      "path": "scripts/verification/test_resource_settlement_controls.py",
+      "sha256": "0581dece97c51d87e3f4fdf15b89c7fcc64efda634d6660c31e9ba530eb8da25"
+    },
+    {
+      "path": "scripts/verification/test_resource_settlement_qualification.py",
+      "sha256": "ae32a68fb4f7aa62ea827c20f0d5bc714ea88005264303d61bed60a5c7c797b7"
+    },
+    {
+      "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
+      "sha256": "1e0f1ebdebfbc8b37acc59e468458444c1a1d7f0f75ece01cf6cf5bdc60589f9"
+    },
+    {
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.Ownership.cs",
+      "sha256": "bad536cc4e570a08e448df277e9aa21a620f464154805068d7e598de98dacb2d"
+    },
+    {
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "sha256": "8be5527f355008fd2f9eb689fa70fbf9bc94105457fef2daeb280e7f32666ca4"
+    },
+    {
+      "path": "src/OrcaCore.Durable.Hosting/Services/HostedServiceFailureBoundary.cs",
+      "sha256": "207f47d39f9e9c0c0034a0e6db7effd645b64b17a8a7e581034cbda1e40e5f40"
+    },
+    {
+      "path": "src/OrcaCore.Durable.Hosting/Services/OrcaCoreOperationalSweepHostedService.cs",
+      "sha256": "ade0414be868a660f6601d8cf29d4ededbcf65ac42aac28c2ecd8280ffa2d38c"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Aggregates/DurableLifecycleCommandHandler.cs",
+      "sha256": "611c2a1f06a24c5da5dbfaea87f61446f5beecc1aaf433b96b6fc81d311554c1"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Aggregates/DurableResourcePoolCommandHandler.cs",
+      "sha256": "3bef3aca5853c28b8b11e2fffd21e235536144cc1977f456d611c2402338242e"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableContinuationPump.cs",
+      "sha256": "d088137692db5b97f189b9c90d3cd29a79b66de3362049cecca25b0ee08b2d7d"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Admission.cs",
+      "sha256": "09871c044dd9c3ce4946fd153abb48dd9f077d00e65f4b9c62245d20765f0c78"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Helpers.cs",
+      "sha256": "c10c9027b7f3f2f57f369f68e5125a3920fdcd414966d1a702ebfd7401ee0bc2"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Initialization.cs",
+      "sha256": "7931997eca17c8d166ba26cdf3caaac848ad555835a73a8bc5d6dd32a4a8a56f"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseOwnership.cs",
+      "sha256": "2a793548c105e1bbb4018dcce5f71ed3ffadd629ecbb3b44f831421b8a46fc9c"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseReconciliation.cs",
+      "sha256": "9a5d9789e58a9c8e3996b8521f9cbac2cc7ced21641ff358a40135c99ccd30f3"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Leases.cs",
+      "sha256": "2776d965fc1b08fe8fa1fb644a4347adba49fdc48ddc33547dcba83ef03aeb69"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Scopes.cs",
+      "sha256": "709f9861b3e8a6be7a3244100e392ecf29b21e9b7f35eee5dff47ea5d28994ab"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.StepThrottles.cs",
+      "sha256": "0eefb0bad12b9d9260c5cd502581200d697fa46ec8cf4a074819165af2d37ff1"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Terminals.cs",
+      "sha256": "14ed1b9676ba206c54e82d43b678c9a843e17fa373c082a068068f16b3b376de"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Utilities.cs",
+      "sha256": "116a460a951390f105d00c78e5cc904e9e92d0d086f539b9891412da0dbd4c9d"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs",
+      "sha256": "709d8d8e214bbcb9727b045a118beb5ebbe7bd3aa5711b2711356db633169126"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableLeaseGrantAuthority.cs",
+      "sha256": "07747c0663c1d90785fb4fba52f8ded9c31072e16b1a2551aec3b44186e0943d"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
+      "sha256": "92058261591f048c0faa5375bbacfbe50501f59e770d3f2b6aa01facb7acd80b"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseRecovery.cs",
+      "sha256": "9ea9bfa838c9aadd3496092366f77103cc882b62a41842eca7f19886506ac5d1"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableStepThrottleCoordinator.cs",
+      "sha256": "3095b774de2231d31ff424ff09c319023e684e52e43e2987414a97c91a39eb1b"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableWorkflowDriver.cs",
+      "sha256": "983f7a7efce0b1751cf03b584339fd42b40e64358288f8c87b50c7f4cdd1a0ba"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableAdmissionWitnesses.cs",
+      "sha256": "dbdc39e0752e3579177e5538b19fe186fac43592e00ec73788c34275559841f1"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandProcessor.cs",
+      "sha256": "0b98a5b4bf01047a4f7433722bb0550fab47248a4aba7c020732bb5132d3aa9e"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandRuntime.cs",
+      "sha256": "640fb55f0b38685350393231952f7ae3c1bcd5415bee07fb376be3ae60128bd9"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommitMaterializer.cs",
+      "sha256": "436f0dfe2f13d48830a18bca571ada041fea02cc4a7867a38702cca55aa581b2"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommitPipeline.cs",
+      "sha256": "f145cbbcc61fc3e98dd49e654462bf36f6e853e29c759ef67aa1d78efb7d2e1d"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableResourcePoolCommitEffects.cs",
+      "sha256": "44d0149ffa83c633726f557b3c48acb9ebbc6290f3c3b8df67a96eab83cb39af"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableScopedReservationRecovery.cs",
+      "sha256": "de8ac47108de00d905f3b34548a16e4b852738f6370f92fb3d9ee70f4f43f439"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Facade/DurableWorkflowEventIngressCore.cs",
+      "sha256": "38bc6b4a4997459107692d5c5ed480419fa276671c13d811a8b238c17fab1dd7"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/ResourceGovernance/DurableResourceLeaseCommitBarriers.cs",
+      "sha256": "9ebed2e6495aaa32fc2c9083a9730feed39dfdf11dbe4636917bd4a96946e99a"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/ResourceGovernance/IDurableResourceLeaseOwnershipStore.cs",
+      "sha256": "ae9179504992ede37cf82718a6240b7cb5ee6d1544e84d4f083fe2a1d9191b92"
+    },
+    {
+      "path": "src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs",
+      "sha256": "01c278865cc843ef5903a12268070914795062f57895df8d7c13f8db728a07b8"
+    },
+    {
+      "path": "src/OrcaCore.Providers.InMemory/InMemoryResourceGovernanceStore.cs",
+      "sha256": "4cdae537d678938408b141e75f161afa6b12e05ecd0fd231b7bb3a09745d1525"
+    },
+    {
+      "path": "src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj",
+      "sha256": "004119e6e1cf9d24732b98205fda2bff0d98dd8d93a1be9cc089c0cc24b96957"
+    },
+    {
+      "path": "src/OrcaCore.Runtime.Protocol/Durable/DurableExecutionEnvelopeV2.cs",
+      "sha256": "c7e655c05ea7802376901c5d95acf8c84b21684144acbf810c56a932d511bed3"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/DagStreamIdentitySliceGuards.cs",
+      "sha256": "f86a1cccbafd2aef041483bdba04fac368ea05bba5e5b04f820042ba37895882"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
+      "sha256": "1a0e131aaea65c4e2d880bdee39ad4aee3c2e331a676a5a4ecf89187cecc5546"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
+      "sha256": "e9ddc8ffe7cc29ba0140457789ead599f1b43a17f03ede31cb07b990e7ebd3cb"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.cs",
+      "sha256": "396c8ef093fa6f82002b834309abcbceb03eff31478b9e045bec9d08776d5d78"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Aggregates/DurableResourcePoolStateTests.cs",
+      "sha256": "f5c47293489d589a318eeb3b4a5efb825ff7e39db82459d3ab6be2dff471e5e0"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableDriverHostAcceptanceTests.cs",
+      "sha256": "fe467985477974a0c0f72d06af062ff3779d1d3e2e91b65ceba5b3637cc705c6"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableLeaseExecutionTests.cs",
+      "sha256": "e40479df014bd38e899072e296a3e0f7a7917553d556275127f7612efb462857"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableStructuredFiberDriverTests.cs",
+      "sha256": "9be8853bfc5f4c1f650326c88d21485c2263d1132d870498225c1cdf5682a2b8"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
+      "sha256": "e15253e43cdf07cabf070c0bba2a95949505c09b68a55dc38ad18b6dc7143001"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/ResourceGovernance/DurableResourcePoolManagementTests.cs",
+      "sha256": "b54fa9213b41c819cb9115c62d223768c63f9023302b4241f58335f08841d813"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
+      "sha256": "971fca677bd74bbfb42d2a2c41ee3fdd2285954abc1778c237edcd602f921d79"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.ScopedFixtures.cs",
+      "sha256": "f128a2c8bdfb89626d4ae9044dfe9796cd658628d83e9b67d1586c7afd6fec67"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.cs",
+      "sha256": "cde19e05fa462479d07ea4bb7f4ab39abcc06d83acb0834cecf6558c2431f8db"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.ProcessRestart.cs",
+      "sha256": "a2282d946c4a442cdf56e1f583beab73a1c90b1cf20c6e1ed755a7d39d7457cb"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.Scenarios.cs",
+      "sha256": "1bf463edc777652de5c6db0297de616c36773faa6fee6619367ff77ffb84c15b"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "sha256": "49ba3f131ece2789ddbb4ad1d44ad542aa5427970193dcac7633eae7a17dbea0"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.CompetingWakes.cs",
+      "sha256": "25e953f1c9784f535c796adef9e2d0a0350017811a46413a68c37c0d75474149"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.JobResource.cs",
+      "sha256": "d7c684cb8aa9c5bc82b991eec2778cc0d0668ccd7849d7c75a14fc7bc903aa0b"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.MissingObligation.cs",
+      "sha256": "9c78f273d7f1580a2775eb87f120cbe68622a2e71a5334a48786b0585c0e7f90"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.Worker.cs",
+      "sha256": "cb18fd7ffbb919fb928eee3f967341a47a913ab33d0ed84556a7fbed91f69583"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.cs",
+      "sha256": "4475d99eea204732ffe87ad93996e627e9f226ba8f5ab306fa3a73892abfb074"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ResourceGovernanceHostedPacingTests.cs",
+      "sha256": "5b35d9cb2f4a446171ba77691292c9b56457da5cb9a929fc6ea11cab93fbedc8"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.AtomicAdmission.cs",
+      "sha256": "1c38bb9fd02fb07b686790d64d42ff7c04635381fe537bb3b409aa7f474c2a50"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.Recovery.cs",
+      "sha256": "4adb9f7fc4695bae572096a9d9cf52fc384d5260364e09cc954958dc805a051e"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.cs",
+      "sha256": "16f13aca38e4ab76716ca653384d179ea3972ed2fc10057429b22170754183d8"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceLeaseBarrierCertificationTests.MissingObligation.cs",
+      "sha256": "03c3e8b3d4ff137f03b19130e15fd07ad8e02979076ea0926622b25e7991a8cd"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceLeaseBarrierCertificationTests.cs",
+      "sha256": "faae772d2083cf764f3b96a7b156b29d1ef81f639d63e5f04315fd37b1ad3f75"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/GovernanceRetryCertificationTests.cs",
+      "sha256": "fb149f5cc121cb1eb53430d99dd8765ff4b7e06fa95cf230c025bf2ba3b25981"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryGovernanceRetryTests.cs",
+      "sha256": "e13ecad7eba0a3a10691ba0dfc761bc391db9d432d8b419222314f4e71b7c3ec"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceConfirmationLiveTests.cs",
+      "sha256": "e86e84036213e10ca8bdbae8f9653d7ef84a18fdaa5fc2c343217b938e4385cb"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceConfirmationTests.cs",
+      "sha256": "3b19333c8cb22cb564c16afeeea495b8c9ed433c8ab7aa84ed62cb9477971734"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceManagementTests.cs",
+      "sha256": "d9b919bcf3b650456b67eb9bca0af4a0da8c8316469348b94ff292c1d2acbe58"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceOwnershipTests.cs",
+      "sha256": "afeb64c4e1cb4fc7850fbc8c357afae1d509471d3322f8255c6bbfbf8ee66c11"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceSettlementTests.cs",
+      "sha256": "3a0ba74ff3a4cdf7ba7956cc81909d712aa8735fb0298ca2a3579971b4ddbe8a"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceWakeTests.cs",
+      "sha256": "931d950d7e7e89e3773b9a86683e4d634aaec4282056a16a845d9e25552e7b00"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "sha256": "e2601db5c8cda80b969c9aec5bd6931dc318bf79e82542ff982bf52d397acc9c"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceAdmissionWitnessTests.cs",
+      "sha256": "b50c39ca782f09d4d4aee481e9c8ce47e51322dee354e70ee44ad20cd09e8287"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceConfirmationCertification.cs",
+      "sha256": "2e3f46ab4c7ac16e3a8944502a96563cce21fce82c4d474ca5aa6800838a19c5"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceConfirmationLiveCertification.cs",
+      "sha256": "53d2a65916fa7b10dfe713d1877bac4a8f5d3f60860d78bbc0196a355d60779a"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceGovernanceStoreCertificationTests.cs",
+      "sha256": "f44959ea3862fc9235cf4dbcf7a14e37eb6f0e6535166b33815b702d7c87fd2b"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs",
+      "sha256": "76c54c4c5ab7c6d2b40f0dbe1d7ea1e568310a4af7ab76efa6d79cca7695bc94"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.ActivationRace.cs",
+      "sha256": "79bfd6a46fdbe2285a3624378fa69a4ca1965c571d657793a90f1ce75d956ba6"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.Compatibility.cs",
+      "sha256": "d7d716502abad153e177749150f0f0b6089ee46fd13a09351fa54133a03893cb"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.Integrity.cs",
+      "sha256": "93f1db166714bd4a2fdf15328acee3b70af7bec7d2fda2473c1ce1f1b144a6ce"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.Schedules.cs",
+      "sha256": "421aedc2d5bd585180346983c0e62fd631b78a3196598b3a5d201d86ed162819"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.cs",
+      "sha256": "95a44f486eaff52d9a1d63522fe453858fdb56f64c1c785a4a331c98731f5b0e"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipConfirmationTests.cs",
+      "sha256": "ff1aa051ad8d3243cfd756f27ed9d2c09c98b114b585249f6fc038de47cc4dc5"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipProcessCertification.cs",
+      "sha256": "738891b41021a79cdf93906b5c10bdc54bd156ae3eec285431ddf9bfc098f0d1"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Confirmation.cs",
+      "sha256": "56efa56ba18cbaeec62cc5c19322efe725cace57f46c1237e7d0b328f034dd8d"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ConfirmationFlanks.cs",
+      "sha256": "ad435e598bb9deda4f04b8d65a47852af8ada9a5b6b40392bd5ff44512cb17b7"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.EntryValidation.cs",
+      "sha256": "50cb79918b4b8ac9c3c80a04b57b6b9aabed32ec8f788ed53639fd29a23a6299"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Flanks.cs",
+      "sha256": "c5c36cbeb92dcf334cf9d508c5c79c0f9ff021060eaa8ae2c87ba95ea8ee2f41"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+      "sha256": "6a4467712bdeaf0e3e399b1b09ca103120ac3ada9627ea8ad4c8064e6ab52f65"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementAge.cs",
+      "sha256": "1aa70815de143ebf799ec384038e71961b19967f54bfdaf2df2c6c296a997b83"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementDetached.cs",
+      "sha256": "7ff5ab2cba0dd6a480aa896aa1d18d0738e1a24ddb6aba7af6b3ae8e8964983d"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementIntegrity.cs",
+      "sha256": "4aaef2f9d0eb5b98cd3346a7de1b1679f29a6cb4a8689d9a068d3a8fa87d55be"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementLatest.cs",
+      "sha256": "f8ebd5eb95dcb8926fbf303101240358a34d71899e6daf545742b2028b2ca473"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementLegacy.cs",
+      "sha256": "8fa5256635ded339046f07b28d0081f0c1319161f512eb0879a76278ae24c1f6"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementLegacySchedules.cs",
+      "sha256": "1cb2610176ff53d8c572a82cda38c603c932c022eaeb011a5c4a3e1df63bb616"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementReadCut.cs",
+      "sha256": "70b9d5f5ec11ebb7bf80a3d98952f4862a3a51bb1e06f9b59a08d804190d8ddc"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementViews.cs",
+      "sha256": "e1aa18a92a0949d27690348dad7039f3454a0a3c76101399955d171d6cacb102"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Schedules.cs",
+      "sha256": "3188d8fbc6815268dadfebc2a90585b218bfd96608c8f8663dd594c9863446b6"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.TerminalFlanks.cs",
+      "sha256": "ba94db45bcf7b6ef808f4acf5df0b02bfb64ef3415f5ca62885a51d8b40c3f07"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ThrottleFlanks.cs",
+      "sha256": "ac85cffa37299ca689f95b9b2252168c23e4e6db0c58ed5c75611453032e17ba"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.cs",
+      "sha256": "0019d2d922a2eb8a43f5b2a4bc253ecf126d3c6d50648e7f15576de9adbddc6c"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementProcessCertification.Controller.cs",
+      "sha256": "3246044658c4226b0aca83c813f79c1aa6aa7a1185677c647823235166b9ddac"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementProcessCertification.cs",
+      "sha256": "5cf0a7a348a02272e80373a958ee837748724c1f2c918643af26d83ab28f4754"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceWakeCertification.Ports.cs",
+      "sha256": "b69e5fc201a39b96d959ec8c544b7e13a44348cc62add9719098587eaae45619"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceWakeCertification.Rearm.cs",
+      "sha256": "dfecd402cacd1be8a34cf2fb2397ba225a2ef276676a98a6a9807d6ce383a67d"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceWakeCertification.Schedules.cs",
+      "sha256": "0d1e6f3cf4e95211472a35e588d3ae24fba8db6353b04b1b8fbe263120766e8d"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceWakeCertification.cs",
+      "sha256": "50dbe9f619df3f6f1e3b1736756ace50b42e4afb53b5dd0daa1f640e61fa37b1"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/Section7GovernanceScenarioHost.cs",
+      "sha256": "ee634feab3eb02e5119746eca724136fe7b84019ab83ba86ea5670f024fdccf7"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "sha256": "93be931e0bc5911c63e6e1746f779934312dc3e28319ffc63d696396999346ef"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlGovernanceRetryTests.cs",
+      "sha256": "564fb98215a4e7579d2e83ee3bb073181c69ccbcf06e622cdc2d8b0145543745"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
+      "sha256": "7d2473280ef52294fe3d8b463174dff72c0ae5f0621acc53ffdeac57ad7b84f5"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceConfirmationLiveTests.cs",
+      "sha256": "caa4fca7e0cb8917b37ab10fa9cbfbed0ae9a6c79a760df091c968248a38bc15"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceConfirmationTests.cs",
+      "sha256": "fa980baac1ad75a5b39d4b31051445213fc61b80e964eccae48ce36bfe42c761"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceGovernanceCertificationTests.cs",
+      "sha256": "b26843d3b5973e362977b8a7c8692b1640a198750bdeb025855109fedd8c6c9d"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceManagementTests.cs",
+      "sha256": "0fa17abfa80a4990c478be92fac3d4e3ed9f375454c3339f7862e34928d7bbae"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceOwnershipProcessTests.cs",
+      "sha256": "1c2096a7eb23b41b27cab59ddedf9d6f4a3b6e83705495907acd3a9dd8605197"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceOwnershipTests.cs",
+      "sha256": "e4ca19ff89f9aa9193c084a1f0a3e5ff811a24a57594c4e07fb5100f83885f84"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceSettlementProcessTests.cs",
+      "sha256": "24b8822901b53759d707c9ba543c01c60ab335aaccc41f64e48f22dc7923102c"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceSettlementTests.cs",
+      "sha256": "d5504627eff09bd81db857cae08fddf3ae2eb23144b46aa7978a3023ec67b9a5"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceWakeTests.cs",
+      "sha256": "ac475a9f5e67b5e4f953bffaf96adade771d55f3cb7b455f384d2875f705091d"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "sha256": "aa1c7797fec60e200218e52f4ba13749a440ee6d2b7aa5b22d47ae5f23ff8788"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerGovernanceRetryTests.cs",
+      "sha256": "439d6d83c53d93f0c6b392690b5ebd7a68232beae5e053ee46d240b99b2816ef"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
+      "sha256": "b1f32a55e40152eedb0aea616d697d70bca2d9a1bf695175e7cb5a697eb10ee8"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceConfirmationLiveTests.cs",
+      "sha256": "9eb593cd71b6f8e1d0188b7dc6f42e9d7850f1f0dcfe02c4fc7811daea06884b"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceConfirmationTests.cs",
+      "sha256": "9070c87c09f3cc9e150d0f392da2fc0916abde9b5e93b55bfed8c82790a57592"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceGovernanceCertificationTests.cs",
+      "sha256": "2ad9bf062e64d6c4144454a1dab18261aa3490a0d840b3a232970e18c248411b"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceManagementTests.cs",
+      "sha256": "a86c27dfb829ce5af876d0d2f0b9650a4eeb5f69bae541fa8afc07f6650a579c"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceOwnershipProcessTests.cs",
+      "sha256": "36104434974384c00f81ca4ac83dab01697693017fc1f615e104bcd989119e30"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceOwnershipTests.cs",
+      "sha256": "294018ab6a355599429aae2d427a033ae47580ce7d538f1c749cf143d2c5a8e9"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceSettlementProcessTests.cs",
+      "sha256": "b14721cca453e0322cfe74f357b8bebeb136415b4f0c1e6839980ca9e6f44d62"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceSettlementTests.cs",
+      "sha256": "d28046e5deb7251cee9d48d1da74e9073d70b778a5433399abb62a257b128789"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceWakeTests.cs",
+      "sha256": "47be0392ca8726b1d15f9680b368db58d100cdec9821147df308b5d703dfb864"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R06-astra-prerelease-review.md",
+      "sha256": "5a1e7ca9be48877d53f8a2b0abc7a7542694a090e59069a60a4167086ba2ffc2"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R07-control-inventory.json",
+      "sha256": "78940158007a1718babe66c6ece79e1f27353e548eae4ac9f251067de8a7c528"
+    },
+    {
+      "path": "verification/tla/resource-coverage/probes/R06/prerelease-note-successor.json",
+      "sha256": "071dcefe8f50c39aff1835061a693e38ae07e919e530afebeb3dac11991388c7"
+    },
+    {
+      "path": "verification/tla/resource-coverage/probes/R07/CurrentProtocol/CurrentProtocol.csproj",
+      "sha256": "88eaaf1ea8006e29831e70dd84ffd53c0d4749993f74541d1a28d1ca9b2ba8bc"
+    },
+    {
+      "path": "verification/tla/resource-coverage/probes/R07/CurrentProtocol/Program.cs",
+      "sha256": "4077238b55362d2d356ffddaf906b157633d34be5ea3337d691e524593e2abc5"
+    },
+    {
+      "path": "verification/tla/resource-coverage/probes/R07/OldProtocol/OldProtocol.csproj",
+      "sha256": "e2bc2640a0681e1d687912570cce2c63b37bc9a7e0b114f16b92e8663d77363b"
+    },
+    {
+      "path": "verification/tla/resource-coverage/probes/R07/OldProtocol/Program.cs",
+      "sha256": "970d523a0ed76ee880bc0547468c62d17f136d4863459e07595d11bf77461bbe"
+    },
+    {
+      "path": "verification/tla/resource-coverage/probes/R07/canonical-successor.json",
+      "sha256": "06cb0a96757fbbbc4a49ff7fdb8bd6e156ca3d703d03d87829eeef6cb584ece8"
+    },
+    {
+      "path": "verification/tla/resource-coverage/probes/R07/prerelease-note-successor.json",
+      "sha256": "69841d5f60a1c1b4e81823ac2905f07fe48d2a0bb98d9079e883f7cff0f9f859"
+    }
+  ],
+  "bookkeepingInputs": [
+    {
+      "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
+      "sha256": "7477fe57daaeefe63ecce97541f68e764a8ff4972df7936134ab0156ff12d15a"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
+      "sha256": "f566fecb09dded02bb723cb0f3f0acb48c1c5ffee85774796a63da73378b99f2"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
+      "sha256": "df82e8cad38dba83cb1e72f38fe32cd0b056a815cbfe14695ac1063164e1b744"
+    }
+  ],
+  "groups": [
+    {
+      "id": "Hosting",
+      "project": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "discoveryFilter": "FullyQualifiedName~OrcaCore.Hosting.Tests.GovernanceRecoveryTests|FullyQualifiedName~OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests",
+      "runtimeFilter": "(FullyQualifiedName~OrcaCore.Hosting.Tests.GovernanceRecoveryTests|FullyQualifiedName~OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests)&FullyQualifiedName!~MeasureConcurrentResizeBurst",
+      "names": [
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.ConflictingResizeRecoversWinningIdentitiesBeforeRetry",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.DuplicatePoolRequirementsCannotReserveCapacityFromAnIncomingOrPersistedRequest",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"duplicate-pool\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"empty-pools\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"missing-history-field\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"unknown-kind\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.LegacyResizeIdentityReplaysFromTheLatestHeadAndACorruptReceiptFailsClosed",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"ReleaseEvidence\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"Tickets\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"Waiters\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartPreservesMultiPoolOwnershipAndFifo(thirdRequestedAtSeconds: 0)",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartPreservesMultiPoolOwnershipAndFifo(thirdRequestedAtSeconds: 2)",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartUsesLatestStateAndRetainsResizeIdentityDespiteAnUnreadableEarlierEnvelope",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty-with-confirmation\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty-without-token\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"foreign-ticket-owner\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"foreign-ticket-token\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"padded-token\")",
+        "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.WrongPartitionCannotInitializeOrMutate",
+        "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing(stopDuringDelay: False)",
+        "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing(stopDuringDelay: True)"
+      ],
+      "excluded": [],
+      "nativeDiscoveryExit": 0,
+      "logSha256": "c8932f97086dac36efe75a095e8b13931e610eb59d7cd629fa2951ab2ed91630"
+    },
+    {
+      "id": "InMemory",
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "discoveryFilter": "FullyQualifiedName~OrcaCore.ProviderCertification.InMemoryGovernanceRetryTests|FullyQualifiedName~OrcaCore.ProviderCertification.InMemoryResourceGovernanceStoreCertificationTests|FullyQualifiedName~OrcaCore.ProviderCertification.InMemoryResourceManagementTests|FullyQualifiedName~OrcaCore.ProviderCertification.ResourceGovernanceValueTests",
+      "runtimeFilter": "(FullyQualifiedName~OrcaCore.ProviderCertification.InMemoryGovernanceRetryTests|FullyQualifiedName~OrcaCore.ProviderCertification.InMemoryResourceGovernanceStoreCertificationTests|FullyQualifiedName~OrcaCore.ProviderCertification.InMemoryResourceManagementTests|FullyQualifiedName~OrcaCore.ProviderCertification.ResourceGovernanceValueTests)&FullyQualifiedName!~MeasureConcurrentResizeBurst",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryGovernanceRetryTests.ExhaustedResizeLeavesNoMutationAndSameOperationCanBeRetried",
+        "OrcaCore.ProviderCertification.InMemoryResourceGovernanceStoreCertificationTests.AppendAsync_CommitsWholeOrderedBatch_OrReturnsConflictWithoutPartialAppend",
+        "OrcaCore.ProviderCertification.InMemoryResourceGovernanceStoreCertificationTests.AppendAsync_RejectsEmptyNonconsecutiveOrMutableBatchesBeforeMutation",
+        "OrcaCore.ProviderCertification.InMemoryResourceGovernanceStoreCertificationTests.LatestHeadIsPartitionSpecificAndFencesTheNextAppendWithoutDiscardingHistory",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: ActiveEmpty)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: ActivePartial)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: AdmissionVisibility)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: FullView)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: IntegrityViews)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LatestHead)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: PoolStateAndCreation)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineAge)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineEmpty)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantinePartial)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineSplitCache)",
+        "OrcaCore.ProviderCertification.InMemoryResourceManagementTests.ResourceManagement_Protocol(schedule: ReadCut)",
+        "OrcaCore.ProviderCertification.ResourceGovernanceValueTests.HeadRequiresExactAgreementBetweenPartitionVersionAndLastRecord",
+        "OrcaCore.ProviderCertification.ResourceGovernanceValueTests.Record_ValidatesAndDefensivelyCopiesPayload",
+        "OrcaCore.ProviderCertification.ResourceGovernanceValueTests.Stream_RequiresExactCompleteSequenceAndCopiesCollection"
+      ],
+      "excluded": [
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryGovernanceRetryTests.MeasureConcurrentResizeBurst",
+          "reason": "Explicit observational concurrent burst; not a correctness identity"
+        }
+      ],
+      "nativeDiscoveryExit": 0,
+      "logSha256": "e9b6f1f87acc095b5c252c60f71184a5652c5d634ad8bb1ae9d6da002baa46cd"
+    },
+    {
+      "id": "PostgreSql",
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "discoveryFilter": "FullyQualifiedName~OrcaCore.Providers.PostgreSql.Tests.PostgreSqlGovernanceRetryTests|FullyQualifiedName~OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests|FullyQualifiedName~OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests",
+      "runtimeFilter": "(FullyQualifiedName~OrcaCore.Providers.PostgreSql.Tests.PostgreSqlGovernanceRetryTests|FullyQualifiedName~OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests|FullyQualifiedName~OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests)&FullyQualifiedName!~MeasureConcurrentResizeBurst",
+      "names": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlGovernanceRetryTests.ExhaustedResizeLeavesNoMutationAndSameOperationCanBeRetried",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.AbsentPartitionAndStoredZeroVersionBothHaveAnEmptyHead",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.AppendAsync_CommitsWholeOrderedBatch_OrReturnsConflictWithoutPartialAppend",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.AppendAsync_RejectsEmptyNonconsecutiveOrMutableBatchesBeforeMutation",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.DamagedHistoricalChecksumIsDetectedByAuditAndDoesNotInvalidateCurrentState",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"checksum\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"format\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"missing-record\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"no-records\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"record-ahead\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"version-ahead\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"zero-with-records\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.LatestHeadIsPartitionSpecificAndFencesTheNextAppendWithoutDiscardingHistory",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: ActiveEmpty)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: ActivePartial)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: AdmissionVisibility)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: FullView)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: IntegrityViews)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: LatestHead)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: PoolStateAndCreation)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineAge)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineEmpty)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantinePartial)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineSplitCache)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: ReadCut)"
+      ],
+      "excluded": [
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlGovernanceRetryTests.MeasureConcurrentResizeBurst",
+          "reason": "Explicit observational concurrent burst; not a correctness identity"
+        }
+      ],
+      "nativeDiscoveryExit": 0,
+      "logSha256": "a7651d60127be10b97556b65117059946c97623d8b4dd5a3d0db198c5a8b2489"
+    },
+    {
+      "id": "SqlServer",
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "discoveryFilter": "FullyQualifiedName~OrcaCore.Providers.SqlServer.Tests.SqlServerGovernanceRetryTests|FullyQualifiedName~OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests|FullyQualifiedName~OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests",
+      "runtimeFilter": "(FullyQualifiedName~OrcaCore.Providers.SqlServer.Tests.SqlServerGovernanceRetryTests|FullyQualifiedName~OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests|FullyQualifiedName~OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests)&FullyQualifiedName!~MeasureConcurrentResizeBurst",
+      "names": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerGovernanceRetryTests.ExhaustedResizeLeavesNoMutationAndSameOperationCanBeRetried",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.AppendAsync_CommitsWholeOrderedBatch_OrReturnsConflictWithoutPartialAppend",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.AppendAsync_RejectsEmptyNonconsecutiveOrMutableBatchesBeforeMutation",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.EarlierDamagedRecordIsOnlyValidatedByTheFullAudit",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"checksum\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"format\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"missing-all\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"missing-last\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"negative-version\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"null-version\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"sequence\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.InvalidCurrentRecordInThePersistedDocumentFailsClosed(damage: \"text-version\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.LatestHeadIsPartitionSpecificAndFencesTheNextAppendWithoutDiscardingHistory",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.LegacyDocumentReadsItsCountAsVersionAndIsOnlyUpgradedByAWrite",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.ReadingEmptyOrPopulatedHeadDoesNotCreateOrRewriteTheStateDocument",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: ActiveEmpty)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: ActivePartial)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: AdmissionVisibility)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: FullView)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: IntegrityViews)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: LatestHead)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: LegacyResizeReplay)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: PoolStateAndCreation)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineAge)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineEmpty)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantinePartial)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: QuarantineSplitCache)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceManagementTests.ResourceManagement_Protocol(schedule: ReadCut)"
+      ],
+      "excluded": [
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerGovernanceRetryTests.MeasureConcurrentResizeBurst",
+          "reason": "Explicit observational concurrent burst; not a correctness identity"
+        }
+      ],
+      "nativeDiscoveryExit": 0,
+      "logSha256": "32b565b8ca6bed4cf2ca03cb096d9b5c5ff18bc9b806494327ca82de0b33d713"
+    }
+  ],
+  "activeRows": 96,
+  "observationalExclusions": 3,
+  "currentWireRegressionsOutsideRows": 3,
+  "requiredCompileSources": [
+    "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.ScopedFixtures.cs",
+    "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.cs",
+    "tests/OrcaCore.Hosting.Tests/ResourceGovernanceHostedPacingTests.cs",
+    "tests/OrcaCore.ProviderCertification/GovernanceRetryCertificationTests.cs",
+    "tests/OrcaCore.ProviderCertification/InMemoryGovernanceRetryTests.cs",
+    "tests/OrcaCore.ProviderCertification/InMemoryResourceManagementTests.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceGovernanceStoreCertificationTests.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceManagementCertification.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Management.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementAge.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementDetached.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementIntegrity.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementLatest.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementLegacy.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementLegacySchedules.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementReadCut.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementViews.cs",
+    "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlGovernanceRetryTests.cs",
+    "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceGovernanceCertificationTests.cs",
+    "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceManagementTests.cs",
+    "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerGovernanceRetryTests.cs",
+    "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceGovernanceCertificationTests.cs",
+    "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceManagementTests.cs"
+  ],
+  "scope": "Whole in-scope compiled classes99,96 active unique project/name identities,3explicit observations excluded; actual old binaries mandatory. Pure progress/evidence metadata excluded from static input list but every committed Git blob is captured and rehashed.",
+  "exclusionProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
+  "excludedSources": [
+    "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableDriverHostAcceptanceTests.cs",
+    "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableStructuredFiberDriverTests.cs",
+    "tests/OrcaCore.Engine.Durable.Tests/Aggregates/DurableResourcePoolStateTests.cs",
+    "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableLeaseExecutionTests.cs",
+    "tests/OrcaCore.Engine.Durable.Tests/ResourceGovernance/DurableResourcePoolManagementTests.cs"
+  ],
+  "discoveryOnlyExclusions": "The three explicit burst methods are compiled observations excluded from correctness execution, not missing Compile items. Historical Engine.Durable exclusions are checked separately.",
+  "staticDigestExclusions": {
+    "reason": "Acyclic entrypoint/inventory pins; every committed file remains captured and rehashed in full Git blob index. Progress/review/evidence metadata is captured there without self-pinning.",
+    "paths": [
+      "scripts/verification/test_resource_management_qualification.py",
+      "scripts/verification/test_resource_management_controls.py",
+      "verification/tla/resource-coverage/R07-runtime-inventory.json",
+      "verification/tla/resource-coverage/R07-model-inventory.json",
+      "verification/tla/resource-coverage/R07-control-inventory.json"
+    ]
+  }
+}

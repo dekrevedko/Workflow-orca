@@ -1,0 +1,786 @@
+{
+  "case": "E01",
+  "date": "2026-11-27",
+  "implementationCommit": "bbdfae5a98e9f5dcaa97864efd336d1bab38df03",
+  "implementationTree": "000b207e8c3eeef8d0471c49213aa2b5e2f02f22",
+  "master": "a8c89472d3f87c550b8489eebdb546d29893562b",
+  "modelDirtyDiffSha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+  "sdk": "10.0.403",
+  "safetyOnly": true,
+  "archive": {
+    "path": "verification/tla/ephemeral-coverage/evidence/2026-11-27-E01.zip",
+    "sha256": "ff84184efb1ae59b230cdf3ae89b596317aad9963e8aba2013e254c209a7d96e",
+    "bytes": 272488
+  },
+  "modelProfiles": [
+    {
+      "profile": "Safety",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "7530 states generated, 3514 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Witness-TimelyResult",
+      "kind": "witness",
+      "expected": "NoTimelyResult",
+      "status": "expected-counterexample",
+      "stateCounts": "231 states generated, 180 distinct states found, 107 states left on queue",
+      "violatedProperties": [
+        "NoTimelyResult"
+      ]
+    },
+    {
+      "profile": "Witness-EqualityWithoutTimer",
+      "kind": "witness",
+      "expected": "NoEqualityWithoutTimer",
+      "status": "expected-counterexample",
+      "stateCounts": "963 states generated, 613 distinct states found, 267 states left on queue",
+      "violatedProperties": [
+        "NoEqualityWithoutTimer"
+      ]
+    },
+    {
+      "profile": "Witness-FaultGap",
+      "kind": "witness",
+      "expected": "NoFaultGap",
+      "status": "expected-counterexample",
+      "stateCounts": "813 states generated, 522 distinct states found, 233 states left on queue",
+      "violatedProperties": [
+        "NoFaultGap"
+      ]
+    },
+    {
+      "profile": "Witness-CancelGap",
+      "kind": "witness",
+      "expected": "NoCancelGap",
+      "status": "expected-counterexample",
+      "stateCounts": "889 states generated, 570 distinct states found, 253 states left on queue",
+      "violatedProperties": [
+        "NoCancelGap"
+      ]
+    },
+    {
+      "profile": "Witness-SuccessGap",
+      "kind": "witness",
+      "expected": "NoSuccessGap",
+      "status": "expected-counterexample",
+      "stateCounts": "977 states generated, 620 distinct states found, 268 states left on queue",
+      "violatedProperties": [
+        "NoSuccessGap"
+      ]
+    },
+    {
+      "profile": "Witness-ThrowGap",
+      "kind": "witness",
+      "expected": "NoThrowGap",
+      "status": "expected-counterexample",
+      "stateCounts": "1245 states generated, 768 distinct states found, 304 states left on queue",
+      "violatedProperties": [
+        "NoThrowGap"
+      ]
+    },
+    {
+      "profile": "Witness-BodyHook",
+      "kind": "witness",
+      "expected": "NoBodyHook",
+      "status": "expected-counterexample",
+      "stateCounts": "79 states generated, 64 distinct states found, 41 states left on queue",
+      "violatedProperties": [
+        "NoBodyHook"
+      ]
+    },
+    {
+      "profile": "Witness-StableResult",
+      "kind": "witness",
+      "expected": "NoStableResult",
+      "status": "expected-counterexample",
+      "stateCounts": "1006 states generated, 640 distinct states found, 277 states left on queue",
+      "violatedProperties": [
+        "NoStableResult"
+      ]
+    },
+    {
+      "profile": "Witness-LateThrow",
+      "kind": "witness",
+      "expected": "NoLateThrow",
+      "status": "expected-counterexample",
+      "stateCounts": "2902 states generated, 1623 distinct states found, 449 states left on queue",
+      "violatedProperties": [
+        "NoLateThrow"
+      ]
+    },
+    {
+      "profile": "Witness-EarlyRearm",
+      "kind": "witness",
+      "expected": "NoEarlyRearm",
+      "status": "expected-counterexample",
+      "stateCounts": "3517 states generated, 1921 distinct states found, 465 states left on queue",
+      "violatedProperties": [
+        "NoEarlyRearm"
+      ]
+    },
+    {
+      "profile": "StrictGreaterExpiry",
+      "kind": "mutation",
+      "expected": "DeadlineEligibility",
+      "status": "expected-counterexample",
+      "stateCounts": "27 states generated, 22 distinct states found, 15 states left on queue",
+      "violatedProperties": [
+        "DeadlineEligibility"
+      ]
+    },
+    {
+      "profile": "PrematureTimeout",
+      "kind": "mutation",
+      "expected": "DeadlineEligibility",
+      "status": "expected-counterexample",
+      "stateCounts": "7 states generated, 7 distinct states found, 5 states left on queue",
+      "violatedProperties": [
+        "DeadlineEligibility"
+      ]
+    },
+    {
+      "profile": "OverwriteWinner",
+      "kind": "mutation",
+      "expected": "ImmutableElection",
+      "status": "expected-counterexample",
+      "stateCounts": "91 states generated, 74 distinct states found, 48 states left on queue",
+      "violatedProperties": [
+        "ImmutableElection"
+      ]
+    },
+    {
+      "profile": "WrapperBypassesElection",
+      "kind": "mutation",
+      "expected": "CausePreserved",
+      "status": "expected-counterexample",
+      "stateCounts": "805 states generated, 516 distinct states found, 230 states left on queue",
+      "violatedProperties": [
+        "CausePreserved"
+      ]
+    },
+    {
+      "profile": "PublishLosingMarker",
+      "kind": "mutation",
+      "expected": "AuthorizedPublication",
+      "status": "expected-counterexample",
+      "stateCounts": "514 states generated, 358 distinct states found, 184 states left on queue",
+      "violatedProperties": [
+        "AuthorizedPublication"
+      ]
+    },
+    {
+      "profile": "RepeatTimeoutHook",
+      "kind": "mutation",
+      "expected": "SingleTimeoutDispatch",
+      "status": "expected-counterexample",
+      "stateCounts": "1372 states generated, 839 distinct states found, 322 states left on queue",
+      "violatedProperties": [
+        "SingleTimeoutDispatch"
+      ]
+    }
+  ],
+  "runtime": {
+    "total": 542,
+    "passed": 542,
+    "failed": 0,
+    "skipped": 0,
+    "creditedDisplayNames": [
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.BackwardUtc_RearmsEarlyTimerAgainstOriginalAbsoluteDeadline",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.BusinessElector_CannotFinishItsPhysicalTaskBeforeItsOwnTimeoutHook(throws: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.BusinessElector_CannotFinishItsPhysicalTaskBeforeItsOwnTimeoutHook(throws: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.CompletedWrapper_IsJudgedAtFallbackObservationNotTaskCompletion(cancelled: False, lateTicks: 0)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.CompletedWrapper_IsJudgedAtFallbackObservationNotTaskCompletion(cancelled: False, lateTicks: 1)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.CompletedWrapper_IsJudgedAtFallbackObservationNotTaskCompletion(cancelled: True, lateTicks: 0)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.CompletedWrapper_IsJudgedAtFallbackObservationNotTaskCompletion(cancelled: True, lateTicks: 1)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.ElectedTimeoutSurvivesWrapperFailureBeforeDecisionPublication(cancelled: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.ElectedTimeoutSurvivesWrapperFailureBeforeDecisionPublication(cancelled: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.ResultElectedBeforeDeadlineSurvivesDelayedPhysicalSettlement",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.StepResultIsElectedAgainstItsDeadline(shape: \"branch\", elapsedTicks: 10000000, deferTimer: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.StepResultIsElectedAgainstItsDeadline(shape: \"branch\", elapsedTicks: 20000000, deferTimer: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.StepResultIsElectedAgainstItsDeadline(shape: \"item\", elapsedTicks: 10000000, deferTimer: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.StepResultIsElectedAgainstItsDeadline(shape: \"item\", elapsedTicks: 20000000, deferTimer: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.StepResultIsElectedAgainstItsDeadline(shape: \"root\", elapsedTicks: 10000000, deferTimer: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.StepResultIsElectedAgainstItsDeadline(shape: \"root\", elapsedTicks: 20000000, deferTimer: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.StepResultIsElectedAgainstItsDeadline(shape: \"root\", elapsedTicks: 9999999, deferTimer: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000000, outcome: \"returned\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000000, outcome: \"returned\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000000, outcome: \"success\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000000, outcome: \"success\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000000, outcome: \"thrown\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000000, outcome: \"thrown\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000001, outcome: \"returned\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000001, outcome: \"returned\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000001, outcome: \"success\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000001, outcome: \"success\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000001, outcome: \"thrown\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000001, outcome: \"thrown\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 9999999, outcome: \"returned\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 9999999, outcome: \"returned\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 9999999, outcome: \"success\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 9999999, outcome: \"success\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 9999999, outcome: \"thrown\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 9999999, outcome: \"thrown\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000000, outcome: \"returned\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000000, outcome: \"returned\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000000, outcome: \"success\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000000, outcome: \"success\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000000, outcome: \"thrown\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000000, outcome: \"thrown\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000001, outcome: \"returned\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000001, outcome: \"returned\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000001, outcome: \"success\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000001, outcome: \"success\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000001, outcome: \"thrown\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000001, outcome: \"thrown\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 9999999, outcome: \"returned\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 9999999, outcome: \"returned\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 9999999, outcome: \"success\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 9999999, outcome: \"success\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 9999999, outcome: \"thrown\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 9999999, outcome: \"thrown\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000000, outcome: \"returned\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000000, outcome: \"returned\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000000, outcome: \"success\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000000, outcome: \"success\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000000, outcome: \"thrown\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000000, outcome: \"thrown\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000001, outcome: \"returned\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000001, outcome: \"returned\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000001, outcome: \"success\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000001, outcome: \"success\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000001, outcome: \"thrown\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000001, outcome: \"thrown\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 9999999, outcome: \"returned\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 9999999, outcome: \"returned\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 9999999, outcome: \"success\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 9999999, outcome: \"success\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 9999999, outcome: \"thrown\", asynchronous: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 9999999, outcome: \"thrown\", asynchronous: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.TimelyChildMarker_SurvivesExpiredTimerBeforePhysicalWrapperCompletes(shape: \"branch\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.TimelyChildMarker_SurvivesExpiredTimerBeforePhysicalWrapperCompletes(shape: \"item\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.TimeoutKeepsPhysicalOwnershipUntilLateReturnOrFailure(throws: False, earlyTimer: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.TimeoutKeepsPhysicalOwnershipUntilLateReturnOrFailure(throws: False, earlyTimer: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.TimeoutKeepsPhysicalOwnershipUntilLateReturnOrFailure(throws: True, earlyTimer: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.TimeoutKeepsPhysicalOwnershipUntilLateReturnOrFailure(throws: True, earlyTimer: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.TimerHeldHook_AllowsBusinessLoserToFinishWithoutPublishing(throws: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.TimerHeldHook_AllowsBusinessLoserToFinishWithoutPublishing(throws: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.WrapperFailureBeforeObservationDoesNotNeedATimerCallback(cancelled: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.WrapperFailureBeforeObservationDoesNotNeedATimerCallback(cancelled: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.SettlementReceiptTests.LogicalTimeout_DoesNotSettleBlockedPhysicalWork(bounded: False, scope: \"branch\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.SettlementReceiptTests.LogicalTimeout_DoesNotSettleBlockedPhysicalWork(bounded: False, scope: \"item\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.SettlementReceiptTests.LogicalTimeout_DoesNotSettleBlockedPhysicalWork(bounded: False, scope: \"root\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.SettlementReceiptTests.LogicalTimeout_DoesNotSettleBlockedPhysicalWork(bounded: True, scope: \"branch\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.SettlementReceiptTests.LogicalTimeout_DoesNotSettleBlockedPhysicalWork(bounded: True, scope: \"item\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.SettlementReceiptTests.LogicalTimeout_DoesNotSettleBlockedPhysicalWork(bounded: True, scope: \"root\")"
+    ]
+  },
+  "guards": {
+    "total": 20,
+    "passed": 20,
+    "failed": 0,
+    "skipped": 0,
+    "displayNames": [
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.CanonicalSynchronizationGate_EnumeratesCapabilitiesDeltasAndRequirementOwners",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.DagRunRegistryTransition_ResolutionWithdrawalAndArchivalFailClosed",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.ReviewCheckpointProvenance_BlocksTask52CheckpointUntilTask51ApprovalExists",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.ReviewManifests_PreserveRawGitOrderOrDiscloseSetOnlyEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task53_ReshapeSolelyOwnsFriendTopologyAndDurableGovernanceAggregate",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task61_CoreRuntimeDocumentsAuthoringSessionLifecycleAndExecutableEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task62_CoreRuntimeDocumentsWorkflowFailureProvenanceAndExecutableEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task63_AcceptanceCriteriaMapLifecycleAndFailureProvenanceBidirectionally",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task64_MaxActiveFibersMentionsAreHistoricalOrExplicitlyNegative",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task65_PublicAuthoringCompanionRemainsUnchangedAndLifecycleInternalsStayNonPublic",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task66_FutureCapabilityRegistryUsesOneCrossTreeNameAndSeparatesRemovedConcepts",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task71_ActiveGuidesContainNoPositiveRemovedOrDeferredApiCalls",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task72_ArchivedAndReviewRecordsAreImmutableAndNewRecordsAreClassified",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task73_ActiveDocumentationMatchesTheApprovedSection7BContract",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task74_OrleansFutureBoundaryIsSingularCurrentAndArchivePinned",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task75_ActiveTreeRejectsRemovedDeferredCallsAndStaleSection7BClaims",
+      "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.GuardDocumentationInputs_ExcludeHistoricalArchiveAndRecursiveDocsScans",
+      "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.TestSourceInventory_AndEveryRetiredDeclarationHaveExactNonCreditedDispositions",
+      "OrcaCore.DeveloperSurface.Guards.TaskAccountingGuards.ChangeTaskLedger_CountsLetterSuffixedIdsAndHasNoDuplicates",
+      "OrcaCore.DeveloperSurface.Guards.TaskAccountingGuards.Task720CompletionNote_MatchesTheExecutableCrosswalkAccounting"
+    ]
+  },
+  "csharpMutations": [
+    {
+      "name": "StrictGreaterExpiry",
+      "originalSourceSha256": "3706E5F7CDD8EB9FC308BB6C929F3C5E981393E29D8E960669475662C7F0F3F1",
+      "mutantSourceSha256": "49F8ADE64A4F59229C9D64A7849F9F38686EDD16A0931BC7AF9595AC45130E02",
+      "testInputs": [
+        {
+          "path": "tests/OrcaCore.Engine.Ephemeral.Tests/Execution/StepDeadlineElectionTests.cs",
+          "sha256": "6B284CD33CEB5A13C32054968D5D4A3615FFD8227026AA2CF123E1182390B31A"
+        },
+        {
+          "path": "tests/OrcaCore.Engine.Ephemeral.Tests/Execution/StepDeadlineElectionTests.Boundaries.cs",
+          "sha256": "B7524E681294EE387DBA301C7480CBB892E7DB6D660CED43F6015D94937A2779"
+        },
+        {
+          "path": "tests/OrcaCore.Engine.Ephemeral.Tests/Ownership/SettlementReceiptTests.cs",
+          "sha256": "540BCFA503BE5FF42A8E93358B6D75082330E6E98647B0D500E0B48C4012804A"
+        }
+      ],
+      "filter": "FullyQualifiedName~SuppressedTimer_ObservationAloneElectsCauseAndPublication",
+      "exitCode": 1,
+      "total": 54,
+      "failed": 18,
+      "passed": 36,
+      "skipped": 0,
+      "failedDisplayNames": [
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000000, outcome: \"returned\", asynchronous: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000000, outcome: \"returned\", asynchronous: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000000, outcome: \"success\", asynchronous: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000000, outcome: \"success\", asynchronous: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000000, outcome: \"thrown\", asynchronous: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"branch\", ticks: 10000000, outcome: \"thrown\", asynchronous: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000000, outcome: \"returned\", asynchronous: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000000, outcome: \"returned\", asynchronous: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000000, outcome: \"success\", asynchronous: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000000, outcome: \"success\", asynchronous: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000000, outcome: \"thrown\", asynchronous: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"item\", ticks: 10000000, outcome: \"thrown\", asynchronous: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000000, outcome: \"returned\", asynchronous: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000000, outcome: \"returned\", asynchronous: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000000, outcome: \"success\", asynchronous: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000000, outcome: \"success\", asynchronous: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000000, outcome: \"thrown\", asynchronous: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.SuppressedTimer_ObservationAloneElectsCauseAndPublication(shape: \"root\", ticks: 10000000, outcome: \"thrown\", asynchronous: True)"
+      ]
+    },
+    {
+      "name": "WrapperBypassesElection",
+      "originalSourceSha256": "3706E5F7CDD8EB9FC308BB6C929F3C5E981393E29D8E960669475662C7F0F3F1",
+      "mutantSourceSha256": "F106E8934B0DA18A74B63FC4BCAE491C4764AFDCA52C145B3FC5093AD3A3015E",
+      "testInputs": [
+        {
+          "path": "tests/OrcaCore.Engine.Ephemeral.Tests/Execution/StepDeadlineElectionTests.cs",
+          "sha256": "6B284CD33CEB5A13C32054968D5D4A3615FFD8227026AA2CF123E1182390B31A"
+        },
+        {
+          "path": "tests/OrcaCore.Engine.Ephemeral.Tests/Execution/StepDeadlineElectionTests.Boundaries.cs",
+          "sha256": "B7524E681294EE387DBA301C7480CBB892E7DB6D660CED43F6015D94937A2779"
+        },
+        {
+          "path": "tests/OrcaCore.Engine.Ephemeral.Tests/Ownership/SettlementReceiptTests.cs",
+          "sha256": "540BCFA503BE5FF42A8E93358B6D75082330E6E98647B0D500E0B48C4012804A"
+        }
+      ],
+      "filter": "FullyQualifiedName~ElectedTimeoutSurvivesWrapperFailureBeforeDecisionPublication",
+      "exitCode": 1,
+      "total": 2,
+      "failed": 2,
+      "passed": 0,
+      "skipped": 0,
+      "failedDisplayNames": [
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.ElectedTimeoutSurvivesWrapperFailureBeforeDecisionPublication(cancelled: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepDeadlineElectionTests.ElectedTimeoutSurvivesWrapperFailureBeforeDecisionPublication(cancelled: True)"
+      ]
+    }
+  ],
+  "retainedFiles": [
+    {
+      "path": "controls/mutation-results.json",
+      "sha256": "765d5c4b267209896f6f52192f03ca3251f707ef85f95b619a03ee57ec7f5ce7",
+      "bytes": 6374
+    },
+    {
+      "path": "controls/mutation-StrictGreaterExpiry.log",
+      "sha256": "95c0c20f25f3a428ac747742f593f73f82957a6a7adaecafe69c47f2087cb003",
+      "bytes": 27037
+    },
+    {
+      "path": "controls/mutation-StrictGreaterExpiry.trx",
+      "sha256": "2ded9e541a3cd020b5ceeade455137b7110afd15e20986dd6e6f137f715dc0b2",
+      "bytes": 145577
+    },
+    {
+      "path": "controls/mutation-WrapperBypassesElection.log",
+      "sha256": "bf89e1c523b2bacb99add98ab6edb6e1ddcc28c1d61f67d1adf30b6e14c2bd05",
+      "bytes": 4022
+    },
+    {
+      "path": "controls/mutation-WrapperBypassesElection.trx",
+      "sha256": "091ab724009b24003dafcdc8714f0f07be007cb7b2b54e5b375752cfd5821479",
+      "bytes": 9471
+    },
+    {
+      "path": "controls/Run-MutationControls.ps1",
+      "sha256": "f67f925901a804d588693dd3c04ff4f5bfde8c91f679faf733d250473873b1f1",
+      "bytes": 3554
+    },
+    {
+      "path": "guards/guards-final.log",
+      "sha256": "74f22355920c567b98992c1259d549a610d4994d9a077b62a99fbd0ad96d2165",
+      "bytes": 2744
+    },
+    {
+      "path": "guards/guards-final.trx",
+      "sha256": "133dbcc0c006fea7181e56a377c458f72c172acc91346003584821c195adab49",
+      "bytes": 31929
+    },
+    {
+      "path": "model/OverwriteWinner/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/OverwriteWinner/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/OverwriteWinner/OverwriteWinner.cfg",
+      "sha256": "944cb6c2af97d4f4d8bc3901409310ce32d09e39a609ffd32c7c6406dac303ac",
+      "bytes": 126
+    },
+    {
+      "path": "model/OverwriteWinner/tlc.log",
+      "sha256": "8590d94497508e0150c845263071b889bac7e9b1ff2435c5f5549fbdcfbe8ad6",
+      "bytes": 4403
+    },
+    {
+      "path": "model/PrematureTimeout/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/PrematureTimeout/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/PrematureTimeout/PrematureTimeout.cfg",
+      "sha256": "65ed82454be24f4ed9ce66f1cc959c4e5649924a850bd562a705c2f8475a4535",
+      "bytes": 129
+    },
+    {
+      "path": "model/PrematureTimeout/tlc.log",
+      "sha256": "21565c020c9c9b2ba792ead5c75cb8cc95bb9b545ee5ab83dddd38f4b95f436f",
+      "bytes": 2784
+    },
+    {
+      "path": "model/PublishLosingMarker/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/PublishLosingMarker/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/PublishLosingMarker/PublishLosingMarker.cfg",
+      "sha256": "6088cfcbe5a616d68fa9356f2c1f3c5636c5132314545e18995c569d93612231",
+      "bytes": 134
+    },
+    {
+      "path": "model/PublishLosingMarker/tlc.log",
+      "sha256": "5ed1dbdc9ad6886a07d94fd3d705fa602f6889778f8a62996a7f2567d627945c",
+      "bytes": 5965
+    },
+    {
+      "path": "model/RepeatTimeoutHook/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/RepeatTimeoutHook/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/RepeatTimeoutHook/RepeatTimeoutHook.cfg",
+      "sha256": "1086e9b0399ea39ebaf2ecd51cdfce0aa04eee5e77bd76161be25763a3eb247c",
+      "bytes": 132
+    },
+    {
+      "path": "model/RepeatTimeoutHook/tlc.log",
+      "sha256": "becc68bc4e3cf68a181aba6949d53faad2e4d2a092cf6fb7d59831b92e5f2d5e",
+      "bytes": 6582
+    },
+    {
+      "path": "model/results.json",
+      "sha256": "ff07335e192ed23e8264a9345a4d14f6907a173d94af652c6a62927f361ccb4e",
+      "bytes": 24079
+    },
+    {
+      "path": "model/Safety/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/Safety/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/Safety/Safety.cfg",
+      "sha256": "cb20eba12a44a3f8c2d4887fa4d458d10c47349f26113c227c108225b114df7a",
+      "bytes": 194
+    },
+    {
+      "path": "model/Safety/tlc.log",
+      "sha256": "9bcf5394e4392a401bf3199a1824524c465ad80ca619be2bc8d38b8d63669fd7",
+      "bytes": 1635
+    },
+    {
+      "path": "model/source-manifest.json",
+      "sha256": "0ded7d90e5d330a9439c4d11a647540964c3289cf39dc8863bcd28a2222fd3f2",
+      "bytes": 119758
+    },
+    {
+      "path": "model/StrictGreaterExpiry/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/StrictGreaterExpiry/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/StrictGreaterExpiry/StrictGreaterExpiry.cfg",
+      "sha256": "08e4a9f2b4468538ed340b7c96b0645e5b924ccc7d3ac006a85abf19e474dd3b",
+      "bytes": 132
+    },
+    {
+      "path": "model/StrictGreaterExpiry/tlc.log",
+      "sha256": "36c526de29b079dcce5db986390f419c809d36e0ceaf0e4bf894f1ef6a35fd39",
+      "bytes": 3586
+    },
+    {
+      "path": "model/Witness-BodyHook/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/Witness-BodyHook/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/Witness-BodyHook/tlc.log",
+      "sha256": "a3c0b5343501caf1c337be8a5eeb186062b38c4fe02529d55997fd30368f8207",
+      "bytes": 4306
+    },
+    {
+      "path": "model/Witness-BodyHook/Witness-BodyHook.cfg",
+      "sha256": "031468716138dce3fa23efa1580f0d0e6ce5dad15fd9b69dea66fe85ec400eb9",
+      "bytes": 108
+    },
+    {
+      "path": "model/Witness-CancelGap/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/Witness-CancelGap/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/Witness-CancelGap/tlc.log",
+      "sha256": "de9a935a18b1e4169dd49964d065d8b4faaf6c4bcccc5be205483cfd12bc347f",
+      "bytes": 5826
+    },
+    {
+      "path": "model/Witness-CancelGap/Witness-CancelGap.cfg",
+      "sha256": "78a880bcb0ff3c16806d885c0163f938b09c5fcf311fc03ecfe25ce7effe6c21",
+      "bytes": 109
+    },
+    {
+      "path": "model/Witness-EarlyRearm/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/Witness-EarlyRearm/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/Witness-EarlyRearm/tlc.log",
+      "sha256": "1c24cb1b8908fbe0025aacb0dd37bc9486e4ca730fe658edf58665ddc920da20",
+      "bytes": 8937
+    },
+    {
+      "path": "model/Witness-EarlyRearm/Witness-EarlyRearm.cfg",
+      "sha256": "2a59a6f55f090b5886bde62bc60eae7b5dc7abe61abc28a03ee2c1ec0ee9e708",
+      "bytes": 110
+    },
+    {
+      "path": "model/Witness-EqualityWithoutTimer/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/Witness-EqualityWithoutTimer/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/Witness-EqualityWithoutTimer/tlc.log",
+      "sha256": "7b638737e4326617bcc749c84fe7423eeb2e3728247398da8dd8033ef1752e81",
+      "bytes": 6604
+    },
+    {
+      "path": "model/Witness-EqualityWithoutTimer/Witness-EqualityWithoutTimer.cfg",
+      "sha256": "613c70e9a9af061ccd47edbed7cad23bd578b1011c277d70440667ae33cb58f2",
+      "bytes": 120
+    },
+    {
+      "path": "model/Witness-FaultGap/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/Witness-FaultGap/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/Witness-FaultGap/tlc.log",
+      "sha256": "48d2a2dab5b80de385de75b9f2da7240859a5161bdf4c7820d4459cc30bffd07",
+      "bytes": 5815
+    },
+    {
+      "path": "model/Witness-FaultGap/Witness-FaultGap.cfg",
+      "sha256": "a8e3363fdb6eaa1e4abae425172aa5471812c29267a6e45ad7a38a4f1a3ce698",
+      "bytes": 108
+    },
+    {
+      "path": "model/Witness-LateThrow/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/Witness-LateThrow/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/Witness-LateThrow/tlc.log",
+      "sha256": "909a1d0c1f76579d1b9d0be0cb5b6739ed60b2a4e7f5cc800cc2a6979bc85cf1",
+      "bytes": 8248
+    },
+    {
+      "path": "model/Witness-LateThrow/Witness-LateThrow.cfg",
+      "sha256": "2f39d6eb4fb8b033ff7601f9263da9512e232bab27c6be304411e7173d1b208a",
+      "bytes": 109
+    },
+    {
+      "path": "model/Witness-StableResult/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/Witness-StableResult/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/Witness-StableResult/tlc.log",
+      "sha256": "cdc90b1d50b4b166142f71bbef55d96177edae252e681a5868b5e9b68a2dee88",
+      "bytes": 6705
+    },
+    {
+      "path": "model/Witness-StableResult/Witness-StableResult.cfg",
+      "sha256": "a8103774e0f7d4b4ee6fd8bca3ba0530e7c5c848d0bb7703f4e415bd7a0d630b",
+      "bytes": 112
+    },
+    {
+      "path": "model/Witness-SuccessGap/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/Witness-SuccessGap/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/Witness-SuccessGap/tlc.log",
+      "sha256": "4656fd29fb0889aa1aa3188d9b385b1d6584b7a0ac14c0939311bd7b59c1f7a5",
+      "bytes": 6733
+    },
+    {
+      "path": "model/Witness-SuccessGap/Witness-SuccessGap.cfg",
+      "sha256": "87bb98f01b03f08db6dc604d98ab2e7113bd0b2d3459beaa9bd7b102b7922285",
+      "bytes": 110
+    },
+    {
+      "path": "model/Witness-ThrowGap/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/Witness-ThrowGap/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/Witness-ThrowGap/tlc.log",
+      "sha256": "522ec0026b10e64057dd3fc359c9598e4779df5b7f427a9458206aeec338aec6",
+      "bytes": 6717
+    },
+    {
+      "path": "model/Witness-ThrowGap/Witness-ThrowGap.cfg",
+      "sha256": "4687120789bda653973f06890bf2943d35e036bac6e11cb8cda9f58eb86ca788",
+      "bytes": 108
+    },
+    {
+      "path": "model/Witness-TimelyResult/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/Witness-TimelyResult/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/Witness-TimelyResult/tlc.log",
+      "sha256": "bc3be6efca18bb360d827f34e3e34a3b81079b3b6334dfd3add5730c408f2111",
+      "bytes": 5110
+    },
+    {
+      "path": "model/Witness-TimelyResult/Witness-TimelyResult.cfg",
+      "sha256": "53d9c57e8501745a7b4cfdadaa282eb1bd66627d2db3e550a85627a42418e800",
+      "bytes": 112
+    },
+    {
+      "path": "model/WrapperBypassesElection/AttemptElectionContract.tla",
+      "sha256": "696169179effbd2d15419b0476da248148934aa4ed871b3bd427609cc71b2ac8",
+      "bytes": 2023
+    },
+    {
+      "path": "model/WrapperBypassesElection/EphemeralAttemptElection.tla",
+      "sha256": "4dedb4aca03c55078c04d6af9f291f41adbf74871abb666c94eeebc3e19e5a88",
+      "bytes": 7962
+    },
+    {
+      "path": "model/WrapperBypassesElection/tlc.log",
+      "sha256": "1d1512455d6b6f65fa57e338904c5c83016c7bec1f73b8f6d4fc05012c49a039",
+      "bytes": 5750
+    },
+    {
+      "path": "model/WrapperBypassesElection/WrapperBypassesElection.cfg",
+      "sha256": "3cf73886daab9e074c3984cba877abaacbc6c229fbea371cf4496d1affa23f80",
+      "bytes": 131
+    },
+    {
+      "path": "tests/ephemeral-final.log",
+      "sha256": "1f26f490eac0089ec362f0cc64bc5adc8d40f2b8e1839cc7165f52323d21da1c",
+      "bytes": 1430
+    },
+    {
+      "path": "tests/ephemeral-final.trx",
+      "sha256": "2b78dd2376d40527380099d9943692a2783203acc7cd3676d1bae662ae34db69",
+      "bytes": 868961
+    }
+  ]
+}

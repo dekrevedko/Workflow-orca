@@ -6,7 +6,7 @@ Two workers can read the same admitted step attempt and prepare different outcom
 
 The initial state contains one committed, in-flight visit outside `UnderLease`, ordinal 1, version 1, one absolute deadline and known initial bytes. Each worker holds a separate snapshot. Their successful bodies produce distinguishable bytes, so overwriting the winner with the other body's result is observable. A physical replay uses the same operation, ordinal and deadline. Worker A can die before writing or lose the acknowledgement of a committed success. Worker B remains available for recovery.
 
-The clock distinguishes the interval before each persisted deadline from expiry. Crossing the boundary makes the timeout selectable and stops new successful body observations for that attempt. A success already selected can submit after expiry. The model abstracts timer delivery and the local task selector. The code separately arbitrates physical completion and the timer callback. [Step execution](../../../src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Helpers.cs) and [winner selector](../../../src/OrcaCore.Engine.Durable/Driver/DurablePolicyWinnerSelector.cs)
+The clock distinguishes the interval before each persisted deadline from expiry. Crossing the boundary makes the timeout selectable and stops new successful body observations for that attempt. A success already selected can submit after expiry. The model abstracts timer delivery and the local task selector. The code observes author results before capture and compares the persisted absolute deadline independently of timer callback delivery. [Step execution](../../../src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Helpers.cs) and [winner selector](../../../src/OrcaCore.Engine.Durable/Driver/DurablePolicyWinnerSelector.cs)
 
 Each journal entry represents one winning policy command. With budget left, a timeout retains the previous state and atomically admits the next ordinal with a new deadline and zero backoff. On the last attempt it commits failure. A token-ignoring body can return after the next ordinal succeeds. A late physical return carries no authority to change the committed bytes. The logical revision advances once per winning command and abstracts provider-specific journal event counts. [Admission, retry and completion](../../../src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs)
 
@@ -16,13 +16,14 @@ In this model, preparing and committing a zero-backoff retry share one logical t
 
 | Profile | Result |
 |---|---|
-| Safety1, Safety2 | All 339 and 5,460 reachable states respectively satisfy unique winners, identity and deadline stability, exact budget accounting, and winning-state preservation. |
+| Safety1, Safety2 | At D04 qualified source `9cc435c0`, all374 and5,973 reachable states respectively satisfy unique winners, identity and deadline stability, exact budget accounting, and winning-state preservation. |
 | Progress1, Progress2 | Under weak fairness for clock advancement and the actions of recovery worker B, the visit settles and every lost success acknowledgement leads to a terminal reread. Progress allows an abandoned body to run forever. |
 | ReplayBeforeDeadline, RecoverAtDeadline | After A dies, B can physically replay before the original deadline or prepare timeout on an expired read. |
 | TimeoutWinsCAS | A has selected success. B commits timeout first and the store rejects A's stale success. |
 | LostSuccessAck | A selects success. B reads the expired attempt. A commits and loses the acknowledgement. The store rejects B's stale timeout, and B rereads A's exact bytes and committed revision. |
 | LateBodyAfterRetry | The first attempt times out. The retry succeeds. The first body's subsequent physical return preserves the retry's bytes. |
 | SkipCAS, RefreshDeadline, PublishLateBytes, ExtraRetry | TLC detects each mutation through its named invariant. |
+| LateBusinessElection | With CAS intact, a success elected at the deadline violates the independent TimelyBusinessSelection invariant. |
 | NoClock, NoRecovery | Removing either fairness assumption admits a trace that never settles. |
 
 Reachability profiles deliberately negate the target state. Their expected invariant violations supply traces. Safety uses no fairness assumptions. The scope covers two policy budgets (1 and 2), one logical visit and one optional loss of A. Fixed-delay timers, external effects, leased execution, workflow-level deadlines, provider transactions and real host timing require separate executable checks.
@@ -65,3 +66,6 @@ cases and records the killed PID, replacement PID, final status, state and recov
 dotnet run -c Release --project tests/OrcaCore.Hosting.Tests -- -explicit only -method OrcaCore.Hosting.Tests.DurableStepOutcomeTests.PostgreSqlProcessRestart -showLiveOutput -xml postgres.xml
 dotnet run -c Release --project tests/OrcaCore.Hosting.Tests -- -explicit only -method OrcaCore.Hosting.Tests.DurableStepOutcomeTests.SqlServerProcessRestart -showLiveOutput -xml sqlserver.xml
 ```
+
+
+D04 extends the model with selection-time ghost evidence. TimelyBusinessSelection checks success selection against the actual attempt deadline in both local and committed state; it permits a timely decision to commit later. LateBusinessElection removes only the selection guard, leaving CAS intact, and must violate exactly that invariant. There are now16 profiles. The D04 runtime matrix directly covers absolute clock boundaries, early timer notification, slow capture in all three adapters, requested cancellation, late physical slot/token ownership and timer cleanup. Historical SQL and model executions above are not current-tree qualification; see durable-coverage/D04-evidence.json when finalized.

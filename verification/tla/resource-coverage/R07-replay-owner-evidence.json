@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "case": "R07-doc-successor",
+  "status": "passed",
+  "codeQualifiedSource": "c458bca464de4beae11731a0382bb7a706cfbe0a",
+  "documentationQualifiedSource": "0da3098cb8dd01cc9ee37e805a21cff6437efb55",
+  "documentationTree": "0cb45be35e408b6b1c665f751c23a59bfcbb3f41",
+  "sourceClean": true,
+  "sourcePaths": 4285,
+  "gitBlobs": 4285,
+  "freshInfrastructure": 324,
+  "strictOpenSpec": 40,
+  "packages": 12,
+  "guardCounters": {
+    "total": "324",
+    "executed": "324",
+    "passed": "324",
+    "failed": "0",
+    "error": "0",
+    "timeout": "0",
+    "aborted": "0",
+    "inconclusive": "0",
+    "passedButRunAborted": "0",
+    "notRunnable": "0",
+    "notExecuted": "0",
+    "disconnected": "0",
+    "warning": "0",
+    "completed": "0",
+    "inProgress": "0",
+    "pending": "0"
+  },
+  "exactPrior324Identities": true,
+  "registryRowsVerified": 477,
+  "guardFiles": [
+    "tests/OrcaCore.DeveloperSurface.Guards/DagStreamIdentitySliceGuards.cs",
+    "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
+    "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.EphemeralContinuation.cs",
+    "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.GovernanceRecovery.cs",
+    "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.RuntimeObservation.cs",
+    "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.cs"
+  ],
+  "digestOnlyFiles": [
+    "scripts/verification/test_resource_confirmation_controls.py",
+    "scripts/verification/test_resource_confirmation_qualification.py",
+    "scripts/verification/test_resource_management_controls.py",
+    "scripts/verification/test_resource_management_qualification.py",
+    "scripts/verification/test_resource_settlement_controls.py",
+    "scripts/verification/test_resource_settlement_qualification.py",
+    "verification/tla/resource-coverage/R05-runtime-inventory.json",
+    "verification/tla/resource-coverage/R06-runtime-inventory.json",
+    "verification/tla/resource-coverage/R07-runtime-inventory.json"
+  ],
+  "owners": [
+    {
+      "path": "docs/specs/09-requirements-management-operations.md",
+      "before": "6626b43cd1f3046b00f15af22bda7a0c738a25fec0c49764a41d9910a5b6f813",
+      "after": "814e4c53ceda0d4742c25b379cb64a313c473baab3fa020ab75d0285ce44b3bd",
+      "uniqueReplacements": 1,
+      "rollbackRejected": true,
+      "unrelatedRejected": true,
+      "negativeScope": "actual mandatory native guard invokes both bad buffers for every owner"
+    },
+    {
+      "path": "docs/specs/12-acceptance-criteria.md",
+      "before": "a14828188a1a1a33ba3eaec99ac59563614f562dee620a265410559bd961d7bd",
+      "after": "34c0e242aeacdae0ab18451e9b64ff63bb260c34ab85307af77995a34550ea4d",
+      "uniqueReplacements": 1,
+      "rollbackRejected": true,
+      "unrelatedRejected": true,
+      "negativeScope": "actual mandatory native guard invokes both bad buffers for every owner"
+    },
+    {
+      "path": "docs/specs/17-selected-mode-capability-matrix.md",
+      "before": "ba4f73f27bc048b14684827e3b6447c6cbdb0f23747d4e125d06ac8e3153f372",
+      "after": "4ecdc07f6b803e070355575464a7eb82cd06c0011e2c68b4e5675dcaf07ae5ef",
+      "uniqueReplacements": 1,
+      "rollbackRejected": true,
+      "unrelatedRejected": true,
+      "negativeScope": "actual mandatory native guard invokes both bad buffers for every owner"
+    },
+    {
+      "path": "openspec/specs/durable-runtime/spec.md",
+      "before": "b9212827b8c4e762304ba29d5d22de69915ea723ce273cbf8f5017ae1c23e0dd",
+      "after": "dd7b38cbb986e1e70ae111936b53d5345426d2354a09c5bffe65b122aacab8ce",
+      "uniqueReplacements": 2,
+      "rollbackRejected": true,
+      "unrelatedRejected": true,
+      "negativeScope": "actual mandatory native guard invokes both bad buffers for every owner"
+    },
+    {
+      "path": "openspec/specs/quality-and-verification/spec.md",
+      "before": "2344061a46c76ee611f8203c31c2f309aa97b4ebb69c6a406f8c0895b9ee7c9f",
+      "after": "3ac4cad7a3440f1fc55bd0c263f3525a895b2373282cdc402f0df0b17264075e",
+      "uniqueReplacements": 2,
+      "rollbackRejected": true,
+      "unrelatedRejected": true,
+      "negativeScope": "actual mandatory native guard invokes both bad buffers for every owner"
+    }
+  ],
+  "environment": {
+    "DOTNET_ROOT": "X:/oc-e-sdk",
+    "MSBUILDDISABLENODEREUSE": "1",
+    "DOTNET_CLI_USE_MSBUILD_SERVER": "0",
+    "UseSharedCompilation": "false"
+  },
+  "scope": "Exact documentation/guard/pin successor under prospectively reviewed split-source amendment; c458 native/TLC/regression facts keep c458 identity. No R08 or hosted credit. Prior interrupted v3 has zero qualification credit. Development324 required idle compiler cleanup; final v4 has reuse disabled and no intervention.",
+  "reviews": "Three same-authoring-session Astra6.2 technical implementation approvals; final evidence review pending",
+  "utc": "2026-12-01T19:31:20.942347+00:00",
+  "archive": {
+    "file": "R07-replay-owner-evidence.zip",
+    "sha256": "1d5d3a79ae62bff0bffa39353ef8cb183012fa08f7b8a766000cb05a29af7496",
+    "bytes": 1001800,
+    "payloads": 91,
+    "manifestSha256": "b4c48ea0cd69451d7b054ed7cea2714e584d4fd1a9a66ca7e5c1914784052db2"
+  }
+}

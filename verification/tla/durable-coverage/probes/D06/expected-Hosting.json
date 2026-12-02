@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 17,
+  "names": [
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: ClaimedDrainExpiry)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: StopBetweenInboxAndContinuation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: StopDuringClaimPreparation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: TerminalBeforePhysicalReturn)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: TerminalCleanup)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: ClaimedDrainExpiry)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: StopBetweenInboxAndContinuation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: StopDuringClaimPreparation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: TerminalBeforePhysicalReturn)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: TerminalCleanup)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: ClaimedDrainExpiry)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: StopBetweenInboxAndContinuation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: StopDuringClaimPreparation)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: TerminalBeforePhysicalReturn)",
+    "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: TerminalCleanup)",
+    "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.InboxSweepFailure_DoesNotGateTheSharedContinuationLane",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.LifecyclePublications_UseOnlyTheConfiguredInternalDispatcher"
+  ],
+  "sourceTestPath": "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs",
+  "sourceTestSha256": "f38d928addf6b22dbe392da6ac44976b5da09656a197d56c8ff1413634d2726c",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
+      "sha256": "971fca677bd74bbfb42d2a2c41ee3fdd2285954abc1778c237edcd602f921d79"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs",
+      "sha256": "f38d928addf6b22dbe392da6ac44976b5da09656a197d56c8ff1413634d2726c"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/WorkflowCatalogReadinessTests.cs",
+      "sha256": "c94f6986310ea23267608850ac42b534a3e5b36dfbfb8ebc1aede3016a2ca640"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs",
+      "sha256": "fc97f486dfeafb1d96ccd92bc524aa0ceb87857ab34f702419ffa43df2a84531"
+    }
+  ]
+}

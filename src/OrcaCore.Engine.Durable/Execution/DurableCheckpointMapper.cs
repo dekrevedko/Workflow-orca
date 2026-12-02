@@ -65,6 +65,8 @@ internal static class DurableCheckpointMapper
                     pending.Payload,
                     pending.MatchedAt)
                 {
+                    OriginalOccurredAt = pending.OriginalOccurredAt,
+                    OriginalCausationEventId = pending.OriginalCausationEventId,
                     EventContractVersion = pending.EventContractVersion,
                     WaitSequence = pending.WaitSequence,
                     FiberId = pending.FiberId,

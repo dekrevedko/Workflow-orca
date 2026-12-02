@@ -200,14 +200,11 @@ public sealed class FacadeHostingInfrastructureGuards
 
         var envelope = Required("OrcaCore.EventEnvelope");
         envelope.GetConstructors(BindingFlags.Public | BindingFlags.Instance).Should().BeEmpty();
-        envelope.GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance).Should().ContainSingle()
-            .Which.GetParameters().Select(parameter => Task725Canonical(parameter.ParameterType)).Should().Equal(
-                "OrcaCore.EventId", "OrcaCore.WorkflowEventContract", "OrcaCore.CorrelationId",
-                "System.DateTimeOffset", "System.ReadOnlyMemory<System.Byte>");
+        FacadeHostingProductSurfaceGuards.AssertResumedEnvelopeConstructors(envelope);
         envelope.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .OrderBy(property => property.Name, StringComparer.Ordinal)
             .Select(property => property.Name).Should().Equal(
-                "CorrelationId", "EventContract", "EventId", "OccurredAt");
+                "CausationEventId", "CorrelationId", "EventContract", "EventId", "OccurredAt");
         envelope.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Where(method => !method.IsSpecialName).Should().ContainSingle(method =>
                 method.Name == "GetPayload" &&
@@ -441,24 +438,19 @@ public sealed class FacadeHostingProductSurfaceGuards
         envelope.IsSealed.Should().BeTrue();
         envelope.GetConstructors(BindingFlags.Public | BindingFlags.Instance).Should().BeEmpty();
 
-        var constructor = envelope.GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance)
-            .Should().ContainSingle().Subject;
-        constructor.IsAssembly.Should().BeTrue();
-        constructor.GetParameters().Select(parameter => Canonical(parameter.ParameterType)).Should().Equal(
-            "OrcaCore.EventId",
-            "OrcaCore.WorkflowEventContract",
-            "OrcaCore.CorrelationId",
-            "System.DateTimeOffset",
-            "System.ReadOnlyMemory<System.Byte>");
+        AssertResumedEnvelopeConstructors(envelope);
 
         envelope.GetProperties(DeclaredPublicInstance)
             .OrderBy(property => property.Name, StringComparer.Ordinal)
             .Select(property => $"{property.Name}:{Canonical(property.PropertyType)}:{property.SetMethod is null}")
             .Should().Equal(
+                "CausationEventId:OrcaCore.EventId:True",
                 "CorrelationId:OrcaCore.CorrelationId:True",
                 "EventContract:OrcaCore.WorkflowEventContract:True",
                 "EventId:OrcaCore.EventId:True",
                 "OccurredAt:System.DateTimeOffset:True");
+        new NullabilityInfoContext().Create(envelope.GetProperty("CausationEventId")!)
+            .ReadState.Should().Be(NullabilityState.Nullable);
 
         var getPayload = envelope.GetMethods(DeclaredPublicInstance)
             .Should().ContainSingle(method => method.Name == "GetPayload").Subject;
@@ -467,6 +459,21 @@ public sealed class FacadeHostingProductSurfaceGuards
         getPayload.GetParameters().Select(parameter => Canonical(parameter.ParameterType)).Should().Equal(
             "OrcaCore.WorkflowEventContract<TPayload>");
         getPayload.ReturnType.Should().Be(getPayload.GetGenericArguments()[0]);
+    }
+
+    internal static void AssertResumedEnvelopeConstructors(Type envelope)
+    {
+        var constructors = envelope.GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance)
+            .OrderBy(constructor => constructor.GetParameters().Length).ToArray();
+        constructors.Should().HaveCount(3);
+        constructors.Should().OnlyContain(constructor => constructor.IsAssembly);
+        string[] original = ["OrcaCore.EventId", "OrcaCore.WorkflowEventContract", "OrcaCore.CorrelationId",
+            "System.DateTimeOffset", "System.ReadOnlyMemory<System.Byte>"];
+        constructors[0].GetParameters().Select(parameter => Canonical(parameter.ParameterType)).Should().Equal(original);
+        constructors[1].GetParameters().Select(parameter => Canonical(parameter.ParameterType)).Should()
+            .Equal(original.Concat(["OrcaCore.EventId"]));
+        constructors[2].GetParameters().Select(parameter => Canonical(parameter.ParameterType)).Should()
+            .Equal(original.Concat(["OrcaCore.EventId", "System.String", "System.Boolean"]));
     }
 
     [Fact]

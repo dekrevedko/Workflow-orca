@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "status": "R04 local technical qualification complete; final actual-head hosted gates remain open",
+  "sourceRevision": "25d11f4f1e18da0eefe8e4303d72468e92ab0679",
+  "sourceTree": "716e05b61a66c816f7bddaf61f08210e09748b59",
+  "runtime": {
+    "status": "passed",
+    "sourceRevision": "25d11f4f1e18da0eefe8e4303d72468e92ab0679",
+    "sourceTree": "716e05b61a66c816f7bddaf61f08210e09748b59",
+    "lane": "Runtime",
+    "results": [
+      {
+        "id": "InMemory",
+        "passed": 4,
+        "nativeExit": 0,
+        "buildExit": 0,
+        "compileExit": 0,
+        "compileSha256": "AAD8A47DB6B068390118201F290A554403272863D9CF0850699EE76C313C64ED",
+        "trxSha256": "30bb51ac758198c5888bbba6874eafb77faabf03a464b2162a9b1c302c110512"
+      },
+      {
+        "id": "PostgreSql",
+        "passed": 4,
+        "nativeExit": 0,
+        "buildExit": 0,
+        "compileExit": 0,
+        "compileSha256": "8B9394A4D5F15136B9CA709A9E95635EABD85328C3D1B3A2F6241DE4A7D61018",
+        "trxSha256": "4adf84f68d8f6a305e150482765458ccc35a8b9bb39e90b4f9de070ed37871ce"
+      },
+      {
+        "id": "SqlServer",
+        "passed": 4,
+        "nativeExit": 0,
+        "buildExit": 0,
+        "compileExit": 0,
+        "compileSha256": "4EF8F756216965D8ED78E681E610EFA83BE1DBF17D26E19B5EB96008218AD120",
+        "trxSha256": "25964bc110830367ed8095421cd0720dcc6000c52aa6a457ed039f2679024738"
+      },
+      {
+        "id": "Hosted",
+        "passed": 16,
+        "nativeExit": 0,
+        "buildExit": 0,
+        "compileExit": 0,
+        "compileSha256": "02DCEC8B31840ABB112E4D83D78AEC45FF98F8CCB6B16ABB4CB6734753597968",
+        "trxSha256": "ca856207d01fd70511f16f0d3e877218f8a1cf58693f2e81501c805dcdc38670"
+      },
+      {
+        "id": "ExcludedDurableSources",
+        "compileExit": 0,
+        "excluded": 3,
+        "compileSha256": "2D964DE4FF8C1BC148463961C80DED210F2C4EB10518FC321A84411A4CE375DB"
+      }
+    ]
+  },
+  "models": {
+    "status": "passed",
+    "sourceRevision": "25d11f4f1e18da0eefe8e4303d72468e92ab0679",
+    "sourceTree": "716e05b61a66c816f7bddaf61f08210e09748b59",
+    "lane": "Models",
+    "results": [
+      {
+        "id": "GrantWake",
+        "profiles": 10,
+        "nativeExit": 0,
+        "configClosureSha256": "1b1d1a594363788ab192339340723a5679cee0060d2c2e9d083c85e6530422b6",
+        "resultsSha256": "C06919F3D3E4DC28CD30C2E394E7F6445AF9F9E174BE9116336498E91EC2D5A0"
+      }
+    ]
+  },
+  "modelScope": {
+    "profiles": 10,
+    "normal": 2,
+    "witnesses": 4,
+    "mutations": 3,
+    "externalServiceAssumption": 1,
+    "normalDistinct": [
+      177,
+      177
+    ],
+    "normalQueue": [
+      0,
+      0
+    ],
+    "temporalControl": "Sole ResumeEventuallyConsumed, native13,177distinct,zeroqueue,state13Stuttering",
+    "sourceManifestEntries": 1707,
+    "sourceManifestSha256": "8955244a1ea5f62dbd92fbe372facb2122c3370d5cf47ce512f5a0085e5ff2e4",
+    "distinctGitBlobsIndependentlyVerified": 1703,
+    "scope": "One event/wait/promotion, two executors, fair service assumptions; no composed refinement or repeated-rearm/deadline formal proof."
+  },
+  "runtimeScope": {
+    "newProviderRows": 12,
+    "hostedConformanceFlanks": 12,
+    "hostedUnsafeCallerControls": 4,
+    "newActorBoundary": "Fresh DI roots/processors in one process; no B process death or DB restart claim."
+  },
+  "sourceControls": {
+    "killed": 5,
+    "positiveFlanks": 10,
+    "survived": 0,
+    "timeout": 0,
+    "compileError": 0,
+    "uncovered": 0,
+    "ignored": 0,
+    "sha256": "e1803f99d443d76b77318d41bf2e38d141cf18b9aa0624bff41b0caf90c319ac",
+    "scope": "Selected InMemory source faults, exact native row/message/stack and all16counters; not an overall mutation score."
+  },
+  "negativeCandidateGates": {
+    "status": "passed",
+    "sourceRevision": "25d11f4f1e18da0eefe8e4303d72468e92ab0679",
+    "controls": [
+      {
+        "control": "WeakenedWakeInvariant",
+        "baseRevision": "25d11f4f1e18da0eefe8e4303d72468e92ab0679",
+        "candidateRevision": "7bfa4a7feb9601815f1549e9dc00445129f2e645",
+        "candidateTree": "59becf06036da7610734c67b11736af51537e974",
+        "source": "verification/tla/durable-resource-grant-wake/Safety.cfg",
+        "sourceSha256": "75a1be973416c0c1cd584210abab5b7c342e68064a7374224b8758ab9e491f4c",
+        "patchSha256": "bd99c0be0d27441f86250f28db08bb16e7fce39cc05f02b5bcc50f0596653d54",
+        "indexReverseCheckExit": 0,
+        "reverseCheckExit": 0,
+        "nativeExit": 1,
+        "expectedGate": "[R04.ConfigClosure]",
+        "qualifiedRows": 0,
+        "argv": [
+          "pwsh",
+          "-NoProfile",
+          "-File",
+          "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R01-gate-probe\\scripts\\verification\\Invoke-ResourceWakeQualification.ps1",
+          "-Lane",
+          "Models",
+          "-OutputDirectory",
+          "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R04-gate-controls\\WeakenedWakeInvariant\\evidence"
+        ],
+        "cleanBeforeAfter": true
+      },
+      {
+        "control": "ReassignedSqlProvider",
+        "baseRevision": "25d11f4f1e18da0eefe8e4303d72468e92ab0679",
+        "candidateRevision": "93ba4ab89dc26163f598e79dc62c91b6b33ab29a",
+        "candidateTree": "7220479115bb2ff15989c3452ce398b002fc2757",
+        "source": "verification/tla/resource-coverage/R04-runtime-inventory.json",
+        "sourceSha256": "95191e3be89b884c75bdaa2eb4020ee340a9bcdc8b31049347549e61d1487ee9",
+        "patchSha256": "f0d1d3296e82b39daf02efe5d1a71a6147c0b5167161a33a3274a34330ea46ba",
+        "indexReverseCheckExit": 0,
+        "reverseCheckExit": 0,
+        "nativeExit": 1,
+        "expectedGate": "[R04.ReviewedInputs]",
+        "qualifiedRows": 0,
+        "argv": [
+          "pwsh",
+          "-NoProfile",
+          "-File",
+          "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R01-gate-probe\\scripts\\verification\\Invoke-ResourceWakeQualification.ps1",
+          "-Lane",
+          "Runtime",
+          "-OutputDirectory",
+          "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R04-gate-controls\\ReassignedSqlProvider\\evidence"
+        ],
+        "cleanBeforeAfter": true
+      }
+    ]
+  },
+  "guards": {
+    "status": "passed",
+    "sourceRevision": "25d11f4f1e18da0eefe8e4303d72468e92ab0679",
+    "sourceTree": "716e05b61a66c816f7bddaf61f08210e09748b59",
+    "cleanBeforeAfter": true,
+    "packExit": 0,
+    "guardExit": 0,
+    "strictExit": 0,
+    "ordinaryExit": 0,
+    "completedUtc": "2026-11-30T11:43:40.2879150+00:00"
+  },
+  "infrastructureCounters": {
+    "total": "324",
+    "executed": "324",
+    "passed": "324",
+    "failed": "0",
+    "error": "0",
+    "timeout": "0",
+    "aborted": "0",
+    "inconclusive": "0",
+    "passedButRunAborted": "0",
+    "notRunnable": "0",
+    "notExecuted": "0",
+    "disconnected": "0",
+    "warning": "0",
+    "completed": "0",
+    "inProgress": "0",
+    "pending": "0"
+  },
+  "strictSpecsPassed": 40,
+  "ordinary": {
+    "passed": 243,
+    "counters": {
+      "total": "243",
+      "executed": "243",
+      "passed": "243",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "exactSet": "Prior frozen239 plus four new R04 InMemory rows, zero duplicates/missing/extra",
+    "trxSha256": "c4c9e7170faa2cec2bab645bd755f44379b3fd32fd46d57c9cd39992da9cba0c"
+  },
+  "packages": {
+    "count": 12,
+    "recordSha256": "49d6b7175e504e8c1a64e51c7caed1945df18f305a6fef087d37fedbf0444f6f",
+    "sourceRecordUnchanged": true
+  },
+  "limits": [
+    "No production or canonical-spec change in R04. All actual execution here is at the sourceRevision above; evidence successors do not inherit whole-tree proof.",
+    "Controlled physical entry is not global exactly-once. Four EmptyLookup flanks intentionally violate external stop preconditions.",
+    "Commissioned same-authoring-session Astra6.2 technical review; no outside-session, owner, merge, release or hosted approval. Final R08 actual-head/hosted proof remains pending."
+  ],
+  "archive": {
+    "path": "R04-native-evidence.zip",
+    "bytes": 520169,
+    "sha256": "ac4e9831b653bd23d74f4bb5b9d68f0025e00750cf6aefc6deb4992a1cde5bcb",
+    "files": 114,
+    "payloadFiles": 113,
+    "manifestPath": "archive-manifest.json",
+    "manifestSha256": "ed7770dcbedf2164b559f678262774a7853b09079d5c5969f874062d296e3c55"
+  }
+}

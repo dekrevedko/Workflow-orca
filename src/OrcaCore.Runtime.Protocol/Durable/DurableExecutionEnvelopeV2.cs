@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Serialization;
@@ -301,6 +302,9 @@ public sealed record DurableFiberSchedulerState
 
 public sealed record DurableOwnedObligationState
 {
+    /// <summary>Gets the versioned nominal awaited payload binding; absent on legacy obligations.</summary>
+    public string? PayloadTypeBinding { get; init; }
+
     public required DurableOwnedObligationKind Kind { get; init; }
 
     public required string ObligationId { get; init; }
@@ -322,6 +326,13 @@ public sealed record DurableOwnedObligationState
     /// Gets the persisted scoped-lease lifecycle phase when this is a resource obligation.
     /// </summary>
     public string? LeasePhase { get; init; }
+
+    /// <summary>
+    /// Gets the logical occurrence time of the first quarantine transition.
+    /// Null means the original time is unknown, including on legacy checkpoints.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? LeaseQuarantinedAt { get; init; }
 
     /// <summary>
     /// Gets the stable provider holder identity when this is a resource obligation.

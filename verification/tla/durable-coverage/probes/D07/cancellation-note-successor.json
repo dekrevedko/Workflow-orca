@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "baseRevision": "d54e2a48b2c53f7596bc782d25efc8596ec6aab8",
+  "path": "docs/prerelease-notes.md",
+  "beforeSha256": "c356e0e75201c210925bbf9b98d7a650596d48e2216c6c514b9a5fb1a196fe52",
+  "afterSha256": "4d952c57324fe38c7444f50850cee6c92dba0bb3b6c61a4d13fa4d2899c7a02b",
+  "prepend": "## Unreleased \u2014 ephemeral cancellation authority\n\nAn accepted cancellation request stops admission of later interpreter instructions\nbefore asynchronous linked-token notification has finished. A final business\nselector returning or throwing after that request cannot commit Completed or Failed.\nPrior committed progress remains, and cancellation still joins physical work and\ncallbacks before settlement.\n\nIf an independent terminal transition settles first in the mutation lane, the\nqueued cancellation preserves that result and emits no duplicate terminal lifecycle\nevent. A request already accepted on a live instance continues to report Requested;\na request made after the instance is terminal reports AlreadyTerminal. This changes\nno public API or persisted schema and establishes no instantaneous external stop.\n\n",
+  "scope": "existing CR-031 and AC-014 conformance; no API/schema change; prior D07 notes remain byte-exact"
+}

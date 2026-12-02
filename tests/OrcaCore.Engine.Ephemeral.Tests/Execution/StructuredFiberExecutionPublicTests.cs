@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Errors;
 using OrcaCore.Hosting;
+using OrcaCore.Engine.Ephemeral.Execution;
 using OrcaCore.TestSupport;
 using Xunit;
 
@@ -1708,6 +1709,306 @@ public sealed class StructuredFiberExecutionPublicTests
         state.Items.Select(item => item.Value).Should().Equal("a", "b");
         state.Results.Should().Equal("a-branch", "b-branch");
         input.Items.Select(item => item.Value).Should().Equal("a", "b");
+    }
+
+    public static IEnumerable<object[]> JoinFailureSchedules =>
+        from items in new[] { false, true }
+        from outcomes in new[] { false, true }
+        from order in new[] { "012", "021", "102", "120", "201", "210" }
+        select new object[] { items, outcomes, order };
+
+    [Theory]
+    [MemberData(nameof(JoinFailureSchedules))]
+    public async Task PublicJoins_AllMixedFailurePermutationsPreserveIndexedOutcomeAndWaitForLastChild(
+        bool items, bool outcomes, string order)
+    {
+        var trace = new List<int>();
+        var merges = 0;
+        var continuations = 0;
+        using var provider = CreateProvider(pathCeiling: 3);
+        ValueTask Complete(int index)
+        {
+            trace.Add(index);
+            return index == 1 ? ValueTask.CompletedTask
+                : ValueTask.FromException(new InvalidOperationException($"failure-{index}"));
+        }
+        var root = Workflow.Ephemeral<ParentState>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(value => new ParentState(value, []));
+        EphemeralWorkflowDefinition<string> definition;
+        if (items)
+        {
+            var join = root.ForEach<int, ItemState, string>(_ => [0, 1, 2], ForEachOptions.Create(3, 3),
+                item => new ItemState(item.Index, item.Item.ToString()),
+                body => body.Wait(WorkflowEventContract.Create(Ready, EventContractVersion.Initial),
+                    state => CorrelationId.Create($"child-{state.Value.Index}"))
+                    .Then(state => Complete(state.State.Index)).Return(state => state.Value.Value));
+            definition = (outcomes
+                ? join.WhenAllOutcomes((parent, values) =>
+                {
+                    merges++;
+                    return parent.Value with { Results = values.Select(value => value switch
+                    {
+                        ForEachItemOutcome<string>.Succeeded s => $"{s.Index}:success:{s.Result}",
+                        ForEachItemOutcome<string>.Failed f => $"{f.Index}:{f.Failure.Message}",
+                        _ => throw new InvalidOperationException("Unexpected outcome")
+                    }).ToList() };
+                })
+                : join.WhenAll((parent, _) => { merges++; return parent.Value; }))
+                .Then(_ => { continuations++; return ValueTask.CompletedTask; }).End().Build();
+        }
+        else
+        {
+            var join = root.Parallel<string>(branches =>
+            {
+                for (var i = 0; i < 3; i++)
+                {
+                    var index = i;
+                    branches.Branch<BranchState>(AuthoredBranchId.Create($"child-{index}"),
+                        _ => new BranchState(index.ToString()),
+                        body => body.Wait(WorkflowEventContract.Create(Ready, EventContractVersion.Initial),
+                            _ => CorrelationId.Create($"child-{index}"))
+                            .Then(_ => Complete(index)).Return(state => state.Value.Name));
+                }
+            });
+            definition = (outcomes
+                ? join.WhenAllOutcomes((parent, values) =>
+                {
+                    merges++;
+                    return parent.Value with { Results = values.Select(value => value switch
+                    {
+                        BranchOutcome<string>.Succeeded s => $"{s.BranchId.Value[^1]}:success:{s.Result}",
+                        BranchOutcome<string>.Failed f => $"{f.BranchId.Value[^1]}:{f.Failure.Message}",
+                        _ => throw new InvalidOperationException("Unexpected outcome")
+                    }).ToList() };
+                })
+                : join.WhenAll((parent, _) => { merges++; return parent.Value; }))
+                .Then(_ => { continuations++; return ValueTask.CompletedTask; }).End().Build();
+        }
+        var instance = await StartAsync(provider, definition, $"mixed-{items}-{outcomes}-{order}");
+        for (var offset = 0; offset < order.Length; offset++)
+        {
+            var before = await instance.GetSnapshotAsync(TestContext.Current.CancellationToken);
+            before.Status.Should().Be(WorkflowInstanceStatus.Waiting);
+            before.ActiveWaits.Should().HaveCount(3 - offset);
+            merges.Should().Be(0);
+            continuations.Should().Be(0);
+            (await DeliverAsync(provider, instance, Ready, CorrelationId.Create($"child-{order[offset]}"),
+                $"mixed-{offset}")).Status.Should().Be(EphemeralEventRouteStatus.Accepted);
+        }
+        var final = await instance.GetSnapshotAsync(TestContext.Current.CancellationToken);
+        final.ActiveWaits.Should().BeEmpty();
+        trace.Should().Equal(order.Select(value => value - '0'));
+        if (outcomes)
+        {
+            final.Status.Should().Be(WorkflowInstanceStatus.Completed);
+            merges.Should().Be(1);
+            continuations.Should().Be(1);
+            (await instance.GetStateAsync<ParentState>(TestContext.Current.CancellationToken))
+                .Results.Should().Equal("0:failure-0", "1:success:1", "2:failure-2");
+        }
+        else
+        {
+            final.Status.Should().Be(WorkflowInstanceStatus.Failed);
+            final.Failure!.Code.Should().Be("SFE-JOIN-FAILED");
+            final.Failure.Causes.Select(cause => cause.Message).Should().Equal("failure-0", "failure-2");
+            merges.Should().Be(0);
+            continuations.Should().Be(0);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public async Task PublicJoins_FinalChildAndTerminalCommandRespectTheRealLaneBoundary(
+        bool items, bool terminate, bool completedFirst)
+    {
+        var gate = new FinalChildGate();
+        var commandQueued = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var armCommand = false;
+        var lane = new InstanceExecutionLane(onWorkItemEnqueued: _ =>
+        {
+            if (Volatile.Read(ref armCommand)) commandQueued.TrySetResult();
+        });
+        using var services = new ServiceCollection().AddSingleton(gate)
+            .AddTransient<FinalChildGateStep<BranchState>>().AddTransient<FinalChildGateStep<ItemState>>()
+            .BuildServiceProvider();
+        using var engine = new EphemeralWorkflowEngine(TimeProvider.System,
+            new EphemeralWorkflowEngineOptions { MaxConcurrentExecutionPathsPerInstance = 2 },
+            new InMemoryInstanceRegistry(), lane, services);
+        var registry = new EphemeralWorkflowDefinitionRegistry(engine);
+        var router = new EphemeralWorkflowEventRouter(engine, registry);
+        var merges = 0;
+        var continuations = 0;
+        var root = Workflow.Ephemeral<ParentState>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(value => new ParentState(value, []));
+        EphemeralWorkflowDefinition<string> definition;
+        if (items)
+        {
+            definition = root.ForEach<int, ItemState, string>(_ => [0, 1], ForEachOptions.Create(2, 2),
+                    item => new ItemState(item.Index, item.Item.ToString()),
+                    body => body.Wait(WorkflowEventContract.Create(Ready, EventContractVersion.Initial),
+                            state => CorrelationId.Create($"last-{state.Value.Index}"))
+                        .If(state => state.Value.Index == 1, branch => branch.Then<FinalChildGateStep<ItemState>>())
+                        .Return(state => state.Value.Value))
+                .WhenAllOutcomes((parent, _) => { merges++; return parent.Value; })
+                .Then(_ => { continuations++; return ValueTask.CompletedTask; }).End().Build();
+        }
+        else
+        {
+            definition = root.Parallel<string>(branches => branches
+                    .Branch<BranchState>(AuthoredBranchId.Create("first"), _ => new BranchState("0"),
+                        body => body.Wait(WorkflowEventContract.Create(Ready, EventContractVersion.Initial),
+                            _ => CorrelationId.Create("last-0")).Return(state => state.Value.Name))
+                    .Branch<BranchState>(AuthoredBranchId.Create("last"), _ => new BranchState("1"),
+                        body => body.Wait(WorkflowEventContract.Create(Ready, EventContractVersion.Initial),
+                                _ => CorrelationId.Create("last-1"))
+                            .Then<FinalChildGateStep<BranchState>>().Return(state => state.Value.Name)))
+                .WhenAllOutcomes((parent, _) => { merges++; return parent.Value; })
+                .Then(_ => { continuations++; return ValueTask.CompletedTask; }).End().Build();
+        }
+        var token = TestContext.Current.CancellationToken;
+        var guard = TimeSpan.FromSeconds(10);
+        var instance = (await registry.Register(definition).GetHandleOrThrow().StartOrGetAsync("lane",
+            StartIdempotencyKey.Create("e05-lane"), token)).GetHandleOrThrow();
+        Task<EphemeralEventRouteResult> Route(int index) => router.RouteToInstanceAsync(instance.InstanceId,
+            EphemeralTestEvent.Create(EventId.Create($"last-{index}"), Ready,
+                CorrelationId.Create($"last-{index}"), DateTimeOffset.UtcNow), token).AsTask();
+        await Route(0);
+        var last = Route(1);
+        var lastOutcome = Record.ExceptionAsync(async () => await last).AsTask();
+        Task? command = null;
+        try
+        {
+            await gate.Entered.Task.WaitAsync(guard, token);
+            if (completedFirst)
+            {
+                gate.Release.TrySetResult();
+                (await last.WaitAsync(guard, token)).Status.Should().Be(EphemeralEventRouteStatus.Accepted);
+                (await instance.GetSnapshotAsync(token)).Status.Should().Be(WorkflowInstanceStatus.Completed);
+                if (terminate) (await instance.TerminateAsync(token)).Should().Be(WorkflowTerminationStatus.AlreadyTerminal);
+                else (await instance.RequestCancellationAsync(token)).Should().Be(WorkflowCancellationRequestStatus.AlreadyTerminal);
+            }
+            else
+            {
+                Volatile.Write(ref armCommand, true);
+                command = terminate ? instance.TerminateAsync(token).AsTask() : instance.RequestCancellationAsync(token).AsTask();
+                await gate.Cancelled.Task.WaitAsync(guard, token);
+                await commandQueued.Task.WaitAsync(guard, token);
+                merges.Should().Be(0);
+                continuations.Should().Be(0);
+                gate.Release.TrySetResult();
+                await command.WaitAsync(guard, token);
+                var error = (await lastOutcome.WaitAsync(guard, token)).Should()
+                    .BeAssignableTo<OperationCanceledException>().Which;
+                error.CancellationToken.Should().NotBe(token);
+                error.CancellationToken.IsCancellationRequested.Should().BeTrue();
+            }
+            var snapshot = await instance.GetSnapshotAsync(token);
+            snapshot.Status.Should().Be(completedFirst ? WorkflowInstanceStatus.Completed
+                : terminate ? WorkflowInstanceStatus.Terminated : WorkflowInstanceStatus.Cancelled);
+            snapshot.ActiveWaits.Should().BeEmpty();
+            merges.Should().Be(completedFirst ? 1 : 0);
+            continuations.Should().Be(completedFirst ? 1 : 0);
+            await instance.WaitForSettlementAsync(token).AsTask().WaitAsync(guard, token);
+        }
+        finally
+        {
+            gate.Release.TrySetResult();
+#pragma warning disable xUnit1051 // Drain real admitted work even when the test token is cancelled.
+            try { await lastOutcome.WaitAsync(guard); }
+            finally
+            {
+                try { if (command is not null) await command.WaitAsync(guard); }
+                finally
+                {
+                    (await engine.HostLifetime.StopAsync(Timeout.InfiniteTimeSpan, CancellationToken.None)
+                        .AsTask().WaitAsync(guard)).Should().BeOfType<EphemeralHostShutdownResult.Completed>();
+                }
+            }
+#pragma warning restore xUnit1051
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PublicForEach_OrdinaryFailureRefillsItsSlotWhileAnotherItemRemainsParked(bool outcomes)
+    {
+        using var provider = CreateProvider(pathCeiling: 2);
+        var merges = 0;
+        var continuations = 0;
+        var join = Workflow.Ephemeral<ParentState>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(value => new ParentState(value, []))
+            .ForEach<int, ItemState, string>(_ => [0, 1, 2], ForEachOptions.Create(3, 2),
+                item => new ItemState(item.Index, item.Item.ToString()),
+                body => body.If(state => state.Value.Index == 1,
+                        failed => failed.Then(_ => ValueTask.FromException(new IOException("failed-item-1"))),
+                        waiting => waiting.Wait(WorkflowEventContract.Create(Ready, EventContractVersion.Initial),
+                            state => CorrelationId.Create($"refill-{state.Value.Index}")))
+                    .Return(state => state.Value.Value));
+        var definition = (outcomes
+            ? join.WhenAllOutcomes((parent, values) =>
+            {
+                merges++;
+                return parent.Value with { Results = values.Select(value => value switch
+                {
+                    ForEachItemOutcome<string>.Succeeded s => $"{s.Index}:success:{s.Result}",
+                    ForEachItemOutcome<string>.Failed f => $"{f.Index}:{f.Failure.Message}",
+                    _ => throw new InvalidOperationException("Unexpected outcome")
+                }).ToList() };
+            })
+            : join.WhenAll((parent, _) => { merges++; return parent.Value; }))
+            .Then(_ => { continuations++; return ValueTask.CompletedTask; }).End().Build();
+        var token = TestContext.Current.CancellationToken;
+        var instance = await StartAsync(provider, definition, $"refill-{outcomes}");
+        var waiting = await instance.GetSnapshotAsync(token);
+        waiting.Status.Should().Be(WorkflowInstanceStatus.Waiting);
+        waiting.ActiveWaits.Select(wait => wait.CorrelationId.Value).Should().BeEquivalentTo("refill-0", "refill-2");
+        merges.Should().Be(0);
+        continuations.Should().Be(0);
+        (await DeliverAsync(provider, instance, Ready, CorrelationId.Create("refill-2"), "refill-second"))
+            .Status.Should().Be(EphemeralEventRouteStatus.Accepted);
+        waiting = await instance.GetSnapshotAsync(token);
+        waiting.Status.Should().Be(WorkflowInstanceStatus.Waiting);
+        waiting.ActiveWaits.Should().ContainSingle().Which.CorrelationId.Value.Should().Be("refill-0");
+        merges.Should().Be(0);
+        continuations.Should().Be(0);
+        (await DeliverAsync(provider, instance, Ready, CorrelationId.Create("refill-0"), "refill-last"))
+            .Status.Should().Be(EphemeralEventRouteStatus.Accepted);
+        var final = await instance.GetSnapshotAsync(token);
+        final.ActiveWaits.Should().BeEmpty();
+        final.Status.Should().Be(outcomes ? WorkflowInstanceStatus.Completed : WorkflowInstanceStatus.Failed);
+        merges.Should().Be(outcomes ? 1 : 0);
+        continuations.Should().Be(outcomes ? 1 : 0);
+        if (outcomes)
+            (await instance.GetStateAsync<ParentState>(token)).Results.Should()
+                .Equal("0:success:0", "1:failed-item-1", "2:success:2");
+        else final.Failure!.Message.Should().Be("failed-item-1");
+        await instance.WaitForSettlementAsync(token);
+    }
+
+    private sealed class FinalChildGate
+    {
+        internal TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    private sealed class FinalChildGateStep<T>(FinalChildGate gate) : IStep<T>
+    {
+        public async ValueTask<StepResult> ExecuteAsync(StepContext<T> context, CancellationToken cancellationToken)
+        {
+            using var registration = cancellationToken.Register(() => gate.Cancelled.TrySetResult());
+            gate.Entered.TrySetResult();
+            await gate.Release.Task;
+            return new StepResult.Completed();
+        }
     }
 
     private static ServiceProvider CreateProvider(

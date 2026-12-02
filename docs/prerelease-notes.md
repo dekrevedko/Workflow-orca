@@ -1,3 +1,154 @@
+## Unreleased — durable resource management and recovery views
+
+Resource diagnostics now retain the complete original ticket group when a
+lexical cache is partial or empty. Review marks require matching immutable
+ownership facts. Unsupported phases and incomplete original evidence fail
+visibly instead of becoming a legal but incorrect state.
+
+DurableOwnedObligationState adds nullable LeaseQuarantinedAt. It records the
+logical command time of the first quarantine transition and survives later
+parent workflow writes. It is not a storage commit clock or release authority.
+Older records without this value retain an unknown quarantine time.
+
+Pool snapshots include future, unmarked held-ticket review deadlines. Recorded
+resize responses retain their original values, including older deadline rules.
+Legacy resize records may lack their original response. Exact replay preserves
+that response when the latest committed state proves it; otherwise it reports
+that the original response is unavailable and leaves state unchanged. Current
+reads, fresh resize IDs and known changed-intent conflicts remain available.
+
+These are runtime and compatibility changes. Their bounded native, process and
+formal qualification limits are recorded in the resource verification plan;
+combined local and final actual-head hosted qualification remain in progress.
+
+## Unreleased — durable stop-confirmation evidence
+
+Durable stop confirmation now validates the complete original workflow grant
+independently of a partial or empty cached ticket list. A matching retained receipt
+repairs the full released ticket projection and preserves the winning confirmation
+identity across concurrent workflow changes. Malformed or mismatched evidence
+keeps a detached child quarantined while healthy parent work can still complete.
+Ticket identity includes the acquisition time, expiry time and review deadline.
+Review marking remains mutable.
+
+For an unresolved terminal obligation, recovery can read that workflow's retained
+journal. It considers only events through the observed checkpoint version. Missing
+or ambiguous original evidence leaves quarantine unresolved. Discovery, polling
+without a receipt and settled replay do not add full journal reads. These
+conformance repairs add no public API or provider SQL schema. Governance
+Released/AlreadyConfirmed status continues to describe the provider release
+separately from workflow repair.
+
+## Unreleased — durable protected-attempt settlement
+
+Protected durable attempts now retain a host-local, single-use admission witness
+through entry and result commit. A recovered in-flight attempt without that local
+acknowledgement first persists ambiguity while retaining the original operation,
+ordinal, deadline, token and complete resource group. This also applies to older
+in-flight records and independent runtimes racing an active invocation. A later
+successful retry cannot establish that earlier external work has stopped.
+
+Failed or completed owners retain ambiguous groups as Quarantined in the same
+workflow commit, including failed parallel children before parent progression.
+Other eligible holders still release normally. Capacity becomes reusable only
+after trusted stop confirmation for the exact original group. Cancellation and
+termination retire local admission authority; a deadline while waiting for or
+holding a transferred step-throttle permit returns that unused permit. A provider
+failure during final entry validation remains a provider failure.
+
+These are user-visible conformance repairs. They add no public API, provider SQL
+schema or persisted dispatch marker. Local admission does not fence external work
+or establish global exactly-once execution. The R03 old-writer upgrade restriction
+below still applies. Qualification boundaries are recorded in the resource plan.
+
+## Unreleased — durable resource ownership confirmation
+
+Selected durable resource governance now records the original guarded owner and
+reservation positions and commits an idempotent active-owner confirmation before
+protected execution, including recovered journalled grants and persisted in-flight
+redispatch. Confirmation validates the complete original ticket set; a missing or
+replaced ticket retains remaining capacity and cannot cause a new grant for the
+same occurrence. Review marks and ambiguous ownership do not establish physical
+return or release capacity.
+
+This conformance repair adds a governance write per newly active lease and current
+ownership reads before protected execution. It adds private full-state provenance
+and confirmation fields without a public API or provider SQL schema change. Old
+records lacking those fields retain head-only recovery and receive fresh guarded
+confirmation. Invalid present evidence fails closed. Original positions that old
+records cannot establish are never invented in diagnostics.
+
+Drain old writers before upgrading. Older writers can discard these additive
+private fields and skip the repaired phase; concurrent old/new writers are not a
+qualified rolling upgrade. Actual source, provider/process, package and hosted
+qualification remain recorded with the resource-governance plan.
+
+## Unreleased — ephemeral cancellation authority
+
+An accepted cancellation request stops admission of later interpreter instructions
+before asynchronous linked-token notification has finished. A final business
+selector returning or throwing after that request cannot commit Completed or Failed.
+Prior committed progress remains, and cancellation still joins physical work and
+callbacks before settlement.
+
+If an independent terminal transition settles first in the mutation lane, the
+queued cancellation preserves that result and emits no duplicate terminal lifecycle
+event. A request already accepted on a live instance continues to report Requested;
+a request made after the instance is terminal reports AlreadyTerminal. This changes
+no public API or persisted schema and establishes no instantaneous external stop.
+
+## Unreleased — durable failure authority, deadlines and lifecycle dispatch
+
+A stale continuation failure can charge only the committed position that its own
+drive observed. Successful older work cannot clear a newer position's failure
+state. A step elects its business result or absolute deadline once before result
+capture; later serialization or commit delay cannot change that election. Issued
+cancellation tokens remain usable until the physical wrapper and cancellation
+callbacks have returned. Requested cancellation keeps its own authority.
+
+Host shutdown separates new admission from the bounded drain of admitted work.
+An inbox match already prepared when stop begins may commit its Continue; another
+host can recover it without a new claim from the stopping admission turn.
+
+Significant committed lifecycle facts now create private, versioned
+`workflow-lifecycle-v1` outbox records atomically with workflow state. They include
+source fact/command positions and named-step operation/attempt metadata. These are
+internal messages delivered through `IMessageDispatcher`; authored workflow events
+continue through `IWorkflowEventDispatcher`. PostgreSQL and SQL Server hosts must
+register their internal dispatcher before adding the durable engine to dispatch
+these records. Without one, the records remain Pending and block maintenance
+cleanup until handled. Permanent failures retain stable diagnostics.
+
+The private persisted message kind is a behavior change. It adds no public API or
+SQL schema. Missing historical lifecycle rows are not backfilled; this candidate
+does not qualify old hosts consuming the new kind, rolling upgrades or a migration
+of released stores. Qualification source, installed-package and hosted evidence
+are recorded separately in the durable verification plan.
+
+## Unreleased — durable resumed metadata and continuation conformance
+
+The candidate preserves accepted original occurrence and nullable causation through
+durable match/replay/checkpoint into the first consuming StepContext, separately
+from the matched fact's own time and identity. New dynamic waits retain an awaited
+nominal payload verifier and reject same-header wrong-type materialization after
+process replacement. Public persisted DTOs gain optional members; existing
+constructors remain. Positive retry backoff records exact old-resume consumption
+before parking; ordinary pre-consumer Delay retains the envelope.
+
+**Upgrade boundary:** legacy dynamic active/pending waits have no trustworthy
+awaited payload proof. Drain them using the compatible previous build or qualify
+a separate migration before upgrading. Missing original fields retain deterministic
+null-cause/match-time fallback. This is not a mixed-version/rolling, CLR/assembly
+rename materialization, native or released-version qualification.
+
+The inherited ephemeral E04/E06 changes also include user-visible runtime/API
+conformance: exact resource-grant ownership, resumed-event retention and nullable
+CausationEventId, timer rollback/manual dispatch cancellation, and structural
+wait timeout inside Parallel/ForEach joining as the child's outcome under the
+existing contract. They are not merely verification additions. Actual local,
+hosted and owner/external review status remains with the corresponding evidence
+and supplied-review follow-up; same-session technical agents are labeled as such.
+
 ## Unreleased — addressed DAG wakes
 
 A pending DAG observer keeps its first deliverable notice until its subscription

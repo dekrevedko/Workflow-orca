@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "phase": "Complete",
+  "designSha256": "f76a7001e1d4d18e4d78b4bde786d7f4e78a784df36ae8656949c5f384ca8bd9",
+  "stages": [
+    {
+      "name": "amendment-approval",
+      "task": "1.1",
+      "state": "Complete"
+    },
+    {
+      "name": "canonical-open-spec",
+      "task": "1.2",
+      "state": "Complete"
+    },
+    {
+      "name": "numbered-requirements",
+      "task": "1.2",
+      "state": "Complete"
+    },
+    {
+      "name": "acceptance-criteria",
+      "task": "1.2",
+      "state": "Complete"
+    },
+    {
+      "name": "implementation-tasks",
+      "task": "1.3",
+      "state": "Complete"
+    },
+    {
+      "name": "executable-evidence",
+      "task": "3.3",
+      "state": "Complete"
+    },
+    {
+      "name": "refreeze",
+      "task": "3.4",
+      "state": "Complete"
+    },
+    {
+      "name": "independent-approval",
+      "task": "3.4",
+      "state": "Complete"
+    }
+  ],
+  "finalReview": "verification/tla/ephemeral-coverage/E06-astra-review.md",
+  "finalReviewSha256": "7ce13cbbc1754fdc3d306615288a06db360af39058819be5a59d71c37a32eff5"
+}

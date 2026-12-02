@@ -43,7 +43,7 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
 
             await failureBoundary
                 .RunAsync(
-                    _ => RunOnceAsync(value, drainCancellation.Token),
+                    _ => RunOnceAsync(value, stoppingToken, drainCancellation.Token),
                     value.TransientFailureBackoff,
                     stoppingToken)
                 .ConfigureAwait(false);
@@ -52,7 +52,7 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
             {
                 await failureBoundary
                     .RunAsync(
-                        _ => RunOnceAsync(value, drainCancellation.Token),
+                        _ => RunOnceAsync(value, stoppingToken, drainCancellation.Token),
                         value.TransientFailureBackoff,
                         stoppingToken)
                     .ConfigureAwait(false);
@@ -66,26 +66,34 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
 
     private async Task RunOnceAsync(
         DurableHostedServiceOptions value,
+        CancellationToken admissionToken,
         CancellationToken drainToken)
     {
         await RunPumpsOnceAsync(
             token => inboxPump.PumpOnceAsync(value.ContinuationPumpBatchSize, token),
-            token => pump.PumpOnceAsync(
-                new OutboxClaimRequest(
+            token =>
+            {
+                var request = new OutboxClaimRequest(
                     value.ContinuationPumpBatchSize,
                     timeProvider.GetUtcNow(),
-                    value.ContinuationClaimLeaseDuration),
-                token),
+                    value.ContinuationClaimLeaseDuration);
+                // Request preparation can call application-supplied time code. Admission
+                // linearizes after that preparation, directly before the provider claim.
+                return admissionToken.IsCancellationRequested ? Task.CompletedTask : pump.PumpOnceAsync(request, token);
+            },
             logger,
-            drainToken).ConfigureAwait(false);
+            drainToken,
+            admissionToken).ConfigureAwait(false);
     }
 
     internal static async Task RunPumpsOnceAsync(
         Func<CancellationToken, Task> pumpInbox,
         Func<CancellationToken, Task> pumpContinuations,
         ILogger logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CancellationToken admissionToken = default)
     {
+        if (admissionToken.IsCancellationRequested) return;
         try
         {
             await pumpInbox(cancellationToken).ConfigureAwait(false);
@@ -101,6 +109,9 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
                 "The durable inbox handoff sweep failed; the shared continuation lane will still run.");
         }
 
+        // A completed inbox commit may create a new Continue after stop. Its durable
+        // ownership survives; only a host still admitting work may launch the next pump.
+        if (admissionToken.IsCancellationRequested) return;
         await pumpContinuations(cancellationToken).ConfigureAwait(false);
     }
 }

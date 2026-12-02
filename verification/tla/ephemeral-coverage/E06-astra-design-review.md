@@ -1,0 +1,29 @@
+# E06 independent design review
+
+**APPROVE task 1.1.** Astra 6.2 reviewed the E06 design and the proposed `repair-ephemeral-continuation-commit-boundaries` amendment before product implementation. The checkout was at `d53c91130c9d3bacc8adf377cce82af3cdf8c6b0` with integrated master `2e1afcc2f70e71e6554074a785984c8ccb64b121`. The focused change passed independent strict OpenSpec validation. This verdict authorizes the task 1.2 synchronization and the subsequent scoped implementation and qualification in the reviewed task order.
+
+## Contract and source decisions
+
+The canonical workflow contract requires preservation of incoming causation. The approved change adds the public get-only `EventId? CausationEventId` to `EventEnvelope`, preserves the exact five-argument internal constructor, and adds the six-argument internal overload. I independently applied the proposed numbered-document transformations in memory. Each replacement matched once. The normalized matrix digest moved from `513928c6cca802945521e43d68101feff4fe1dd0386c99295f2b65b01a7e9a34` to `c094310a85668ac53e6f562218463f6bf2229540eaeb565e4475c9c6cf56b43e`. The acceptance digest moved from `745eb32557b1a966af11bae22792940c3d9f8136029c40a91730b56fec4e3939` to `c8808db5d0ded2f5e8b6f4e8e103a0638a61ce2423e7b92bcf8c58b4021ee722`. AC-639 through AC-642 were available. The machine-readable amendment identifies all eight post-gate stages. Package and reflection evidence must establish the exact public addition and both internal constructor shapes. Durable pending-resume causation and occurrence-time correspondence remain next-area work.
+
+The delay callback currently restores the graph and trigger after an exception. Newly created wait and timer registrations have separate instance and scheduler owners. Exact compensation before rewind preserves a previously parked sibling and allows a different instance to acquire the discarded key. An outstanding resource grant retains its physical owner and the E04 block-reference fence. An ungranted step can therefore still reach the existing retry schedule. After physical capacity is acquired and the adapter takes the resumed-event slot, the attempt has authority that cannot safely be replayed, including if setup later throws. Admitted attempt, child outcome, merge, event and structured timeout are the approved fences. Failure publication uses the current owning position. The runtime tests distinguish a bare precommit selector retry, an isolated empty-scope merge and a completed child whose sibling throws.
+
+A structured wait timeout commits when its owning graph accepts the failure. From that point an escaping exception or cancellation must leave the event arm consumed and release its exact reservation once as the callback unwinds. The existing generic callback that fails before that cut still restores its prior wait and pending events. The proposed queue observation between token signal and terminal command distinguishes genuine preservation from later terminal cleanup hiding a restored wait.
+
+For manual dispatch, the lane checks the caller token immediately before invoking the delegate. Once the accepted callback owns the turn, the instance and host retain cancellation authority. The dispatched timer must be discharged before a cancellable snapshot observation. T06 uses an independently claimable second timer to expose either leaving the first claim live or losing the remainder. The manual route belongs to an internal type. Sequential fingerprint tests use the internal router and establish per-target value consistency.
+
+## Evidence boundary
+
+The design has six runtime declarations and 24 planned rows. It credits the existing automatic delay retry, generic precommit restoration and E04 resource schedules separately. The historical wait qualification at `66f0bc15` retains twelve bounded literal-observer results and six inconclusive original joint searches. The old projection frame and fairness argument concern the unchanged finite wait actions. Current C# correspondence requires fresh executable schedules, historical-input verification, the 28 focused runs and runner checks. The new bounded timer fragment and its witness and mutation oracles address the additional effects outside the original projection. Final acceptance requires frozen execution and package evidence, actual intended challenge failures, source mapping and verified portable records. This design verdict supplies neither a current runtime pass nor a durable, native, global ingress or unbounded result.
+
+## Reviewed input digests
+
+| Input | SHA-256 of reviewed bytes |
+|---|---|
+| [Detailed E06 design](E06-wait-timer-test-design.md) | `9013483452A767A5324C80052302B69FBCE61D91D7D6B2C1C992B7DA267C7A85` |
+| [Amendment](../../../openspec/changes/repair-ephemeral-continuation-commit-boundaries/artifacts/amendment.json) | `D16EA6A39231E5235B364C0BCB0140526630BBC1DE5F1169781DFC769BBDEC33` |
+| [Proposal](../../../openspec/changes/repair-ephemeral-continuation-commit-boundaries/proposal.md) | `83F2BBB35DFAAFA55D115E7134C025FE57474D926330FB4E666BF14D9C3D5196` |
+| [Change design](../../../openspec/changes/repair-ephemeral-continuation-commit-boundaries/design.md) | `BB93F997A8E19B0D7E72014AF787CA1B3033C6437C3B76201F1A80321F296DD6` |
+| [Capability delta](../../../openspec/changes/repair-ephemeral-continuation-commit-boundaries/specs/ephemeral-continuation-ownership/spec.md) | `88C682E68A7BA6EE50F97A486D4D382A0FC528E7C2DEE1C046BDE2CBB8335308` |
+| [Proposed tasks](../../../openspec/changes/repair-ephemeral-continuation-commit-boundaries/tasks.md) | `7500EE5272E40D132B4D4DF288880ABA74398F916E667130E01E2B3CF5EB8488` |
+| [OpenSpec metadata](../../../openspec/changes/repair-ephemeral-continuation-commit-boundaries/.openspec.yaml) | `045A422D2EC30DB3B7B8BE5733ECCD7696D82F6935F2A43149DAD442AA45942E` |

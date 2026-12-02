@@ -60,12 +60,14 @@ type public sealed class OrcaCore.Abstractions.Providers.CheckpointPendingResume
   operator public static op_Inequality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.CheckpointPendingResume? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.CheckpointPendingResume? right) -> [System.Private.CoreLib]System.Boolean
   property [OrcaCore]OrcaCore.CorrelationId? CorrelationId { get:public; init:public }
   property [OrcaCore]OrcaCore.EventId! MatchedEventId { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
+  property [OrcaCore]OrcaCore.EventId? OriginalCausationEventId { get:public; init:public }
   property [OrcaCore]OrcaCore.WaitId! WaitId { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
   property [System.Private.CoreLib]System.Byte[]? Payload { get:public; init:public }
   property [System.Private.CoreLib]System.DateTimeOffset MatchedAt { get:public; init:public }
   property [System.Private.CoreLib]System.Int64 WaitSequence { get:public; init:public }
   property [System.Private.CoreLib]System.Nullable`1[[OrcaCore]OrcaCore.Abstractions.Ids.FiberId] FiberId { get:public; init:public }
   property [System.Private.CoreLib]System.Nullable`1[[OrcaCore]OrcaCore.Abstractions.Ids.ScopeId] ScopeId { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] OriginalOccurredAt { get:public; init:public }
   property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Int32] EventContractVersion { get:public; init:public }
   property [System.Private.CoreLib]System.String? BranchId { get:public; init:public }
   property [System.Private.CoreLib]System.String? EventName { get:public; init:public }

@@ -1,0 +1,215 @@
+name: Ephemeral protocol qualification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/ephemeral-protocols.yml'
+      - '.github/workflows/start-idempotency.yml'
+      - '.github/workflows/wait-ownership.yml'
+      - 'verification/tla/ephemeral-*/**'
+      - 'verification/tla/ephemeral-coverage/**'
+      - 'verification/tla/toolchain.json'
+      - 'verification/tla/README.md'
+      - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
+      - 'verification/tla/durable-coverage/probes/D07/core-name-successor.json'
+      - 'verification/tla/durable-coverage/probes/D07/RunCancellationAuthorityControls.py'
+      - 'docs/prerelease-notes.md'
+      - '.github/workflows/ci.yml'
+      - 'src/OrcaCore.Engine.Ephemeral/**'
+      - 'src/OrcaCore.Core/**'
+      - 'src/OrcaCore.Abstractions/**'
+      - 'tests/OrcaCore.Engine.Ephemeral.Tests/**'
+      - 'tests/OrcaCore.Core.Tests/**'
+      - 'tests/OrcaCore.DeveloperSurface.Guards/**'
+      - 'tests/OrcaCore.TestSupport/**'
+      - 'openspec/specs/quality-and-verification/**'
+      - 'openspec/specs/workflow-authoring/**'
+      - 'openspec/specs/workflow-contracts/**'
+      - 'openspec/specs/structured-fiber-execution/**'
+      - 'openspec/specs/runtime-resource-governance/**'
+      - 'openspec/specs/event-routing-and-waits/**'
+      - 'openspec/specs/management-and-querying/**'
+      - 'openspec/specs/ephemeral-continuation-ownership/**'
+      - 'openspec/specs/developer-facing-surface/**'
+      - 'openspec/specs/wait-ownership-model-verification/**'
+      - 'openspec/changes/add-ephemeral-host-shutdown/**'
+      - 'openspec/changes/add-ephemeral-terminal-retention/**'
+      - 'openspec/changes/clarify-ephemeral-start-shutdown/**'
+      - 'openspec/changes/expose-ephemeral-failures-and-settlement/**'
+      - 'openspec/changes/repair-ephemeral-continuation-commit-boundaries/**'
+      - 'openspec/changes/repair-runtime-correctness/**'
+      - 'openspec/changes/recover-latest-governance-state/**'
+      - 'openspec/changes/reshape-developer-facing-interfaces/**'
+      - 'openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla/**'
+      - 'docs/specs/03-domain-model-and-glossary.md'
+      - 'docs/specs/04-requirements-core-runtime.md'
+      - 'docs/specs/05-requirements-events-waits-timers.md'
+      - 'docs/specs/08-requirements-composition.md'
+      - 'docs/specs/09-requirements-management-operations.md'
+      - 'docs/specs/11-non-functional-requirements.md'
+      - 'docs/specs/12-acceptance-criteria.md'
+      - 'docs/specs/17-public-authoring-contract.cs'
+      - 'docs/specs/17-selected-mode-capability-matrix.md'
+      - 'docs/specs/18-semantic-appendix.md'
+      - 'docs/implementation/tla-verification-coverage-plan-2026-11-27.md'
+      - 'Directory.*'
+      - 'global.json'
+      - '.editorconfig'
+      - 'OrcaCore.slnx'
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/ephemeral-protocols.yml'
+      - '.github/workflows/start-idempotency.yml'
+      - '.github/workflows/wait-ownership.yml'
+      - 'verification/tla/ephemeral-*/**'
+      - 'verification/tla/ephemeral-coverage/**'
+      - 'verification/tla/toolchain.json'
+      - 'verification/tla/README.md'
+      - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
+      - 'verification/tla/durable-coverage/probes/D07/core-name-successor.json'
+      - 'verification/tla/durable-coverage/probes/D07/RunCancellationAuthorityControls.py'
+      - 'docs/prerelease-notes.md'
+      - '.github/workflows/ci.yml'
+      - 'src/OrcaCore.Engine.Ephemeral/**'
+      - 'src/OrcaCore.Core/**'
+      - 'src/OrcaCore.Abstractions/**'
+      - 'tests/OrcaCore.Engine.Ephemeral.Tests/**'
+      - 'tests/OrcaCore.Core.Tests/**'
+      - 'tests/OrcaCore.DeveloperSurface.Guards/**'
+      - 'tests/OrcaCore.TestSupport/**'
+      - 'openspec/specs/quality-and-verification/**'
+      - 'openspec/specs/workflow-authoring/**'
+      - 'openspec/specs/workflow-contracts/**'
+      - 'openspec/specs/structured-fiber-execution/**'
+      - 'openspec/specs/runtime-resource-governance/**'
+      - 'openspec/specs/event-routing-and-waits/**'
+      - 'openspec/specs/management-and-querying/**'
+      - 'openspec/specs/ephemeral-continuation-ownership/**'
+      - 'openspec/specs/developer-facing-surface/**'
+      - 'openspec/specs/wait-ownership-model-verification/**'
+      - 'openspec/changes/add-ephemeral-host-shutdown/**'
+      - 'openspec/changes/add-ephemeral-terminal-retention/**'
+      - 'openspec/changes/clarify-ephemeral-start-shutdown/**'
+      - 'openspec/changes/expose-ephemeral-failures-and-settlement/**'
+      - 'openspec/changes/repair-ephemeral-continuation-commit-boundaries/**'
+      - 'openspec/changes/repair-runtime-correctness/**'
+      - 'openspec/changes/recover-latest-governance-state/**'
+      - 'openspec/changes/reshape-developer-facing-interfaces/**'
+      - 'openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla/**'
+      - 'docs/specs/03-domain-model-and-glossary.md'
+      - 'docs/specs/04-requirements-core-runtime.md'
+      - 'docs/specs/05-requirements-events-waits-timers.md'
+      - 'docs/specs/08-requirements-composition.md'
+      - 'docs/specs/09-requirements-management-operations.md'
+      - 'docs/specs/11-non-functional-requirements.md'
+      - 'docs/specs/12-acceptance-criteria.md'
+      - 'docs/specs/17-public-authoring-contract.cs'
+      - 'docs/specs/17-selected-mode-capability-matrix.md'
+      - 'docs/specs/18-semantic-appendix.md'
+      - 'docs/implementation/tla-verification-coverage-plan-2026-11-27.md'
+      - 'Directory.*'
+      - 'global.json'
+      - '.editorconfig'
+      - 'OrcaCore.slnx'
+
+permissions:
+  contents: read
+
+jobs:
+  model:
+    name: Protocol ${{ matrix.case }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [E01, E02, E03, E04, E05, E06, E07]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Preserve committed line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/qualification-checkout.json
+      - name: Qualify every reviewed profile
+        run: ./scripts/verification/Invoke-EphemeralProtocolQualification.ps1 -Case '${{ matrix.case }}' -OutputDirectory .codex-run/ephemeral-protocol
+      - name: Retain complete and incomplete model evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ephemeral-${{ matrix.case }}
+          include-hidden-files: true
+          if-no-files-found: error
+          path: |
+            .codex-run/qualification-checkout.json
+            .codex-run/ephemeral-protocol/*.json
+            .codex-run/ephemeral-protocol/*/tlc.log
+            .codex-run/ephemeral-protocol/*/*.cfg
+            .codex-run/ephemeral-protocol/*/*.tla
+
+  runtime:
+    name: Runtime and evidence gates
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Preserve committed line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/qualification-checkout.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Challenge qualification acceptance
+        run: ./scripts/verification/Test-EphemeralQualification.ps1 -OutputDirectory .codex-run/ephemeral-runtime/validator
+      - name: Audit both workflow event filters
+        run: ./scripts/verification/Test-EphemeralWorkflowCoverage.ps1 -OutputDirectory .codex-run/ephemeral-runtime/routing
+      - name: Execute required runtime and guard identities
+        run: ./scripts/verification/Invoke-EphemeralRuntimeQualification.ps1 -OutputDirectory .codex-run/ephemeral-runtime/execution
+      - name: Challenge accepted cancellation authority
+        run: python verification/tla/durable-coverage/probes/D07/RunCancellationAuthorityControls.py --output .codex-run/ephemeral-runtime/cancellation-controls
+      - name: Retain runtime and rejection evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ephemeral-runtime-qualification
+          include-hidden-files: true
+          if-no-files-found: error
+          path: |
+            .codex-run/qualification-checkout.json
+            .codex-run/ephemeral-runtime/**/*.json
+            .codex-run/ephemeral-runtime/**/*.log
+            .codex-run/ephemeral-runtime/**/*.trx
+            .codex-run/ephemeral-runtime/**/*.patch
+
+  complete:
+    name: Ephemeral verification complete
+    needs: [model, runtime]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every model and runtime job
+        shell: pwsh
+        env:
+          MODEL_RESULT: ${{ needs.model.result }}
+          RUNTIME_RESULT: ${{ needs.runtime.result }}
+        run: |
+          if ($env:MODEL_RESULT -cne 'success' -or $env:RUNTIME_RESULT -cne 'success') {
+            throw 'Every model and runtime job must succeed; skipped/cancelled/incomplete work cannot qualify.'
+          }

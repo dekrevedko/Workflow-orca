@@ -1,0 +1,1456 @@
+{
+  "case": "E02",
+  "date": "2026-11-27",
+  "implementationCommit": "b0a39d418edeafde3d61917128fdce4d655be8ab",
+  "implementationTree": "eaaa144fba1715aa17ab5dc57e6e8868632c679e",
+  "master": "5051a230",
+  "masterFull": "5051a2301ce0fd00674b3857e1701fb2198b11ca",
+  "initialMaster": "a8c89472d3f87c550b8489eebdb546d29893562b",
+  "modelDirtyDiffSha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+  "sdk": "10.0.403",
+  "safetyOnly": true,
+  "sourceManifestPaths": 767,
+  "archive": {
+    "path": "verification/tla/ephemeral-coverage/evidence/2026-11-27-E02.zip",
+    "sha256": "89a8f822624caeb399038c6a11947a2b41775506b544882ef58a6643e83359c3",
+    "bytes": 460052
+  },
+  "modelProfiles": [
+    {
+      "profile": "Safety-C0-B1-Zero",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "161 states generated, 82 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-C0-B1-Delayed",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "161 states generated, 82 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-C0-B2-Zero",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "6394 states generated, 2300 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-C0-B2-Delayed",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "11281 states generated, 3909 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-C1-B1-Zero",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "3216 states generated, 1571 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-C1-B1-Delayed",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "3216 states generated, 1571 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-C1-B2-Zero",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "187347 states generated, 67340 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Safety-C1-B2-Delayed",
+      "kind": "normal",
+      "expected": "",
+      "status": "passed",
+      "stateCounts": "533076 states generated, 164797 distinct states found, 0 states left on queue",
+      "violatedProperties": []
+    },
+    {
+      "profile": "Witness-FreeOverlap",
+      "kind": "witness",
+      "expected": "NoFreeOverlap",
+      "status": "expected-counterexample",
+      "stateCounts": "2740 states generated, 1224 distinct states found, 288 states left on queue",
+      "violatedProperties": [
+        "NoFreeOverlap"
+      ]
+    },
+    {
+      "profile": "Witness-BlockedBody",
+      "kind": "witness",
+      "expected": "NoBlockedBody",
+      "status": "expected-counterexample",
+      "stateCounts": "416 states generated, 320 distinct states found, 83 states left on queue",
+      "violatedProperties": [
+        "NoBlockedBody"
+      ]
+    },
+    {
+      "profile": "Witness-BlockedWrapper",
+      "kind": "witness",
+      "expected": "NoBlockedWrapper",
+      "status": "expected-counterexample",
+      "stateCounts": "799 states generated, 578 distinct states found, 148 states left on queue",
+      "violatedProperties": [
+        "NoBlockedWrapper"
+      ]
+    },
+    {
+      "profile": "Witness-DelayedOverlap",
+      "kind": "witness",
+      "expected": "NoDelayedOverlap",
+      "status": "expected-counterexample",
+      "stateCounts": "423 states generated, 251 distinct states found, 72 states left on queue",
+      "violatedProperties": [
+        "NoDelayedOverlap"
+      ]
+    },
+    {
+      "profile": "Witness-LateThrow",
+      "kind": "witness",
+      "expected": "NoLateThrow",
+      "status": "expected-counterexample",
+      "stateCounts": "4721 states generated, 1831 distinct states found, 298 states left on queue",
+      "violatedProperties": [
+        "NoLateThrow"
+      ]
+    },
+    {
+      "profile": "Witness-Cancellation",
+      "kind": "witness",
+      "expected": "NoCancellation",
+      "status": "expected-counterexample",
+      "stateCounts": "2257 states generated, 1456 distinct states found, 546 states left on queue",
+      "violatedProperties": [
+        "NoCancellation"
+      ]
+    },
+    {
+      "profile": "Witness-FailedRetry",
+      "kind": "witness",
+      "expected": "NoFailedRetry",
+      "status": "expected-counterexample",
+      "stateCounts": "7058 states generated, 2785 distinct states found, 465 states left on queue",
+      "violatedProperties": [
+        "NoFailedRetry"
+      ]
+    },
+    {
+      "profile": "Witness-Excluded",
+      "kind": "witness",
+      "expected": "NoExcluded",
+      "status": "expected-counterexample",
+      "stateCounts": "612 states generated, 332 distinct states found, 77 states left on queue",
+      "violatedProperties": [
+        "NoExcluded"
+      ]
+    },
+    {
+      "profile": "Witness-BudgetOne",
+      "kind": "witness",
+      "expected": "NoBudgetOne",
+      "status": "expected-counterexample",
+      "stateCounts": "1048 states generated, 647 distinct states found, 221 states left on queue",
+      "violatedProperties": [
+        "NoBudgetOne"
+      ]
+    },
+    {
+      "profile": "Witness-ReleaseReentry",
+      "kind": "witness",
+      "expected": "NoReleaseReentry",
+      "status": "expected-counterexample",
+      "stateCounts": "835 states generated, 596 distinct states found, 153 states left on queue",
+      "violatedProperties": [
+        "NoReleaseReentry"
+      ]
+    },
+    {
+      "profile": "Witness-CallbackReentry",
+      "kind": "witness",
+      "expected": "NoCallbackReentry",
+      "status": "expected-counterexample",
+      "stateCounts": "835 states generated, 596 distinct states found, 153 states left on queue",
+      "violatedProperties": [
+        "NoCallbackReentry"
+      ]
+    },
+    {
+      "profile": "Witness-RivalAtSettlement",
+      "kind": "witness",
+      "expected": "NoRivalAtSettlement",
+      "status": "expected-counterexample",
+      "stateCounts": "1601 states generated, 906 distinct states found, 259 states left on queue",
+      "violatedProperties": [
+        "NoRivalAtSettlement"
+      ]
+    },
+    {
+      "profile": "Witness-CallbackOnly",
+      "kind": "witness",
+      "expected": "NoCallbackOnly",
+      "status": "expected-counterexample",
+      "stateCounts": "640 states generated, 430 distinct states found, 154 states left on queue",
+      "violatedProperties": [
+        "NoCallbackOnly"
+      ]
+    },
+    {
+      "profile": "Witness-ReleaseOnly",
+      "kind": "witness",
+      "expected": "NoReleaseOnly",
+      "status": "expected-counterexample",
+      "stateCounts": "634 states generated, 424 distinct states found, 150 states left on queue",
+      "violatedProperties": [
+        "NoReleaseOnly"
+      ]
+    },
+    {
+      "profile": "ReplaceOperation",
+      "kind": "mutation",
+      "expected": "CoordinatesAndBudget",
+      "status": "expected-counterexample",
+      "stateCounts": "266 states generated, 174 distinct states found, 51 states left on queue",
+      "violatedProperties": [
+        "CoordinatesAndBudget"
+      ]
+    },
+    {
+      "profile": "BudgetOnFailedGrant",
+      "kind": "mutation",
+      "expected": "CoordinatesAndBudget",
+      "status": "expected-counterexample",
+      "stateCounts": "416 states generated, 320 distinct states found, 83 states left on queue",
+      "violatedProperties": [
+        "CoordinatesAndBudget"
+      ]
+    },
+    {
+      "profile": "RetryExcluded",
+      "kind": "mutation",
+      "expected": "CoordinatesAndBudget",
+      "status": "expected-counterexample",
+      "stateCounts": "298 states generated, 188 distinct states found, 54 states left on queue",
+      "violatedProperties": [
+        "CoordinatesAndBudget"
+      ]
+    },
+    {
+      "profile": "StalePublication",
+      "kind": "mutation",
+      "expected": "AuthorizedState",
+      "status": "expected-counterexample",
+      "stateCounts": "4725 states generated, 1833 distinct states found, 299 states left on queue",
+      "violatedProperties": [
+        "AuthorizedState"
+      ]
+    },
+    {
+      "profile": "LeakedAttemptState",
+      "kind": "mutation",
+      "expected": "AuthorizedState",
+      "status": "expected-counterexample",
+      "stateCounts": "49 states generated, 33 distinct states found, 15 states left on queue",
+      "violatedProperties": [
+        "AuthorizedState"
+      ]
+    },
+    {
+      "profile": "EarlyRelease",
+      "kind": "mutation",
+      "expected": "CapacityProtection",
+      "status": "expected-counterexample",
+      "stateCounts": "192 states generated, 171 distinct states found, 66 states left on queue",
+      "violatedProperties": [
+        "CapacityProtection"
+      ]
+    },
+    {
+      "profile": "BypassCapacity",
+      "kind": "mutation",
+      "expected": "CapacityProtection",
+      "status": "expected-counterexample",
+      "stateCounts": "66 states generated, 50 distinct states found, 31 states left on queue",
+      "violatedProperties": [
+        "CapacityProtection"
+      ]
+    },
+    {
+      "profile": "DoubleRelease",
+      "kind": "mutation",
+      "expected": "ExactRelease",
+      "status": "expected-counterexample",
+      "stateCounts": "1233 states generated, 858 distinct states found, 261 states left on queue",
+      "violatedProperties": [
+        "ExactRelease"
+      ]
+    },
+    {
+      "profile": "PrematureReceipt",
+      "kind": "mutation",
+      "expected": "SettlementSound",
+      "status": "expected-counterexample",
+      "stateCounts": "407 states generated, 243 distinct states found, 67 states left on queue",
+      "violatedProperties": [
+        "SettlementSound"
+      ]
+    },
+    {
+      "profile": "IgnoreCancellation",
+      "kind": "mutation",
+      "expected": "QueuedCancellation",
+      "status": "expected-counterexample",
+      "stateCounts": "407 states generated, 243 distinct states found, 67 states left on queue",
+      "violatedProperties": [
+        "QueuedCancellation"
+      ]
+    },
+    {
+      "profile": "Witness-ReadyCancellation",
+      "kind": "witness",
+      "expected": "NoReadyCancellation",
+      "status": "expected-counterexample",
+      "stateCounts": "1803 states generated, 920 distinct states found, 249 states left on queue",
+      "violatedProperties": [
+        "NoReadyCancellation"
+      ]
+    },
+    {
+      "profile": "Witness-ResourceCancellation",
+      "kind": "witness",
+      "expected": "NoResourceCancellation",
+      "status": "expected-counterexample",
+      "stateCounts": "24072 states generated, 12482 distinct states found, 3698 states left on queue",
+      "violatedProperties": [
+        "NoResourceCancellation"
+      ]
+    },
+    {
+      "profile": "Witness-ReleaseBeforePolicy",
+      "kind": "witness",
+      "expected": "NoReleaseBeforePolicy",
+      "status": "expected-counterexample",
+      "stateCounts": "1508 states generated, 1000 distinct states found, 337 states left on queue",
+      "violatedProperties": [
+        "NoReleaseBeforePolicy"
+      ]
+    }
+  ],
+  "runtime": {
+    "total": 603,
+    "passed": 603,
+    "failed": 0,
+    "skipped": 0,
+    "creditedDisplayNames": [
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.CancelledRetry_DoesNotStealRivalCapacityAfterOldReturn(capacity: \"pool\", wrapperHeld: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.CancelledRetry_DoesNotStealRivalCapacityAfterOldReturn(capacity: \"pool\", wrapperHeld: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.CancelledRetry_DoesNotStealRivalCapacityAfterOldReturn(capacity: \"throttle\", wrapperHeld: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.CancelledRetry_DoesNotStealRivalCapacityAfterOldReturn(capacity: \"throttle\", wrapperHeld: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.CapacityReleaseAndCallback_AreIndependentFinalSettlementOwners(lastOwner: \"callback\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.CapacityReleaseAndCallback_AreIndependentFinalSettlementOwners(lastOwner: \"release-wrapper\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.ExactTransferredLease_ReleasesOnceAndNeverDebitsItsSuccessor(capacity: \"pool\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.ExactTransferredLease_ReleasesOnceAndNeverDebitsItsSuccessor(capacity: \"throttle\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: False, throws: False, beforeWinner: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: False, throws: False, beforeWinner: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: False, throws: True, beforeWinner: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: False, throws: True, beforeWinner: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: True, throws: False, beforeWinner: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: True, throws: False, beforeWinner: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: True, throws: True, beforeWinner: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: True, throws: True, beforeWinner: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: False, throws: False, beforeWinner: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: False, throws: False, beforeWinner: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: False, throws: True, beforeWinner: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: False, throws: True, beforeWinner: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: True, throws: False, beforeWinner: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: True, throws: False, beforeWinner: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: True, throws: True, beforeWinner: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: True, throws: True, beforeWinner: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: False, throws: False, beforeWinner: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: False, throws: False, beforeWinner: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: False, throws: True, beforeWinner: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: False, throws: True, beforeWinner: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: True, throws: False, beforeWinner: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: True, throws: False, beforeWinner: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: True, throws: True, beforeWinner: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: True, throws: True, beforeWinner: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.GovernedRetry_CannotEnterUntilOldLifetimeWrappedTaskSettles(capacity: \"pool\", delayed: False, throws: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.GovernedRetry_CannotEnterUntilOldLifetimeWrappedTaskSettles(capacity: \"pool\", delayed: False, throws: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.GovernedRetry_CannotEnterUntilOldLifetimeWrappedTaskSettles(capacity: \"pool\", delayed: True, throws: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.GovernedRetry_CannotEnterUntilOldLifetimeWrappedTaskSettles(capacity: \"pool\", delayed: True, throws: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.GovernedRetry_CannotEnterUntilOldLifetimeWrappedTaskSettles(capacity: \"throttle\", delayed: False, throws: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.GovernedRetry_CannotEnterUntilOldLifetimeWrappedTaskSettles(capacity: \"throttle\", delayed: False, throws: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.GovernedRetry_CannotEnterUntilOldLifetimeWrappedTaskSettles(capacity: \"throttle\", delayed: True, throws: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.GovernedRetry_CannotEnterUntilOldLifetimeWrappedTaskSettles(capacity: \"throttle\", delayed: True, throws: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.PublicCancellationOfQueuedRetry_PreventsAnotherPhysicalAdmission(capacity: \"none\", delayed: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.PublicCancellationOfQueuedRetry_PreventsAnotherPhysicalAdmission(capacity: \"pool\", delayed: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.PublicCancellationOfQueuedRetry_PreventsAnotherPhysicalAdmission(capacity: \"pool\", delayed: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.PublicCancellationOfQueuedRetry_PreventsAnotherPhysicalAdmission(capacity: \"throttle\", delayed: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.PublicCancellationOfQueuedRetry_PreventsAnotherPhysicalAdmission(capacity: \"throttle\", delayed: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 1, outcome: \"returned\", delayed: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 1, outcome: \"returned\", delayed: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 1, outcome: \"thrown\", delayed: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 1, outcome: \"thrown\", delayed: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 1, outcome: \"timeout\", delayed: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 1, outcome: \"timeout\", delayed: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 2, outcome: \"excluded\", delayed: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 2, outcome: \"excluded\", delayed: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 2, outcome: \"returned\", delayed: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 2, outcome: \"returned\", delayed: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 2, outcome: \"success\", delayed: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 2, outcome: \"success\", delayed: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 2, outcome: \"thrown\", delayed: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 2, outcome: \"thrown\", delayed: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 2, outcome: \"timeout\", delayed: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.RetryBudgetAndEligibility_ChangeOnlyAtAnEligibleLogicalFailure(budget: 2, outcome: \"timeout\", delayed: True)"
+    ]
+  },
+  "guards": {
+    "total": 20,
+    "passed": 20,
+    "failed": 0,
+    "skipped": 0,
+    "creditedDisplayNames": [
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.CanonicalSynchronizationGate_EnumeratesCapabilitiesDeltasAndRequirementOwners",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.DagRunRegistryTransition_ResolutionWithdrawalAndArchivalFailClosed",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.ReviewCheckpointProvenance_BlocksTask52CheckpointUntilTask51ApprovalExists",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.ReviewManifests_PreserveRawGitOrderOrDiscloseSetOnlyEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task53_ReshapeSolelyOwnsFriendTopologyAndDurableGovernanceAggregate",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task61_CoreRuntimeDocumentsAuthoringSessionLifecycleAndExecutableEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task62_CoreRuntimeDocumentsWorkflowFailureProvenanceAndExecutableEvidence",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task63_AcceptanceCriteriaMapLifecycleAndFailureProvenanceBidirectionally",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task64_MaxActiveFibersMentionsAreHistoricalOrExplicitlyNegative",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task65_PublicAuthoringCompanionRemainsUnchangedAndLifecycleInternalsStayNonPublic",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task66_FutureCapabilityRegistryUsesOneCrossTreeNameAndSeparatesRemovedConcepts",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task71_ActiveGuidesContainNoPositiveRemovedOrDeferredApiCalls",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task72_ArchivedAndReviewRecordsAreImmutableAndNewRecordsAreClassified",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task73_ActiveDocumentationMatchesTheApprovedSection7BContract",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task74_OrleansFutureBoundaryIsSingularCurrentAndArchivePinned",
+      "OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Task75_ActiveTreeRejectsRemovedDeferredCallsAndStaleSection7BClaims",
+      "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.GuardDocumentationInputs_ExcludeHistoricalArchiveAndRecursiveDocsScans",
+      "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.TestSourceInventory_AndEveryRetiredDeclarationHaveExactNonCreditedDispositions",
+      "OrcaCore.DeveloperSurface.Guards.TaskAccountingGuards.ChangeTaskLedger_CountsLetterSuffixedIdsAndHasNoDuplicates",
+      "OrcaCore.DeveloperSurface.Guards.TaskAccountingGuards.Task720CompletionNote_MatchesTheExecutableCrosswalkAccounting"
+    ]
+  },
+  "csharpMutations": [
+    {
+      "name": "EarlyTransferredRelease",
+      "source": "src/OrcaCore.Engine.Ephemeral/Governance/ResourceGovernanceCoordinator.cs",
+      "originalSha256": "2B53D954C7F5072E8C98694D7A4EBB310EE65D907C6511243191AE02D6647E84",
+      "mutantSha256": "0FD0E679DF17D797E96137BFB967FFA2664895C99172A89FDCB4429506B93FC6",
+      "testSourceSha256": "466E17BFD9A06984F5A9917A104AF5BA5CF5C6D4D9850CB6EA72D9F094916AF1",
+      "filter": "FullyQualifiedName~ExactTransferredLease_ReleasesOnceAndNeverDebitsItsSuccessor",
+      "exitCode": 1,
+      "total": 2,
+      "failed": 2,
+      "passed": 0,
+      "diagnostic": "Expected: 1",
+      "failures": [
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.ExactTransferredLease_ReleasesOnceAndNeverDebitsItsSuccessor(capacity: \"pool\")",
+          "message": "Assert.Equal() Failure: Values differ\r\nExpected: 1\r\nActual:   0"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.ExactTransferredLease_ReleasesOnceAndNeverDebitsItsSuccessor(capacity: \"throttle\")",
+          "message": "Assert.Equal() Failure: Values differ\r\nExpected: 1\r\nActual:   0"
+        }
+      ],
+      "passingNames": []
+    },
+    {
+      "name": "ReplaceRetryOperation",
+      "source": "src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.Retries.cs",
+      "originalSha256": "48E6AF49409BD6878AC571FC466E16B1F5EA6B31E7B758CCE4B92A36DA2682EE",
+      "mutantSha256": "C7844032BF8FE2807D793F0303C7F6B23977A00A564AE65F368D27F205FA3AD8",
+      "testSourceSha256": "466E17BFD9A06984F5A9917A104AF5BA5CF5C6D4D9850CB6EA72D9F094916AF1",
+      "filter": "FullyQualifiedName~FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn",
+      "exitCode": 1,
+      "total": 24,
+      "failed": 24,
+      "passed": 0,
+      "diagnostic": "Assert.Equal() Failure: Values differ",
+      "failures": [
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: True, throws: False, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-677f-72a6-a6bb-29481b19425a, Operation = 01a21f7c-677f-72a6-a6bb-29481b19425a:root/1:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-677f-72a6-a6bb-29481b19425a:root/1:00000001\r\n            Actual:   01a21f7c-677f-72a6-a6bb-29481b19425a:root/1:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: False, throws: True, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6757-71ad-a3ef-2f3e126bcbb1, Operation = 01a21f7c-6757-71ad-a3ef-2f3e126bcbb1:root/1/item/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6757-71ad-a3ef-2f3e126bcbb1:root/1/item/0:00000001\r\n            Actual:   01a21f7c-6757-71ad-a3ef-2f3e126bcbb1:root/1/item/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: True, throws: False, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-675d-7848-9957-ee3550fcbf60, Operation = 01a21f7c-675d-7848-9957-ee3550fcbf60:root/1/branches/0/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-675d-7848-9957-ee3550fcbf60:root/1/branches/0/0:00000001\r\n            Actual:   01a21f7c-675d-7848-9957-ee3550fcbf60:root/1/branches/0/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: True, throws: True, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6772-70c2-96a6-f00a88acff40, Operation = 01a21f7c-6772-70c2-96a6-f00a88acff40:root/1/branches/0/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6772-70c2-96a6-f00a88acff40:root/1/branches/0/0:00000001\r\n            Actual:   01a21f7c-6772-70c2-96a6-f00a88acff40:root/1/branches/0/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: False, throws: False, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-677e-7e45-b809-da57365d8189, Operation = 01a21f7c-677e-7e45-b809-da57365d8189:root/1/branches/0/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-677e-7e45-b809-da57365d8189:root/1/branches/0/0:00000001\r\n            Actual:   01a21f7c-677e-7e45-b809-da57365d8189:root/1/branches/0/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: False, throws: False, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6743-76d9-9781-6629e4c00e19, Operation = 01a21f7c-6743-76d9-9781-6629e4c00e19:root/1/item/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6743-76d9-9781-6629e4c00e19:root/1/item/0:00000001\r\n            Actual:   01a21f7c-6743-76d9-9781-6629e4c00e19:root/1/item/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: True, throws: True, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6770-7213-9a2f-456f7c045567, Operation = 01a21f7c-6770-7213-9a2f-456f7c045567:root/1:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6770-7213-9a2f-456f7c045567:root/1:00000001\r\n            Actual:   01a21f7c-6770-7213-9a2f-456f7c045567:root/1:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: True, throws: True, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-677c-7672-a91b-12000c13e4d7, Operation = 01a21f7c-677c-7672-a91b-12000c13e4d7:root/1/branches/0/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-677c-7672-a91b-12000c13e4d7:root/1/branches/0/0:00000001\r\n            Actual:   01a21f7c-677c-7672-a91b-12000c13e4d7:root/1/branches/0/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: False, throws: False, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6771-7a90-91c4-d62700a88c73, Operation = 01a21f7c-6771-7a90-91c4-d62700a88c73:root/1/branches/0/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6771-7a90-91c4-d62700a88c73:root/1/branches/0/0:00000001\r\n            Actual:   01a21f7c-6771-7a90-91c4-d62700a88c73:root/1/branches/0/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: True, throws: False, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6777-70de-aed9-65f8c4757a6b, Operation = 01a21f7c-6777-70de-aed9-65f8c4757a6b:root/1/item/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6777-70de-aed9-65f8c4757a6b:root/1/item/0:00000001\r\n            Actual:   01a21f7c-6777-70de-aed9-65f8c4757a6b:root/1/item/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: True, throws: True, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-676e-7f19-a138-b9f8661a1f6d, Operation = 01a21f7c-676e-7f19-a138-b9f8661a1f6d:root/1/item/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-676e-7f19-a138-b9f8661a1f6d:root/1/item/0:00000001\r\n            Actual:   01a21f7c-676e-7f19-a138-b9f8661a1f6d:root/1/item/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: False, throws: True, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6779-71d4-9153-0b17fc5e493c, Operation = 01a21f7c-6779-71d4-9153-0b17fc5e493c:root/1:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6779-71d4-9153-0b17fc5e493c:root/1:00000001\r\n            Actual:   01a21f7c-6779-71d4-9153-0b17fc5e493c:root/1:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: True, throws: False, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6775-778b-a3c2-56ffa7ae8878, Operation = 01a21f7c-6775-778b-a3c2-56ffa7ae8878:root/1:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6775-778b-a3c2-56ffa7ae8878:root/1:00000001\r\n            Actual:   01a21f7c-6775-778b-a3c2-56ffa7ae8878:root/1:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: False, throws: False, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6781-79ec-9097-c7df24bdc4cc, Operation = 01a21f7c-6781-79ec-9097-c7df24bdc4cc:root/1:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6781-79ec-9097-c7df24bdc4cc:root/1:00000001\r\n            Actual:   01a21f7c-6781-79ec-9097-c7df24bdc4cc:root/1:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: False, throws: True, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6776-7505-ad5f-b02f014b3b9e, Operation = 01a21f7c-6776-7505-ad5f-b02f014b3b9e:root/1/item/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6776-7505-ad5f-b02f014b3b9e:root/1/item/0:00000001\r\n            Actual:   01a21f7c-6776-7505-ad5f-b02f014b3b9e:root/1/item/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: False, throws: True, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6773-7f0a-b4dc-a51659d43a5f, Operation = 01a21f7c-6773-7f0a-b4dc-a51659d43a5f:root/1/branches/0/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6773-7f0a-b4dc-a51659d43a5f:root/1/branches/0/0:00000001\r\n            Actual:   01a21f7c-6773-7f0a-b4dc-a51659d43a5f:root/1/branches/0/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: True, throws: False, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6782-75fa-a430-5348b2c28f0e, Operation = 01a21f7c-6782-75fa-a430-5348b2c28f0e:root/1/item/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6782-75fa-a430-5348b2c28f0e:root/1/item/0:00000001\r\n            Actual:   01a21f7c-6782-75fa-a430-5348b2c28f0e:root/1/item/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: False, throws: True, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6780-7060-aa6c-008034adfaa5, Operation = 01a21f7c-6780-7060-aa6c-008034adfaa5:root/1/branches/0/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6780-7060-aa6c-008034adfaa5:root/1/branches/0/0:00000001\r\n            Actual:   01a21f7c-6780-7060-aa6c-008034adfaa5:root/1/branches/0/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: False, throws: False, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6774-7cd1-abe5-2d44dae9cd59, Operation = 01a21f7c-6774-7cd1-abe5-2d44dae9cd59:root/1/item/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6774-7cd1-abe5-2d44dae9cd59:root/1/item/0:00000001\r\n            Actual:   01a21f7c-6774-7cd1-abe5-2d44dae9cd59:root/1/item/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: True, throws: False, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-677a-785d-8983-bf33648f5ba6, Operation = 01a21f7c-677a-785d-8983-bf33648f5ba6:root/1/branches/0/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-677a-785d-8983-bf33648f5ba6:root/1/branches/0/0:00000001\r\n            Actual:   01a21f7c-677a-785d-8983-bf33648f5ba6:root/1/branches/0/0:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: True, throws: True, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-6778-7cf2-93c7-15587225fd5b, Operation = 01a21f7c-6778-7cf2-93c7-15587225fd5b:root/1:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-6778-7cf2-93c7-15587225fd5b:root/1:00000001\r\n            Actual:   01a21f7c-6778-7cf2-93c7-15587225fd5b:root/1:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: False, throws: True, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-676d-7be6-a2a4-5518c1bfc545, Operation = 01a21f7c-676d-7be6-a2a4-5518c1bfc545:root/1:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-676d-7be6-a2a4-5518c1bfc545:root/1:00000001\r\n            Actual:   01a21f7c-676d-7be6-a2a4-5518c1bfc545:root/1:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: False, throws: False, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-66db-78c8-af2c-b46ba28b45df, Operation = 01a21f7c-66db-78c8-af2c-b46ba28b45df:root/1:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-66db-78c8-af2c-b46ba28b45df:root/1:00000001\r\n            Actual:   01a21f7c-66db-78c8-af2c-b46ba28b45df:root/1:00000002"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: True, throws: True, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-677d-7660-943b-c48174e2a41a, Operation = 01a21f7c-677d-7660-943b-c48174e2a41a:root/1/item/0:00000002, Ordinal = 2, Input = 17, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 01a21f7c-677d-7660-943b-c48174e2a41a:root/1/item/0:00000001\r\n            Actual:   01a21f7c-677d-7660-943b-c48174e2a41a:root/1/item/0:00000002"
+        }
+      ],
+      "passingNames": []
+    },
+    {
+      "name": "ShareMutableRootAttempt",
+      "source": "src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.cs",
+      "originalSha256": "A0A68810672548EA96EFBCA509BAF532B2C4A25E240D5DA1719B098248011DCD",
+      "mutantSha256": "16FE157099AB1807F747441054BA1E2B9477E0E75315F7D4EBFC15BE8A4B0A1D",
+      "testSourceSha256": "466E17BFD9A06984F5A9917A104AF5BA5CF5C6D4D9850CB6EA72D9F094916AF1",
+      "filter": "FullyQualifiedName~FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn",
+      "exitCode": 1,
+      "total": 24,
+      "failed": 8,
+      "passed": 16,
+      "diagnostic": "Actual:   71",
+      "failures": [
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: False, throws: False, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-74c1-7a95-9846-9161842e4ac7, Operation = 01a21f7c-74c1-7a95-9846-9161842e4ac7:root/1:00000001, Ordinal = 2, Input = 71, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 17\r\n            Actual:   71"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: False, throws: False, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-740d-7304-803a-a9bb142314ff, Operation = 01a21f7c-740d-7304-803a-a9bb142314ff:root/1:00000001, Ordinal = 2, Input = 71, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 17\r\n            Actual:   71"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: False, throws: True, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-74af-736d-bdfc-be4af811a583, Operation = 01a21f7c-74af-736d-bdfc-be4af811a583:root/1:00000001, Ordinal = 2, Input = 71, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 17\r\n            Actual:   71"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: True, throws: True, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-74b2-7862-b50f-729b9d1425d7, Operation = 01a21f7c-74b2-7862-b50f-729b9d1425d7:root/1:00000001, Ordinal = 2, Input = 71, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 17\r\n            Actual:   71"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: True, throws: True, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-74b9-7298-a3c6-20ad372a6e52, Operation = 01a21f7c-74b9-7298-a3c6-20ad372a6e52:root/1:00000001, Ordinal = 2, Input = 71, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 17\r\n            Actual:   71"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: False, throws: True, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-74ba-79ed-8894-4796252b4221, Operation = 01a21f7c-74ba-79ed-8894-4796252b4221:root/1:00000001, Ordinal = 2, Input = 71, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 17\r\n            Actual:   71"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: True, throws: False, beforeWinner: False)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-74b7-7666-97f5-39fd660701e1, Operation = 01a21f7c-74b7-7666-97f5-39fd660701e1:root/1:00000001, Ordinal = 2, Input = 71, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 17\r\n            Actual:   71"
+        },
+        {
+          "name": "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"root\", delayed: True, throws: False, beforeWinner: True)",
+          "message": "Assert.All() Failure: 1 out of 2 items in the collection did not pass.\r\n[1]: Item:  Invocation { Instance = 01a21f7c-74bf-7b34-abdf-8381ce37da27, Operation = 01a21f7c-74bf-7b34-abdf-8381ce37da27:root/1:00000001, Ordinal = 2, Input = 71, Role = victim }\r\n     Error: Assert.Equal() Failure: Values differ\r\n            Expected: 17\r\n            Actual:   71"
+        }
+      ],
+      "passingNames": [
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: False, throws: True, beforeWinner: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: False, throws: False, beforeWinner: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: True, throws: False, beforeWinner: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: True, throws: True, beforeWinner: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: True, throws: False, beforeWinner: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: True, throws: False, beforeWinner: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: False, throws: False, beforeWinner: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: True, throws: True, beforeWinner: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: True, throws: True, beforeWinner: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: False, throws: False, beforeWinner: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: False, throws: True, beforeWinner: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: True, throws: True, beforeWinner: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: True, throws: False, beforeWinner: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: False, throws: False, beforeWinner: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"item\", delayed: False, throws: True, beforeWinner: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.FreeRetry_PreservesCoordinateInputAndWinnerAcrossLatePhysicalReturn(shape: \"branch\", delayed: False, throws: True, beforeWinner: True)"
+      ]
+    }
+  ],
+  "retainedFiles": [
+    {
+      "path": "controls/EarlyTransferredRelease/negative.trx",
+      "sha256": "49d29c523db07b55c8398a60ec26c102a6aa0a89a9daa9891b2104a0b81f022b",
+      "bytes": 9582
+    },
+    {
+      "path": "controls/EarlyTransferredRelease/test.log",
+      "sha256": "5ba6b1274c3b689592b49630e348821a8c8a1bca2a41fc06b2a80aa95dcbc647",
+      "bytes": 4098
+    },
+    {
+      "path": "controls/mutation-results.json",
+      "sha256": "757a956c8e426a29918829b2937abd7a61255f211010a41caa40f22e198c63ac",
+      "bytes": 29360
+    },
+    {
+      "path": "controls/ReplaceRetryOperation/negative.trx",
+      "sha256": "1292fb1ab58b1d6fee5324095cdde2719d37a1d0933fd4c601c343f1335e113e",
+      "bytes": 140995
+    },
+    {
+      "path": "controls/ReplaceRetryOperation/test.log",
+      "sha256": "be5212dbc765ea2e126eb789ea49cab492d80bf375dbc776acf1bed7cc05f438",
+      "bytes": 50728
+    },
+    {
+      "path": "controls/run-production-mutations.ps1",
+      "sha256": "3af75d91da6e021d0ba4a51b20d97fea0f664a5f87d5c402ce9399b5c054cca4",
+      "bytes": 6419
+    },
+    {
+      "path": "controls/ShareMutableRootAttempt/negative.trx",
+      "sha256": "cc995dc3e42721c2717fcff784b1999a3ded569daaa063b670b525ca368e49f8",
+      "bytes": 74843
+    },
+    {
+      "path": "controls/ShareMutableRootAttempt/test.log",
+      "sha256": "4b9e7d4b0fe588c06a4c9190a8517a37786794a6ce66eb81960873beea1bf254",
+      "bytes": 17182
+    },
+    {
+      "path": "guards/guards.log",
+      "sha256": "bf9aa243af02a3c38cea898e6bf44981c0e7e35ed9e62d804e1580c89337b79b",
+      "bytes": 2669
+    },
+    {
+      "path": "guards/guards.trx",
+      "sha256": "47eecac30f0296c560a1accc1c872d5be64bc17e4f5b6c1c3d3fd665538e57cd",
+      "bytes": 31929
+    },
+    {
+      "path": "model/BudgetOnFailedGrant/BudgetOnFailedGrant.cfg",
+      "sha256": "4ac02a322ae7305ecbb239e34b6903f9f2bacda07e62a61e7bad49056483e40f",
+      "bytes": 197
+    },
+    {
+      "path": "model/BudgetOnFailedGrant/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/BudgetOnFailedGrant/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/BudgetOnFailedGrant/tlc.log",
+      "sha256": "076f9582b12dcc5a9c1745b97dcb8a87e23e8a9eb30e374e144f948ab7a0adbb",
+      "bytes": 10561
+    },
+    {
+      "path": "model/BypassCapacity/BypassCapacity.cfg",
+      "sha256": "47eb109b96ebc273533f0842469288bb1bda944ac2982b612562f5f5b5e4b77e",
+      "bytes": 190
+    },
+    {
+      "path": "model/BypassCapacity/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/BypassCapacity/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/BypassCapacity/tlc.log",
+      "sha256": "c4f9b004467fc244ae39805357cea7928533ec91581e9a277799619a6b6524a3",
+      "bytes": 5422
+    },
+    {
+      "path": "model/crosswalk.md",
+      "sha256": "417bafd99e1489226d5ca6beb7fb3fcdd972f30f57a19cc438840cd32fa050ca",
+      "bytes": 8825
+    },
+    {
+      "path": "model/DoubleRelease/DoubleRelease.cfg",
+      "sha256": "44266c27ecf149fa671c749c22037ad0bb3b655f83c5b8d37e4cfab46448ad58",
+      "bytes": 183
+    },
+    {
+      "path": "model/DoubleRelease/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/DoubleRelease/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/DoubleRelease/tlc.log",
+      "sha256": "c2e9b4f0b3f8f32ef93230e80518bc65cfce7e522559aa4926fac9b05d34e474",
+      "bytes": 14380
+    },
+    {
+      "path": "model/EarlyRelease/EarlyRelease.cfg",
+      "sha256": "31496cd5203c1a33c32d787ccaf5d420e5dd5bdd482b9ce96a551600f2016413",
+      "bytes": 188
+    },
+    {
+      "path": "model/EarlyRelease/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/EarlyRelease/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/EarlyRelease/tlc.log",
+      "sha256": "5b5baec1ab4124b8e47d223747f6306b392f194ee07f6393b37622adcb25fcf9",
+      "bytes": 7978
+    },
+    {
+      "path": "model/IgnoreCancellation/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/IgnoreCancellation/IgnoreCancellation.cfg",
+      "sha256": "a7f4ef3e1a56efb39a08255f72131ec579580bb54a88de1225c7fd1e11d4c95e",
+      "bytes": 195
+    },
+    {
+      "path": "model/IgnoreCancellation/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/IgnoreCancellation/tlc.log",
+      "sha256": "7459eaae76518802593ebabdb4876cfac737538b5a863d1eea3e227e9e7056d4",
+      "bytes": 11845
+    },
+    {
+      "path": "model/LeakedAttemptState/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/LeakedAttemptState/LeakedAttemptState.cfg",
+      "sha256": "b2f317f67e1db397415691af11db6290e77be7a1e00ccd7f30b383210f16246b",
+      "bytes": 192
+    },
+    {
+      "path": "model/LeakedAttemptState/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/LeakedAttemptState/tlc.log",
+      "sha256": "f3f747c011bb30a5366c8892b815468216885511f132faed2b123d789ff874ac",
+      "bytes": 5448
+    },
+    {
+      "path": "model/PrematureReceipt/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/PrematureReceipt/PrematureReceipt.cfg",
+      "sha256": "edd1f233a8a77dc6894b6f438d83ca188fbb3bb0ba412cd04a3b46bca36778b6",
+      "bytes": 190
+    },
+    {
+      "path": "model/PrematureReceipt/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/PrematureReceipt/tlc.log",
+      "sha256": "f3432ecc46d3dfa8d689350c7b7e3ef161110a2661766462ec3562f50e9e58c9",
+      "bytes": 11814
+    },
+    {
+      "path": "model/profiles.json",
+      "sha256": "3cb93028dab1be022322231c47bac3d1ebc9ece3920e2edceb7e606a47ea5666",
+      "bytes": 4875
+    },
+    {
+      "path": "model/README.md",
+      "sha256": "67cff3ab2628296dc0e1846ad71b77ef944aecfc221ba75617423fab02435371",
+      "bytes": 6716
+    },
+    {
+      "path": "model/ReplaceOperation/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/ReplaceOperation/ReplaceOperation.cfg",
+      "sha256": "53432d0bd1739fca21c7f438a92b966d03fb20c8d60650bf6de3fd596e429881",
+      "bytes": 195
+    },
+    {
+      "path": "model/ReplaceOperation/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/ReplaceOperation/tlc.log",
+      "sha256": "1641d4085b4eed1741d4a93ec31fbba34ae07583d71e16a4c509a480ab2c78a8",
+      "bytes": 10526
+    },
+    {
+      "path": "model/results.json",
+      "sha256": "9b6acf235d11cbad4346022c135aae365ed303d6942095bc2b1d633833ea8485",
+      "bytes": 49011
+    },
+    {
+      "path": "model/RetryExcluded/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/RetryExcluded/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/RetryExcluded/RetryExcluded.cfg",
+      "sha256": "fa7dd16adcab1ad9857ae9a46d22ee4f15e53aca3447bbbc6d08ea21220e812d",
+      "bytes": 192
+    },
+    {
+      "path": "model/RetryExcluded/tlc.log",
+      "sha256": "c2de8f9d5fdc54afefd1408b27ed786dd8bfc321adb8a192b01e00946acf3f39",
+      "bytes": 10513
+    },
+    {
+      "path": "model/Safety-C0-B1-Delayed/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Safety-C0-B1-Delayed/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Safety-C0-B1-Delayed/Safety-C0-B1-Delayed.cfg",
+      "sha256": "5866f288af7c90725c8a78675e05007ceabf951f2667ab6030f25687f0ffa991",
+      "bytes": 265
+    },
+    {
+      "path": "model/Safety-C0-B1-Delayed/tlc.log",
+      "sha256": "237427f755a7558bfee624f0272625278c3a0387962978989b3a1eaf3c62d5fa",
+      "bytes": 1814
+    },
+    {
+      "path": "model/Safety-C0-B1-Zero/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Safety-C0-B1-Zero/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Safety-C0-B1-Zero/Safety-C0-B1-Zero.cfg",
+      "sha256": "2826d05ddb0f46e34df26be2b9d1ccb48718a9d0d3b363f731fc2b1a4b6d3b3d",
+      "bytes": 266
+    },
+    {
+      "path": "model/Safety-C0-B1-Zero/tlc.log",
+      "sha256": "ca2734a3b3a5df285b4acd6116dc68b70dbc2aca45fd562f8c0a8658792bcfe9",
+      "bytes": 1799
+    },
+    {
+      "path": "model/Safety-C0-B2-Delayed/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Safety-C0-B2-Delayed/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Safety-C0-B2-Delayed/Safety-C0-B2-Delayed.cfg",
+      "sha256": "e9f2946eae35c06b77bb73e329f40800b352e4e2748eede883f3484b0a49c7d2",
+      "bytes": 265
+    },
+    {
+      "path": "model/Safety-C0-B2-Delayed/tlc.log",
+      "sha256": "e33bae394a1b279d90ba51f1133ebb4ac2b31af5c8134a1b27ba2a48f8213fe2",
+      "bytes": 1879
+    },
+    {
+      "path": "model/Safety-C0-B2-Zero/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Safety-C0-B2-Zero/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Safety-C0-B2-Zero/Safety-C0-B2-Zero.cfg",
+      "sha256": "62d200f49c762bbf481e0002ac0238f0a5528e8e07cf431a03251e534e2d92da",
+      "bytes": 266
+    },
+    {
+      "path": "model/Safety-C0-B2-Zero/tlc.log",
+      "sha256": "63ae08bc3674842e451df3e3284fd0b85c7466003e494eb871beaed429d3040f",
+      "bytes": 1863
+    },
+    {
+      "path": "model/Safety-C1-B1-Delayed/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Safety-C1-B1-Delayed/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Safety-C1-B1-Delayed/Safety-C1-B1-Delayed.cfg",
+      "sha256": "12b61867cf810fe9b474840e95e78aec3d2ca3c5f21b1519cbdd56c8ca346d51",
+      "bytes": 264
+    },
+    {
+      "path": "model/Safety-C1-B1-Delayed/tlc.log",
+      "sha256": "a7ffc94cd81e7766774fe5ce4808afb4e59cf47e8970f13e9de39d56737a6668",
+      "bytes": 1817
+    },
+    {
+      "path": "model/Safety-C1-B1-Zero/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Safety-C1-B1-Zero/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Safety-C1-B1-Zero/Safety-C1-B1-Zero.cfg",
+      "sha256": "582be4a80be72962939c38800205c8f6b9285a5e626ec4dbf9f69294fecd0030",
+      "bytes": 265
+    },
+    {
+      "path": "model/Safety-C1-B1-Zero/tlc.log",
+      "sha256": "4b2e4313b399a8f23c8f6d87ed43d66c40ed4bbd1d5f601cd1a46be8dc73ecc9",
+      "bytes": 1802
+    },
+    {
+      "path": "model/Safety-C1-B2-Delayed/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Safety-C1-B2-Delayed/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Safety-C1-B2-Delayed/Safety-C1-B2-Delayed.cfg",
+      "sha256": "28285edd24859aa85d715c6b37848c9882c871204a43b639cc56bb5cb0224253",
+      "bytes": 264
+    },
+    {
+      "path": "model/Safety-C1-B2-Delayed/tlc.log",
+      "sha256": "0b3e1185846585a4ab3baba5a4086ac28b7a580cb8867e53fbadfbb0891517b4",
+      "bytes": 2088
+    },
+    {
+      "path": "model/Safety-C1-B2-Zero/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Safety-C1-B2-Zero/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Safety-C1-B2-Zero/Safety-C1-B2-Zero.cfg",
+      "sha256": "f85d1a8ce89a21dd9534d7feeeb239848b494f6892b7ae2a38fe244309df9b0b",
+      "bytes": 265
+    },
+    {
+      "path": "model/Safety-C1-B2-Zero/tlc.log",
+      "sha256": "97e4a16d87f08605a0eb0cc31b991ad216d9b7bf76f182009f53c3a1be2ce6e0",
+      "bytes": 1917
+    },
+    {
+      "path": "model/source-manifest.json",
+      "sha256": "d5e4abb70753ba702bae67a7b23455647de104efffc63cbb539c2864f69490b3",
+      "bytes": 131765
+    },
+    {
+      "path": "model/StalePublication/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/StalePublication/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/StalePublication/StalePublication.cfg",
+      "sha256": "9d5cf0343a41524ba1230a2938b5f5a8f64dbb2b0430509e51e03355d3462394",
+      "bytes": 190
+    },
+    {
+      "path": "model/StalePublication/tlc.log",
+      "sha256": "8a5d6a2ca73baf32ce7c4814a66b21b5f30420d7e67fb0ac73864170cc6146bf",
+      "bytes": 20912
+    },
+    {
+      "path": "model/Witness-BlockedBody/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-BlockedBody/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-BlockedBody/tlc.log",
+      "sha256": "837dd1532244316e5a0d88c5071bc16d4ac7fa43af0d19ea5d04e819fc3bf159",
+      "bytes": 10554
+    },
+    {
+      "path": "model/Witness-BlockedBody/Witness-BlockedBody.cfg",
+      "sha256": "5d89686f006aa4aed67cca33dc024cc48f24c131e731b60f4f68312b669499a3",
+      "bytes": 175
+    },
+    {
+      "path": "model/Witness-BlockedWrapper/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-BlockedWrapper/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-BlockedWrapper/tlc.log",
+      "sha256": "1a5ed0210858d896aed46d547544468cd5a1a0201fc6a343093fdceeacf8cdaa",
+      "bytes": 13133
+    },
+    {
+      "path": "model/Witness-BlockedWrapper/Witness-BlockedWrapper.cfg",
+      "sha256": "4586035d02a659b3157d965f370e61b9dac6c4f5601af7883148d06c585afabf",
+      "bytes": 178
+    },
+    {
+      "path": "model/Witness-BudgetOne/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-BudgetOne/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-BudgetOne/tlc.log",
+      "sha256": "8e08c31d0bfe1fbf44eb744f7a3c2e9198202f4c3bf9423e13d59a5079cf6a49",
+      "bytes": 18229
+    },
+    {
+      "path": "model/Witness-BudgetOne/Witness-BudgetOne.cfg",
+      "sha256": "87eebc2ced10c0a2c2f24c06528338fd698ad77b8627cbc0bc98f2c9b7954b87",
+      "bytes": 173
+    },
+    {
+      "path": "model/Witness-CallbackOnly/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-CallbackOnly/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-CallbackOnly/tlc.log",
+      "sha256": "166082d11d8c6f5d1ddac374f327948268d5ad4e8bd61df23863d48a692274fc",
+      "bytes": 16963
+    },
+    {
+      "path": "model/Witness-CallbackOnly/Witness-CallbackOnly.cfg",
+      "sha256": "3b12a80fe80c0a3bde0ff3d057f0a5272016dd6ca4f2aedb83ed66b64d6d6958",
+      "bytes": 176
+    },
+    {
+      "path": "model/Witness-CallbackReentry/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-CallbackReentry/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-CallbackReentry/tlc.log",
+      "sha256": "6a55e85b7b742a574ed2538c3f09df64dd3a99b5dc2e31dfa904887e19ebb4f3",
+      "bytes": 13152
+    },
+    {
+      "path": "model/Witness-CallbackReentry/Witness-CallbackReentry.cfg",
+      "sha256": "5f0da25e027427fc90e71346a0ba171db6cc8d7eb2cdb66c4def94472e490357",
+      "bytes": 179
+    },
+    {
+      "path": "model/Witness-Cancellation/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-Cancellation/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-Cancellation/tlc.log",
+      "sha256": "05d273271ceebefb2ebf711737fd2d8cd4ef05aa11bb97f3ceecebbc24ba0c08",
+      "bytes": 15688
+    },
+    {
+      "path": "model/Witness-Cancellation/Witness-Cancellation.cfg",
+      "sha256": "cc15eddc476795f844cdd2f2da28f4c7c842cabb981819aaed1fc0f1b5dde6d4",
+      "bytes": 175
+    },
+    {
+      "path": "model/Witness-DelayedOverlap/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-DelayedOverlap/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-DelayedOverlap/tlc.log",
+      "sha256": "3d660187543fa7fb9aeb22b145b650d00de114523229eb369916f04892fc4741",
+      "bytes": 11826
+    },
+    {
+      "path": "model/Witness-DelayedOverlap/Witness-DelayedOverlap.cfg",
+      "sha256": "ef7042def1f0f1d05b81a3bfe784217453fc61069ce47d5d24874f055f019a5d",
+      "bytes": 178
+    },
+    {
+      "path": "model/Witness-Excluded/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-Excluded/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-Excluded/tlc.log",
+      "sha256": "96f644874ee4bd9132ccb07dd5e59cff8ce03c2b90ce75cdb55c895d4fc1ea23",
+      "bytes": 13090
+    },
+    {
+      "path": "model/Witness-Excluded/Witness-Excluded.cfg",
+      "sha256": "24b6797c5f4eb95a5d911888e3533ec765b4ae25b7284159f585fc75b1fdd0b5",
+      "bytes": 173
+    },
+    {
+      "path": "model/Witness-FailedRetry/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-FailedRetry/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-FailedRetry/tlc.log",
+      "sha256": "b96acd96800dc7d631179c810735a82ff4f99ca403f5a94161dbbc32bc77cfbe",
+      "bytes": 22168
+    },
+    {
+      "path": "model/Witness-FailedRetry/Witness-FailedRetry.cfg",
+      "sha256": "07cbfa47be1b6b49a0e83cceca4eb9cb13fefd58cbca154987ebe9aa4cfcbc40",
+      "bytes": 175
+    },
+    {
+      "path": "model/Witness-FreeOverlap/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-FreeOverlap/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-FreeOverlap/tlc.log",
+      "sha256": "30be3b7e5ca085008c2c6b5f3f0c97178298f8719f8321382633a72504efb2e0",
+      "bytes": 18310
+    },
+    {
+      "path": "model/Witness-FreeOverlap/Witness-FreeOverlap.cfg",
+      "sha256": "b1ef931c16e845f7739c3f384239037e32d36df19edaf99553318ab6a1b664ec",
+      "bytes": 176
+    },
+    {
+      "path": "model/Witness-LateThrow/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-LateThrow/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-LateThrow/tlc.log",
+      "sha256": "6cb54ecd3bd07d3163d5cfbc827327a6ebb711da7e706f75288569ae800eb24c",
+      "bytes": 20920
+    },
+    {
+      "path": "model/Witness-LateThrow/Witness-LateThrow.cfg",
+      "sha256": "823aa95335535ae235ffe93aca3ce9cbd64106c0d090cb0eb1a87f5e1dc7e034",
+      "bytes": 174
+    },
+    {
+      "path": "model/Witness-ReadyCancellation/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-ReadyCancellation/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-ReadyCancellation/tlc.log",
+      "sha256": "ac3f05347a3554add9190685714a2a907f9d6b1f8f10d7f6f6bbba406c2eb144",
+      "bytes": 16967
+    },
+    {
+      "path": "model/Witness-ReadyCancellation/Witness-ReadyCancellation.cfg",
+      "sha256": "13b879ee689b212ac5c535035be787d3f2725a3cf40a535bba0e502fbcdc159d",
+      "bytes": 181
+    },
+    {
+      "path": "model/Witness-ReleaseBeforePolicy/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-ReleaseBeforePolicy/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-ReleaseBeforePolicy/tlc.log",
+      "sha256": "7066f7200d55a9d9c214090af835fd3c1a73f12f85779fdba4afec002b9e7266",
+      "bytes": 14448
+    },
+    {
+      "path": "model/Witness-ReleaseBeforePolicy/Witness-ReleaseBeforePolicy.cfg",
+      "sha256": "5a2775ab35703a1d73eb303db4da1e26d26c6d1a9f8e3215959b6d5ba86606e1",
+      "bytes": 182
+    },
+    {
+      "path": "model/Witness-ReleaseOnly/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-ReleaseOnly/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-ReleaseOnly/tlc.log",
+      "sha256": "2ae1c6955fb8eb91d7c42737b254b95f87a212100f87ddea9f81fb18cf2d8ef1",
+      "bytes": 16950
+    },
+    {
+      "path": "model/Witness-ReleaseOnly/Witness-ReleaseOnly.cfg",
+      "sha256": "2535e8519c9fa42b1cd79e79ec642e4e8b9c16df2756f760e41151d6fb46633a",
+      "bytes": 175
+    },
+    {
+      "path": "model/Witness-ReleaseReentry/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-ReleaseReentry/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-ReleaseReentry/tlc.log",
+      "sha256": "00bd7725766d980e03bd2a67312ed35e76625f7c2950ce589d80d9c11b7dd589",
+      "bytes": 13146
+    },
+    {
+      "path": "model/Witness-ReleaseReentry/Witness-ReleaseReentry.cfg",
+      "sha256": "9e53655942d63a4b7e8bb2624e1654c65d02e8c035d4743312a2d8fad1368046",
+      "bytes": 178
+    },
+    {
+      "path": "model/Witness-ResourceCancellation/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-ResourceCancellation/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-ResourceCancellation/tlc.log",
+      "sha256": "058741c4ff01d7c336c0dce96b3d6ef82588f7e0e9790c951ce5ef60842c70af",
+      "bytes": 22241
+    },
+    {
+      "path": "model/Witness-ResourceCancellation/Witness-ResourceCancellation.cfg",
+      "sha256": "253864d1c1dbe7f6a034afc02497c8bca69179ddd10b38b7cdc19990bfb41c05",
+      "bytes": 184
+    },
+    {
+      "path": "model/Witness-RivalAtSettlement/EphemeralRetryCapacity.tla",
+      "sha256": "e47321a12a909d104a1d3e0d9314e8762e9953d5d136f99daf39fb508fbd1a2e",
+      "bytes": 13595
+    },
+    {
+      "path": "model/Witness-RivalAtSettlement/RetryCapacityContract.tla",
+      "sha256": "8526d0d9e2ea5550170b687b051dbf60f030040cccd4c0b4ae910a246bed83ad",
+      "bytes": 2459
+    },
+    {
+      "path": "model/Witness-RivalAtSettlement/tlc.log",
+      "sha256": "27f8d4008a1c20f72c92d88cf41e51eadc15867ecdd72aed4227f068ce1e63d2",
+      "bytes": 19568
+    },
+    {
+      "path": "model/Witness-RivalAtSettlement/Witness-RivalAtSettlement.cfg",
+      "sha256": "8a1f89036fa5eaece1f8eaa94456196a98b3e22086eedac74e581b500de93007",
+      "bytes": 181
+    },
+    {
+      "path": "runner/Initialize-TlaTools.ps1",
+      "sha256": "3530147de6ded6f1a0feef7682ba5fe2aedc96ce09d972c9d94a4728e0f9ecc4",
+      "bytes": 1967
+    },
+    {
+      "path": "runner/Invoke-TlaModelCheck.ps1",
+      "sha256": "d9f34db33b315a19fb0d31c7d202df18c406748bd0473b5c373be7ef8f1ad3e0",
+      "bytes": 12083
+    },
+    {
+      "path": "runtime/ephemeral.log",
+      "sha256": "f42ae5b0b60f65e73e27b05d7d3b9c3a9b3f98fa07a37571806aaf6e212a56da",
+      "bytes": 1354
+    },
+    {
+      "path": "runtime/ephemeral.trx",
+      "sha256": "33bc2d8a3571bb2c39931016accc1df990b7174fe625795cf13157bd833d2c9e",
+      "bytes": 968272
+    },
+    {
+      "path": "runtime/RetryCapacityTests.cs",
+      "sha256": "466e17bfd9a06984f5a9917a104af5ba5cf5c6d4d9850cb6ea72d9f094916af1",
+      "bytes": 26048
+    }
+  ]
+}

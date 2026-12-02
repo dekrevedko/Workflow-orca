@@ -1,0 +1,7 @@
+# D04 qualification gate review
+
+APPROVE corrected runners for freeze. Commissioned same-authoring-session Astra6.2 astra_d01_sync_review audited exact30 runtime and9 source-control gates plus8 process cases. Exact input-path sets, native summary/cardinality/counters, failure method+assertion identity and output-to-test-name tuple binding are required. The reviewer exercised genuine PostgreSQL output and rejected copied-to-other-row output, repeated instance ID, missing skip counter, extra assembly and missing source pins. Corrected control parsing accepts all nine exploratory native assertion sets plus both30-case positives.
+
+The exploratory run at87ff1f96 is not final qualification. All nine controls reached intended failure counts3/3/1/2/2/2/1/1/1 with adjacent passes and restoration. Its model run is rejected: NoClock stopped with an integer/string comparison exception and48 states queued. astra_d01_review approved replacing both string selectedAt sentinels with MaxAttempts+1, outside every lawful bounded success interval, retaining actual selection assignment and independent invariant. Re-execute all55 profiles, both temporal controls and the exact late-selection violation on the corrected clean source. No model-checker exception or unfinished queue earns passing credit.
+
+Runtime election and physical-token source gates and exact package source identity were separately reviewed. Final aggregate evidence and hosted CI remain pending.

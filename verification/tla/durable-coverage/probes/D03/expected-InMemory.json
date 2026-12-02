@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 26,
+  "names": [
+    "OrcaCore.ProviderCertification.FakeEventStoreCertificationTests.ContinuationLease_CollidingAppendCannotResetAttemptOrPartiallyCommit",
+    "OrcaCore.ProviderCertification.FakeEventStoreCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: False, afterDispatch: False)",
+    "OrcaCore.ProviderCertification.FakeEventStoreCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: False, afterDispatch: True)",
+    "OrcaCore.ProviderCertification.FakeEventStoreCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: True, afterDispatch: False)",
+    "OrcaCore.ProviderCertification.FakeEventStoreCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: True, afterDispatch: True)",
+    "OrcaCore.ProviderCertification.FakeEventStoreCertificationTests.ContinuationLease_LateRetryCannotReopenReplacementPumpDispatch",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ContinuationLease_CollidingAppendCannotResetAttemptOrPartiallyCommit",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: False, afterDispatch: False)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: False, afterDispatch: True)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: True, afterDispatch: False)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: True, afterDispatch: True)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.ContinuationLease_LateRetryCannotReopenReplacementPumpDispatch",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: AckAfterApply)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: AckBeforeApply)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedPositionBackoff)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedPositionPark)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ChangedTailTimer)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: ExpiredWithoutReclaim)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: OwnProgressFailure)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: RetryMarkLostReply)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: SamePositionBackoff)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: SamePositionBookkeeping)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: SamePositionPark)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: StaleSuccessReset)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: StaleSuccessResetSameCheckpoint)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: Takeover)"
+  ],
+  "sourceTestPath": "tests/OrcaCore.ProviderCertification/InMemoryProviderCertificationTests.cs",
+  "sourceTestSha256": "43fe94091d7408d1e9d0f1f3f9e6699edc095887b3568eca72ebe05bc29d6177",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
+      "sha256": "971fca677bd74bbfb42d2a2c41ee3fdd2285954abc1778c237edcd602f921d79"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableContinuationCertification.cs",
+      "sha256": "1ef2ed8b1d4a2c7f838b68953674e0d6dcada078826f2f64210db3bb65afde85"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableHandoffPortProbe.cs",
+      "sha256": "67422c2d8f7d8c0db3d15cba0411f0492c34008e8936df70a7041dba132cd70f"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.ContinuationLease.cs",
+      "sha256": "a3b6e1a0c31a25c6b701c12352e0501ed919683dbc37805f3377d0cfc09f3896"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.cs",
+      "sha256": "230d9b9f275cbb9f399f2a113cf232ba2d62dae7a97dcf9c60db4e3d7240c092"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryProviderCertificationTests.cs",
+      "sha256": "43fe94091d7408d1e9d0f1f3f9e6699edc095887b3568eca72ebe05bc29d6177"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs",
+      "sha256": "9b02d1e73347fa69988ead773a634aab70f9316bd99ec454d3643b4417020ac1"
+    }
+  ]
+}

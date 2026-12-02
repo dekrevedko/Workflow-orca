@@ -1,3 +1,4 @@
+using OrcaCore.Engine.Durable.Outbox;
 using System.Reflection;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
@@ -205,6 +206,11 @@ public sealed class DurableOutputObservationTests : IDisposable
             // Retention requires the writer to settle its durable start continuation first.
             await writer.GetRequiredService<DurableContinuationPump>()
                 .PumpOnceAsync(new OutboxClaimRequest(16, clock.GetUtcNow(), Interval), token);
+            var blocked = await storage.GetRequiredService<IWorkflowProviderMaintenanceStore>()
+                .PurgeForMaintenanceAsync(new WorkflowProviderMaintenanceRequest(remote.InstanceId, clock.GetUtcNow()), token);
+            Assert.Equal(new WorkflowProviderMaintenanceResult(WorkflowProviderMaintenanceDisposition.Rejected, WorkflowProviderMaintenanceBlocker.PendingOutboxDispatch), blocked);
+            await new DurableOutboxPump(writer.GetRequiredService<IWorkflowOutboxStore>(), writer.GetRequiredService<IMessageDispatcher>(), timeProvider: clock)
+                .PumpOnceAsync(100, token);
             var result = await storage.GetRequiredService<IWorkflowProviderMaintenanceStore>()
                 .PurgeForMaintenanceAsync(new WorkflowProviderMaintenanceRequest(remote.InstanceId, clock.GetUtcNow()), token);
             Assert.Equal(new WorkflowProviderMaintenanceResult(WorkflowProviderMaintenanceDisposition.Purged), result);

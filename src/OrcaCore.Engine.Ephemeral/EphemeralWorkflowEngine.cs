@@ -35,6 +35,8 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         CorrelationId correlationId) => routingIndex.FindUniqueOwner(definitionId, eventContract, correlationId);
     internal EphemeralRetentionCoordinator Retention => retention;
     internal EphemeralHostLifetime HostLifetime { get; }
+
+    internal IReadOnlyList<GovernanceDebugSnapshot> GovernanceSnapshot() => governance.Snapshot();
     internal Func<InstanceId, ValueTask>? OperationPinAcquired => options.OperationPinAcquired;
     internal event Action? GovernanceWaitStarting
     {
@@ -579,6 +581,7 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                 timerService.Complete(timer);
                 continue;
             }
+            var timerCompleted = false;
             try
             {
                 instanceRegistry.TryGet(timer.InstanceId, out var registeredInstance);
@@ -588,7 +591,8 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                         {
                             if (registeredInstance is IWorkflowInstance instanceForToken)
                             {
-                                using var linkedCancellation = instanceForToken.CreateLinkedExecutionToken(laneCancellationToken);
+                                using var linkedCancellation = instanceForToken.CreateLinkedExecutionToken(
+                                    instanceForToken.Lifetime.IsAccepted ? CancellationToken.None : laneCancellationToken);
                                 return CommitSnapshot(await timer.FireAsync(linkedCancellation.Token).ConfigureAwait(false));
                             }
 
@@ -596,6 +600,8 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                         },
                         cancellationToken).ConfigureAwait(false);
 
+                timerService.Complete(timer);
+                timerCompleted = true;
                 if (registeredInstance is IWorkflowInstance instance)
                 {
                     snapshot = await yieldContinuationScheduler
@@ -610,11 +616,10 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                     OrcaCoreDiagnostics.FireDueTimersOperation,
                     snapshot.Status,
                     commandStopwatch.Elapsed);
-                timerService.Complete(timer);
             }
             catch
             {
-                for (var releaseIndex = index; releaseIndex < dueTimers.Count; releaseIndex++)
+                for (var releaseIndex = timerCompleted ? index + 1 : index; releaseIndex < dueTimers.Count; releaseIndex++)
                 {
                     timerService.Release(dueTimers[releaseIndex]);
                 }
@@ -727,17 +732,24 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
 
         // The cancellation request is the command's commit point. Once user code has
         // observed it, finish the terminal transition even if the caller disconnects.
-        var snapshot = await executionLane.RunAsync(
+        var result = await executionLane.RunAsync(
                 instanceId,
-                _ => Task.FromResult(CommitSnapshot(instance.Cancel(timeProvider.GetUtcNow()))),
+                _ =>
+                {
+                    var current = instance.ToSnapshot();
+                    if (LifecycleMachine.TerminalStatuses.Contains(current.Status))
+                        return Task.FromResult((Applied: false, Snapshot: current));
+                    return Task.FromResult((Applied: true, Snapshot: CommitSnapshot(instance.Cancel(timeProvider.GetUtcNow()))));
+                },
                 CancellationToken.None).ConfigureAwait(false);
         commandStopwatch.Stop();
         OrcaCoreEphemeralDiagnostics.RecordCommand(
-            snapshot.DefinitionId,
+            result.Snapshot.DefinitionId,
             OrcaCoreDiagnostics.RequestCancellationOperation,
-            snapshot.Status,
+            result.Snapshot.Status,
             commandStopwatch.Elapsed);
-        OrcaCoreEphemeralDiagnostics.RecordTerminalLifecycle(snapshot.DefinitionId, snapshot.Status);
+        if (result.Applied)
+            OrcaCoreEphemeralDiagnostics.RecordTerminalLifecycle(result.Snapshot.DefinitionId, result.Snapshot.Status);
         return disposition;
     }
 

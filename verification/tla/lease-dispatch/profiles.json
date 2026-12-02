@@ -1,0 +1,182 @@
+[
+  {
+    "name": "LeaseDispatchAmbiguousClaimedDeadlineWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchAmbiguousClaimedDeadlineWitness.cfg",
+    "expected": "NoAmbiguousClaimedDeadlineWitness"
+  },
+  {
+    "name": "LeaseDispatchClaimedDeadlineWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchClaimedDeadlineWitness.cfg",
+    "expected": "NoClaimedDeadlineWitness"
+  },
+  {
+    "name": "LeaseDispatchEqualPendingWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchEqualPendingWitness.cfg",
+    "expected": "NoEqualPendingWitness"
+  },
+  {
+    "name": "LeaseDispatchExpiredWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchExpiredWitness.cfg",
+    "expected": "NoExpiredWitness"
+  },
+  {
+    "name": "LeaseDispatchFreshWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchFreshWitness.cfg",
+    "expected": "NoFreshWitness"
+  },
+  {
+    "name": "LeaseDispatchIgnoreLocalClaim",
+    "kind": "mutation",
+    "config": "LeaseDispatchIgnoreLocalClaim.cfg",
+    "expected": "NoDuplicateFailure"
+  },
+  {
+    "name": "LeaseDispatchLateAckWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchLateAckWitness.cfg",
+    "expected": "NoLateAckWitness"
+  },
+  {
+    "name": "LeaseDispatchLateAfterSuccessorWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchLateAfterSuccessorWitness.cfg",
+    "expected": "NoLateAfterSuccessorWitness"
+  },
+  {
+    "name": "LeaseDispatchLoseFailureTransfer",
+    "kind": "mutation",
+    "config": "LeaseDispatchLoseFailureTransfer.cfg",
+    "expected": "FailedOwnerQuarantined"
+  },
+  {
+    "name": "LeaseDispatchLostAckWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchLostAckWitness.cfg",
+    "expected": "NoLostAckWitness"
+  },
+  {
+    "name": "LeaseDispatchParentWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchParentWitness.cfg",
+    "expected": "NoParentWitness"
+  },
+  {
+    "name": "LeaseDispatchPendingAbortWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchPendingAbortWitness.cfg",
+    "expected": "NoPendingAbortWitness"
+  },
+  {
+    "name": "LeaseDispatchPostCommitPendingWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchPostCommitPendingWitness.cfg",
+    "expected": "NoPostCommitPendingWitness"
+  },
+  {
+    "name": "LeaseDispatchPostEntryWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchPostEntryWitness.cfg",
+    "expected": "NoPostEntryWitness"
+  },
+  {
+    "name": "LeaseDispatchRebindCoordinate",
+    "kind": "mutation",
+    "config": "LeaseDispatchRebindCoordinate.cfg",
+    "expected": "OriginalCoordinates"
+  },
+  {
+    "name": "LeaseDispatchRecoveryRejectedWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchRecoveryRejectedWitness.cfg",
+    "expected": "NoRecoveryRejectedWitness"
+  },
+  {
+    "name": "LeaseDispatchRecoveryWithoutCAS",
+    "kind": "mutation",
+    "config": "LeaseDispatchRecoveryWithoutCAS.cfg",
+    "expected": "NewerHeadPreserved"
+  },
+  {
+    "name": "LeaseDispatchReleaseFailedHolder",
+    "kind": "mutation",
+    "config": "LeaseDispatchReleaseFailedHolder.cfg",
+    "expected": "ExternalExclusion"
+  },
+  {
+    "name": "LeaseDispatchResultRejectedWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchResultRejectedWitness.cfg",
+    "expected": "NoResultRejectedWitness"
+  },
+  {
+    "name": "LeaseDispatchResultWithoutCAS",
+    "kind": "mutation",
+    "config": "LeaseDispatchResultWithoutCAS.cfg",
+    "expected": "ExpectedWPreserved"
+  },
+  {
+    "name": "LeaseDispatchResurrectAck",
+    "kind": "mutation",
+    "config": "LeaseDispatchResurrectAck.cfg",
+    "expected": "NoResurrection"
+  },
+  {
+    "name": "LeaseDispatchReuseWitness",
+    "kind": "mutation",
+    "config": "LeaseDispatchReuseWitness.cfg",
+    "expected": "NoFreshReuse"
+  },
+  {
+    "name": "LeaseDispatchSafety",
+    "kind": "normal",
+    "config": "LeaseDispatchSafety.cfg",
+    "expected": ""
+  },
+  {
+    "name": "LeaseDispatchSiblingDriftWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchSiblingDriftWitness.cfg",
+    "expected": "NoSiblingDriftWitness"
+  },
+  {
+    "name": "LeaseDispatchSkipAmbiguity",
+    "kind": "mutation",
+    "config": "LeaseDispatchSkipAmbiguity.cfg",
+    "expected": "EntryAuthority"
+  },
+  {
+    "name": "LeaseDispatchStaleClear",
+    "kind": "mutation",
+    "config": "LeaseDispatchStaleClear.cfg",
+    "expected": "NewerWitnessPreserved"
+  },
+  {
+    "name": "LeaseDispatchStaleReaderWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchStaleReaderWitness.cfg",
+    "expected": "NoStaleReaderWitness"
+  },
+  {
+    "name": "LeaseDispatchTrustBodyReturn",
+    "kind": "mutation",
+    "config": "LeaseDispatchTrustBodyReturn.cfg",
+    "expected": "ExternalExclusion"
+  },
+  {
+    "name": "LeaseDispatchWrongConfirmation",
+    "kind": "mutation",
+    "config": "LeaseDispatchWrongConfirmation.cfg",
+    "expected": "ExactConfirmation"
+  },
+  {
+    "name": "LeaseDispatchWrongRejectedWitness",
+    "kind": "witness",
+    "config": "LeaseDispatchWrongRejectedWitness.cfg",
+    "expected": "NoWrongRejectedWitness"
+  }
+]

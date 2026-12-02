@@ -1,0 +1,403 @@
+{
+  "schemaVersion": 1,
+  "stage": "tests-only native exhausted-retry and hosted pacing candidate; no product/whole-R07 qualification",
+  "sourceParent": "72a2604bd793c08235fcbc887419d4ae77bdac4d",
+  "candidateSourceTree": "889d2762700111d1c4dcbb6e03ed674e5c9d90b3",
+  "sourceChanges": [
+    "tests/OrcaCore.ProviderCertification/GovernanceRetryCertificationTests.cs",
+    "tests/OrcaCore.ProviderCertification/InMemoryGovernanceRetryTests.cs",
+    "tests/OrcaCore.Hosting.Tests/ResourceGovernanceHostedPacingTests.cs"
+  ],
+  "sourceClosure": {
+    "paths": 4237,
+    "distinctBlobs": 4039,
+    "scope": "Every candidate Git tree blob; all lengths/GitSHA1/SHA256 rehashed",
+    "index": ".codex-run/resource-coverage/R07-retry-hosted-packet/candidate-source-blobs.jsonl"
+  },
+  "designSha256": "94e91a343eae82c15c6f07c0e128c83c2d077da5dc8f47ff88aab494bd3d58f9",
+  "native": {
+    "retryRows": 3,
+    "newRetryRows": 1,
+    "hostedRows": 2,
+    "newRowsTotal": 3,
+    "realConflictsEach": 32,
+    "failedVictimHeadDelta": 32,
+    "successfulVictimHeadDelta": 33,
+    "hostedControlledFailureEach": 1,
+    "delaySeconds": 5,
+    "periodSeconds": 20,
+    "successfulReviewSecond": 25,
+    "positiveStopsJoinedBeforeClockAdvance": true,
+    "statisticsRefreshAndReadAt25": true,
+    "sourceFaultsKilled": 4,
+    "sourcePositiveFlanks": 8,
+    "survivors": 0,
+    "timeouts": 0,
+    "qualifiedCompileErrorKills": 0,
+    "rejectedDevelopmentCompileErrorVariants": 1
+  },
+  "supersedes": "c82c9af1 development5 outputs were not qualification: complete waiter/target, real CAS outcome before assertion, applied/replay/conflict/frame, cancellation counters, statistics/expiry/deadline and bounded cleanup oracles were strengthened before fresh5 and actual4-fault execution",
+  "limits": [
+    "Same-authoring-session Astra review is not outside/owner acceptance",
+    "32 conflicts use unscoped requests and establish G CAS, not execution of a guarded W append or physical body safety",
+    "Hosted schedules use one actual operational sweep with real selected InMemory ports, not SQL/provider outage/OS process restart qualification",
+    "One IOException is deliberately injected at the identified expiry governance read after actual empty recovery discovery; direct verification bypasses it",
+    "Stop is proved by actual ExecuteTask completion/timer disposal before positive fake-clock advancement; failing controls may drain only in cleanup and must still join",
+    "The initial unused-parameter skip-delay fault failed compilation and gets no kill credit; the executable zero-delay successor preserves parameter references",
+    "Only 3 of the 5 rows are new; existing relational retry identities remain in inherited54",
+    "No production/API/wire/new ordering model; legacy policy, combined R07/current source pins/full local/36 inherited profiles and installed/actual-final-HEAD hosted R08 remain open",
+    "Current candidate evidence does not qualify a later metadata commit"
+  ],
+  "files": [
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-check-proofs.py",
+      "bytes": 4393,
+      "sha256": "2e9836b61d40c0931baecddc44d99edadea9ffd51f8f26bf42cf20d618f15e3f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/controls.json",
+      "bytes": 10118,
+      "sha256": "5bff3058924dbe04f8af49d936e77be12171a6921c820e12b499204145b6d525"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/IgnoreStopDuringDelay/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/IgnoreStopDuringDelay/after/native.log",
+      "bytes": 2542,
+      "sha256": "1e1e5baef4c5c999978a886cfd5336b0642d03f4637082ee3d0efb9d7e7acea5"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/IgnoreStopDuringDelay/after/native.trx",
+      "bytes": 8253,
+      "sha256": "829af3b0190cfe9c88cce9c6ad050c687653b936258833fe1cd64a4d391b64ea"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/IgnoreStopDuringDelay/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/IgnoreStopDuringDelay/before/native.log",
+      "bytes": 2543,
+      "sha256": "d7afdfe5797f8d8bb586894697730e4633033a5d68777e1bda55fdd6cfaf1fce"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/IgnoreStopDuringDelay/before/native.trx",
+      "bytes": 8253,
+      "sha256": "e69c51e44e6a9b87e15ad0a71edcc9f4a27605cf9ffd237159358b305fb8753a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/IgnoreStopDuringDelay/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/IgnoreStopDuringDelay/mutant/native.log",
+      "bytes": 8037,
+      "sha256": "7a89fca26131a156e0827c5235ba896ef4616f9f0dc08d7655edae5f8db7455c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/IgnoreStopDuringDelay/mutant/native.trx",
+      "bytes": 14361,
+      "sha256": "2c64368a9498ccb4d85515cc0129d7b2d6c0390b08ee486931648a916389e7fd"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/IgnoreStopDuringDelay/source.patch",
+      "bytes": 553,
+      "sha256": "0cfc74e81205a4988634a986f316513d0cc64d15b2ee925c39cb3109b1dc8a54"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/ImmediateSweepAfterBackoff/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/ImmediateSweepAfterBackoff/after/native.log",
+      "bytes": 2547,
+      "sha256": "39e22102418d7fe769b6d919a3668eada1e02d1dc748472fb3c75cc41ae0dfc3"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/ImmediateSweepAfterBackoff/after/native.trx",
+      "bytes": 19292,
+      "sha256": "5709ea23e9ae8c48e2d2b6b07355a1e403b723a5d31c616db580cbad2fa2b5d9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/ImmediateSweepAfterBackoff/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/ImmediateSweepAfterBackoff/before/native.log",
+      "bytes": 2548,
+      "sha256": "d346312f2bcb19ceab53f9a11ab87df17f7ac2d3cbd6d57ed9398acba4a4584b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/ImmediateSweepAfterBackoff/before/native.trx",
+      "bytes": 19292,
+      "sha256": "001ea572fb3985993a2dd85e4767125a2568d3bd4704839c25bfe4c0aea827a7"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/ImmediateSweepAfterBackoff/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/ImmediateSweepAfterBackoff/mutant/native.log",
+      "bytes": 13238,
+      "sha256": "14a5cf6a60060efe9790f96c9dc9db2554b714654e6894dc170d6a6f0dc57f1c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/ImmediateSweepAfterBackoff/mutant/native.trx",
+      "bytes": 24635,
+      "sha256": "4a9f7861c31deacf98547d654660d21b7294df5bd7fd1391c1ae0e2937ed8d09"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/ImmediateSweepAfterBackoff/source.patch",
+      "bytes": 557,
+      "sha256": "c02ce304fd5dc0e7de91447f75312860f23b7714df9f451a081071091859e6fc"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/RealConflictReportedCommitted/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/RealConflictReportedCommitted/after/native.log",
+      "bytes": 2072,
+      "sha256": "0a1fcae6ce81c1ca392155b9ce672da329cd9f827c8a57c24973cd8b9e3fdd03"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/RealConflictReportedCommitted/after/native.trx",
+      "bytes": 51515,
+      "sha256": "dc23cd863e9a6108f4fba9150a94239c6aab6ef05be9d8b0e22c875a1dc5ea43"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/RealConflictReportedCommitted/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/RealConflictReportedCommitted/before/native.log",
+      "bytes": 2073,
+      "sha256": "dc59c2a27472beb6a89a9fcbcf319baec86704e48851ead3ed1f07b4272dc6a5"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/RealConflictReportedCommitted/before/native.trx",
+      "bytes": 51515,
+      "sha256": "17b03013eca042de138213cf59ff1479d99e55d19ad26cbe6a45a24a118af911"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/RealConflictReportedCommitted/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/RealConflictReportedCommitted/mutant/native.log",
+      "bytes": 4029,
+      "sha256": "9064dafa46abef97b009188343646650c04b3d3f89ee94edf41efcd072dd5e97"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/RealConflictReportedCommitted/mutant/native.trx",
+      "bytes": 7255,
+      "sha256": "4e7cb871d294de55e758545121c20cef953207256dcdbb72cba4af774c54683b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/RealConflictReportedCommitted/source.patch",
+      "bytes": 714,
+      "sha256": "91a62c98b445a3477667ecca2e5785b279a4d5b90a9b9665bbc2c3c637782dae"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/SkipFailureDelay/after/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/SkipFailureDelay/after/native.log",
+      "bytes": 2537,
+      "sha256": "fc4971a8d184d9846dd26cdeb4ae517e206a0591e534d590389fbebc3f3a992e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/SkipFailureDelay/after/native.trx",
+      "bytes": 19292,
+      "sha256": "9f36fbeea6c5aa95f14143dbf00aa24e30e524953516feb21c607a8ffa2626d0"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/SkipFailureDelay/before/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/SkipFailureDelay/before/native.log",
+      "bytes": 2538,
+      "sha256": "26eb5fc5b66a8a15ea1d5e10bd80b392d5623183d5d9f746d0c0805d85cd8651"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/SkipFailureDelay/before/native.trx",
+      "bytes": 19292,
+      "sha256": "48a04b646b08713a4254cb7b77a9ce4a93b38d3b57fa1f4ae621e110a773ccbe"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/SkipFailureDelay/mutant/native.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/SkipFailureDelay/mutant/native.log",
+      "bytes": 5420,
+      "sha256": "dccfffb8b3416971b4ee3efaef1976bcb8a49f4a39a88260916dfde1fb6ac1d0"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/SkipFailureDelay/mutant/native.trx",
+      "bytes": 9019,
+      "sha256": "ecd0613a32227fe28b4ea1c6e2d548a38baf0bdf2d0d8754e35c429679c13e75"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2/SkipFailureDelay/source.patch",
+      "bytes": 543,
+      "sha256": "e9974ed2a2f1e8b6794377a5342a8f4970aad22927315c7b68ab1b1b8e47488c"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-controls-v2.py",
+      "bytes": 5377,
+      "sha256": "1e4ff330b13ba6b53b3e2ae2f0e14b6241f6286acbaec36ce107b7acf31dc9ba"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/Hosted/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/Hosted/native.log",
+      "bytes": 2604,
+      "sha256": "4fab971be90c7709657e7c661762bb24c94b1170f26b958a2cf89605e26b96e9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/Hosted/native.trx",
+      "bytes": 25831,
+      "sha256": "39c01d9dd4e9f8fea6e5f37e51e245390ac23782f78715aae1c50a6d1e5d9b22"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/Hosted/proofs.json",
+      "bytes": 28401,
+      "sha256": "0e3037f62f2d6ef638d6a67e9b296e6f19e90c8889eb6a7a3f8d6047973708f4"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/InMemory/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/InMemory/native.log",
+      "bytes": 2128,
+      "sha256": "1f92d827e97e843ddd2ddb93db089425c1c3421a83d2f8ab07e6f8e411e4d73e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/InMemory/native.trx",
+      "bytes": 51515,
+      "sha256": "8d39bd32cb4765b9638eb170f87868067ebb7f66fcf8ad3fcb30c5ac19783b5a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/InMemory/proof.json",
+      "bytes": 45643,
+      "sha256": "681def0a3c2ebe0b079a087a9900ff6b084052c66209e7ccd2eb453d3112998f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/InMemory/results.json",
+      "bytes": 439,
+      "sha256": "e9c92f111f5a214adb42c99a65db6bc928d0935830c36fc9835148dc62b36a9a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/PostgreSql/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/PostgreSql/native.log",
+      "bytes": 2741,
+      "sha256": "3c210d2aa9d2617eeeaeb75dd70f8bd56c40290bf4da0e0f58dd36fe7194116f"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/PostgreSql/native.trx",
+      "bytes": 51577,
+      "sha256": "75f5a082f2c0b708750314c93a488bc0b8ce5081abfb8b530e6cae50f9ca0206"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/PostgreSql/proof.json",
+      "bytes": 45644,
+      "sha256": "72df94c454607d32e14aa57cf8e14dd3d980cf617471b27746aadcde99d62ad9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/PostgreSql/results.json",
+      "bytes": 439,
+      "sha256": "35a0a4924c35b1ce52f89e9b051f75846e4ff1cdf794c35fbde2cfe1ad4e87f6"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/proof-results.json",
+      "bytes": 505,
+      "sha256": "487763b38ca83076a0b1a368815e8a812a19bc4d7c3ccf144420619b6e8e2d3b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/results.json",
+      "bytes": 1135,
+      "sha256": "332ed15e1daf0a071e982e07b2a8315be5987bd28fe1242f5b84eada320a1dcc"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/SqlServer/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/SqlServer/native.log",
+      "bytes": 2734,
+      "sha256": "7f8c8a2df43caf5f0aba4ff916ecee48d1cab17f5ae4ea378cc21d2e431d4f2e"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/SqlServer/native.trx",
+      "bytes": 51573,
+      "sha256": "75ff0111a0c1a9f4fc347c1bf63b9d39200880b4700eabb1d5d8dab495698c80"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/SqlServer/proof.json",
+      "bytes": 45654,
+      "sha256": "49603dc78d29b2584e32486040406122e56b75bb4e50f6b0c03a985ba07219c4"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native/SqlServer/results.json",
+      "bytes": 439,
+      "sha256": "ea35abb5cf12c57a06ebb38469b90275192e14575e725148033c7567f7abe07d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-final-native.py",
+      "bytes": 2920,
+      "sha256": "6031f850a0342fb9104748545cd050c612fdf51cb6dd3ec34245e8fe32f323de"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-pack.py",
+      "bytes": 5772,
+      "sha256": "7b1c83d708dd6be4061088e16d6e44588ec39972291d5ee51a9b52dea9f7aa57"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-retry-hosted-packet/candidate-source-blobs.jsonl",
+      "bytes": 990946,
+      "sha256": "cea9588e406533287e7010c8cf084d5ca391e6ce720ab3d8658c1eb46d571cce"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ResourceGovernanceHostedPacingTests.cs",
+      "bytes": 22690,
+      "sha256": "5b35d9cb2f4a446171ba77691292c9b56457da5cb9a929fc6ea11cab93fbedc8"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/GovernanceRetryCertificationTests.cs",
+      "bytes": 15435,
+      "sha256": "fb149f5cc121cb1eb53430d99dd8765ff4b7e06fa95cf230c025bf2ba3b25981"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryGovernanceRetryTests.cs",
+      "bytes": 1112,
+      "sha256": "e13ecad7eba0a3a10691ba0dfc761bc391db9d432d8b419222314f4e71b7c3ec"
+    }
+  ]
+}

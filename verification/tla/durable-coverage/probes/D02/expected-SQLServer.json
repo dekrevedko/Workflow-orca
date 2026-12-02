@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 6,
+  "names": [
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: ReplayThenTimer)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: ReplayWithPendingEvent)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: TimeoutBeforeMatch)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableEventTimeout_ReusedKey(schedule: TimerThenReplay)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableHandoff_IndependentOwners(cut: AfterMatchApplyBeforeReply)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DurableHandoff_IndependentOwners(cut: BeforeMatchApply)"
+  ],
+  "sourceTestPath": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
+  "sourceTestSha256": "b1f32a55e40152eedb0aea616d697d70bca2d9a1bf695175e7cb5a697eb10ee8",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
+      "sha256": "971fca677bd74bbfb42d2a2c41ee3fdd2285954abc1778c237edcd602f921d79"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableEventTimeoutCertification.cs",
+      "sha256": "798bc6326c9f8d350fd241d3b2da948fd65bf8db6ca477dad5b397d38c146807"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableHandoffCertification.cs",
+      "sha256": "4e3c8cd117bbe5d68d91efca9f743dee3a54cfde9c592b9d9c53569e2ff3a59b"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableHandoffPortProbe.cs",
+      "sha256": "67422c2d8f7d8c0db3d15cba0411f0492c34008e8936df70a7041dba132cd70f"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
+      "sha256": "b1f32a55e40152eedb0aea616d697d70bca2d9a1bf695175e7cb5a697eb10ee8"
+    }
+  ]
+}

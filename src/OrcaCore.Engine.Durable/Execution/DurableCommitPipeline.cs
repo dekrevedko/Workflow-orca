@@ -1,3 +1,4 @@
+using OrcaCore.Engine.Durable.Outbox;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
@@ -9,14 +10,16 @@ namespace OrcaCore.Engine.Durable.Execution;
 internal sealed class DurableCommitPipeline(
     IWorkflowEventStore eventStore,
     DurableCommitMaterializer commitMaterializer,
-    DurableResourcePoolCommitEffects resourcePoolCommitEffects)
+    DurableResourcePoolCommitEffects resourcePoolCommitEffects,
+    Action<InstanceId>? onTerminalCommitted = null)
 {
     internal async Task<DurableCommandResult> CommitAsync(
         InstanceId instanceId,
         DurableWorkflowAggregate aggregate,
         DurableDecision decision,
         DurableInboxDelivery? inboxDelivery,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DurableLifecyclePublicationContext? lifecycleContext = null)
     {
         ArgumentNullException.ThrowIfNull(aggregate);
         ArgumentNullException.ThrowIfNull(decision);
@@ -32,7 +35,7 @@ internal sealed class DurableCommitPipeline(
                 .ConfigureAwait(false);
         }
 
-        var batch = commitMaterializer.CreateBatch(instanceId, aggregate.StreamVersion, decision, aggregate, inboxDelivery);
+        var batch = commitMaterializer.CreateBatch(instanceId, aggregate.StreamVersion, decision, aggregate, inboxDelivery, lifecycleContext);
         var dagJoin = await DurableDagTerminalNotice.CreateAsync(eventStore, aggregate, decision, cancellationToken).ConfigureAwait(false);
         if (dagJoin is not null) batch = batch with { OutboxRecords = batch.OutboxRecords.Concat([dagJoin]).ToArray() };
         var appendResult = await eventStore
@@ -53,6 +56,8 @@ internal sealed class DurableCommitPipeline(
                 aggregate.StreamVersion);
         }
 
+        if (decision.Events.Any(row => row is WorkflowCompletedEvent || row is WorkflowTerminalEvent))
+            onTerminalCommitted?.Invoke(instanceId);
         await resourcePoolCommitEffects.ReleaseCommittedTicketsAsync(decision.Events, decision.Checkpoint, cancellationToken)
             .ConfigureAwait(false);
         var version = appendResult.Value.NewVersion;

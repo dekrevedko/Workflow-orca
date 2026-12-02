@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 47,
+  "names": [
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.RequestedCancellation_IsNotAnEligibleDeadlineRetry(area: \"branch\", byOperator: False)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.RequestedCancellation_IsNotAnEligibleDeadlineRetry(area: \"branch\", byOperator: True)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.RequestedCancellation_IsNotAnEligibleDeadlineRetry(area: \"item\", byOperator: False)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.RequestedCancellation_IsNotAnEligibleDeadlineRetry(area: \"item\", byOperator: True)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.RequestedCancellation_IsNotAnEligibleDeadlineRetry(area: \"root\", byOperator: False)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.RequestedCancellation_IsNotAnEligibleDeadlineRetry(area: \"root\", byOperator: True)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.CancellationStillWinsWhenAnotherHostCommitsAWakeBeforeFinalization(wake: \"delay\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.CancellationStillWinsWhenAnotherHostCommitsAWakeBeforeFinalization(wake: \"wait-match\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableCoherentLoadTests.CancellationStillWinsWhenAnotherHostCommitsAWakeBeforeFinalization(wake: \"wait-timeout\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.ActualProducer_CarriesCommittedNamedStepIdentityIncludingStructuredFailure(mode: \"branch\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.ActualProducer_CarriesCommittedNamedStepIdentityIncludingStructuredFailure(mode: \"failure\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.ActualProducer_CarriesCommittedNamedStepIdentityIncludingStructuredFailure(mode: \"item\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.ActualProducer_CarriesCommittedNamedStepIdentityIncludingStructuredFailure(mode: \"success\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"completed\", expected: \"InstanceCompleted\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"completed_pair\", expected: \"InstanceCompleted\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"failure\", expected: \"StepFailed\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"fired\", expected: \"InstanceResumed\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"park\", expected: \"InstanceParked\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"request\", expected: \"InstanceCancellationRequested\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"rollover\", expected: \"InstanceContinuedAsNew\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"started\", expected: \"InstanceStarted\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"step\", expected: \"StepCompleted\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"structured\", expected: \"StepFailed\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"terminal_Cancelled\", expected: \"InstanceCancelled\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"terminal_Completed\", expected: \"InstanceCompleted\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"terminal_Failed\", expected: \"InstanceFailed\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"terminal_Terminated\", expected: \"InstanceTerminated\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"terminal_TimedOut\", expected: \"InstanceTimedOut\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"timer\", expected: \"InstanceSuspended\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"unpark\", expected: \"InstanceUnparked\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"wait\", expected: \"InstanceSuspended\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"wake\", expected: \"InstanceResumed\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CommittedFactWire_PreservesMappingPositionAndCommandIdentity(scenario: \"yield\", expected: \"\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CompletionReplyLoss_ReplaysExactCommittedPublicationWithoutDuplicating(afterApply: False)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.CompletionReplyLoss_ReplaysExactCommittedPublicationWithoutDuplicating(afterApply: True)",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.InternalDispatch_PreservesIdentityReleaseAndPoisonDetails(mode: \"cancel\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.InternalDispatch_PreservesIdentityReleaseAndPoisonDetails(mode: \"detailed\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.InternalDispatch_PreservesIdentityReleaseAndPoisonDetails(mode: \"detailed-no-code\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.InternalDispatch_PreservesIdentityReleaseAndPoisonDetails(mode: \"other-kind\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.InternalDispatch_PreservesIdentityReleaseAndPoisonDetails(mode: \"plain-permanent\")",
+    "OrcaCore.Engine.Durable.Tests.Events.DurableLifecycleOutboxTests.InternalDispatch_PreservesIdentityReleaseAndPoisonDetails(mode: \"retry\")",
+    "OrcaCore.Engine.Durable.Tests.Facade.DurableLifecycleFacadeTests.CancellationRequest_IsObservableAndIdempotentWhileStepRemainsInFlight",
+    "OrcaCore.Engine.Durable.Tests.Facade.DurableLifecycleFacadeTests.ConcurrentTerminationRequests_AreClassifiedFromTheSerializedWinner",
+    "OrcaCore.Engine.Durable.Tests.Facade.DurableLifecycleFacadeTests.ReplacementHost_FinalizesPersistedCancellationRequest",
+    "OrcaCore.Engine.Durable.Tests.Facade.DurableOutputObservationTests.RemoteTerminationAndSubsequentPurgeSurfaceTypedOutcomes(purge: False)",
+    "OrcaCore.Engine.Durable.Tests.Facade.DurableOutputObservationTests.RemoteTerminationAndSubsequentPurgeSurfaceTypedOutcomes(purge: True)",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.VersionBindingInboxPoisonFailure_RemainsRetryableInsteadOfBeingDispatched"
+  ],
+  "sourceTestPath": "tests/OrcaCore.Engine.Durable.Tests/Events/DurableLifecycleOutboxTests.cs",
+  "sourceTestSha256": "0519d450c78c557ee193ed230da7e7d3ba21acbc70ab8c7266ee45d452e80729",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableStepOutcomeConformanceTests.cs",
+      "sha256": "13fd5d601014fde31a315dd5dbd1103a0432cbb9f3a2516b3bf2e3526f1a783c"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Events/DurableCoherentLoadTests.cs",
+      "sha256": "ae68e76d8a2a83fd7b6acc241073cb0c206d5d679b1350a2eed3e295113efdd2"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Events/DurableLifecycleOutboxTests.cs",
+      "sha256": "0519d450c78c557ee193ed230da7e7d3ba21acbc70ab8c7266ee45d452e80729"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableLifecycleFacadeTests.cs",
+      "sha256": "d6d36c5749228cf6f537fa6381e68205c7bc734684212995a25ed7a847c3fa25"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableOutputObservationTests.cs",
+      "sha256": "207e4f2e5952a9610133e88cdf5109a667285570154cbc6501b8618d21301b42"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableRecoveryTests.cs",
+      "sha256": "1218229f2c0e998da34807583473b530abac90feb91d90bee97e7b2c8c4dde42"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Support/DurableTestProvider.cs",
+      "sha256": "634ad2d1832b6bb011dccb47874a65b2b55c2e939d931d7e961a0d8914b305fd"
+    }
+  ]
+}

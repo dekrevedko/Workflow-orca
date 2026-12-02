@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Safety",
+    "kind": "normal",
+    "config": "Safety.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Progress",
+    "kind": "normal",
+    "config": "Progress.cfg",
+    "expected": ""
+  },
+  {
+    "name": "StoppedHandoffRecovery",
+    "kind": "witness",
+    "config": "StoppedHandoffRecovery.cfg",
+    "expected": "NoStoppedHandoffRecovery"
+  },
+  {
+    "name": "AllowStoppedAClaim",
+    "kind": "mutation",
+    "config": "AllowStoppedAClaim.cfg",
+    "expected": "NoPostStopClaim"
+  },
+  {
+    "name": "NoReplacement",
+    "kind": "assumption",
+    "config": "NoReplacement.cfg",
+    "expected": "RecoveredAfterStoppedMatch"
+  }
+]

@@ -32,6 +32,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Record actual integrated checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -AllowIntegratedMerge -OutputPath .codex-run/ci-checkout.json
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
@@ -65,13 +69,13 @@ jobs:
           --no-build -c Release --logger trx
           --collect:"XPlat Code Coverage" --results-directory TestResults &&
           dotnet test
-          tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj
-          --no-build -c Release --logger trx
-          --collect:"XPlat Code Coverage" --results-directory TestResults &&
-          dotnet test
           tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj
           --no-build -c Release --logger trx
           --collect:"XPlat Code Coverage" --results-directory TestResults
+
+      - name: Exact ordinary Hosting tests without Linux Docker
+        shell: pwsh
+        run: ./scripts/verification/Invoke-OrdinaryHostingQualification.ps1 -Lane NonDocker -NoBuild -CollectCoverage -OutputDirectory TestResults/Hosting
 
       - name: Build exact local feed for contract certification
         shell: pwsh
@@ -154,7 +158,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unit-results
-          path: TestResults
+          include-hidden-files: true
+          path: |
+            TestResults
+            .codex-run/ci-checkout.json
 
   providers:
     name: container + integration tests
@@ -163,6 +170,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Record actual integrated provider checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -AllowIntegratedMerge -OutputPath .codex-run/ci-providers-checkout.json
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -192,7 +203,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: provider-results
-          path: TestResults
+          include-hidden-files: true
+          path: |
+            TestResults
+            .codex-run/ci-providers-checkout.json
 
   packages:
     name: pack + clean consumer
@@ -202,6 +216,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Record actual integrated package checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -AllowIntegratedMerge -OutputPath .codex-run/ci-packages-checkout.json
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
@@ -228,7 +245,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: orcacore-packages
+          include-hidden-files: true
           path: |
             artifacts/packages/*.nupkg
             artifacts/packages/SHA256SUMS
+            .codex-run/ci-packages-checkout.json
           if-no-files-found: error

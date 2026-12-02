@@ -51,7 +51,38 @@ public sealed partial class OpenSpecCorpusGuards
         ValidateTaskReference(root, new(SqlSupportChange, "1.2", state));
         ValidateTaskReference(root, new(SqlSupportChange, "2.1", state));
         return ValidateAmendmentOwners(root, active, contract, SqlSupportChange, SqlSupportSynchronized,
-            (path, text) => BeforeReadinessWaitGuide(root, path, BeforeAddressedWake(root, path, text)));
+            (path, text) => BeforeReadinessWaitGuide(root, path, BeforeAddressedWake(root, path, BeforeSqlContinuationIntegration(root, path, text, false))));
+    }
+
+    // The two approved changes commute; validate both entire parent paths before
+    // projecting either. This is an exact integration pin, not an edit exemption.
+    internal static string BeforeSqlContinuationIntegration(string root, string path, string current, bool removeSql)
+    {
+        current = BeforeDurableMetadata(root, path, current);
+        var combinedHash = path switch
+        {
+            "docs/specs/12-acceptance-criteria.md" => "0bda32ee26c40eb7a31240562d4b3d2c06d994e9e2089d09fb37fcdad05d0e93",
+            "docs/specs/17-selected-mode-capability-matrix.md" => "ba4f73f27bc048b14684827e3b6447c6cbdb0f23747d4e125d06ac8e3153f372",
+            _ => null
+        };
+        if (combinedHash is null || Sha256(current) != combinedHash) return current;
+        var continuationParent = DagFacadeApprovedHistory.TextAt(root, "9dbc68c6", path);
+        var sqlParent = DagFacadeApprovedHistory.TextAt(root, "ed1caad9de2a0af3f74abbedd7661f8d9c0f6671", path);
+        var sql = ReadSqlSupportContract(root).GetProperty("documents").EnumerateArray()
+            .Single(row => row.GetProperty("path").GetString() == path);
+        ApplyAmendmentDocumentEdits(continuationParent, sql).Should().Be(current);
+        var continuation = ReadContinuationAmendment(root).GetProperty("edits").EnumerateArray()
+            .Single(row => row.GetProperty("path").GetString() == path);
+        var combined = sqlParent;
+        foreach (var edit in continuation.GetProperty("replacements").EnumerateArray())
+        {
+            var before = edit.GetProperty("before").GetString()!;
+            combined.Split(before, StringSplitOptions.None).Should().HaveCount(2);
+            combined = combined.Replace(before, edit.GetProperty("after").GetString()!, StringComparison.Ordinal);
+        }
+        combined += continuation.GetProperty("append").GetString();
+        combined.Should().Be(current);
+        return removeSql ? continuationParent : sqlParent;
     }
 
     private static string BeforeReadinessWaitGuide(string root, string path, string current)
@@ -65,7 +96,7 @@ public sealed partial class OpenSpecCorpusGuards
     internal static string BeforeSqlSupport(string root, string path, string current)
     {
         if (!SqlSupportSynchronized) return current;
-        current = BeforeReadinessWaitGuide(root, path, current);
+        current = BeforeSqlContinuationIntegration(root, path, BeforeReadinessWaitGuide(root, path, current), false);
         var contract = ReadSqlSupportContract(root);
         var row = contract.GetProperty("documents").EnumerateArray().SingleOrDefault(item => item.GetProperty("path").GetString() == path);
         if (row.ValueKind != JsonValueKind.Undefined)

@@ -30,8 +30,8 @@ $revision = (& git -C $repo rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve source revision.' }
 $dirty = (& git -C $repo diff --binary HEAD | Out-String)
 $dirtyHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($dirty)))
-$sourceFiles = @(& git -C $repo ls-files --cached --others --exclude-standard -- src/OrcaCore.Engine.Durable src/OrcaCore.Providers.InMemory src/OrcaCore.Provider.Abstractions tests/OrcaCore.Engine.Durable.Tests src/OrcaCore.Engine.Ephemeral src/OrcaCore.Abstractions src/OrcaCore.Core tests/OrcaCore.Engine.Ephemeral.Tests tests/OrcaCore.TestSupport verification/tla scripts/verification .github/workflows/wait-ownership.yml .github/workflows/start-idempotency.yml .github/workflows/durable-wait-handoff.yml openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla openspec/specs/wait-ownership-model-verification docs/specs/05-requirements-events-waits-timers.md docs/specs/16-requirements-durable-driver.md docs/specs/09-requirements-management-operations.md openspec/specs/durable-runtime openspec/specs/event-routing-and-waits openspec/specs/management-and-querying Directory.* global.json)
-if ($ModuleName -in @('ContinuationLease','EventTimeout','ResourceGrant','ResourcePoolResize','DurableStepOutcome','LateProtectedStep','GrantWake','LeaseConfirmationRace')) {
+$sourceFiles = @(& git -C $repo ls-files --cached --others --exclude-standard -- src/OrcaCore.Engine.Durable src/OrcaCore.Providers.InMemory src/OrcaCore.Provider.Abstractions tests/OrcaCore.Engine.Durable.Tests src/OrcaCore.Engine.Ephemeral src/OrcaCore.Abstractions src/OrcaCore.Core tests/OrcaCore.Engine.Ephemeral.Tests tests/OrcaCore.TestSupport verification/tla scripts/verification .github/workflows/wait-ownership.yml .github/workflows/start-idempotency.yml .github/workflows/ephemeral-protocols.yml .github/workflows/durable-protocols.yml .github/workflows/durable-wait-handoff.yml openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla openspec/specs/wait-ownership-model-verification docs/specs/05-requirements-events-waits-timers.md docs/specs/16-requirements-durable-driver.md docs/specs/09-requirements-management-operations.md openspec/specs/durable-runtime openspec/specs/event-routing-and-waits openspec/specs/management-and-querying Directory.* global.json)
+if ($ModuleName -in @('DurableStopHandoff','ContinuationReset','ContinuationOverlap','ContinuationOrigin','DurableWaitHandoff', 'ContinuationLease','EventTimeout','ResourceGrant','GrantOwnershipProof','LeaseDispatch','MultiPoolAdmission','ResourcePoolResize','DurableStepOutcome','LateProtectedStep','GrantWake','LeaseConfirmationRace')) {
     $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- src/OrcaCore.Providers.PostgreSql src/OrcaCore.Providers.SqlServer src/OrcaCore.Runtime.Protocol src/OrcaCore.Durable.Hosting tests/OrcaCore.Hosting.Tests tests/OrcaCore.ProviderCertification tests/OrcaCore.Providers.PostgreSql.Tests tests/OrcaCore.Providers.SqlServer.Tests docs/durable-driver-lane-host.md .github/workflows/ci.yml)
 }
 if ($ModuleName -in @('LateProtectedStep','GrantWake')) {
@@ -40,8 +40,25 @@ if ($ModuleName -in @('LateProtectedStep','GrantWake')) {
 if ($ModuleName -eq 'LeaseConfirmationRace') {
     $sourceFiles += @('.github/workflows/lease-confirmation-race.yml', 'docs/specs/17-selected-mode-capability-matrix.md')
 }
+if ($ModuleName -eq 'DurableStopHandoff') {
+    $sourceFiles += @('openspec/specs/durable-persistence-and-outbox/spec.md', 'openspec/specs/quality-and-verification/spec.md')
+}
 if ($ModuleName -eq 'DurableStepOutcome') {
     $sourceFiles += @('.github/workflows/durable-step-outcome.yml', 'openspec/specs/workflow-contracts/spec.md')
+}
+if ($ModuleName -in @('EphemeralAttemptElection','EphemeralRetryCapacity','EphemeralShutdown','EphemeralResourceGrant','EphemeralStructuredJoin','EphemeralContinuation','EphemeralRetentionEligibility')) {
+    $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- openspec/specs/quality-and-verification openspec/specs/workflow-authoring openspec/specs/workflow-contracts openspec/specs/structured-fiber-execution openspec/specs/runtime-resource-governance docs/implementation/tla-verification-coverage-plan-2026-11-27.md)
+    $sourceFiles += @('tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs', 'tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json', 'tests/OrcaCore.DeveloperSurface.Guards/Fixtures/immutable-document-history.json', 'openspec/changes/reshape-developer-facing-interfaces/tasks.md')
+}
+if ($ModuleName -eq 'EphemeralShutdown') {
+    $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- openspec/changes/add-ephemeral-host-shutdown tests/OrcaCore.DeveloperSurface.Guards/CompileFixtures/EphemeralShutdownConstruction)
+    $sourceFiles += @('tests/OrcaCore.DeveloperSurface.Guards/EphemeralShutdownSurfaceGuards.cs', 'tests/OrcaCore.DeveloperSurface.Guards/EphemeralShutdownTransitionGuards.cs')
+}
+if ($ModuleName -eq 'EphemeralResourceGrant') {
+    $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- tests/OrcaCore.DeveloperSurface.Guards/PackageSourceProvenance.cs tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json tests/OrcaCore.DeveloperSurface.Guards/capture-package-source-provenance.ps1 tests/OrcaCore.DeveloperSurface.Guards/pack-exact-package-feed.ps1 tests/OrcaCore.DeveloperSurface.Guards/PublicApiBaselineGuards.cs)
+}
+if ($ModuleName -eq 'EphemeralContinuation') {
+    $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- openspec/changes/repair-ephemeral-continuation-commit-boundaries openspec/specs/ephemeral-continuation-ownership tests/OrcaCore.DeveloperSurface.Guards tests/OrcaCore.Core.Tests/Contracts/EventEnvelopeContractTests.cs docs/specs/12-acceptance-criteria.md docs/specs/17-selected-mode-capability-matrix.md)
 }
 if ($ModuleName -eq 'ResourceGrant') {
     $sourceFiles += @('.github/workflows/durable-resource-grant.yml', 'docs/specs/10-provider-model-and-extensibility.md', 'docs/specs/12-acceptance-criteria.md', 'docs/implementation/00-stack-decisions.md')
@@ -49,9 +66,14 @@ if ($ModuleName -eq 'ResourceGrant') {
 if ($ModuleName -eq 'DagChildJoin') {
     $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- src/OrcaCore.Runtime.Protocol src/OrcaCore.Durable.Hosting src/OrcaCore.Providers.PostgreSql src/OrcaCore.Providers.SqlServer tests/OrcaCore.Hosting.Tests docs/specs/08-requirements-composition.md .github/workflows/dag-child-join.yml)
 }
+if ($ModuleName -in @('GrantOwnershipProof','LeaseDispatch','MultiPoolAdmission','ResourcePoolResize','ResourceGrant','GrantWake','LateProtectedStep','LeaseConfirmationRace')) {
+    $sourceFiles += @('openspec/changes/reshape-developer-facing-interfaces/tasks.md')
+    $sourceFiles += @('openspec/specs/runtime-resource-governance/spec.md', 'docs/specs/17-selected-mode-capability-matrix.md', 'docs/implementation/tla-resource-governance-verification-plan-2026-11-29.md', '.github/workflows/resource-governance.yml')
+}
 if ($ModuleName -eq 'ResourcePoolResize') {
     $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- openspec/changes/grant-fifo-waiters-on-pool-upsize)
 }
+$sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- docs/normative-source-map.md docs/prerelease-notes.md tests/OrcaCore.Core.Tests tests/OrcaCore.DeveloperSurface.Guards openspec/specs/durable-persistence-and-outbox openspec/specs/quality-and-verification openspec/specs/workflow-contracts .github/workflows/ci.yml)
 $hashes = @($sourceFiles | Sort-Object -Unique | Where-Object { $_ -notlike '*/evidence/*' -and $_ -notlike '*_TTrace*' -and (Test-Path -LiteralPath (Join-Path $repo $_) -PathType Leaf) } | ForEach-Object {
     [ordered]@{ path = $_; sha256 = (Get-FileHash -LiteralPath (Join-Path $repo $_) -Algorithm SHA256).Hash }
 })
@@ -102,7 +124,7 @@ foreach ($entry in $selected) {
             $status = 'passed'; $reason = 'Complete exploration; all configured properties passed.'
         } elseif ($violations.Count) { $reason = 'Invariant violation: ' + ($violations -join ', ') }
     } elseif ($entry.kind -in @('mutation','witness')) {
-        if ($exitCode -ne 0 -and !$toolError -and $trace -and $violations.Count -eq 1 -and $violations[0] -eq $entry.expected) {
+        if ($exitCode -eq 12 -and !$toolError -and !$temporal -and $trace -and $violations.Count -eq 1 -and $violations[0] -eq $entry.expected) {
             $status = 'expected-counterexample'; $reason = "Detected $($entry.expected)."
         }
     } elseif ($entry.kind -eq 'assumption') {
@@ -111,7 +133,7 @@ foreach ($entry in $selected) {
         $config = [regex]::Replace($config, '(?m)\\\*.*$', '')
         $propertyBlocks = [regex]::Matches($config, '(?ms)^[ \t]*PROPERT(?:Y|IES)[ \t]+(?<body>.*?)(?=^[ \t]*(?:SPECIFICATION|INIT|NEXT|CONSTANTS?|INVARIANTS?|PROPERT(?:Y|IES)|CONSTRAINTS?|ACTION_CONSTRAINTS?|SYMMETRY|VIEW|ALIAS|CHECK_DEADLOCK|POSTCONDITION)[ \t]|\z)')
         $soleExpectedProperty = $propertyBlocks.Count -eq 1 -and $propertyBlocks[0].Groups['body'].Value.Trim() -ceq $entry.expected
-        if ($exitCode -ne 0 -and !$toolError -and !$violations.Count -and $temporal -and $trace -and
+        if ($exitCode -eq 13 -and !$toolError -and !$violations.Count -and $temporal -and $trace -and
             $soleExpectedProperty) {
             $status = 'expected-counterexample'; $reason = "Temporal counterexample for sole property $($entry.expected)."
         } elseif (!$soleExpectedProperty) {

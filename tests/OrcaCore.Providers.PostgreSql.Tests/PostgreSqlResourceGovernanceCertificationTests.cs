@@ -93,6 +93,7 @@ public sealed class PostgreSqlResourceGovernanceCertificationTests(PostgreSqlRes
     {
         private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:17-alpine").Build();
         internal NpgsqlDataSource DataSource { get; private set; } = null!;
+        internal string ConnectionString => container.GetConnectionString();
 
         public async ValueTask InitializeAsync()
         {

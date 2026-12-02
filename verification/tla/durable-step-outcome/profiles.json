@@ -88,5 +88,11 @@
     "kind": "assumption",
     "config": "NoRecovery.cfg",
     "expected": "Settles"
+  },
+  {
+    "name": "LateBusinessElection",
+    "kind": "mutation",
+    "config": "LateBusinessElection.cfg",
+    "expected": "TimelyBusinessSelection"
   }
 ]

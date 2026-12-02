@@ -96,6 +96,45 @@ internal sealed class DurableStepThrottleCoordinator
         return new DurableStepThrottleLease(throttle);
     }
 
+    internal async ValueTask<DurableStepThrottleLease?> EnterBeforeDeadlineAsync(
+        Type stepType, DateTimeOffset deadline, TimeProvider timeProvider, CancellationToken cancellationToken)
+    {
+        if (deadline <= timeProvider.GetUtcNow()) return null;
+        using var waitStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var entering = EnterAsync(stepType, waitStop.Token).AsTask();
+        var transferred = false;
+        try
+        {
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var remaining = deadline - timeProvider.GetUtcNow();
+                if (remaining <= TimeSpan.Zero) return null;
+                if (entering.IsCompleted)
+                {
+                    var lease = await entering.ConfigureAwait(false);
+                    if (deadline <= timeProvider.GetUtcNow()) return null;
+                    transferred = true; return lease;
+                }
+                using var tickStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                var interval = remaining > TimeSpan.FromDays(1) ? TimeSpan.FromDays(1)
+                    : TimeSpan.FromMilliseconds(Math.Max(1, Math.Ceiling(remaining.TotalMilliseconds)));
+                try { await Task.WhenAny(entering, Task.Delay(interval, timeProvider, tickStop.Token)).ConfigureAwait(false); }
+                finally { await tickStop.CancelAsync().ConfigureAwait(false); }
+                // A wall-clock regression re-arms the original absolute deadline.
+            }
+        }
+        finally
+        {
+            if (!transferred)
+            {
+                await waitStop.CancelAsync().ConfigureAwait(false);
+                try { await (await entering.ConfigureAwait(false)).DisposeAsync().ConfigureAwait(false); }
+                catch (OperationCanceledException) when (waitStop.IsCancellationRequested) { }
+            }
+        }
+    }
+
     internal IReadOnlyList<StepThrottleDebugSnapshot> Snapshot() =>
         throttles.Values
             .OrderBy(throttle => throttle.StepType.FullName, StringComparer.Ordinal)

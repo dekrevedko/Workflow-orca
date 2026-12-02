@@ -1,0 +1,325 @@
+{
+  "schemaVersion": 1,
+  "case": "R03",
+  "sourceInputs": [
+    {
+      "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
+      "sha256": "1e0f1ebdebfbc8b37acc59e468458444c1a1d7f0f75ece01cf6cf5bdc60589f9"
+    },
+    {
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.Ownership.cs",
+      "sha256": "bad536cc4e570a08e448df277e9aa21a620f464154805068d7e598de98dacb2d"
+    },
+    {
+      "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
+      "sha256": "8be5527f355008fd2f9eb689fa70fbf9bc94105457fef2daeb280e7f32666ca4"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Initialization.cs",
+      "sha256": "7931997eca17c8d166ba26cdf3caaac848ad555835a73a8bc5d6dd32a4a8a56f"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseOwnership.cs",
+      "sha256": "2a793548c105e1bbb4018dcce5f71ed3ffadd629ecbb3b44f831421b8a46fc9c"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseReconciliation.cs",
+      "sha256": "9a5d9789e58a9c8e3996b8521f9cbac2cc7ced21641ff358a40135c99ccd30f3"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs",
+      "sha256": "709d8d8e214bbcb9727b045a118beb5ebbe7bd3aa5711b2711356db633169126"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandProcessor.cs",
+      "sha256": "0b98a5b4bf01047a4f7433722bb0550fab47248a4aba7c020732bb5132d3aa9e"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/ResourceGovernance/DurableResourceLeaseCommitBarriers.cs",
+      "sha256": "9ebed2e6495aaa32fc2c9083a9730feed39dfdf11dbe4636917bd4a96946e99a"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/ResourceGovernance/IDurableResourceLeaseOwnershipStore.cs",
+      "sha256": "ae9179504992ede37cf82718a6240b7cb5ee6d1544e84d4f083fe2a1d9191b92"
+    },
+    {
+      "path": "src/OrcaCore.Providers.InMemory/InMemoryResourceGovernanceStore.cs",
+      "sha256": "4cdae537d678938408b141e75f161afa6b12e05ecd0fd231b7bb3a09745d1525"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
+      "sha256": "971fca677bd74bbfb42d2a2c41ee3fdd2285954abc1778c237edcd602f921d79"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.AtomicAdmission.cs",
+      "sha256": "1c38bb9fd02fb07b686790d64d42ff7c04635381fe537bb3b409aa7f474c2a50"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.Recovery.cs",
+      "sha256": "4adb9f7fc4695bae572096a9d9cf52fc384d5260364e09cc954958dc805a051e"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.cs",
+      "sha256": "16f13aca38e4ab76716ca653384d179ea3972ed2fc10057429b22170754183d8"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceLeaseBarrierCertificationTests.cs",
+      "sha256": "faae772d2083cf764f3b96a7b156b29d1ef81f639d63e5f04315fd37b1ad3f75"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceOwnershipTests.cs",
+      "sha256": "afeb64c4e1cb4fc7850fbc8c357afae1d509471d3322f8255c6bbfbf8ee66c11"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.ActivationRace.cs",
+      "sha256": "79bfd6a46fdbe2285a3624378fa69a4ca1965c571d657793a90f1ce75d956ba6"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.Compatibility.cs",
+      "sha256": "d7d716502abad153e177749150f0f0b6089ee46fd13a09351fa54133a03893cb"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.Integrity.cs",
+      "sha256": "93f1db166714bd4a2fdf15328acee3b70af7bec7d2fda2473c1ce1f1b144a6ce"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.Schedules.cs",
+      "sha256": "421aedc2d5bd585180346983c0e62fd631b78a3196598b3a5d201d86ed162819"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.cs",
+      "sha256": "95a44f486eaff52d9a1d63522fe453858fdb56f64c1c785a4a331c98731f5b0e"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipConfirmationTests.cs",
+      "sha256": "ff1aa051ad8d3243cfd756f27ed9d2c09c98b114b585249f6fc038de47cc4dc5"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipProcessCertification.cs",
+      "sha256": "738891b41021a79cdf93906b5c10bdc54bd156ae3eec285431ddf9bfc098f0d1"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/Section7GovernanceScenarioHost.cs",
+      "sha256": "ee634feab3eb02e5119746eca724136fe7b84019ab83ba86ea5670f024fdccf7"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
+      "sha256": "7d2473280ef52294fe3d8b463174dff72c0ae5f0621acc53ffdeac57ad7b84f5"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceGovernanceCertificationTests.cs",
+      "sha256": "b26843d3b5973e362977b8a7c8692b1640a198750bdeb025855109fedd8c6c9d"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceOwnershipProcessTests.cs",
+      "sha256": "1c2096a7eb23b41b27cab59ddedf9d6f4a3b6e83705495907acd3a9dd8605197"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceOwnershipTests.cs",
+      "sha256": "e4ca19ff89f9aa9193c084a1f0a3e5ff811a24a57594c4e07fb5100f83885f84"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
+      "sha256": "b1f32a55e40152eedb0aea616d697d70bca2d9a1bf695175e7cb5a697eb10ee8"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceOwnershipProcessTests.cs",
+      "sha256": "36104434974384c00f81ca4ac83dab01697693017fc1f615e104bcd989119e30"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceOwnershipTests.cs",
+      "sha256": "294018ab6a355599429aae2d427a033ae47580ce7d538f1c749cf143d2c5a8e9"
+    }
+  ],
+  "providers": [
+    {
+      "id": "InMemory",
+      "project": "tests/OrcaCore.ProviderCertification",
+      "filter": "FullyQualifiedName~InMemoryResourceOwnershipTests",
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ActivationCasLoser)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ActivationCut)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ActualAdmissionCheckpoint)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ConcurrentConfirmation)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ConfirmationCut)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: CorruptOriginAtReplay)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: DirectAdoptionAfterDrift)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: FutureConfirmation)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: FutureOrigin)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: FutureOriginAtReplay)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: GovernanceChangesBeforeConfirmation)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyAttemptInFlight)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyHeld)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyHeldObserved)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyJournalWithReview)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyJournalledActivation)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: MissingSecondTicket)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: NullConfirmationProof)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: NullReservationProof)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: OwnerChangesBeforeConfirmation)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PartialCacheMissingSecond)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PartialLexicalCache)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PendingCut)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PreActivationClosure)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PreJournalMissingAll)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PreJournalMissingSecond)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PreJournalReplacedSecond)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PromotedPartialDamage)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PromotionAdoptionAfterDrift)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PromotionCutIsolation)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ReplacedSecondTicket)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ReservationCut)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ReviewMarkReplay)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: StableTokenMismatch)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: StopReceiptGap)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: TwoSiblingActivations)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: WrongReplaySubset)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: WrongRequestFiber)",
+        "OrcaCore.ProviderCertification.InMemoryResourceOwnershipTests.ResourceOwnership_Protocol(schedule: WrongRequestUnits)"
+      ],
+      "flankNames": []
+    },
+    {
+      "id": "PostgreSql",
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests",
+      "filter": "FullyQualifiedName~PostgreSqlResourceOwnershipTests|FullyQualifiedName~ResourceGrant_ActiveWinnerRetainsTicket|FullyQualifiedName~ResourceGrant_Recovery",
+      "names": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ActivationCasLoser)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ActivationCut)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ActualAdmissionCheckpoint)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ConcurrentConfirmation)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ConfirmationCut)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: CorruptOriginAtReplay)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: DirectAdoptionAfterDrift)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: FutureConfirmation)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: FutureOrigin)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: FutureOriginAtReplay)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: GovernanceChangesBeforeConfirmation)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyAttemptInFlight)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyHeld)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyHeldObserved)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyJournalWithReview)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyJournalledActivation)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: MissingSecondTicket)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: NullConfirmationProof)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: NullReservationProof)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: OwnerChangesBeforeConfirmation)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PartialCacheMissingSecond)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PartialLexicalCache)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PendingCut)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PreActivationClosure)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PreJournalMissingAll)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PreJournalMissingSecond)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PreJournalReplacedSecond)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PromotedPartialDamage)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PromotionAdoptionAfterDrift)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PromotionCutIsolation)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ReplacedSecondTicket)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ReservationCut)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ReviewMarkReplay)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: StableTokenMismatch)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: StopReceiptGap)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: TwoSiblingActivations)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: WrongReplaySubset)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: WrongRequestFiber)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipTests.ResourceOwnership_Protocol(schedule: WrongRequestUnits)"
+      ],
+      "flankNames": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceGrant_ActiveWinnerRetainsTicket(competingAppend: False)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceGrant_ActiveWinnerRetainsTicket(competingAppend: True)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceGrant_Recovery(schedule: ResumeReserved)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceGrant_Recovery(schedule: CloseReserved)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceGrant_Recovery(schedule: CloseEmpty)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceGrant_Recovery(schedule: CloseJournalled)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceGrant_Recovery(schedule: ResumePromoted)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceGrant_Recovery(schedule: CloseQueued)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceGrant_Recovery(schedule: CancelEmpty)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceGrant_Recovery(schedule: ReceiptReplay)"
+      ],
+      "processFilter": "FullyQualifiedName~PostgreSqlResourceOwnershipProcessTests",
+      "processNames": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipProcessTests.ResourceOwnership_ProcessDeath(cut: 0)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipProcessTests.ResourceOwnership_ProcessDeath(cut: 1)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipProcessTests.ResourceOwnership_ProcessDeath(cut: 2)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceOwnershipProcessTests.ResourceOwnership_ProcessDeath(cut: 3)"
+      ]
+    },
+    {
+      "id": "SqlServer",
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests",
+      "filter": "FullyQualifiedName~SqlServerResourceOwnershipTests|FullyQualifiedName~ResourceGrant_ActiveWinnerRetainsTicket|FullyQualifiedName~ResourceGrant_Recovery",
+      "names": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ActivationCasLoser)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ActivationCut)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ActualAdmissionCheckpoint)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ConcurrentConfirmation)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ConfirmationCut)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: CorruptOriginAtReplay)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: DirectAdoptionAfterDrift)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: FutureConfirmation)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: FutureOrigin)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: FutureOriginAtReplay)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: GovernanceChangesBeforeConfirmation)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyAttemptInFlight)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyHeld)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyHeldObserved)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyJournalWithReview)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: LegacyJournalledActivation)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: MissingSecondTicket)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: NullConfirmationProof)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: NullReservationProof)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: OwnerChangesBeforeConfirmation)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PartialCacheMissingSecond)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PartialLexicalCache)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PendingCut)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PreActivationClosure)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PreJournalMissingAll)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PreJournalMissingSecond)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PreJournalReplacedSecond)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PromotedPartialDamage)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PromotionAdoptionAfterDrift)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: PromotionCutIsolation)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ReplacedSecondTicket)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ReservationCut)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: ReviewMarkReplay)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: StableTokenMismatch)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: StopReceiptGap)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: TwoSiblingActivations)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: WrongReplaySubset)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: WrongRequestFiber)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipTests.ResourceOwnership_Protocol(schedule: WrongRequestUnits)"
+      ],
+      "flankNames": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceGrant_ActiveWinnerRetainsTicket(competingAppend: False)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceGrant_ActiveWinnerRetainsTicket(competingAppend: True)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceGrant_Recovery(schedule: ResumeReserved)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceGrant_Recovery(schedule: CloseReserved)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceGrant_Recovery(schedule: CloseEmpty)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceGrant_Recovery(schedule: CloseJournalled)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceGrant_Recovery(schedule: ResumePromoted)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceGrant_Recovery(schedule: CloseQueued)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceGrant_Recovery(schedule: CancelEmpty)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceGrant_Recovery(schedule: ReceiptReplay)"
+      ],
+      "processFilter": "FullyQualifiedName~SqlServerResourceOwnershipProcessTests",
+      "processNames": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipProcessTests.ResourceOwnership_ProcessDeath(cut: 0)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipProcessTests.ResourceOwnership_ProcessDeath(cut: 1)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipProcessTests.ResourceOwnership_ProcessDeath(cut: 2)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceOwnershipProcessTests.ResourceOwnership_ProcessDeath(cut: 3)"
+      ]
+    }
+  ],
+  "unitNames": [
+    "OrcaCore.ProviderCertification.ResourceOwnershipConfirmationTests.BarrierFact_ConstructorDefendsTicketSnapshot",
+    "OrcaCore.ProviderCertification.ResourceOwnershipConfirmationTests.BarrierFact_EqualityUsesWholeTicketValue",
+    "OrcaCore.ProviderCertification.ResourceOwnershipConfirmationTests.BarrierFact_RoundtripPreservesStructuralValueAndSnapshot",
+    "OrcaCore.ProviderCertification.ResourceOwnershipConfirmationTests.BarrierFact_WithDefendsTicketSnapshot",
+    "OrcaCore.ProviderCertification.ResourceOwnershipConfirmationTests.NullGate_ConfirmsActiveOwnershipBeforePhysicalBodyEntry",
+    "OrcaCore.ProviderCertification.ResourceOwnershipConfirmationTests.ReservationFact_ReportsActualPartitionAndCommittedPosition"
+  ],
+  "compatibilityNames": [
+    "OrcaCore.ProviderCertification.ResourceOwnershipOldBinaryTests.ActualOldReaderAndWriter"
+  ],
+  "oldBinarySource": "7f4363730b86954f3a40f0dc6701cb4ca341ddd2"
+}

@@ -1,0 +1,49 @@
+{
+  "Hosting": [
+    "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
+    "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs",
+    "tests/OrcaCore.Hosting.Tests/WorkflowCatalogReadinessTests.cs",
+    "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs"
+  ],
+  "Durable": [
+    "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableStepOutcomeConformanceTests.cs",
+    "tests/OrcaCore.Engine.Durable.Tests/Events/DurableCoherentLoadTests.cs",
+    "tests/OrcaCore.Engine.Durable.Tests/Events/DurableLifecycleOutboxTests.cs",
+    "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableLifecycleFacadeTests.cs",
+    "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableOutputObservationTests.cs",
+    "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableRecoveryTests.cs",
+    "tests/OrcaCore.Engine.Durable.Tests/Support/DurableTestProvider.cs"
+  ],
+  "Bridge": [
+    "tests/OrcaCore.DeveloperSurface.BehaviorContracts/AssemblyInfo.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorContracts/Phase0BehaviorContract.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/ApplicationJourneyScenarioHost.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/DeadlineRetryScenarioHost.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/DurableFacadeScenarioAdapter.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/DurableScenarioHarness.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/FacadeHostingScenarioHost.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/GlobalUsings.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/LeaseAdmissionScenarioHost.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/LeaseExitScenarioHost.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/LeaseRecoveryScenarioHost.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/Phase0ScenarioHost.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/Section7GovernanceScenarioHost.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/StateProjectionScenarioHost.cs",
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/StructuredFanoutScenarioHost.cs",
+    "tests/OrcaCore.DeveloperSurface.Guards/ExecutableBehaviorContractGuards.cs",
+    "tests/OrcaCore.DeveloperSurface.Guards/FixtureDefinitions.cs",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/application-journey-scenarios.json",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/behavior-certification-contracts.json",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/behavior-exact-call-signatures.json",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/dag-contract-scenarios.json",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/deadline-retry-scenarios.json",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/facade-hosting-scenarios.json",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/governance-accounting-scenarios.json",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/lease-authoring-admission-scenarios.json",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/lease-discovery-confirmation-scenarios.json",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/lease-retry-exit-scenarios.json",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/state-and-codec-scenarios.json",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/structured-fanout-scenarios.json",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json"
+  ]
+}

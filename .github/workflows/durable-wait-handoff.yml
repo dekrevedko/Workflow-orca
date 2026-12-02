@@ -78,10 +78,10 @@ jobs:
         with:
           global-json-file: global.json
       - name: Check durable handoff and controls with private Java
-        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/durable-wait-handoff -ModuleName DurableWaitHandoff -OutputDirectory .codex-run/durable-model
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/durable-wait-handoff -ModuleName DurableWaitHandoff -CheckLivenessAtEnd -OutputDirectory .codex-run/durable-model
       - name: Check continuation lease expiry with private Java
         if: ${{ !cancelled() }}
-        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/durable-continuation-lease -ModuleName ContinuationLease -OutputDirectory .codex-run/lease-model
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/durable-continuation-lease -ModuleName ContinuationLease -CheckLivenessAtEnd -OutputDirectory .codex-run/lease-model
       - name: Exercise the corresponding C# recovery paths
         if: ${{ !cancelled() }}
         run: dotnet test tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj -c Release --filter "FullyQualifiedName~FailedInlineConsumption_IsLaterAppliedWithoutBrokerResubmission|FullyQualifiedName~CallbackOnlyAcceptance_CommitsHandoffAndCompetingDefinitionOwnersResumeOnce" --logger "trx;LogFileName=durable.trx" --results-directory .codex-run/durable-tests

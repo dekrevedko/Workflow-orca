@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "expectedCount": 2,
+  "names": [
+    "OrcaCore.DeveloperSurface.Guards.ExecutableBehaviorInfrastructureGuards.Section6Scenario_HasOneRuntimeRecordedExactProductDriverAndPassingAssertion(taskId: \"3.11b\", scenarioId: \"obligation-state-machine\")",
+    "OrcaCore.DeveloperSurface.Guards.ExecutableBehaviorInfrastructureGuards.Section6Scenario_HasOneRuntimeRecordedExactProductDriverAndPassingAssertion(taskId: \"3.11b\", scenarioId: \"quarantine-before-progression\")"
+  ],
+  "sourceTestPath": "tests/OrcaCore.DeveloperSurface.Guards/ExecutableBehaviorContractGuards.cs",
+  "sourceTestSha256": "f69fa1325172e8852e744b7d2d2e77cc4ea1e5b1ed87a2959e7ad5572026ef29",
+  "sourceInputs": [
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorContracts/AssemblyInfo.cs",
+      "sha256": "1dec4092edbe35c81f0f58700f6c7576ce1bc0bf88dc5166adb9f03533d7f74f"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorContracts/Phase0BehaviorContract.cs",
+      "sha256": "453625072ef88185fb4addbf58cbe612dd90978ae8020148b5f9292db3e2b7d4"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/ApplicationJourneyScenarioHost.cs",
+      "sha256": "44319b62c1ca6d798aa86575f4d020b354654b9910a1a012f5dd4eb5fd9f817c"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/DeadlineRetryScenarioHost.cs",
+      "sha256": "3f87b54e3a56ec79ea2d5bc41fceb844f61836421eb3bc634ff657359c5610a4"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/DurableFacadeScenarioAdapter.cs",
+      "sha256": "43dc3ae33587ff73abb8133f3612e5a30b382944b0dd53b19b8293d4ec34b194"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/DurableScenarioHarness.cs",
+      "sha256": "7a83461e84fdf6981298d6212fd2e6bc67b890292c8357b16943f9a125316dce"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/FacadeHostingScenarioHost.cs",
+      "sha256": "8c66bb8c03cdff14563af55f2227fdb6ee5f1591b66fb297a8d7aa32f1a621c5"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/GlobalUsings.cs",
+      "sha256": "0381324e3f59d55e14917a7b59ab97ed568cc0dc5ce9f2d84b6b7032f3e0f22d"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/LeaseAdmissionScenarioHost.cs",
+      "sha256": "53e585c8dbcda2ca5e7e265417968cda7b959cd0c2a8581f256932637ea48818"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/LeaseExitScenarioHost.cs",
+      "sha256": "f8c281f37ceb94aca4359c9ccfe8f02c417d9a18b5233ed0ac93b9cfca61511d"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/LeaseRecoveryScenarioHost.cs",
+      "sha256": "a50cfc83cb2eaa52f7746dd189260debac613e3c62340db6e33ea1c82ed4eda3"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/Phase0ScenarioHost.cs",
+      "sha256": "128565b414bf3fe0a22ca66cf77c55b06a66770a7f556e416388abcdf20c99db"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/Section7GovernanceScenarioHost.cs",
+      "sha256": "ddb24e7535b6cc22f920ae6c6a09cae6ca473c2195e7aeb2f3de047e1c507e1f"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/StateProjectionScenarioHost.cs",
+      "sha256": "f35cdc1f8ffcc787054d204181d9c7690bed075fb962d42fa59d3ff5cc6e7535"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/StructuredFanoutScenarioHost.cs",
+      "sha256": "fcac78d48b206f62d3bad2891419f7275bb95b17a3e6cd877a46245c872376c0"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/ExecutableBehaviorContractGuards.cs",
+      "sha256": "f69fa1325172e8852e744b7d2d2e77cc4ea1e5b1ed87a2959e7ad5572026ef29"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/FixtureDefinitions.cs",
+      "sha256": "1cb396dd436cd0c3fd5525ab44f7b48b3bb5c833f5916e948f9a86d44a43d716"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/application-journey-scenarios.json",
+      "sha256": "7e5db755cb3fda359aa365ca8c96d1917756ceac5d58e1ad6b92f75d36e21e88"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/behavior-certification-contracts.json",
+      "sha256": "8fb3b59b3f94fe94c136c1c7b371abfea622945b1d9489be055b459c7fe2fccb"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/behavior-exact-call-signatures.json",
+      "sha256": "d3ffd7c4eabb2d4c81c93ee9c6d5a435b4e2399bce05cd8309b95ea4a0821086"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/dag-contract-scenarios.json",
+      "sha256": "ecb7468bc41c26354501c220985ff948308d2c918cf74c5d99da86debabb2b30"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/deadline-retry-scenarios.json",
+      "sha256": "e61cd2a6a7090d2f76650ce339512e34aa0f2bf2d0208068ce0fa900e91c6b80"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/facade-hosting-scenarios.json",
+      "sha256": "a35425fc1c883af85a874814aaa57637528c6007ec847953166d65e742c43c80"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/governance-accounting-scenarios.json",
+      "sha256": "6d1b450fe3e8864363f46be99e557e8f2db5d2c93a64b6da52f8b9c8e5a8d601"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/lease-authoring-admission-scenarios.json",
+      "sha256": "0f7ca740c53025037bcbca257f6f4d15edd2ce9f49c33d1fcb30149a3f54e660"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/lease-discovery-confirmation-scenarios.json",
+      "sha256": "c490b7de56e1a4148ad3d578f1ffc39ae7367c92ea079e66e45bc6fab6ffa91a"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/lease-retry-exit-scenarios.json",
+      "sha256": "f2b5a25e7261e4653a86e60fff94bd31413e2f36eaa837dceee98bed2d139324"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/state-and-codec-scenarios.json",
+      "sha256": "f6ee9fa75a64e56b55a54a507c70585e7211524e235e4ba07692c089e0ced132"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/structured-fanout-scenarios.json",
+      "sha256": "1ab400769fcb6e2e72552173e84539e422d099771d4b715cedab7d7fd2740065"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json",
+      "sha256": "3d5a73a7668a1e9ef281655670f99341f4d43dbe58594e276df6daa0da87f19b"
+    }
+  ]
+}

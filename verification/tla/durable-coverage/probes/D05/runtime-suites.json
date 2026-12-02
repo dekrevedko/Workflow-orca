@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "suites": [
+    {
+      "id": "Durable",
+      "count": 24,
+      "project": "tests/OrcaCore.Engine.Durable.Tests",
+      "filter": "FullyQualifiedName~DurablePublishTests|FullyQualifiedName~DurableCoherentLoadTests",
+      "expectation": "verification/tla/durable-coverage/probes/D05/expected-Durable.json"
+    },
+    {
+      "id": "PostgreSQL",
+      "count": 4,
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests",
+      "filter": "FullyQualifiedName~InterleavedCheckpointLoadMustNotCommitPublishTwice|FullyQualifiedName~PositionOnlyCommitRejectsASecondHostAtTheOldVersion",
+      "expectation": "verification/tla/durable-coverage/probes/D05/expected-PostgreSQL.json"
+    },
+    {
+      "id": "SQLServer",
+      "count": 4,
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests",
+      "filter": "FullyQualifiedName~InterleavedCheckpointLoadMustNotCommitPublishTwice|FullyQualifiedName~PositionOnlyCommitRejectsASecondHostAtTheOldVersion",
+      "expectation": "verification/tla/durable-coverage/probes/D05/expected-SQLServer.json"
+    },
+    {
+      "id": "Dispatcher",
+      "count": 1,
+      "project": "tests/OrcaCore.Hosting.Tests",
+      "filter": "FullyQualifiedName~PublicOutboxPump_RetryRedispatchesTheSameOutboundEventIdentity",
+      "expectation": "verification/tla/durable-coverage/probes/D05/expected-Dispatcher.json"
+    }
+  ]
+}

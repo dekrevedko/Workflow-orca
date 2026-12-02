@@ -1,6 +1,3 @@
-using System.Reflection;
-using System.Reflection.Emit;
-using System.Runtime.CompilerServices;
 using AwesomeAssertions;
 using OrcaCore.Engine.Durable.Driver;
 using Xunit;
@@ -9,128 +6,52 @@ namespace OrcaCore.Engine.Durable.Tests.Driver;
 
 public sealed class DurableDeadlineWinnerRaceTests
 {
-    private static readonly OpCode[] OneByteOpCodes = BuildOpCodeTable(twoByte: false);
-    private static readonly OpCode[] TwoByteOpCodes = BuildOpCodeTable(twoByte: true);
+    private sealed class Clock : TimeProvider
+    {
+        internal DateTimeOffset Now { get; set; } = DateTimeOffset.UnixEpoch;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
 
     [Fact]
     public async Task SelectedTimeout_RemainsWinnerWhenPostSelectionWorkCompletesExecution()
     {
-        var execution = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var timeout = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var selection = DurablePolicyWinnerSelector.TimeoutWonAsync(
-            execution.Task,
-            timeout.Task,
-            () =>
-            {
-                execution.TrySetResult();
-                return ValueTask.CompletedTask;
-            });
-
-        timeout.TrySetResult();
-        var timeoutWon = await selection;
-
-        execution.Task.IsCompleted.Should().BeTrue();
-        timeoutWon.Should().BeTrue();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30)); var token = deadline.Token;
+        var clock = new Clock(); var due = clock.Now;
+        var execution = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var publish = new ManualResetEventSlim(); var timeoutCalls = 0;
+        var selector = new DurablePolicyWinnerSelector(clock, due, () =>
+        {
+            Interlocked.Increment(ref timeoutCalls); execution.TrySetResult(); entered.TrySetResult(); publish.Wait(token);
+        }, _ => false);
+        var callback = Task.Run(() => selector.OnTimer(), token);
+        try
+        {
+            await entered.Task.WaitAsync(token);
+            clock.Now = due.AddTicks(-1);
+            // The actual timeout is already elected, but its notification is still held.
+            // A completed wrapper and a clock rollback cannot grant a second election.
+            var selection = selector.WaitForResultAsync(execution.Task);
+            selection.IsCompleted.Should().BeFalse("[D04.single-winner] elected timeout cannot be replaced before notification publication"); publish.Set();
+            (await selection).Should().BeFalse("[D04.single-winner] selected timeout survives a completed wrapper before publication");
+            timeoutCalls.Should().Be(1);
+        }
+        finally { publish.Set(); await callback; }
     }
 
     [Fact]
-    public void TimeoutWinnerSelector_SelectsOnceAndDoesNotReobserveTaskCompletion()
+    public async Task TimeoutWinnerSelector_SelectsOnceAndDoesNotReobserveTaskCompletion()
     {
-        // The external race has no deterministic seam between WhenAny resuming and a second
-        // task-state read, so pin the arbitration structure in the compiled state machine.
-        var selector = typeof(DurablePolicyWinnerSelector).GetMethod(
-            nameof(DurablePolicyWinnerSelector.TimeoutWonAsync),
-            BindingFlags.NonPublic | BindingFlags.Static)!;
-        var stateMachine = selector.GetCustomAttribute<AsyncStateMachineAttribute>()!;
-        var moveNext = stateMachine.StateMachineType.GetMethod(
-            "MoveNext",
-            BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var calls = ReadMethodOperands(moveNext).ToArray();
-
-        calls.Count(IsWhenAny).Should().Be(
-            1,
-            "deadline arbitration must select one winner exactly once");
-        calls.Where(IsTaskCompletionObservation).Should().BeEmpty(
-            "the selected winner must not be overturned by re-observing either task");
-    }
-
-    private static bool IsWhenAny(MethodBase method)
-        => method.DeclaringType == typeof(Task)
-            && method.Name == nameof(Task.WhenAny);
-
-    private static bool IsTaskCompletionObservation(MethodBase method)
-        => method.DeclaringType == typeof(Task)
-            && method.Name is "get_IsCompleted"
-                or "get_IsCompletedSuccessfully"
-                or "get_IsCanceled"
-                or "get_IsFaulted"
-                or "get_Status";
-
-    private static IEnumerable<MethodBase> ReadMethodOperands(MethodInfo method)
-    {
-        var il = method.GetMethodBody()!.GetILAsByteArray()!;
-        var declaringTypeArguments = method.DeclaringType?.GetGenericArguments();
-        var methodArguments = method.GetGenericArguments();
-
-        for (var offset = 0; offset < il.Length;)
-        {
-            var opCode = ReadOpCode(il, ref offset);
-            if (opCode.OperandType == OperandType.InlineMethod)
-            {
-                var token = BitConverter.ToInt32(il, offset);
-                yield return method.Module.ResolveMethod(
-                    token,
-                    declaringTypeArguments,
-                    methodArguments)!;
-            }
-
-            offset += GetOperandSize(opCode.OperandType, il, offset);
-        }
-    }
-
-    private static OpCode ReadOpCode(byte[] il, ref int offset)
-    {
-        var first = il[offset++];
-        return first == 0xfe
-            ? TwoByteOpCodes[il[offset++]]
-            : OneByteOpCodes[first];
-    }
-
-    private static int GetOperandSize(OperandType operandType, byte[] il, int offset)
-        => operandType switch
-        {
-            OperandType.InlineNone => 0,
-            OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-            OperandType.InlineVar => 2,
-            OperandType.InlineBrTarget
-                or OperandType.InlineField
-                or OperandType.InlineI
-                or OperandType.InlineMethod
-                or OperandType.InlineSig
-                or OperandType.InlineString
-                or OperandType.InlineTok
-                or OperandType.InlineType
-                or OperandType.ShortInlineR => 4,
-            OperandType.InlineI8 or OperandType.InlineR => 8,
-            OperandType.InlineSwitch => 4 + (BitConverter.ToInt32(il, offset) * 4),
-            _ => throw new InvalidOperationException($"Unsupported IL operand type '{operandType}'.")
-        };
-
-    private static OpCode[] BuildOpCodeTable(bool twoByte)
-    {
-        var table = new OpCode[256];
-        foreach (var field in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
-        {
-            var opCode = (OpCode)field.GetValue(null)!;
-            var value = unchecked((ushort)opCode.Value);
-            if ((value > byte.MaxValue) == twoByte)
-            {
-                table[value & byte.MaxValue] = opCode;
-            }
-        }
-
-        return table;
+        var clock = new Clock(); var due = clock.Now.AddTicks(1); var timeoutCalls = 0;
+        var selector = new DurablePolicyWinnerSelector(clock, due, () => timeoutCalls++, _ => false);
+        (await selector.ObserveAsync(() => ValueTask.FromResult(17), CancellationToken.None)).Should().Be(17);
+        clock.Now = due;
+        selector.OnTimer().Should().BeNull();
+        selector.ObserveException(new IOException("capture failure after timely business return"));
+        var capture = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        (await selector.WaitForResultAsync(capture.Task)).Should().BeTrue(
+            "[D04.single-winner] a later callback or capture fault cannot replace the elected business result");
+        capture.Task.IsCompleted.Should().BeFalse(); timeoutCalls.Should().Be(0); capture.SetResult();
     }
 }

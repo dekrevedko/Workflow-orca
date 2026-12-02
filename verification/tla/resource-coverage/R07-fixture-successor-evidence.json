@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "stage": "test-only inherited fixture correction; no production edits",
+  "sourceParent": "0ed9dc0c0baa22638fe03708423fef7aab658166",
+  "candidateSourceTree": "a673fc65b941472b9e22964a753ed152df9f839c",
+  "sourceChanges": [
+    "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.cs",
+    "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.ScopedFixtures.cs"
+  ],
+  "designSha256": "ed6b8526fbdd55c682b7d325c466b4f55a7dee4112223e449e5f98031be69ce7",
+  "historicalBaseline": "R07-baseline-native.zip (46/54; eight scoped fixture precondition failures)",
+  "freshCurrent": {
+    "passed": 54,
+    "Hosting": 20,
+    "InMemory": 6,
+    "PostgreSql": 13,
+    "SqlServer": 15,
+    "nativeExits": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "all16CountersAndExactNamesValidated": true
+  },
+  "scope": "same54 existing compiled identities; actual pending W/scoped native grants/receipts before damage; no history read, no W/G mutation at selected query cuts",
+  "remaining": "other R07 schedules and current registry/clean full qualification; final R08 installed actual-final-HEAD hosted proof",
+  "files": [
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54/Hosting/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54/Hosting/native.log",
+      "bytes": 2513,
+      "sha256": "6811853d8c1750a8f0d644a2909aef4e2d7f0ace809e3683ae6128359b1c6b30"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54/Hosting/native.trx",
+      "bytes": 129810,
+      "sha256": "c46b8e6b5bf45723b22136f5ef25d3b3ff329ce1c4e7ac6ba2dd3abed4f6265d"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54/InMemory/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54/InMemory/native.log",
+      "bytes": 2035,
+      "sha256": "b05af4cb49fae5c2da2aff08664f82a7819998df500d4c6472dd695d154e36f6"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54/InMemory/native.trx",
+      "bytes": 10902,
+      "sha256": "df8ea767a43da9e88bec17b1e618817a8d30272432df797a6717775c84557d8b"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54/PostgreSql/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54/PostgreSql/native.log",
+      "bytes": 2649,
+      "sha256": "8c841aeee545adf07f1d5b29bf01a3de196e87d4f38febfb8212fe6f5e6fb6c9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54/PostgreSql/native.trx",
+      "bytes": 22292,
+      "sha256": "44a74e5458bd78f8ddf0eb97ca661a9202f1bfc278462be7e1b6ce1a00e66c43"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54/remaining-existing.json",
+      "bytes": 2041,
+      "sha256": "48ef9d85731a0462d3e4175dc90f99a6925b5e9fec7d1b64545ba8526bd8ed2a"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54/SqlServer/native.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54/SqlServer/native.log",
+      "bytes": 2642,
+      "sha256": "ee1f8d2cde9163ed992abe019f388c48f9ff030efec2ef2a02d52191f92244a9"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54/SqlServer/native.trx",
+      "bytes": 25639,
+      "sha256": "a4ba115159d3fe44e07a97af54ee79b58dce695a179982662b6c7a58f3d1afd2"
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-fixture-final54.py",
+      "bytes": 1575,
+      "sha256": "3f922713df1a31233e5537b9cc9403dfe134a8c2a2fb0605f544853744335461"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.cs",
+      "bytes": 25163,
+      "sha256": "cde19e05fa462479d07ea4bb7f4ab39abcc06d83acb0834cecf6558c2431f8db"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.ScopedFixtures.cs",
+      "bytes": 5620,
+      "sha256": "f128a2c8bdfb89626d4ae9044dfe9796cd658628d83e9b67d1586c7afd6fec67"
+    }
+  ]
+}

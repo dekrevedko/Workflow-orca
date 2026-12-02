@@ -1,0 +1,262 @@
+name: Durable protocol qualification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'verification/tla/**'
+      - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
+      - 'docs/prerelease-notes.md'
+      - 'openspec/**'
+      - 'docs/specs/**'
+      - 'docs/durable-driver-lane-host.md'
+      - 'docs/implementation/tla-durable-verification-plan-2026-11-27.md'
+      - 'Directory.*'
+      - 'global.json'
+      - 'OrcaCore.slnx'
+      - '.editorconfig'
+      - '.gitattributes'
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'verification/tla/**'
+      - 'scripts/verification/**'
+      - 'docs/normative-source-map.md'
+      - 'docs/prerelease-notes.md'
+      - 'openspec/**'
+      - 'docs/specs/**'
+      - 'docs/durable-driver-lane-host.md'
+      - 'docs/implementation/tla-durable-verification-plan-2026-11-27.md'
+      - 'Directory.*'
+      - 'global.json'
+      - 'OrcaCore.slnx'
+      - '.editorconfig'
+      - '.gitattributes'
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    name: Durable ${{ matrix.case }} runtime and controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [D01, D02, D03, D04, D05, D06]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/durable-ci/checkout.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Exact reviewed runtime inventory
+        shell: pwsh
+        run: |
+          $runners = @{
+            D01='Invoke-DurableResumeRuntimeQualification.ps1'
+            D02='Invoke-DurableHandoffRuntimeQualification.ps1'
+            D03='Invoke-DurableContinuationRuntimeQualification.ps1'
+            D04='Invoke-DurableOutcomeRuntimeQualification.ps1'
+            D05='Invoke-DurableReplayRuntimeQualification.ps1'
+            D06='Invoke-DurableLifecycleRuntimeQualification.ps1'
+          }
+          & "./scripts/verification/$($runners['${{ matrix.case }}'])" -OutputDirectory .codex-run/durable-ci/runtime
+          if ('${{ matrix.case }}' -ceq 'D06') {
+            ./scripts/verification/Invoke-OrdinaryHostingQualification.ps1 -Lane NonDocker -NoBuild -OutputDirectory .codex-run/durable-ci/ordinary
+          }
+      - name: Actual source-removal controls with restored positives
+        shell: pwsh
+        run: |
+          $control = Join-Path $env:RUNNER_TEMP 'durable-${{ matrix.case }}-controls'
+          git worktree add --detach $control HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Isolated control checkout failed.' }
+          try {
+            python3 verification/tla/durable-coverage/probes/${{ matrix.case }}/RunSourceControls.py --worktree $control --output "$PWD/.codex-run/durable-ci/controls"
+            if ($LASTEXITCODE -ne 0) { throw 'Actual source controls failed.' }
+          } finally { git worktree remove $control }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: durable-${{ matrix.case }}
+          path: |
+            .codex-run/durable-ci/**/*.json
+            .codex-run/durable-ci/**/*.trx
+            .codex-run/durable-ci/**/*.log
+            .codex-run/durable-ci/**/*.patch
+          include-hidden-files: true
+          if-no-files-found: error
+
+  models:
+    name: All 60 durable model profiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/durable-ci/checkout.json
+      - name: Complete model and temporal-control inventories
+        shell: pwsh
+        run: ./scripts/verification/Invoke-DurableExecutionModelQualification.ps1 -OutputDirectory $PWD/.codex-run/durable-ci/models
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: durable-models
+          path: |
+            .codex-run/durable-ci/**/*.json
+            .codex-run/durable-ci/**/*.log
+            .codex-run/durable-ci/**/*.cfg
+            .codex-run/durable-ci/**/*.tla
+          include-hidden-files: true
+          if-no-files-found: error
+
+  installed-consumer:
+    name: Installed durable package journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/durable-ci/checkout.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build exact candidate packages
+        shell: pwsh
+        run: |
+          dotnet restore OrcaCore.slnx
+          if ($LASTEXITCODE -ne 0) { throw 'Restore failed.' }
+          dotnet build OrcaCore.slnx -c Release --no-restore -warnaserror
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+          ./tests/OrcaCore.DeveloperSurface.Guards/pack-exact-package-feed.ps1 -OutputDirectory .codex-run/durable-ci/packages -NoBuild
+      - name: Execute fresh package-only PostgreSQL and SQL Server journeys
+        run: python3 verification/tla/durable-coverage/probes/D07/RunInstalledConsumer.py --feed .codex-run/durable-ci/packages --output .codex-run/durable-ci/installed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: durable-installed-consumer
+          path: |
+            .codex-run/durable-ci/**/*.json
+            .codex-run/durable-ci/**/*.log
+            .codex-run/durable-ci/**/*.xml
+          include-hidden-files: true
+          if-no-files-found: error
+
+  cold-provider:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [PostgreSQL, SQLServer]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/durable-ci/checkout.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Public ingress and cold-process provider cases
+        shell: pwsh
+        env:
+          D01_PROVIDER: ${{ matrix.provider }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'durable-d01-ci'
+          if ($env:D01_PROVIDER -ceq 'PostgreSQL') {
+            docker run -d --name $name -e POSTGRES_USER=orca -e POSTGRES_PASSWORD=d01_ci_password -e POSTGRES_DB=orca -p 5432:5432 postgres:17-alpine
+            $env:ORCACORE_D01_CONNECTION = 'Host=127.0.0.1;Port=5432;Database=orca;Username=orca;Password=d01_ci_password'
+          } else {
+            docker run -d --name $name -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=D01_CiPassword_2026 -e MSSQL_PID=Developer -p 1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+            $env:ORCACORE_D01_CONNECTION = 'Server=127.0.0.1,1433;Database=master;User Id=sa;Password=D01_CiPassword_2026;TrustServerCertificate=True'
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Database container failed to start.' }
+          try {
+            $ready = $false
+            for ($n=0; $n -lt 60; $n++) {
+              $logs = docker logs $name 2>&1 | Out-String
+              if (($env:D01_PROVIDER -ceq 'PostgreSQL' -and $logs -match '(?s)PostgreSQL init process complete; ready for start up.*database system is ready to accept connections') -or ($env:D01_PROVIDER -ceq 'SQLServer' -and $logs -match 'SQL Server is now ready for client connections')) { $ready=$true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (!$ready) { throw 'Database readiness was not observed.' }
+            New-Item -ItemType Directory -Path .codex-run/durable-ci -Force | Out-Null
+            $container = (docker inspect $name | ConvertFrom-Json)[0]
+            $image = (docker image inspect $container.Image | ConvertFrom-Json)[0]
+            [ordered]@{containerId=$container.Id;imageId=$container.Image;image=$container.Config.Image;repoDigests=$image.RepoDigests;status=$container.State.Status} | ConvertTo-Json -Depth 5 | Set-Content .codex-run/durable-ci/container.json -Encoding utf8NoBOM
+            foreach ($case in @('dynamic','buffered')) {
+              $leaf = ($env:D01_PROVIDER + '_' + $case + '_ci').ToLowerInvariant()
+              ./verification/tla/durable-coverage/probes/D01/Invoke-ColdResumeProbe.ps1 -Provider $env:D01_PROVIDER -Scenario $case -OutputDirectory ".codex-run/durable-ci/$leaf"
+            }
+            $env:ORCACORE_D02_CONNECTION = $env:ORCACORE_D01_CONNECTION
+            foreach ($cut in @('BeforeMatchApply','AfterMatchApplyBeforeReply')) {
+              $leaf = ($env:D01_PROVIDER + '_' + $cut + '_ci').ToLowerInvariant()
+              ./verification/tla/durable-coverage/probes/D02/Invoke-ColdHandoffProbe.ps1 -Provider $env:D01_PROVIDER -Cut $cut -OutputDirectory ".codex-run/durable-ci/$leaf"
+            }
+          } finally {
+            docker rm -f -v $name
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: durable-cold-${{ matrix.provider }}
+          path: |
+            .codex-run/durable-ci/**/*.json
+            .codex-run/durable-ci/**/*.trx
+            .codex-run/durable-ci/**/*.log
+            .codex-run/durable-ci/**/*.cfg
+            .codex-run/durable-ci/**/*.tla
+            .codex-run/durable-ci/**/*.patch
+          include-hidden-files: true
+          if-no-files-found: error
+
+  step-outcome-processes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Record exact candidate checkout
+        shell: pwsh
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -OutputPath .codex-run/durable-ci/checkout.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Eight exact live-provider application-process cases
+        run: python3 verification/tla/durable-coverage/probes/D04/RunProcessQualification.py --output .codex-run/durable-ci/outcome-processes
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: durable-outcome-processes
+          path: |
+            .codex-run/durable-ci/**/*.json
+            .codex-run/durable-ci/**/*.xml
+            .codex-run/durable-ci/**/*.log
+          include-hidden-files: true
+          if-no-files-found: error

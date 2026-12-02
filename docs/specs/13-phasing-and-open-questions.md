@@ -156,6 +156,26 @@ absence and re-entry obligation; the deferred-capability table is the human-read
 future work and the questions a future amendment must close. Removed concepts are recorded in a
 separate subsection so their names stay searchable without misclassifying them as future promises.
 
+### Durable resume metadata source and upgrade boundary
+
+At the D00 baseline80bb8234 the shared public CausationEventId getter exists, but
+the durable factory supplies null and uses matched fact time as occurrence.
+This is a visible source conformance gap, not a deferred public API promise.
+The repair and its exact current qualification are tracked by
+`repair-durable-resume-metadata` (DR-062–065, AC-643–646); canonical synchronization
+alone does not establish implementation or hosted/release approval.
+
+The candidate adds optional original metadata on persisted matched/pending DTOs
+and an awaited nominal payload verifier on the exact owned wait obligation.
+Strict materialization cannot recover a trustworthy type for legacy dynamic
+active/pending waits that lack proof: drain them with the compatible old build or
+qualify a separate migration before upgrade. Original missing cause/time falls
+back to null/stored match time. Explicit name/version wire identity remains
+stable, but old nominal payload bindings are not silently reinterpreted after a
+CLR/assembly identity change. Mixed readers/writers, rolling upgrades, arbitrary
+load contexts and native/provider/release claims require their own evidence.
+This adds no deferred registry member or public registration API.
+
 ### Deferred capabilities
 
 Automatic ephemeral terminal retention is admitted by the issue #1 contract and is outside

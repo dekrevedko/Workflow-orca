@@ -210,7 +210,7 @@ public sealed class ProductAuthoringGreenGuards
             "OrcaCore.DeveloperSurface.Guards",
             "run-compile-fixtures.ps1");
         var start = new ProcessStartInfo(
-            "powershell",
+            "pwsh",
             $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" -Disposition Green")
         {
             RedirectStandardOutput = true,

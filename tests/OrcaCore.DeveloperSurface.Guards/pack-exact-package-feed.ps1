@@ -7,9 +7,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $contract = Get-Content -Raw (Join-Path $PSScriptRoot 'Fixtures\v1-public-contract.json') | ConvertFrom-Json
-$feed = [IO.Path]::GetFullPath($OutputDirectory)
-$repositoryPrefix = $repoRoot.TrimEnd('\') + '\'
-if (-not ($feed.TrimEnd('\') + '\').StartsWith($repositoryPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+$feed = [IO.Path]::GetFullPath($OutputDirectory, $repoRoot)
+$relativeFeed = [IO.Path]::GetRelativePath($repoRoot, $feed)
+$firstSegment = $relativeFeed.Replace('\', '/').Split('/')[0]
+if ($relativeFeed -eq '.' -or [IO.Path]::IsPathRooted($relativeFeed) -or $firstSegment -eq '..') {
     throw "Exact package feed must be inside the repository: '$feed'."
 }
 

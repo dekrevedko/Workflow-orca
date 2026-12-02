@@ -1,9 +1,9 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 254,
-  "recordBytes": 68206,
-  "recordSha256": "3d119376b9db9c372060428fa60f1bccd4733ce203d4a7b54c2ebd5d15ed98d4",
+  "recordCount": 262,
+  "recordBytes": 70421,
+  "recordSha256": "76f1990d348dbc49dca6b9eb8b51cd844355c3fa80b31018b9220073639af223",
   "semanticApprovalEligible": true,
   "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
@@ -22,6 +22,22 @@
       "disposition": "An earlier approved synchronization created the canonical capability before later same-change amendments; the permanent post-gate record routes every affected gate without treating the later decision as covered by the original sync",
       "postGateAmendmentId": "reshape-section-7b-developer-facing-surface",
       "evidence": "openspec/changes/reshape-developer-facing-interfaces/proposal.md"
+    },
+    {
+      "change": "repair-ephemeral-continuation-commit-boundaries",
+      "capability": "ephemeral-continuation-ownership",
+      "count": 4,
+      "disposition": "Separately reviewed E06 continuation ownership amendment; exact predecessor reconstruction and eight actual execution stages are checked independently.",
+      "postGateAmendmentId": "repair-ephemeral-continuation-commit-boundaries",
+      "evidence": "openspec/changes/repair-ephemeral-continuation-commit-boundaries/artifacts/amendment.json"
+    },
+    {
+      "change": "repair-durable-resume-metadata",
+      "capability": "durable-resume-metadata",
+      "count": 4,
+      "disposition": "Astra 6.2 approved G1/G2 same-session technical design, exact canonical/document sync checked separately from implementation and merge approval.",
+      "postGateAmendmentId": "repair-durable-resume-metadata",
+      "evidence": "openspec/changes/repair-durable-resume-metadata/artifacts/amendment.json"
     }
   ],
   "historicalCanonicalSourceCommit": "ba2478e995023b0712c44705174c2b0e3262f213",
@@ -106,13 +122,13 @@
     }
   ],
   "canonicalCapabilityRecordFormat": "repository-relative openspec/specs/*/ path with forward slashes and one trailing slash",
-  "canonicalCapabilityCount": 15,
-  "canonicalCapabilityBytes": 597,
-  "canonicalCapabilitySha256": "bfbd9338f06536e6dfb44b07087bea92e44fbfe0aab5e046d189837fcc50f070",
+  "canonicalCapabilityCount": 17,
+  "canonicalCapabilityBytes": 686,
+  "canonicalCapabilitySha256": "0163103eb1f0e1575f1134caf60f59e790df4941833a96f6ffc5d890a5ed51d6",
   "canonicalPreambleRecordFormat": "capability\\tnormalized canonical preamble SHA-256, sorted by capability with LF and one final LF",
-  "canonicalPreambleCount": 15,
-  "canonicalPreambleBytes": 1332,
-  "canonicalPreambleSha256": "aa889b75b8fe4599e3f2bf5dd526e0e58bebb7ea54247349cefaec9e5009173b",
+  "canonicalPreambleCount": 17,
+  "canonicalPreambleBytes": 1519,
+  "canonicalPreambleSha256": "8aed087881c134451f456696458ac550c2f15951cf1f59200165e1bfd003e53e",
   "canonicalPreambles": [
     {
       "capability": "developer-facing-surface",
@@ -123,8 +139,16 @@
       "normalizedSha256": "f0f78b70c39608b2c4c87c757022d56858b245237d865fd115745530112db18d"
     },
     {
+      "capability": "durable-resume-metadata",
+      "normalizedSha256": "9c87c4e9c203f0945d5d561e618b90bc7fade40825c0db9486763680ed4bb2b6"
+    },
+    {
       "capability": "durable-runtime",
       "normalizedSha256": "c02aa389faca40c17e324795638a233c5d3ce3accd53ff72f99694e6fa8ab031"
+    },
+    {
+      "capability": "ephemeral-continuation-ownership",
+      "normalizedSha256": "91151bd78ff411f9f1d577928aeb13787cd6f0f070f83813aaa5aa797ed276f8"
     },
     {
       "capability": "event-driven-prototype",
@@ -176,11 +200,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 61,
-  "capabilityDirectoryBytes": 4891,
-  "capabilityDirectorySha256": "bdf3d216a75cc5cfbc8c7f2a73a72a885676479242980ee5bd70dec7a650bb67",
-  "artifactPath": "openspec/changes/scope-sqlserver-provider-support/artifacts/merged-openspec-provenance-2026-11-27.md",
-  "artifactNormalizedSha256": "d3aaa6f9d0bcebc89607dda8eea5898403462fa589fa4c37a484b0277d45b55e",
+  "capabilityDirectoryCount": 63,
+  "capabilityDirectoryBytes": 5075,
+  "capabilityDirectorySha256": "2d2c9857721831feb69d4755cddd95ef9d975ac2917b70ebfd6d429749f75cbd",
+  "artifactPath": "openspec/changes/repair-durable-resume-metadata/artifacts/sync-openspec-provenance-2026-11-28.md",
+  "artifactNormalizedSha256": "0fc8ea1f38c764116e0bfa01242b843b9e64d8ed42474ff385108ed8ef95156c",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",
@@ -193,9 +217,19 @@
       "sha256": "d1dfe4a14658b4bab16632ea1d4552bc7530ff02d8d0175017b1daa2e81359c3"
     },
     {
+      "path": "openspec/specs/durable-resume-metadata/spec.md",
+      "bytes": 6024,
+      "sha256": "860b9641033e9a960428520293db45087249352bf5bd0ea4a34f0f1cef1cbc72"
+    },
+    {
       "path": "openspec/specs/durable-runtime/spec.md",
       "bytes": 66576,
       "sha256": "b9212827b8c4e762304ba29d5d22de69915ea723ce273cbf8f5017ae1c23e0dd"
+    },
+    {
+      "path": "openspec/specs/ephemeral-continuation-ownership/spec.md",
+      "bytes": 5070,
+      "sha256": "57a1c8aad0060e2a32f30b90d31998eb186d984d39f6c99f901e3d99baeba6ec"
     },
     {
       "path": "openspec/specs/event-driven-prototype/spec.md",
@@ -259,7 +293,7 @@
     }
   ],
   "canonicalContentRecordFormat": "path\\tLF-normalized UTF-8 bytes\\tSHA-256; ordinal path order, LF rows and one final LF",
-  "canonicalContentCount": 15,
-  "canonicalContentBytes": 1763,
-  "canonicalContentSha256": "6ff822b228d1881d84c66a295f330e220a3a2fc4592b11687a2200f912e1344f"
+  "canonicalContentCount": 17,
+  "canonicalContentBytes": 2006,
+  "canonicalContentSha256": "b073aa229e017e7d793b59481890a9a92022318fd7ea767b3e95965ea1e346ac"
 }

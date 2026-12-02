@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "suites": [
+    {
+      "id": "StepOutcome",
+      "count": 30,
+      "expectation": "verification/tla/durable-coverage/probes/D04/expected-runtime.json",
+      "project": "tests/OrcaCore.Engine.Durable.Tests",
+      "filter": "FullyQualifiedName~DurableStepOutcomeConformanceTests|FullyQualifiedName~DurableDeadlineWinnerRaceTests"
+    }
+  ]
+}

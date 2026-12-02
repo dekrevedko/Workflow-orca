@@ -102,6 +102,7 @@ internal static class DurableLifecycleCommandHandler
                 holderKey));
         }
 
+        PreserveQuarantinedHolders(events, command.Envelope);
         events.Add(new WorkflowStepCompletedEvent
         {
             EventId = EventId.Create(Guid.CreateVersion7().ToString()),
@@ -230,6 +231,7 @@ internal static class DurableLifecycleCommandHandler
                 command.InstanceId,
                 command.RequestedAt);
         }
+        PreserveQuarantinedHolders(events, command.Envelope);
         events.AddRange(
         [
             new WorkflowStepFailedEvent
@@ -288,6 +290,7 @@ internal static class DurableLifecycleCommandHandler
         {
             events.RemoveAll(workflowEvent => workflowEvent is WorkflowResourcePoolReleasedEvent);
         }
+        PreserveQuarantinedHolders(events, command.Envelope);
         events.Add(PositionChanged(aggregate, command.CommandId, command.InstanceId, command.RequestedAt));
         return new DurableDecision(
             events,
@@ -436,6 +439,7 @@ internal static class DurableLifecycleCommandHandler
         {
             events.RemoveAll(workflowEvent => workflowEvent is WorkflowResourcePoolReleasedEvent);
         }
+        PreserveQuarantinedHolders(events, command.Envelope);
         events.Add(new WorkflowCompletedEvent
         {
             EventId = EventId.Create(Guid.CreateVersion7().ToString()),
@@ -522,6 +526,7 @@ internal static class DurableLifecycleCommandHandler
         {
             events.RemoveAll(workflowEvent => workflowEvent is WorkflowResourcePoolReleasedEvent);
         }
+        PreserveQuarantinedHolders(events, command.Envelope);
         events.Add(new WorkflowTerminalEvent
         {
             EventId = EventId.Create(Guid.CreateVersion7().ToString()),
@@ -705,6 +710,15 @@ internal static class DurableLifecycleCommandHandler
                 ScopeId = timer.ScopeId
             });
         }
+    }
+
+    private static void PreserveQuarantinedHolders(List<DurableWorkflowEvent> events, DurableCheckpointPayload? payload)
+    {
+        if (!events.Any(row => row is WorkflowResourcePoolReleasedEvent) || payload?.ContentType != DurableExecutionEnvelopeV2.ContentType) return;
+        var holders = DurableExecutionEnvelopeV2.Deserialize(payload.Payload).OwnedObligations
+            .Where(row => row.Kind == DurableOwnedObligationKind.Resource && row.LeasePhase == "Quarantined")
+            .Select(row => row.HolderKey).ToHashSet(StringComparer.Ordinal);
+        events.RemoveAll(row => row is WorkflowResourcePoolReleasedEvent released && holders.Contains(released.HolderKey));
     }
 
     private static void AddTerminalFiberCleanupEvents(

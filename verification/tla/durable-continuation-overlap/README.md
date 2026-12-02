@@ -1,0 +1,5 @@
+# Lawful continuation overlap
+
+D03 supplements the historical lease model, whose original owner never drives. A retains attempt1 and can prepare work before/while B lawfully reclaims the same record at attempt2 after expiry. Both independently read before either append; stream CAS permits one logical commit, and the old positive attempt cannot mark B's record. A fresh read after completion skips business work and only settles the claim. The CAS-only mutation keeps positive attempt/state marking unchanged. No clock fairness, physical exactly-once, payload, provider transaction or multi-step progress claim is made.
+
+Correspondence: real D03 Takeover captures seed admission Continue/expected version, independently held completion batches, actual provider CAS failure, both physical StepContexts, and per-ID/attempt mark bools/counts on all three backends. The original lease ten profiles remain historical and are reexecuted with one additional sole-property NoFairness assumption control. See D03 test design and closeout for executed source/evidence.

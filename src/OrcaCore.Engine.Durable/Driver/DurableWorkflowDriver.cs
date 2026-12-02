@@ -36,9 +36,16 @@ internal sealed class DurableWorkflowDriver(
         return DriveAsync(instanceId, DurableDriveMode.Opportunistic, cancellationToken);
     }
 
+    internal Task<DurableSegmentResult> DriveAsync(
+        InstanceId instanceId,
+        DurableDriveMode mode,
+        CancellationToken cancellationToken) =>
+        DriveAsync(instanceId, mode, failureCursor: null, cancellationToken);
+
     internal async Task<DurableSegmentResult> DriveAsync(
         InstanceId instanceId,
         DurableDriveMode mode,
+        DurableDriveFailureCursor? failureCursor,
         CancellationToken cancellationToken)
     {
         var conflictRetries = 0;
@@ -50,6 +57,8 @@ internal sealed class DurableWorkflowDriver(
             var loaded = await aggregateLoader.LoadExecutionStateAsync(instanceId, cancellationToken).ConfigureAwait(false);
             var checkpointOption = loaded.Checkpoint;
             var aggregate = loaded.Aggregate;
+            if (!loaded.NeedsPositionReload)
+                failureCursor?.Observe(aggregate.StreamVersion);
             if (aggregate.Status is null)
             {
                 return new DurableSegmentResult(
@@ -59,6 +68,7 @@ internal sealed class DurableWorkflowDriver(
 
             if (aggregate.IsTerminal)
             {
+                processor.Admissions.ObserveTerminal(instanceId);
                 if (checkpointOption.HasValue)
                     await processor.SettleStoppedReservationsAsync(checkpointOption.Value, timeProvider.GetUtcNow(), cancellationToken)
                         .ConfigureAwait(false);
@@ -182,7 +192,8 @@ internal sealed class DurableWorkflowDriver(
                 processor,
                 serializer,
                 timeProvider,
-                budget);
+                budget,
+                failureCursor);
             var segmentElapsed = Stopwatch.StartNew();
             var result = await executor.RunSegmentAsync(context, cancellationToken).ConfigureAwait(false);
             segmentElapsed.Stop();
@@ -201,6 +212,7 @@ internal sealed class DurableWorkflowDriver(
                     conflictRetries++;
                     continue;
                 default:
+                    if (result.Outcome == DurableSegmentOutcome.Terminal) processor.Admissions.ObserveTerminal(instanceId);
                     // BudgetExhausted returns to the caller (DR-051/DR-AC-017): progress is
                     // committed, the last commit carried a fresh continuation record, and the
                     // worker turn is released so other instances advance fairly.

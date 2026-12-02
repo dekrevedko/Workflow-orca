@@ -306,7 +306,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "d3aaa6f9d0bcebc89607dda8eea5898403462fa589fa4c37a484b0277d45b55e";
+        "0fc8ea1f38c764116e0bfa01242b843b9e64d8ed42474ff385108ed8ef95156c";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -351,36 +351,44 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "6f5f5bc5b3d31fbac2918c0ab090aaaa3320a203c24324c4f636e334038d3536";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 54;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 58;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "9acfd5fa3474b34ad8b4f1612c0689e7cc17d798217e62595950f3f0f044cd67";
+        "1d7e8b21ef25abda7adb7c8c2fb435ca5876816f9c637b0b92bfcda1094d0806";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
-            ("openspec/changes/retain-first-usable-dag-wake/artifacts/sync-openspec-provenance-2026-11-27.md",
-                "fb3fadfd05a5a79d843330d350651ac739c1c0b14f9034d8e1b3e701e7f17c27"),
-            ("openspec/changes/scope-sqlserver-provider-support/artifacts/sync-openspec-provenance-2026-11-27.md",
-                "e3e224ed8a26c66858815f915085de8d0acebbc298811d45db419acdd77bb8fd"),
-            ("openspec/changes/scope-sqlserver-provider-support/artifacts/proposed-openspec-provenance-2026-11-27.md",
-                "b5c4c07345d25e28fe0cd5c61dbda17932682f7bde817fdb88ca1d4a6b3ae043"),
-            ("openspec/changes/harmonize-downstream-capability-specs/artifacts/task-4-2-openspec-provenance-record-2026-08-18.md",
-                "9e8709096f8f3efcb8ea1ee040d1ec6f13e997a320eb6fbb7f724ec708ae2958"),
-            ("openspec/changes/harmonize-downstream-capability-specs/artifacts/task-6-6-openspec-provenance-refresh-2026-09-13.md",
-                "01bbb6f1ed8e78b680e5bebc2157347ff80eed880e847a0375e1e9e9e2f65834"),
-            ("openspec/changes/admit-dag-authoring-friend-boundary/artifacts/process-openspec-provenance-2026-09-27.md",
-                "85cf55f19ce0b504e03d7f4deb038e993483b7d3ccfe547172d2e17cc673b7cf"),
+            ("openspec/changes/repair-durable-resume-metadata/artifacts/master-integration-openspec-provenance-2026-11-28.md",
+                "778fbeceda4604d8f326fa1792d4a46ff9182761595f1caf1d28ddba7c8e8dcf"),
+            ("openspec/changes/add-ephemeral-host-shutdown/artifacts/contract-openspec-provenance-2026-10-18.md",
+                "87f527a9a3cc39c6519fe75f860908778f705009fe23381e005104804f16c5e0"),
+            ("openspec/changes/add-ephemeral-host-shutdown/artifacts/task-2-1-openspec-provenance-2026-10-19.md",
+                "e7b975df3e0e42ba568c0ac4f1356def496701a1fd53e5a5808180eade642578"),
+            ("openspec/changes/add-ephemeral-terminal-retention/artifacts/contract-r1-openspec-provenance-2026-10-16.md",
+                "833de7f663e22f4faae4c6be66f1f4ca83cb392ed13834a4824957dac2e90ccf"),
+            ("openspec/changes/add-ephemeral-terminal-retention/artifacts/task-2-1-openspec-provenance-2026-10-16.md",
+                "8b4e385a0a79816e583b54b3bee269d11f2b3c0b14bbc7493246ac7d7d43c0bb"),
             ("openspec/changes/admit-dag-authoring-friend-boundary/artifacts/approved-pending-openspec-provenance-2026-09-27.md",
                 "f174df2b0a8a352a0601eea879b7f3260fa49ab064451ad8da50c50550c9ff82"),
-            ("openspec/changes/admit-dag-hosting-runtime-view/artifacts/process-openspec-provenance-2026-09-30.md",
-                "91c0cba8e867c03f41d8ec26c0aec7a194fdf36e5302b37d9541492ad58ae0c1"),
+            ("openspec/changes/admit-dag-authoring-friend-boundary/artifacts/process-openspec-provenance-2026-09-27.md",
+                "85cf55f19ce0b504e03d7f4deb038e993483b7d3ccfe547172d2e17cc673b7cf"),
+            ("openspec/changes/admit-dag-hosting-runtime-view/artifacts/approved-pending-openspec-provenance-2026-10-03.md",
+                "612d4b9e3ac08278c2e700139cad9780bb6d9d6230a240b9e57ba7627732969b"),
             ("openspec/changes/admit-dag-hosting-runtime-view/artifacts/contract-openspec-provenance-2026-10-02.md",
                 "524053f5cf11e078aa2d6221c8105c51e040b9ba7cbcaedd85f3a9d90580e23e"),
             ("openspec/changes/admit-dag-hosting-runtime-view/artifacts/contract-rv-remediation-openspec-provenance-2026-10-02.md",
                 "515a968b5027f8120b6a6ff4e87525542329fed42b6d5e6fa0eea8ad1f055125"),
-            ("openspec/changes/admit-dag-hosting-runtime-view/artifacts/approved-pending-openspec-provenance-2026-10-03.md",
-                "612d4b9e3ac08278c2e700139cad9780bb6d9d6230a240b9e57ba7627732969b"),
-            ("openspec/changes/admit-durable-dag-run-progression/artifacts/process-openspec-provenance-2026-10-04.md",
-                "e28513fa3f2f0f796dd31825f245f5494ba8a880f38e8bb79ab5dd8fc6d0896e"),
+            ("openspec/changes/admit-dag-hosting-runtime-view/artifacts/process-openspec-provenance-2026-09-30.md",
+                "91c0cba8e867c03f41d8ec26c0aec7a194fdf36e5302b37d9541492ad58ae0c1"),
+            ("openspec/changes/admit-dag-public-handle-seam/artifacts/implementation-candidate-openspec-provenance-2026-11-15.md",
+                "253b87d542f75f07fa7ba9d32144b3b2935f07ccaac9b60a9aa6e1c9372b60bb"),
+            ("openspec/changes/admit-dag-public-handle-seam/artifacts/integration-candidate-openspec-provenance-2026-11-16.md",
+                "b274ab59f4ab98d16733b1c855d6e9cb4c069530e6c3e83df50eb8073ac710f4"),
+            ("openspec/changes/admit-dag-public-handle-seam/artifacts/process-openspec-provenance-2026-11-15.md",
+                "79b126a92190a24641047a83beba1fa255d3518355ab21b5041aa141feb776b7"),
+            ("openspec/changes/admit-dag-public-handle-seam/artifacts/task-3-2-complete-openspec-provenance-2026-11-16.md",
+                "536d2026616dab29647659128c22e1f817d2c419e1b860a48e5e4a566a2b5ad4"),
+            ("openspec/changes/admit-durable-dag-run-progression/artifacts/approved-pending-openspec-provenance-2026-10-05.md",
+                "7fef563b2d0e9ab2305052a4eacd04c669929270fe571c2bb3c27c653cbc4096"),
             ("openspec/changes/admit-durable-dag-run-progression/artifacts/contract-openspec-provenance-2026-10-04.md",
                 "056ab2f1988260f2d7739e30840af1aabffffd8b27127cf308ae6d7f244b1a3a"),
             ("openspec/changes/admit-durable-dag-run-progression/artifacts/contract-rc-1-remediation-openspec-provenance-2026-10-04.md",
@@ -389,22 +397,70 @@ public sealed partial class OpenSpecCorpusGuards
                 "ed72ca1557b8de8f288aa4f4daab827ec1805e80054b003efb13de4919e8abde"),
             ("openspec/changes/admit-durable-dag-run-progression/artifacts/contract-rc-3-remediation-openspec-provenance-2026-10-05.md",
                 "bee1707d4f68bf2d00cc68e8d3ebfb1911d346379cbf533f5003c12b41ea4640"),
-            ("openspec/changes/admit-durable-dag-run-progression/artifacts/approved-pending-openspec-provenance-2026-10-05.md",
-                "7fef563b2d0e9ab2305052a4eacd04c669929270fe571c2bb3c27c653cbc4096"),
+            ("openspec/changes/admit-durable-dag-run-progression/artifacts/process-openspec-provenance-2026-10-04.md",
+                "e28513fa3f2f0f796dd31825f245f5494ba8a880f38e8bb79ab5dd8fc6d0896e"),
             ("openspec/changes/admit-durable-dag-run-progression/artifacts/task-2-1-stream-identity-openspec-provenance-2026-10-07.md",
                 "f2739090a7644767e8de4cb3584d501f84a509b00fa9b2baf5007efc7bbf0333"),
-            ("openspec/changes/add-ephemeral-terminal-retention/artifacts/contract-r1-openspec-provenance-2026-10-16.md",
-                "833de7f663e22f4faae4c6be66f1f4ca83cb392ed13834a4824957dac2e90ccf"),
-            ("openspec/changes/add-ephemeral-terminal-retention/artifacts/task-2-1-openspec-provenance-2026-10-16.md",
-                "8b4e385a0a79816e583b54b3bee269d11f2b3c0b14bbc7493246ac7d7d43c0bb"),
-            ("openspec/changes/add-ephemeral-host-shutdown/artifacts/contract-openspec-provenance-2026-10-18.md",
-                "87f527a9a3cc39c6519fe75f860908778f705009fe23381e005104804f16c5e0"),
-            ("openspec/changes/add-ephemeral-host-shutdown/artifacts/task-2-1-openspec-provenance-2026-10-19.md",
-                "e7b975df3e0e42ba568c0ac4f1356def496701a1fd53e5a5808180eade642578"),
+            ("openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla/artifacts/archive-openspec-provenance-2026-11-23.md",
+                "15057728f91b7fd4da00cdac7264652f699817c9403fb9897dba559f905748fc"),
+            ("openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla/artifacts/merged-openspec-provenance-2026-11-23.md",
+                "5a3a5188799639cf9f0d86be38ff9ac4a9bdf46521069a934553cfd59b058eb5"),
+            ("openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla/artifacts/observation-merge-openspec-provenance-2026-11-23.md",
+                "12001cd888b0a1fd51f37c50c05725a344ccf19e037a0e04b787d87780ddfc08"),
+            ("openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla/artifacts/pilot-openspec-provenance-2026-11-17.md",
+                "2997d9fe247ed66419a30d83ff10881de9aec4a7c5bfd8271961fa8941a989d9"),
             ("openspec/changes/assess-ephemeral-native-aot/artifacts/contract-openspec-provenance-2026-10-20.md",
                 "492fb060d5046e7cd8b3cc088248fbef0eb631ed1110cd7ff6556f6383bd490a"),
             ("openspec/changes/assess-ephemeral-native-aot/artifacts/task-2-openspec-provenance-2026-10-21.md",
                 "64b80c3defb2c055376dc3c03c02819e835a2b633e94f2b2006731e26858d12c"),
+            ("openspec/changes/bound-runtime-observation/artifacts/proposed-openspec-provenance-2026-11-21.md",
+                "49538952f6b9ee87424446625821bd0667ddc5f7e0c966787ea4014f5f178ba2"),
+            ("openspec/changes/bound-runtime-observation/artifacts/sync-openspec-provenance-2026-11-21.md",
+                "1de561cf48e0686e10ec22a598ff1c2f7b47b1b53ab276708431e72def47ccf6"),
+            ("openspec/changes/clarify-ephemeral-start-shutdown/artifacts/process-openspec-provenance-2026-11-15.md",
+                "db15cffd41fa1dabc47708e82223ac6f930fc2304f3895c44a0c25cf43a82cf5"),
+            ("openspec/changes/clarify-ephemeral-start-shutdown/artifacts/sync-openspec-provenance-2026-11-15.md",
+                "3d3fd01f1c547eb5addb117d3b653a4e506dc868290764c097cf5937d31fd043"),
+            ("openspec/changes/enforce-lossless-workflow-values/artifacts/proposed-openspec-provenance-2026-11-17.md",
+                "ec04c6ad8d874bd1c2320cdfa2d8d1b2456f96b375bdc4d7c94bd06976201091"),
+            ("openspec/changes/enforce-lossless-workflow-values/artifacts/revised-proposed-openspec-provenance-2026-11-17.md",
+                "c3f3ed9a5660e02a6eb0608041f03a20cb5d620270b3c1840e5854be8177bf21"),
+            ("openspec/changes/enforce-lossless-workflow-values/artifacts/sync-openspec-provenance-2026-11-17.md",
+                "851f5e377924c8fe05d70e98aea5d3944dddd017005ce985886f93134f21d1d3"),
+            ("openspec/changes/expose-ephemeral-failures-and-settlement/artifacts/contract-openspec-provenance-2026-10-29.md",
+                "9e654e3efc789b0b08cd6a00a7914cf12cfb487ab89381fa1149a302b443f28f"),
+            ("openspec/changes/expose-ephemeral-failures-and-settlement/artifacts/task-2-1-openspec-provenance-2026-11-01.md",
+                "af5312085b60e8e78207044909e3a794f73c96ce1da6de8dc3a9e3bbd62a5af5"),
+            ("openspec/changes/grant-fifo-waiters-on-pool-upsize/artifacts/proposed-openspec-provenance-2026-11-23.md",
+                "29a2392456bd07224c4b997623c107fe7cd0a09c2c9e77c5dd9b6531396e69c8"),
+            ("openspec/changes/grant-fifo-waiters-on-pool-upsize/artifacts/sync-openspec-provenance-2026-11-23.md",
+                "55733bbfd71dcd02e1ed87008a6a252028d827c784276079a50fabe36f782419"),
+            ("openspec/changes/harmonize-downstream-capability-specs/artifacts/task-4-2-openspec-provenance-record-2026-08-18.md",
+                "9e8709096f8f3efcb8ea1ee040d1ec6f13e997a320eb6fbb7f724ec708ae2958"),
+            ("openspec/changes/harmonize-downstream-capability-specs/artifacts/task-6-6-openspec-provenance-refresh-2026-09-13.md",
+                "01bbb6f1ed8e78b680e5bebc2157347ff80eed880e847a0375e1e9e9e2f65834"),
+            ("openspec/changes/recover-latest-governance-state/artifacts/proposed-openspec-provenance-2026-11-23.md",
+                "81ac3a3ea69d38df85549c0f8dfe9c83ad582f1b9a5d1dc206b1c844a866a8fe"),
+            ("openspec/changes/recover-latest-governance-state/artifacts/sync-openspec-provenance-2026-11-23.md",
+                "9d5fc496a3bf9133409cd14009fe05ef7d39da8494264a2342f7176270a22986"),
+            ("openspec/changes/repair-ephemeral-continuation-commit-boundaries/artifacts/e06-openspec-provenance-2026-11-27.md",
+                "a9d5ee132b2b0ca3f9ebae67dc7b81fc4ffd5ac186b6ec0aded51b4b8ce705a7"),
+            ("openspec/changes/repair-ephemeral-continuation-commit-boundaries/artifacts/e08-integrated-openspec-provenance-2026-11-27.md",
+                "5ee58f691456ed8880180ab71a292bed6556637dc462d1f1572eaaf4fc2b963d"),
+            ("openspec/changes/repair-runtime-correctness/artifacts/proposed-openspec-provenance-2026-11-16.md",
+                "64767fcef038d42e14ce53d153a6e6c5ffc4dd6434b12f4a166bddb0d8ac6acc"),
+            ("openspec/changes/repair-runtime-correctness/artifacts/sync-openspec-provenance-2026-11-16.md",
+                "bd1deb8b66871d3d785c9b07bb98a8eb6c999819082e99c1295dda78a76f05ab"),
+            ("openspec/changes/retain-first-usable-dag-wake/artifacts/proposed-openspec-provenance-2026-11-27.md",
+                "8f068d57fa53db9e52c006e1c6769348aa19a65dae2a7bd2eede8fdc7e5f46a1"),
+            ("openspec/changes/retain-first-usable-dag-wake/artifacts/sync-openspec-provenance-2026-11-27.md",
+                "fb3fadfd05a5a79d843330d350651ac739c1c0b14f9034d8e1b3e701e7f17c27"),
+            ("openspec/changes/scope-sqlserver-provider-support/artifacts/merged-openspec-provenance-2026-11-27.md",
+                "d3aaa6f9d0bcebc89607dda8eea5898403462fa589fa4c37a484b0277d45b55e"),
+            ("openspec/changes/scope-sqlserver-provider-support/artifacts/proposed-openspec-provenance-2026-11-27.md",
+                "b5c4c07345d25e28fe0cd5c61dbda17932682f7bde817fdb88ca1d4a6b3ae043"),
+            ("openspec/changes/scope-sqlserver-provider-support/artifacts/sync-openspec-provenance-2026-11-27.md",
+                "e3e224ed8a26c66858815f915085de8d0acebbc298811d45db419acdd77bb8fd"),
             ("openspec/changes/support-ephemeral-native-aot/artifacts/contract-openspec-provenance-2026-10-23.md",
                 "3365cf351f0e6f5c6ddf7eb774e6ce9c531140001049f7465ebe092412da3e60"),
             ("openspec/changes/support-ephemeral-native-aot/artifacts/contract-r1-openspec-provenance-2026-10-23.md",
@@ -416,55 +472,7 @@ public sealed partial class OpenSpecCorpusGuards
             ("openspec/changes/support-ephemeral-native-aot/artifacts/task-2-3-r1-openspec-provenance-2026-10-26.md",
                 "17a708272839f1319d0cdcf2aeee6438d98d0855f6202038f5217275a0428c05"),
             ("openspec/changes/support-ephemeral-native-aot/artifacts/task-2-4-boundary-openspec-provenance-2026-10-27.md",
-                "a6c69937b197e814462d918f42735f02757c08579715d9619a80f3f9dd985ace"),
-            ("openspec/changes/expose-ephemeral-failures-and-settlement/artifacts/contract-openspec-provenance-2026-10-29.md",
-                "9e654e3efc789b0b08cd6a00a7914cf12cfb487ab89381fa1149a302b443f28f"),
-            ("openspec/changes/expose-ephemeral-failures-and-settlement/artifacts/task-2-1-openspec-provenance-2026-11-01.md",
-                "af5312085b60e8e78207044909e3a794f73c96ce1da6de8dc3a9e3bbd62a5af5"),
-            ("openspec/changes/admit-dag-public-handle-seam/artifacts/process-openspec-provenance-2026-11-15.md",
-                "79b126a92190a24641047a83beba1fa255d3518355ab21b5041aa141feb776b7"),
-            ("openspec/changes/clarify-ephemeral-start-shutdown/artifacts/process-openspec-provenance-2026-11-15.md",
-                "db15cffd41fa1dabc47708e82223ac6f930fc2304f3895c44a0c25cf43a82cf5"),
-            ("openspec/changes/admit-dag-public-handle-seam/artifacts/implementation-candidate-openspec-provenance-2026-11-15.md",
-                "253b87d542f75f07fa7ba9d32144b3b2935f07ccaac9b60a9aa6e1c9372b60bb"),
-            ("openspec/changes/clarify-ephemeral-start-shutdown/artifacts/sync-openspec-provenance-2026-11-15.md",
-                "3d3fd01f1c547eb5addb117d3b653a4e506dc868290764c097cf5937d31fd043"),
-            ("openspec/changes/admit-dag-public-handle-seam/artifacts/integration-candidate-openspec-provenance-2026-11-16.md",
-                "b274ab59f4ab98d16733b1c855d6e9cb4c069530e6c3e83df50eb8073ac710f4"),
-            ("openspec/changes/admit-dag-public-handle-seam/artifacts/task-3-2-complete-openspec-provenance-2026-11-16.md",
-                "536d2026616dab29647659128c22e1f817d2c419e1b860a48e5e4a566a2b5ad4"),
-            ("openspec/changes/repair-runtime-correctness/artifacts/proposed-openspec-provenance-2026-11-16.md",
-                "64767fcef038d42e14ce53d153a6e6c5ffc4dd6434b12f4a166bddb0d8ac6acc"),
-            ("openspec/changes/repair-runtime-correctness/artifacts/sync-openspec-provenance-2026-11-16.md",
-                "bd1deb8b66871d3d785c9b07bb98a8eb6c999819082e99c1295dda78a76f05ab"),
-            ("openspec/changes/enforce-lossless-workflow-values/artifacts/proposed-openspec-provenance-2026-11-17.md",
-                "ec04c6ad8d874bd1c2320cdfa2d8d1b2456f96b375bdc4d7c94bd06976201091"),
-            ("openspec/changes/enforce-lossless-workflow-values/artifacts/revised-proposed-openspec-provenance-2026-11-17.md",
-                "c3f3ed9a5660e02a6eb0608041f03a20cb5d620270b3c1840e5854be8177bf21"),
-            ("openspec/changes/enforce-lossless-workflow-values/artifacts/sync-openspec-provenance-2026-11-17.md",
-                "851f5e377924c8fe05d70e98aea5d3944dddd017005ce985886f93134f21d1d3"),
-            ("openspec/changes/bound-runtime-observation/artifacts/proposed-openspec-provenance-2026-11-21.md",
-                "49538952f6b9ee87424446625821bd0667ddc5f7e0c966787ea4014f5f178ba2"),
-            ("openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla/artifacts/pilot-openspec-provenance-2026-11-17.md",
-                "2997d9fe247ed66419a30d83ff10881de9aec4a7c5bfd8271961fa8941a989d9"),
-            ("openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla/artifacts/merged-openspec-provenance-2026-11-23.md",
-                "5a3a5188799639cf9f0d86be38ff9ac4a9bdf46521069a934553cfd59b058eb5"),
-            ("openspec/changes/bound-runtime-observation/artifacts/sync-openspec-provenance-2026-11-21.md",
-                "1de561cf48e0686e10ec22a598ff1c2f7b47b1b53ab276708431e72def47ccf6"),
-            ("openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla/artifacts/observation-merge-openspec-provenance-2026-11-23.md",
-                "12001cd888b0a1fd51f37c50c05725a344ccf19e037a0e04b787d87780ddfc08"),
-            ("openspec/changes/recover-latest-governance-state/artifacts/proposed-openspec-provenance-2026-11-23.md",
-                "81ac3a3ea69d38df85549c0f8dfe9c83ad582f1b9a5d1dc206b1c844a866a8fe"),
-            ("openspec/changes/recover-latest-governance-state/artifacts/sync-openspec-provenance-2026-11-23.md",
-                "9d5fc496a3bf9133409cd14009fe05ef7d39da8494264a2342f7176270a22986"),
-            ("openspec/changes/grant-fifo-waiters-on-pool-upsize/artifacts/proposed-openspec-provenance-2026-11-23.md",
-                "29a2392456bd07224c4b997623c107fe7cd0a09c2c9e77c5dd9b6531396e69c8"),
-            ("openspec/changes/grant-fifo-waiters-on-pool-upsize/artifacts/sync-openspec-provenance-2026-11-23.md",
-                "55733bbfd71dcd02e1ed87008a6a252028d827c784276079a50fabe36f782419"),
-            ("openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla/artifacts/archive-openspec-provenance-2026-11-23.md",
-                "15057728f91b7fd4da00cdac7264652f699817c9403fb9897dba559f905748fc"),
-            ("openspec/changes/retain-first-usable-dag-wake/artifacts/proposed-openspec-provenance-2026-11-27.md",
-                "8f068d57fa53db9e52c006e1c6769348aa19a65dae2a7bd2eede8fdc7e5f46a1")
+                "a6c69937b197e814462d918f42735f02757c08579715d9619a80f3f9dd985ace")
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -1646,6 +1654,7 @@ public sealed partial class OpenSpecCorpusGuards
     public void CanonicalSynchronizationGate_EnumeratesCapabilitiesDeltasAndRequirementOwners()
     {
         var root = FixtureDefinitions.RepositoryRoot();
+        ValidateR07ReplayOwnerSynchronization(root);
         Sha256(NormalizeLineEndings(File.ReadAllText(RequireNonEmptyFile(root,
             DurableDagChildContractArtifact, "durable DAG child/progression contract"))))
             .Should().Be(DurableDagChildContractSha256,
@@ -1669,7 +1678,7 @@ public sealed partial class OpenSpecCorpusGuards
             GetDirectoryName,
             capabilityDirectory => ReadCanonicalRequirements(
                 root,
-                Path.Combine(capabilityDirectory, "spec.md")),
+                Path.Combine(capabilityDirectory, "spec.md"), beforeR07: true),
             StringComparer.Ordinal);
 
         var activeRequirementOwners = new List<RequirementOwner>();
@@ -1863,6 +1872,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     internal static void ProjectDagFacadeSeamRegistryExtension(JsonObject current)
     {
+        ProjectContinuationRegistry(current);
         current["schemaVersion"]!.GetValue<int>().Should().Be(26);
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
         JsonNode.DeepEquals(current["proposedDagFacadeSeamSuccessors"], JsonSerializer.SerializeToNode(
@@ -2050,9 +2060,9 @@ public sealed partial class OpenSpecCorpusGuards
             .Should().OnlyHaveUniqueItems();
         var canonicalFiles = record.GetProperty("canonicalFiles").EnumerateArray().ToArray();
         canonicalFiles.Select(file => file.GetProperty("path").GetString()).Should().Equal(
-            canonicalRequirements.Keys.Except(["wait-ownership-model-verification"], StringComparer.Ordinal)
+            canonicalRequirements.Keys.Except(["wait-ownership-model-verification", "ephemeral-continuation-ownership", "durable-resume-metadata"], StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal).Select(capability => "openspec/specs/" + capability + "/spec.md"),
-            "the failure-settlement checkpoint predates the canonical wait-ownership pilot");
+            "the failure-settlement checkpoint predates the separately approved wait-ownership, E06 continuation and D01 metadata additions");
         foreach (var file in canonicalFiles)
             _ = EphemeralFailureSettlementReviewHistory.CanonicalBefore(root, file.GetProperty("path").GetString()!);
         foreach (var row in operations)
@@ -2083,6 +2093,7 @@ public sealed partial class OpenSpecCorpusGuards
     internal static string BeforeShutdownStartReservationSync(string root, string path, string current)
     {
         var live = current;
+        current = BeforeR07LegacyResizeCanonical(root, path, current);
         current = RuntimeCorrectnessDeclarationGuards.BeforeSynchronization(root, path, current);
         if (path is not (
             "openspec/specs/management-and-querying/spec.md" or
@@ -4979,9 +4990,13 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static IReadOnlyDictionary<string, CanonicalRequirement> ReadCanonicalRequirements(
         string root,
-        string specPath)
+        string specPath,
+        bool beforeR07 = false)
     {
-        var requirements = ReadRequirementBlocks(root, specPath, isDelta: false);
+        var requirements = beforeR07
+            ? ReadRequirementBlocks(BeforeR07LegacyResizeCanonical(root, RelativePath(root, specPath),
+                NormalizeLineEndings(File.ReadAllText(specPath))).Split('\n'), RelativePath(root, specPath), false)
+            : ReadRequirementBlocks(root, specPath, isDelta: false);
         var duplicates = requirements
             .GroupBy(requirement => requirement.Requirement, StringComparer.Ordinal)
             .Where(group => group.Count() > 1)
@@ -5160,6 +5175,7 @@ public sealed partial class OpenSpecCorpusGuards
         var record = string.Join('\n', rows.Select(row => row.RecordLine)) + "\n";
         var recordBytes = Encoding.UTF8.GetBytes(record);
 
+        CaptureProvenanceCandidate(root, record);
         checkpoint.SchemaVersion.Should().Be(6);
         checkpoint.RecordFormat.Should().Be(recordFormat);
         rows.Should().HaveCount(checkpoint.RecordCount);
@@ -5243,6 +5259,22 @@ public sealed partial class OpenSpecCorpusGuards
             File.Exists(Path.Combine(root, disposition.Evidence.Replace('/', Path.DirectorySeparatorChar)))
                 .Should().BeTrue(
                     "every declared-new capability already in canonical must cite repository evidence");
+            if (disposition.PostGateAmendmentId == MetadataChange)
+            {
+                disposition.Change.Should().Be(MetadataChange);
+                disposition.Capability.Should().Be("durable-resume-metadata");
+                disposition.Count.Should().Be(4);
+                ValidateDurableMetadataAmendment(root);
+                continue;
+            }
+            if (disposition.PostGateAmendmentId == ContinuationChange)
+            {
+                disposition.Change.Should().Be(ContinuationChange);
+                disposition.Capability.Should().Be("ephemeral-continuation-ownership");
+                disposition.Count.Should().Be(4);
+                ValidateContinuationAmendment(root);
+                continue;
+            }
             var amendment = postGateCheckpoint.Amendments.SingleOrDefault(item =>
                 string.Equals(item.Id, disposition.PostGateAmendmentId, StringComparison.Ordinal));
             amendment.Should().NotBeNull(

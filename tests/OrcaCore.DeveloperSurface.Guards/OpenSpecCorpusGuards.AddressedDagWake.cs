@@ -44,6 +44,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     internal static string BeforeAddressedWake(string root, string path, string current)
     {
+        current = BeforeDurableMetadata(root, path, current);
         if (path is not (AddressedWakeCanonical or AddressedWakeNumbered or PrereleaseNotes)) return current;
         if (path == AddressedWakeCanonical)
         {

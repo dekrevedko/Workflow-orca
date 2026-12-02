@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using System.Diagnostics.Metrics;
 using OrcaCore.Engine.Ephemeral.Execution;
+using OrcaCore.Engine.Ephemeral.Diagnostics;
 using Xunit;
 
 namespace OrcaCore.Engine.Ephemeral.Tests.Retention;
@@ -9,26 +10,63 @@ namespace OrcaCore.Engine.Ephemeral.Tests.Retention;
 public sealed class RetentionSweepTests
 {
     [Fact]
-    public void ThrowingCleanup_IsDiagnosedWithoutEscapingTimer_AndLaterIdleSweepsContinue()
+    public async Task ThrowingCleanup_IsDiagnosedWithoutEscapingTimer_AndLaterIdleSweepsContinue()
     {
         var clock = new ManualClock();
         using var coordinator = new EphemeralRetentionCoordinator(clock, new(3, TimeSpan.FromTicks(10), TimeSpan.FromTicks(1)));
         var failures = 0L;
+        var foreignFailures = 0L;
+        var foreignThreadId = 0;
+        var sweepThreadId = 0;
         using var listener = new MeterListener();
         listener.InstrumentPublished = (instrument, current) =>
         {
-            if (instrument.Name == "orca.lifecycle.events") current.EnableMeasurementEvents(instrument);
+            if (instrument.Meter.Name == OrcaCoreEphemeralDiagnostics.SourceName && instrument.Name == "orca.lifecycle.events")
+                current.EnableMeasurementEvents(instrument);
         };
         listener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
         {
             var values = tags.ToArray();
             if (!values.Any(tag => tag.Key == "orca.lifecycle.origin" && Equals(tag.Value, "retention-sweep"))) return;
+            if (Environment.CurrentManagedThreadId == Volatile.Read(ref foreignThreadId))
+                Interlocked.Add(ref foreignFailures, value);
+            // Counter callbacks are synchronous. Only this coordinator's explicit Pulse may count or throw.
+            if (Environment.CurrentManagedThreadId != Volatile.Read(ref sweepThreadId)) return;
             values.Select(tag => tag.Key).Should().BeEquivalentTo("event.name", "durable", "orca.lifecycle.origin");
             values.Single(tag => tag.Key == "event.name").Value.Should().Be("cleanup-failed");
             Interlocked.Add(ref failures, value);
             throw new InvalidOperationException("the diagnostic listener also fails");
         });
         listener.Start();
+        var foreignClock = new ManualClock();
+        using var foreignCoordinator = new EphemeralRetentionCoordinator(foreignClock,
+            new(3, TimeSpan.FromTicks(10), TimeSpan.FromTicks(1)));
+        var foreignCleanup = 0;
+        var foreignLife = new EphemeralInstanceLifetime(InstanceId.Parse(Guid.NewGuid().ToString()));
+        foreignLife.Initialize(() =>
+        {
+            Interlocked.Increment(ref foreignCleanup);
+            throw new InvalidOperationException("independent concurrent retirement cleanup failure");
+        }, null, foreignCoordinator);
+        foreignLife.SignalTerminal();
+        foreignLife.TryAccept(CancellationToken.None).Should().BeTrue();
+        foreignClock.Ticks = 10;
+        await Task.Run(() =>
+        {
+            Volatile.Write(ref foreignThreadId, Environment.CurrentManagedThreadId);
+            try { foreignClock.Pulse(); }
+            finally { Volatile.Write(ref foreignThreadId, 0); }
+        }, TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        foreignCleanup.Should().Be(1);
+        foreignFailures.Should().Be(1, "the independent coordinator really emitted the competing global metric");
+        failures.Should().Be(0, "a different coordinator cannot affect this sweep's diagnostic oracle");
+        void PulseOwnSweep()
+        {
+            Volatile.Write(ref sweepThreadId, Environment.CurrentManagedThreadId);
+            try { clock.Pulse(); }
+            finally { Volatile.Write(ref sweepThreadId, 0); }
+        }
         var removed = 0;
         void Add(Action cleanup)
         {
@@ -40,14 +78,14 @@ public sealed class RetentionSweepTests
         Add(() => throw new InvalidOperationException("injected retirement cleanup failure"));
         Add(() => Interlocked.Increment(ref removed));
         clock.Ticks = 10;
-        Record.Exception(clock.Pulse).Should().BeNull("a system timer must never receive a cleanup or diagnostic exception");
+        Record.Exception(PulseOwnSweep).Should().BeNull("a system timer must never receive a cleanup or diagnostic exception");
         removed.Should().Be(1, "one failing unit must not prevent cleanup of the other selected units");
         failures.Should().Be(1);
         coordinator.TrackedCount.Should().Be(0);
         clock.Timer!.Changes.Should().Be(2);
         Add(() => Interlocked.Increment(ref removed));
         clock.Ticks = 20;
-        Record.Exception(clock.Pulse).Should().BeNull();
+        Record.Exception(PulseOwnSweep).Should().BeNull();
         removed.Should().Be(2, "the next idle sweep must still run");
         failures.Should().Be(1);
         clock.Timer.Changes.Should().Be(3);

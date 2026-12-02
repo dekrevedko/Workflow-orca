@@ -5,7 +5,7 @@
     {
       "id": "OrcaCore",
       "project": "src/OrcaCore.Abstractions/OrcaCore.csproj",
-      "sourceSha256": "a34e5577640e965f24b503d71e7fb94e14d6ac66a39ffa455ff6b0826c42fe2b"
+      "sourceSha256": "589651325c8b6030aeea2dcb613067a9e59cd5b8db0c4867c8559781f551a049"
     },
     {
       "id": "OrcaCore.Core",
@@ -25,22 +25,22 @@
     {
       "id": "OrcaCore.Durable.Hosting",
       "project": "src/OrcaCore.Durable.Hosting/OrcaCore.Durable.Hosting.csproj",
-      "sourceSha256": "57daa7e9e3843699ca11613e103c2244dee8da97ea4ee250ea73893eab0bea48"
+      "sourceSha256": "42c437c6d41f7f5dba552a8191f214e4b180d76f06b25047351ca5fe1035d61d"
     },
     {
       "id": "OrcaCore.Engine.Durable",
       "project": "src/OrcaCore.Engine.Durable/OrcaCore.Engine.Durable.csproj",
-      "sourceSha256": "7d1b6166cac5cd5e4dffb5e3bf0b3962c2417804b83d02cbacab28026283f038"
+      "sourceSha256": "8c644d446dc690bb5742af3ab24e196310f51a5d4e00419e2bf13ea919741bcd"
     },
     {
       "id": "OrcaCore.Engine.Ephemeral",
       "project": "src/OrcaCore.Engine.Ephemeral/OrcaCore.Engine.Ephemeral.csproj",
-      "sourceSha256": "a6305e48dc61f56aa50805e41188e588ca3433091b022f755fec39e6fa1f3c48"
+      "sourceSha256": "6461480554308aeec11491e28e29411732e5b173cf80bbaea2c00d5d053462b0"
     },
     {
       "id": "OrcaCore.Provider.Abstractions",
       "project": "src/OrcaCore.Provider.Abstractions/OrcaCore.Provider.Abstractions.csproj",
-      "sourceSha256": "1c62f7d4ba4f27ffa4efebc8554197db89574608a0cf0cd3818060d25e2d5195"
+      "sourceSha256": "0603725e5177eb3ef1b62693d0638c38d2f2099bbf9bff5169e4c3844f91e26d"
     },
     {
       "id": "OrcaCore.Providers.InMemory",
@@ -60,7 +60,7 @@
     {
       "id": "OrcaCore.Runtime.Protocol",
       "project": "src/OrcaCore.Runtime.Protocol/OrcaCore.Runtime.Protocol.csproj",
-      "sourceSha256": "34eb381a4fe46ed6a95ac054c69ff2d4c50863c12d01f9edf2e2688be37df60f"
+      "sourceSha256": "6991a2688195dc644cc5646e8302f5fa0fda81ab4416bc552ebe8a883a05c9ae"
     }
   ]
 }

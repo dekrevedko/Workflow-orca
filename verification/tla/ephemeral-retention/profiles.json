@@ -1,0 +1,146 @@
+[
+  {
+    "name": "Safety-Age",
+    "kind": "normal",
+    "config": "Safety-Age.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Count",
+    "kind": "normal",
+    "config": "Safety-Count.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Combined",
+    "kind": "normal",
+    "config": "Safety-Combined.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Witness-TerminalOwnedSkip",
+    "kind": "witness",
+    "config": "Witness-TerminalOwnedSkip.cfg",
+    "expected": "NotReached"
+  },
+  {
+    "name": "Witness-PinnedSkip",
+    "kind": "witness",
+    "config": "Witness-PinnedSkip.cfg",
+    "expected": "NotReached"
+  },
+  {
+    "name": "Witness-UnpinExpiry",
+    "kind": "witness",
+    "config": "Witness-UnpinExpiry.cfg",
+    "expected": "NotReached"
+  },
+  {
+    "name": "Witness-OldestVictim",
+    "kind": "witness",
+    "config": "Witness-OldestVictim.cfg",
+    "expected": "NotReached"
+  },
+  {
+    "name": "Witness-ManualCleanupGap",
+    "kind": "witness",
+    "config": "Witness-ManualCleanupGap.cfg",
+    "expected": "NotReached"
+  },
+  {
+    "name": "Witness-PinnedReceipt",
+    "kind": "witness",
+    "config": "Witness-PinnedReceipt.cfg",
+    "expected": "NotReached"
+  },
+  {
+    "name": "Witness-CleanedReceipt",
+    "kind": "witness",
+    "config": "Witness-CleanedReceipt.cfg",
+    "expected": "NotReached"
+  },
+  {
+    "name": "Witness-ReverseSampleOrder",
+    "kind": "witness",
+    "config": "Witness-ReverseSampleOrder.cfg",
+    "expected": "NotReached"
+  },
+  {
+    "name": "Witness-CombinedAgeFirst",
+    "kind": "witness",
+    "config": "Witness-CombinedAgeFirst.cfg",
+    "expected": "NotReached"
+  },
+  {
+    "name": "Mutation-IgnorePhysical",
+    "kind": "mutation",
+    "config": "Mutation-IgnorePhysical.cfg",
+    "expected": "NoPrematureRetirement"
+  },
+  {
+    "name": "Mutation-IgnorePin",
+    "kind": "mutation",
+    "config": "Mutation-IgnorePin.cfg",
+    "expected": "NoPrematureRetirement"
+  },
+  {
+    "name": "Mutation-NewestCount",
+    "kind": "mutation",
+    "config": "Mutation-NewestCount.cfg",
+    "expected": "SelectionEffects"
+  },
+  {
+    "name": "Mutation-RefreshOrdinal",
+    "kind": "mutation",
+    "config": "Mutation-RefreshOrdinal.cfg",
+    "expected": "OrdinalStable"
+  },
+  {
+    "name": "Mutation-ReceiptWaitPin",
+    "kind": "mutation",
+    "config": "Mutation-ReceiptWaitPin.cfg",
+    "expected": "ReceiptReady"
+  },
+  {
+    "name": "Mutation-ReceiptWaitCleanup",
+    "kind": "mutation",
+    "config": "Mutation-ReceiptWaitCleanup.cfg",
+    "expected": "ReceiptReady"
+  },
+  {
+    "name": "Mutation-DoubleCleanup",
+    "kind": "mutation",
+    "config": "Mutation-DoubleCleanup.cfg",
+    "expected": "SingleCleanup"
+  },
+  {
+    "name": "Mutation-ForgetReceipt",
+    "kind": "mutation",
+    "config": "Mutation-ForgetReceipt.cfg",
+    "expected": "ReceiptReady"
+  },
+  {
+    "name": "Mutation-CountBeforeAge",
+    "kind": "mutation",
+    "config": "Mutation-CountBeforeAge.cfg",
+    "expected": "SelectionEffects"
+  },
+  {
+    "name": "Witness-ReceiptHeldCleanup",
+    "kind": "witness",
+    "config": "Witness-ReceiptHeldCleanup.cfg",
+    "expected": "NotReached"
+  },
+  {
+    "name": "Mutation-DropRetirement",
+    "kind": "mutation",
+    "config": "Mutation-DropRetirement.cfg",
+    "expected": "SelectionEffects"
+  },
+  {
+    "name": "Mutation-DropCleanupQueue",
+    "kind": "mutation",
+    "config": "Mutation-DropCleanupQueue.cfg",
+    "expected": "SelectionEffects"
+  }
+]

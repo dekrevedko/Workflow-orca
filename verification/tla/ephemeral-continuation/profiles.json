@@ -1,0 +1,254 @@
+[
+  {
+    "name": "Safety-Wait",
+    "kind": "normal",
+    "config": "Safety-Wait.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Delay",
+    "kind": "normal",
+    "config": "Safety-Delay.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Retained",
+    "kind": "normal",
+    "config": "Safety-Retained.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Attempt",
+    "kind": "normal",
+    "config": "Safety-Attempt.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Child",
+    "kind": "normal",
+    "config": "Safety-Child.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Merge",
+    "kind": "normal",
+    "config": "Safety-Merge.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Event",
+    "kind": "normal",
+    "config": "Safety-Event.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Timeout",
+    "kind": "normal",
+    "config": "Safety-Timeout.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Safety-Batch",
+    "kind": "normal",
+    "config": "Safety-Batch.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Witness-Rollback",
+    "kind": "witness",
+    "config": "Witness-Rollback.cfg",
+    "expected": "NoRollback"
+  },
+  {
+    "name": "Witness-PeerAfterRelease",
+    "kind": "witness",
+    "config": "Witness-PeerAfterRelease.cfg",
+    "expected": "NoPeerAfterRelease"
+  },
+  {
+    "name": "Witness-OldRejection",
+    "kind": "witness",
+    "config": "Witness-OldRejection.cfg",
+    "expected": "NoOldRejection"
+  },
+  {
+    "name": "Witness-Retained",
+    "kind": "witness",
+    "config": "Witness-Retained.cfg",
+    "expected": "NoRetained"
+  },
+  {
+    "name": "Witness-AttemptFault",
+    "kind": "witness",
+    "config": "Witness-AttemptFault.cfg",
+    "expected": "NoFaultAfterProgress"
+  },
+  {
+    "name": "Witness-ChildFault",
+    "kind": "witness",
+    "config": "Witness-ChildFault.cfg",
+    "expected": "NoFaultAfterProgress"
+  },
+  {
+    "name": "Witness-MergeFault",
+    "kind": "witness",
+    "config": "Witness-MergeFault.cfg",
+    "expected": "NoFaultAfterProgress"
+  },
+  {
+    "name": "Witness-Event",
+    "kind": "witness",
+    "config": "Witness-Event.cfg",
+    "expected": "NoEventCommit"
+  },
+  {
+    "name": "Witness-TimeoutFault",
+    "kind": "witness",
+    "config": "Witness-TimeoutFault.cfg",
+    "expected": "NoTimeoutFault"
+  },
+  {
+    "name": "Witness-TimeoutCancel",
+    "kind": "witness",
+    "config": "Witness-TimeoutCancel.cfg",
+    "expected": "NoTimeoutCancellation"
+  },
+  {
+    "name": "Witness-HostGate",
+    "kind": "witness",
+    "config": "Witness-HostGate.cfg",
+    "expected": "NoHostGate"
+  },
+  {
+    "name": "Witness-BatchPre",
+    "kind": "witness",
+    "config": "Witness-BatchPre.cfg",
+    "expected": "NoBatchPre"
+  },
+  {
+    "name": "Witness-BatchPost",
+    "kind": "witness",
+    "config": "Witness-BatchPost.cfg",
+    "expected": "NoBatchPost"
+  },
+  {
+    "name": "Mutation-KeepWait",
+    "kind": "mutation",
+    "config": "Mutation-KeepWait.cfg",
+    "expected": "NoOrphanOnRewind"
+  },
+  {
+    "name": "Mutation-KeepDelay",
+    "kind": "mutation",
+    "config": "Mutation-KeepDelay.cfg",
+    "expected": "NoEarlyCallback"
+  },
+  {
+    "name": "Mutation-DropUnrelated",
+    "kind": "mutation",
+    "config": "Mutation-DropUnrelated.cfg",
+    "expected": "UnrelatedRetained"
+  },
+  {
+    "name": "Mutation-RewindAttempt",
+    "kind": "mutation",
+    "config": "Mutation-RewindAttempt.cfg",
+    "expected": "NoReplay"
+  },
+  {
+    "name": "Mutation-RewindChild",
+    "kind": "mutation",
+    "config": "Mutation-RewindChild.cfg",
+    "expected": "NoReplay"
+  },
+  {
+    "name": "Mutation-RewindMerge",
+    "kind": "mutation",
+    "config": "Mutation-RewindMerge.cfg",
+    "expected": "NoReplay"
+  },
+  {
+    "name": "Mutation-RestoreTimeout",
+    "kind": "mutation",
+    "config": "Mutation-RestoreTimeout.cfg",
+    "expected": "TimeoutArm"
+  },
+  {
+    "name": "Mutation-LeakRelease",
+    "kind": "mutation",
+    "config": "Mutation-LeakRelease.cfg",
+    "expected": "ExactTimeoutRelease"
+  },
+  {
+    "name": "Mutation-NoDelayMarker",
+    "kind": "mutation",
+    "config": "Mutation-NoDelayMarker.cfg",
+    "expected": "ProgressRetained"
+  },
+  {
+    "name": "Mutation-HostAsFailure",
+    "kind": "mutation",
+    "config": "Mutation-HostAsFailure.cfg",
+    "expected": "HostCancellation"
+  },
+  {
+    "name": "Mutation-CancelAdmitted",
+    "kind": "mutation",
+    "config": "Mutation-CancelAdmitted.cfg",
+    "expected": "AdmittedToken"
+  },
+  {
+    "name": "Mutation-KeepCompleted",
+    "kind": "mutation",
+    "config": "Mutation-KeepCompleted.cfg",
+    "expected": "FreshSelection"
+  },
+  {
+    "name": "Mutation-KeepScheduled",
+    "kind": "mutation",
+    "config": "Mutation-KeepScheduled.cfg",
+    "expected": "NoOrphanOnRewind"
+  },
+  {
+    "name": "Mutation-KeepMap",
+    "kind": "mutation",
+    "config": "Mutation-KeepMap.cfg",
+    "expected": "NoOrphanOnRewind"
+  },
+  {
+    "name": "Mutation-DropPending",
+    "kind": "mutation",
+    "config": "Mutation-DropPending.cfg",
+    "expected": "PendingBatch"
+  },
+  {
+    "name": "Mutation-KeepClaim",
+    "kind": "mutation",
+    "config": "Mutation-KeepClaim.cfg",
+    "expected": "PendingBatch"
+  },
+  {
+    "name": "Mutation-EarlyRelease",
+    "kind": "mutation",
+    "config": "Mutation-EarlyRelease.cfg",
+    "expected": "ReservationHeld"
+  },
+  {
+    "name": "Mutation-DoubleRelease",
+    "kind": "mutation",
+    "config": "Mutation-DoubleRelease.cfg",
+    "expected": "ExactTimeoutRelease"
+  },
+  {
+    "name": "Witness-GenericTimeoutRetry",
+    "kind": "witness",
+    "config": "Witness-GenericTimeoutRetry.cfg",
+    "expected": "NoGenericRetry"
+  },
+  {
+    "name": "Witness-SuccessfulProgress",
+    "kind": "witness",
+    "config": "Witness-SuccessfulProgress.cfg",
+    "expected": "NoSuccessfulProgress"
+  }
+]

@@ -256,6 +256,14 @@ public sealed class EventEnvelope
         CorrelationId correlationId,
         DateTimeOffset occurredAt,
         ReadOnlyMemory<byte> payload);
+    internal EventEnvelope(
+        EventId eventId,
+        WorkflowEventContract eventContract,
+        CorrelationId correlationId,
+        DateTimeOffset occurredAt,
+        ReadOnlyMemory<byte> payload,
+        EventId? causationEventId);
+    public EventId? CausationEventId { get; }
     public EventId EventId { get; }
     public WorkflowEventContract EventContract { get; }
     public CorrelationId CorrelationId { get; }
@@ -2207,9 +2215,13 @@ host `Capacity` to, or overwrites, the current configured capacity or resize deb
 Capacity changes use idempotent `ResizeAsync`; changing
 review policy after creation is deferred. Queue order is fixed FIFO by committed request sequence; v1 has no author/provider
 queue-policy plug-in. Downward resize records debt rather than revoking tickets. `ResizeAsync` is
-idempotent by its caller-stable operation ID: same ID/same mutation returns the originally recorded
-`Applied`, while same ID/different pool or capacity returns `Conflict` with recorded and attempted
-facts and performs no mutation.
+idempotent by its caller-stable operation ID: same ID/same mutation with a stored response
+returns the originally recorded `Applied`. A legacy binding genuinely missing that response
+returns the historical `Applied` only when the validated latest full state is the poststate of that same operation and proves its original
+response; otherwise replay throws `InvalidOperationException` reporting the unavailable original
+response without append or mutation. Known same ID/different pool or capacity returns `Conflict`
+with recorded and attempted facts and no mutation. Current reads and fresh operation IDs remain
+available under the ordinary validation rules.
 There is no force-release API. Stop/fence confirmation uses `IDurableResourceLeaseRecovery`.
 
 V1 providers implement one serialized **resource-governance aggregate per configured provider
@@ -3435,3 +3447,27 @@ public sealed record WorkflowExecutionPositionChangedEvent : WorkflowEvent;
 ```
 
 It adds no payload members beyond inherited `WorkflowEvent` identity, instance, command, causation, occurrence-time and optional `ParentInstanceId`/`RootInstanceId` lineage fields. The fixed codec discriminator is `WorkflowExecutionPositionChangedEvent`, the twenty-second workflow mapping. The prior 21 workflow mappings and `orcacore-json-v1` bytes and the separate DAG framing remain unchanged. Yield/fiber-failure checkpoint commits include this fact as an optimistic concurrency fence; the fact does not contain or reconstruct the replacement envelope. Providers use the existing atomic expected-version append contract. This is an advanced provider/custom-host record, not an application authoring node or public repair operation. Matched binaries and fresh/reset stores are required for this greenfield addition.
+
+## E06 ephemeral continuation ownership amendment (2026-11-27)
+
+The reviewed E06 amendment preserves resumed causation already required by
+`workflow-contracts`. EventEnvelope gains exactly one get-only nullable property
+and one internal cause-carrying constructor; its original internal constructor
+remains available and supplies null. No public constructor, setter or ephemeral
+live ingress is introduced. Shared-package compatibility does not qualify the
+existing durable pending-resume timestamp/cause projection; that is next-area work.
+
+The ephemeral continuation contract SHALL preserve exact optional metadata,
+compensate only registrations created by a discarded precommit timer turn, retain
+unaffected owners, and never replay admitted attempt authority or committed
+child/merge/event/timeout progress after a later structural fault. A committed
+wait timeout SHALL keep its event arm consumed and release its exact
+reservation once on unwind. Internal manual dispatch SHALL respect pre-delegate
+caller cancellation while accepted callback execution belongs to the instance/host;
+completed timers stay discharged and unprocessed batch claims remain claimable.
+Existing bare Delay/selector precommit failures remain retryable.
+
+The amendment, exact predecessor/successor edits, eight post-gate stages and
+independent verdict are owned by `repair-ephemeral-continuation-commit-boundaries`.
+Finite proof and current compiled evidence are recorded under E06; they add no
+unbounded, durable or native-support claim.

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "case": "R04",
+  "directory": "verification/tla/durable-resource-grant-wake",
+  "module": "GrantWake",
+  "count": 10,
+  "sourceSha256": "a978ee93b4553d9f9223ab080b871f0bdcaad85441bf26fc968f2deb5865298b",
+  "profilesSha256": "ee0210d4442199fd889e8d1689c04d580322e282192ba20652bae540827eeeae",
+  "configClosureSha256": "1b1d1a594363788ab192339340723a5679cee0060d2c2e9d083c85e6530422b6",
+  "limits": "One event/wait/promotion and two executors; fair service/publisher/continued execution assumptions. Native E1/E2 rearm and workflow deadline compositions are outside this model."
+}

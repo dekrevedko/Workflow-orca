@@ -1,0 +1,104 @@
+[
+  {
+    "name": "Safety",
+    "kind": "normal",
+    "config": "Safety.cfg",
+    "expected": ""
+  },
+  {
+    "name": "FirstPool",
+    "kind": "mutation",
+    "config": "FirstPool.cfg",
+    "expected": "CapacitySafety"
+  },
+  {
+    "name": "FirstTicket",
+    "kind": "mutation",
+    "config": "FirstTicket.cfg",
+    "expected": "WholeRequestOrNone"
+  },
+  {
+    "name": "NoGrantFence",
+    "kind": "mutation",
+    "config": "NoGrantFence.cfg",
+    "expected": "AdmissionSafety"
+  },
+  {
+    "name": "NoQueueFence",
+    "kind": "mutation",
+    "config": "NoQueueFence.cfg",
+    "expected": "AdmissionSafety"
+  },
+  {
+    "name": "NoSecondFence",
+    "kind": "mutation",
+    "config": "NoSecondFence.cfg",
+    "expected": "AdmissionSafety"
+  },
+  {
+    "name": "StaleCAS",
+    "kind": "mutation",
+    "config": "StaleCAS.cfg",
+    "expected": "WinnerPreserved"
+  },
+  {
+    "name": "ReplayDebit",
+    "kind": "mutation",
+    "config": "ReplayDebit.cfg",
+    "expected": "ReplayReadOnly"
+  },
+  {
+    "name": "BypassHead",
+    "kind": "mutation",
+    "config": "BypassHead.cfg",
+    "expected": "FifoSafety"
+  },
+  {
+    "name": "WitnessWhole",
+    "kind": "witness",
+    "config": "WitnessWhole.cfg",
+    "expected": "NoWholeWitness"
+  },
+  {
+    "name": "WitnessBlocked",
+    "kind": "witness",
+    "config": "WitnessBlocked.cfg",
+    "expected": "NoBlockedWitness"
+  },
+  {
+    "name": "WitnessBatch",
+    "kind": "witness",
+    "config": "WitnessBatch.cfg",
+    "expected": "NoBatchWitness"
+  },
+  {
+    "name": "WitnessOwnerRetry",
+    "kind": "witness",
+    "config": "WitnessOwnerRetry.cfg",
+    "expected": "NoOwnerRetryWitness"
+  },
+  {
+    "name": "WitnessCasRetry",
+    "kind": "witness",
+    "config": "WitnessCasRetry.cfg",
+    "expected": "NoCasRetryWitness"
+  },
+  {
+    "name": "WitnessReplay",
+    "kind": "witness",
+    "config": "WitnessReplay.cfg",
+    "expected": "NoReplayWitness"
+  },
+  {
+    "name": "WitnessGrantThenClose",
+    "kind": "witness",
+    "config": "WitnessGrantThenClose.cfg",
+    "expected": "NoGrantThenCloseWitness"
+  },
+  {
+    "name": "WitnessRejected",
+    "kind": "witness",
+    "config": "WitnessRejected.cfg",
+    "expected": "NoRejectedWitness"
+  }
+]

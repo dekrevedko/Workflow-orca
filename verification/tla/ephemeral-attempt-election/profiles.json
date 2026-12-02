@@ -1,0 +1,104 @@
+[
+  {
+    "name": "Safety",
+    "kind": "normal",
+    "config": "Safety.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Witness-TimelyResult",
+    "kind": "witness",
+    "config": "Witness-TimelyResult.cfg",
+    "expected": "NoTimelyResult"
+  },
+  {
+    "name": "Witness-EqualityWithoutTimer",
+    "kind": "witness",
+    "config": "Witness-EqualityWithoutTimer.cfg",
+    "expected": "NoEqualityWithoutTimer"
+  },
+  {
+    "name": "Witness-FaultGap",
+    "kind": "witness",
+    "config": "Witness-FaultGap.cfg",
+    "expected": "NoFaultGap"
+  },
+  {
+    "name": "Witness-CancelGap",
+    "kind": "witness",
+    "config": "Witness-CancelGap.cfg",
+    "expected": "NoCancelGap"
+  },
+  {
+    "name": "Witness-SuccessGap",
+    "kind": "witness",
+    "config": "Witness-SuccessGap.cfg",
+    "expected": "NoSuccessGap"
+  },
+  {
+    "name": "Witness-ThrowGap",
+    "kind": "witness",
+    "config": "Witness-ThrowGap.cfg",
+    "expected": "NoThrowGap"
+  },
+  {
+    "name": "Witness-BodyHook",
+    "kind": "witness",
+    "config": "Witness-BodyHook.cfg",
+    "expected": "NoBodyHook"
+  },
+  {
+    "name": "Witness-StableResult",
+    "kind": "witness",
+    "config": "Witness-StableResult.cfg",
+    "expected": "NoStableResult"
+  },
+  {
+    "name": "Witness-LateThrow",
+    "kind": "witness",
+    "config": "Witness-LateThrow.cfg",
+    "expected": "NoLateThrow"
+  },
+  {
+    "name": "Witness-EarlyRearm",
+    "kind": "witness",
+    "config": "Witness-EarlyRearm.cfg",
+    "expected": "NoEarlyRearm"
+  },
+  {
+    "name": "StrictGreaterExpiry",
+    "kind": "mutation",
+    "config": "StrictGreaterExpiry.cfg",
+    "expected": "DeadlineEligibility"
+  },
+  {
+    "name": "PrematureTimeout",
+    "kind": "mutation",
+    "config": "PrematureTimeout.cfg",
+    "expected": "DeadlineEligibility"
+  },
+  {
+    "name": "OverwriteWinner",
+    "kind": "mutation",
+    "config": "OverwriteWinner.cfg",
+    "expected": "ImmutableElection"
+  },
+  {
+    "name": "WrapperBypassesElection",
+    "kind": "mutation",
+    "config": "WrapperBypassesElection.cfg",
+    "expected": "CausePreserved"
+  },
+  {
+    "name": "PublishLosingMarker",
+    "kind": "mutation",
+    "config": "PublishLosingMarker.cfg",
+    "expected": "AuthorizedPublication"
+  },
+  {
+    "name": "RepeatTimeoutHook",
+    "kind": "mutation",
+    "config": "RepeatTimeoutHook.cfg",
+    "expected": "SingleTimeoutDispatch"
+  }
+]

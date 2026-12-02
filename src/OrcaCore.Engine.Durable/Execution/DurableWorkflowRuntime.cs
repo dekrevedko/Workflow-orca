@@ -476,6 +476,13 @@ internal sealed class DurableWorkflowRuntime
         return driver.DriveAsync(instanceId, mode, cancellationToken);
     }
 
+    internal Task<DurableSegmentResult> DriveAsync(
+        InstanceId instanceId,
+        DurableDriveMode mode,
+        DurableDriveFailureCursor failureCursor,
+        CancellationToken cancellationToken) =>
+        driver.DriveAsync(instanceId, mode, failureCursor, cancellationToken);
+
     private IWorkflowProjectionStore RequiredProjectionStore()
     {
         return projectionStore ?? throw new InvalidOperationException(

@@ -1,0 +1,149 @@
+{
+  "stage": "Clean protocol probe-build entry only; no runtime/combined/hosted qualification",
+  "sourceRevision": "41c0dd861c6ea65df9ada2ae07dd1dc481a14fc7",
+  "sourceTree": "415647c3e8f721866cb9bb9fdcf59f9420e3d45e",
+  "sourceClean": true,
+  "sdk": "10.0.403",
+  "rawBuildReceiptSha256": "330f3c5de1389eba35b455ca3318e512e7ba451729e107a70508c2ef7b8784e8",
+  "currentClosure": {
+    "revision": "HEAD",
+    "paths": 4256,
+    "distinctBlobs": 4058,
+    "index": "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R07-probes-clean-entry\\current-source-blobs.jsonl",
+    "sha256": "6ad7ba088c9ce653445e182b5e67160ccd8b4616affa223cef6a8c663befe5d0"
+  },
+  "historicalClosures": {
+    "resize": {
+      "revision": "c869b408429773b4b6ecf8d1d3273a2ac5115b75",
+      "paths": 3187,
+      "distinctBlobs": 2993,
+      "index": "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R07-probes-clean-entry\\resize-source-blobs.jsonl",
+      "sha256": "10a9dff2406ef860c811cec5ec6f401e3ee6fcb3867f74aa7303d2b070e7f209"
+    },
+    "protocol": {
+      "revision": "58725195c991c3c86ddf8d193e35181d8c8414f4",
+      "paths": 4217,
+      "distinctBlobs": 4019,
+      "index": "C:\\oc-resource-tla-plan\\.codex-run\\resource-coverage\\R07-probes-clean-entry\\protocol-source-blobs.jsonl",
+      "sha256": "d2e050be46b3a30afe2117d5fff5771ec18ddb5f3849e706647270e03a7a8fda"
+    }
+  },
+  "rawFiles": [
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/build-receipt.json",
+      "sha256": "330f3c5de1389eba35b455ca3318e512e7ba451729e107a70508c2ef7b8784e8",
+      "bytes": 6415
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/current-protocol-build.log",
+      "sha256": "874058b6e5271ae235e366fc290ad92ad5fbd1e29ce01a129951ded33cc33d2f",
+      "bytes": 398
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/current-protocol-build.log.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/current-source-blobs.jsonl",
+      "sha256": "6ad7ba088c9ce653445e182b5e67160ccd8b4616affa223cef6a8c663befe5d0",
+      "bytes": 995257
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/CurrentProtocol-build.log",
+      "sha256": "e0f20298bad19a11e168cebb517f0814d586881c4bb9361eb5bec7d6c5c19b2f",
+      "bytes": 312
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/CurrentProtocol-build.log.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/OldProtocol-build.log",
+      "sha256": "7a8b513b0e8cd8b1547487a39bf492971f05b1c528241b7ffbd961e27dc39099",
+      "bytes": 300
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/OldProtocol-build.log.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/pe-identities.json",
+      "sha256": "ec893c0fad371b1d5c09ef6bd7c3367fac35186556cac70e1fbd2cab5fba52ee",
+      "bytes": 2839
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/pe-identities.json.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/protocol-build.log",
+      "sha256": "d7bce956ed88c8a659070575a8596d13dfff3a44b60f89a45ef4df64d94e5f8a",
+      "bytes": 815
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/protocol-build.log.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/protocol-source-blobs.jsonl",
+      "sha256": "d2e050be46b3a30afe2117d5fff5771ec18ddb5f3849e706647270e03a7a8fda",
+      "bytes": 986323
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/protocol-worktree.log",
+      "sha256": "d601fd15169f1cf9fef78a47a13fc03870b6b4bcfa6adccd4ff3d9fadb3af80a",
+      "bytes": 2238
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/protocol-worktree.log.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/resize-build.log",
+      "sha256": "c39cf75a2b74803266d16e50f4da9e844e0fc0bd06620bdd48ad00994bd1dc77",
+      "bytes": 2252
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/resize-build.log.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/resize-source-blobs.jsonl",
+      "sha256": "10a9dff2406ef860c811cec5ec6f401e3ee6fcb3867f74aa7303d2b070e7f209",
+      "bytes": 759898
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/resize-worktree.log",
+      "sha256": "aa14c97786489cb47138df5473f34f0a803b198b22802a43f0d32f712756d7a5",
+      "bytes": 1799
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/resize-worktree.log.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/sdk.log",
+      "sha256": "e4e6a678725873a4192c048849cd64d852983991bfcb210a40c3b80cc8fcf2eb",
+      "bytes": 10
+    },
+    {
+      "path": ".codex-run/resource-coverage/R07-probes-clean-entry/sdk.log.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    }
+  ],
+  "limits": [
+    "Native helper entry completed successfully and asserted unchanged clean HEAD/tree",
+    "Ignored local raw build trees are retained, not embedded in this compact index",
+    "No later metadata commit is qualified by this receipt",
+    "96 native runtime rows, legacy decision/repair and R08 remain open"
+  ]
+}

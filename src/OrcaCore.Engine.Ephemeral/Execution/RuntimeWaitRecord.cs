@@ -92,6 +92,10 @@ internal sealed class RuntimeWaitRecord
 
     internal bool EventCommitted { get; private set; }
 
+    internal bool TimeoutCommitted { get; private set; }
+
+    internal void MarkTimeoutCommitted() => TimeoutCommitted = true;
+
     internal void MarkEventCommitted() => EventCommitted = true;
 
     internal void MarkActive()

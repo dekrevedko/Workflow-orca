@@ -2,6 +2,8 @@ using OrcaCore.Abstractions.Ids;
 
 namespace OrcaCore.Engine.Ephemeral;
 
+internal enum EphemeralResourceGrantStage { Acquired, Transferred }
+
 /// <summary>
 /// Configures in-process operational behavior for the ephemeral workflow engine.
 /// </summary>
@@ -39,6 +41,9 @@ internal sealed record EphemeralWorkflowEngineOptions
     internal Action<InstanceId>? LaneWorkItemEnqueued { get; init; }
 
     internal Action? GovernanceWaitStarting { get; init; }
+
+    // Internal observation outside governance/visibility gates, while continuation ownership is held.
+    internal Func<InstanceId, EphemeralResourceGrantStage, CancellationToken, ValueTask>? ResourceGrantObserved { get; init; }
 
     internal int MaxConcurrentExecutionPathsPerInstance { get; init; } = int.MaxValue;
 

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "sourceTestPath": "tests/OrcaCore.Providers.PostgreSql.Tests/DurableResumeLegacyJsonTests.cs",
+  "sourceTestSha256": "4c731f0aeb52da031a71ec90c78de4b08f1afcc29e038930a958adc86e7c0304",
+  "expectedCount": 4,
+  "names": [
+    "OrcaCore.Providers.PostgreSql.Tests.DurableResumeLegacyJsonTests.CapturedOldRuntimeBytes_DecodeThroughTheProductionProviderMetadata(label: \"dynamic\", pending: False)",
+    "OrcaCore.Providers.PostgreSql.Tests.DurableResumeLegacyJsonTests.CapturedOldRuntimeBytes_DecodeThroughTheProductionProviderMetadata(label: \"dynamic\", pending: True)",
+    "OrcaCore.Providers.PostgreSql.Tests.DurableResumeLegacyJsonTests.CapturedOldRuntimeBytes_DecodeThroughTheProductionProviderMetadata(label: \"structural\", pending: False)",
+    "OrcaCore.Providers.PostgreSql.Tests.DurableResumeLegacyJsonTests.CapturedOldRuntimeBytes_DecodeThroughTheProductionProviderMetadata(label: \"structural\", pending: True)"
+  ]
+}
