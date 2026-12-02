@@ -25,12 +25,12 @@
     {
       "id": "OrcaCore.Durable.Hosting",
       "project": "src/OrcaCore.Durable.Hosting/OrcaCore.Durable.Hosting.csproj",
-      "sourceSha256": "9444b9b10610cefc01218cb511b5b34c7d0acd6ce3f958c57551e981f7dc6334"
+      "sourceSha256": "f5b9420cd115f1a5fa75a4f8bdf7cbfd3f449a2ac0e44969757ede3b77830734"
     },
     {
       "id": "OrcaCore.Engine.Durable",
       "project": "src/OrcaCore.Engine.Durable/OrcaCore.Engine.Durable.csproj",
-      "sourceSha256": "8c644d446dc690bb5742af3ab24e196310f51a5d4e00419e2bf13ea919741bcd"
+      "sourceSha256": "ffc0639c104f86458f69fde6fa09ba174d35fb93caa45085c203576adbb685e4"
     },
     {
       "id": "OrcaCore.Engine.Ephemeral",

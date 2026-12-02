@@ -19,6 +19,7 @@ internal sealed class OrcaCoreOperationalSweepHostedService(
     IWorkflowProjectionStore projectionStore,
     IWorkflowOperationalStore operationalStore,
     DurableResourceLeaseDiagnostics leaseDiagnostics,
+    DurableCommandProcessor commandProcessor,
     IOptions<DurableHostedServiceOptions> options,
     TimeProvider timeProvider,
     ILogger<OrcaCoreOperationalSweepHostedService> logger) : BackgroundService
@@ -52,7 +53,8 @@ internal sealed class OrcaCoreOperationalSweepHostedService(
     {
         var value = options.Value;
         var stopwatch = Stopwatch.StartNew();
-        await DurableScopedReservationRecovery.SweepAsync(eventStore, projectionStore, resourcePoolStore, timeProvider, stoppingToken)
+        await DurableScopedReservationRecovery.SweepAsync(eventStore, projectionStore, resourcePoolStore, commandProcessor,
+            timeProvider, stoppingToken)
             .ConfigureAwait(false);
         var snapshot = await CollectSnapshotAsync(
             resourcePoolStore,

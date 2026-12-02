@@ -134,8 +134,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                      obligation.HolderKey is not null &&
                      recoveredAggregate.WaitState.HasWait(WaitId.Parse(obligation.ObligationId))))
         {
+            var owner = LeaseOwner(context.InstanceId, execution, queuedLease);
             if (!await context.Processor.HasReservationToRecoverAsync(
-                    LeaseOwner(context.InstanceId, execution, queuedLease),
+                    owner,
                     queuedLease.LeaseRequirements,
                     cancellationToken)
                 .ConfigureAwait(false))
@@ -143,30 +144,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 continue;
             }
 
-            var waitId = WaitId.Parse(queuedLease.ObligationId);
             var promoted = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
-                new AcquireResourcePoolCommand
-                {
-                    CommandId = CommandId.New(),
-                    InstanceId = context.InstanceId,
-                    RequestedAt = context.TimeProvider.GetUtcNow(),
-                    HolderKey = queuedLease.HolderKey!,
-                    LeaseProtectionToken = queuedLease.ProtectionToken,
-                    LeaseObligationId = queuedLease.ObligationId,
-                    LeaseGeneration = checked((int)execution.ContinueAsNewGeneration),
-                    LeaseFiberOccurrence = queuedLease.FiberId,
-                    LeaseScopeOccurrence = queuedLease.ScopeId ?? "root",
-                    Requirements = queuedLease.LeaseRequirements,
-                    ExpiresAt = null,
-                    WaitId = waitId,
-                    WaitSequence = queuedLease.RegistrationSequence,
-                    FiberId = new FiberId(queuedLease.FiberId),
-                    ScopeId = queuedLease.ScopeId is null
-                        ? null
-                        : new ScopeId(queuedLease.ScopeId),
-                    Envelope = BuildEnvelope(context, execution, state, ownedObligations),
-                    ExpectedStreamVersion = currentVersion
-                },
+                DurableScopedReservationRecovery.CreateAdoptionCommand(owner, queuedLease,
+                    BuildEnvelope(context, execution, state, ownedObligations), currentVersion, context.TimeProvider.GetUtcNow()),
                 cancellationToken)).ConfigureAwait(false);
             if (promoted.Outcome != DurableCommandOutcome.Committed)
             {

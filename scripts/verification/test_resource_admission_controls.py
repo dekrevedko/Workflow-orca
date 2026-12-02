@@ -61,7 +61,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     inventory=json.loads((ROOT/'verification/tla/resource-coverage/R01-runtime-inventory.json').read_text())
-    assert sha((ROOT/'verification/tla/resource-coverage/R01-runtime-inventory.json').read_bytes())=='1fc8b61e53d9db067639755cf6943f734567659ec51c1699fd1faf7bc5f7a3da'
+    assert sha((ROOT/'verification/tla/resource-coverage/R01-runtime-inventory.json').read_bytes())=='88c137f3dfb8fe9c0efe0f87110ec4f4db2e1925fd1dc166286ee2e3573b32ed'
     for entry in inventory['sourceInputs']:assert sha((ROOT/entry['path']).read_bytes())==entry['sha256'],entry['path']
     cases=[('FirstPoolOnly','QueueNoPartialAndPromote','AtomicAdmissionAsync'),('PublishFirstTicket','GrantAndReplay','AssertWhole'),('UnguardedGrant','OwnerChangesBeforeGrant','AssertHeadEqual'),('UnguardedQueue','OwnerChangesBeforeQueue','AssertHeadEqual'),('DropSecondOwnerRelease','BatchSecondOwnerChangesRelease','AssertHeadEqual'),('DropSecondOwnerResize','BatchSecondOwnerChangesResize','AssertHeadEqual'),('StaleGovernanceCommit','GovernanceConflictAndRetry','AssertHeadEqual'),('AppendOnReplay','GrantAndReplay','AssertHeadEqual')]
     originals={name:(ROOT/name).read_bytes() for name in [AGG,MEM]}

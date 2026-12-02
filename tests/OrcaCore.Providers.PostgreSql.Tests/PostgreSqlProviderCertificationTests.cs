@@ -63,6 +63,15 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
             typeof(PostgreSqlDurableProviderOptions), scenario);
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public Task PromotedReservation_WakesDrainedSuccessor(bool resize, bool cancelBeforeAdoption) =>
+        CompanionTerminalReportCertification.PromotedReservation_WakesDrainedSuccessorAsync(
+            new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            typeof(PostgreSqlDurableProviderOptions), resize, cancelBeforeAdoption);
+
+    [Theory]
     [ClassData<DurableResourceGrantRaceCertification.AtomicAdmissionSchedules>]
     public Task ResourceAdmission_MultiPool(DurableResourceGrantRaceCertification.AtomicAdmissionCase schedule)
     {

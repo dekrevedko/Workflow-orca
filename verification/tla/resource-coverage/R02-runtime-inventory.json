@@ -44,11 +44,11 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-      "sha256": "bfe4bc95c1ea0243b9b1996c9d05abac13f7ac8d9915845093d92e4c5b4095d7"
+      "sha256": "bb72247c254e2becba77ec8774c3c1b8ae034a0b375339e52f4d3017943cc983"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-      "sha256": "eeb97df3c7b8e3f6cc703912a90562862d0d5827099849b9230aef950e6662ed"
+      "sha256": "a9c935769e2199220192f3a55151aef463c08eac592c5138ce0bd9736e050398"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
