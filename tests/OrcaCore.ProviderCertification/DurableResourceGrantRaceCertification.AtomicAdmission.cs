@@ -331,6 +331,17 @@ public static partial class DurableResourceGrantRaceCertification
             AttemptAsync(id, version, records, null, ct);
         public ValueTask<ResourceGovernanceAppendResult> AppendIfCurrentAsync(ResourceGovernancePartitionId id, long version, IReadOnlyList<ResourceGovernanceRecord> records,
             IReadOnlyDictionary<InstanceId, long> checkpoints, CancellationToken ct) => AttemptAsync(id, version, records, checkpoints, ct);
+        public async ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
+            ResourceGovernancePartitionId partition, long expected, IReadOnlyList<ResourceGovernanceRecord> records,
+            InstanceId instance, long workflowVersion, CancellationToken ct)
+        {
+            if (BeforeAttempt is { } before) await before(expected, new Dictionary<InstanceId, long> { [instance] = workflowVersion });
+            var result = await ((ICheckpointGuardedResourceGovernanceStore)inner)
+                .AppendIfWorkflowHeadCurrentAsync(partition, expected, records, instance, workflowVersion, ct);
+            if (AfterAttempt is { } after) await after(result);
+            return result;
+        }
+
         private async ValueTask<ResourceGovernanceAppendResult> AttemptAsync(ResourceGovernancePartitionId id, long version, IReadOnlyList<ResourceGovernanceRecord> records,
             IReadOnlyDictionary<InstanceId, long>? checkpoints, CancellationToken ct)
         {

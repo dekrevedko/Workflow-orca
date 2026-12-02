@@ -259,6 +259,23 @@ public sealed partial class OpenSpecCorpusGuards
     private static string RequireR07ReplayOwner(string root, JsonElement row, string current)
     {
         var path = row.GetProperty("path").GetString()!;
+        // Project only the exact later provider declaration when validating the frozen R07 owner.
+        if (path == "docs/specs/17-selected-mode-capability-matrix.md" &&
+            Sha256(current) == "dae58ac7e347083c95a37e62d35e1c011a2667a6238c4d566306f59d9a61891c")
+        {
+            const string journalFence = """
+                    // Active lease confirmation fences the verified journal head, including a committed wait-match tail.
+                    // A stale head returns Conflict without committing a governance record.
+                    ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
+                        ResourceGovernancePartitionId partitionId,
+                        long expectedVersion,
+                        IReadOnlyList<ResourceGovernanceRecord> records,
+                        InstanceId instanceId,
+                        long workflowVersion,
+                        CancellationToken cancellationToken = default);
+                """;
+            current = current.Replace("\n\n" + journalFence, "", StringComparison.Ordinal);
+        }
         if (Sha256(current) != row.GetProperty("afterSha256").GetString())
             throw new InvalidDataException($"Unreviewed R07 replay owner: {path}");
         var prior = DagFacadeApprovedHistory.TextAt(root, "c458bca464de4beae11731a0382bb7a706cfbe0a", path);

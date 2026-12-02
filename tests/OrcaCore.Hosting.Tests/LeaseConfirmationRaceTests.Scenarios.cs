@@ -412,6 +412,17 @@ public sealed partial class LeaseConfirmationRaceTests
             return result;
         }
 
+        public async ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
+            ResourceGovernancePartitionId partition, long expected, IReadOnlyList<ResourceGovernanceRecord> records,
+            InstanceId instance, long workflowVersion, CancellationToken ct)
+        {
+            if (BeforeWrite is not null)
+                await BeforeWrite(expected, new Dictionary<InstanceId, long> { [instance] = workflowVersion }, Assert.Single(records));
+            var result = await inner.AppendIfWorkflowHeadCurrentAsync(partition, expected, records, instance, workflowVersion, ct);
+            if (AfterWrite is not null) await AfterWrite(result, Assert.Single(records));
+            return result;
+        }
+
         public ValueTask<ResourceGovernanceAppendResult> AppendAsync(ResourceGovernancePartitionId id, long expected,
             IReadOnlyList<ResourceGovernanceRecord> records, CancellationToken token = default) => inner.AppendAsync(id, expected, records, token);
         public ValueTask<ResourceGovernanceStream> LoadAsync(ResourceGovernancePartitionId id, CancellationToken token = default) =>

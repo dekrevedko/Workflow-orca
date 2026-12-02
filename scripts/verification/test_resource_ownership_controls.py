@@ -33,7 +33,7 @@ def mutate(name, source):
         end = source.index('            if (Satisfies(held, request.Requirements))', start)
         return source[:start] + source[end:]
     if name == 'OmitWorkflowFence':
-        return replace_once(source, 'new Dictionary<InstanceId, long> { [owner.InstanceId] = expectedWorkflowVersion }).ConfigureAwait(false))', 'null).ConfigureAwait(false))')
+        return replace_once(source, 'guarded.AppendIfWorkflowHeadCurrentAsync(options.PartitionId, version, [record],\n                owner.InstanceId, expectedWorkflowVersion, cancellationToken)', 'store.AppendAsync(options.PartitionId, version, [record], cancellationToken)')
     if name == 'BlindGovernanceRebase':
         old = "            if (persisted.Count != expectedVersion)\n            {\n                return ValueTask.FromResult<ResourceGovernanceAppendResult>(\n                    new ResourceGovernanceAppendResult.Conflict(persisted.Count));\n            }"
         new = "            if (persisted.Count != expectedVersion)\n            {\n                for (var index = 0; index < copy.Length; index++)\n                    copy[index] = ResourceGovernanceRecord.FromPersisted(persisted.Count + index + 1L,\n                        copy[index].FormatId, copy[index].Payload, copy[index].Checksum);\n            }"
@@ -73,7 +73,7 @@ CASES = [
     ('CallerWorkflow', PROC, protocol('ActualAdmissionCheckpoint', 'RunSpecialAsync', 'R03.CallerVsGuardedCheckpoint:')),
     ('LatestReservation', OWN, protocol('DirectAdoptionAfterDrift', 'RunSpecialAsync', 'R03.OriginalReservationPosition:')),
     ('RegrantPartial', AGG, protocol('PreJournalMissingSecond', 'AssertHead', 'R03.NoDuplicateReservation:')),
-    ('OmitWorkflowFence', OWN, protocol('OwnerChangesBeforeConfirmation', 'ConfirmationRaceAsync', 'R03.ConfirmationFence:')),
+    ('OmitWorkflowFence', OWN, protocol('JournalMovesBeforeConfirmation', 'ConfirmationRaceAsync', 'R03.ConfirmationFence:')),
     ('BlindGovernanceRebase', MEM, protocol('GovernanceChangesBeforeConfirmation', 'ConfirmationRaceAsync', 'R03.ConfirmationFence:')),
     ('FirstTicketOnly', OWN, protocol('ReplacedSecondTicket', 'RunSpecialAsync', 'R03.SecondTicketConfirmationRejected:')),
     ('BodyWithoutConfirmation', PROC, unit('NullGate_ConfirmsActiveOwnershipBeforePhysicalBodyEntry', 'R03.OwnershipConfirmationPrecedesBody:')),
@@ -115,7 +115,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     registry=ROOT/'verification/tla/resource-coverage/R03-runtime-inventory.json'
-    assert sha(registry.read_bytes()) == 'db80e1b411cb6d98f0e2f4e521cd7957e1968d51466f561dc1ba7527b2fb2bf5'
+    assert sha(registry.read_bytes()) == 'ac0e9d5d097ae49784f875eafc86735c54cd759f5a838e4378f54b188846a239'
     for entry in json.loads(registry.read_text())['sourceInputs']:
         assert sha((ROOT/entry['path']).read_bytes()) == entry['sha256'], entry['path']
     originals={name:(ROOT/name).read_bytes() for name in {entry[1] for entry in CASES}}

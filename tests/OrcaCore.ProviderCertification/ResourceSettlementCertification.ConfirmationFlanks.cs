@@ -183,6 +183,16 @@ public static partial class ResourceSettlementCertification
             var result = await inner.AppendIfCurrentAsync(id, expected, records, checkpoints, ct);
             if (After is { } after) await after(result); return result;
         }
+        public async ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
+            ResourceGovernancePartitionId partition, long expected, IReadOnlyList<ResourceGovernanceRecord> records,
+            InstanceId instance, long workflowVersion, CancellationToken ct)
+        {
+            if (Before is { } before) await before(expected, Assert.Single(records));
+            var result = await inner.AppendIfWorkflowHeadCurrentAsync(partition, expected, records, instance, workflowVersion, ct);
+            if (After is { } after) await after(result);
+            return result;
+        }
+
         public async ValueTask<ResourceGovernanceAppendResult> AppendAsync(ResourceGovernancePartitionId id, long expected,
             IReadOnlyList<ResourceGovernanceRecord> records, CancellationToken ct = default)
         {

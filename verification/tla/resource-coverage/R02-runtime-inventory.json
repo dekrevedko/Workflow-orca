@@ -4,7 +4,7 @@
   "sourceInputs": [
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.AtomicAdmission.cs",
-      "sha256": "1c38bb9fd02fb07b686790d64d42ff7c04635381fe537bb3b409aa7f474c2a50"
+      "sha256": "c8bee7d90891b5cce75c043fabe3b6c0c23f01ba0e59de567039490c8eb09bfd"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.QueueResize.cs",

@@ -9,16 +9,16 @@ $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,
 $records=@()
 $runtimePath='verification/tla/resource-coverage/R03-runtime-inventory.json'
 $modelPath='verification/tla/resource-coverage/R03-model-inventory.json'
-if((Get-FileHash $runtimePath).Hash -ine 'db80e1b411cb6d98f0e2f4e521cd7957e1968d51466f561dc1ba7527b2fb2bf5' -or
+if((Get-FileHash $runtimePath).Hash -ine 'ac0e9d5d097ae49784f875eafc86735c54cd759f5a838e4378f54b188846a239' -or
    (Get-FileHash $modelPath).Hash -ine 'a56045a56c00ef2b3f96e53564db2ff1aef0cab253f0ce335dba6535b81d3fca' -or
-   (Get-FileHash 'scripts/verification/test_resource_ownership_controls.py').Hash -ine '9d0b3116a49e0b0c3cbfe1235c9bf97ea2ff2edf9317c75d3a04b0e130210a5c'){
+   (Get-FileHash 'scripts/verification/test_resource_ownership_controls.py').Hash -ine '1884ca265757ca71d422d36e239a87e07e83b311051ce319ea12a7c3878d2215'){
     throw '[R03.ReviewedInputs] Reviewed runtime/model/control identity changed.'
 }
 $runtime=Get-Content $runtimePath -Raw|ConvertFrom-Json
 if($runtime.schemaVersion -ne 1 -or $runtime.case -cne 'R03' -or @($runtime.providers).Count -ne 3 -or
    @($runtime.unitNames).Count -ne 6 -or @($runtime.compatibilityNames).Count -ne 1){throw 'Wrong R03 inventory.'}
 $ids=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-foreach($provider in $runtime.providers){if(!$ids.Add([string]$provider.id) -or @($provider.names).Count -ne 39){throw 'Wrong/duplicate provider inventory.'}}
+foreach($provider in $runtime.providers){if(!$ids.Add([string]$provider.id) -or @($provider.names).Count -ne 40){throw 'Wrong/duplicate provider inventory.'}}
 if(!$ids.SetEquals([string[]]@('InMemory','PostgreSql','SqlServer'))){throw 'Wrong provider set.'}
 foreach($source in $runtime.sourceInputs){if((Get-FileHash $source.path).Hash -ine $source.sha256){throw "Reviewed source changed: $($source.path)"}}
 

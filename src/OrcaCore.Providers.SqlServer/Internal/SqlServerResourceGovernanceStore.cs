@@ -65,6 +65,23 @@ internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentSto
         ArgumentNullException.ThrowIfNull(checkpoints);
         if (checkpoints.Count == 0)
             return await AppendAsync(partitionId, expectedVersion, records, cancellationToken).ConfigureAwait(false);
+        return await AppendGuardedAsync(partitionId, expectedVersion, records,
+            state => checkpoints.All(pair => state.Checkpoints.Any(checkpoint =>
+                checkpoint.InstanceId.Equals(pair.Key) && checkpoint.StreamVersion.Value == pair.Value)),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    public ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
+        ResourceGovernancePartitionId partitionId, long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records,
+        InstanceId instanceId, long workflowVersion, CancellationToken cancellationToken = default) =>
+        AppendGuardedAsync(partitionId, expectedVersion, records,
+            state => state.Streams.Any(stream => stream.InstanceId.Equals(instanceId) && stream.Events.Count == workflowVersion),
+            cancellationToken);
+
+    private async ValueTask<ResourceGovernanceAppendResult> AppendGuardedAsync(
+        ResourceGovernancePartitionId partitionId, long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records,
+        Func<SqlServerWorkflowStateEngine.StateSnapshot, bool> isCurrent, CancellationToken cancellationToken)
+    {
         var current = false;
         return await documents.ExecuteAsync<SqlServerResourceGovernanceStateEngine, ResourceGovernanceAppendResult>(
             SqlServerStateDocumentStore.ResourceGovernanceStateKey, Restore,
@@ -76,9 +93,7 @@ internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentSto
                 var payload = await documents.LoadPayloadAsync(connection, transaction,
                     SqlServerStateDocumentStore.WorkflowStateKey, cancellationToken).ConfigureAwait(false);
                 if (payload is null) return;
-                var state = SqlServerWorkflowStore.ReadSnapshot(payload);
-                current = checkpoints.All(pair => state.Checkpoints.Any(checkpoint =>
-                    checkpoint.InstanceId.Equals(pair.Key) && checkpoint.StreamVersion.Value == pair.Value));
+                current = isCurrent(SqlServerWorkflowStore.ReadSnapshot(payload));
             }).ConfigureAwait(false);
     }
 

@@ -23,6 +23,11 @@ public static partial class ResourceSettlementCertification
         public ValueTask<ResourceGovernanceStream> LoadAsync(ResourceGovernancePartitionId partition, CancellationToken ct = default) => inner.LoadAsync(partition, ct);
         public ValueTask<ResourceGovernanceAppendResult> AppendAsync(ResourceGovernancePartitionId partition, long version, IReadOnlyList<ResourceGovernanceRecord> records, CancellationToken ct = default) => inner.AppendAsync(partition, version, records, ct);
         public ValueTask<ResourceGovernanceAppendResult> AppendIfCurrentAsync(ResourceGovernancePartitionId partition, long version, IReadOnlyList<ResourceGovernanceRecord> records, IReadOnlyDictionary<InstanceId, long> checkpoints, CancellationToken ct = default) => inner.AppendIfCurrentAsync(partition, version, records, checkpoints, ct);
+        public ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
+            ResourceGovernancePartitionId partition, long expected, IReadOnlyList<ResourceGovernanceRecord> records,
+            InstanceId instance, long workflowVersion, CancellationToken ct) =>
+            inner.AppendIfWorkflowHeadCurrentAsync(partition, expected, records, instance, workflowVersion, ct);
+
     }
     private static async Task EntryValidationFailureAsync(Fixture f)
     {

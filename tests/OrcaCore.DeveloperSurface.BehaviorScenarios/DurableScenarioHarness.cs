@@ -388,6 +388,11 @@ internal sealed class DurableScenarioProvider :
         IReadOnlyDictionary<InstanceId, long> checkpoints, CancellationToken cancellationToken = default) =>
         ((ICheckpointGuardedResourceGovernanceStore)governanceStore).AppendIfCurrentAsync(partitionId, expectedVersion, records, checkpoints, cancellationToken);
 
+    public ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
+        ResourceGovernancePartitionId partition, long expected, IReadOnlyList<ResourceGovernanceRecord> records,
+        InstanceId instance, long workflowVersion, CancellationToken ct) =>
+        ((ICheckpointGuardedResourceGovernanceStore)governanceStore).AppendIfWorkflowHeadCurrentAsync(partition, expected, records, instance, workflowVersion, ct);
+
     public void Dispose() => services.Dispose();
 
     private sealed record ScenarioProviderRole : IDurableProviderRole

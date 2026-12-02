@@ -30,7 +30,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/DurableScenarioHarness.cs",
-      "sha256": "7a83461e84fdf6981298d6212fd2e6bc67b890292c8357b16943f9a125316dce"
+      "sha256": "02d4cd118f228e92a1f3b16bdbc274d56adc1afadfc9109cef1be5e1e76e011a"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/FacadeHostingScenarioHost.cs",

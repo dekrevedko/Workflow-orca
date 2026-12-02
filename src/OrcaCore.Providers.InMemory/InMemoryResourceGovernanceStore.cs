@@ -54,15 +54,29 @@ internal sealed class InMemoryResourceGovernanceStore(InMemoryWorkflowProvider? 
         cancellationToken.ThrowIfCancellationRequested();
         if (checkpoints.Count == 0) return AppendAsync(partitionId, expectedVersion, records, cancellationToken);
         return (workflows ?? throw new InvalidOperationException("Missing workflow checkpoint store.")).WithCurrentCheckpoints(
-            checkpoints, current =>
-            {
-                if (current) return AppendAsync(partitionId, expectedVersion, records, cancellationToken);
-                lock (gate)
-                {
-                    var version = streams.TryGetValue(partitionId.Value, out var stream) ? stream.Count : 0;
-                    return ValueTask.FromResult<ResourceGovernanceAppendResult>(new ResourceGovernanceAppendResult.Conflict(version));
-                }
-            });
+            checkpoints, current => AppendWhenCurrent(current, partitionId, expectedVersion, records, cancellationToken));
+    }
+
+    public ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
+        ResourceGovernancePartitionId partitionId, long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records,
+        InstanceId instanceId, long workflowVersion, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return (workflows ?? throw new InvalidOperationException("Missing workflow event store.")).WithCurrentWorkflowHead(
+            instanceId, workflowVersion,
+            current => AppendWhenCurrent(current, partitionId, expectedVersion, records, cancellationToken));
+    }
+
+    private ValueTask<ResourceGovernanceAppendResult> AppendWhenCurrent(
+        bool current, ResourceGovernancePartitionId partitionId, long expectedVersion,
+        IReadOnlyList<ResourceGovernanceRecord> records, CancellationToken cancellationToken)
+    {
+        if (current) return AppendAsync(partitionId, expectedVersion, records, cancellationToken);
+        lock (gate)
+        {
+            var version = streams.TryGetValue(partitionId.Value, out var stream) ? stream.Count : 0;
+            return ValueTask.FromResult<ResourceGovernanceAppendResult>(new ResourceGovernanceAppendResult.Conflict(version));
+        }
     }
 
     /// <inheritdoc />

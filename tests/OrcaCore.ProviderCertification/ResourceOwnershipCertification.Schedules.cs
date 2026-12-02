@@ -218,7 +218,8 @@ public static partial class ResourceOwnershipCertification
         if (schedule == Case.PromotionCutIsolation) await PromotionCutIsolationAsync(f);
         if (schedule is Case.PreJournalMissingSecond or Case.PreJournalReplacedSecond or Case.PreJournalMissingAll or Case.CorruptOriginAtReplay or Case.FutureOriginAtReplay)
             return await PreJournalIntegrityAsync(f, schedule);
-        if (schedule is Case.ConcurrentConfirmation or Case.OwnerChangesBeforeConfirmation or Case.GovernanceChangesBeforeConfirmation)
+        if (schedule is Case.ConcurrentConfirmation or Case.OwnerChangesBeforeConfirmation or
+            Case.JournalMovesBeforeConfirmation or Case.GovernanceChangesBeforeConfirmation)
             return await ConfirmationRaceAsync(f, schedule);
         if (schedule == Case.ReviewMarkReplay)
         {
@@ -245,6 +246,7 @@ public static partial class ResourceOwnershipCertification
     {
         var baseline = await f.Governance.LoadLatestAsync(f.Partition, f.Ct); var probe = new Probe(f.Governance); var attempts = 0;
         DurableResourceLeaseConfirmation? competitor = null;
+        var ownerMoves = schedule is Case.OwnerChangesBeforeConfirmation or Case.JournalMovesBeforeConfirmation;
         IReadOnlyDictionary<InstanceId, long>? firstObserved = null;
         probe.Before = async (_, observed) =>
         {
@@ -264,25 +266,47 @@ public static partial class ResourceOwnershipCertification
                 await Assert.ThrowsAsync<Cut>(() => new DurableCommandProcessor(closing, f.Pools).ProcessAsync(new CancelWorkflowCommand
                 { CommandId = CommandId.New(), InstanceId = f.Instance, RequestedAt = DateTimeOffset.UtcNow }, f.Ct));
             }
+            else if (schedule == Case.JournalMovesBeforeConfirmation)
+            {
+                var stream = new WorkflowStreamId(f.Instance);
+                var appended = await f.Events.AppendAsync(new ProviderCommitBatch
+                {
+                    StreamId = stream,
+                    ExpectedVersion = f.Checkpoint.StreamVersion,
+                    Events = [new WorkflowCancellationRequestedEvent
+                    {
+                        InstanceId = f.Instance,
+                        EventId = EventId.Create("journal-only-cancellation"),
+                        CommandId = CommandId.New(),
+                        CausationId = CausationId.New(),
+                        OccurredAt = DateTimeOffset.UtcNow
+                    }]
+                }, f.Ct);
+                Assert.True(appended.IsSuccess);
+                var checkpoint = (await f.Events.LoadCheckpointAsync(f.Instance, f.Ct)).Value;
+                Assert.Equal(f.Checkpoint.StreamVersion, checkpoint.StreamVersion);
+                Assert.IsType<WorkflowCancellationRequestedEvent>(Assert.Single(await f.Events.LoadTailAsync(
+                    stream, checkpoint.StreamVersion, f.Ct)));
+            }
             else await f.Management.ResizeAsync(ResourcePoolName.Create("X"), 3, ResourcePoolOperationId.Create("g-rival"), f.Ct);
         };
         probe.After = async result =>
         {
             if (attempts != 1) return;
-            var expected = schedule == Case.OwnerChangesBeforeConfirmation ? baseline.Version : baseline.Version + 1;
+            var expected = ownerMoves ? baseline.Version : baseline.Version + 1;
             Assert.True(result is ResourceGovernanceAppendResult.Conflict c && c.ActualVersion == expected,
                 "R03.ConfirmationFence: stale proposal must lose before retry");
             Assert.Equal(schedule == Case.ConcurrentConfirmation ? 1 : 0, await f.ConfirmationCountAsync());
-            if (schedule == Case.OwnerChangesBeforeConfirmation)
+            if (ownerMoves)
                 AssertHead(baseline, await f.Governance.LoadLatestAsync(f.Partition, f.Ct), "R03.OwnerFenceUnchangedG");
             Assert.Equal(0, f.Body.Calls);
             Assert.True(firstObserved!.TryGetValue(f.Instance, out var guardedW) && guardedW == f.Checkpoint.StreamVersion.Value,
-                "R03.ConfirmationOwnerMap: native confirmation must carry its exact owning checkpoint fence");
+                "R03.ConfirmationOwnerMap: native confirmation must carry its exact workflow journal fence");
         };
         await using var actor = f.Actor(probe);
         var result = await ((IDurableResourceLeaseOwnershipStore)actor.GetRequiredService<IResourcePoolStore>())
             .ConfirmOwnershipAsync(f.Owner, f.Checkpoint.StreamVersion.Value, f.Original, f.Ct);
-        if (schedule == Case.OwnerChangesBeforeConfirmation)
+        if (ownerMoves)
         { Assert.Null(result); Assert.Equal(0, await f.ConfirmationCountAsync()); return true; }
         Assert.NotNull(result);
         if (schedule == Case.ConcurrentConfirmation)

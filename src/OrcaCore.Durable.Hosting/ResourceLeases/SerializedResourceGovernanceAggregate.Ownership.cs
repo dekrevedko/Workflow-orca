@@ -3,6 +3,7 @@ using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Engine.Durable.ResourceGovernance;
+using OrcaCore.Provider.Abstractions.ResourceGovernance;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
 namespace OrcaCore.Hosting.ResourceLeases;
@@ -96,22 +97,20 @@ internal sealed partial class SerializedResourceGovernanceAggregate
         DurableResourceLeaseOwner owner, long expectedWorkflowVersion, IReadOnlyList<ResourcePoolTicket> expectedTickets,
         CancellationToken cancellationToken)
     {
-        if (workflows is null) throw new InvalidOperationException("Active lease confirmation requires the workflow event store.");
+        var workflowStore = workflows ?? throw new InvalidOperationException("Active lease confirmation requires the workflow event store.");
         for (var retry = 0; retry < MaxConflictRetries; retry++)
         {
             var (version, state) = await LoadStateAsync(cancellationToken).ConfigureAwait(false);
-            var checkpoint = await workflows.LoadCheckpointAsync(owner.InstanceId, cancellationToken).ConfigureAwait(false);
-            if (!checkpoint.HasValue || checkpoint.Value.StreamVersion.Value != expectedWorkflowVersion ||
-                checkpoint.Value.ContentType != DurableExecutionEnvelopeV2.ContentType ||
-                DurableScopedReservationRecovery.IsTerminal(checkpoint.Value) ||
-                checkpoint.Value.Status == WorkflowInstanceStatus.CancellationRequested) return null;
-            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
+            var checkpoint = await ReadActiveOwnershipCheckpointAsync(workflowStore, owner.InstanceId, expectedWorkflowVersion,
+                cancellationToken).ConfigureAwait(false);
+            if (checkpoint is null) return null;
+            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
             var obligation = envelope.OwnedObligations.SingleOrDefault(o => o.Kind == DurableOwnedObligationKind.Resource &&
                 o.ProtectionToken == owner.ProtectionToken && Owner(envelope, o) == owner);
             if (obligation?.LeasePhase is not ("Held" or "ReviewMarked" or "AmbiguousHeld") ||
                 !envelope.Fibers.Any(f => f.FiberId == owner.FiberOccurrence && f.OwningScopeId == obligation.ScopeId &&
                     f.Phase is not (DurableFiberPhase.Completed or DurableFiberPhase.Failed or DurableFiberPhase.Cancelled))) return null;
-            var journalled = checkpoint.Value.RuntimeState.ActiveResourceTickets.Where(t =>
+            var journalled = checkpoint.RuntimeState.ActiveResourceTickets.Where(t =>
                 t.HolderInstanceId.Equals(owner.InstanceId) && t.HolderKey == owner.HolderKey).ToArray();
             var held = TicketsFor(state, owner.InstanceId, owner.HolderKey);
             if (!SameTicketValues(journalled, expectedTickets) || !ExactTickets(held, journalled) ||
@@ -125,22 +124,83 @@ internal sealed partial class SerializedResourceGovernanceAggregate
                 if (ProofOwner(prior) != owner || prior.WorkflowVersion > expectedWorkflowVersion || !ExactTickets(prior.Tickets, journalled))
                     throw new InvalidOperationException("Active ownership confirmation conflicts with its occurrence.");
                 // G1/W1/G2/W2 brackets one coherent current read; do not return an old
-                // receipt on the strength of an unfenced later checkpoint observation.
+                // receipt unless the same workflow head brackets the governance read.
                 var currentG = await store.LoadLatestAsync(options.PartitionId, cancellationToken).ConfigureAwait(false);
                 if (!options.PartitionId.Equals(currentG.PartitionId))
                     throw new InvalidOperationException("Confirmation replay returned the wrong governance partition.");
                 if (currentG.Version != version) continue;
-                var currentW = await workflows.LoadCheckpointAsync(owner.InstanceId, cancellationToken).ConfigureAwait(false);
-                if (!currentW.HasValue || currentW.Value.StreamVersion.Value != expectedWorkflowVersion) return null;
+                var currentW = await ReadActiveOwnershipCheckpointAsync(workflowStore, owner.InstanceId, expectedWorkflowVersion,
+                    cancellationToken).ConfigureAwait(false);
+                if (currentW is null || currentW.StreamVersion != checkpoint.StreamVersion) return null;
                 return new(MaterializeProof(prior), false);
             }
             var proof = NewProof(owner, expectedWorkflowVersion, version + 1, obligation.LeaseRequirements, held);
             var confirmed = state with { OwnershipConfirmations = [.. state.OwnershipConfirmations, proof] };
-            if (await TryAppendAsync(version, "active-ownership-confirmed", confirmed, cancellationToken,
-                    new Dictionary<InstanceId, long> { [owner.InstanceId] = expectedWorkflowVersion }).ConfigureAwait(false))
+            if (store is not ICheckpointGuardedResourceGovernanceStore guarded)
+                throw new NotSupportedException("Active lease confirmation requires a workflow journal head fence.");
+            var record = CreateRecord(version + 1, new GovernanceEnvelope(StateCommitted, "active-ownership-confirmed", confirmed));
+            var append = await guarded.AppendIfWorkflowHeadCurrentAsync(options.PartitionId, version, [record],
+                owner.InstanceId, expectedWorkflowVersion, cancellationToken).ConfigureAwait(false);
+            if (ValidateAppendResult(append, version))
                 return new(MaterializeProof(proof), true);
         }
         throw SerializationFailure("active ownership confirmation");
+    }
+
+    private static async Task<CheckpointWrite?> ReadActiveOwnershipCheckpointAsync(
+        IWorkflowEventStore workflows, InstanceId instanceId, long expectedHead, CancellationToken cancellationToken)
+    {
+        var loaded = await workflows.LoadCheckpointAsync(instanceId, cancellationToken).ConfigureAwait(false);
+        if (!loaded.HasValue) return null;
+        var checkpoint = loaded.Value;
+        if (!checkpoint.InstanceId.Equals(instanceId) || checkpoint.StreamVersion.Value > expectedHead ||
+            checkpoint.ContentType != DurableExecutionEnvelopeV2.ContentType ||
+            DurableScopedReservationRecovery.IsTerminal(checkpoint) ||
+            checkpoint.Status == WorkflowInstanceStatus.CancellationRequested) return null;
+
+        // The ordered append-only suffix is authoritative for the position. A wait match
+        // consumes an existing wait without changing the envelope or its lease tickets.
+        var tail = await workflows.LoadTailAsync(new WorkflowStreamId(instanceId), checkpoint.StreamVersion,
+            cancellationToken).ConfigureAwait(false);
+        if (tail.Count != expectedHead - checkpoint.StreamVersion.Value) return null;
+        if (tail.Count == 0) return checkpoint;
+
+        var matchedWaits = new HashSet<WaitId>();
+        for (var index = 0; index < tail.Count; index++)
+        {
+            if (tail[index] is not WorkflowWaitMatchedEvent match || !match.InstanceId.Equals(instanceId) ||
+                !matchedWaits.Add(match.WaitId)) return null;
+            var wait = checkpoint.RuntimeState.ActiveWaits.SingleOrDefault(active => active.WaitId.Equals(match.WaitId));
+            if (wait is null || match.WaitSequence != wait.WaitSequence ||
+                match.FiberId != wait.FiberId || match.ScopeId != wait.ScopeId) return null;
+
+            // The kernel-only match carries no input. The routed match must belong
+            // to the exact registered event and carry its occurrence metadata.
+            if (match.EventName is null)
+            {
+                if (match.EventContractVersion is not null || match.CorrelationId is not null ||
+                    match.BranchId is not null || match.OriginalOccurredAt is not null ||
+                    match.OriginalCausationEventId is not null || match.PayloadContentType is not null ||
+                    match.Payload is not null) return null;
+                continue;
+            }
+
+            if (match.EventName != wait.EventName || match.EventContractVersion != wait.EventContractVersion ||
+                match.CorrelationId != wait.CorrelationId || match.BranchId != wait.BranchId ||
+                match.OriginalOccurredAt is null || (match.PayloadContentType is null) != (match.Payload is null)) return null;
+
+            // Routed deliveries atomically cancel the wait's still-active timeout.
+            if (wait.TimeoutTimerId is { } timeout &&
+                checkpoint.RuntimeState.ActiveTimers.Any(timer => timer.TimerId == timeout))
+            {
+                if (++index >= tail.Count || tail[index] is not WorkflowTimerCancelledEvent cancelled ||
+                    !cancelled.InstanceId.Equals(instanceId) || cancelled.CommandId != match.CommandId ||
+                    cancelled.TimerId != timeout || cancelled.FiberId != wait.FiberId ||
+                    cancelled.ScopeId != wait.ScopeId) return null;
+            }
+        }
+
+        return checkpoint;
     }
 
     private DurableResourceLeaseProof MaterializeProof(LeaseProofDocument proof) =>

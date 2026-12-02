@@ -49,6 +49,13 @@ internal sealed partial class InMemoryWorkflowProvider :
                 checkpoint.StreamVersion.Value == pair.Value));
     }
 
+    internal T WithCurrentWorkflowHead<T>(InstanceId instanceId, long expected, Func<bool, T> operation)
+    {
+        lock (gate)
+            return operation(streams.TryGetValue(new WorkflowStreamId(instanceId), out var events) &&
+                events.Count == expected);
+    }
+
     /// <summary>
     /// Initializes the in-memory workflow provider.
     /// </summary>
