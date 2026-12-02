@@ -1,6 +1,6 @@
 # OrcaCore Production Readiness Notes
 
-As of 2026-11-23, OrcaCore is pre-production. The latest published release is
+As of 2026-12-02, OrcaCore is pre-production. The latest published release is
 `0.1.0-preview.3`. All twelve packages were verified on NuGet.org and authenticated GitHub
 Packages, including fresh external consumer runs. Package-author signing, SourceLink, and a
 stable compatibility promise remain deferred. [Publication verification](releases/0.1.0-preview.3/published-2026-10-29.md) ·
@@ -33,9 +33,28 @@ while the original Job was running, trusted stop confirmation, and successor com
 These results apply to candidate assemblies. EKS authentication and the full Section 8 acceptance
 catalog have separate qualification scope. [Run the Kubernetes companion probe](../eng/qualification/KubernetesCompanion/README.md)
 
+## Native package qualification
+
+Windows Server 2025 and Ubuntu 24.04 passed JIT, trimmed and AOT candidate consumption on
+merged source `057ec062`. All six jobs verified the same twelve candidate package hashes.
+[Native candidate results](https://github.com/dekrevedko/Workflow-orca/actions/runs/46840943261)
+
 ## Durable storage support
 
 PostgreSQL is the v1 production storage target. SQL Server is experimental. Ordinary workflow and governance mutations serialize within each shared document, and a read can transfer unrelated workflow state or retained governance history. DAG streams use dedicated relational tables. Both providers run the complete correctness and restart lanes. SQL Server has no qualified scale envelope.
+
+## Candidate DAG observer envelope
+
+A run allows up to 64 live provider registrations across hosts. Callers waiting at the same run
+version on one host share a registration. Each caller can cancel independently and receives its
+own public snapshot. At capacity a pending public wait raises `DagObserverCapacityException`
+after one authoritative recheck. An observed terminal or integrity-fault state takes priority.
+Internal child observation keeps its local wake and shares a bounded recheck under saturation.
+
+During a prerelease upgrade, stop all old observer hosts and let their leases expire before
+starting capped hosts. Fresh databases enforce the bound immediately. The measured envelope
+covers one writer on one run at a time and keeps PostgreSQL and experimental SQL Server timing
+results separate. [Observer qualification](../openspec/changes/bound-dag-observer-admission/artifacts/qualification.md)
 
 ## Durable source verification
 

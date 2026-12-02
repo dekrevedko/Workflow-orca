@@ -39,10 +39,16 @@ remains with Task 8.10. [Task ledger](../tasks.md)
 
 ## Follow-through
 
-The priority is to qualify provider-atomic observer admission and expiry work. The cap prototype
-proved admission and local sharing, and Phase C still needs production semantics, saturation
-and expiry races, and a measured PostgreSQL envelope. Keep the SQL Server timing results
-separate. Finish criterion attribution with the DAG track using the evidence above.
+The candidate completes Phase C observation bounds with 64 atomic live slots per run,
+host-local sharing, bounded expiry work and a typed public saturation result. Real PostgreSQL
+and SQL Server tests exercised admission, renewal and the first usable wake. PostgreSQL met the
+local working latency budget. SQL Server remains experimental and showed a long terminal tail.
+[DAG observer qualification](../../bound-dag-observer-admission/artifacts/qualification.md)
+
+The integrated executable inventory now contains 519 sources and 1,932 declarations. Of those,
+1,244 are active and 688 are compile-excluded. The remediated guarantees above have named
+evidence. Section 8.10 retains its separate end-to-end criterion obligations and provider
+and package exits.
 
 ## Native package qualification
 

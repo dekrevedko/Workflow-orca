@@ -104,11 +104,11 @@ public sealed partial class OpenSpecCorpusGuards
     {
         var reviewedHash = path switch
         {
-            "docs/production-readiness.md" => "7595bc749cbb84daa994c895a49a15652e08b217456b71c620a3832fdb5712eb",
+            "docs/production-readiness.md" => "3a7094a255a6e822fdbb799caabe1b06b917e1243eb8c16569745ef1cbe04e77",
             "docs/eks-scheduler-handoff.md" => "85466a2d637c17191c8223ad953f223df397ffb83cfb8195b34a66980193d999",
             _ => throw new ArgumentOutOfRangeException(nameof(path))
         };
-        Sha256(current).Should().Be(reviewedHash, "the candidate Kubernetes qualification guide must match the reviewed text");
+        Sha256(current).Should().Be(reviewedHash, "the candidate qualification guide must match the reviewed text");
         return DagFacadeApprovedHistory.TextAt(root, "057ec062959c2a7f4703a3ae16138f821836abf1", path);
     }
 
