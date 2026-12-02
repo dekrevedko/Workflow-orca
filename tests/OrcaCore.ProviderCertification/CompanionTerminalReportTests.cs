@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
@@ -14,33 +15,38 @@ namespace OrcaCore.ProviderCertification;
 
 public sealed class CompanionTerminalReportTests
 {
-    private static readonly ResourcePoolName Pool = ResourcePoolName.Create("ticketed-work");
-    private static readonly WorkflowEventContract<Report> Status =
-        WorkflowEventContract<Report>.Create(EventName.Create("status"), EventContractVersion.Initial);
-
     [Theory]
     [InlineData("valid")]
     [InlineData("stale-uid")]
     [InlineData("nonterminal")]
-    public async Task CompletedReport_ContinuesUnderOriginalLease(string scenario)
+    public Task CompletedReport_ContinuesUnderOriginalLease(string scenario) =>
+        CompanionTerminalReportCertification.RunAsync(new ServiceCollection().AddOrcaCoreInMemoryDurableProvider(), null, scenario);
+}
+
+public static class CompanionTerminalReportCertification
+{
+    private static readonly ResourcePoolName Pool = ResourcePoolName.Create("ticketed-work");
+    private static readonly WorkflowEventContract<Report> Status =
+        WorkflowEventContract<Report>.Create(EventName.Create("status"), EventContractVersion.Initial);
+
+    public static async Task RunAsync(IServiceCollection registrations, Type? providerType, string scenario)
     {
         var ct = TestContext.Current.CancellationToken;
         var observed = new Observed();
         var job = new FakeJob();
         var definition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(key => new State(key))
+            .CompleteWithin(TimeSpan.FromHours(2))
             .AcquireResources(ResourceLeaseRequest.Create(ResourceLeaseRequirement.Require(Pool)), body => body
                 .Then<Submit>()
                 .Wait(Status, state => CorrelationId.Create(state.Value.Key), TimeSpan.FromHours(1))
                 .Then<Validate>())
             .End(state => state.Value)
             .Build();
-        var registrations = new ServiceCollection();
         registrations.AddSingleton(observed);
         registrations.AddSingleton(job);
         registrations.AddTransient<Submit>();
         registrations.AddTransient<Validate>();
-        registrations.AddOrcaCoreInMemoryDurableProvider();
         registrations.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
         {
             StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [] },
@@ -51,6 +57,12 @@ public sealed class CompanionTerminalReportTests
             }
         }).AddWorkflow(definition);
         await using var services = registrations.BuildServiceProvider();
+        if (providerType is not null)
+        {
+            await services.GetServices<IHostedService>().Single(service => service.GetType().Assembly == providerType.Assembly)
+                .StartAsync(ct);
+        }
+
         var facade = services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference);
         var first = (await facade.StartOrGetAsync("first", StartIdempotencyKey.Create("first"), ct)).GetHandleOrThrow();
         var runtime = services.GetRequiredService<DurableWorkflowRuntime>();
@@ -82,7 +94,7 @@ public sealed class CompanionTerminalReportTests
         var store = services.GetRequiredService<IWorkflowEventStore>();
         var matched = await store.LoadTailAsync(new WorkflowStreamId(first.InstanceId), StreamVersion.Empty, ct);
         Assert.Equal(eventId, Assert.Single(matched.OfType<WorkflowWaitMatchedEvent>()).MatchedEventId);
-        var registered = Assert.Single(matched.OfType<WorkflowWaitRegisteredEvent>(), e => e.WaitId == wait.WaitId);
+        var registered = Assert.Single(matched.OfType<WorkflowWaitRegisteredEvent>(), e => e.WaitId.Equals(wait.WaitId));
         Assert.NotNull(registered.TimeoutTimerId);
         Assert.Equal(registered.TimeoutTimerId, Assert.Single(matched.OfType<WorkflowTimerCancelledEvent>()).TimerId);
 
@@ -97,7 +109,7 @@ public sealed class CompanionTerminalReportTests
             Assert.NotEqual(wait.WaitId, rewait.WaitId);
             Assert.Equal(wait.CorrelationId, rewait.CorrelationId);
             var rejectionHistory = await store.LoadTailAsync(new WorkflowStreamId(first.InstanceId), StreamVersion.Empty, ct);
-            Assert.Contains(rejectionHistory.OfType<WorkflowWaitRegisteredEvent>(), e => e.WaitId == rewait.WaitId);
+            Assert.Contains(rejectionHistory.OfType<WorkflowWaitRegisteredEvent>(), e => e.WaitId.Equals(rewait.WaitId));
             Assert.DoesNotContain(rejectionHistory, e => e is WorkflowParkedEvent or WorkflowTerminalEvent);
             var stillHeld = (await pools.GetPoolAsync(Pool.Value, ct)).Value;
             Assert.Equal(original, Assert.Single(stillHeld.HeldTickets));
@@ -117,7 +129,7 @@ public sealed class CompanionTerminalReportTests
             var cancellationHistory = await store.LoadTailAsync(new WorkflowStreamId(first.InstanceId), StreamVersion.Empty, ct);
             Assert.Single(cancellationHistory.OfType<WorkflowCancellationRequestedEvent>());
             Assert.Equal(WorkflowInstanceStatus.Cancelled, Assert.Single(cancellationHistory.OfType<WorkflowTerminalEvent>()).Status);
-            Assert.Contains(cancellationHistory.OfType<WorkflowWaitCancelledEvent>(), e => e.WaitId == rewait.WaitId);
+            Assert.Contains(cancellationHistory.OfType<WorkflowWaitCancelledEvent>(), e => e.WaitId.Equals(rewait.WaitId));
             Assert.Equal(original, Assert.Single((await pools.GetPoolAsync(Pool.Value, ct)).Value.HeldTickets));
             Assert.Equal(second.InstanceId, Assert.Single((await pools.GetPoolAsync(Pool.Value, ct)).Value.QueuedWaiters).HolderInstanceId);
 
@@ -140,7 +152,7 @@ public sealed class CompanionTerminalReportTests
             Assert.Equal(evidence.ConfirmationId, replayEvidence.ConfirmationId);
             Assert.Equal(evidence.ReleasedAt, replayEvidence.ReleasedAt);
             Assert.Equal(original, Assert.Single(replayEvidence.ReleasedTickets));
-            for (var i = 0; i < 24 && !(await pools.GetPoolAsync(Pool.Value, ct)).Value.HeldTickets.Any(t => t.HolderInstanceId == second.InstanceId); i++)
+            for (var i = 0; i < 24 && !(await pools.GetPoolAsync(Pool.Value, ct)).Value.HeldTickets.Any(t => t.HolderInstanceId.Equals(second.InstanceId)); i++)
                 await runtime.DriveAsync(second.InstanceId, ct);
             var successor = Assert.Single((await pools.GetPoolAsync(Pool.Value, ct)).Value.HeldTickets);
             Assert.Equal(second.InstanceId, successor.HolderInstanceId);
@@ -160,7 +172,7 @@ public sealed class CompanionTerminalReportTests
 
             Assert.True(parked is null,
                 $"Valid matching report parked before validation: {parked?.ErrorSummary}; " +
-                $"original ticket={original.TicketId}, token={observed.Token}");
+                $"original ticket={original.TicketId}");
         }
 
         Assert.True(observed.Validated, "The accepted report must reach validation under the original lease.");
@@ -177,7 +189,7 @@ public sealed class CompanionTerminalReportTests
                 var completedHistory = await store.LoadTailAsync(new WorkflowStreamId(first.InstanceId), StreamVersion.Empty, ct);
                 var release = Assert.Single(completedHistory.OfType<WorkflowResourcePoolReleasedEvent>(), e => e.Tickets.Any(t => t.TicketId == original.TicketId));
                 Assert.Equal(original, Assert.Single(release.Tickets));
-                for (var turn = 0; turn < 24 && !(await pools.GetPoolAsync(Pool.Value, ct)).Value.HeldTickets.Any(t => t.HolderInstanceId == second.InstanceId); turn++)
+                for (var turn = 0; turn < 24 && !(await pools.GetPoolAsync(Pool.Value, ct)).Value.HeldTickets.Any(t => t.HolderInstanceId.Equals(second.InstanceId)); turn++)
                     await runtime.DriveAsync(second.InstanceId, ct);
                 Assert.Equal(second.InstanceId, Assert.Single((await pools.GetPoolAsync(Pool.Value, ct)).Value.HeldTickets).HolderInstanceId);
                 return;

@@ -36,6 +36,16 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
             ?? throw new InvalidOperationException("SQL Server certification store is not initialized."));
 
     [Theory]
+    [InlineData("valid")]
+    [InlineData("stale-uid")]
+    [InlineData("nonterminal")]
+    public Task CompanionTerminalReport_ContinuesUnderOriginalLease(string scenario) =>
+        CompanionTerminalReportCertification.RunAsync(
+            new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(
+                new(container.ConnectionString, SqlServerContainerFixture.CreateSchemaName())),
+            typeof(SqlServerDurableProviderOptions), scenario);
+
+    [Theory]
     [ClassData<DurableResourceGrantRaceCertification.AtomicAdmissionSchedules>]
     public Task ResourceAdmission_MultiPool(DurableResourceGrantRaceCertification.AtomicAdmissionCase schedule)
     {

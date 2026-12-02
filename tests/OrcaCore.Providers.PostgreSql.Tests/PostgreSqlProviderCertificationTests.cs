@@ -54,6 +54,15 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
     }
 
     [Theory]
+    [InlineData("valid")]
+    [InlineData("stale-uid")]
+    [InlineData("nonterminal")]
+    public Task CompanionTerminalReport_ContinuesUnderOriginalLease(string scenario) =>
+        CompanionTerminalReportCertification.RunAsync(
+            new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            typeof(PostgreSqlDurableProviderOptions), scenario);
+
+    [Theory]
     [ClassData<DurableResourceGrantRaceCertification.AtomicAdmissionSchedules>]
     public Task ResourceAdmission_MultiPool(DurableResourceGrantRaceCertification.AtomicAdmissionCase schedule)
     {

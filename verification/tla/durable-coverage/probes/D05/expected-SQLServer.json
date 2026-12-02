@@ -8,11 +8,11 @@
     "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.PositionOnlyCommitRejectsASecondHostAtTheOldVersion(fiberFailure: True)"
   ],
   "sourceTestPath": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-  "sourceTestSha256": "b1f32a55e40152eedb0aea616d697d70bca2d9a1bf695175e7cb5a697eb10ee8",
+  "sourceTestSha256": "eeb97df3c7b8e3f6cc703912a90562862d0d5827099849b9230aef950e6662ed",
   "sourceInputs": [
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-      "sha256": "b1f32a55e40152eedb0aea616d697d70bca2d9a1bf695175e7cb5a697eb10ee8"
+      "sha256": "eeb97df3c7b8e3f6cc703912a90562862d0d5827099849b9230aef950e6662ed"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/RuntimePositionCertification.cs",

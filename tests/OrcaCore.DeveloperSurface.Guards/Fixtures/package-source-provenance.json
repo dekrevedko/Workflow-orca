@@ -25,7 +25,7 @@
     {
       "id": "OrcaCore.Durable.Hosting",
       "project": "src/OrcaCore.Durable.Hosting/OrcaCore.Durable.Hosting.csproj",
-      "sourceSha256": "ab0f2a46e4e222e15760262f320996226bd32905a45480ea39fbc08e889b559f"
+      "sourceSha256": "9444b9b10610cefc01218cb511b5b34c7d0acd6ce3f958c57551e981f7dc6334"
     },
     {
       "id": "OrcaCore.Engine.Durable",
