@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "status": "reviewed-candidate-local-evidence-actual-successor-hosted-required",
+  "sourceParent": "d6a5468da87049ceed8cf6f5e11e26db612e83a2",
+  "parentTree": "ae7a779f573572e0ae59388bc7152df8c3d4de0d",
+  "candidateTestPath": "tests/OrcaCore.Engine.Ephemeral.Tests/Ownership/SettlementReceiptTests.cs",
+  "candidateTestSha256": "610d807e481d1c288716042909246efcc0b24c2414bb9d9a794b48e242f98177",
+  "codeScope": "Test fixture only; no runtime/API/model changes; unchanged691namesand6declarations",
+  "nativeEnvironment": {
+    "sdk": "10.0.403",
+    "checkout": "C:\\oc-r08-final-diagnostic",
+    "dirtyTrackedFiles": [
+      "tests/OrcaCore.Engine.Ephemeral.Tests/Ownership/SettlementReceiptTests.cs"
+    ],
+    "runtimeSourceUnchanged": true
+  },
+  "diagnosis": {
+    "controlledRedRows": 1,
+    "controlledRedNativeExit": 1,
+    "expectedFailure": "dependency.IsAliveTrue",
+    "heapRoot": "InstanceExecutionLane.Lane/ProcessAsync/TryRemoveLane -> HostLifetime -> stopdelegate -> engine -> DIprovider -> DependencyMarker",
+    "historicalHostedFailureExactRoot": "unproven",
+    "hostCompletedGuarantee": "Ownership ledger drained; not all CLR epilogues returned"
+  },
+  "fixedEvidence": {
+    "focusedFreshProcesses": 25,
+    "focusedPassedRows": 100,
+    "fullEphemeralPassedRows": 691,
+    "contractGuardPassedRows": 47,
+    "warnings": 0,
+    "errors": 0,
+    "gcOnlyMutation": {
+      "nativeExit": 1,
+      "failedRows": 4,
+      "positiveBefore": 4,
+      "positiveAfter": 4,
+      "preservesReleasedAuthorityAndCancellation": true,
+      "restoredSourceByteExact": true
+    }
+  },
+  "packet": {
+    "path": "receipt-gc-fix-2026-12-01-evidence.zip",
+    "sha256": "62adf6de2178cd5a9088fe4729c8dadcefd503c34944ae4e9fad3f6016e7e624",
+    "bytes": 294640,
+    "members": 111
+  },
+  "limits": [
+    "Local source is parent plus exact test patch; not a clean committed successor",
+    "Temporary pressure-path proof and permanent auxiliary-lane regression are distinct",
+    "No GC retry, added collection, sleep or runtime behavior change",
+    "Discarded selector/line-label trials receive no final qualification credit"
+  ],
+  "reviewAuthority": "Two Astra6.2 same-authoring-session technical reviewers; no outside/owner/deploy approval",
+  "nextGate": "Commit reviewed fix and verify actual-head hosted test evidence on PR54"
+}
