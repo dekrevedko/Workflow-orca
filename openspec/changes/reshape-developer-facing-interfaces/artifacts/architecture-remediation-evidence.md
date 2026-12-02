@@ -42,5 +42,13 @@ remains with Task 8.10. [Task ledger](../tasks.md)
 The priority is to qualify provider-atomic observer admission and expiry work. The cap prototype
 proved admission and local sharing, and Phase C still needs production semantics, saturation
 and expiry races, and a measured PostgreSQL envelope. Keep the SQL Server timing results
-separate. Finish criterion attribution with the DAG track using the evidence above. Release
-support on the two native packaging platforms is a separate qualification.
+separate. Finish criterion attribution with the DAG track using the evidence above.
+
+## Native package qualification
+
+The [hosted qualification](https://github.com/dekrevedko/Workflow-orca/actions/runs/46840943261)
+passed on clean merged source `057ec062959c2a7f4703a3ae16138f821836abf1`. Windows Server
+2025 and Ubuntu 24.04 each passed JIT (84 cases), trimmed (56) and AOT (56). All six
+reports bind the same tree `a718261f36d1d4b7bf20e190700580e253a4fbd2`, the same 411 source
+and 23 harness files, and the same 12 verified `0.0.0-phase0` package hashes. The aggregate
+check passed. The workflow qualified candidate packages and did not publish a release.
