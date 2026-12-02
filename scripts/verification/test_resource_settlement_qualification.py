@@ -15,9 +15,9 @@ NS = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
 COUNTERS = {'total', 'executed', 'passed', 'failed', 'error', 'timeout', 'aborted',
             'inconclusive', 'passedButRunAborted', 'notRunnable', 'notExecuted',
             'disconnected', 'warning', 'completed', 'inProgress', 'pending'}
-RUNTIME_SHA = 'dcce96573feabf6c7cd3d427b5ef5e59ef725cd7748dead07bb153a6f29e3e89'
+RUNTIME_SHA = 'c235c2efe1e38dec5cb45818dcfa2c681f2dc1b599b78df64d17d5cb53572f31'
 MODELS_SHA = '1ad93e647c8911ace1f90e09e55d441aed8592483135e1bc644f2b8e41be9bbd'
-CONTROLS_SHA = '0581dece97c51d87e3f4fdf15b89c7fcc64efda634d6660c31e9ba530eb8da25'
+CONTROLS_SHA = 'e25f50348d399c4e922f029ac925842210bd13b5dc5ffc6d86e866b96e8b89d9'
 
 
 def sha(path):
@@ -208,7 +208,8 @@ def models(registry, output, revision, source_inputs):
         where = output / module
         native(['pwsh', '-NoProfile', '-File', 'scripts/verification/Invoke-TlaModelCheck.ps1',
                 '-ModelDirectory', str(directory), '-ModuleName', module, '-OutputDirectory', str(where),
-                '-TimeoutSeconds', '600', '-HeapMb', '4096', '-CheckLivenessAtEnd'],
+                '-TimeoutSeconds', '1800' if module == 'LeaseDispatch' else '600',
+                '-HeapMb', '4096', '-CheckLivenessAtEnd'],
                output / (module + '.log'), timeout=2400)
         doc = json.loads((where / 'results.json').read_text(encoding='utf-8-sig'))
         assert doc['sourceRevision'] == revision

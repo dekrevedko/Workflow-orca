@@ -466,7 +466,7 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.Scenarios.cs",
-      "sha256": "1bf463edc777652de5c6db0297de616c36773faa6fee6619367ff77ffb84c15b"
+      "sha256": "fb069d336552677d11ac458f0c7e2d81484853cf3450cfc114e25beccd708caf"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/OperationalTelemetryAndMaintenanceTests.cs",
@@ -570,7 +570,7 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/ResourceGovernanceHostedPacingTests.cs",
-      "sha256": "5b35d9cb2f4a446171ba77691292c9b56457da5cb9a929fc6ea11cab93fbedc8"
+      "sha256": "dfbf11a0d4cde4d894d99b8af03f940af23744c34503ae7ade934c2b924f1045"
     }
   ],
   "scope": "Ordinary non-explicit Hosting discovery;42 explicit process rows receive no ordinary credit and retain deliberate controller qualification. Native filter excludes exact explicit method set, and full145 must equal disjoint135+10."
