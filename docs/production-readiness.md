@@ -24,6 +24,15 @@ tracks runtime progression and host concurrency work under 8.5 and 8.7.
 [DAG facade](https://github.com/dekrevedko/Workflow-orca/pull/27) ·
 [Implementation tasks](../openspec/changes/reshape-developer-facing-interfaces/tasks.md)
 
+## Candidate companion qualification
+
+The candidate package checks cover a typed DAG dependency and cancellation, plus a simulated
+protected Job journey. The opt-in real-cluster probe passed stale-UID and nonterminal report
+cases using Docker Desktop Kubernetes 1.36.1 and PostgreSQL 16. It verified worker replacement
+while the original Job was running, trusted stop confirmation, and successor completion.
+These results apply to candidate assemblies. EKS authentication and the full Section 8 acceptance
+catalog have separate qualification scope. [Run the Kubernetes companion probe](../eng/qualification/KubernetesCompanion/README.md)
+
 ## Durable storage support
 
 PostgreSQL is the v1 production storage target. SQL Server is experimental. Ordinary workflow and governance mutations serialize within each shared document, and a read can transfer unrelated workflow state or retained governance history. DAG streams use dedicated relational tables. Both providers run the complete correctness and restart lanes. SQL Server has no qualified scale envelope.

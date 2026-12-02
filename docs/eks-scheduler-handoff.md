@@ -80,6 +80,14 @@ the lease body may exit. A malformed, stale, or unproven terminal report cannot 
 and follows the applicable failure/quarantine path. A resource needed only by submission belongs
 in a smaller acquisition scope so it is released before the wait.
 
+The [real-cluster probe](../eng/qualification/KubernetesCompanion/README.md) records unproven
+evidence in workflow state and keeps that branch inside the lease with a delay longer than the
+whole workflow's time limit. Cancellation or the workflow deadline transfers the lease to quarantine.
+Returning `WaitForEvent` from the validation step resumes at the next instruction when the new
+wait matches. An ordinary failed step can release capacity when the runtime has no ambiguity fact.
+The companion must keep an unproven report from reaching either normal scope exit or a definite
+failure.
+
 Ephemeral lambda steps do not change this boundary. Durable scheduler workflows use named
 registered step types so definition identity and replay remain stable.
 

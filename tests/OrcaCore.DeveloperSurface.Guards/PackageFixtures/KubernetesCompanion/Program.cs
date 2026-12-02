@@ -25,18 +25,22 @@ Console.WriteLine("Packed companion verified: valid terminal report and trusted 
 static async Task RunAsync(ReportCase scenario, CancellationToken token)
 {
     var jobs = new SimulatedJobs();
+    var rejected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     var pool = ResourcePoolName.Create("kubernetes-submit");
     var services = new ServiceCollection();
     var definition = Workflow.Durable<JobState>(
             DefinitionId.Parse("a5237c34-087c-4027-a2ae-af4209050ac7"), DefinitionVersion.Initial)
         .Init<JobRequest>(input => new JobState(input))
+        .CompleteWithin(TimeSpan.FromMinutes(5))
         .AcquireResources(ResourceLeaseRequest.Create(ResourceLeaseRequirement.Require(pool)), leased => leased
             .Then<SubmitJobStep>()
             .Wait(EventContracts.JobTerminal, state => state.Value.Request.Correlation)
-            .Then<ValidateTerminalJobStep>())
+            .Then<ValidateTerminalJobStep>()
+            .If(state => state.Value.Rejected, branch => branch.Delay(TimeSpan.FromMinutes(10))))
         .End(state => state.Value.Terminal ?? throw new InvalidOperationException("Terminal payload required."))
         .Build();
     services.AddSingleton(jobs);
+    services.AddSingleton(rejected);
     services.AddTransient<SubmitJobStep>();
     services.AddTransient<ValidateTerminalJobStep>();
     services.AddOrcaCoreInMemoryDurableProvider();
@@ -94,10 +98,25 @@ static async Task RunAsync(ReportCase scenario, CancellationToken token)
         }
         else
         {
-            await ObserveAsync("the replacement callback wait", async () => CheckActiveWaits(await first.GetSnapshotAsync(token))
-                .SingleOrDefault(current => current.WaitId != wait.WaitId), token);
+            await rejected.Task.WaitAsync(token);
+            await ObserveAsync("the rejected report to leave the callback wait", async () =>
+            {
+                var snapshot = await first.GetSnapshotAsync(token);
+                return snapshot.Status == WorkflowInstanceStatus.Waiting && CheckActiveWaits(snapshot).Count == 0 ? snapshot : null;
+            }, token);
             Require(await leases.GetAsync(leaseToken, token) is { Status: DurableResourceLeaseObligationStatus.Held } held &&
                 held.Tickets.Single() == original, "An unproven report changed the original held ticket.");
+            await RequireWaitingAsync(pools, jobs, pool, nextRequest.Name, token);
+            var secondReport = WorkflowInboundEvent<JobTerminal>.Create(EventContracts.JobTerminal,
+                EventId.Create("terminal-again"), wait.CorrelationId, null, DateTimeOffset.UtcNow,
+                new WorkflowEventRoute.Direct(first.InstanceId), report);
+            Require(await provider.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(secondReport, token)
+                is WorkflowEventAcceptanceResult.Accepted, "The second report was not independently accepted.");
+            Require(await leases.GetAsync(leaseToken, token) is { Status: DurableResourceLeaseObligationStatus.Held } afterSecond &&
+                afterSecond.Tickets.Single() == original, "A second unproven report changed the original ticket.");
+            await RequireWaitingAsync(pools, jobs, pool, nextRequest.Name, token);
+            Require(await first.GetOutputAsync(token) is WorkflowOutputResult<JobTerminal>.Pending,
+                "A second unproven report completed the workflow.");
             Require(await first.RequestCancellationAsync(token) == WorkflowCancellationRequestStatus.Requested,
                 "Cancellation of the pending workflow was not accepted.");
             var quarantined = await ObserveAsync("the original lease to quarantine", async () => await leases.GetAsync(leaseToken, token)
@@ -178,7 +197,7 @@ internal enum ReportCase { Valid, StaleUid, Nonterminal }
 internal sealed record JobRequest(string Name, CorrelationId Correlation);
 internal sealed record JobSubmission(string Uid, string OperationId, string ProtectionToken);
 internal sealed record JobTerminal(string JobUid, string OperationId, string ProtectionToken, bool IsTerminal);
-internal sealed record JobState(JobRequest Request, JobSubmission? Submitted = null, JobTerminal? Terminal = null);
+internal sealed record JobState(JobRequest Request, JobSubmission? Submitted = null, JobTerminal? Terminal = null, bool Rejected = false);
 
 internal static class EventContracts
 {
@@ -227,7 +246,7 @@ internal sealed class SubmitJobStep(SimulatedJobs jobs) : IStep<JobState>
     }
 }
 
-internal sealed class ValidateTerminalJobStep : IStep<JobState>
+internal sealed class ValidateTerminalJobStep(TaskCompletionSource rejected) : IStep<JobState>
 {
     public ValueTask<StepResult> ExecuteAsync(StepContext<JobState> context, CancellationToken token)
     {
@@ -238,8 +257,9 @@ internal sealed class ValidateTerminalJobStep : IStep<JobState>
         if (!payload.IsTerminal || payload.JobUid != submitted.Uid || payload.OperationId != submitted.OperationId ||
             payload.ProtectionToken != lease.ProtectionToken.Value)
         {
-            return ValueTask.FromResult<StepResult>(
-                new StepResult.WaitForEvent<JobTerminal>(EventContracts.JobTerminal, context.State.Request.Correlation));
+            context.ReplaceState(context.State with { Rejected = true });
+            rejected.TrySetResult();
+            return ValueTask.FromResult<StepResult>(new StepResult.Completed());
         }
 
         context.ReplaceState(context.State with { Terminal = payload });
