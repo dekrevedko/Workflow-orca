@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 574,
-    "physicalDeclarations": 2005,
-    "activeFiles": 418,
-    "activeDeclarations": 1317,
+    "physicalFiles": 576,
+    "physicalDeclarations": 2011,
+    "activeFiles": 420,
+    "activeDeclarations": 1323,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -2112,6 +2112,18 @@
       "declarations": 1
     },
     {
+      "source": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ChildStartCancellation.cs",
+      "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ChildStartOverlap.cs",
+      "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "status": "active",
+      "declarations": 3
+    },
+    {
       "source": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.JoinRace.cs",
       "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
       "status": "active",
@@ -2127,7 +2139,7 @@
       "source": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ProcessRestart.cs",
       "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 4
     },
     {
       "source": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ProcessRestartWorker.cs",

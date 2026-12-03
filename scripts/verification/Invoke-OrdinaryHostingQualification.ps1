@@ -12,10 +12,10 @@ if((Get-Location).Path -cne $repo){throw 'Run from the repository root'}
 $source=Assert-EphemeralRepositoryClean $repo
 $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,$repo))
 $fixturePath=Join-Path $repo 'verification/tla/durable-coverage/probes/D07/expected-HostingOrdinary.json'
-if((Get-LfSha256 $fixturePath) -cne '595b757d11310108a8c3fb4cb52116e36cd0e2721630493748f9df2d76e129f6'){throw 'Exact reviewed Hosting inventory changed'}
+if((Get-LfSha256 $fixturePath) -cne 'eadcd0d8d4761ea731802d0ecc0c6603eee63985f5d9895468510eea8ed104bf'){throw 'Exact reviewed Hosting inventory changed'}
 $fixture=Get-Content $fixturePath -Raw | ConvertFrom-Json
 if($fixture.schemaVersion -ne 1 -or $fixture.fullCount -ne 171 -or $fixture.nonDockerCount -ne 161 -or $fixture.dockerCount -ne 10){throw 'Unknown ordinary Hosting inventory'}
-if(@($fixture.names).Count -ne 171 -or @($fixture.nonDockerNames).Count -ne 161 -or @($fixture.dockerNames).Count -ne 10 -or @($fixture.excludedExplicitNames).Count -ne 42 -or @($fixture.excludedExplicitMethods).Count -ne 14){throw 'Incomplete exact inventory'}
+if(@($fixture.names).Count -ne 171 -or @($fixture.nonDockerNames).Count -ne 161 -or @($fixture.dockerNames).Count -ne 10 -or @($fixture.excludedExplicitNames).Count -ne 52 -or @($fixture.excludedExplicitMethods).Count -ne 20){throw 'Incomplete exact inventory'}
 $all=[Collections.Generic.HashSet[string]]::new([string[]]$fixture.names,[StringComparer]::Ordinal)
 $nonDocker=[Collections.Generic.HashSet[string]]::new([string[]]$fixture.nonDockerNames,[StringComparer]::Ordinal)
 $docker=[Collections.Generic.HashSet[string]]::new([string[]]$fixture.dockerNames,[StringComparer]::Ordinal)
@@ -47,5 +47,5 @@ $commands+=[ordered]@{stage='test';nativeExit=$code;arguments=$args}
 $summary=Assert-EphemeralTrx (Join-Path $output 'runtime.trx') $expected $code
 if($summary.total -ne $expected.Count -or $summary.extraPassed -ne 0){throw 'Extra ordinary or hidden explicit rows are not accepted'}
 if((Assert-EphemeralRepositoryClean $repo) -cne $source){throw 'Frozen source changed'}
-[ordered]@{status='passed';sourceRevision=$source;sourceTree=(& git rev-parse 'HEAD^{tree}').Trim();lane=$Lane;total=$expected.Count;names=$expected;excludedExplicitRows=42;native=$commands;fixtureSha256=(Get-FileHash $fixturePath).Hash.ToLowerInvariant();trxSha256=(Get-FileHash (Join-Path $output 'runtime.trx')).Hash.ToLowerInvariant()} | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $output 'qualification.json') -Encoding utf8NoBOM
+[ordered]@{status='passed';sourceRevision=$source;sourceTree=(& git rev-parse 'HEAD^{tree}').Trim();lane=$Lane;total=$expected.Count;names=$expected;excludedExplicitRows=52;native=$commands;fixtureSha256=(Get-FileHash $fixturePath).Hash.ToLowerInvariant();trxSha256=(Get-FileHash (Join-Path $output 'runtime.trx')).Hash.ToLowerInvariant()} | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $output 'qualification.json') -Encoding utf8NoBOM
 Write-Output "$Lane ordinary Hosting qualified exactly $($expected.Count) rows, with no explicit or skipped credit."
