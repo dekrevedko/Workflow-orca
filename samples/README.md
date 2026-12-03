@@ -7,8 +7,15 @@ and therefore participates in the normal build.
 | Sample | Purpose | Command |
 |--------|---------|---------|
 | `OrcaCore.Examples` | Complete typed ephemeral start-to-output journey. | `dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj` |
-| `OrcaCore.SampleHost` | Minimal explicit durable provider and engine role registration. | `dotnet run --project samples\OrcaCore.SampleHost\OrcaCore.SampleHost.csproj` |
+| `OrcaCore.SampleHost` | Minimal durable engine setup using the process-local development provider. | `dotnet run --project samples\OrcaCore.SampleHost\OrcaCore.SampleHost.csproj -- --environment Development` |
 | `OrcaCore.Dashboard` | Browser view over process-local public BCL metrics, logs, and activities. | `dotnet run --project samples\OrcaCore.Dashboard\OrcaCore.Dashboard.csproj` |
+
+The SampleHost uses the in-memory durable provider. Its workflow data is lost
+when the process exits. The durable host logs a warning when this provider is
+selected outside a `Development`, `Test`, or `Testing` environment.
+
+See the [durable approval example](OrcaCore.SampleHost/README.md) for a typed
+start, event wait, scoped resource lease and outbound dispatch.
 
 `OrcaCore.SampleHost/BrokerAdapters` contains compile-checked MassTransit-,
 Rebus-, and SNS/SQS-style application adapters. They demonstrate durable ingress

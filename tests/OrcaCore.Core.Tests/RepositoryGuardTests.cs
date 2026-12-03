@@ -23,7 +23,6 @@ public sealed partial class RepositoryGuardTests
         ["AC-508"] = "The legacy engine-local stuck query/lifecycle surface is superseded by the exact v1 management contract in reshape-developer-facing-interfaces task 7.7.",
         ["AC-112"] = "Timer-versus-event wait races are restored with the approved timeout runtime in reshape-developer-facing-interfaces task 6.2.",
         ["AC-117"] = "Provider-independent EventName routing is certified after the event-client and provider split in reshape-developer-facing-interfaces tasks 7.6 and 10.6.",
-        ["AC-317"] = "In-memory durable hosting's production-use diagnostic and honest sample claim require explicit compiled verification in reshape-developer-facing-interfaces task 9.1; the Section 7.10 provider-role label alone is not acceptance evidence.",
         ["AC-318"] = "Explicit typed definition handles are implemented by reshape-developer-facing-interfaces tasks 6.1-6.2.",
         ["AC-319"] = "Split-host continuation is implemented and tested by reshape-developer-facing-interfaces tasks 2.7 and 6.6.",
         ["AC-320"] = "Worker-reported external-job failure is implemented by reshape-developer-facing-interfaces tasks 6.3-6.5.",

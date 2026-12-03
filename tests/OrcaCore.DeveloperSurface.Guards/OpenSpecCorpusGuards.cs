@@ -1165,8 +1165,10 @@ public sealed partial class OpenSpecCorpusGuards
 
         var waivers = File.ReadAllText(Path.Combine(root, "tests", "OrcaCore.Core.Tests",
             "RepositoryGuardTests.cs"));
-        var ac317 = waivers.Split('\n').Single(value => value.Contains("[\"AC-317\"]", StringComparison.Ordinal));
-        ac317.Should().Contain("task 9.1");
+        var inMemoryAcceptanceSource = Path.Combine(root, "tests", "OrcaCore.Acceptance.Tests",
+            "DevelopmentOnlyDurableProviderAcceptanceTests.cs");
+        File.ReadAllText(inMemoryAcceptanceSource).Should().Contain("[Trait(\"AC\", \"AC-317\")]");
+        waivers.Should().NotContain("[\"AC-317\"]");
         var required = Enumerable.Range(606, 13).Select(index => $"AC-{index:000}")
             .Concat(Enumerable.Range(1, 18).Select(index => $"JS-AC-{index:000}"))
             .Concat(["DR-AC-008", "AC-321", "AC-528"])

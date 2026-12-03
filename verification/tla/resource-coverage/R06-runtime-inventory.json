@@ -24,15 +24,15 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "6c673f3e2d74618f766ae1439abae281929762e28c634838dc0237f9269c2c52"
+      "sha256": "8818f78ab91b3620f3d1fa699411d1be086704f64f1a4bef571bb510d5014b6f"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "d04c594fde2fbbd912a52fe4b000acb88f06fd464ed16446dce88a96fb7f0d78"
+      "sha256": "8fcc4b5a5ff012fa8f125bc9cc79f8734db216bbdd892f4622fd60b8d632eadc"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
-      "sha256": "1e0f1ebdebfbc8b37acc59e468458444c1a1d7f0f75ece01cf6cf5bdc60589f9"
+      "sha256": "ab001c996b5eb44d50cf97f22ca4f1b716cc755336caede0633b5221ff456db7"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.Ownership.cs",
@@ -168,7 +168,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "706a6e2f8c3960e733466bf5175c9ce5c242fa9a5bee670f1e9ce329f6f59868"
+      "sha256": "80a82a2f1176437b507e73068d8be871ffe79a54599d7df8ad96da949634b55f"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -446,15 +446,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "03fdc54d7501436974a4f4cba6dde3f7a67693dabf6da912a03e92d1945f3d13"
+      "sha256": "5b150f687489586aa5d44d5e5bf37497d829e4e2abd2ec67ee0ad45ca4dee233"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "8d859b8288722201b91e5e5c7bba9f781610ea16061f703a7e899bf2572452c2"
+      "sha256": "308e2f91109f4d594bde57b14c01f03c3b1be66c23762a9ee3d36ff2603c64b4"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "a75f0348a9245c3a7020b17fd151d5a39ea892af0c2b01e813865f365e5eace1"
+      "sha256": "066b207fb66d912fa7075e5fa2c0499fe37baf78d7b4268bb3d3bb79c4fbdafa"
     }
   ],
   "groups": [

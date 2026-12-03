@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 577,
-    "physicalDeclarations": 2013,
-    "activeFiles": 421,
-    "activeDeclarations": 1325,
+    "physicalFiles": 578,
+    "physicalDeclarations": 2014,
+    "activeFiles": 422,
+    "activeDeclarations": 1326,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -75,6 +75,12 @@
       "source": "tests/OrcaCore.Acceptance.Tests/DagObservabilityAcceptanceTests.cs",
       "ownerProject": "tests/OrcaCore.Acceptance.Tests/OrcaCore.Acceptance.Tests.csproj",
       "status": "compile-excluded",
+      "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.Acceptance.Tests/DevelopmentOnlyDurableProviderAcceptanceTests.cs",
+      "ownerProject": "tests/OrcaCore.Acceptance.Tests/OrcaCore.Acceptance.Tests.csproj",
+      "status": "active",
       "declarations": 1
     },
     {
