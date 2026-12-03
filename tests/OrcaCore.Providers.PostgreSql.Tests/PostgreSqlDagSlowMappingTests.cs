@@ -42,6 +42,18 @@ public sealed class PostgreSqlDagSlowMappingTests : IAsyncLifetime
     }
 
     [Fact]
+    public Task DagScheduler_RenewsShortTurnWhileRemoteJoinQueues()
+    {
+        // Align the controlled clock to a value PostgreSQL preserves exactly.
+        var clock = new Clock(DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+        return DagRunCertification.RetainShortTurnWhileJoinQueuesAsync(
+            () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            () => clock.Now, clock.Advance,
+            services => services.GetRequiredService<PostgreSqlWorkflowStore>().DagTransactionClock.TestUtcNow = () => clock.Now,
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public Task DagScheduler_RetainsReceiptAcrossCapacityDeferral() =>
         DagRunCertification.RetainsReceiptAcrossCapacityDeferralAsync(
             () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),

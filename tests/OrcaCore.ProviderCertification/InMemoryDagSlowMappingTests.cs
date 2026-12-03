@@ -33,6 +33,17 @@ public sealed class InMemoryDagSlowMappingTests
     }
 
     [Fact]
+    public async Task DagScheduler_RenewsShortTurnWhileRemoteJoinQueues()
+    {
+        var clock = new Clock(DateTimeOffset.UtcNow);
+        using var ports = InMemoryProviderPorts.Create(clock.TimeProvider);
+        var store = ports.EventStore;
+        await DagRunCertification.RetainShortTurnWhileJoinQueuesAsync(
+            () => new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().AddSingleton(store.GetType(), store),
+            () => clock.Now, clock.Advance, null, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task DagScheduler_RetainsReceiptAcrossCapacityDeferral()
     {
         await using var storage = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();

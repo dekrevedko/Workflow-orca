@@ -170,7 +170,7 @@ public static partial class DagRunCertification
     }
 
     // The command processor discovers inbox capability on the decorated event store.
-    private sealed class LimitProbe : DagEventStoreProbe, IWorkflowInboxStore
+    private class LimitProbe : DagEventStoreProbe, IWorkflowInboxStore
     {
         internal IWorkflowInboxStore Inbox { get; set; } = null!;
         public Task<InboxAcceptanceCommitResult> AcceptAsync(InboxAcceptance value, CancellationToken token) => Inbox.AcceptAsync(value, token);
