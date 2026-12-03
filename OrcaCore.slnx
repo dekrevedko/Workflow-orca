@@ -5,6 +5,7 @@
   <Folder Name="/samples/">
     <Project Path="samples/OrcaCore.Dashboard/OrcaCore.Dashboard.csproj" />
     <Project Path="samples/OrcaCore.Examples/OrcaCore.Examples.csproj" />
+    <Project Path="samples/OrcaCore.KubernetesCompanion/OrcaCore.KubernetesCompanion.csproj" />
     <Project Path="samples/OrcaCore.SampleHost/OrcaCore.SampleHost.csproj" />
     <Project Path="samples/OrcaCore.SampleHost/BrokerAdapters/OrcaCore.SampleHost.BrokerAdapters.csproj" />
   </Folder>

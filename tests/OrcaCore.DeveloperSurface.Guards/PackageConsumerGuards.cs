@@ -189,6 +189,40 @@ public sealed class PackageConsumerProductGuards
         package == "OrcaCore.Providers.SqlServer" && name is ("Microsoft.Data.SqlClient" or "System.Security.Cryptography.Pkcs");
 
     [Fact]
+    public void KubernetesCompanion_HasOneWaySampleProjectReferences()
+    {
+        var root = FixtureDefinitions.RepositoryRoot();
+        var companion = Path.GetFullPath(Path.Combine(root, "samples", "OrcaCore.KubernetesCompanion", "OrcaCore.KubernetesCompanion.csproj"));
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        static string Resolve(string directory, string path) =>
+            Path.GetFullPath(Path.Combine(directory, path.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar)));
+
+        XDocument.Load(Path.Combine(root, "OrcaCore.slnx")).Descendants("Project")
+            .Select(project => Resolve(root, (string)project.Attribute("Path")!))
+            .Count(path => comparer.Equals(path, companion)).Should().Be(1);
+
+        var project = XDocument.Load(companion);
+        project.Descendants("OutputType").Should().ContainSingle().Which.Value.Should().Be("Exe");
+        project.Descendants("IsPackable").Should().ContainSingle().Which.Value.Should().Be("false");
+        project.Descendants("ProjectReference")
+            .Select(reference => Resolve(Path.GetDirectoryName(companion)!, (string)reference.Attribute("Include")!))
+            .Should().BeEquivalentTo(new[]
+            {
+                Resolve(root, "src/OrcaCore.Abstractions/OrcaCore.csproj"),
+                Resolve(root, "src/OrcaCore.Durable.Hosting/OrcaCore.Durable.Hosting.csproj"),
+                Resolve(root, "src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj")
+            });
+
+        foreach (var sourceProject in Directory.EnumerateFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories))
+        {
+            XDocument.Load(sourceProject).Descendants("ProjectReference")
+                .Select(reference => Resolve(Path.GetDirectoryName(sourceProject)!, (string)reference.Attribute("Include")!))
+                .Should().NotContain(path => comparer.Equals(path, companion),
+                    "product projects must not reference the application-owned companion");
+        }
+    }
+
+    [Fact]
     public void ProductProjects_IsolateProviderNativeDependenciesAndShipNoTelemetrySdk()
     {
         var root = Path.Combine(FixtureDefinitions.RepositoryRoot(), "src");

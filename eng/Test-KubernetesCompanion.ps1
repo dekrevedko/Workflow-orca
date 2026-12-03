@@ -15,7 +15,7 @@ if ([string]::IsNullOrWhiteSpace($env:ORCA_COMPANION_POSTGRES)) {
 
 $repo = Split-Path $PSScriptRoot -Parent
 $feed = [IO.Path]::GetFullPath($PackageDirectory, $repo)
-$fixture = Join-Path $PSScriptRoot 'qualification/KubernetesCompanion'
+$fixture = Join-Path $repo 'samples/OrcaCore.KubernetesCompanion'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "orcacore-companion-$([Guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $consumer | Out-Null
 Copy-Item -LiteralPath (Join-Path $fixture 'Program.cs'), (Join-Path $fixture 'ClusterJobs.cs') -Destination $consumer

@@ -4,9 +4,9 @@
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
     "physicalFiles": 540,
-    "physicalDeclarations": 1954,
+    "physicalDeclarations": 1955,
     "activeFiles": 384,
-    "activeDeclarations": 1266,
+    "activeDeclarations": 1267,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -1041,7 +1041,7 @@
       "source": "tests/OrcaCore.DeveloperSurface.Guards/PackageConsumerGuards.cs",
       "ownerProject": "tests/OrcaCore.DeveloperSurface.Guards/OrcaCore.DeveloperSurface.Guards.csproj",
       "status": "active",
-      "declarations": 5
+      "declarations": 6
     },
     {
       "source": "tests/OrcaCore.DeveloperSurface.Guards/PackageFixtures/CallbackIngress/Program.cs",
