@@ -1004,6 +1004,7 @@ public sealed partial class OpenSpecCorpusGuards
     ];
 
     [Fact]
+    [Trait("Evidence", "Task810")]
     public void ReviewManifests_PreserveRawGitOrderOrDiscloseSetOnlyEvidence()
     {
         var root = FixtureDefinitions.RepositoryRoot();
@@ -1131,211 +1132,51 @@ public sealed partial class OpenSpecCorpusGuards
 
         var waivers = File.ReadAllText(Path.Combine(root, "tests", "OrcaCore.Core.Tests",
             "RepositoryGuardTests.cs"));
-        foreach (var (criterion, fragment) in new[]
-        {
-            ("AC-317", "task 9.1"), ("AC-321", "tasks 8.9 and 8.10"),
-            ("AC-528", "tasks 8.7 and 8.10"), ("DR-AC-008", "tasks 8.4-8.6 and 8.10")
-        })
-        {
-            var line = waivers.Split('\n').Single(value => value.Contains($"[\"{criterion}\"]", StringComparison.Ordinal));
-            line.Should().Contain(fragment, $"the {criterion} waiver must name its real owner");
-        }
-        var section8WaiverIds = waivers.Split('\n')
-            .Where(line => Regex.IsMatch(line, @"(?<!\d)8\.\d+", RegexOptions.CultureInvariant))
-            .Select(line => Regex.Match(line,
-                @"\[""((?:AC|DR-AC|JS-AC)-\d{3})""\]",
-                RegexOptions.CultureInvariant))
-            .Where(match => match.Success)
-            .Select(match => match.Groups[1].Value)
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-        section8WaiverIds.Should().Equal(new[]
-            {
-                "AC-321", "AC-528", "AC-617", "AC-618", "DR-AC-008",
-                "JS-AC-014", "JS-AC-015", "JS-AC-016", "JS-AC-017", "JS-AC-018"
-            }.Order(StringComparer.Ordinal),
-            "every waiver naming a Section 8 task must be explicitly reviewed in the handoff");
-
-        ValidateSection8CompiledAcceptanceBaseline(root, ledger);
-    }
-
-    private static void ValidateSection8CompiledAcceptanceBaseline(string root, string ledger)
-    {
-        ReadCompiledAcceptanceTraitIds(
-            "[Trait(\"AC\", \"AC-606\")]\n" +
-            "// [Trait(\"AC\", \"AC-607\")]\n" +
-            "/* [Trait(\"AC\", \"AC-608\")] */\n" +
-            "var decoy = \"[Trait(\\\"AC\\\", \\\"AC-609\\\")]\";\n" +
-            "var raw = \"\"\"[Trait(\"AC\", \"AC-610\")]\"\"\";")
-            .Should().Equal(new[] { "AC-606" },
-                "comment and string decoys are not compiled attributes");
+        var ac317 = waivers.Split('\n').Single(value => value.Contains("[\"AC-317\"]", StringComparison.Ordinal));
+        ac317.Should().Contain("task 9.1");
         var required = Enumerable.Range(606, 13).Select(index => $"AC-{index:000}")
             .Concat(Enumerable.Range(1, 18).Select(index => $"JS-AC-{index:000}"))
             .Concat(["DR-AC-008", "AC-321", "AC-528"])
-            .ToHashSet(StringComparer.Ordinal);
-        var active = new HashSet<string>(StringComparer.Ordinal);
-        var excluded = new HashSet<string>(StringComparer.Ordinal);
-        var inventoryPath = Path.Combine(root, "tests", "OrcaCore.DeveloperSurface.Guards",
-            "Fixtures", "section-07-r-declaration-crosswalk.json");
-        using var inventory = JsonDocument.Parse(File.ReadAllText(inventoryPath));
-        foreach (var source in inventory.RootElement.GetProperty("sourceInventory").EnumerateArray())
-        {
-            var status = source.GetProperty("status").GetString();
-            if (status is not ("active" or "compile-excluded"))
-            {
-                continue;
-            }
+            .ToArray();
+        foreach (var criterion in required)
+            waivers.Should().NotContain($"[\"{criterion}\"]", "Task 8.10 uses the compiled case catalog");
 
-            var path = source.GetProperty("source").GetString()!;
-            var contents = File.ReadAllText(Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar)));
-            var destination = status == "active" ? active : excluded;
-            foreach (var trait in ReadCompiledAcceptanceTraitIds(contents))
-            {
-                if (required.Contains(trait))
-                {
-                    destination.Add(trait);
-                }
-            }
-        }
+        Regex.Matches(ledger, @"(?m)^[ \t]*-[ \t]+\[[xX]\][ \t]+8\.10\b")
+            .Should().HaveCount(1, "the Section 8 ledger must record compiled acceptance verification");
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(
+            root, "openspec/changes/reshape-developer-facing-interfaces/artifacts/task-8-10-cases.json")));
+        var criteria = catalog.RootElement.GetProperty("criteria").EnumerateObject().ToArray();
+        criteria.Select(row => row.Name).Should().BeEquivalentTo(required);
+        criteria.Should().OnlyContain(row => row.Value.GetArrayLength() > 0);
+        var cases = catalog.RootElement.GetProperty("cases").EnumerateObject().Select(row => row.Name);
+        var coveredCases = criteria.SelectMany(row => row.Value.EnumerateArray()).Select(value => value.GetString());
+        var controls = catalog.RootElement.GetProperty("controls").EnumerateArray().Select(value => value.GetString());
+        cases.Should().BeEquivalentTo(coveredCases.Concat(controls).Distinct(StringComparer.Ordinal));
+    }
 
-        var missing = required.Except(active, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        foreach (var completed in new[]
+    [Fact, Trait("Evidence", "Task810")]
+    public void Section8_UsesCompiledStandaloneAndCombinedAttributes()
+    {
+        var guard = typeof(OpenSpecCorpusGuards);
+        foreach (var method in new[]
         {
-            "- [x] 8.10", "- [X] 8.10", "- [x]  8.10", "  - [x] 8.10"
+            nameof(Section8_UsesCompiledStandaloneAndCombinedAttributes),
+            nameof(ReviewManifests_PreserveRawGitOrderOrDiscloseSetOnlyEvidence)
         })
         {
-            IsTask810Complete(completed).Should().BeTrue(
-                $"ledger-equivalent completion syntax {completed} must close the gate");
+            var attributes = guard.GetMethod(method)!.GetCustomAttributesData();
+            attributes.Should().ContainSingle(attribute => attribute.AttributeType == typeof(FactAttribute));
+            attributes.Should().ContainSingle(attribute => attribute.AttributeType == typeof(TraitAttribute) &&
+                Equals(attribute.ConstructorArguments[0].Value, "Evidence") &&
+                Equals(attribute.ConstructorArguments[1].Value, "Task810"));
         }
-        IsTask810Complete("- [ ] 8.10").Should().BeFalse();
-        if (IsTask810Complete(ledger))
-        {
-            if (missing.Length != 0)
-            {
-                throw new InvalidDataException(
-                    "Task 8.10 cannot close while these Section 8 criteria lack compiled trait-bearing tests: " +
-                    string.Join(", ", missing));
-            }
-            return;
-        }
-
-        active.Should().BeEmpty("the Task 8.0 baseline has no genuine compiled Section 8 acceptance credit");
-        excluded.Except(active, StringComparer.Ordinal).Should().BeEquivalentTo(
-            Enumerable.Range(606, 11).Select(index => $"AC-{index:000}")
-                .Concat(Enumerable.Range(1, 13).Select(index => $"JS-AC-{index:000}")),
-            "compile-removed legacy files are recorded as debt, never executable credit");
-        missing.Except(excluded, StringComparer.Ordinal).Should().BeEquivalentTo(
-            new[] { "AC-321", "AC-528", "AC-617", "AC-618", "DR-AC-008",
-                "JS-AC-014", "JS-AC-015", "JS-AC-016", "JS-AC-017", "JS-AC-018" });
+        guard.GetMethod("ExcludedSection8Evidence").Should().BeNull("disabled source cannot earn acceptance credit");
     }
 
-    private static bool IsTask810Complete(string ledger)
-    {
-        var completion = Regex.Matches(ledger,
-            @"(?m)^[ \t]*-[ \t]+\[([ xX])\][ \t]+8\.10\b",
-            RegexOptions.CultureInvariant);
-        completion.Should().HaveCount(1, "reshape Task 8.10 must have exactly one ledger row");
-        return completion[0].Groups[1].Value.Equals("x", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static IReadOnlyList<string> ReadCompiledAcceptanceTraitIds(string source)
-    {
-        var visible = source.ToCharArray();
-        var code = new bool[source.Length];
-        for (var index = 0; index < source.Length;)
-        {
-            if (source[index] == '/' && index + 1 < source.Length && source[index + 1] is '/' or '*')
-            {
-                var line = source[index + 1] == '/';
-                visible[index++] = ' ';
-                visible[index++] = ' ';
-                while (index < source.Length)
-                {
-                    if (line && source[index] is '\r' or '\n')
-                    {
-                        break;
-                    }
-                    if (!line && source[index] == '*' && index + 1 < source.Length && source[index + 1] == '/')
-                    {
-                        visible[index++] = ' ';
-                        visible[index++] = ' ';
-                        break;
-                    }
-                    if (source[index] is not ('\r' or '\n'))
-                    {
-                        visible[index] = ' ';
-                    }
-                    index++;
-                }
-                continue;
-            }
-
-            if (source[index] is '"' or '\'')
-            {
-                var quote = source[index];
-                var rawWidth = 0;
-                if (quote == '"')
-                {
-                    while (index + rawWidth < source.Length && source[index + rawWidth] == '"')
-                    {
-                        rawWidth++;
-                    }
-                }
-                if (rawWidth >= 3)
-                {
-                    index += rawWidth;
-                    while (index < source.Length)
-                    {
-                        var closingWidth = 0;
-                        while (index + closingWidth < source.Length && source[index + closingWidth] == '"')
-                        {
-                            closingWidth++;
-                        }
-                        if (closingWidth >= rawWidth)
-                        {
-                            index += closingWidth;
-                            break;
-                        }
-                        index++;
-                    }
-                    continue;
-                }
-
-                var verbatim = quote == '"' && index > 0 &&
-                    (source[index - 1] == '@' || index > 1 && source[index - 1] == '$' && source[index - 2] == '@');
-                index++;
-                while (index < source.Length)
-                {
-                    if (!verbatim && source[index] == '\\')
-                    {
-                        index = Math.Min(index + 2, source.Length);
-                        continue;
-                    }
-                    if (source[index] == quote)
-                    {
-                        index++;
-                        if (verbatim && index < source.Length && source[index] == '"')
-                        {
-                            index++;
-                            continue;
-                        }
-                        break;
-                    }
-                    index++;
-                }
-                continue;
-            }
-
-            code[index++] = true;
-        }
-
-        return Regex.Matches(new string(visible),
-                @"\[[ \t\r\n]*Trait[ \t\r\n]*\([ \t\r\n]*""AC""[ \t\r\n]*,[ \t\r\n]*""((?:AC|DR-AC|JS-AC)-\d{3})""[ \t\r\n]*\)[ \t\r\n]*\]",
-                RegexOptions.CultureInvariant)
-            .Where(match => code[match.Index])
-            .Select(match => match.Groups[1].Value)
-            .ToArray();
-    }
+#if TASK810_DISABLED_CONTROL
+    [Fact, Trait("Evidence", "Task810")]
+    public void ExcludedSection8Evidence() => throw new InvalidOperationException("This test must not compile into the assembly.");
+#endif
 
     private static void ValidateFinalHarmonizationCloseout(
         string root,

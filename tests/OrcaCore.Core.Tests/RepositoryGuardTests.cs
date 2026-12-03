@@ -27,14 +27,12 @@ public sealed partial class RepositoryGuardTests
         ["AC-318"] = "Explicit typed definition handles are implemented by reshape-developer-facing-interfaces tasks 6.1-6.2.",
         ["AC-319"] = "Split-host continuation is implemented and tested by reshape-developer-facing-interfaces tasks 2.7 and 6.6.",
         ["AC-320"] = "Worker-reported external-job failure is implemented by reshape-developer-facing-interfaces tasks 6.3-6.5.",
-        ["AC-321"] = "Compiled create-or-observe identity evidence across retry and split hosts is pending reshape-developer-facing-interfaces tasks 8.9 and 8.10; task 6.3 supplies the durable operation-identity substrate.",
         ["AC-327"] = "The long-loop event-volume experiment is recorded in openspec/changes/repair-runtime-correctness/artifacts/architecture-remediation-phase-a-evidence-2026-11-16.md; it is measured qualification evidence, not a permanent timing or throughput test.",
         ["AC-523"] = "Application-safe remediation and runtime time ownership are implemented by reshape-developer-facing-interfaces tasks 6.7 and 7.8.",
         ["AC-524"] = "The three concurrency lifetimes are implemented across the structured-fiber and interface-reshape resource slices.",
         ["AC-525"] = "Lease ancestry authoring and runtime defenses are implemented by reshape-developer-facing-interfaces tasks 6.5 and 6.10.",
         ["AC-526"] = "Replay-stable dynamic lease selection is implemented by reshape-developer-facing-interfaces tasks 6.5 and 6.10.",
         ["AC-527"] = "Grant and cancellation race certification is implemented by reshape-developer-facing-interfaces tasks 6.6 and 6.10.",
-        ["AC-528"] = "Compiled DAG MaxConcurrentNodes evidence, including parked nonterminal children, is pending reshape-developer-facing-interfaces tasks 8.7 and 8.10; task 5.7 supplies the separate root-workflow ceiling substrate.",
         ["AC-529"] = "The trusted stop-confirmation matrix is implemented by reshape-developer-facing-interfaces tasks 6.7 and 6.10.",
         ["AC-530"] = "Atomic resource-governance aggregate certification is implemented by reshape-developer-facing-interfaces tasks 6.6 and 6.10.",
         ["AC-531"] = "The reduced pool-management surface is implemented by reshape-developer-facing-interfaces tasks 6.8 and 7.7.",
@@ -62,10 +60,7 @@ public sealed partial class RepositoryGuardTests
         ["AC-574"] = "NS-12 exact source/API compile controls exist, but public-package bootstrap and all six successful native cells are still pending tasks 2.4-2.5.",
         ["AC-637"] = "FS-19 requires the fresh external public-package resource-owner experiment in issue #16 task 3.4; local unit traits confer no package-consumer credit.",
         ["AC-638"] = "FS-20 requires six actual native host/profile jobs plus their aggregate in issue #16 task 3.4; pushes are not authorized and no native credit is inferred from local lanes.",
-        ["AC-617"] = "Compiled ordered DAG snapshot evidence is pending reshape-developer-facing-interfaces tasks 8.6 and 8.10.",
-        ["AC-618"] = "Compiled reactive DAG terminal-wait evidence is pending reshape-developer-facing-interfaces tasks 8.6 and 8.10.",
         ["DR-AC-007"] = "DR-P3 saga driving is still open.",
-        ["DR-AC-008"] = "Compiled DR-P4 typed DAG driving without public child nodes or manual pumping is pending reshape-developer-facing-interfaces tasks 8.4-8.6 and 8.10.",
         ["DR-AC-012"] = "DR-P4 ephemeral/durable parity is still open.",
         ["DR-AC-016"] = "Bounded durable ForEach restart, admission, and merge certification is implemented by reshape-developer-facing-interfaces tasks 5.5-5.9.",
         ["DR-AC-026"] = "All continuation dispositions are not yet covered end to end.",
@@ -79,11 +74,6 @@ public sealed partial class RepositoryGuardTests
         ["DR-AC-041"] = "Generic protected-work confirmation is implemented by reshape-developer-facing-interfaces tasks 6.7 and 6.10.",
         ["DR-AC-042"] = "Partition-wide governance provider certification is implemented by reshape-developer-facing-interfaces tasks 6.6 and 6.10.",
         ["DR-AC-043"] = "Exact durable engine and ingress hosting roles are implemented by reshape-developer-facing-interfaces tasks 7.2 and 7.9.",
-        ["JS-AC-014"] = "Resource-protocol substrate from tasks 6.7 and 6.10 does not replace compiled scheduler stop-confirmation evidence pending reshape-developer-facing-interfaces tasks 8.9 and 8.10.",
-        ["JS-AC-015"] = "Resource-governance substrate from tasks 6.6 and 6.10 does not replace compiled scheduler review-deadline evidence pending reshape-developer-facing-interfaces tasks 8.9 and 8.10.",
-        ["JS-AC-016"] = "Compiled companion dependency-isolation evidence is pending reshape-developer-facing-interfaces tasks 8.8 and 8.10.",
-        ["JS-AC-017"] = "Compiled resultless DAG prerequisite evidence is pending reshape-developer-facing-interfaces tasks 8.1-8.3 and 8.10.",
-        ["JS-AC-018"] = "Compiled reactive DAG/scheduler wait and quarantine-discovery evidence is pending reshape-developer-facing-interfaces tasks 6.7, 8.6, 8.9, and 8.10.",
     };
 
     [Fact]
@@ -138,8 +128,12 @@ public sealed partial class RepositoryGuardTests
         var repoRoot = FindRepoRoot();
         var catalogIds = CatalogedAcceptanceCriteria(repoRoot);
         var taggedIds = TaggedAcceptanceCriteria(repoRoot);
+        using var task810 = JsonDocument.Parse(File.ReadAllText(Path.Combine(repoRoot,
+            "openspec/changes/reshape-developer-facing-interfaces/artifacts/task-8-10-cases.json")));
+        var compiledCatalogIds = task810.RootElement.GetProperty("criteria").EnumerateObject().Select(row => row.Name);
 
         catalogIds
+            .Except(compiledCatalogIds, StringComparer.Ordinal)
             .Except(taggedIds, StringComparer.Ordinal)
             .Except(AcceptanceCriterionWaivers.Keys, StringComparer.Ordinal)
             .Should()

@@ -19,23 +19,23 @@ support scope are tracked in [Production Readiness](../../../../docs/production-
 | DAG idle work F09 | Merged in #37 and #48. `DagScheduler_CachedNoReadyRunRecoversRemoteJoinAfterLostWake` runs in memory and on both databases. Separate mapper tests prove retirement after the mapper returns and preserve subsequent admission. [Cache qualification](../../admit-durable-dag-run-progression/artifacts/phase-f-no-ready-cache-qualification.md) · [Worker qualification](../../admit-durable-dag-run-progression/artifacts/phase-f-idle-worker-qualification.md) |
 | Ephemeral retention F10 | Merged in #39. `TerminalRetentionTests.ExpiredKey_CompetingStartsCreateOneReplacement_AndChangedInputStillConflicts` and the interleaving suites retain exact retirement and key-reuse coverage. Keep the eligibility index. The measured 80,000-entry expiry wave still holds the gate for about 64–71 ms in the candidate runs. Treat that as a burst limitation and reopen the design if an admission latency target requires it. [Retention measurements](../../../../tools/measure-ephemeral-retention/README.md) |
 | Ephemeral interpreter F11 | Merged in #43. `StructuredFiberExecutionPublicTests.SelectedStraightLineStep_ExecutesThroughCompiledPlan` and the migration coverage show the compiled-only public path. The phase record classifies removed and ported tests. [Phase G coverage](phase-g/coverage.md) · [Qualification](phase-g/qualification.md) |
-| Evidence F12 | The linked cases run through compiled fixtures or package consumers. Treat the excluded legacy tests and the open Section 8 catalogue below as gaps in acceptance attribution. |
-| Product journeys F13 | Public DAG handles and the packed DAG journey merged in #27 and #47. The local companion checkpoints add simulated and live package coverage. Task 8.9 records the real Kubernetes test. Tasks 8.5, 8.7 and 8.10 retain their DAG and verification responsibilities. [Companion qualification](../../../../eng/qualification/KubernetesCompanion/README.md) |
+| Evidence F12 | The 34 required Section 8 criteria have an exact compiled test catalog and checkout-bound passing-result gate. The legacy source traits supply no acceptance credit. [Task 8.10 evidence](task-8-10-compiled-acceptance-map.md) |
+| Product journeys F13 | Public DAG handles and the packed DAG journey merged in #27 and #47. Task 8.10 verifies the runtime journeys and packed companion. Task 8.9 records the real Kubernetes test. Tasks 8.5 and 8.7 retain their separate DAG responsibilities. [Companion qualification](../../../../eng/qualification/KubernetesCompanion/README.md) |
 | Shared value fidelity F14 | Merged in #29. AC-328 selects active cases from the codec, durable start, ephemeral state and DAG inputs. The Init and last-good-state decisions are covered. Reusing verified state bytes left a 12.9% median slowdown in the measured 32-entry workload. The Windows preflight is distinct from formal Windows Server 2025 and Ubuntu 24.04 qualification. [Phase B qualification](../../enforce-lossless-workflow-values/artifacts/qualification.md) · [Prerelease notes](../../../../docs/prerelease-notes.md) |
 
-## Section 8 evidence gap
+## Section 8 evidence at the earlier companion checkpoint
 
 The executable crosswalk at the companion checkpoint enumerates 517 sources and 1,923
 declarations. Of these, 1,235 declarations are active and 688 declarations are compile-excluded.
 Physical placement and historical trait labels cannot establish coverage.
 
-Task 8.10 still lacks active criterion-tagged evidence for all 34 required identifiers.
-The excluded files supply legacy trait rows for AC-606 through AC-616 and JS-AC-001 through
-JS-AC-013. No trait source supplies DR-AC-008, AC-321, AC-528, AC-617, AC-618 or JS-AC-014
-through JS-AC-018. Some older tags refer to replaced APIs or unrelated behavior. Active
+At that checkpoint, Task 8.10 lacked compiled attribution to the 34 required identifiers.
+The excluded files supplied legacy trait rows for AC-606 through AC-616 and JS-AC-001 through
+JS-AC-013. Other identifiers had no source traits. Some older tags referred to replaced APIs
+or unrelated behavior. Active
 `DagFacadeTests`, `DagSchedulerTests`, `DagChildRecoveryTests`, provider restart scenarios
-and the package journeys establish particular behaviors whose complete criterion attribution
-remains with Task 8.10. [Task ledger](../tasks.md)
+and the package journeys had exercises that were later connected to the exact catalog.
+[Task ledger](../tasks.md)
 
 ## Follow-through
 
@@ -45,10 +45,10 @@ and SQL Server tests exercised admission, renewal and the first usable wake. Pos
 local working latency budget. SQL Server remains experimental and showed a long terminal tail.
 [DAG observer qualification](../../bound-dag-observer-admission/artifacts/qualification.md)
 
-The integrated executable inventory now contains 519 sources and 1,932 declarations. Of those,
-1,244 are active and 688 are compile-excluded. The remediated guarantees above have named
-evidence. Section 8.10 retains its separate end-to-end criterion obligations and provider
-and package exits.
+The earlier integrated executable inventory contained 519 sources and 1,932 declarations. Of those,
+1,244 were active and 688 were compile-excluded. The remediated guarantees above have named
+evidence. Task 8.10 covers end-to-end criterion attribution, provider execution and the
+packed consumer through the linked catalog.
 
 ## Native package qualification
 

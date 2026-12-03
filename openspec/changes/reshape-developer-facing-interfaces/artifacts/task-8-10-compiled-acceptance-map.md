@@ -1,10 +1,14 @@
 # Task 8.10 compiled acceptance evidence map
 
-Audited `master` at `ec592565236718cb8396ad2f4f65985d9b872342`, source tree `6b358e8fbcdaf301b7fc586f62c34280c24b5fe1`. The [Task 8.0 ownership map](task-8-0-section-8-requirement-gate-2026-09-26.md) and [Task 8.10](../tasks.md) set the scope. The criteria are in [acceptance criteria](../../../../docs/specs/12-acceptance-criteria.md), [the scheduler scenario](../../../../docs/specs/14-driving-scenario-eks-job-scheduler.md#146-acceptance-criteria), and [durable driving requirements](../../../../docs/specs/16-requirements-durable-driver.md). AC-528 is scoped to its DAG clause here.
+The [compiled catalog](task-8-10-cases.json) binds all 34 criteria to exact executable cases. The [CI verifier](../../../../scripts/verification/verify_task_810.py) joins passing TRX results from the normal unit and provider lanes to their integrated checkout receipts. It requires each listed theory row, including both providers and both crash orderings where listed. The package lane runs both the packed DAG and the packed companion from a fresh cache, including the companion's inward-reference checks and fake Job journey. These checks cover portable companion behavior. Live cluster results remain in the separate qualification record linked below.
+
+AC-528 includes the prepared DAG diamond and resource budget cases plus the executable root Parallel and ForEach ceiling scenarios. AC-613 combines the mixed outbox run, compiled public boundary and external dispatcher rejection cases. The catalog requires the two compiled attribute controls. The disabled control has no compiled test method.
+
+The original audit used `master` at `ec592565236718cb8396ad2f4f65985d9b872342`, source tree `6b358e8fbcdaf301b7fc586f62c34280c24b5fe1`. The [Task 8.0 ownership map](task-8-0-section-8-requirement-gate-2026-09-26.md) and [Task 8.10](../tasks.md) set the scope. The criteria are in [acceptance criteria](../../../../docs/specs/12-acceptance-criteria.md), [the scheduler scenario](../../../../docs/specs/14-driving-scenario-eks-job-scheduler.md#146-acceptance-criteria), and [durable driving requirements](../../../../docs/specs/16-requirements-durable-driver.md). The original audit scoped AC-528 to its DAG clause.
 
 The [PR unit and provider TRX files](https://github.com/dekrevedko/Workflow-orca/actions/runs/47033123394) were checked against the source and their checkout receipts match the audited tree. Provider rows below name executable wrappers in the three provider-certification assemblies. Shared helper methods describe what those wrappers assert. The [DAG child-join run](https://github.com/dekrevedko/Workflow-orca/actions/runs/47033123559) contains the compiled child recovery TRX and four passing process-restart cases in provider-specific xUnit XML. The [lease confirmation race](https://github.com/dekrevedko/Workflow-orca/actions/runs/47033123426) contributes six more passing process cases in provider-specific xUnit XML. Only passing cases count, including for theory methods.
 
-**Covered** means the cited tests together assert the criterion. **Partial** means they assert specific clauses or supporting behavior and leave the listed gap. **Missing** means no passing test exercises the required scenario. The packed journeys and live Kubernetes records provide additional evidence below. The formal Task 8.10 credit is still 0 of 34 with the task open.
+The original audit tables use **Covered** for full evidence at that revision, **Partial** for supporting cases with an open clause and **Missing** for a scenario without a passing case. The follow-up sections and exact catalog record the later proof.
 
 ## AC-613 and AC-614 follow-up
 
@@ -13,7 +17,7 @@ The shared [process fixture](../../../../tests/OrcaCore.Dag.ProcessProbe/DagMixe
 - **AC-613.** The seed process leaves a committed child start without an acknowledgement while the same provider outbox holds the child's continuation, an application workflow event, and lifecycle records. A replacement process uses the shipped pumps to claim and acknowledge the recorded IDs by lane. The application dispatcher sees one typed publication, the internal dispatcher sees lifecycle records, and the recovered child has one start.
 - **AC-614.** The public DAG handle reopens with the same child ID. The provider start event, projection, and checkpoint link that child to the same run as root and parent. A further cold process reads the committed private value through the workflow definition owner and verifies that the public DAG snapshot omits it. The dependent operates on the declared typed output, and the DAG journal carries only the expected mapped input and output values.
 
-The table below records the original merged-tree audit. The new provider cases supply the mixed-dispatch and public lineage proof identified there. The Task 8.10 checkbox and formal compiled attribution still await the rest of the catalog.
+The new provider cases supply the mixed-dispatch and public lineage proof identified in the original audit.
 
 ## Typed diamond and parked-child follow-up
 
@@ -72,7 +76,7 @@ The provider timers, journal and resource state are real. The Job deadline is si
 
 The [unlabelled Job process scenario](../../../../tests/OrcaCore.Dag.ProcessProbe/CompanionUnlabelledJobScenario.cs) runs through `Companion_QuarantineIsDiscoverableAfterWorkerDiesBeforeJobLabelling` on [PostgreSQL](../../../../tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDagDiamondTests.cs) and [SQL Server](../../../../tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDagDiamondTests.cs). A worker process is killed after creating a Job in the external fake API and before writing a separate protection label.
 
-- **JS-AC-013.** The replacement process verifies the Job's operation against the committed in-flight attempt, then cancels the workflow. A delete acknowledgement and a terminal replacement at the same Job name leave the original ticket held and the successor queued without submission. Exact terminal proof for the original UID releases the ticket. The existing `ResourceOwnership_ProcessDeath` cases prove same-attempt recovery at the deadline boundary, and the settlement protocol proves no overlap on in-process retry.
+- **JS-AC-013.** The replacement process verifies the Job's operation against the committed in-flight attempt, then cancels the workflow. A delete acknowledgement and a terminal replacement at the same Job name leave the original ticket held and the successor queued without submission. Exact terminal proof for the original UID releases the ticket. The existing `ResourceSettlement_ProcessDeath` cases prove same-attempt recovery at the deadline boundary, and the settlement protocol proves no overlap on in-process retry.
 - **JS-AC-014.** Exact stop releases once. Both the same proof and a second ID receive `AlreadyConfirmed`. A fresh ID targeting the live successor receives `NotConfirmable`. The previous bound ID receives `ConfirmationConflict` and leaves its exact ticket held. After normal completion the successor's token receives `TokenNotFound`. The standalone confirmation suite also checks an unknown token.
 - **JS-AC-015.** The provider review sweep marks the original due ticket and audits the review once. A fresh host reads the audit and the successor stays queued with no available capacity until exact stop confirmation.
 - **JS-AC-018.** A definitionless companion discovers the quarantine through `EnumerateOutstandingAsync`. It derives the Job name from the discovered token and checks the exact created UID and operation before confirming stop. The fake API supplies the external observations and does not store the token label at the crash cut. The previously cited wait cases supply notification and caller cancellation evidence.
@@ -81,7 +85,7 @@ The [unlabelled Job process scenario](../../../../tests/OrcaCore.Dag.ProcessProb
 
 **JS-AC-016.** [The exact-feed guard](../../../../tests/OrcaCore.DeveloperSurface.Guards/PackageConsumerGuards.cs) reads each of the twelve packages' dependency metadata and implementation assembly references. It rejects dependencies from the primary application and core packages to either DAG package. Product references must resolve to the declared packages, .NET, the host abstractions used by the runtime, or the exact approved provider libraries. The [package-only companion](../../../../tests/OrcaCore.DeveloperSurface.Guards/PackageFixtures/KubernetesCompanion/Program.cs) asserts its compiled references point inward to OrcaCore and Durable.Hosting. The [fresh package consumer runner](../../../../eng/Test-Packages.ps1) then checks the same executable's valid terminal report, stale UID and nonterminal cases using a fake Job API.
 
-## Durable driving and DAG
+## Original durable driving and DAG audit
 
 | ID | Status | Passing compiled evidence | Remaining proof |
 | --- | --- | --- | --- |
@@ -139,11 +143,11 @@ The [packed-consumer job](https://github.com/dekrevedko/Workflow-orca/actions/ru
 
 The [Kubernetes qualification record](../../../../eng/qualification/KubernetesCompanion/README.md) documents live Docker Desktop Kubernetes and PostgreSQL evidence from its recorded candidate. The [architecture closeout](architecture-remediation-evidence.md) records later replay and invalid report qualification. The live evidence is useful for stop proof and worker replacement. EKS IAM and discovery are outside the recorded qualification.
 
-## Closure order
+## Original closure order
 
 1. Extend one database-backed DAG fixture for AC-613 and AC-614. Use a public reopen plus the existing provider/projection seams to assert lineage and stable identity. Run mixed records through the real pumps in the same database. Reuse child recovery rather than add a new public transport or navigation API.
 2. Build the reusable DAG acceptance graph for the other DAG and shared JS rows. Cover the typed diamond with resultless prerequisite, a parked child at the cap across replacement, both-dependencies completion, mixed failure/cancellation and full snapshots. Add targeted negative compile and registration-race tests where a graph journey cannot observe the assertion.
 3. Extend companion tests around the exact external boundaries that remain. Prefer reusing the existing fake Job/provider harness for lost response, stable watcher ingress, ticket and report sequencing, time-bound separation and pre-label discovery. Keep the generic Kubernetes run for claims about actual Job and Pod behavior.
 4. Replace source-text credit for this catalog with evidence from the actual compiled test assemblies and executable cases. The [current guard](../../../../tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.cs) reads a source inventory and recognizes standalone trait text. Add a sanity check that a disabled `#if` earns no credit and combined Fact/Trait attributes compile and discover correctly. Bind each criterion to reviewed assertions and passing cases. Remove only the waivers superseded by that evidence, then close the gate with all 34 IDs.
 
-The excluded legacy DAG/child/job files and waivers remain historical debt. This map gives them zero executable credit. Task 8.10 stays open until the evidence and compiled catalog gate pass.
+The excluded legacy DAG, child and Job files carry zero executable credit. The independent catalog supersedes the ten Task 8.10 waivers.

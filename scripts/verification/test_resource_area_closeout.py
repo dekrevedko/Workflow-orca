@@ -191,7 +191,7 @@ def main():
         f'OutputOf_RequiresAResultfulReferenceOfTheRequestedType(scenario: "{scenario}")'
         for scenario in ('resultless', 'wrong-type', 'valid')
     )
-    require(len(names) == len(set(names)) == 327, 'exact current Infrastructure identities')
+    require(len(names) == len(set(names)) == 328, 'exact current Infrastructure identities')
     infrastructure = assert_trx(out/'guards/guards.trx', names)
     native(['pwsh', '-NoProfile', '-Command', "$ErrorActionPreference = 'Stop'; openspec --version; exit $LASTEXITCODE"], out/'openspec-version.log', repo)
     require((out/'openspec-version.log').read_text(encoding='utf-8-sig').strip() == '1.6.0', 'pinned OpenSpec CLI 1.6.0')
