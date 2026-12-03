@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.ProviderCertification;
 using OrcaCore.TestSupport;
 using Testcontainers.PostgreSql;
@@ -24,6 +25,12 @@ public sealed class PostgreSqlDagPressureTests : IAsyncLifetime
     public async ValueTask InitializeAsync() => await container.StartAsync(TestContext.Current.CancellationToken);
 
     public async ValueTask DisposeAsync() => await container.DisposeAsync();
+
+    [Fact]
+    public Task DagScheduler_PublicRemoteCancellationRetiresLiveLane() =>
+        DagRunCertification.CancelsParkedDagFromAnotherHostAndRetiresLiveLaneAsync(
+            () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task DagPressure_ClassifiesAllOutboxStatesByLane()

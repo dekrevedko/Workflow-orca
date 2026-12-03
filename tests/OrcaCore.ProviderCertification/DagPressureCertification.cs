@@ -1,6 +1,7 @@
 using System.Diagnostics.Metrics;
 using OrcaCore.Abstractions.Diagnostics;
 using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Durable.Dag;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Providers.Dag;
@@ -92,7 +93,8 @@ public static partial class DagRunCertification
         Assert.Equal(OutboxRecordState.Pending, (await outbox.GetStateAsync(pendingChild, token)).Value);
         var pendingExternal = await SeedExternalAsync(2);
         foreach (var id in pendingExternal) Assert.Equal(OutboxRecordState.Pending, (await outbox.GetStateAsync(id, token)).Value);
-        var statistics = await ((IWorkflowOperationalStore)store).GetOperatorStatisticsAsync(token);
+        var operational = (IWorkflowOperationalStore)store;
+        var statistics = await operational.GetOperatorStatisticsAsync(token);
         var p = statistics.Pressure;
         Assert.Equal((3L, 2L, 4L, 3L), (p.InternalDagPendingCount, p.InternalDagRetryableCount, p.InternalDagClaimedCount, p.InternalDagPoisonedCount));
         Assert.Equal((1L, 1L, 3L, 2L), (p.DagObserverPendingCount, p.DagObserverRetryableCount, p.DagObserverClaimedCount, p.DagObserverPoisonedCount));
@@ -143,5 +145,34 @@ public static partial class DagRunCertification
         Assert.Contains(values, v => v.Name == OrcaCoreMetrics.StreamEvents && v.Value == 10);
         Assert.Contains(values, v => v.Name == OrcaCoreMetrics.CheckpointsCount && v.Value == 4);
         Assert.Contains(values, v => v.Name == OrcaCoreMetrics.CheckpointsLag && v.Value == p.CheckpointLag);
+
+        Assert.Equal(0, p.StuckDagRunCount);
+        var staleObservation = new WorkflowOperatorStatisticsRequest(DateTimeOffset.UtcNow.AddMinutes(2), TimeSpan.FromMinutes(1));
+        await operational.RefreshStuckStateAsync(staleObservation, token);
+        var stuck = await operational.GetOperatorStatisticsAsync(token);
+        Assert.Equal(4, stuck.Pressure.ActiveDagRunCount);
+        Assert.Equal(4, stuck.Pressure.StuckDagRunCount);
+        AssertGauges(stuck);
+
+        var progressing = await FacadeReadAsync(store, runIds.First(), token);
+        Assert.Equal(DagNodeStateV1.Ready, progressing.Nodes[1].State);
+        var nextTurn = await store.AcquireDagRunLeaseAsync(Request(progressing.RunId), token);
+        Assert.Equal(DagRunLeaseOutcomeV1.Granted, nextTurn.Outcome);
+        var nextFence = nextTurn.Fence!;
+        Assert.True((await store.AppendAsync(Admit(progressing, nextFence, ordinal: 1), token)).IsSuccess);
+        Assert.Equal(DagRunLeaseOutcomeV1.Released, (await store.ReleaseDagRunLeaseAsync(nextFence, token)).Outcome);
+        var afterProgress = await operational.GetOperatorStatisticsAsync(token);
+        Assert.Equal(3, afterProgress.Pressure.StuckDagRunCount);
+
+        // Another refresh uses the same stale cutoff. The progressing run now has
+        // only authorized children, so it stays clear even at that cutoff.
+        await operational.RefreshStuckStateAsync(staleObservation, token);
+        var refreshed = await operational.GetOperatorStatisticsAsync(token);
+        Assert.Equal(4, refreshed.Pressure.ActiveDagRunCount);
+        Assert.Equal(3, refreshed.Pressure.StuckDagRunCount);
+        Assert.Equal(9, refreshed.Pressure.DagRunStreamEventCount);
+        Assert.Equal(4, refreshed.Pressure.DagRunCheckpointCount);
+        Assert.Equal(0, refreshed.Pressure.DagRunCheckpointLag);
+        AssertGauges(refreshed);
     }
 }

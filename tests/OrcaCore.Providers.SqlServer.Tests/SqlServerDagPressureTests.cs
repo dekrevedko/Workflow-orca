@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.ProviderCertification;
 using OrcaCore.Providers.SqlServer.Internal;
 using OrcaCore.TestSupport;
@@ -15,6 +16,15 @@ public sealed class SqlServerDagPressureCollection : ICollectionFixture<SqlServe
 [Collection(SqlServerDagPressureCollection.Name)]
 public sealed class SqlServerDagPressureTests(SqlServerContainerFixture container)
 {
+    [Fact]
+    public Task DagScheduler_PublicRemoteCancellationRetiresLiveLane()
+    {
+        var schema = SqlServerContainerFixture.CreateSchemaName();
+        return DagRunCertification.CancelsParkedDagFromAnotherHostAndRetiresLiveLaneAsync(
+            () => new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(new(container.ConnectionString, schema)),
+            TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task DagPressure_ClassifiesAllOutboxStatesByLane()
     {
