@@ -306,7 +306,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "a11d262680d7fb4538ee1cbe4c68ce05de5093dc5184068fa0a94e93ce253efc";
+        "8b1434d78f7506248328f24491dd00910f2f543dc76de1a54780a32c613616f1";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -351,9 +351,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "6f5f5bc5b3d31fbac2918c0ab090aaaa3320a203c24324c4f636e334038d3536";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 59;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 60;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "e9001546abacf1523dcf4c38190d7ece87e8fa2aa2e2f7413fb9666305f67c01";
+        "799f45c759bf7d73581cc6ed5e143b7acce6685a14fd165fac1646684f1ff9af";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -474,7 +474,9 @@ public sealed partial class OpenSpecCorpusGuards
             ("openspec/changes/support-ephemeral-native-aot/artifacts/task-2-3-r1-openspec-provenance-2026-10-26.md",
                 "17a708272839f1319d0cdcf2aeee6438d98d0855f6202038f5217275a0428c05"),
             ("openspec/changes/support-ephemeral-native-aot/artifacts/task-2-4-boundary-openspec-provenance-2026-10-27.md",
-                "a6c69937b197e814462d918f42735f02757c08579715d9619a80f3f9dd985ace")
+                "a6c69937b197e814462d918f42735f02757c08579715d9619a80f3f9dd985ace"),
+            ("openspec/changes/bound-dag-observer-admission/artifacts/sync-openspec-provenance-2026-12-02.md",
+                "a11d262680d7fb4538ee1cbe4c68ce05de5093dc5184068fa0a94e93ce253efc"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
