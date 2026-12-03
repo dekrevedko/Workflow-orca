@@ -31,6 +31,9 @@ public static class DagProcessRestartCertification
     public static Task RunReadyCrashAsync(string provider, string connection, string schema, string cut, CancellationToken token) =>
         RunPhasesAsync(provider, connection, schema, [cut, "ready-recover"], token, cut);
 
+    public static Task RunHealthyHandoffAsync(string provider, string connection, string schema, string cut, CancellationToken token) =>
+        RunPhasesAsync(provider, connection, schema, [cut, "handoff-healthy-recover"], token, cut);
+
     private static async Task RunPhasesAsync(string provider, string connection, string schema, string[] phases, CancellationToken token,
         string? crashPhase = null, TimeSpan? phaseTimeout = null)
     {

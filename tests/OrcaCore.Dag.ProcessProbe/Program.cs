@@ -51,6 +51,13 @@ internal static class Program
             Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
             return;
         }
+        if (phase is "handoff-before-intent" or "handoff-after-intent" or "handoff-before-join" or
+            "handoff-after-join" or "handoff-after-join-ack" or "handoff-healthy-recover")
+        {
+            await DagHealthyHandoffScenario.RunAsync(phase, provider, connection, schema, statePath, token);
+            Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
+            return;
+        }
         if (phase is "diamond-seed" or "diamond-resume")
         {
             await DagDiamondScenario.RunAsync(phase, provider, connection, schema, statePath, token);
