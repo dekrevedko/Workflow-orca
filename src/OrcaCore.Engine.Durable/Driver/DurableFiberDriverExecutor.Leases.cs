@@ -58,7 +58,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         obligations.SingleOrDefault(obligation =>
             obligation.Kind == DurableOwnedObligationKind.Resource &&
             obligation.FiberId == fiber.Id.Value &&
-            obligation.ProtectionToken is not null);
+            obligation.ProtectionToken is not null &&
+            // An exited scope keeps its release or quarantine evidence for recovery.
+            obligation.LeasePhase is not (
+                nameof(DurableLeaseObligationPhase.Released) or
+                nameof(DurableLeaseObligationPhase.CancelledBeforeGrant) or
+                nameof(DurableLeaseObligationPhase.Quarantined)));
 
     private static DurableOwnedObligationState? FindActiveScopedLease(
         FiberRecord fiber, IEnumerable<DurableOwnedObligationState> obligations)

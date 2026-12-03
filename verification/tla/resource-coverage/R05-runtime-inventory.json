@@ -64,7 +64,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Leases.cs",
-      "sha256": "2776d965fc1b08fe8fa1fb644a4347adba49fdc48ddc33547dcba83ef03aeb69"
+      "sha256": "5d2df59a03ccea6a1cbe6fdfb178d46215f2f113ad39f6c135bf850ccee4baed"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Scopes.cs",
@@ -152,7 +152,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "4b47cd629c7953d0e9b8cb4e3246c49c6a95a81e6fecab7a70cc9f96c29173a6"
+      "sha256": "18ce3bb18c3929d76759342a5e8c92fa393cd29861b7f80eb93a3bc78d8b763b"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -374,15 +374,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "cd373f7ee04211b2065554385d9d2e6bddfcf6f288a28739f12260ae99456e70"
+      "sha256": "efca7e95bbcac1dab29817fdb3d5c813a1f834b36b130ae0938cc091f40dd1ae"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "2cb80612f944099f3eabf42380e768280ef3bf55139d0fb301b4066f2893fa87"
+      "sha256": "528a4410be1e558b6a6bce3a796f6957ca05655230ec6c3408de54af2a33b148"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "31bf1aab0f880187d56e0e622d49a818ae8610c0e7c87df379d51a74634644ec"
+      "sha256": "47cfbd7a0a508615c2bd5c7a04d46c6bd0364a0da0fa927ac42bc3461020c14b"
     }
   ],
   "groups": [

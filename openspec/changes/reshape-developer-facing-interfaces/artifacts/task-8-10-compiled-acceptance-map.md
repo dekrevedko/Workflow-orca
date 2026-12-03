@@ -42,6 +42,10 @@ The table below records the original merged-tree audit. The new provider cases s
 - **JS-AC-005 and JS-AC-009.** The [version binding case](../../../../tests/OrcaCore.Hosting.Tests/DagFacadeTests.VersionBinding.cs) confirms that opaque mapper changes preserve the structural fingerprint and runs the changed mapper under a new definition version. It exercises start-key conflicts for changed version and changed structural fingerprint independently, with the original run owner and output preserved.
 - **AC-618 and the DAG wait clause of JS-AC-018.** The [observation cases](../../../../tests/OrcaCore.Hosting.Tests/DagFacadeTests.TerminalObservation.cs) compare terminal snapshots when completion follows the initial pending read and precedes subscription, occurs during subscription, or follows its recheck. An initially terminal run reads once without subscribing. The addressed ready pump wakes the post-registration waiter. Idle renewals make no checkpoint reads, and caller cancellation preserves the run and child while a peer remains pending. Pending peers share one authoritative checkpoint read on both registration denial and renewal denial. Existing compiled fault and reconciliation cases cover the integrity-fault schedules.
 
+## Scoped lease reentry prerequisite
+
+The companion replay fixture exposed a durable driver defect in a root loop with one lexical acquisition scope per iteration. The [isolated regression](../../../../tests/OrcaCore.ProviderCertification/ScopedLeaseLoopTests.cs) proves distinct acquired and released tickets on the two visits. When the first scope exits after a timed-out attempt, its quarantine keeps the ticket, the second visit queues under a distinct holder, and exact trusted confirmation permits the next grant. The driver keeps the prior lease records for recovery and resolves the current scope from obligations that still own lexical work.
+
 ## Durable driving and DAG
 
 | ID | Status | Passing compiled evidence | Remaining proof |
