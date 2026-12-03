@@ -1,0 +1,32 @@
+using Microsoft.Extensions.DependencyInjection;
+using OrcaCore.ProviderCertification;
+using OrcaCore.TestSupport;
+using Testcontainers.PostgreSql;
+using Xunit;
+
+namespace OrcaCore.Providers.PostgreSql.Tests;
+
+[Trait(Traits.Container, "PostgreSql")]
+public sealed class PostgreSqlDagSlowMappingTests : IAsyncLifetime
+{
+    private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:17-alpine")
+        .WithDatabase("orcacore")
+        .WithUsername("orcacore")
+        .WithPassword("orcacore")
+        .Build();
+
+    public async ValueTask InitializeAsync() => await container.StartAsync(TestContext.Current.CancellationToken);
+
+    public async ValueTask DisposeAsync() => await container.DisposeAsync();
+
+    [Fact]
+    public Task DagScheduler_SlowMapperHoldsNoTurnAcrossProviderDeadline()
+    {
+        var clock = new Clock(DateTimeOffset.UtcNow);
+        var provider = new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public"));
+        return DagRunCertification.SlowMappingDoesNotHoldTurnAsync(
+            provider, () => clock.Now, clock.Advance,
+            services => services.GetRequiredService<PostgreSqlWorkflowStore>().DagTransactionClock.TestUtcNow = () => clock.Now,
+            TestContext.Current.CancellationToken);
+    }
+}
