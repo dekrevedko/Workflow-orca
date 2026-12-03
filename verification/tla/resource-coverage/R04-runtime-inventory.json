@@ -4,7 +4,7 @@
   "sourceInputs": [
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
-      "sha256": "1e0f1ebdebfbc8b37acc59e468458444c1a1d7f0f75ece01cf6cf5bdc60589f9"
+      "sha256": "ab001c996b5eb44d50cf97f22ca4f1b716cc755336caede0633b5221ff456db7"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.Ownership.cs",
@@ -230,15 +230,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "fba2dc805266541cf0d7c111a135501a5aa38bd5e367f6941b9c9dfa92944ed9"
+      "sha256": "ad80b179ca8930d6b86bc27d5db57c155a5c774dca63dda7ca5fcd0e62d80fbe"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "d817dc4f87f0ce14b4085c084c10c0da99b998cc08b216c179de1dbcec02bda3"
+      "sha256": "f878746ceb61484d37f418f6178e307d2bd2e4e49dcdbab8e8c1f925d9065654"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "f71b917355358aa49152c2496651dd0a2abec8d3fdaabd1701e16500f17eb3bf"
+      "sha256": "dba73c4cd57c63178e2fbd9cf2e2548b45de3f7e346cecb2c0c350cd93e17b92"
     }
   ],
   "providers": [

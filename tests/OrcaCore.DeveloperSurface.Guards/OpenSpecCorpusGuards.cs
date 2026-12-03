@@ -1133,13 +1133,17 @@ public sealed partial class OpenSpecCorpusGuards
             "RepositoryGuardTests.cs"));
         foreach (var (criterion, fragment) in new[]
         {
-            ("AC-317", "task 9.1"), ("AC-321", "tasks 8.9 and 8.10"),
+            ("AC-321", "tasks 8.9 and 8.10"),
             ("AC-528", "tasks 8.7 and 8.10"), ("DR-AC-008", "tasks 8.4-8.6 and 8.10")
         })
         {
             var line = waivers.Split('\n').Single(value => value.Contains($"[\"{criterion}\"]", StringComparison.Ordinal));
             line.Should().Contain(fragment, $"the {criterion} waiver must name its real owner");
         }
+        var inMemoryAcceptanceSource = Path.Combine(root, "tests", "OrcaCore.Acceptance.Tests",
+            "DevelopmentOnlyDurableProviderAcceptanceTests.cs");
+        ReadCompiledAcceptanceTraitIds(File.ReadAllText(inMemoryAcceptanceSource)).Should().Contain("AC-317");
+        waivers.Should().NotContain("[\"AC-317\"]");
         var section8WaiverIds = waivers.Split('\n')
             .Where(line => Regex.IsMatch(line, @"(?<!\d)8\.\d+", RegexOptions.CultureInvariant))
             .Select(line => Regex.Match(line,
