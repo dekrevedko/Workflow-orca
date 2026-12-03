@@ -12,6 +12,10 @@ public sealed class SqlServerDagDiamondTests(SqlServerContainerFixture container
     public Task DagFacade_TypedDiamondAndParkedAdmissionSurviveProcessRestart() => DagProcessRestartCertification.RunDiamondAsync(
         "sqlserver", container.ConnectionString, SqlServerContainerFixture.CreateSchemaName(), TestContext.Current.CancellationToken);
 
+    [Fact]
+    public Task DagFacade_SeparatesResourceBudgetFromNodeAdmissionAcrossRestart() => DagProcessRestartCertification.RunResourceBudgetAsync(
+        "sqlserver", container.ConnectionString, SqlServerContainerFixture.CreateSchemaName(), TestContext.Current.CancellationToken);
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

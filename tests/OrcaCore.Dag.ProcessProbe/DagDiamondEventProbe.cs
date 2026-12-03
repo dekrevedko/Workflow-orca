@@ -20,6 +20,7 @@ internal sealed class DagDiamondEventProbe(IWorkflowEventStore inner, IWorkflowI
     private int visitedParkedRun;
 
     internal IWorkflowEventStore Inner => inner;
+    internal Action<ProviderCommitBatch>? AfterCommit { get; init; }
     internal bool VisitedParkedRun => Volatile.Read(ref visitedParkedRun) != 0;
 
     internal Task<ParkedChild> WaitRegisteredAsync(string correlation, CancellationToken token) =>
@@ -44,6 +45,7 @@ internal sealed class DagDiamondEventProbe(IWorkflowEventStore inner, IWorkflowI
             await race.BeforeAppendAsync(batch, token);
         var result = await inner.AppendAsync(batch, token);
         if (result.IsFailure) return result;
+        AfterCommit?.Invoke(batch);
         foreach (var wait in batch.Events.OfType<WorkflowWaitRegisteredEvent>())
             WaitSignal(wait.CorrelationId.Value).TrySetResult(new ParkedChild(wait.InstanceId, wait.WaitId, wait.CorrelationId));
         foreach (var record in batch.DagRun?.Records ?? [])

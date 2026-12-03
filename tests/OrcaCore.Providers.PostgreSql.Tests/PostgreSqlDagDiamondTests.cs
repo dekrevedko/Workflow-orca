@@ -22,6 +22,10 @@ public sealed class PostgreSqlDagDiamondTests : IAsyncLifetime
     public Task DagFacade_TypedDiamondAndParkedAdmissionSurviveProcessRestart() => DagProcessRestartCertification.RunDiamondAsync(
         "postgres", container.GetConnectionString(), "public", TestContext.Current.CancellationToken);
 
+    [Fact]
+    public Task DagFacade_SeparatesResourceBudgetFromNodeAdmissionAcrossRestart() => DagProcessRestartCertification.RunResourceBudgetAsync(
+        "postgres", container.GetConnectionString(), "public", TestContext.Current.CancellationToken);
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

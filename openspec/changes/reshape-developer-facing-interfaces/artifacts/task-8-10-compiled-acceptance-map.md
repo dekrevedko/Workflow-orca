@@ -52,6 +52,12 @@ The companion replay fixture exposed a durable driver defect in a root loop with
 - **JS-AC-007.** The definitionless watcher sends a terminal report before any durable wait is registered or after the wait commits. The replacement owner consumes each report once. The early case resumes before any redelivery. A fresh watcher reconstructs the same envelope and receives `Duplicate`. The journal matches both Job reports to the exact consumed waits.
 - **JS-AC-013 quarantine and JS-AC-010 queued-submit clauses.** The first scope's quarantine retains the original ticket after valid report processing. The next visit queues without a new submit call. The fake API proves the first Job stopped and the trusted confirmation releases its exact ticket before the next Job can start. Other ambiguity and multi-pool schedules have separate coverage to complete.
 
+## Two-pool admission and scheduler replacement
+
+- **JS-AC-010 and JS-AC-012.** The [resource budget journey](../../../../tests/OrcaCore.Dag.ProcessProbe/DagResourceBudgetScenario.cs) starts a Job that holds tickets in two pools and parks in an ordinary workflow wait. A second DAG child requests both pools. It receives zero tickets and never enters the fake submit call while one pool has spare capacity. At both submit boundaries the fixture reads the complete committed workflow grant and checks the same tickets in governance before creating a Job.
+- **JS-AC-011.** The first child keeps both original tickets and its exact wait across host replacement. Its first post-resume step checks the original operation ID, token, UID and terminal evidence inside the lease. The first step outside the lease reads one committed release for those exact tickets. The companion terminal-report cases supply the stale and nonterminal rejection checks.
+- **AC-609.** The restarted run has two admitted nodes and an independent ready node. Releasing pool tickets allows the queued Job to submit while the first child remains parked outside the lease and occupies its DAG slot. Only that child's terminal join admits the independent node, which finishes while the second Job still holds both tickets. The workflow path limit is three and the separate DAG limit is two.
+
 ## Durable driving and DAG
 
 | ID | Status | Passing compiled evidence | Remaining proof |

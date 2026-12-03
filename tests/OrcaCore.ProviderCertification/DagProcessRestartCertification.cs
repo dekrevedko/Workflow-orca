@@ -15,6 +15,9 @@ public static class DagProcessRestartCertification
     public static Task RunDiamondAsync(string provider, string connection, string schema, CancellationToken token) =>
         RunPhasesAsync(provider, connection, schema, ["diamond-seed", "diamond-resume"], token);
 
+    public static Task RunResourceBudgetAsync(string provider, string connection, string schema, CancellationToken token) =>
+        RunPhasesAsync(provider, connection, schema, ["resource-budget"], token, phaseTimeout: TimeSpan.FromMinutes(3));
+
     public static Task RunCrashHandoffAsync(string provider, string connection, string schema, bool successfulOutputCommitted, CancellationToken token)
     {
         var cut = successfulOutputCommitted ? "handoff-output-cut" : "handoff-start-cut";
@@ -22,7 +25,7 @@ public static class DagProcessRestartCertification
     }
 
     private static async Task RunPhasesAsync(string provider, string connection, string schema, string[] phases, CancellationToken token,
-        string? crashPhase = null)
+        string? crashPhase = null, TimeSpan? phaseTimeout = null)
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "OrcaCore.slnx"))) root = root.Parent;
@@ -48,7 +51,7 @@ public static class DagProcessRestartCertification
                 var output = process.StandardOutput.ReadToEndAsync(token);
                 var errors = process.StandardError.ReadToEndAsync(token);
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-                deadline.CancelAfter(TimeSpan.FromSeconds(110));
+                deadline.CancelAfter(phaseTimeout ?? TimeSpan.FromSeconds(110));
                 try { await process.WaitForExitAsync(deadline.Token); }
                 catch { if (!process.HasExited) process.Kill(entireProcessTree: true); throw; }
                 process.ExitCode.Should().Be(0, "phase {0}: {1}\n{2}", phase, await output, await errors);
