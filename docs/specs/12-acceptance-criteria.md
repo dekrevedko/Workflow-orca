@@ -46,9 +46,10 @@ program and exercised indirectly by many criteria here, without a dedicated AC e
 - **AC-010** *Completion blocked by unresolved runtime work* — Given outstanding
   runtime-owned waits/timers at an apparent terminal path, completion is rejected or the work
   is cancelled per explicit policy. [CR-032]
-- **AC-011** *Notification-driven completion bridge* — Given a resultful workflow start/handle
-  or DAG-run handle, `WaitForOutputAsync`/`WaitForTerminalAsync` subscribes then rechecks
-  authoritative state and observes terminality at every registration race without casts.
+- **AC-011** *Notification-driven completion bridge* — Given a resultful workflow start or handle,
+  its output wait subscribes and rechecks authoritative state. Given a DAG-run handle, its pending
+  terminal wait joins a shared observation or subscribes and rechecks. Both waits observe terminality
+  across registration races without casts.
   Ephemeral output and DAG terminal waits need no periodic reads. A pending durable output wait
   observes remote completion without a hint on the MG-003 one-second schedule. Deterministic
   checks cover read counts, serialization, coalescing, cancellation, shutdown, disposal, deletion
@@ -754,7 +755,9 @@ either criterion.
 - **AC-618** *DAG terminal wait is reactive* — `DagRunHandle.WaitForTerminalAsync` observes a
   terminal commit before/during/after notification registration through subscribe/recheck,
   returns one authoritative terminal snapshot without polling, or throws `DagRunFaultedException`
-  when recheck observes an integrity-fault checkpoint. A fault reconciled before recheck is not
+  when recheck observes an integrity-fault checkpoint. At capacity, a denied registration or renewal
+  triggers one shared authoritative read. Pending public peers receive `DagObserverCapacityException`.
+  A fault reconciled before recheck is not
   reported; a barrier test holds the waiter across both commits. Caller cancellation cancels only
   the local wait rather than the DAG or children. Fault status derivation and stored-input
   verification are exercised after a real process restart. [CR-016, MG-005]

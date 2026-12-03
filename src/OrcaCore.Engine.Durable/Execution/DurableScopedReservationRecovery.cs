@@ -3,6 +3,7 @@ using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Aggregates;
+using OrcaCore.Engine.Durable.ResourceGovernance;
 
 namespace OrcaCore.Engine.Durable.Execution;
 
@@ -112,15 +113,37 @@ internal static class DurableScopedReservationRecovery
         }
     }
 
+    internal static AcquireResourcePoolCommand CreateAdoptionCommand(DurableResourceLeaseOwner owner,
+        DurableOwnedObligationState lease, DurableCheckpointPayload envelope, StreamVersion version, DateTimeOffset now) => new()
+    {
+        CommandId = CommandId.New(),
+        InstanceId = owner.InstanceId,
+        RequestedAt = now,
+        HolderKey = owner.HolderKey,
+        LeaseProtectionToken = owner.ProtectionToken,
+        LeaseObligationId = owner.ObligationId,
+        LeaseGeneration = owner.Generation,
+        LeaseFiberOccurrence = owner.FiberOccurrence,
+        LeaseScopeOccurrence = owner.ScopeOccurrence,
+        Requirements = lease.LeaseRequirements,
+        WaitId = WaitId.Parse(owner.ObligationId),
+        WaitSequence = lease.RegistrationSequence,
+        FiberId = new FiberId(owner.FiberOccurrence),
+        ScopeId = lease.ScopeId is null ? null : new ScopeId(lease.ScopeId),
+        Envelope = envelope,
+        ExpectedStreamVersion = version
+    };
+
     internal static async Task SweepAsync(IWorkflowEventStore events, IWorkflowProjectionStore projections,
-        IResourcePoolStore pools, TimeProvider clock, CancellationToken cancellationToken)
+        IResourcePoolStore pools, DurableCommandProcessor processor, TimeProvider clock, CancellationToken cancellationToken)
     {
         if (pools is not IScopedReservationCloser closer) return;
         var configured = await pools.ListPoolsAsync(cancellationToken).ConfigureAwait(false);
         if (configured.Count == 0) return;
-        var outstanding = configured.SelectMany(pool => pool.HeldTickets.Select(t => (t.HolderInstanceId, t.HolderKey))
-                .Concat(pool.QueuedWaiters.Select(w => (w.HolderInstanceId, w.HolderKey))))
-            .ToHashSet();
+        var granted = configured.SelectMany(pool => pool.HeldTickets)
+            .Select(ticket => (ticket.HolderInstanceId, ticket.HolderKey)).ToHashSet();
+        var outstanding = granted.Concat(configured.SelectMany(pool => pool.QueuedWaiters)
+            .Select(waiter => (waiter.HolderInstanceId, waiter.HolderKey))).ToHashSet();
         // Start from workflows as well as pool owners: a close can precede the first reservation.
         foreach (var workflow in await projections.ListLeaseRecoveryCandidatesAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -128,13 +151,44 @@ internal static class DurableScopedReservationRecovery
             if (!current.HasValue || current.Value.ContentType != DurableExecutionEnvelopeV2.ContentType) continue;
             var checkpoint = current.Value;
             await SettleAsync(events, pools, checkpoint, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-            foreach (var o in DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload).OwnedObligations)
+            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+            foreach (var obligation in envelope.OwnedObligations)
             {
-                if (o.Kind == DurableOwnedObligationKind.Resource && o.ProtectionToken is not null && o.HolderKey is not null &&
-                    o.LeasePhase is (nameof(DurableLeaseObligationPhase.Released) or nameof(DurableLeaseObligationPhase.CancelledBeforeGrant)) &&
-                    outstanding.Contains((workflow.InstanceId, o.HolderKey)))
-                    await CloseAsync(closer, workflow.InstanceId, o.HolderKey, LeaseProtectionToken.Parse(o.ProtectionToken),
+                if (obligation.Kind != DurableOwnedObligationKind.Resource || obligation.ProtectionToken is null ||
+                    obligation.HolderKey is null) continue;
+                if (obligation.LeasePhase is (nameof(DurableLeaseObligationPhase.Released) or nameof(DurableLeaseObligationPhase.CancelledBeforeGrant)) &&
+                    outstanding.Contains((workflow.InstanceId, obligation.HolderKey)))
+                    await CloseAsync(closer, workflow.InstanceId, obligation.HolderKey, LeaseProtectionToken.Parse(obligation.ProtectionToken),
                         clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+
+            }
+
+            if (checkpoint.Status != WorkflowInstanceStatus.Waiting ||
+                envelope.WorkflowDeadline is { } observedDeadline && observedDeadline <= clock.GetUtcNow()) continue;
+
+            foreach (var obligation in envelope.OwnedObligations)
+            {
+                if (obligation.Kind != DurableOwnedObligationKind.Resource || obligation.ProtectionToken is null ||
+                    obligation.HolderKey is null ||
+                    obligation.LeasePhase is not (nameof(DurableLeaseObligationPhase.Queued) or nameof(DurableLeaseObligationPhase.PendingCommit)) ||
+                    !granted.Contains((workflow.InstanceId, obligation.HolderKey)) ||
+                    !checkpoint.RuntimeState.ActiveWaits.Any(wait => wait.WaitId.Equals(WaitId.Parse(obligation.ObligationId)))) continue;
+
+                var owner = new DurableResourceLeaseOwner(workflow.InstanceId, checked((int)envelope.ContinueAsNewGeneration),
+                    obligation.ObligationId, obligation.FiberId, obligation.ScopeId ?? "root", obligation.HolderKey,
+                    obligation.ProtectionToken);
+                if (!await processor.HasReservationToRecoverAsync(owner, obligation.LeaseRequirements, cancellationToken)
+                        .ConfigureAwait(false)) continue;
+                var now = clock.GetUtcNow();
+                if (envelope.WorkflowDeadline is { } deadline && deadline <= now) break;
+                // A winning adoption journals the exact grant and writes the ordinary continuation.
+                // No author step runs on the sweep worker. A competing commit leaves discovery retryable.
+                await processor.ProcessAsync(CreateAdoptionCommand(owner, obligation, new DurableCheckpointPayload
+                {
+                    ContentType = checkpoint.ContentType,
+                    Payload = checkpoint.Payload
+                }, checkpoint.StreamVersion, now), cancellationToken).ConfigureAwait(false);
+                break;
             }
         }
     }

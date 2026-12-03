@@ -19,6 +19,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     internal static void ProjectValueFidelityRegistry(JsonObject current)
     {
+        ProjectDagObserverRegistry(current);
         ProjectObservationRegistry(current);
         var row = current["workflowValueFidelity"]!.AsObject();
         row.Count.Should().Be(10);

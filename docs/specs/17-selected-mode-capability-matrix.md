@@ -1397,6 +1397,13 @@ public sealed class DagRunDefinitionMismatchException : OrcaCoreException
     public DefinitionId ActualDefinitionId { get; }
 }
 
+public sealed class DagObserverCapacityException : OrcaCoreException
+{
+    internal DagObserverCapacityException(DagRunId runId, int limit);
+    public DagRunId RunId { get; }
+    public int Limit { get; }
+}
+
 public sealed class DagRunFaultedException : OrcaCoreException
 {
     internal DagRunFaultedException(DagRunId runId);
@@ -1667,10 +1674,12 @@ valid null output. Pending, failed, cancelled and dependency-blocked nodes retur
 The public node projection maps `StartAuthorized` to `Running` and other states to their
 same-named enum members. Run `StartedAt` is creation time.
 
-`WaitForTerminalAsync` uses subscribe-then-recheck without polling. It returns a detached terminal
+`WaitForTerminalAsync` shares a local observation or subscribes and rechecks without polling. It returns a detached terminal
 snapshot or throws `DagRunFaultedException` if the authoritative recheck observes `IntegrityFault`.
 This is level-triggered: a fault reconciled before recheck is not reported and the wait continues.
-Caller cancellation affects only the local wait.
+A denied admission or renewal triggers one authoritative read for the shared observation. If the run
+remains pending, public peers receive retryable `DagObserverCapacityException` carrying the run ID
+and limit of 64. Caller cancellation affects only the local wait.
 
 A structurally valid checkpoint in `IntegrityFault` is distinct from a corrupt stored run input.
 All authoritative run reads validate the input against its own graph and its recorded
@@ -1858,6 +1867,7 @@ All public `OrcaCoreException` codes and runtime failure projection codes are fi
 | `DAG-RUN-NOT-FOUND` | `DagRunNotFoundException` |
 | `DAG-RUN-DEFINITION-MISMATCH` | `DagRunDefinitionMismatchException` |
 | `DAG-RUN-FAULTED` | `DagRunFaultedException` |
+| `DAG-OBSERVER-CAPACITY` | `DagObserverCapacityException` |
 | `DAG-RUN-INPUT-CONTRACT-MISMATCH` | `DagRunInputContractMismatchException` |
 | `DAG-DEFINITION-REGISTRATION-CONFLICT` | `DagDefinitionRegistrationConflictException` |
 | `DAG-START-IDEMPOTENCY-CONFLICT` | `DagStartIdempotencyConflictException` |

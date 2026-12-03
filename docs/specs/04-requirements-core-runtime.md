@@ -238,8 +238,8 @@ Resultful `WorkflowInstanceHandle<TOutput>` SHALL expose typed
 name SHALL project through `GetHandleOrThrow()` so callers need neither casts nor union switches
 on the success path. `DagRunHandle` SHALL expose notification-driven
 `WaitForTerminalAsync(CancellationToken)`. Workflow output registers before its first authoritative output read. DAG
-terminal waiting may resolve its initial read directly; when pending, it registers at the observed
-version and rechecks. The result is detached committed state. After a pending result, durable workflow output rechecks under MG-003
+terminal waiting may resolve its initial read directly; when pending, it joins a shared observation at the observed
+version or registers and rechecks. MG-005 defines the typed outcome when admission or renewal is denied. The result is detached committed state. After a pending result, durable workflow output rechecks under MG-003
 even without a local hint. Ephemeral output and DAG terminal waits use notifications without polling. Caller cancellation cancels only that local wait and SHALL NOT
 request workflow, DAG-run, or child cancellation. A terminal workflow without output throws
 typed `WorkflowOutputUnavailableException` carrying status and optional `WorkflowFailure`.

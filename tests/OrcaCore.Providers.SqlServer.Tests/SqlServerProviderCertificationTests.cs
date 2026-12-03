@@ -36,6 +36,26 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
             ?? throw new InvalidOperationException("SQL Server certification store is not initialized."));
 
     [Theory]
+    [InlineData("valid")]
+    [InlineData("stale-uid")]
+    [InlineData("nonterminal")]
+    public Task CompanionTerminalReport_ContinuesUnderOriginalLease(string scenario) =>
+        CompanionTerminalReportCertification.RunAsync(
+            new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(
+                new(container.ConnectionString, SqlServerContainerFixture.CreateSchemaName())),
+            typeof(SqlServerDurableProviderOptions), scenario);
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public Task PromotedReservation_WakesDrainedSuccessor(bool resize, bool cancelBeforeAdoption) =>
+        CompanionTerminalReportCertification.PromotedReservation_WakesDrainedSuccessorAsync(
+            new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(
+                new(container.ConnectionString, SqlServerContainerFixture.CreateSchemaName())),
+            typeof(SqlServerDurableProviderOptions), resize, cancelBeforeAdoption);
+
+    [Theory]
     [ClassData<DurableResourceGrantRaceCertification.AtomicAdmissionSchedules>]
     public Task ResourceAdmission_MultiPool(DurableResourceGrantRaceCertification.AtomicAdmissionCase schedule)
     {
@@ -306,6 +326,18 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
     [InlineData(true)]
     public Task DagFirstUsableWake_CollidingCandidateRollsBack(bool previouslyStored) =>
         DagRunCertification.WakeCollisionAsync(certificationStore!, previouslyStored, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task DagObserverCapacity_SerializesAcrossStoresAndPreservesRenewal()
+    {
+        var time = DagRunCertification.WakeTestTime();
+        var connection = new SqlConnectionStringBuilder(container.ConnectionString) { MaxPoolSize = 1, ConnectTimeout = 5 };
+        var documents = new SqlServerStateDocumentStore(connection.ConnectionString, certificationDocuments!.Schema);
+        var other = new SqlServerWorkflowStore(documents, TimeProvider.System);
+        certificationStore!.DagTransactionClock.TestUtcNow = () => time;
+        other.DagTransactionClock.TestUtcNow = () => time;
+        await DagRunCertification.ObserverCapacityAsync(certificationStore, other, duration => time += duration, TestContext.Current.CancellationToken);
+    }
 
     [Fact]
     public async Task DagConcurrentLeaseRequests_SerializeAcrossStoreInstances()

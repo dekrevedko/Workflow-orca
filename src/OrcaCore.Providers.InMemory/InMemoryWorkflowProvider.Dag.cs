@@ -185,11 +185,12 @@ internal sealed partial class InMemoryWorkflowProvider
             foreach (var run in dagRuns.Values)
                 if (run.Observers.TryGetValue(subscriptionId, out var observer) &&
                     observer.Subscription.RecipientHostId == recipientHostId)
-                    run.Observers[subscriptionId] = observer with
-                    {
-                        ExpiresAt = DagRunStoreRules.Clamp(run, timeProvider.GetUtcNow())
-                    };
-            PruneDagObservers(int.MaxValue);
+                {
+                    var now = DagRunStoreRules.Clamp(run, timeProvider.GetUtcNow());
+                    if (observer.ExpiresAt > now) run.Observers[subscriptionId] = observer with { ExpiresAt = now };
+                    PruneDagObserver(run, observer, now);
+                    break;
+                }
         }
 
         return Task.CompletedTask;
@@ -205,28 +206,36 @@ internal sealed partial class InMemoryWorkflowProvider
 
     private int PruneDagObservers(int maximum)
     {
+        var sample = timeProvider.GetUtcNow();
+        var candidates = dagRuns.Values.SelectMany(run => run.Observers.Values
+                .Where(observer => observer.ExpiresAt <= sample || observer.ExpiresAt <= run.LastOperationalAt)
+                .Select(observer => (Run: run, Observer: observer)))
+            .Where(candidate => lastDagObserverScanned is null ||
+                                candidate.Observer.Subscription.SubscriptionId.CompareTo(lastDagObserverScanned.Value) > 0)
+            .OrderBy(candidate => candidate.Observer.Subscription.SubscriptionId).Take(maximum).ToArray();
+        lastDagObserverScanned = candidates.Length == maximum ? candidates[^1].Observer.Subscription.SubscriptionId : null;
         var removed = 0;
-        foreach (var run in dagRuns.Values)
+        foreach (var (run, observer) in candidates)
         {
-            var now = DagRunStoreRules.Clamp(run, timeProvider.GetUtcNow());
-            foreach (var observer in run.Observers.Values.Where(o => o.ExpiresAt <= now).ToArray())
-            {
-                if (removed == maximum) return removed;
-                var notices = outbox.Values.Where(o => o.Write.Kind == DagRunStoreRules.ReadyKind &&
-                                                       o.Write.DagRunOwner == run.Snapshot.RunId &&
-                                                       o.Write.DagRunSubscriptionId ==
-                                                       observer.Subscription.SubscriptionId &&
-                                                       o.Write.RecipientHostId == observer.Subscription.RecipientHostId)
-                    .ToArray();
-                if (notices.Any(n => n.State == OutboxRecordState.Claimed && n.ClaimedUntil > now)) continue;
-                foreach (var notice in notices.Where(n => n.State != OutboxRecordState.Poisoned))
-                    outbox.Remove(notice.Write.OutboxRecordId);
-                if (notices.Any(n => n.State == OutboxRecordState.Poisoned)) continue;
-                run.Observers.Remove(observer.Subscription.SubscriptionId);
-                removed++;
-            }
+            var now = DagRunStoreRules.Clamp(run, sample);
+            if (PruneDagObserver(run, observer, now)) removed++;
         }
 
         return removed;
+    }
+
+    private Guid? lastDagObserverScanned;
+
+    private bool PruneDagObserver(DagRunStoredState run, DagRunObserverRow observer, DateTimeOffset now)
+    {
+        var notices = outbox.Values.Where(o => o.Write.Kind == DagRunStoreRules.ReadyKind &&
+                                               o.Write.DagRunOwner == run.Snapshot.RunId &&
+                                               o.Write.DagRunSubscriptionId == observer.Subscription.SubscriptionId &&
+                                               o.Write.RecipientHostId == observer.Subscription.RecipientHostId)
+            .ToArray();
+        if (notices.Any(n => n.State == OutboxRecordState.Poisoned ||
+                             n.State == OutboxRecordState.Claimed && n.ClaimedUntil > now)) return false;
+        foreach (var notice in notices) outbox.Remove(notice.Write.OutboxRecordId);
+        return run.Observers.Remove(observer.Subscription.SubscriptionId);
     }
 }

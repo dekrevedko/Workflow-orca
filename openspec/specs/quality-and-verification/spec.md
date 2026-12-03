@@ -349,7 +349,7 @@ Lease verification SHALL use only scoped `AcquireResources(ResourceLeaseRequest,
 - **THEN** Phase 0 proves the public/friend boundary and observable stable child reattachment, while AC-613/AC-614 remain assigned to tasks 8.4, 8.5, and 8.10 rather than fabricating a signature
 
 ### Requirement: Completion waits are notification-driven and race-free
-Verification SHALL prove `WorkflowInstanceHandle<TOutput>.WaitForOutputAsync`, the `WorkflowStartResult<WorkflowInstanceHandle<TOutput>>` helper of the same name, and `DagRunHandle.WaitForTerminalAsync` observe completion without missing a registration race. Workflow output subscribes before its first authoritative output read. A pending DAG wait subscribes at the observed version and rechecks; an initial terminal or integrity-fault result requires no subscription. Ephemeral output and DAG terminal waits SHALL be verified without periodic reads. Durable workflow output verification SHALL prove the one-second refresh bound under a controlled clock after a pending read completes, including remote terminal state and suppressed hints. Terminal state committed before, during, or after notification registration SHALL be observed without a missed wakeup. Caller cancellation SHALL cancel only the local wait and SHALL NOT mutate workflow, DAG-run, or child cancellation state.
+Verification SHALL prove `WorkflowInstanceHandle<TOutput>.WaitForOutputAsync`, the `WorkflowStartResult<WorkflowInstanceHandle<TOutput>>` helper of the same name, and `DagRunHandle.WaitForTerminalAsync` observe completion without missing a registration race. Workflow output subscribes before its first authoritative output read. A pending DAG wait attaches to a shared observation at the observed version or subscribes and rechecks. An initial terminal or integrity-fault result requires no subscription. Tests SHALL prove typed saturation after a denied initial registration or renewal and authoritatively recheck terminal and integrity-fault precedence. Ephemeral output and DAG terminal waits SHALL be verified without periodic reads. Durable workflow output verification SHALL prove the one-second refresh bound under a controlled clock after a pending read completes, including remote terminal state and suppressed hints. Terminal state committed before, during, or after notification registration SHALL be observed without a missed wakeup. Caller cancellation SHALL cancel only the local wait and SHALL NOT mutate workflow, DAG-run, or child cancellation state.
 
 #### Scenario: Terminal commit races output and DAG wait registration
 - **WHEN** terminal output or a terminal DAG snapshot commits at every register/recheck interleaving
@@ -687,3 +687,19 @@ Executable coverage SHALL exercise the shared codec, durable workflow input, eph
 #### Scenario: A previously silent value change crosses an engine boundary
 - **WHEN** a test submits a value representing 17 whose detached representation would contain zero
 - **THEN** it observes explicit rejection or the owning runtime failure and verifies that zero was never accepted as that submitted value
+
+### Requirement: DAG observer bounds have executable qualification
+
+Verification SHALL exercise atomic final-slot admission across two independent stores, live
+renewal at the limit, expiry and new admission, isolation between runs, and the existing cursor,
+claim and append races on each retained provider. Hosted tests SHALL prove that simultaneous
+waiters at one host and version share a subscription, that individual cancellation preserves
+other waiters, and that last-caller cleanup cannot remove a new observation. A controlled clock
+SHALL force a shared lease expiry, replacement admission and denied renewal with both caller roles
+attached. Verification SHALL
+force internal child progress during capacity exhaustion and preserve public notification-only
+waiting. Cleanup tests SHALL quantify expired work and prove progress past poison and active claims.
+
+#### Scenario: Candidate measurement reaches the configured limit
+- **WHEN** candidate append and terminal recheck cost are measured at 64 subscriptions and at an observer-free control
+- **THEN** independent cohorts report latency, subscription work, notification backlog and relevant expiry state separately for each provider

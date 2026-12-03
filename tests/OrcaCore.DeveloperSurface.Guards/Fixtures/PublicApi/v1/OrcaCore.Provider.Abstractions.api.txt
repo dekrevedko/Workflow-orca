@@ -202,6 +202,7 @@ type public sealed class OrcaCore.Abstractions.Providers.Dag.DagRunLeaseResultV1
 type public enum OrcaCore.Abstractions.Providers.Dag.DagRunSubscribeOutcomeV1 : [System.Private.CoreLib]System.Int32
   field public [System.Private.CoreLib]System.Int32 value__
   field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.Dag.DagRunSubscribeOutcomeV1 AlreadyChanged = 1
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.Dag.DagRunSubscribeOutcomeV1 CapacityExceeded = 3
   field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.Dag.DagRunSubscribeOutcomeV1 NotFound = 2
   field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.Dag.DagRunSubscribeOutcomeV1 Subscribed = 0
 type public sealed class OrcaCore.Abstractions.Providers.Dag.DagRunSubscribeResultV1 interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.Dag.DagRunSubscribeResultV1~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
@@ -218,6 +219,7 @@ type public sealed class OrcaCore.Abstractions.Providers.Dag.DagRunSubscribeResu
   property [System.Private.CoreLib]System.Nullable`1[[OrcaCore]OrcaCore.Abstractions.Ids.StreamVersion] CurrentVersion { get:public; init:public }
 type public sealed class OrcaCore.Abstractions.Providers.Dag.DagRunSubscriptionV1 interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.Dag.DagRunSubscriptionV1~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   ctor public .ctor([System.Private.CoreLib]System.Guid SubscriptionId, [System.Private.CoreLib]System.Guid RecipientHostId, [System.Private.CoreLib]System.Guid RunId, [OrcaCore]OrcaCore.Abstractions.Ids.StreamVersion AfterVersion, [System.Private.CoreLib]System.TimeSpan LeaseDuration)
+  field public const [System.Private.CoreLib]System.Int32 MaximumLivePerRun = 64
   method public <Clone>$() -> [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.Dag.DagRunSubscriptionV1!
   method public Deconstruct(out [System.Private.CoreLib]System.Guid SubscriptionId, out [System.Private.CoreLib]System.Guid RecipientHostId, out [System.Private.CoreLib]System.Guid RunId, out [OrcaCore]OrcaCore.Abstractions.Ids.StreamVersion AfterVersion, out [System.Private.CoreLib]System.TimeSpan LeaseDuration) -> [System.Private.CoreLib]System.Void
   method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean

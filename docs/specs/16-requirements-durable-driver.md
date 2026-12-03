@@ -808,6 +808,13 @@ contradictions):
   options surface. Warning thresholds are optional diagnostics and do not replace either
   admission limit. Unbounded production segments remain unsupported.
 
+### Internal DAG child observation at capacity
+
+An internal child observer keeps the local child-commit signal. If provider admission or renewal
+is denied at capacity, child observers share authoritative run rechecks per host and run with
+jittered backoff from 250 ms up to 2 seconds. On wake they verify the exact child. An admitted
+subscription resumes notification-driven observation. Public terminal callers follow MG-005.
+
 <!-- dag-run-contract-proposal:start -->
 #### Durable DAG run contract: reviewed source slices checkpointed (2026-11-15)
 

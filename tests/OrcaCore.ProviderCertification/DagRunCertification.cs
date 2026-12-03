@@ -434,13 +434,46 @@ public static partial class DagRunCertification
         (await store.ListRecoverableDagRunsAsync(new(0, 1000), token)).Should().NotContain(r => r.RunId == initial.RunId);
     }
 
+    public static async Task ObserverCapacityAsync(IWorkflowEventStore first, IWorkflowEventStore second,
+        Action<TimeSpan> advance, CancellationToken token)
+    {
+        var run = Initial();
+        var separate = Initial();
+        (await first.AppendAsync(Creation(run), token)).IsSuccess.Should().BeTrue();
+        (await first.AppendAsync(Creation(separate), token)).IsSuccess.Should().BeTrue();
+        DagRunSubscriptionV1 New(TimeSpan duration) => new(Guid.NewGuid(), Guid.NewGuid(), run.RunId,
+            run.StreamVersion, duration);
+        var expired = New(TimeSpan.FromSeconds(1));
+        (await first.SubscribeDagRunAsync(expired, token)).Outcome.Should().Be(DagRunSubscribeOutcomeV1.Subscribed);
+        var rows = Enumerable.Range(0, 62).Select(_ => New(TimeSpan.FromSeconds(30))).ToArray();
+        foreach (var row in rows)
+            (await first.SubscribeDagRunAsync(row, token)).Outcome.Should().Be(DagRunSubscribeOutcomeV1.Subscribed);
+        var contenders = new[] { New(TimeSpan.FromSeconds(30)), New(TimeSpan.FromSeconds(30)) };
+        var results = await Task.WhenAll(first.SubscribeDagRunAsync(contenders[0], token),
+            second.SubscribeDagRunAsync(contenders[1], token));
+        results.Should().ContainSingle(x => x.Outcome == DagRunSubscribeOutcomeV1.Subscribed);
+        results.Should().ContainSingle(x => x.Outcome == DagRunSubscribeOutcomeV1.CapacityExceeded);
+        (await second.SubscribeDagRunAsync(rows[0], token)).Outcome.Should().Be(DagRunSubscribeOutcomeV1.Subscribed);
+        var conflict = async () => await second.SubscribeDagRunAsync(rows[0] with { RecipientHostId = Guid.NewGuid() }, token);
+        await conflict.Should().ThrowAsync<InvalidDataException>();
+        var unrelated = New(TimeSpan.FromSeconds(30)) with { RunId = separate.RunId };
+        (await second.SubscribeDagRunAsync(unrelated, token)).Outcome.Should().Be(DagRunSubscribeOutcomeV1.Subscribed);
+        var crossRunConflict = async () => await second.SubscribeDagRunAsync(unrelated with { RunId = run.RunId }, token);
+        await crossRunConflict.Should().ThrowAsync<InvalidDataException>();
+        advance(TimeSpan.FromSeconds(2));
+        (await first.SubscribeDagRunAsync(New(TimeSpan.FromSeconds(30)), token)).Outcome.Should().Be(DagRunSubscribeOutcomeV1.Subscribed);
+        (await second.SubscribeDagRunAsync(expired, token)).Outcome.Should().Be(DagRunSubscribeOutcomeV1.CapacityExceeded);
+        await second.UnsubscribeDagRunAsync(rows[0].SubscriptionId, rows[0].RecipientHostId, token);
+        (await first.SubscribeDagRunAsync(expired, token)).Outcome.Should().Be(DagRunSubscribeOutcomeV1.Subscribed);
+    }
+
     public static async Task ObserverCleanupAsync(IWorkflowEventStore store, IWorkflowOutboxStore outbox,
         Func<DateTimeOffset> now, Action<TimeSpan> advance, CancellationToken token)
     {
         var start = Initial();
         (await store.AppendAsync(Creation(start), token)).IsSuccess.Should().BeTrue();
         var host = Guid.NewGuid();
-        var subscription = new DagRunSubscriptionV1(Guid.NewGuid(), host, start.RunId, new(1), TimeSpan.FromSeconds(5));
+        var subscription = new DagRunSubscriptionV1(Guid.Parse("00000000-0000-0000-0000-000000000001"), host, start.RunId, new(1), TimeSpan.FromSeconds(5));
         (await store.SubscribeDagRunAsync(subscription, token)).Outcome.Should()
             .Be(DagRunSubscribeOutcomeV1.Subscribed);
         var fence = (await store.AcquireDagRunLeaseAsync(Request(start.RunId), token)).Fence!;
@@ -461,7 +494,7 @@ public static partial class DagRunCertification
         (await store.PruneExpiredDagRunObserversAsync(100, token)).Should().Be(1);
         (await outbox.GetStateAsync(addressed.OutboxRecordId, token)).HasValue.Should().BeFalse();
         var snapshot = Snapshot(first);
-        var nextSubscription = subscription with { SubscriptionId = Guid.NewGuid(), AfterVersion = new(2) };
+        var nextSubscription = subscription with { SubscriptionId = Guid.Parse("00000000-0000-0000-0000-000000000002"), AfterVersion = new(2) };
         (await store.SubscribeDagRunAsync(nextSubscription, token)).Outcome.Should()
             .Be(DagRunSubscribeOutcomeV1.Subscribed);
         var nextFence = (await store.AcquireDagRunLeaseAsync(Request(start.RunId), token)).Fence!;
@@ -479,6 +512,12 @@ public static partial class DagRunCertification
         advance(TimeSpan.FromSeconds(6));
         (await store.PruneExpiredDagRunObserversAsync(100, token)).Should()
             .Be(0, "poison is durable evidence, not routine cleanup");
+        // A retained oldest row must not starve an eligible row beyond a one-row page.
+        var later = nextSubscription with { SubscriptionId = Guid.Parse("00000000-0000-0000-0000-000000000003"), AfterVersion = new(3), LeaseDuration = TimeSpan.FromSeconds(1) };
+        (await store.SubscribeDagRunAsync(later, token)).Outcome.Should().Be(DagRunSubscribeOutcomeV1.Subscribed);
+        advance(TimeSpan.FromSeconds(2));
+        (await store.PruneExpiredDagRunObserversAsync(1, token)).Should().Be(0, "the first examined row is retained poison");
+        (await store.PruneExpiredDagRunObserversAsync(1, token)).Should().Be(1, "the cursor advances to the eligible row");
         var statistics = await ((IWorkflowOperationalStore)store).GetOperatorStatisticsAsync(token);
         statistics.Pressure.DagObserverPoisonedCount.Should().Be(1);
         statistics.Pressure.InternalDagPoisonedCount.Should().Be(1);

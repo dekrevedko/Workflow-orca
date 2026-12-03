@@ -7,5 +7,6 @@ public enum DagRunSubscribeOutcomeV1
 {
     Subscribed,
     AlreadyChanged,
-    NotFound
+    NotFound,
+    CapacityExceeded
 }

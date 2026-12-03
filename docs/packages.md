@@ -114,8 +114,12 @@ Use an empty output directory for each pack. The script packs exactly the twelve
 in the current package manifest, applies one prerelease version, records the source commit in
 NuGet metadata, and writes SHA-256 checksums. `-NoBuild` is only for a current Release build.
 The consumer check restores all twelve packages with a fresh cache outside the repository and
-executes the typed sample, asserting output `42`. It leaves its temporary directory for inspection.
-This checks package installation and an ephemeral journey, not full provider or DAG certification.
+executes the typed ephemeral sample, asserting output `42`. For current candidate packages it
+also executes the public in-memory DAG journey and the companion's protected terminal-report
+journey with a simulated Job service. The companion check covers valid terminal evidence,
+stale Job UID, nonterminal evidence, and trusted stop confirmation. Published preview feed
+checks execute the ephemeral sample. Provider and real Kubernetes qualification have separate
+evidence. The script leaves its temporary directory for inspection.
 
 ## Publish on GitHub
 

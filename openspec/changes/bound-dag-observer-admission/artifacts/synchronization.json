@@ -1,0 +1,65 @@
+{
+  "base": "ba1d27d3fb90d784ff70aafe4694946f2c898bb2",
+  "documents": [
+    {
+      "path": "docs/implementation/01-solution-architecture.md",
+      "synchronizedSha256": "f546dd08a4a4d5dd20ee90ffc18729a1cb70426f4fd83e04269a02fe6722292a"
+    },
+    {
+      "path": "docs/specs/03-domain-model-and-glossary.md",
+      "synchronizedSha256": "69bca708822db682ee5632ac774ac3dabd792fe091366507212bb0c0535d5cec"
+    },
+    {
+      "path": "docs/specs/04-requirements-core-runtime.md",
+      "synchronizedSha256": "dd9d9e1e5b3669bfa3aad3bae48a497474c85f0c58db7d5acff9a7659365787e"
+    },
+    {
+      "path": "docs/specs/09-requirements-management-operations.md",
+      "synchronizedSha256": "698af9c842660707b2f41fcf53a93506ff390aafa20c0c4a239d31dc2903e5ff"
+    },
+    {
+      "path": "docs/specs/10-provider-model-and-extensibility.md",
+      "synchronizedSha256": "59d0ab7ff0bf38b8a70fdf86ac91a265584858595c638211d4a36e0eee57ff93"
+    },
+    {
+      "path": "docs/specs/12-acceptance-criteria.md",
+      "synchronizedSha256": "175327433bb226e8f616a2884b3aae007c0ba3522ec78ae94a44511773140ede"
+    },
+    {
+      "path": "docs/specs/13-phasing-and-open-questions.md",
+      "synchronizedSha256": "f43254d2cee0ceee2538d10c9f3448fef5e017a1294c1ee34f2d668705fb38b9"
+    },
+    {
+      "path": "docs/specs/14-driving-scenario-eks-job-scheduler.md",
+      "synchronizedSha256": "122836a4a2666c1b62788c7eafebcc6c4990edfbce890ef985deb91c9e65c523"
+    },
+    {
+      "path": "docs/specs/16-requirements-durable-driver.md",
+      "synchronizedSha256": "b32e2901b8fece10be40b66b82bac77909c523c33e6c5446491f062533170d06"
+    },
+    {
+      "path": "docs/specs/17-selected-mode-capability-matrix.md",
+      "synchronizedSha256": "2a837c2743c0fa74da1527277ffbf13008751d4b5aa30344965359aa445ce024"
+    },
+    {
+      "path": "openspec/specs/developer-facing-surface/spec.md",
+      "synchronizedSha256": "56db040ae8fa2c7bdf45795ce0dce1ec330ab1c8047d084465b6632d5d5b2621"
+    },
+    {
+      "path": "openspec/specs/durable-persistence-and-outbox/spec.md",
+      "synchronizedSha256": "7bc573ad1aeff9fc29577a6ccb5037cd400a8d64d204fbdcdd8785da7bc47ae3"
+    },
+    {
+      "path": "openspec/specs/durable-runtime/spec.md",
+      "synchronizedSha256": "70ae018ae14ac10e13e51defd8d87b697ed4decaad7e79121ce610427bd563cd"
+    },
+    {
+      "path": "openspec/specs/management-and-querying/spec.md",
+      "synchronizedSha256": "c1240be1f321c09b8a18ee34638290f89324f11a36b1b508539315198c538599"
+    },
+    {
+      "path": "openspec/specs/quality-and-verification/spec.md",
+      "synchronizedSha256": "ff2499f60c61b7bb14e1bb39eadd75ccca0c4357fc974c21d7e053b3a7b420a8"
+    }
+  ]
+}

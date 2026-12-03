@@ -186,7 +186,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate
             }
 
             if (match.EventName != wait.EventName || match.EventContractVersion != wait.EventContractVersion ||
-                match.CorrelationId != wait.CorrelationId || match.BranchId != wait.BranchId ||
+                !Equals(match.CorrelationId, wait.CorrelationId) || match.BranchId != wait.BranchId ||
                 match.OriginalOccurredAt is null || (match.PayloadContentType is null) != (match.Payload is null)) return null;
 
             // Routed deliveries atomically cancel the wait's still-active timeout.

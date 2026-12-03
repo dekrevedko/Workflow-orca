@@ -8,4 +8,7 @@ public sealed record DagRunSubscriptionV1(
     Guid RecipientHostId,
     Guid RunId,
     StreamVersion AfterVersion,
-    TimeSpan LeaseDuration);
+    TimeSpan LeaseDuration)
+{
+    public const int MaximumLivePerRun = 64;
+}

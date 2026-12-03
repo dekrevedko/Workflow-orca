@@ -48,6 +48,19 @@ public sealed class DagRunFaultedException : OrcaCoreException
     public DagRunId RunId { get; }
 }
 
+public sealed class DagObserverCapacityException : OrcaCoreException
+{
+    internal DagObserverCapacityException(DagRunId runId, int limit)
+        : base("DAG-OBSERVER-CAPACITY", $"DAG run '{runId}' has reached its limit of {limit} live observers.")
+    {
+        RunId = runId;
+        Limit = limit;
+    }
+
+    public DagRunId RunId { get; }
+    public int Limit { get; }
+}
+
 public sealed class DagRunInputContractMismatchException : OrcaCoreException
 {
     internal DagRunInputContractMismatchException(

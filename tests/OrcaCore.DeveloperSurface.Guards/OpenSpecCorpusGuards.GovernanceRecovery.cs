@@ -113,6 +113,8 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static string BeforeEventKeyWording(string root, string path, string current)
     {
+        if (path == "docs/eks-scheduler-handoff.md")
+            current = BeforeNativeCompanionQualificationGuide(root, path, current);
         var reviewedHash = path switch
         {
             "docs/eks-scheduler-handoff.md" => "026cbe17e71d6dde31cda46a8d99742dd342205782bc240a298f0967b06008f2",

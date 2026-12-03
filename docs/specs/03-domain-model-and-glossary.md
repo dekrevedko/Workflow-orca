@@ -254,7 +254,7 @@ output. Unnamed completion is represented by absence, not an empty/default name.
   typed instance handles return immutable instance/active-wait snapshots, fixed-codec-detached
   committed root state, and typed output where declared, and expose cooperative cancellation
   request plus termination. Workflow output waits subscribe before their first authoritative output read.
-  A pending DAG wait subscribes at its observed version and rechecks. Durable workflow output
+  Pending DAG waits at one host and version share a subscription. Admission and renewal follow MG-005. Durable workflow output
   also rechecks a pending result within one second under MG-003. Ephemeral output and DAG terminal waits use notifications without polling.
   Caller cancellation is local to the wait. Durable `IWorkflowEventIngress` owns the closed four-route event union. Broad fluent
   selection, public instance enumeration/bulk retrieval, pause/resume, failed-instance retry,

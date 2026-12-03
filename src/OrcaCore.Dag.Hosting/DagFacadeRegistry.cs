@@ -30,8 +30,18 @@ internal sealed class DagFacadeRegistry(DagDefinitionRegistry definitions, Durab
                 var output = facade.ReadOutput(run, ordinal, installed.Nodes[ordinal].Workflow.OutputType);
                 return (Status(state.State), output.HasOutput, output.Output, DurableDagFacade.NodeFailure(state));
             },
-            async token => await facade.WaitForTerminalAsync(id, token).ConfigureAwait(false) is { } terminal
-                ? Project(plan, installed, terminal) : null,
+            async token =>
+            {
+                try
+                {
+                    return await facade.WaitForTerminalAsync(id, token).ConfigureAwait(false) is { } terminal
+                        ? Project(plan, installed, terminal) : null;
+                }
+                catch (DurableDagObserverCapacityException ex)
+                {
+                    throw new DagObserverCapacityException(DagRunId.Parse(id.ToString("D")), ex.Limit);
+                }
+            },
             async token => await facade.CancelAsync(id, token).ConfigureAwait(false) switch
             {
                 null => null,

@@ -85,7 +85,7 @@ semantics. Any such change requires an explicit document-17/OpenSpec amendment f
    best-effort versus durable remains a hosting/observability decision; terminal facts and
    required audit/lease events remain durable.
 5. **Completion wait implementation detail** — workflow output subscribes before its first authoritative output read.
-   A DAG observer subscribes at a pending version and rechecks. Caller cancellation is local. Pending durable workflow output uses the
+   A pending DAG waiter joins the host's observation at its version or subscribes and rechecks under MG-005. Caller cancellation is local. Pending durable workflow output uses the
    bounded recheck in MG-003. Ephemeral output and DAG terminal waits use notifications
    without polling.
 

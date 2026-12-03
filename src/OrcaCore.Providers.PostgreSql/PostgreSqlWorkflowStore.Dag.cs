@@ -11,7 +11,10 @@ internal sealed partial class PostgreSqlWorkflowStore
 {
     internal DagTransactionClock DagTransactionClock { get; } = new();
 
-    private DagRunSqlStore DagStore => new(() => dataSource.CreateConnection(), false, "", DagTransactionClock,
+    private DagRunSqlStore? dagStore;
+    private DagRunSqlStore DagStore => LazyInitializer.EnsureInitialized(ref dagStore, CreateDagStore);
+
+    private DagRunSqlStore CreateDagStore() => new(() => dataSource.CreateConnection(), false, "", DagTransactionClock,
         exception => exception is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation });
 
     public Task<Option<DagRunCheckpointV1>> LoadDagRunCheckpointAsync(

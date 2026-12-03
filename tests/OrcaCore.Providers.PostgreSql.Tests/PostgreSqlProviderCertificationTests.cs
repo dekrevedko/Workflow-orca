@@ -54,6 +54,24 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
     }
 
     [Theory]
+    [InlineData("valid")]
+    [InlineData("stale-uid")]
+    [InlineData("nonterminal")]
+    public Task CompanionTerminalReport_ContinuesUnderOriginalLease(string scenario) =>
+        CompanionTerminalReportCertification.RunAsync(
+            new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            typeof(PostgreSqlDurableProviderOptions), scenario);
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public Task PromotedReservation_WakesDrainedSuccessor(bool resize, bool cancelBeforeAdoption) =>
+        CompanionTerminalReportCertification.PromotedReservation_WakesDrainedSuccessorAsync(
+            new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            typeof(PostgreSqlDurableProviderOptions), resize, cancelBeforeAdoption);
+
+    [Theory]
     [ClassData<DurableResourceGrantRaceCertification.AtomicAdmissionSchedules>]
     public Task ResourceAdmission_MultiPool(DurableResourceGrantRaceCertification.AtomicAdmissionCase schedule)
     {
@@ -364,6 +382,18 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
     [InlineData(true)]
     public Task DagFirstUsableWake_CollidingCandidateRollsBack(bool previouslyStored) =>
         DagRunCertification.WakeCollisionAsync(certificationStore!, previouslyStored, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task DagObserverCapacity_SerializesAcrossStoresAndPreservesRenewal()
+    {
+        var time = DagRunCertification.WakeTestTime();
+        var connection = new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { MaxPoolSize = 1, Timeout = 5 };
+        await using var other = new PostgreSqlWorkflowStore(connection.ConnectionString);
+        await other.InitializeAsync(TestContext.Current.CancellationToken);
+        certificationStore!.DagTransactionClock.TestUtcNow = () => time;
+        other.DagTransactionClock.TestUtcNow = () => time;
+        await DagRunCertification.ObserverCapacityAsync(certificationStore, other, duration => time += duration, TestContext.Current.CancellationToken);
+    }
 
     [Fact]
     public async Task DagConcurrentLeaseRequests_SerializeAcrossStoreInstances()

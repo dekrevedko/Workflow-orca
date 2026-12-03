@@ -116,6 +116,9 @@ type public enum OrcaCore.Dag.DagNodeStatus : [System.Private.CoreLib]System.Int
   field public const [OrcaCore.Dag]OrcaCore.Dag.DagNodeStatus Ready = 1
   field public const [OrcaCore.Dag]OrcaCore.Dag.DagNodeStatus Running = 2
   field public const [OrcaCore.Dag]OrcaCore.Dag.DagNodeStatus Succeeded = 4
+type public sealed class OrcaCore.Dag.DagObserverCapacityException : [OrcaCore]OrcaCore.OrcaCoreException~ attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  property [OrcaCore.Dag]OrcaCore.Dag.DagRunId! RunId { get:public }
+  property [System.Private.CoreLib]System.Int32 Limit { get:public }
 type public abstract class OrcaCore.Dag.DagRegistrationResult`1 interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Dag]OrcaCore.Dag.DagRegistrationResult`1[!TRunInput~]~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   generic TRunInput : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
   ctor protected .ctor([OrcaCore.Dag]OrcaCore.Dag.DagRegistrationResult`1[!TRunInput~]! original attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([1, 0])])

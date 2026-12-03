@@ -114,19 +114,33 @@ try {
     if ($run -notcontains '  result: 42') { throw 'The packaged workflow returned an unexpected result.' }
 
     if (-not ($NuGetOrg -or $GitHubPackages)) {
-        # Exercise the current facade on candidate packages. Previously published previews have older APIs.
-        $dagFixture = Join-Path $repoRoot 'tests/OrcaCore.DeveloperSurface.Guards/PackageFixtures/DagHosting'
-        $dagDirectory = Join-Path $consumer 'Dag'
-        $project = [xml](Get-Content -LiteralPath (Join-Path $dagFixture 'DagHosting.csproj') -Raw)
-        New-ConsumerProject $dagDirectory $project.Project.ItemGroup.PackageReference.Include
-        Copy-Item -LiteralPath (Join-Path $dagFixture 'Program.cs') -Destination $dagDirectory
-        & dotnet restore Dag/Consumer.csproj --configfile NuGet.Config --packages packages --no-http-cache --nologo
-        if ($LASTEXITCODE -ne 0) { throw 'DAG package-only restore failed.' }
-        $dagRun = & dotnet run --project Dag/Consumer.csproj -c Release --no-restore
-        if ($LASTEXITCODE -ne 0) { throw 'DAG package consumer build/execution failed.' }
-        $dagRun | Write-Output
-        if ($dagRun -notcontains 'Packed DAG verified: dependent output 42 and cancelled child.') {
-            throw 'The packaged DAG consumer did not finish both journeys.'
+        # Previously published previews have older APIs.
+        $fixtures = @(
+            @{
+                Name = 'DagHosting'
+                Marker = 'Packed DAG verified: dependent output 42 and cancelled child.'
+            }
+            @{
+                Name = 'KubernetesCompanion'
+                Marker = 'Packed companion verified: valid terminal report and trusted stop for stale UID and nonterminal reports.'
+            }
+        )
+        foreach ($fixture in $fixtures) {
+            $name = $fixture.Name
+            $source = Join-Path $repoRoot "tests/OrcaCore.DeveloperSurface.Guards/PackageFixtures/$name"
+            $destination = Join-Path $consumer $name
+            $project = [xml](Get-Content -LiteralPath (Join-Path $source "$name.csproj") -Raw)
+            New-ConsumerProject $destination $project.Project.ItemGroup.PackageReference.Include
+            Copy-Item -LiteralPath (Join-Path $source 'Program.cs') -Destination $destination
+            & dotnet restore "$name/Consumer.csproj" --configfile NuGet.Config --packages packages --no-http-cache --nologo
+            if ($LASTEXITCODE -ne 0) { throw "$name package-only restore failed." }
+            $journey = & dotnet run --project "$name/Consumer.csproj" -c Release --no-restore
+            $exitCode = $LASTEXITCODE
+            $journey | Write-Output
+            if ($exitCode -ne 0) { throw "$name package consumer build/execution failed." }
+            if ($journey -notcontains $fixture.Marker) {
+                throw "$name package consumer did not finish the expected journey."
+            }
         }
     }
 }
