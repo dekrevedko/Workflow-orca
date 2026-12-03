@@ -54,6 +54,12 @@ public sealed class PostgreSqlDagSlowMappingTests : IAsyncLifetime
     }
 
     [Fact]
+    public Task DagScheduler_VisitsEligibleRunsOncePerWave() =>
+        DagRunCertification.VisitsEligibleRunsOncePerWaveAsync(
+            () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task DagScheduler_RetainsReceiptAcrossCapacityDeferral() =>
         DagRunCertification.RetainsReceiptAcrossCapacityDeferralAsync(
             () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),

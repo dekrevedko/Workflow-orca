@@ -44,6 +44,16 @@ public sealed class InMemoryDagSlowMappingTests
     }
 
     [Fact]
+    public async Task DagScheduler_VisitsEligibleRunsOncePerWave()
+    {
+        await using var backing = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var store = backing.GetRequiredService<IWorkflowEventStore>();
+        await DagRunCertification.VisitsEligibleRunsOncePerWaveAsync(
+            () => new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().AddSingleton(store.GetType(), store),
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task DagScheduler_RetainsReceiptAcrossCapacityDeferral()
     {
         await using var storage = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
