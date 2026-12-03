@@ -118,6 +118,18 @@ public sealed partial class OpenSpecCorpusGuards
                 checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The task ledger still
                 tracks runtime progression and host concurrency work under 8.5 and 8.7.
                 """;
+            const string qualifiedStatus = """
+                checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The local
+                qualification candidate covers all 34 Section 8.10 criteria and the DAG progression contract,
+                including PostgreSQL and experimental SQL Server restart and cancellation cases.
+                [DAG qualification](../openspec/changes/admit-durable-dag-run-progression/artifacts/task-3-1-final-qualification.md)
+                """;
+            const string qualifiedCluster = "EKS authentication has a separate deployment qualification scope.";
+            const string priorCluster = "EKS authentication and the full Section 8 acceptance\ncatalog have separate qualification scope.";
+            current.Split(qualifiedStatus, StringSplitOptions.None).Should().HaveCount(2);
+            current.Split(qualifiedCluster, StringSplitOptions.None).Should().HaveCount(2);
+            current = current.Replace(qualifiedStatus, bridgeStatus, StringComparison.Ordinal)
+                .Replace(qualifiedCluster, priorCluster, StringComparison.Ordinal);
             current.Split(bridgeStatus, StringSplitOptions.None).Should().HaveCount(2);
             current = current.Replace(bridgeStatus, status, StringComparison.Ordinal);
             current.Split(status, StringSplitOptions.None).Should().HaveCount(2);

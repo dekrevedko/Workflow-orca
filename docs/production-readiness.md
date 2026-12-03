@@ -19,9 +19,10 @@ is test evidence, not a publication commitment.
 
 The approved first-release surface is [spec 17](specs/17-selected-mode-capability-matrix.md).
 Sections 4 through 7, including Section 7A/7B, are implemented, independently approved, and
-checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The candidate ledger
-binds the compiled durable child protocol (8.4) and runtime progression (8.5) to their evidence.
-The full provider and scheduler qualification remains under DAG progression Task 3.1.
+checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The local
+qualification candidate covers all 34 Section 8.10 criteria and the DAG progression contract,
+including PostgreSQL and experimental SQL Server restart and cancellation cases.
+[DAG qualification](../openspec/changes/admit-durable-dag-run-progression/artifacts/task-3-1-final-qualification.md)
 [DAG facade](https://github.com/dekrevedko/Workflow-orca/pull/27) ·
 [Implementation tasks](../openspec/changes/reshape-developer-facing-interfaces/tasks.md)
 
@@ -31,8 +32,7 @@ The candidate package checks cover a typed DAG dependency and cancellation, plus
 protected Job journey. The opt-in real-cluster probe passed stale-UID and nonterminal report
 cases using Docker Desktop Kubernetes 1.36.1 and PostgreSQL 16. It verified worker replacement
 while the original Job was running, trusted stop confirmation, and successor completion.
-These results apply to candidate assemblies. EKS authentication and the full Section 8 acceptance
-catalog have separate qualification scope. [Run the Kubernetes companion probe](../eng/qualification/KubernetesCompanion/README.md)
+These results apply to candidate assemblies. EKS authentication has a separate deployment qualification scope. [Run the Kubernetes companion probe](../eng/qualification/KubernetesCompanion/README.md)
 
 ## Native package qualification
 

@@ -149,6 +149,10 @@ public sealed partial class OpenSpecCorpusGuards
     private const string DagSourceCloseoutLink =
         " [Compiled source closeout and qualification status](artifacts/task-2-1-2-3-source-closeout.md).";
     private static readonly string[] DagSourceCloseoutTasks = ["2.1", "2.2", "2.3"];
+    private const string DagRunQualificationArtifact =
+        "openspec/changes/admit-durable-dag-run-progression/artifacts/task-3-1-final-qualification.md";
+    private const string DagRunQualificationLink =
+        " [Final qualification evidence](artifacts/task-3-1-final-qualification.md).";
     private const string DagBridgeCloseoutArtifact =
         "openspec/changes/reshape-developer-facing-interfaces/artifacts/task-8-4-8-5-compiled-closeout.md";
     private const string DagBridgeCloseoutLink =
@@ -2121,8 +2125,11 @@ public sealed partial class OpenSpecCorpusGuards
         var sourceCloseout = RequireNonEmptyFile(root, DagSourceCloseoutArtifact, "compiled DAG source evidence");
         Sha256(NormalizeLineEndings(File.ReadAllText(sourceCloseout))).Should()
             .Be("27dcc4042997f781ccac05e8b6c6cce3e099a29d48f52b9b98df4820220b2482");
-        foreach (var task in new[] { "3.1", "3.2" })
-            ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, task, OpenTaskState));
+        ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, "3.1", CompleteTaskState));
+        ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, "3.2", OpenTaskState));
+        var qualification = RequireNonEmptyFile(root, DagRunQualificationArtifact, "final DAG qualification");
+        Sha256(NormalizeLineEndings(File.ReadAllText(qualification))).Should()
+            .Be("9e3f199a410bca70d26f094e6599b9569c0f2c57fa3704f92c3128f6895605f6");
         foreach (var task in new[] { "8.4", "8.5" })
             ValidateTaskReference(root, new PostGateTaskReference("reshape-developer-facing-interfaces", task, CompleteTaskState));
         var bridgeCloseout = RequireNonEmptyFile(root, DagBridgeCloseoutArtifact, "compiled bridge and progression evidence");
@@ -2275,6 +2282,16 @@ public sealed partial class OpenSpecCorpusGuards
         }
     }
 
+    private static string BeforeDagRunTaskCloseout(string text, string task, string evidenceLink)
+    {
+        var rows = Regex.Matches(text, $@"(?m)^- \[x\] {Regex.Escape(task)} .+$");
+        rows.Should().ContainSingle();
+        var row = rows[0];
+        row.Value.Should().EndWith(evidenceLink);
+        return text.Remove(row.Index, row.Length)
+            .Insert(row.Index, "- [ ]" + row.Value[5..^evidenceLink.Length]);
+    }
+
     private static void ValidateDagRunContractPlanning(string root)
     {
         RejectedDagRunContractArtifactPins.Should().HaveCount(11);
@@ -2290,14 +2307,8 @@ public sealed partial class OpenSpecCorpusGuards
             if (path == DagRunTasks)
             {
                 foreach (var task in DagSourceCloseoutTasks)
-                {
-                    var rows = Regex.Matches(text, $@"(?m)^- \[x\] {Regex.Escape(task)} .+$");
-                    rows.Should().ContainSingle();
-                    var row = rows[0];
-                    row.Value.Should().EndWith(DagSourceCloseoutLink);
-                    text = text.Remove(row.Index, row.Length)
-                        .Insert(row.Index, "- [ ]" + row.Value[5..^DagSourceCloseoutLink.Length]);
-                }
+                    text = BeforeDagRunTaskCloseout(text, task, DagSourceCloseoutLink);
+                text = BeforeDagRunTaskCloseout(text, "3.1", DagRunQualificationLink);
             }
             Sha256(text).Should().Be(hash, $"whole planning decision {path}, including activated task 1.4, must remain review-bound");
         }
