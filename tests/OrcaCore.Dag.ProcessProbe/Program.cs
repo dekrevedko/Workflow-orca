@@ -39,6 +39,12 @@ internal static class Program
             Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
             return;
         }
+        if (phase is "ready-before-ack" or "ready-after-ack" or "ready-poisoned" or "ready-while-mapper" or "ready-recover")
+        {
+            await DagReadyCrashScenario.RunAsync(phase, provider, connection, schema, statePath, token);
+            Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
+            return;
+        }
         if (phase is "handoff-start-cut" or "handoff-output-cut" or "handoff-recover")
         {
             await DagCrashHandoffScenario.RunAsync(phase, provider, connection, schema, statePath, token);
