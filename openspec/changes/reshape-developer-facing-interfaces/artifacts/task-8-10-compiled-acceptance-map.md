@@ -46,6 +46,12 @@ The table below records the original merged-tree audit. The new provider cases s
 
 The companion replay fixture exposed a durable driver defect in a root loop with one lexical acquisition scope per iteration. The [isolated regression](../../../../tests/OrcaCore.ProviderCertification/ScopedLeaseLoopTests.cs) proves distinct acquired and released tickets on the two visits. When the first scope exits after a timed-out attempt, its quarantine keeps the ticket, the second visit queues under a distinct holder, and exact trusted confirmation permits the next grant. The driver keeps the prior lease records for recovery and resolves the current scope from obligations that still own lexical work.
 
+## Companion Job replay and watcher replacement
+
+- **AC-321 and JS-AC-006.** [Companion replay certification](../../../../tests/OrcaCore.ProviderCertification/CompanionReplayCertification.cs) runs a leased durable loop on [PostgreSQL](../../../../tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlCompanionReplayTests.cs) and [SQL Server](../../../../tests/OrcaCore.Providers.SqlServer.Tests/SqlServerCompanionReplayTests.cs). The fake Job API creates one Job and loses the first response. After owner replacement, the persisted retry fires and the adapter observes the same Job UID, specification, operation ID and protection token. The second visit to the same authored step gets a new operation and Job UID.
+- **JS-AC-007.** The definitionless watcher sends a terminal report before any durable wait is registered or after the wait commits. The replacement owner consumes each report once. The early case resumes before any redelivery. A fresh watcher reconstructs the same envelope and receives `Duplicate`. The journal matches both Job reports to the exact consumed waits.
+- **JS-AC-013 quarantine and JS-AC-010 queued-submit clauses.** The first scope's quarantine retains the original ticket after valid report processing. The next visit queues without a new submit call. The fake API proves the first Job stopped and the trusted confirmation releases its exact ticket before the next Job can start. Other ambiguity and multi-pool schedules have separate coverage to complete.
+
 ## Durable driving and DAG
 
 | ID | Status | Passing compiled evidence | Remaining proof |
