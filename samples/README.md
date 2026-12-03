@@ -14,6 +14,9 @@ The SampleHost uses the in-memory durable provider. Its workflow data is lost
 when the process exits. The durable host logs a warning when this provider is
 selected outside a `Development`, `Test`, or `Testing` environment.
 
+See the [durable approval example](OrcaCore.SampleHost/README.md) for a typed
+start, event wait, scoped resource lease and outbound dispatch.
+
 `OrcaCore.SampleHost/BrokerAdapters` contains compile-checked MassTransit-,
 Rebus-, and SNS/SQS-style application adapters. They demonstrate durable ingress
 acknowledgement and outbound dispatch-result mapping while keeping broker SDKs
