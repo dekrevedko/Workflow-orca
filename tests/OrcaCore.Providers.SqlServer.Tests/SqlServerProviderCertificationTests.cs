@@ -145,6 +145,10 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
         "sqlserver", container.ConnectionString, SqlServerContainerFixture.CreateSchemaName(), TestContext.Current.CancellationToken);
 
     [Fact]
+    public Task DagFacade_MixedOutboxAndPrivateLineageSurviveProcessRestart() => DagProcessRestartCertification.RunMixedOutboxAsync(
+        "sqlserver", container.ConnectionString, SqlServerContainerFixture.CreateSchemaName(), TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task DagFacade_BindingAndLosslessness()
     {
         var schema = SqlServerContainerFixture.CreateSchemaName();

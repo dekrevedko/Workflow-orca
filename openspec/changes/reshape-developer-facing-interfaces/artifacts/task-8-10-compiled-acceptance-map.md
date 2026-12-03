@@ -6,6 +6,15 @@ The [PR unit and provider TRX files](https://github.com/dekrevedko/Workflow-orca
 
 **Covered** means the cited tests together assert the criterion. **Partial** means they assert specific clauses or supporting behavior and leave the listed gap. **Missing** means no passing test exercises the required scenario. The packed journeys and live Kubernetes records provide additional evidence below. The formal Task 8.10 credit is still 0 of 34 with the task open.
 
+## AC-613 and AC-614 follow-up
+
+The shared [process fixture](../../../../tests/OrcaCore.Dag.ProcessProbe/DagMixedOutboxScenario.cs) adds executable evidence through `DagFacade_MixedOutboxAndPrivateLineageSurviveProcessRestart` on [PostgreSQL](../../../../tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs) and [SQL Server](../../../../tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs).
+
+- **AC-613.** The seed process leaves a committed child start without an acknowledgement while the same provider outbox holds the child's continuation, an application workflow event, and lifecycle records. A replacement process uses the shipped pumps to claim and acknowledge the recorded IDs by lane. The application dispatcher sees one typed publication, the internal dispatcher sees lifecycle records, and the recovered child has one start.
+- **AC-614.** The public DAG handle reopens with the same child ID. The provider start event, projection, and checkpoint link that child to the same run as root and parent. A further cold process reads the committed private value through the workflow definition owner and verifies that the public DAG snapshot omits it. The dependent operates on the declared typed output, and the DAG journal carries only the expected mapped input and output values.
+
+The table below records the original merged-tree audit. The new provider cases supply the mixed-dispatch and public lineage proof identified there. The Task 8.10 checkbox and formal compiled attribution still await the rest of the catalog.
+
 ## Durable driving and DAG
 
 | ID | Status | Passing compiled evidence | Remaining proof |

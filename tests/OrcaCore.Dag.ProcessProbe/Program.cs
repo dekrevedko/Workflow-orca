@@ -25,6 +25,12 @@ internal static class Program
             ?? throw new InvalidOperationException("A test connection is required.");
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         var token = timeout.Token;
+        if (phase is "mixed-seed" or "mixed-resume" or "mixed-inspect")
+        {
+            await DagMixedOutboxScenario.RunAsync(phase, provider, connection, schema, statePath, token);
+            Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
+            return;
+        }
         RestartInput.DropOnRead = phase == "incompatible";
         var child = Workflow.Durable<int>(DefinitionId.Parse("1b6a91fa-b922-4bae-9d36-6ff54f5b6e02"), DefinitionVersion.Initial)
             .Init<int>(value => value).Then<Gate>().End(value => value.Value).Build();

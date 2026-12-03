@@ -176,6 +176,10 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
         "postgres", container.GetConnectionString(), "public", TestContext.Current.CancellationToken);
 
     [Fact]
+    public Task DagFacade_MixedOutboxAndPrivateLineageSurviveProcessRestart() => DagProcessRestartCertification.RunMixedOutboxAsync(
+        "postgres", container.GetConnectionString(), "public", TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task DagFacade_BindingAndLosslessness() => DagRunCertification.FacadeBindingsAsync(
         () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
         TestContext.Current.CancellationToken);

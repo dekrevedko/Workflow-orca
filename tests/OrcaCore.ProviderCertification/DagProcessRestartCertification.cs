@@ -5,7 +5,13 @@ namespace OrcaCore.ProviderCertification;
 
 public static class DagProcessRestartCertification
 {
-    public static async Task RunAsync(string provider, string connection, string schema, CancellationToken token)
+    public static Task RunAsync(string provider, string connection, string schema, CancellationToken token) =>
+        RunPhasesAsync(provider, connection, schema, ["create", "incompatible", "cancel", "inspect-cancel"], token);
+
+    public static Task RunMixedOutboxAsync(string provider, string connection, string schema, CancellationToken token) =>
+        RunPhasesAsync(provider, connection, schema, ["mixed-seed", "mixed-resume", "mixed-inspect"], token);
+
+    private static async Task RunPhasesAsync(string provider, string connection, string schema, string[] phases, CancellationToken token)
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "OrcaCore.slnx"))) root = root.Parent;
@@ -16,7 +22,7 @@ public static class DagProcessRestartCertification
         var statePath = Path.Combine(Path.GetTempPath(), "dag-restart-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
-            foreach (var phase in new[] { "create", "incompatible", "cancel", "inspect-cancel" })
+            foreach (var phase in phases)
             {
                 var start = new ProcessStartInfo("dotnet")
                 { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
