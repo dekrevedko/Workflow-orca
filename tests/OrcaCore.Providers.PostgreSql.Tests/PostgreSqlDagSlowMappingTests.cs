@@ -40,4 +40,10 @@ public sealed class PostgreSqlDagSlowMappingTests : IAsyncLifetime
             services => services.GetRequiredService<PostgreSqlWorkflowStore>().DagTransactionClock.TestUtcNow = () => clock.Now,
             TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public Task DagScheduler_RetainsReceiptAcrossCapacityDeferral() =>
+        DagRunCertification.RetainsReceiptAcrossCapacityDeferralAsync(
+            () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            TestContext.Current.CancellationToken);
 }

@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 565,
-    "physicalDeclarations": 1980,
-    "activeFiles": 409,
-    "activeDeclarations": 1292,
+    "physicalFiles": 566,
+    "physicalDeclarations": 1983,
+    "activeFiles": 410,
+    "activeDeclarations": 1295,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -2526,6 +2526,12 @@
       "declarations": 0
     },
     {
+      "source": "tests/OrcaCore.ProviderCertification/DagCapacityRetryCertification.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
       "source": "tests/OrcaCore.ProviderCertification/DagDiscoveryCacheCertification.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
@@ -2715,7 +2721,7 @@
       "source": "tests/OrcaCore.ProviderCertification/InMemoryDagSlowMappingTests.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/InMemoryGovernanceRetryTests.cs",
@@ -3099,7 +3105,7 @@
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDagSlowMappingTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlEventStoreTests.cs",
@@ -3267,7 +3273,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDagSlowMappingTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerGovernanceRetryTests.cs",

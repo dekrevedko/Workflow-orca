@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using OrcaCore.Abstractions.Providers;
 using OrcaCore.Providers.InMemory;
 using OrcaCore.TestSupport;
 using Xunit;
@@ -29,5 +30,15 @@ public sealed class InMemoryDagSlowMappingTests
         await DagRunCertification.RetainsReceiptAcrossVersionConflictAsync(
             () => new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().AddSingleton(store.GetType(), store),
             () => clock.Now, clock.Advance, null, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task DagScheduler_RetainsReceiptAcrossCapacityDeferral()
+    {
+        await using var storage = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var store = storage.GetRequiredService<IWorkflowEventStore>();
+        await DagRunCertification.RetainsReceiptAcrossCapacityDeferralAsync(
+            () => new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().AddSingleton(store.GetType(), store),
+            TestContext.Current.CancellationToken);
     }
 }

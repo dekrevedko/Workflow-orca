@@ -33,4 +33,13 @@ public sealed class SqlServerDagSlowMappingTests(SqlServerContainerFixture conta
             services => services.GetRequiredService<SqlServerWorkflowStore>().DagTransactionClock.TestUtcNow = () => clock.Now,
             TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public Task DagScheduler_RetainsReceiptAcrossCapacityDeferral()
+    {
+        var schema = SqlServerContainerFixture.CreateSchemaName();
+        return DagRunCertification.RetainsReceiptAcrossCapacityDeferralAsync(
+            () => new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(new(container.ConnectionString, schema)),
+            TestContext.Current.CancellationToken);
+    }
 }
