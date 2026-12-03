@@ -18,10 +18,13 @@ public sealed partial class OpenSpecCorpusGuards
         ["docs/prerelease-notes.md"] = "404b9d216a2f61838816763c56199f9f10a93897c02d10a471d8af87236245aa"
     };
 
-    private static string BeforeDurableStateQuerySynchronization(string root, string path, string current) =>
-        DurableStateQueryDeclarations.TryGetValue(path, out var expected) && Sha256(current) == expected
+    private static string BeforeDurableStateQuerySynchronization(string root, string path, string current)
+    {
+        current = BeforeV1ReleaseStatus(root, path, current);
+        return DurableStateQueryDeclarations.TryGetValue(path, out var expected) && Sha256(current) == expected
             ? DagFacadeApprovedHistory.TextAt(root, DurableStateQueryProposal, path)
             : current;
+    }
 
     private static string BeforeDurableStateQueryApi(string current)
     {
@@ -50,7 +53,8 @@ public sealed partial class OpenSpecCorpusGuards
         foreach (var (path, expected) in DurableStateQueryDeclarations)
         {
             var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
-            Sha256(current).Should().Be(expected, "the reviewed durable state-query declaration at {0}", path);
+            Sha256(BeforeV1ReleaseStatus(root, path, current))
+                .Should().Be(expected, "the reviewed durable state-query declaration at {0}", path);
         }
 
         var prior = DagFacadeApprovedHistory.TextAt(root, DurableStateQueryProposal, DurableStateQueryCanonical);

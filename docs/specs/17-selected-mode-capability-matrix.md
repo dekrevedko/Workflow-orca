@@ -1,16 +1,17 @@
 # 17. Selected-Mode Capability and Signature Matrix
 
-Status: **normative first-release planning baseline with a Section 7B amendment pending independent
-approval**, revised 2026-08-01. Product tasks 7.24–7.34 remain blocked until task 7.23 records that
-approval. The live remediation and Phase 0 route is
-[Review E remediation and Phase 00 status](../review/developer-facing-interface-v1-simplification-review-e-remediation-and-phase-00-status-2026-07-19.md).
+Status: **normative first-release baseline**. The Section 7B messaging and workflow-catalog
+amendment is approved and synchronized. The [readiness notes](../production-readiness.md) track
+source qualification and published releases. The
+[Review E remediation and Phase 00 status](../review/developer-facing-interface-v1-simplification-review-e-remediation-and-phase-00-status-2026-07-19.md)
+records the earlier planning checkpoint.
 The approved root-only fan-out boundary remains recorded in the
 [root-only fan-out decision and final revalidation](../review/developer-facing-interface-v1-root-only-fan-out-decision-and-revalidation-2026-07-19.md).
 
 This document is the single public authoring, compiler, package, and concurrency contract
 shared by `reshape-developer-facing-interfaces` and `add-runtime-concurrency-limits`. Source,
 tests, samples, task plans, or review fixtures that conflict with it are non-conforming. OrcaCore
-has not shipped; superseded provisional members are deleted rather than aliased, deprecated, or
+publishes prereleases. Superseded provisional members are deleted rather than aliased, deprecated, or
 left as placeholders.
 
 ## 17.1 Selected-mode capability matrix

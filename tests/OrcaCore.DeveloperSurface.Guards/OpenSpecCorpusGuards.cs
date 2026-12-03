@@ -1679,6 +1679,7 @@ public sealed partial class OpenSpecCorpusGuards
             activeCapabilityDirectories);
 
         ValidateDurableStateQuerySynchronization(root);
+        ValidateV1ReleaseStatus(root);
         PreserveRuntimeConcurrencyStrayDisposition(root, changesRoot);
     }
 
@@ -5824,6 +5825,46 @@ public sealed partial class OpenSpecCorpusGuards
         File.Exists(path).Should().BeTrue($"{description} must exist at '{relativePath}'");
         new FileInfo(path).Length.Should().BeGreaterThan(0, $"{description} must not be empty");
         return path;
+    }
+
+    private const string V1ReleaseStatusEdits =
+        "openspec/changes/reshape-developer-facing-interfaces/artifacts/task-9-release-status-edits.json";
+
+    private static JsonElement ReadV1ReleaseStatusEdits(string root)
+    {
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, V1ReleaseStatusEdits)));
+        Sha256(text).Should().Be("7f3e682c33a2598e6b67b9fb768156b7617cb3ed3704e092949e4994965eb8a4");
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
+    }
+
+    private static string BeforeV1ReleaseStatus(string root, string path, string current)
+    {
+        if (path is not ("README.md" or "docs/README.md" or
+            "docs/active-implementation-index.md" or "docs/end-to-end-plan.md" or
+            "docs/implementation/developer-facing-interface-refactor-phased-plan-2026-07-14.md" or "docs/packages.md" or
+            "docs/production-readiness.md" or "docs/project-technical-overview.md" or
+            "docs/specs/17-selected-mode-capability-matrix.md"))
+            return current;
+
+        foreach (var edit in ReadV1ReleaseStatusEdits(root).GetProperty(path).EnumerateArray())
+        {
+            var after = edit.GetProperty("after").GetString()!;
+            if (!current.Contains(after, StringComparison.Ordinal)) continue;
+            current.Split(after, StringSplitOptions.None).Should().HaveCount(2);
+            current = current.Replace(after, edit.GetProperty("before").GetString()!, StringComparison.Ordinal);
+        }
+        return current;
+    }
+
+    private static void ValidateV1ReleaseStatus(string root)
+    {
+        foreach (var row in ReadV1ReleaseStatusEdits(root).EnumerateObject())
+        {
+            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, row.Name)));
+            foreach (var edit in row.Value.EnumerateArray())
+                current.Split(edit.GetProperty("after").GetString()!, StringSplitOptions.None).Should().HaveCount(2);
+        }
     }
 
     private static void RequireApprovalEvidence(

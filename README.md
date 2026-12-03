@@ -141,7 +141,7 @@ GitHub release download feed.
 
 ## Remaining work
 
-- Durable DAG execution is incomplete; package availability does not complete its implementation gates.
+- Source builds include typed DAG execution and its local provider qualification. See the [release and deployment boundaries](docs/production-readiness.md).
 - Released preview.2 retains issue #3's unsupported trimming/AOT profiles. Preview.3
   qualifies issue #13's bounded ephemeral recipe on the two tested x64 platforms.
   See [native support and startup requirements](docs/ephemeral-native-support.md).

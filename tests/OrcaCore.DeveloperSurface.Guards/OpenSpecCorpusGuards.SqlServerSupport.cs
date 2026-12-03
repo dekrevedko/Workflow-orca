@@ -87,6 +87,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static string BeforeSupportGuideUpdates(string root, string path, string current)
     {
+        current = BeforeV1ReleaseStatus(root, path, current);
         if (path == "docs/packages.md")
         {
             Sha256(current).Should().Be("6ffe6bd0b5eafc879fddc313bbea6b1003d7acffcf9061cea22f64ddf0749e8a",
