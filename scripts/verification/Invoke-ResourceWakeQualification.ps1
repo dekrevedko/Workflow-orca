@@ -8,9 +8,9 @@ $revision=Assert-EphemeralRepositoryClean $repo
 $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,$repo))
 $runtimePath='verification/tla/resource-coverage/R04-runtime-inventory.json'
 $modelPath='verification/tla/resource-coverage/R04-model-inventory.json'
-if((Get-FileHash $runtimePath).Hash -ine '36356e0f6022a19c825e1afec38db4708addf0d1bbb84e36152846b24a2477fa' -or
+if((Get-FileHash $runtimePath).Hash -ine '5657657a33c51330927994471e0b12dd2c75f6108fd0b5c52f4700e2d31229de' -or
    (Get-FileHash $modelPath).Hash -ine 'd827195148e30b91b314c4d798e25316c18479c3a3e75aede2fc5dd02810a635' -or
-   (Get-FileHash 'scripts/verification/test_resource_wake_controls.py').Hash -ine '3d18c14e2db6a231720fe9dd4bb2ef1ef50d5cce10d0ad11490d7c85a10629ee'){
+   (Get-FileHash 'scripts/verification/test_resource_wake_controls.py').Hash -ine '64f4a23bbfe66e6129a3b8ce88c942943c75050b6a31ddf214d0120a4b914fb7'){
     throw '[R04.ReviewedInputs] Reviewed runtime/model/control identity changed.'
 }
 $runtime=Get-Content $runtimePath -Raw|ConvertFrom-Json
