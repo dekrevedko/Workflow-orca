@@ -11,6 +11,9 @@ public static class DagProcessRestartCertification
     public static Task RunMixedOutboxAsync(string provider, string connection, string schema, CancellationToken token) =>
         RunPhasesAsync(provider, connection, schema, ["mixed-seed", "mixed-resume", "mixed-inspect"], token);
 
+    public static Task RunDiamondAsync(string provider, string connection, string schema, CancellationToken token) =>
+        RunPhasesAsync(provider, connection, schema, ["diamond-seed", "diamond-resume"], token);
+
     private static async Task RunPhasesAsync(string provider, string connection, string schema, string[] phases, CancellationToken token)
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);

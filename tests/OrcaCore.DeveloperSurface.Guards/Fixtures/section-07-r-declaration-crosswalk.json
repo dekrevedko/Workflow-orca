@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 522,
-    "physicalDeclarations": 1934,
-    "activeFiles": 366,
-    "activeDeclarations": 1246,
+    "physicalFiles": 526,
+    "physicalDeclarations": 1936,
+    "activeFiles": 370,
+    "activeDeclarations": 1248,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -562,6 +562,18 @@
       "ownerProject": "tests/OrcaCore.Core.Tests/OrcaCore.Core.Tests.csproj",
       "status": "active",
       "declarations": 2
+    },
+    {
+      "source": "tests/OrcaCore.Dag.ProcessProbe/DagDiamondEventProbe.cs",
+      "ownerProject": "tests/OrcaCore.Dag.ProcessProbe/OrcaCore.Dag.ProcessProbe.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.Dag.ProcessProbe/DagDiamondScenario.cs",
+      "ownerProject": "tests/OrcaCore.Dag.ProcessProbe/OrcaCore.Dag.ProcessProbe.csproj",
+      "status": "active",
+      "declarations": 0
     },
     {
       "source": "tests/OrcaCore.Dag.ProcessProbe/DagMixedOutboxScenario.cs",
@@ -2886,6 +2898,12 @@
       "declarations": 1
     },
     {
+      "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDagDiamondTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDagMixedOutboxTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
@@ -3004,6 +3022,12 @@
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
       "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDagDiamondTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "active",
+      "declarations": 1
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDagMixedOutboxTests.cs",

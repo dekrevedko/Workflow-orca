@@ -15,6 +15,14 @@ The shared [process fixture](../../../../tests/OrcaCore.Dag.ProcessProbe/DagMixe
 
 The table below records the original merged-tree audit. The new provider cases supply the mixed-dispatch and public lineage proof identified there. The Task 8.10 checkbox and formal compiled attribution still await the rest of the catalog.
 
+## Typed diamond and parked-child follow-up
+
+`DagFacade_TypedDiamondAndParkedAdmissionSurviveProcessRestart` runs the same [typed scenario](../../../../tests/OrcaCore.Dag.ProcessProbe/DagDiamondScenario.cs) on [PostgreSQL](../../../../tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDagDiamondTests.cs) and [SQL Server](../../../../tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDagDiamondTests.cs).
+
+- **AC-606, AC-610 and JS-AC-001.** A typed root feeds two branches. Both branch completions reach the provider append boundary before either can commit. The real DAG journal shows both successful joins, one dependent ready transition in the second join, and one mapped-input admission afterward. The dependent uses the run input and both direct outputs. Its child starts once with the committed mapped bytes.
+- **AC-528's DAG clause and AC-609.** A resultless prerequisite and a sidecar occupy both DAG slots in persisted workflow waits before process replacement. The workflow path limit is three, separately configured from the two DAG slots. On the replacement process, an unblocked marker proves the fresh discovery pass visited the parked run. The waiting children retain their IDs and waits, and an independent ready node acquires a slot after the sidecar joins while the prerequisite stays parked.
+- **DR-AC-008, AC-615, AC-617 and JS-AC-017.** The resultless prerequisite gates the typed diamond without publishing an output. Public handles observe authored-order terminal snapshots and typed results. The integrated cancellation and mixed-outcome snapshot checks and negative `OutputOf` compile case remain separate.
+
 ## Durable driving and DAG
 
 | ID | Status | Passing compiled evidence | Remaining proof |
