@@ -25,6 +25,12 @@ internal static class Program
             ?? throw new InvalidOperationException("A test connection is required.");
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         var token = timeout.Token;
+        if (phase is "handoff-start-cut" or "handoff-output-cut" or "handoff-recover")
+        {
+            await DagCrashHandoffScenario.RunAsync(phase, provider, connection, schema, statePath, token);
+            Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
+            return;
+        }
         if (phase is "diamond-seed" or "diamond-resume")
         {
             await DagDiamondScenario.RunAsync(phase, provider, connection, schema, statePath, token);
