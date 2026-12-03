@@ -638,6 +638,12 @@ public sealed class WorkflowStateTypeMismatchException : OrcaCoreException
     public Type RequestedType { get; }
     public Type RegisteredType { get; }
 }
+
+public sealed class WorkflowStateUnavailableException : OrcaCoreException
+{
+    internal WorkflowStateUnavailableException(InstanceId instanceId);
+    public InstanceId InstanceId { get; }
+}
 ```
 
 `TBuilder` denotes the selected-mode builder on which a non-fan-out member appears;
@@ -1853,6 +1859,7 @@ All public `OrcaCoreException` codes and runtime failure projection codes are fi
 | `WF-DEADLINE-EXCEEDED` | `WorkflowDeadlineExceededException` |
 | `WF-WAIT-AMBIGUOUS` | `AmbiguousWaitRegistrationException` |
 | `WF-STATE-TYPE-MISMATCH` | `WorkflowStateTypeMismatchException` |
+| `WF-STATE-UNAVAILABLE` | `WorkflowStateUnavailableException` |
 | `WF-LEASE-LOST` | `LeaseLostException` |
 | `WF-RESOURCE-POOL-NOT-CONFIGURED` | `ResourcePoolNotConfiguredException` |
 | `WF-INSTANCE-NOT-FOUND` | `WorkflowInstanceNotFoundException` |
@@ -3159,7 +3166,10 @@ or result variant grants no runtime authority. Query values are fixed-codec deta
 contract; absence and mismatch use `WorkflowInstanceNotFoundException` and
 `WorkflowInstanceDefinitionMismatchException` rather than an untyped null.
 `GetStateAsync<TState>` returns only the last-committed root state and fails with a typed state-type
-mismatch; it never exposes private branch/item or in-flight attempt copies. `GetOutputAsync` remains
+mismatch; it never exposes private branch/item or in-flight attempt copies. A correct-type durable
+state query whose checkpoint read observed absence raises `WorkflowStateUnavailableException`
+when the instance projection exists. The exception carries the instance identity. A missing
+projection raises `WorkflowInstanceNotFoundException`. `GetOutputAsync` remains
 a nonblocking pending/available/unavailable snapshot query. `WaitForOutputAsync` subscribes
 before its first authoritative read, returns detached successful output, and throws
 `WorkflowOutputUnavailableException` carrying terminal status/failure when no output can exist.

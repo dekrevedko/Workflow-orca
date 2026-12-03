@@ -199,8 +199,9 @@ expires before initialization finishes, the instance becomes `TimedOut`.
 
 Both outcomes can occur before the first state checkpoint. In that case,
 `GetStateAsync<TState>()` with the declared state type throws
-`InvalidOperationException` because there is no readable committed state
-checkpoint. Earlier builds could run `Init` after the deadline and store its
+`WorkflowStateUnavailableException` (`WF-STATE-UNAVAILABLE`), which carries the
+instance ID. A missing instance instead throws `WorkflowInstanceNotFoundException`.
+Earlier builds could run `Init` after the deadline and store its
 result, including a default value, in the timeout checkpoint. Use
 `GetSnapshotAsync()` to read the terminal status and diagnostic.
 

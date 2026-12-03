@@ -221,6 +221,10 @@ public sealed class DurableOutputObservationTests : IDisposable
         {
             var error = await Assert.ThrowsAsync<WorkflowInstanceNotFoundException>(() => waiting.WaitAsync(Watchdog, token));
             Assert.Equal(local.InstanceId, error.InstanceId);
+            var stateError = await Assert.ThrowsAsync<WorkflowInstanceNotFoundException>(
+                () => local.GetStateAsync<int>(token).AsTask());
+            Assert.Equal(local.InstanceId, stateError.InstanceId);
+            Assert.Equal("WF-INSTANCE-NOT-FOUND", stateError.Code);
         }
         else
         {

@@ -1732,6 +1732,8 @@ type public sealed class OrcaCore.WorkflowStateTypeMismatchException : [OrcaCore
   property [OrcaCore]OrcaCore.InstanceId! InstanceId { get:public }
   property [System.Private.CoreLib]System.Type! ActualType { get:public }
   property [System.Private.CoreLib]System.Type! RequestedType { get:public }
+type public sealed class OrcaCore.WorkflowStateUnavailableException : [OrcaCore]OrcaCore.OrcaCoreException~ attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  property [OrcaCore]OrcaCore.InstanceId! InstanceId { get:public }
 type public enum OrcaCore.WorkflowTerminationStatus : [System.Private.CoreLib]System.Int32
   field public [System.Private.CoreLib]System.Int32 value__
   field public const [OrcaCore]OrcaCore.WorkflowTerminationStatus AlreadyTerminal = 1

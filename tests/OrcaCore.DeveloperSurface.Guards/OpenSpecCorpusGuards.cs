@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "a11d262680d7fb4538ee1cbe4c68ce05de5093dc5184068fa0a94e93ce253efc";
+        "fc94d0a12c2605ae180bf28d4fd657ccc9679bc1f0b9ad4ec6659ec3ffc9a8a8";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -380,9 +380,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "6f5f5bc5b3d31fbac2918c0ab090aaaa3320a203c24324c4f636e334038d3536";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 59;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 61;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "e9001546abacf1523dcf4c38190d7ece87e8fa2aa2e2f7413fb9666305f67c01";
+        "73a039d4a99276b604c58be235b0f7806d3aad8b66e17bf723d6d4bd0bbe10dd";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -503,7 +503,11 @@ public sealed partial class OpenSpecCorpusGuards
             ("openspec/changes/support-ephemeral-native-aot/artifacts/task-2-3-r1-openspec-provenance-2026-10-26.md",
                 "17a708272839f1319d0cdcf2aeee6438d98d0855f6202038f5217275a0428c05"),
             ("openspec/changes/support-ephemeral-native-aot/artifacts/task-2-4-boundary-openspec-provenance-2026-10-27.md",
-                "a6c69937b197e814462d918f42735f02757c08579715d9619a80f3f9dd985ace")
+                "a6c69937b197e814462d918f42735f02757c08579715d9619a80f3f9dd985ace"),
+            ("openspec/changes/bound-dag-observer-admission/artifacts/sync-openspec-provenance-2026-12-02.md",
+                "a11d262680d7fb4538ee1cbe4c68ce05de5093dc5184068fa0a94e93ce253efc"),
+            ("openspec/changes/define-durable-state-unavailability/artifacts/contract-openspec-provenance-2026-12-03.md",
+                "8b1434d78f7506248328f24491dd00910f2f543dc76de1a54780a32c613616f1"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -1672,6 +1676,7 @@ public sealed partial class OpenSpecCorpusGuards
             activeDeltaRequirements,
             activeCapabilityDirectories);
 
+        ValidateDurableStateQuerySynchronization(root);
         PreserveRuntimeConcurrencyStrayDisposition(root, changesRoot);
     }
 
@@ -4982,6 +4987,8 @@ public sealed partial class OpenSpecCorpusGuards
             var path = RelativePath(root, specPath);
             var currentHeadings = DagObserverOwners.Where(owner => path == $"openspec/specs/{owner.Capability}/spec.md")
                 .Select(owner => owner.Heading).ToHashSet(StringComparer.Ordinal);
+            if (path == DurableStateQueryCanonical)
+                currentHeadings.Add(DurableStateQueryRequirement);
             if (currentHeadings.Count != 0)
                 requirements = requirements.Where(block => !currentHeadings.Contains(block.Requirement))
                     .Concat(ReadRequirementBlocks(root, specPath, isDelta: false)
@@ -5157,7 +5164,7 @@ public sealed partial class OpenSpecCorpusGuards
         var fidelity = ReadFidelityContract(root);
         var previous = PriorValueFidelityCanonical(root, beforeObservation, fidelity);
         var rows = activeDeltaRequirements
-            .Select(requirement => requirement.Change == DagObserverChange
+            .Select(requirement => requirement.Change is DagObserverChange or DurableStateQueryChange
                 ? ClassifyProvenance(canonicalRequirements, requirement)
                 : AfterAmendment(canonicalRequirements, beforeDagObserver, requirement,
                     requirement.Change == SqlSupportChange

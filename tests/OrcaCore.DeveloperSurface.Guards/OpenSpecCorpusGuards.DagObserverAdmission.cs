@@ -39,6 +39,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     internal static string BeforeDagObserverSynchronization(string root, string path, string current)
     {
+        current = BeforeDurableStateQuerySynchronization(root, path, current);
         if (!path.StartsWith("docs/specs/", StringComparison.Ordinal) &&
             !path.StartsWith("openspec/specs/", StringComparison.Ordinal) &&
             path != "docs/implementation/01-solution-architecture.md") return current;
@@ -65,7 +66,8 @@ public sealed partial class OpenSpecCorpusGuards
         foreach (var (path, expected) in ReadDagObserverDocuments(root))
         {
             var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
-            Sha256(current).Should().Be(expected, "the exact synchronized DAG observer declaration at {0}", path);
+            Sha256(BeforeDurableStateQuerySynchronization(root, path, current)).Should()
+                .Be(expected, "the exact synchronized DAG observer declaration at {0}", path);
         }
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (capability, heading, predecessors) in DagObserverOwners)

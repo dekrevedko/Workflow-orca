@@ -777,3 +777,18 @@ not joined by the step are outside engine physical-settlement proof.
 #### Scenario: A provisional start aborts without returning a handle
 - **WHEN** initialization succeeded but start cancellation, a later exception or Stopping prevents accepted publication while physical work remains
 - **THEN** no public settlement handle is fabricated; the existing abort fence and host join retain all work until physical settlement in both retention modes
+
+### Requirement: Durable state reads distinguish checkpoint absence
+For a durable `GetStateAsync<TState>` query using the bound state type, an absent checkpoint followed by an existing instance projection SHALL raise `WorkflowStateUnavailableException` with code `WF-STATE-UNAVAILABLE` and the instance identity. On the absent-checkpoint path, a missing projection SHALL raise `WorkflowInstanceNotFoundException`. The requested type SHALL be validated first. Present checkpoints SHALL retain existing validation and detached decoding. Provider errors, cancellation and invalid checkpoint format or payload SHALL retain their own outcomes.
+
+#### Scenario: A durable instance has no committed root state
+- **WHEN** a correct-type query observes no checkpoint for an existing durable instance, including a pending start, a failed initialization, or a deadline before committed state
+- **THEN** the state query raises `WorkflowStateUnavailableException`, and callers can use `GetSnapshotAsync` to inspect lifecycle status
+
+#### Scenario: First state commits during the absence check
+- **WHEN** a state read observes no checkpoint and the first checkpoint commits before the existence read returns an existing instance
+- **THEN** the query reports the observed state absence and a subsequent query can return a detached copy of the committed state
+
+#### Scenario: No projection exists for a retained handle
+- **WHEN** the state read finds no checkpoint and no projection for the handle's instance
+- **THEN** it raises `WorkflowInstanceNotFoundException`
