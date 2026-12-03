@@ -525,12 +525,33 @@ public static partial class DagRunCertification
         var subscription = new DagRunSubscriptionV1(Guid.Parse("00000000-0000-0000-0000-000000000001"), host, start.RunId, new(1), TimeSpan.FromSeconds(5));
         (await store.SubscribeDagRunAsync(subscription, token)).Outcome.Should()
             .Be(DagRunSubscribeOutcomeV1.Subscribed);
+        var departing = subscription with { SubscriptionId = Guid.NewGuid(), RecipientHostId = Guid.NewGuid() };
+        (await store.SubscribeDagRunAsync(departing, token)).Outcome.Should().Be(DagRunSubscribeOutcomeV1.Subscribed);
         var fence = (await store.AcquireDagRunLeaseAsync(Request(start.RunId), token)).Fence!;
         var first = Admit(start, fence);
         (await store.AppendAsync(first, token)).IsSuccess.Should().BeTrue();
         await store.ReleaseDagRunLeaseAsync(fence, token);
         var request = new OutboxClaimRequest(1000, now(), TimeSpan.FromSeconds(10))
             { RecipientHostId = host, KindSelector = OutboxKindSelector.Including(["dag-run-ready-v1"]) };
+        var operations = (IWorkflowOperationalStore)store;
+        var beforeUnsubscribe = (await operations.GetOperatorStatisticsAsync(token)).Pressure;
+        beforeUnsubscribe.ActiveDagObserverCount.Should().Be(2);
+        beforeUnsubscribe.DagObserverPendingCount.Should().Be(2);
+        await store.UnsubscribeDagRunAsync(departing.SubscriptionId, host, token);
+        (await operations.GetOperatorStatisticsAsync(token)).Pressure.Should().Be(beforeUnsubscribe);
+
+        await store.UnsubscribeDagRunAsync(departing.SubscriptionId, departing.RecipientHostId, token);
+        var afterUnsubscribe = (await operations.GetOperatorStatisticsAsync(token)).Pressure;
+        afterUnsubscribe.ActiveDagObserverCount.Should().Be(1);
+        afterUnsubscribe.DagObserverPendingCount.Should().Be(1);
+        afterUnsubscribe.InternalDagPendingCount.Should().Be(beforeUnsubscribe.InternalDagPendingCount);
+        var remaining = await outbox.ClaimAsync(request with { RecipientHostId = departing.RecipientHostId }, token);
+        remaining.Should().NotBeEmpty("unaddressed progression hints survive unsubscribe");
+        remaining.Should().OnlyContain(write => write.RecipientHostId == null && write.DagRunSubscriptionId == null,
+            "the departing host's unclaimed notice was removed immediately");
+        foreach (var write in remaining)
+            (await outbox.ReleaseAsync(write.OutboxRecordId, write.DispatchAttempt, token)).Should().BeTrue();
+
         var notices = await outbox.ClaimAsync(request, token);
         var addressed = notices.Single(w => w.DagRunSubscriptionId == subscription.SubscriptionId);
         advance(TimeSpan.FromSeconds(6));
