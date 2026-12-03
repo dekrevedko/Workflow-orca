@@ -23,10 +23,16 @@ internal static class Program
         var statePath = args[3];
         var connection = Environment.GetEnvironmentVariable("ORCA_DAG_PROBE_CONNECTION")
             ?? throw new InvalidOperationException("A test connection is required.");
-        // The resource-budget run can include the normal one-minute promotion sweep.
-        var limit = phase == "resource-budget" ? TimeSpan.FromSeconds(150) : TimeSpan.FromSeconds(90);
+        // These runs can include the normal one-minute promotion sweep.
+        var limit = phase is "resource-budget" or "companion-reconcile" ? TimeSpan.FromSeconds(150) : TimeSpan.FromSeconds(90);
         using var timeout = new CancellationTokenSource(limit);
         var token = timeout.Token;
+        if (phase is "companion-label-cut" or "companion-reconcile")
+        {
+            await CompanionUnlabelledJobScenario.RunAsync(phase, provider, connection, schema, statePath, token);
+            Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
+            return;
+        }
         if (phase == "resource-budget")
         {
             await DagResourceBudgetScenario.RunAsync(provider, connection, schema, token);

@@ -16,6 +16,10 @@ public sealed class SqlServerDagDiamondTests(SqlServerContainerFixture container
     public Task DagFacade_SeparatesResourceBudgetFromNodeAdmissionAcrossRestart() => DagProcessRestartCertification.RunResourceBudgetAsync(
         "sqlserver", container.ConnectionString, SqlServerContainerFixture.CreateSchemaName(), TestContext.Current.CancellationToken);
 
+    [Fact]
+    public Task Companion_QuarantineIsDiscoverableAfterWorkerDiesBeforeJobLabelling() => DagProcessRestartCertification.RunUnlabelledJobAsync(
+        "sqlserver", container.ConnectionString, SqlServerContainerFixture.CreateSchemaName(), TestContext.Current.CancellationToken);
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

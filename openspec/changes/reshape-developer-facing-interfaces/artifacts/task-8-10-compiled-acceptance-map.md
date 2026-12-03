@@ -68,6 +68,15 @@ The companion replay fixture exposed a durable driver defect in a root loop with
 
 The provider timers, journal and resource state are real. The Job deadline is simulated by the fake API.
 
+## Companion recovery before Job labelling
+
+The [unlabelled Job process scenario](../../../../tests/OrcaCore.Dag.ProcessProbe/CompanionUnlabelledJobScenario.cs) runs through `Companion_QuarantineIsDiscoverableAfterWorkerDiesBeforeJobLabelling` on [PostgreSQL](../../../../tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDagDiamondTests.cs) and [SQL Server](../../../../tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDagDiamondTests.cs). A worker process is killed after creating a Job in the external fake API and before writing a separate protection label.
+
+- **JS-AC-013.** The replacement process verifies the Job's operation against the committed in-flight attempt, then cancels the workflow. A delete acknowledgement and a terminal replacement at the same Job name leave the original ticket held and the successor queued without submission. Exact terminal proof for the original UID releases the ticket. The existing `ResourceOwnership_ProcessDeath` cases prove same-attempt recovery at the deadline boundary, and the settlement protocol proves no overlap on in-process retry.
+- **JS-AC-014.** Exact stop releases once. Both the same proof and a second ID receive `AlreadyConfirmed`. A fresh ID targeting the live successor receives `NotConfirmable`. The previous bound ID receives `ConfirmationConflict` and leaves its exact ticket held. After normal completion the successor's token receives `TokenNotFound`. The standalone confirmation suite also checks an unknown token.
+- **JS-AC-015.** The provider review sweep marks the original due ticket and audits the review once. A fresh host reads the audit and the successor stays queued with no available capacity until exact stop confirmation.
+- **JS-AC-018.** A definitionless companion discovers the quarantine through `EnumerateOutstandingAsync`. It derives the Job name from the discovered token and checks the exact created UID and operation before confirming stop. The fake API supplies the external observations and does not store the token label at the crash cut. The previously cited wait cases supply notification and caller cancellation evidence.
+
 ## Durable driving and DAG
 
 | ID | Status | Passing compiled evidence | Remaining proof |

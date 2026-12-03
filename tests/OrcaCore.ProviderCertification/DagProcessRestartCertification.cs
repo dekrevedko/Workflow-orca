@@ -18,6 +18,10 @@ public static class DagProcessRestartCertification
     public static Task RunResourceBudgetAsync(string provider, string connection, string schema, CancellationToken token) =>
         RunPhasesAsync(provider, connection, schema, ["resource-budget"], token, phaseTimeout: TimeSpan.FromMinutes(3));
 
+    public static Task RunUnlabelledJobAsync(string provider, string connection, string schema, CancellationToken token) =>
+        RunPhasesAsync(provider, connection, schema, ["companion-label-cut", "companion-reconcile"], token, "companion-label-cut",
+            TimeSpan.FromMinutes(3));
+
     public static Task RunCrashHandoffAsync(string provider, string connection, string schema, bool successfulOutputCommitted, CancellationToken token)
     {
         var cut = successfulOutputCommitted ? "handoff-output-cut" : "handoff-start-cut";
