@@ -316,7 +316,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-      "sha256": "0b09db0bc992f1dc6bc26516acd5e38ee145d76856fbca5c84f1228304dfa639"
+      "sha256": "7b8c26e7a0aa926a4fed9b5117695df39c8f3209ecaf007c99aa503811db34b6"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceGovernanceCertificationTests.cs",
@@ -348,7 +348,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-      "sha256": "c95a0550b321c0ecae38cff67d1560983aaabf9f02afa3cdf6c9925573d9742e"
+      "sha256": "d58e31fffb5b57569f173007673a7c3c3b2fb14a5b43312cb34d0d375d036dc4"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceOwnershipProcessTests.cs",
@@ -374,15 +374,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "ac62aa4d4de691a1f8ab2e6a9bca20b38cedca8aa984d081baa9b544a29926f6"
+      "sha256": "3a73eac392ff2cbcd6e67d5656e1ef686d378088390f8ed1aab02ac07afcd633"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "09d6bff6b94bf6bfe64b64a1bb3effc05ac54351369314271b87a2c696e9382e"
+      "sha256": "663de7b7e16f7f3d8a958d2d51337d20c36210e3e43c7a3c1ecc91b3cd27be4e"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "0f29ecaeb3095bca67bf43ef9d415edb38de074c5d52a9313025490f5bd8df9a"
+      "sha256": "9b809124386235a5dfad0df156bcd7fd6bc7323643184019e561f0d68339928e"
     }
   ],
   "groups": [

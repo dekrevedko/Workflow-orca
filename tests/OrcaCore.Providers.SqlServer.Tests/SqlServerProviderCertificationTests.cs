@@ -198,6 +198,15 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
     }
 
     [Fact]
+    public Task DagScheduler_UsesOnlyDirectDetachedResultfulOutputs()
+    {
+        var schema = SqlServerContainerFixture.CreateSchemaName();
+        return DagRunCertification.UsesOnlyDirectDetachedResultfulOutputsAsync(
+            () => new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(new(container.ConnectionString, schema)),
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public Task DagScheduler_ClassifiesMapperFaultsAndHostStop()
     {
         var schema = SqlServerContainerFixture.CreateSchemaName();
