@@ -216,6 +216,12 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
             restartScheduler, TestContext.Current.CancellationToken);
 
     [Fact]
+    public Task DagScheduler_EagerlyDecodesUnusedDependencyAndPreservesNull() =>
+        DagRunCertification.EagerlyDecodesUnusedDependencyAndPreservesNullAsync(
+            () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task DagScheduler_ProgressesTwoRunsAndCancelsBlockedMapper() =>
         DagRunCertification.ShippedScheduler_ProgressesTwoRunsAndCancelsTheBlockedMapperAsync(
             new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
