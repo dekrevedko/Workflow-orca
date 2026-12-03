@@ -164,8 +164,9 @@ public static partial class DagRunCertification
                     joined.TrySetResult();
             }
         };
+        var plan = graph.Build();
         using var host = FacadeHost(provider, probe, child, gate, dagLimit: 2);
-        var definition = host.Services.GetRequiredService<IDagDefinitionRegistry>().Register(graph.Build()).GetHandleOrThrow();
+        var definition = host.Services.GetRequiredService<IDagDefinitionRegistry>().Register(plan).GetHandleOrThrow();
         await host.StartAsync(token);
         try
         {
@@ -178,6 +179,38 @@ public static partial class DagRunCertification
             Assert.Equal(DagNodeStateV1.StartAuthorized, held.Nodes[0].State);
             Assert.Equal(DagNodeStateV1.Pending, held.Nodes[1].State);
             Assert.Equal(DagNodeStateV1.Ready, held.Nodes[2].State);
+            var live = await run.GetSnapshotAsync(token);
+            Assert.Equal(run.RunId, live.RunId);
+            Assert.Equal(plan.DefinitionId, live.DefinitionId);
+            Assert.Equal(plan.DefinitionVersion, live.DefinitionVersion);
+            Assert.Equal(plan.DefinitionFingerprint, live.DefinitionFingerprint);
+            Assert.Equal(DagRunStatus.Running, live.Status);
+            Assert.Equal(held.CreatedAt, live.StartedAt);
+            Assert.Null(live.CompletedAt);
+            Assert.Equal(new[] { "first", "dependent", "independent" }, live.Nodes.Select(node => node.NodeId.Value));
+            Assert.Equal(new[] { 0, 1, 2 }, live.Nodes.Select(node => node.AuthoredOrdinal));
+            Assert.Equal(new[] { DagNodeStatus.Running, DagNodeStatus.Pending, DagNodeStatus.Ready },
+                live.Nodes.Select(node => node.Status));
+            Assert.Equal("first", Assert.Single(live.Nodes[1].Dependencies).Value);
+            Assert.Empty(live.Nodes[0].Dependencies);
+            Assert.Empty(live.Nodes[2].Dependencies);
+            Assert.Equal(held.Nodes[0].ChildInstanceId, live.Nodes[0].ChildInstanceId);
+            Assert.NotNull(live.Nodes[0].MappedInputFingerprint);
+            Assert.Equal(held.Nodes[0].ReadyAt, live.Nodes[0].ReadyAt);
+            Assert.Equal(held.Nodes[0].StartedAt, live.Nodes[0].StartedAt);
+            Assert.All(live.Nodes, node =>
+            {
+                Assert.Null(node.CompletedAt);
+                Assert.Null(node.Failure);
+                Assert.False(node.OutputAvailable);
+            });
+            foreach (var node in live.Nodes.Skip(1))
+            {
+                Assert.Null(node.ChildInstanceId);
+                Assert.Null(node.MappedInputFingerprint);
+                Assert.Null(node.StartedAt);
+            }
+
             releaseChild.TrySetResult();
             await joined.Task.WaitAsync(token);
             var ready = await FacadeReadAsync(probe.Inner, target, token);
