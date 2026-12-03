@@ -36,8 +36,8 @@ public sealed partial class TaskAccountingGuards
         var pending = entries.Length - completed;
 
         entries.Should().HaveCount(160);
-        completed.Should().Be(150);
-        pending.Should().Be(10);
+        completed.Should().Be(160);
+        pending.Should().Be(0);
     }
 
     [Fact]

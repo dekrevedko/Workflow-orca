@@ -5,6 +5,15 @@ with [PR 55](https://github.com/dekrevedko/Workflow-orca/pull/55). The local com
 checkpoints through `d5699e92` add candidate evidence. The published preview and the
 support scope are tracked in [Production Readiness](../../../../docs/production-readiness.md).
 
+## December 3 local qualification
+
+Task 8.10 carries current compiled evidence on the combined candidate. The approved
+Task 3.1 and 3.2 closeout covers all 24 DAG progression scenarios, including the local
+integration of PR #44 and its exact cancellation orderings. The durable state-query
+contract, explicit in-memory provider warning and developer journeys are also in
+the local candidate. The earlier checkpoints below retain their original scope.
+[Candidate qualification and review](task-10-release-candidate-qualification-2026-12-03.md)
+
 ## Findings and executable evidence
 
 | Area and finding | Disposition and evidence |
