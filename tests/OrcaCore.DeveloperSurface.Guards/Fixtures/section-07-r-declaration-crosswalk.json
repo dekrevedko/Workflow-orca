@@ -4,9 +4,9 @@
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
     "physicalFiles": 564,
-    "physicalDeclarations": 1976,
+    "physicalDeclarations": 1977,
     "activeFiles": 408,
-    "activeDeclarations": 1288,
+    "activeDeclarations": 1289,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -2217,7 +2217,7 @@
       "source": "tests/OrcaCore.Hosting.Tests/DagTurnQueueCertificationTests.cs",
       "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 2
     },
     {
       "source": "tests/OrcaCore.Hosting.Tests/DurableDriverTelemetryAndOptionsTests.cs",

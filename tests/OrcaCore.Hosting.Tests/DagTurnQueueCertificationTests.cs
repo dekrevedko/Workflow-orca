@@ -1,9 +1,12 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using OrcaCore.Abstractions.Durable.Dag;
+using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Providers.Dag;
 using OrcaCore.Durable.Hosting.Dag;
+using OrcaCore.Hosting;
 using OrcaCore.Providers.InMemory;
 using OrcaCore.TestSupport;
 using Xunit;
@@ -94,6 +97,70 @@ public sealed class DagTurnQueueCertificationTests
         }
         Assert.Equal(JsonSerializer.Serialize(beforeTail), JsonSerializer.Serialize(await store.LoadDagRunTailAsync(stream, StreamVersion.Empty, token)));
         Assert.Equal(beforePressure, (await operations.GetOperatorStatisticsAsync(token)).Pressure);
+    }
+
+    [Fact]
+    public async Task CapturedChildBridgeCannotBorrowANewerTurnOrItsLimit()
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        var token = timeout.Token;
+        var workflow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(value => value).End(value => value.Value).Build();
+        var registrations = new ServiceCollection();
+        registrations.AddOrcaCoreInMemoryDurableProvider();
+        registrations.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
+        {
+            StructuredExecution = new StructuredExecutionHostOptions { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },
+            ResourcePools = new DurableResourcePoolOptions { PartitionId = ResourceGovernancePartitionId.Create("captured-child-turn"), Pools = [] }
+        }).AddWorkflow(workflow);
+        await using var services = registrations.BuildServiceProvider();
+        var store = services.GetRequiredService<IWorkflowEventStore>();
+        var bridge = services.GetRequiredService<DurableDagRunBridge>();
+        var (run, _) = await DagPumpRunFixture.CreateAsync(store, workflow, false, token, branches: true);
+        Assert.Equal(DagNodeStateV1.StartAuthorized, run.Nodes[0].State);
+        Assert.Equal(DagNodeStateV1.Ready, run.Nodes[2].State);
+        Assert.Equal(run.Graph.RunInputContractKey, bridge.InstallRunInput(run.Graph.Definition, typeof(int)));
+        var binding = new DurableDagWorkflowBindingV1(workflow.DefinitionId, workflow.DefinitionVersion,
+            workflow.DefinitionFingerprint, typeof(int), typeof(int));
+        var node = new DurableDagNodeContractV1(new(run.RunId, 2), binding, []);
+        var input = new DurableDagMappedInputV1(42, typeof(int));
+        var receipt = await bridge.PrepareMappingAsync(node, input, false, token);
+        var stream = WorkflowStreamId.ForDagRun(run.RunId);
+        var before = await store.LoadDagRunTailAsync(stream, StreamVersion.Empty, token);
+        var firstRequest = new DurableDagTurnRequestV1(run.RunId, Guid.NewGuid(), DurableDagTurnPurposeV1.Admission);
+        var first = await bridge.BeginTurnAsync(firstRequest, token);
+        Assert.Equal(DurableDagTurnOutcomeV1.Granted, first.Outcome);
+        var oldTurn = first.Turn!;
+        var oldBridge = bridge.OpenChildBridgeForTurn(oldTurn, receipt, 1);
+        Assert.IsType<DurableDagInputCommitResultV1.CapacityDeferred>(
+            await oldBridge.CommitMappedInputAsync(node, input, token));
+        Assert.Equal(JsonSerializer.Serialize(before), JsonSerializer.Serialize(await store.LoadDagRunTailAsync(stream, StreamVersion.Empty, token)));
+        await bridge.EndTurnAsync(oldTurn, token);
+
+        var secondRequest = new DurableDagTurnRequestV1(run.RunId, Guid.NewGuid(), DurableDagTurnPurposeV1.Admission);
+        var second = await bridge.BeginTurnAsync(secondRequest, token);
+        Assert.Equal(DurableDagTurnOutcomeV1.Granted, second.Outcome);
+        var newTurn = second.Turn!;
+        try
+        {
+            Assert.True(newTurn.Fence.Token > oldTurn.Fence.Token);
+            await Assert.ThrowsAsync<WorkflowConcurrencyException>(() => oldBridge.CommitMappedInputAsync(node, input, token).AsTask());
+            Assert.Equal(JsonSerializer.Serialize(before), JsonSerializer.Serialize(await store.LoadDagRunTailAsync(stream, StreamVersion.Empty, token)));
+            var currentBridge = bridge.OpenChildBridgeForTurn(newTurn, receipt, 2);
+            var committed = Assert.IsType<DurableDagInputCommitResultV1.Committed>(
+                await currentBridge.CommitMappedInputAsync(node, input, token));
+            Assert.False(committed.WasExisting);
+            var after = await store.LoadDagRunTailAsync(stream, StreamVersion.Empty, token);
+            Assert.Equal(before.Count + 1, after.Count);
+            var admission = Assert.Single(after.Skip(before.Count));
+            Assert.Equal(DagRunRecordKindV1.InputAdmitted, admission.Kind);
+            var changed = Assert.Single(admission.ChangedNodes);
+            Assert.Equal(2, changed.Ordinal);
+            Assert.Equal("42"u8.ToArray(), changed.InputWrite!.Bytes);
+            Assert.Equal(committed.Receipt.ChildInstanceId, changed.ChildInstanceId);
+        }
+        finally { await bridge.EndTurnAsync(newTurn, token); }
     }
 
     // Reimplements only the acquire port; the other calls are forwarded by the existing probe.
