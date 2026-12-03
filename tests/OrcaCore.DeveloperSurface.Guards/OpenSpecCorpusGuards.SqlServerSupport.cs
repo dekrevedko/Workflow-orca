@@ -102,6 +102,20 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static string BeforeNativeCompanionQualificationGuide(string root, string path, string current)
     {
+        if (path == "docs/production-readiness.md")
+        {
+            const string status = """
+                checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The candidate ledger
+                records the reviewed runtime view (8.3) and verified DAG node admission across restart (8.7).
+                The durable child protocol and full DAG progression closeout remain tracked under 8.4 and 8.5.
+                """;
+            const string prior = """
+                checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The task ledger still
+                tracks runtime progression and host concurrency work under 8.5 and 8.7.
+                """;
+            current.Split(status, StringSplitOptions.None).Should().HaveCount(2);
+            current = current.Replace(status, prior, StringComparison.Ordinal);
+        }
         var reviewedHash = path switch
         {
             "docs/production-readiness.md" => "3a7094a255a6e822fdbb799caabe1b06b917e1243eb8c16569745ef1cbe04e77",

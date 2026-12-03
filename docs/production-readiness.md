@@ -19,8 +19,9 @@ is test evidence, not a publication commitment.
 
 The approved first-release surface is [spec 17](specs/17-selected-mode-capability-matrix.md).
 Sections 4 through 7, including Section 7A/7B, are implemented, independently approved, and
-checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The task ledger still
-tracks runtime progression and host concurrency work under 8.5 and 8.7.
+checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The candidate ledger
+records the reviewed runtime view (8.3) and verified DAG node admission across restart (8.7).
+The durable child protocol and full DAG progression closeout remain tracked under 8.4 and 8.5.
 [DAG facade](https://github.com/dekrevedko/Workflow-orca/pull/27) ·
 [Implementation tasks](../openspec/changes/reshape-developer-facing-interfaces/tasks.md)
 

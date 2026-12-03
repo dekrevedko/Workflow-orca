@@ -230,7 +230,7 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "54e237c58962105422a1c4b03cde256a797499aecf2eb9cf2b34b39cb758460f"
+      "sha256": "1e494d607502fcaa998da469064307b23fec7900d2c235a71488d2c55312a44f"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",

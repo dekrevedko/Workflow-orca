@@ -56,11 +56,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "e1bb588ca3a4f98bd86e72c8aa6eb19bc9a290e6c30be1eba34f28fdea9360f8"
+      "sha256": "3d6e026115c23cc58321501c98160fe7c1398273a38855d7dad558567774c038"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "50d0fc9a3e37fb48c7104534b02fe93f574baef660005d056e653a9ded30fc57"
+      "sha256": "6d7124a91bdf092d021678a60f8c8b2240e1ee93a968a166efc17ae20b940727"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
@@ -228,7 +228,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.cs",
-      "sha256": "ad743077a36190e1216547f2e3513a554dd5df06ab3b140944c46bc373867205"
+      "sha256": "6d8d72e50fdd7cda20c27ba6c3dfd02851ca63a9f0c887a0929c0efa2aafc93b"
     },
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/Aggregates/DurableResourcePoolStateTests.cs",
@@ -638,7 +638,7 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "54e237c58962105422a1c4b03cde256a797499aecf2eb9cf2b34b39cb758460f"
+      "sha256": "1e494d607502fcaa998da469064307b23fec7900d2c235a71488d2c55312a44f"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",

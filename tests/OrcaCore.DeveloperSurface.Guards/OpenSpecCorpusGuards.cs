@@ -2510,11 +2510,14 @@ public sealed partial class OpenSpecCorpusGuards
         var reshape = NormalizeLineEndings(File.ReadAllText(
             RequireNonEmptyFile(root, "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
                 "proposed mapping and durable bridge handoff")));
-        var handoff = Regex.Matches(reshape, @"(?m)^- \[ \] 8\.[345] .+$")
+        var handoff = Regex.Matches(reshape, @"(?m)^- \[[ x]\] 8\.[345] .+$")
             .Select(match => match.Value).ToArray();
         handoff.Should().HaveCount(3);
+        const string mappingCloseout = " [The independently approved runtime-view closeout](../admit-dag-hosting-runtime-view/artifacts/task-3-2-runtime-view-closeout-2026-10-04.md) binds the compiled mapper and boundary evidence to the reviewed runtime-view source.";
+        handoff[0].Should().StartWith("- [x] 8.3 ").And.EndWith(mappingCloseout);
+        handoff[0] = "- [ ]" + handoff[0][5..^mappingCloseout.Length];
         Sha256(string.Join('\n', handoff)).Should().Be(RuntimeViewReshapeHandoffSha256,
-            "the proposed open 8.3–8.5 mapping/codec ownership remains durable without pinning Task 1.2");
+            "the reviewed mapping and codec handoff must survive the exact mapping closeout");
     }
 
     private static void ValidateCompletedDagFriend(string root, PostGateCompleteEvidence evidence)
