@@ -18,4 +18,9 @@ public sealed class InMemoryDagAuthoredOrderTests
             () => new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().AddSingleton(store.GetType(), store),
             secondHost, TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public Task DagScheduler_DiscardsHigherMappingWhenLowerOrdinalBecomesReady() =>
+        DagRunCertification.LowerReadyInvalidatesHigherMappingAsync(
+            new ServiceCollection().AddOrcaCoreInMemoryDurableProvider(), TestContext.Current.CancellationToken);
 }

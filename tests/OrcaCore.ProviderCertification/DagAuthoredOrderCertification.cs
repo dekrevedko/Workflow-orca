@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OrcaCore.Abstractions.Durable;
@@ -113,4 +114,95 @@ public static partial class DagRunCertification
             await StopFacadeHost(first);
         }
     }
+
+    public static async Task LowerReadyInvalidatesHigherMappingAsync(IServiceCollection provider, CancellationToken token)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(90));
+        token = deadline.Token;
+        var releaseChild = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var higherEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var joined = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var releaseHigher = new ManualResetEventSlim();
+        var gate = new FacadeGate(releaseChild.Task);
+        var mapped = new ConcurrentQueue<int>();
+        var active = 0;
+        var overlapped = 0;
+        var higherCalls = 0;
+        int Map(int ordinal, Func<int> body)
+        {
+            if (Interlocked.Increment(ref active) != 1) Interlocked.Exchange(ref overlapped, 1);
+            try { mapped.Enqueue(ordinal); return body(); }
+            finally { Interlocked.Decrement(ref active); }
+        }
+
+        var child = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(value => value).Then<FacadeGate>().End(value => value.Value).Build();
+        var graph = global::OrcaCore.Dag.Dag.Define<int>(DefinitionId.New(), DefinitionVersion.Initial);
+        var root = graph.Node(DagNodeId.Create("first"), child.Reference)
+            .MapInput(value => Map(0, () => value.RunInput));
+        graph.Node(DagNodeId.Create("dependent"), child.Reference).DependsOn(root)
+            .MapInput(value => Map(1, () => value.RunInput));
+        graph.Node(DagNodeId.Create("independent"), child.Reference).MapInput(value => Map(2, () =>
+        {
+            var attempt = Interlocked.Increment(ref higherCalls);
+            if (attempt == 1)
+            {
+                higherEntered.TrySetResult();
+                releaseHigher.Wait(token);
+            }
+            return value.RunInput + attempt;
+        }));
+        Guid target = default;
+        var probe = new DagEventStoreProbe
+        {
+            AfterAppend = batch =>
+            {
+                if (batch.DagRun?.Records.Any(record => record.RunId == target &&
+                    record.Kind == DagRunRecordKindV1.ChildJoined &&
+                    record.ChangedNodes.Any(node => node.Ordinal == 0)) == true)
+                    joined.TrySetResult();
+            }
+        };
+        using var host = FacadeHost(provider, probe, child, gate, dagLimit: 2);
+        var definition = host.Services.GetRequiredService<IDagDefinitionRegistry>().Register(graph.Build()).GetHandleOrThrow();
+        await host.StartAsync(token);
+        try
+        {
+            var run = (await definition.StartOrGetAsync(40,
+                StartIdempotencyKey.Create("stale-rank-" + Guid.NewGuid().ToString("N")), token)).GetHandleOrThrow();
+            target = run.RunId.Value;
+            await gate.Entered.Task.WaitAsync(token);
+            await higherEntered.Task.WaitAsync(token);
+            var held = await FacadeReadAsync(probe.Inner, target, token);
+            Assert.Equal(DagNodeStateV1.StartAuthorized, held.Nodes[0].State);
+            Assert.Equal(DagNodeStateV1.Pending, held.Nodes[1].State);
+            Assert.Equal(DagNodeStateV1.Ready, held.Nodes[2].State);
+            releaseChild.TrySetResult();
+            await joined.Task.WaitAsync(token);
+            var ready = await FacadeReadAsync(probe.Inner, target, token);
+            Assert.Equal(DagNodeStateV1.Succeeded, ready.Nodes[0].State);
+            Assert.Equal(DagNodeStateV1.Ready, ready.Nodes[1].State);
+            Assert.Equal(DagNodeStateV1.Ready, ready.Nodes[2].State);
+            releaseHigher.Set();
+            Assert.Equal(DagRunStatus.Succeeded, (await run.WaitForTerminalAsync(token)).Status);
+            var tail = await probe.Inner.LoadDagRunTailAsync(WorkflowStreamId.ForDagRun(target), StreamVersion.Empty, token);
+            var admissions = tail.Where(record => record.Kind == DagRunRecordKindV1.InputAdmitted)
+                .Select(record => Assert.Single(record.ChangedNodes)).ToArray();
+            Assert.Equal(new[] { 0, 1, 2 }, admissions.Select(node => node.Ordinal));
+            Assert.Equal(new[] { 0, 2, 1, 2 }, mapped.ToArray());
+            Assert.Equal(2, Volatile.Read(ref higherCalls));
+            Assert.Equal(0, Volatile.Read(ref overlapped));
+            Assert.Equal("42"u8.ToArray(), admissions[2].InputWrite!.Bytes);
+            var final = await FacadeReadAsync(probe.Inner, target, token);
+            Assert.Equal("42"u8.ToArray(), final.Nodes[2].Input!.Bytes);
+        }
+        finally
+        {
+            releaseChild.TrySetResult();
+            releaseHigher.Set();
+            await StopFacadeHost(host);
+        }
+    }
+
 }

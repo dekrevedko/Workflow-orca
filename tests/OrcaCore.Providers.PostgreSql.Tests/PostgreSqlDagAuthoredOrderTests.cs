@@ -26,4 +26,10 @@ public sealed class PostgreSqlDagAuthoredOrderTests : IAsyncLifetime
         DagRunCertification.AuthoredReadyOrderAsync(
             () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
             secondHost, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task DagScheduler_DiscardsHigherMappingWhenLowerOrdinalBecomesReady() =>
+        DagRunCertification.LowerReadyInvalidatesHigherMappingAsync(
+            new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            TestContext.Current.CancellationToken);
 }

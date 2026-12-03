@@ -19,4 +19,11 @@ public sealed class SqlServerDagAuthoredOrderTests(SqlServerContainerFixture con
             () => new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(new(container.ConnectionString, schema)),
             secondHost, TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public Task DagScheduler_DiscardsHigherMappingWhenLowerOrdinalBecomesReady() =>
+        DagRunCertification.LowerReadyInvalidatesHigherMappingAsync(
+            new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(
+                new(container.ConnectionString, SqlServerContainerFixture.CreateSchemaName())),
+            TestContext.Current.CancellationToken);
 }

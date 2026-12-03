@@ -4,9 +4,9 @@
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
     "physicalFiles": 544,
-    "physicalDeclarations": 1958,
+    "physicalDeclarations": 1961,
     "activeFiles": 388,
-    "activeDeclarations": 1270,
+    "activeDeclarations": 1273,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -2649,7 +2649,7 @@
       "source": "tests/OrcaCore.ProviderCertification/InMemoryDagAuthoredOrderTests.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 2
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/InMemoryGovernanceRetryTests.cs",
@@ -2991,7 +2991,7 @@
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDagAuthoredOrderTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 2
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDagDiamondTests.cs",
@@ -3129,7 +3129,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDagAuthoredOrderTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 2
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDagDiamondTests.cs",
