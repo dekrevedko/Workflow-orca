@@ -12,7 +12,7 @@ if((Get-Location).Path -cne $repo){throw 'Run from the repository root'}
 $source=Assert-EphemeralRepositoryClean $repo
 $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,$repo))
 $fixturePath=Join-Path $repo 'verification/tla/durable-coverage/probes/D07/expected-HostingOrdinary.json'
-if((Get-LfSha256 $fixturePath) -cne 'eadcd0d8d4761ea731802d0ecc0c6603eee63985f5d9895468510eea8ed104bf'){throw 'Exact reviewed Hosting inventory changed'}
+if((Get-LfSha256 $fixturePath) -cne '709132188142f663a1d2c502e5868201636afb84822bdab0527366c61f14cde0'){throw 'Exact reviewed Hosting inventory changed'}
 $fixture=Get-Content $fixturePath -Raw | ConvertFrom-Json
 if($fixture.schemaVersion -ne 1 -or $fixture.fullCount -ne 171 -or $fixture.nonDockerCount -ne 161 -or $fixture.dockerCount -ne 10){throw 'Unknown ordinary Hosting inventory'}
 if(@($fixture.names).Count -ne 171 -or @($fixture.nonDockerNames).Count -ne 161 -or @($fixture.dockerNames).Count -ne 10 -or @($fixture.excludedExplicitNames).Count -ne 52 -or @($fixture.excludedExplicitMethods).Count -ne 20){throw 'Incomplete exact inventory'}

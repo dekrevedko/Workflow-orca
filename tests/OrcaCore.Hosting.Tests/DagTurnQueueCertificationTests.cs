@@ -33,7 +33,9 @@ public sealed class DagTurnQueueCertificationTests
         var beforeTail = await store.LoadDagRunTailAsync(stream, StreamVersion.Empty, token);
         var beforePressure = (await operations.GetOperatorStatisticsAsync(token)).Pressure;
         var probe = new QueueProbe { Inner = store };
-        var local = new DurableDagRunTurns(probe, new DurableDagHostIdentity(), clock.TimeProvider);
+        var identity = new DurableDagHostIdentity();
+        var local = new DurableDagRunTurns(probe, identity, clock.TimeProvider);
+        var sameOwner = new DurableDagRunTurns(probe, identity, clock.TimeProvider);
         var remote = new DurableDagRunTurns(probe, new DurableDagHostIdentity(), clock.TimeProvider);
         var purposes = new[] { DurableDagTurnPurposeV1.Admission, DurableDagTurnPurposeV1.ChildJoin,
             DurableDagTurnPurposeV1.RunCancellation, DurableDagTurnPurposeV1.IntegrityReconciliation };
@@ -41,6 +43,20 @@ public sealed class DagTurnQueueCertificationTests
             .Select(i => new DurableDagTurnRequestV1(run.RunId, Guid.NewGuid(), purposes[i % purposes.Length])).ToArray();
         var first = await local.BeginTurnAsync(requests[0], token);
         Assert.Equal(DurableDagTurnOutcomeV1.Granted, first.Outcome);
+        var busyRequest = new DurableDagTurnRequestV1(run.RunId, Guid.NewGuid(), DurableDagTurnPurposeV1.ChildJoin);
+        var busy = await sameOwner.BeginTurnAsync(busyRequest, token);
+        Assert.Equal(DurableDagTurnOutcomeV1.OwnerBusy, busy.Outcome);
+        Assert.Null(busy.Turn);
+        Assert.Null(busy.QueueSequence);
+        Assert.NotNull(busy.LocalSequence);
+        var busyRetry = await sameOwner.BeginTurnAsync(busyRequest, token);
+        Assert.Equal(DurableDagTurnOutcomeV1.OwnerBusy, busyRetry.Outcome);
+        Assert.Null(busyRetry.Turn);
+        Assert.Null(busyRetry.QueueSequence);
+        Assert.Equal(busy.LocalSequence, busyRetry.LocalSequence);
+        Assert.Equal(3, probe.Acquires);
+        Assert.Equal(beforePressure, (await operations.GetOperatorStatisticsAsync(token)).Pressure);
+        Assert.Equal(JsonSerializer.Serialize(beforeTail), JsonSerializer.Serialize(await store.LoadDagRunTailAsync(stream, StreamVersion.Empty, token)));
         var priorSequence = first.LocalSequence!.Value;
         for (var i = 1; i < requests.Length; i++)
         {
@@ -50,14 +66,14 @@ public sealed class DagTurnQueueCertificationTests
             Assert.True(queued.LocalSequence > priorSequence);
             priorSequence = queued.LocalSequence!.Value;
         }
-        Assert.Equal(1, probe.Acquires);
+        Assert.Equal(3, probe.Acquires);
         var duplicate = await local.BeginTurnAsync(requests[20], token);
         Assert.Equal(DurableDagTurnOutcomeV1.Queued, duplicate.Outcome);
         Assert.Equal(first.LocalSequence!.Value + 20, duplicate.LocalSequence);
-        Assert.Equal(1, probe.Acquires);
+        Assert.Equal(3, probe.Acquires);
         var extra = new DurableDagTurnRequestV1(run.RunId, Guid.NewGuid(), DurableDagTurnPurposeV1.ChildJoin);
         Assert.Equal(DurableDagTurnOutcomeV1.LocalQueueFull, (await local.BeginTurnAsync(extra, token)).Outcome);
-        Assert.Equal(1, probe.Acquires);
+        Assert.Equal(3, probe.Acquires);
         Assert.Equal(beforePressure, (await operations.GetOperatorStatisticsAsync(token)).Pressure);
         Assert.Equal(JsonSerializer.Serialize(beforeTail), JsonSerializer.Serialize(await store.LoadDagRunTailAsync(stream, StreamVersion.Empty, token)));
 
@@ -69,7 +85,7 @@ public sealed class DagTurnQueueCertificationTests
         var replacement = await local.BeginTurnAsync(extra, token);
         Assert.Equal(DurableDagTurnOutcomeV1.Queued, replacement.Outcome);
         Assert.True(replacement.LocalSequence > priorSequence);
-        Assert.Equal(1, probe.Acquires);
+        Assert.Equal(3, probe.Acquires);
 
         // The remote host submits while the first local request holds the real lease.
         // The second local request remains in the boot-local queue until it becomes head.
@@ -86,9 +102,22 @@ public sealed class DagTurnQueueCertificationTests
         Assert.Equal(remoteWaiting.QueueSequence, remoteGranted.QueueSequence);
         await remote.EndTurnAsync(remoteGranted.Turn!, token);
 
+        var second = await local.BeginTurnAsync(requests[1], token);
+        Assert.Equal(DurableDagTurnOutcomeV1.Granted, second.Outcome);
+        Assert.Equal(requests[1].RequestId, second.Turn!.Fence.RequestId);
+        await local.EndTurnAsync(second.Turn, token);
+        var recovered = await sameOwner.BeginTurnAsync(busyRequest, token);
+        Assert.Equal(DurableDagTurnOutcomeV1.Granted, recovered.Outcome);
+        Assert.Equal(busy.LocalSequence, recovered.LocalSequence);
+        Assert.NotNull(recovered.QueueSequence);
+        Assert.Equal(busyRequest.RequestId, recovered.Turn!.Fence.RequestId);
+        Assert.Equal(identity.HostId, recovered.Turn.Fence.OwnerId);
+        Assert.True(recovered.Turn.Fence.Token > second.Turn.Fence.Token);
+        await sameOwner.EndTurnAsync(recovered.Turn, token);
+
         // Every remaining local entry is granted in original order, except the
         // abandoned caller; the replacement remains at the tail.
-        foreach (var request in requests.Skip(1).Where((_, index) => index != 499).Append(extra))
+        foreach (var request in requests.Skip(2).Where(request => request.RequestId != requests[500].RequestId).Append(extra))
         {
             var granted = await local.BeginTurnAsync(request, token);
             Assert.Equal(DurableDagTurnOutcomeV1.Granted, granted.Outcome);
