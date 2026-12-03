@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 528,
-    "physicalDeclarations": 1938,
-    "activeFiles": 372,
-    "activeDeclarations": 1250,
+    "physicalFiles": 530,
+    "physicalDeclarations": 1940,
+    "activeFiles": 374,
+    "activeDeclarations": 1252,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -2118,7 +2118,19 @@
       "declarations": 11
     },
     {
+      "source": "tests/OrcaCore.Hosting.Tests/DagFacadeTests.ChildOutcomes.cs",
+      "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
       "source": "tests/OrcaCore.Hosting.Tests/DagFacadeTests.MappingScope.cs",
+      "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.Hosting.Tests/DagFacadeTests.MixedCancellation.cs",
       "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
       "status": "active",
       "declarations": 1

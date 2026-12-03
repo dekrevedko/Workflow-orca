@@ -374,15 +374,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "81a0440dcf0ba63895c74b9bdcd563a89499544c0be088bf5c26da946fa89baf"
+      "sha256": "0aecc6ba45cb745b10279962df9249dbfd2a2427d69eb98dbb445f91aa22bb51"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "5516b9d4e6220bc882c4d3e9c5f60b5cb39e5b13967ab359d7df42f7b33ec02b"
+      "sha256": "28bb89100d8ec24fcd75811bcbab245546550cd9d0fb29fbdda118a20fb3e84b"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "79cd59218d26f6ea0433265404caef92874bb38e77637e4753ba520a447f75cf"
+      "sha256": "bd7f45975f34201b6e03442d82459ffd9b288c6334d7cc6ee73f2f8fae87f80c"
     }
   ],
   "groups": [

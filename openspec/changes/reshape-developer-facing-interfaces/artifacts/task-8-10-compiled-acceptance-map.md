@@ -28,6 +28,11 @@ The table below records the original merged-tree audit. The new provider cases s
 - **AC-607 and JS-AC-002.** [Opaque mapper cases](../../../../tests/OrcaCore.Hosting.Tests/DagFacadeTests.MappingScope.cs) build successfully, then reject an ancestor, a successful unrelated node, and a foreign reference with the same node ID and ordinal as the declared dependency. Each rejects before a mapped input or child start, blocks descendants transitively, and admits independent work afterward. The existing structural diagnostics cases cover malformed graphs at build.
 - **AC-607, AC-615, JS-AC-002 and JS-AC-017.** The [compiled application probes](../../../../tests/OrcaCore.DeveloperSurface.Guards/DagMappingCompileTests.cs) reject resultless and wrong-type references at the `OutputOf` call while the resultful control compiles. The diamond fixture supplies the positive resultless prerequisite case.
 
+## Child failure and cancellation follow-up
+
+- **AC-611, AC-617 and JS-AC-004.** The [child outcome matrix](../../../../tests/OrcaCore.Hosting.Tests/DagFacadeTests.ChildOutcomes.cs) uses the shipped host to produce failed, timed-out, terminated and independently cancelled child states. The timeout uses the authored workflow deadline while the child has a committed wait. Each case preserves independent typed output, blocks two levels of descendants and checks the authored-order snapshot against the journal's identities, fingerprints, timestamps and failure results.
+- **DR-AC-008, AC-616, AC-617 and JS-AC-004.** The [parent cancellation case](../../../../tests/OrcaCore.Hosting.Tests/DagFacadeTests.MixedCancellation.cs) holds a child's terminal append. The child has a committed cancellation request while the run stays open, the failed and blocked rows are preserved, and ready and pending rows become cancelled without admission. Releasing the append allows one terminal child join and the run's cancelled snapshot.
+
 ## Durable driving and DAG
 
 | ID | Status | Passing compiled evidence | Remaining proof |
