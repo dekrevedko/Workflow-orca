@@ -143,6 +143,10 @@ public sealed partial class OpenSpecCorpusGuards
     ];
 
     private const string DagRunChange = "admit-durable-dag-run-progression";
+    private const string DagBridgeCloseoutArtifact =
+        "openspec/changes/reshape-developer-facing-interfaces/artifacts/task-8-4-8-5-compiled-closeout.md";
+    private const string DagBridgeCloseoutLink =
+        " [Compiled child protocol and progression evidence](artifacts/task-8-4-8-5-compiled-closeout.md).";
     private static readonly (string Path, string Sha256)[] RejectedDagRunContractArtifactPins =
     [
         ("openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-1-run-contract-2026-10-04.md", "a792b9d44968612d852fe772e1b7195c4880291530895aa082453fde23729d7b"),
@@ -2109,7 +2113,10 @@ public sealed partial class OpenSpecCorpusGuards
         foreach (var task in new[] { "2.1", "2.2", "2.3", "3.1", "3.2" })
             ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, task, OpenTaskState));
         foreach (var task in new[] { "8.4", "8.5" })
-            ValidateTaskReference(root, new PostGateTaskReference("reshape-developer-facing-interfaces", task, OpenTaskState));
+            ValidateTaskReference(root, new PostGateTaskReference("reshape-developer-facing-interfaces", task, CompleteTaskState));
+        var bridgeCloseout = RequireNonEmptyFile(root, DagBridgeCloseoutArtifact, "compiled bridge and progression evidence");
+        Sha256(NormalizeLineEndings(File.ReadAllText(bridgeCloseout))).Should()
+            .Be("45b8eff62513272516ed8e027098838393e0aae0a763b6fc60d26f792b60f933");
 
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var successor in checkpoint.ProposedDagRunSuccessors)
@@ -2516,8 +2523,13 @@ public sealed partial class OpenSpecCorpusGuards
         const string mappingCloseout = " [The independently approved runtime-view closeout](../admit-dag-hosting-runtime-view/artifacts/task-3-2-runtime-view-closeout-2026-10-04.md) binds the compiled mapper and boundary evidence to the reviewed runtime-view source.";
         handoff[0].Should().StartWith("- [x] 8.3 ").And.EndWith(mappingCloseout);
         handoff[0] = "- [ ]" + handoff[0][5..^mappingCloseout.Length];
+        for (var index = 1; index < handoff.Length; index++)
+        {
+            handoff[index].Should().StartWith($"- [x] 8.{index + 3} ").And.EndWith(DagBridgeCloseoutLink);
+            handoff[index] = "- [ ]" + handoff[index][5..^DagBridgeCloseoutLink.Length];
+        }
         Sha256(string.Join('\n', handoff)).Should().Be(RuntimeViewReshapeHandoffSha256,
-            "the reviewed mapping and codec handoff must survive the exact mapping closeout");
+            "the reviewed mapping and codec handoff must survive each exact closeout");
     }
 
     private static void ValidateCompletedDagFriend(string root, PostGateCompleteEvidence evidence)

@@ -109,10 +109,17 @@ public sealed partial class OpenSpecCorpusGuards
                 records the reviewed runtime view (8.3) and verified DAG node admission across restart (8.7).
                 The durable child protocol and full DAG progression closeout remain tracked under 8.4 and 8.5.
                 """;
+            const string bridgeStatus = """
+                checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The candidate ledger
+                binds the compiled durable child protocol (8.4) and runtime progression (8.5) to their evidence.
+                The full provider and scheduler qualification remains under DAG progression Task 3.1.
+                """;
             const string prior = """
                 checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The task ledger still
                 tracks runtime progression and host concurrency work under 8.5 and 8.7.
                 """;
+            current.Split(bridgeStatus, StringSplitOptions.None).Should().HaveCount(2);
+            current = current.Replace(bridgeStatus, status, StringComparison.Ordinal);
             current.Split(status, StringSplitOptions.None).Should().HaveCount(2);
             current = current.Replace(status, prior, StringComparison.Ordinal);
         }
