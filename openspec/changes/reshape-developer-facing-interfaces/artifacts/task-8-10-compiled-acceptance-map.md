@@ -77,6 +77,10 @@ The [unlabelled Job process scenario](../../../../tests/OrcaCore.Dag.ProcessProb
 - **JS-AC-015.** The provider review sweep marks the original due ticket and audits the review once. A fresh host reads the audit and the successor stays queued with no available capacity until exact stop confirmation.
 - **JS-AC-018.** A definitionless companion discovers the quarantine through `EnumerateOutstandingAsync`. It derives the Job name from the discovered token and checks the exact created UID and operation before confirming stop. The fake API supplies the external observations and does not store the token label at the crash cut. The previously cited wait cases supply notification and caller cancellation evidence.
 
+## Compiled package and companion direction
+
+**JS-AC-016.** [The exact-feed guard](../../../../tests/OrcaCore.DeveloperSurface.Guards/PackageConsumerGuards.cs) reads each of the twelve packages' dependency metadata and implementation assembly references. It rejects dependencies from the primary application and core packages to either DAG package. Product references must resolve to the declared packages, .NET, the host abstractions used by the runtime, or the exact approved provider libraries. The [package-only companion](../../../../tests/OrcaCore.DeveloperSurface.Guards/PackageFixtures/KubernetesCompanion/Program.cs) asserts its compiled references point inward to OrcaCore and Durable.Hosting. The [fresh package consumer runner](../../../../eng/Test-Packages.ps1) then checks the same executable's valid terminal report, stale UID and nonterminal cases using a fake Job API.
+
 ## Durable driving and DAG
 
 | ID | Status | Passing compiled evidence | Remaining proof |
