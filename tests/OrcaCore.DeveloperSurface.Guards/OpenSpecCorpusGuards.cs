@@ -143,6 +143,12 @@ public sealed partial class OpenSpecCorpusGuards
     ];
 
     private const string DagRunChange = "admit-durable-dag-run-progression";
+    private const string DagRunTasks = "openspec/changes/admit-durable-dag-run-progression/tasks.md";
+    private const string DagSourceCloseoutArtifact =
+        "openspec/changes/admit-durable-dag-run-progression/artifacts/task-2-1-2-3-source-closeout.md";
+    private const string DagSourceCloseoutLink =
+        " [Compiled source closeout and qualification status](artifacts/task-2-1-2-3-source-closeout.md).";
+    private static readonly string[] DagSourceCloseoutTasks = ["2.1", "2.2", "2.3"];
     private const string DagBridgeCloseoutArtifact =
         "openspec/changes/reshape-developer-facing-interfaces/artifacts/task-8-4-8-5-compiled-closeout.md";
     private const string DagBridgeCloseoutLink =
@@ -165,7 +171,7 @@ public sealed partial class OpenSpecCorpusGuards
     [
         ("openspec/changes/admit-durable-dag-run-progression/proposal.md", "7a7171de1ed81cfb9afd08dcb88f74c9de99dd8bf888169a346dc94ec2af4d11"),
         ("openspec/changes/admit-durable-dag-run-progression/design.md", "f63cbe461c6205a8f75e25a8fc16c1fc4a55e5b3782164baf7f2beea3a79fa9c"),
-        ("openspec/changes/admit-durable-dag-run-progression/tasks.md", "96f3ea32fce421f41d82bfa86361d9465e016176f41cf8684efbe55c6b157e9d"),
+        (DagRunTasks, "96f3ea32fce421f41d82bfa86361d9465e016176f41cf8684efbe55c6b157e9d"),
         ("openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-1-run-contract-rc-3-remediation-2026-10-05.md", "f8a1a7f6d69dc337854dd7e6dc9bbe59a2e7c3a43329635cf1b57c9f8280d665"),
         ("openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-1-exact-api-additions-rc-3-remediation-2026-10-05.md", "766ad5d84c90a0666a8a631018fdd686f9a59b00d6c8d50f3378b1b4fa6a308f"),
         ("openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-1-standalone-signatures-rc-3-remediation-2026-10-05.cs", "8301094ba0a14634f9c8ba08ac2642eb2b8e5128981da453ecd0623762926189"),
@@ -2110,7 +2116,12 @@ public sealed partial class OpenSpecCorpusGuards
         // The activation already landed; reopening 1.4 is no longer permitted.
         ValidateDagSourceSliceApprovals(root);
         ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, "2.4", CompleteTaskState));
-        foreach (var task in new[] { "2.1", "2.2", "2.3", "3.1", "3.2" })
+        foreach (var task in DagSourceCloseoutTasks)
+            ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, task, CompleteTaskState));
+        var sourceCloseout = RequireNonEmptyFile(root, DagSourceCloseoutArtifact, "compiled DAG source evidence");
+        Sha256(NormalizeLineEndings(File.ReadAllText(sourceCloseout))).Should()
+            .Be("27dcc4042997f781ccac05e8b6c6cce3e099a29d48f52b9b98df4820220b2482");
+        foreach (var task in new[] { "3.1", "3.2" })
             ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, task, OpenTaskState));
         foreach (var task in new[] { "8.4", "8.5" })
             ValidateTaskReference(root, new PostGateTaskReference("reshape-developer-facing-interfaces", task, CompleteTaskState));
@@ -2276,6 +2287,18 @@ public sealed partial class OpenSpecCorpusGuards
         foreach (var (path, hash) in DagRunContractPlanningPins)
         {
             var text = NormalizeLineEndings(File.ReadAllText(RequireNonEmptyFile(root, path, "DAG run contract planning")));
+            if (path == DagRunTasks)
+            {
+                foreach (var task in DagSourceCloseoutTasks)
+                {
+                    var rows = Regex.Matches(text, $@"(?m)^- \[x\] {Regex.Escape(task)} .+$");
+                    rows.Should().ContainSingle();
+                    var row = rows[0];
+                    row.Value.Should().EndWith(DagSourceCloseoutLink);
+                    text = text.Remove(row.Index, row.Length)
+                        .Insert(row.Index, "- [ ]" + row.Value[5..^DagSourceCloseoutLink.Length]);
+                }
+            }
             Sha256(text).Should().Be(hash, $"whole planning decision {path}, including activated task 1.4, must remain review-bound");
         }
         DagRunDocumentDispositionPins.Should().HaveCount(16);

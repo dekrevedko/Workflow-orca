@@ -228,7 +228,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.cs",
-      "sha256": "1137b96061ba3b5113840d4824cd574127f68d909c47628e2bb8a8490d857dff"
+      "sha256": "c633021f9f0628ec799a44bdc40658afd62a2b082392232b837258b1865ccb76"
     },
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/Aggregates/DurableResourcePoolStateTests.cs",
