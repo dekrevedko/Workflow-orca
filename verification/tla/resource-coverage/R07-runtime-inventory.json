@@ -56,11 +56,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "3fa51d412ce3066c843dd757d4c4ee0ef0994a033c13694e05321989904ac5db"
+      "sha256": "fe86c3a00fa7ceb4d2e88d9bbb625a1b1934173c558a469339455620be01daed"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "1dd707de214b8e9f96e3928501644651890c8b3611a450650993d6295a58dff7"
+      "sha256": "c0c228693f63c498588593cfa1ff1c97cbf7c0721f780e970e550bcd001991b9"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
@@ -512,7 +512,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-      "sha256": "34dc4075c95310717c3c64e9f32b629137677b13dfdd7ed680bdedb2623bd167"
+      "sha256": "0b09db0bc992f1dc6bc26516acd5e38ee145d76856fbca5c84f1228304dfa639"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceConfirmationLiveTests.cs",
@@ -560,7 +560,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-      "sha256": "378a698035ec3f3b5e8c2353cf9661a75d97c5496021f1e6a3330bd9df78850e"
+      "sha256": "c95a0550b321c0ecae38cff67d1560983aaabf9f02afa3cdf6c9925573d9742e"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceConfirmationLiveTests.cs",
@@ -638,15 +638,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "42d9bd59facb6f82f7be33fd0ec16d2f87644e9978f65964f984ba69180585dc"
+      "sha256": "ac62aa4d4de691a1f8ab2e6a9bca20b38cedca8aa984d081baa9b544a29926f6"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "0c7b6a4a191d6acec89690c6f4c8aa55b894827e1173e9a5912c4d4509642ec6"
+      "sha256": "09d6bff6b94bf6bfe64b64a1bb3effc05ac54351369314271b87a2c696e9382e"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "7bb887dfd5a213357948943668382cdd5a924c87c526a4c042d2ef0733294adb"
+      "sha256": "0f29ecaeb3095bca67bf43ef9d415edb38de074c5d52a9313025490f5bd8df9a"
     }
   ],
   "groups": [

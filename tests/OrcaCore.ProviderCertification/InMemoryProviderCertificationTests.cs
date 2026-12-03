@@ -56,6 +56,16 @@ public sealed class InMemoryProviderCertificationTests : ContinueAsNewCertificat
     }
 
     [Fact]
+    public async Task DagScheduler_ClassifiesMapperFaultsAndHostStop()
+    {
+        await using var backing = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var store = backing.GetRequiredService<IWorkflowEventStore>();
+        await DagRunCertification.ClassifiesMapperFaultsAndHostStopAsync(
+            () => new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().AddSingleton(store.GetType(), store),
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task DagScheduler_EagerlyDecodesUnusedDependencyAndPreservesNull()
     {
         await using var backing = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
