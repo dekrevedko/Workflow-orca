@@ -153,6 +153,19 @@ public sealed partial class OpenSpecCorpusGuards
         "openspec/changes/admit-durable-dag-run-progression/artifacts/task-3-1-final-qualification.md";
     private const string DagRunQualificationLink =
         " [Final qualification evidence](artifacts/task-3-1-final-qualification.md).";
+    private const string DagRunRegistryPath =
+        "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/post-gate-amendment-path.json";
+    private const string DagRunFinalTaskText =
+        "3.2 Obtain independent final APPROVE, bind Complete to actual checkpoint/evidence/verdict objects, " +
+        "checkpoint the closeout, add its evidence, then activate this checkbox only. Archive separately if requested.";
+    private const string DagRunRegistryVerdictPath =
+        "docs/review/durable-dag-progression-task-3-2-review-2026-12-03.md";
+    private static readonly PostGateDagRunCompleteEvidence ExactDagRunCompleteEvidence = new(
+        "71d93232d80e35e03ce79bf7a7b88abbe7fb80eb",
+        "73d4908871159e9ea7ad4d0091e30c92eb78dcc8",
+        "d85e04010729379aadce2b5a51b3f6cf813cbba2",
+        "docs/review/durable-dag-progression-task-3-1-review-2026-12-03.md",
+        "a7c6915d26b9ae8a5b9f9f8085e2133883c3724989840aa31d515e126d164326");
     private const string DagBridgeCloseoutArtifact =
         "openspec/changes/reshape-developer-facing-interfaces/artifacts/task-8-4-8-5-compiled-closeout.md";
     private const string DagBridgeCloseoutLink =
@@ -239,6 +252,8 @@ public sealed partial class OpenSpecCorpusGuards
             "reshape-developer-facing-interfaces", "ADDED", "MODIFIED", ApprovedPendingPostGateStage, "1.3",
             "11741edaf2f26fd43846948d5395a8fe5be92ce61c016e3dc232d11dc810cd40", "fe738cf91b0a4048a9594deac8650a86c70d0bd9b35d2394d9be8b217e61dac8", "81fe1db4624403098328534bb4903b4bf8df5c99d382783ce567077414a83904")
     ];
+    private static readonly PostGateApprovedRunSuccessor[] ExactCompleteDagRunSuccessors =
+        ExactApprovedDagRunSuccessors.Select(row => row with { Stage = CompletePostGateStage }).ToArray();
     private static readonly PostGateSupersededPredecessor[] ExactDagRunSupersededPredecessors =
     [
         new("reshape-developer-facing-interfaces", "durable-persistence-and-outbox", "Workflow store persists first-class durable records", "MODIFIED",
@@ -1732,6 +1747,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     internal static void ProjectDagFacadeSeamRegistryExtension(JsonObject current)
     {
+        ProjectDagRunCompletionRegistry(current);
         ProjectContinuationRegistry(current);
         current["schemaVersion"]!.GetValue<int>().Should().Be(26);
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -1743,6 +1759,17 @@ public sealed partial class OpenSpecCorpusGuards
         current.Remove("proposedDagFacadeSeamSuccessors");
         current.Remove("dagFacadeCompleteEvidence");
         current["schemaVersion"] = 24;
+    }
+
+    private static void ProjectDagRunCompletionRegistry(JsonObject registry)
+    {
+        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        JsonNode.DeepEquals(registry["dagRunCompleteEvidence"],
+            JsonSerializer.SerializeToNode(ExactDagRunCompleteEvidence, options)).Should().BeTrue();
+        JsonNode.DeepEquals(registry["approvedDagRunSuccessors"],
+            JsonSerializer.SerializeToNode(ExactCompleteDagRunSuccessors, options)).Should().BeTrue();
+        registry.Remove("dagRunCompleteEvidence");
+        registry["approvedDagRunSuccessors"] = JsonSerializer.SerializeToNode(ExactApprovedDagRunSuccessors, options);
     }
 
     private static HashSet<string> ValidateProposedDagFacadeSeamSuccessors(
@@ -2126,7 +2153,7 @@ public sealed partial class OpenSpecCorpusGuards
         Sha256(NormalizeLineEndings(File.ReadAllText(sourceCloseout))).Should()
             .Be("27dcc4042997f781ccac05e8b6c6cce3e099a29d48f52b9b98df4820220b2482");
         ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, "3.1", CompleteTaskState));
-        ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, "3.2", OpenTaskState));
+        ValidateDagRunRegistryCompletion(root, checkpoint.DagRunCompleteEvidence);
         var qualification = RequireNonEmptyFile(root, DagRunQualificationArtifact, "final DAG qualification");
         Sha256(NormalizeLineEndings(File.ReadAllText(qualification))).Should()
             .Be("9e3f199a410bca70d26f094e6599b9569c0f2c57fa3704f92c3128f6895605f6");
@@ -2183,7 +2210,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static void RequireDagRunRegistryPresent(string root, PostGateApprovedRunSuccessor[] rows)
     {
-        rows.Should().Equal(ExactApprovedDagRunSuccessors,
+        rows.Should().Equal(ExactCompleteDagRunSuccessors,
             "withdrawal requires a separately reviewed registry/source-pin disposition, not deleting rows and owner");
         _ = ResolveChangeRecord(root, DagRunChange);
     }
@@ -2221,11 +2248,13 @@ public sealed partial class OpenSpecCorpusGuards
             duplicate.Should().Throw<InvalidDataException>().WithMessage("*found 2*");
             Directory.Delete(active);
             ResolveChangeRecord(temporary, DagRunChange).Should().Be(archive);
-            RequireDagRunRegistryPresent(temporary, ExactApprovedDagRunSuccessors);
+            RequireDagRunRegistryPresent(temporary, ExactCompleteDagRunSuccessors);
+            Action staleStage = () => RequireDagRunRegistryPresent(temporary, ExactApprovedDagRunSuccessors);
+            staleStage.Should().Throw<Exception>("a completed owner must retain all four Complete rows");
             Action withdrawnRows = () => RequireDagRunRegistryPresent(temporary, []);
             withdrawnRows.Should().Throw<Exception>("withdrawal may not silently drop the exact registry");
             Directory.Delete(archive);
-            Action withdrawnOwner = () => RequireDagRunRegistryPresent(temporary, ExactApprovedDagRunSuccessors);
+            Action withdrawnOwner = () => RequireDagRunRegistryPresent(temporary, ExactCompleteDagRunSuccessors);
             withdrawnOwner.Should().Throw<InvalidDataException>().WithMessage("*found 0*");
             var undated = Path.Combine(temporary, "openspec", "changes", "archive", $"undated-{DagRunChange}");
             Directory.CreateDirectory(undated);
@@ -2236,6 +2265,61 @@ public sealed partial class OpenSpecCorpusGuards
         {
             Directory.Delete(temporary, recursive: true);
         }
+    }
+
+    private static void ValidateDagRunRegistryCompletion(string root, PostGateDagRunCompleteEvidence evidence)
+    {
+        evidence.Should().Be(ExactDagRunCompleteEvidence);
+        var tree = RunGit(root, "rev-parse", $"{evidence.CheckpointCommit}^{{tree}}");
+        tree.ExitCode.Should().Be(0);
+        tree.StandardOutput.Trim().Should().Be(evidence.CheckpointTree);
+        ValidateDagApprovalEvidence(root, evidence.CheckpointCommit, evidence.ApprovalEvidenceCommit,
+            evidence.ApprovalVerdictPath, evidence.ApprovalVerdictSha256, "3.1");
+        RunGit(root, "merge-base", "--is-ancestor", evidence.ApprovalEvidenceCommit, "HEAD").ExitCode.Should().Be(0);
+        var qualificationBytes = ReadGitBlob(root, evidence.CheckpointCommit, DagRunQualificationArtifact);
+        NormalizeLineEndings(Encoding.UTF8.GetString(qualificationBytes)).Should().Be(
+            NormalizeLineEndings(File.ReadAllText(Path.Combine(root, DagRunQualificationArtifact))));
+
+        var tasks = NormalizeLineEndings(File.ReadAllText(Path.Combine(ResolveChangeRecord(root, DagRunChange), "tasks.md")));
+        var activated = tasks.Split('\n').Contains("- [x] " + DagRunFinalTaskText, StringComparer.Ordinal);
+        ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, "3.2",
+            activated ? CompleteTaskState : OpenTaskState));
+        if (activated)
+            ValidateDagRunRegistryActivation(root, evidence);
+    }
+
+    private static void ValidateDagRunRegistryActivation(string root, PostGateDagRunCompleteEvidence evidence)
+    {
+        var history = RunGit(root, "log", "--format=%H", "--diff-filter=A", "HEAD", "--", DagRunRegistryVerdictPath);
+        history.ExitCode.Should().Be(0);
+        var additions = history.StandardOutput.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        additions.Should().ContainSingle("registry activation follows one committed final verdict");
+        var verdict = additions[0];
+        var parents = RunGit(root, "rev-list", "--parents", "-n", "1", verdict);
+        parents.ExitCode.Should().Be(0);
+        var commits = parents.StandardOutput.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        commits.Should().HaveCount(2, "the registry verdict has one reviewed parent");
+        var checkpoint = commits[1];
+        var change = RunGit(root, "diff-tree", "--no-commit-id", "--name-only", "-r", verdict);
+        change.ExitCode.Should().Be(0);
+        NormalizeLineEndings(change.StandardOutput).Trim().Should().Be(DagRunRegistryVerdictPath);
+
+        var bytes = ReadGitBlob(root, verdict, DagRunRegistryVerdictPath);
+        ValidateDagApprovalEvidence(root, checkpoint, verdict, DagRunRegistryVerdictPath, Sha256(bytes), "3.2");
+        var tree = RunGit(root, "rev-parse", $"{checkpoint}^{{tree}}");
+        tree.ExitCode.Should().Be(0);
+        Encoding.UTF8.GetString(bytes).Should().Contain($"Reviewed staged tree `{tree.StandardOutput.Trim()}`");
+        RunGit(root, "merge-base", "--is-ancestor", evidence.ApprovalEvidenceCommit, checkpoint)
+            .ExitCode.Should().Be(0);
+
+        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        using var registry = JsonDocument.Parse(ReadGitBlob(root, checkpoint, DagRunRegistryPath));
+        registry.RootElement.GetProperty("dagRunCompleteEvidence")
+            .Deserialize<PostGateDagRunCompleteEvidence>(options).Should().Be(evidence);
+        registry.RootElement.GetProperty("approvedDagRunSuccessors")
+            .Deserialize<PostGateApprovedRunSuccessor[]>(options).Should().Equal(ExactCompleteDagRunSuccessors);
+        var tasks = NormalizeLineEndings(Encoding.UTF8.GetString(ReadGitBlob(root, checkpoint, DagRunTasks)));
+        tasks.Split('\n').Should().Contain("- [ ] " + DagRunFinalTaskText);
     }
 
     private static void ValidateDagSourceSliceApprovals(string root)
@@ -2309,6 +2393,7 @@ public sealed partial class OpenSpecCorpusGuards
                 foreach (var task in DagSourceCloseoutTasks)
                     text = BeforeDagRunTaskCloseout(text, task, DagSourceCloseoutLink);
                 text = BeforeDagRunTaskCloseout(text, "3.1", DagRunQualificationLink);
+                text = text.Replace("- [x] " + DagRunFinalTaskText, "- [ ] " + DagRunFinalTaskText, StringComparison.Ordinal);
             }
             Sha256(text).Should().Be(hash, $"whole planning decision {path}, including activated task 1.4, must remain review-bound");
         }
@@ -7524,6 +7609,7 @@ public sealed partial class OpenSpecCorpusGuards
         PostGateApprovedRunSuccessor[] ApprovedDagRunSuccessors,
         PostGateSupersededPredecessor[] SupersededDagRunPredecessors,
         PostGateRunApprovalEvidence ApprovedDagRunEvidence,
+        PostGateDagRunCompleteEvidence DagRunCompleteEvidence,
         PostGateAmendment[] Amendments,
         EphemeralRetentionContractEvidence EphemeralRetentionContractEvidence,
         EphemeralRetentionCanonicalEvidence EphemeralRetentionCanonicalEvidence,
@@ -7586,6 +7672,10 @@ public sealed partial class OpenSpecCorpusGuards
         string ApprovalEvidenceCommit, string ApprovalVerdictPath, string ApprovalVerdictSha256,
         string CanonicalSyncTask, string RegistryTransitionTask, string AddendumRelativePath,
         string AddendumSha256, string WithdrawalPolicy, string ArchivalPolicy);
+
+    private sealed record PostGateDagRunCompleteEvidence(
+        string CheckpointCommit, string CheckpointTree, string ApprovalEvidenceCommit,
+        string ApprovalVerdictPath, string ApprovalVerdictSha256);
 
     private sealed record PostGateSupersededPredecessor(
         string Change, string Capability, string Requirement, string Operation,
