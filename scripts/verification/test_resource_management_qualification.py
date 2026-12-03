@@ -9,7 +9,7 @@ from prepare_resource_management_probes import build_probes, capture_tree, curre
 from test_resource_management_evidence import verify_legacy, verify_latest_read_cut, verify_detached, verify_integrity, verify_retry_hosted, verify_admission_and_age
 from test_resource_settlement_qualification import ROOT, NS, assert_trx, assert_compile
 
-RUNTIME_SHA = '7c7d47477f7fd0f78f0c7f2922ea1fbfde63df1768dc1064d9b17ec67956eed6'
+RUNTIME_SHA = '193f4a2cb6e1db163d513a93c519e9bb2f4b5325b0ed074aa04b62dd35e12d60'
 MODEL_SHA = '9ac3e6ca8ee26cae1c70e2928d5f49703762e300fe43b2f7d326cf3bc81c1c79'
 CONTROL_SHA = '78940158007a1718babe66c6ece79e1f27353e548eae4ac9f251067de8a7c528'
 

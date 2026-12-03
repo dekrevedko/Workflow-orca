@@ -14,13 +14,23 @@ public sealed partial class OpenSpecCorpusGuards
         [DurableStateQueryCanonical] = "fe6e4e89c1d45b4f7c13ceaccd61ba731d84874c056ed3970cab765e125c5500",
         ["docs/specs/09-requirements-management-operations.md"] = "7736af7cff9ced456fd4f59c419b4bebbd3cd139a0f6358d25ac2fbbf9c1d604",
         ["docs/specs/12-acceptance-criteria.md"] = "81aae4bbe34ae8d0d23b4f78c775e752d84769bbe67a68b461dec875c5a92dc0",
-        ["docs/specs/17-selected-mode-capability-matrix.md"] = "4fabc27d5577d476471a1b49b65a6279057a35012f1b19ca99d0b239113ed833"
+        ["docs/specs/17-selected-mode-capability-matrix.md"] = "4fabc27d5577d476471a1b49b65a6279057a35012f1b19ca99d0b239113ed833",
+        ["docs/prerelease-notes.md"] = "404b9d216a2f61838816763c56199f9f10a93897c02d10a471d8af87236245aa"
     };
 
     private static string BeforeDurableStateQuerySynchronization(string root, string path, string current) =>
         DurableStateQueryDeclarations.TryGetValue(path, out var expected) && Sha256(current) == expected
             ? DagFacadeApprovedHistory.TextAt(root, DurableStateQueryProposal, path)
             : current;
+
+    private static string BeforeDurableStateQueryApi(string current)
+    {
+        const string addedType = """
+            type public sealed class OrcaCore.WorkflowStateUnavailableException : [OrcaCore]OrcaCore.OrcaCoreException~ attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+              property [OrcaCore]OrcaCore.InstanceId! InstanceId { get:public }
+            """ + "\n";
+        return current.Replace(addedType, string.Empty, StringComparison.Ordinal);
+    }
 
     private static void ValidateDurableStateQuerySynchronization(string root)
     {

@@ -43,7 +43,7 @@
   ],
   "failureCodes": [
     "WF-DEFINITION-INVALID", "WF-WAIT-TIMEOUT", "WF-STEP-TIMEOUT", "WF-DEADLINE-EXCEEDED",
-    "WF-WAIT-AMBIGUOUS", "WF-STATE-TYPE-MISMATCH", "WF-LEASE-LOST",
+    "WF-WAIT-AMBIGUOUS", "WF-STATE-TYPE-MISMATCH", "WF-STATE-UNAVAILABLE", "WF-LEASE-LOST",
     "WF-RESOURCE-POOL-NOT-CONFIGURED", "WF-INSTANCE-NOT-FOUND",
     "WF-INSTANCE-DEFINITION-MISMATCH", "WF-DEFINITION-NOT-REGISTERED",
     "WF-DEFINITION-HOST-INCOMPATIBLE",
@@ -118,6 +118,7 @@
     {"code":"WF-DEFINITION-INVALID","owner":"`WorkflowDefinitionException`"}, {"code":"WF-WAIT-TIMEOUT","owner":"`WorkflowWaitTimeoutException`"},
     {"code":"WF-STEP-TIMEOUT","owner":"`StepAttemptTimeoutException`"}, {"code":"WF-DEADLINE-EXCEEDED","owner":"`WorkflowDeadlineExceededException`"},
     {"code":"WF-WAIT-AMBIGUOUS","owner":"`AmbiguousWaitRegistrationException`"}, {"code":"WF-STATE-TYPE-MISMATCH","owner":"`WorkflowStateTypeMismatchException`"},
+    {"code":"WF-STATE-UNAVAILABLE","owner":"`WorkflowStateUnavailableException`"},
     {"code":"WF-LEASE-LOST","owner":"`LeaseLostException`"}, {"code":"WF-RESOURCE-POOL-NOT-CONFIGURED","owner":"`ResourcePoolNotConfiguredException`"},
     {"code":"WF-INSTANCE-NOT-FOUND","owner":"`WorkflowInstanceNotFoundException`"}, {"code":"WF-INSTANCE-DEFINITION-MISMATCH","owner":"`WorkflowInstanceDefinitionMismatchException`"},
     {"code":"WF-DEFINITION-NOT-REGISTERED","owner":"`WorkflowDefinitionNotRegisteredException`"},

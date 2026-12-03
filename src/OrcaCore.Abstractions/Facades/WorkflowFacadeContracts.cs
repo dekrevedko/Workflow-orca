@@ -444,6 +444,17 @@ public sealed class WorkflowStateTypeMismatchException : OrcaCoreException
     public Type RequestedType { get; }
 }
 
+public sealed class WorkflowStateUnavailableException : OrcaCoreException
+{
+    internal WorkflowStateUnavailableException(InstanceId instanceId)
+        : base("WF-STATE-UNAVAILABLE", $"Workflow instance '{instanceId}' has no committed root state.")
+    {
+        InstanceId = instanceId ?? throw new ArgumentNullException(nameof(instanceId));
+    }
+
+    public InstanceId InstanceId { get; }
+}
+
 public sealed class AmbiguousWaitRegistrationException : OrcaCoreException
 {
     internal AmbiguousWaitRegistrationException(

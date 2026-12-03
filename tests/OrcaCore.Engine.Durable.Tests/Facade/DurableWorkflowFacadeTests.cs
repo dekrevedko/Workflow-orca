@@ -1,7 +1,9 @@
 using AwesomeAssertions;
 using System.Reflection;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Engine.Durable.Definitions;
+using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Providers.InMemory;
 using Xunit;
@@ -40,13 +42,116 @@ public sealed class DurableWorkflowFacadeTests
         internal object Target { get; set; } = null!;
         internal int Calls { get; set; }
         internal bool Armed { get; set; }
+        internal Func<Task<Option<CheckpointWrite>>, Task<Option<CheckpointWrite>>>? CheckpointRead { get; set; }
+        internal int CheckpointCalls { get; set; }
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             Calls++;
             if (Armed) throw new InvalidOperationException("Settlement accessed a provider.");
-            return targetMethod!.Invoke(Target, args);
+            var result = targetMethod!.Invoke(Target, args);
+            if (targetMethod.Name == nameof(IWorkflowEventStore.LoadCheckpointAsync))
+            {
+                CheckpointCalls++;
+                if (CheckpointRead is { } read) return read((Task<Option<CheckpointWrite>>)result!);
+            }
+            return result;
         }
     }
+    [Fact]
+    [Trait("AC", "AC-502")]
+    public async Task MissingCheckpointReadIsNotRetriedAcrossFirstCommit()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var store = new InMemoryWorkflowProvider();
+        var ports = DispatchProxy.Create<AllProviderPorts, ProviderProbe>();
+        var probe = (ProviderProbe)(object)ports;
+        probe.Target = store;
+        var notifications = new DurableFacadeNotificationHub();
+        var processor = new DurableCommandProcessor(ports, runtimeObserver: notifications);
+        var runtime = new DurableWorkflowRuntime(processor, new DurableDefinitionRegistry(), TimeProvider.System, projectionStore: ports);
+        var registry = new DurableWorkflowDefinitionRegistry(runtime, ports, ports, processor, notifications, TimeProvider.System);
+        var definition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<Input>(input => new State(input.Value))
+            .Wait(WorkflowEventContract.Create(EventName.Create("resume"), EventContractVersion.Initial),
+                _ => CorrelationId.Create("state-query"))
+            .End().Build();
+        var handle = registry.Register(definition).GetHandleOrThrow();
+        var input = DurableStartInput.Capture(new Input(17));
+        var start = await new DurableStartService(processor).StartOrGetAsync(
+            new StartOrGetRequest("state-query", definition.DefinitionId, definition.DefinitionVersion,
+                definition.DefinitionFingerprint.Value, input.Fingerprint.Value, input.Payload, DateTimeOffset.UtcNow), token);
+        var instance = await handle.GetInstanceAsync(start.InstanceId!, token);
+        var captured = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        probe.CheckpointRead = async pending =>
+        {
+            var result = await pending;
+            Assert.False(result.HasValue);
+            captured.TrySetResult();
+            await release.Task.WaitAsync(token);
+            return result;
+        };
+        probe.CheckpointCalls = 0;
+        probe.Calls = 0;
+        var query = instance.GetStateAsync<State>(token).AsTask();
+        try
+        {
+            await captured.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
+            // Drive with the unwrapped store so only the query is held at the captured read.
+            var writerProcessor = new DurableCommandProcessor(store);
+            var writer = new DurableWorkflowRuntime(writerProcessor, new DurableDefinitionRegistry(), TimeProvider.System, projectionStore: store);
+            writer.RegisterDefinition(definition);
+            await writer.DriveAsync(start.InstanceId!, DurableDriveMode.Required, token);
+            Assert.True((await store.LoadCheckpointAsync(start.InstanceId!, token)).HasValue);
+            release.SetResult();
+            var error = await Assert.ThrowsAsync<WorkflowStateUnavailableException>(() => query);
+            Assert.Equal(instance.InstanceId, error.InstanceId);
+            Assert.Equal("WF-STATE-UNAVAILABLE", error.Code);
+            Assert.Equal(1, probe.CheckpointCalls);
+            Assert.Equal(2, probe.Calls);
+            probe.CheckpointRead = null;
+            probe.Calls = 0;
+            Assert.Equal(new State(17), await instance.GetStateAsync<State>(token));
+            Assert.Equal(1, probe.Calls);
+        }
+        finally { release.TrySetResult(); }
+    }
+
+    [Fact]
+    [Trait("AC", "AC-502")]
+    public async Task StateQueryPreservesTypePrecedenceAndReadFailures()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var store = new InMemoryWorkflowProvider();
+        var ports = DispatchProxy.Create<AllProviderPorts, ProviderProbe>();
+        var probe = (ProviderProbe)(object)ports;
+        probe.Target = store;
+        var notifications = new DurableFacadeNotificationHub();
+        var processor = new DurableCommandProcessor(ports, runtimeObserver: notifications);
+        var runtime = new DurableWorkflowRuntime(processor, new DurableDefinitionRegistry(), TimeProvider.System, projectionStore: ports);
+        var registry = new DurableWorkflowDefinitionRegistry(runtime, ports, ports, processor, notifications, TimeProvider.System);
+        var definition = registry.Register(Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<Input>(input => new State(input.Value)).End().Build()).GetHandleOrThrow();
+        var instance = (await definition.StartOrGetAsync(new Input(1), StartIdempotencyKey.Create("state-errors"), token)).GetHandleOrThrow();
+        var failure = new IOException("checkpoint provider failure");
+        probe.CheckpointRead = _ => Task.FromException<Option<CheckpointWrite>>(failure);
+        Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() => instance.GetStateAsync<State>(token).AsTask()));
+        probe.CheckpointRead = async pending =>
+        {
+            var checkpoint = await pending;
+            Assert.True(checkpoint.HasValue);
+            return Option<CheckpointWrite>.Some(checkpoint.Value with { ContentType = "invalid/checkpoint" });
+        };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => instance.GetStateAsync<State>(token).AsTask());
+
+        probe.CheckpointRead = null;
+        probe.Calls = 0;
+        var mismatch = await Assert.ThrowsAsync<WorkflowStateTypeMismatchException>(
+            () => instance.GetStateAsync<string>(token).AsTask());
+        Assert.Equal(instance.InstanceId, mismatch.InstanceId);
+        Assert.Equal(0, probe.Calls);
+    }
+
     [Fact]
     public async Task Registry_StartsReopensAndReturnsCommittedTypedOutput()
     {

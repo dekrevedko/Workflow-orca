@@ -5,5 +5,5 @@
 
 ## 2. Implementation and qualification
 
-- [ ] 2.1 Implement the durable state-read classification and public exception. Update the exact API and package evidence.
-- [ ] 2.2 Verify the observable error boundaries, first-checkpoint race and successful reads. Review and commit the exact verified implementation.
+- [x] 2.1 Implement the durable state-read classification and public exception. Update the exact API and package evidence.
+- [x] 2.2 Verify the observable error boundaries, first-checkpoint race and successful reads. Review and commit the exact verified implementation.

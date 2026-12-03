@@ -2,6 +2,7 @@ using System.Reflection;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Core.Definitions;
 using OrcaCore.Core.Execution;
@@ -574,7 +575,15 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                 requestedType);
         }
 
-        var envelope = await GetEnvelopeAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false);
+        var checkpoint = await eventStore.LoadCheckpointAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false);
+        if (!checkpoint.HasValue)
+        {
+            _ = await GetProjectionAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false);
+            throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.StateUnavailable(binding.InstanceId);
+        }
+
+        var readable = RequireReadableCheckpoint(checkpoint, binding.InstanceId);
+        var envelope = DurableExecutionEnvelopeV2.Deserialize(readable.Payload);
         return CoreWorkflowValueCodec.Deserialize(envelope.StatePayload, requestedType);
     }
 
@@ -743,6 +752,11 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         CancellationToken cancellationToken)
     {
         var checkpoint = await eventStore.LoadCheckpointAsync(instanceId, cancellationToken).ConfigureAwait(false);
+        return RequireReadableCheckpoint(checkpoint, instanceId);
+    }
+
+    private static CheckpointWrite RequireReadableCheckpoint(Option<CheckpointWrite> checkpoint, InstanceId instanceId)
+    {
         if (!checkpoint.HasValue ||
             !string.Equals(
                 checkpoint.Value.ContentType,

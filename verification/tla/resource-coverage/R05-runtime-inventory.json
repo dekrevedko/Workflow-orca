@@ -8,7 +8,7 @@
     },
     {
       "path": "docs/prerelease-notes.md",
-      "sha256": "fbbef0451a1060c78546172848aec0a1cbdfabcd574eed0294cba436d12bc435"
+      "sha256": "404b9d216a2f61838816763c56199f9f10a93897c02d10a471d8af87236245aa"
     },
     {
       "path": "scripts/verification/Invoke-TlaModelCheck.ps1",
@@ -152,11 +152,11 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "4b47cd629c7953d0e9b8cb4e3246c49c6a95a81e6fecab7a70cc9f96c29173a6"
+      "sha256": "4c0839adacc03c3f4975d45648043a4d3403ccf10a4f847cbe4377cf9a7658a8"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
-      "sha256": "985bb7298556fe843d192c6653f91178505600628d034e37553cee4fef96d49d"
+      "sha256": "fb4ac0bb4e3c00892a7e449283423d0f295865f2e737bd0a82c14cae4edaa208"
     },
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
@@ -374,15 +374,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "d40f5cb00af8cd7b893b923cebaf08f24b8ac5474fe4b813ac4fa0b56095338c"
+      "sha256": "88e381141cd6e376a045a5ebe5a931624cadb7572fe621901348ebf136af20a3"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "206b9d9358dde018cfe00090c66af555222fdb272fa795971cd94fc041478237"
+      "sha256": "2529e1d45974ca92f094c7b25b39972faa67300e0f42d4334693bc7186295a64"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "7402f2074c902811b5095f0747e929f621cd5502cb2156e9b8ad8a562875e21a"
+      "sha256": "7f85e8927528f51995f6cca6a47614e6320fe22c456b555adb633012278a449c"
     }
   ],
   "groups": [
