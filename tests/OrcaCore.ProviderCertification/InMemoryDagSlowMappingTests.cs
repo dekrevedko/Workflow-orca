@@ -19,4 +19,15 @@ public sealed class InMemoryDagSlowMappingTests
         await DagRunCertification.SlowMappingDoesNotHoldTurnAsync(
             provider, () => clock.Now, clock.Advance, null, TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public async Task DagScheduler_RetainsReceiptAcrossVersionConflict()
+    {
+        var clock = new Clock(DateTimeOffset.UtcNow);
+        using var ports = InMemoryProviderPorts.Create(clock.TimeProvider);
+        var store = ports.EventStore;
+        await DagRunCertification.RetainsReceiptAcrossVersionConflictAsync(
+            () => new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().AddSingleton(store.GetType(), store),
+            () => clock.Now, clock.Advance, null, TestContext.Current.CancellationToken);
+    }
 }

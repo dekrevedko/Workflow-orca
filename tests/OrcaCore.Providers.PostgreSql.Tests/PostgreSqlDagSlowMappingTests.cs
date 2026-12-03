@@ -29,4 +29,15 @@ public sealed class PostgreSqlDagSlowMappingTests : IAsyncLifetime
             services => services.GetRequiredService<PostgreSqlWorkflowStore>().DagTransactionClock.TestUtcNow = () => clock.Now,
             TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public Task DagScheduler_RetainsReceiptAcrossVersionConflict()
+    {
+        var clock = new Clock(DateTimeOffset.UtcNow);
+        return DagRunCertification.RetainsReceiptAcrossVersionConflictAsync(
+            () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            () => clock.Now, clock.Advance,
+            services => services.GetRequiredService<PostgreSqlWorkflowStore>().DagTransactionClock.TestUtcNow = () => clock.Now,
+            TestContext.Current.CancellationToken);
+    }
 }
