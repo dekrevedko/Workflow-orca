@@ -21,7 +21,12 @@ The table below records the original merged-tree audit. The new provider cases s
 
 - **AC-606, AC-610 and JS-AC-001.** A typed root feeds two branches. Both branch completions reach the provider append boundary before either can commit. The real DAG journal shows both successful joins, one dependent ready transition in the second join, and one mapped-input admission afterward. The dependent uses the run input and both direct outputs. Its child starts once with the committed mapped bytes.
 - **AC-528's DAG clause and AC-609.** A resultless prerequisite and a sidecar occupy both DAG slots in persisted workflow waits before process replacement. The workflow path limit is three, separately configured from the two DAG slots. On the replacement process, an unblocked marker proves the fresh discovery pass visited the parked run. The waiting children retain their IDs and waits, and an independent ready node acquires a slot after the sidecar joins while the prerequisite stays parked.
-- **DR-AC-008, AC-615, AC-617 and JS-AC-017.** The resultless prerequisite gates the typed diamond without publishing an output. Public handles observe authored-order terminal snapshots and typed results. The integrated cancellation and mixed-outcome snapshot checks and negative `OutputOf` compile case remain separate.
+- **DR-AC-008, AC-615, AC-617 and JS-AC-017.** The resultless prerequisite gates the typed diamond without publishing an output. Public handles observe authored-order terminal snapshots and typed results. Integrated cancellation and mixed-outcome snapshots have separate checks to complete.
+
+## Typed mapping restrictions follow-up
+
+- **AC-607 and JS-AC-002.** [Opaque mapper cases](../../../../tests/OrcaCore.Hosting.Tests/DagFacadeTests.MappingScope.cs) build successfully, then reject an ancestor, a successful unrelated node, and a foreign reference with the same node ID and ordinal as the declared dependency. Each rejects before a mapped input or child start, blocks descendants transitively, and admits independent work afterward. The existing structural diagnostics cases cover malformed graphs at build.
+- **AC-607, AC-615, JS-AC-002 and JS-AC-017.** The [compiled application probes](../../../../tests/OrcaCore.DeveloperSurface.Guards/DagMappingCompileTests.cs) reject resultless and wrong-type references at the `OutputOf` call while the resultful control compiles. The diamond fixture supplies the positive resultless prerequisite case.
 
 ## Durable driving and DAG
 
