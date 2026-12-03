@@ -58,6 +58,12 @@ internal static class Program
             Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
             return;
         }
+        if (phase is "observer-before-addressed-ack" or "observer-recover")
+        {
+            await DagAddressedObserverCrashScenario.RunAsync(phase, provider, connection, schema, statePath, token);
+            Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
+            return;
+        }
         if (phase is "diamond-seed" or "diamond-resume")
         {
             await DagDiamondScenario.RunAsync(phase, provider, connection, schema, statePath, token);

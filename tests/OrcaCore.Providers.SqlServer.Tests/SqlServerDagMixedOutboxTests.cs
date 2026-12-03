@@ -18,6 +18,10 @@ public sealed class SqlServerDagMixedOutboxTests(SqlServerContainerFixture conta
         "sqlserver", container.ConnectionString, SqlServerContainerFixture.CreateSchemaName(), cut, TestContext.Current.CancellationToken);
 
     [Fact]
+    public Task DagFacade_AddressedObserverSurvivesProcessDeath() => DagProcessRestartCertification.RunAddressedObserverCrashAsync(
+        "sqlserver", container.ConnectionString, SqlServerContainerFixture.CreateSchemaName(), TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task DagFacade_MixedOutboxAndPrivateLineageSurviveProcessRestart() => DagProcessRestartCertification.RunMixedOutboxAsync(
         "sqlserver", container.ConnectionString, SqlServerContainerFixture.CreateSchemaName(), TestContext.Current.CancellationToken);
 }

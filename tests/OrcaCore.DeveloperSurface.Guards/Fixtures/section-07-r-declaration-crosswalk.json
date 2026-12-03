@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 570,
-    "physicalDeclarations": 1994,
-    "activeFiles": 414,
-    "activeDeclarations": 1306,
+    "physicalFiles": 571,
+    "physicalDeclarations": 1996,
+    "activeFiles": 415,
+    "activeDeclarations": 1308,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -565,6 +565,12 @@
     },
     {
       "source": "tests/OrcaCore.Dag.ProcessProbe/CompanionUnlabelledJobScenario.cs",
+      "ownerProject": "tests/OrcaCore.Dag.ProcessProbe/OrcaCore.Dag.ProcessProbe.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.Dag.ProcessProbe/DagAddressedObserverCrashScenario.cs",
       "ownerProject": "tests/OrcaCore.Dag.ProcessProbe/OrcaCore.Dag.ProcessProbe.csproj",
       "status": "active",
       "declarations": 0
@@ -3111,7 +3117,7 @@
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDagMixedOutboxTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDagPressureTests.cs",
@@ -3279,7 +3285,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDagMixedOutboxTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDagPressureTests.cs",

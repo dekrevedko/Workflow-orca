@@ -23,6 +23,9 @@ internal sealed class DagDiamondEventProbe(IWorkflowEventStore inner, IWorkflowI
     internal Action<ProviderCommitBatch>? AfterCommit { get; init; }
     internal Func<ProviderCommitBatch, CancellationToken, Task>? BeforeCommitAsync { get; init; }
     internal Func<ProviderCommitBatch, CancellationToken, Task>? AfterCommitAsync { get; init; }
+    internal Func<WorkflowStreamId, CancellationToken, Task>? BeforeDagReadAsync { get; init; }
+    internal Func<DagRunSubscriptionV1, DagRunSubscribeResultV1, CancellationToken, Task>? AfterSubscribeAsync { get; init; }
+    internal bool SkipObserverMaintenance { get; init; }
     internal bool VisitedParkedRun => Volatile.Read(ref visitedParkedRun) != 0;
 
     internal Task<ParkedChild> WaitRegisteredAsync(string correlation, CancellationToken token) =>
@@ -74,6 +77,7 @@ internal sealed class DagDiamondEventProbe(IWorkflowEventStore inner, IWorkflowI
 
     public async Task<Option<DagRunCheckpointV1>> LoadDagRunCheckpointAsync(WorkflowStreamId id, CancellationToken token)
     {
+        if (BeforeDagReadAsync is { } beforeRead) await beforeRead(id, token);
         var result = await inner.LoadDagRunCheckpointAsync(id, token);
         if (discovery is { } witness && witness.OrderedPageRead.Task.IsCompletedSuccessfully &&
             id.DagRunId == witness.Run && result.HasValue && result.Value.StreamVersion.Value == witness.Version)
@@ -96,12 +100,16 @@ internal sealed class DagDiamondEventProbe(IWorkflowEventStore inner, IWorkflowI
         inner.ReleaseDagRunLeaseAsync(fence, token);
     public Task CancelDagRunLeaseRequestAsync(Guid run, Guid owner, Guid request, CancellationToken token) =>
         inner.CancelDagRunLeaseRequestAsync(run, owner, request, token);
-    public Task<DagRunSubscribeResultV1> SubscribeDagRunAsync(DagRunSubscriptionV1 subscription, CancellationToken token) =>
-        inner.SubscribeDagRunAsync(subscription, token);
+    public async Task<DagRunSubscribeResultV1> SubscribeDagRunAsync(DagRunSubscriptionV1 subscription, CancellationToken token)
+    {
+        var result = await inner.SubscribeDagRunAsync(subscription, token);
+        if (AfterSubscribeAsync is { } afterSubscribe) await afterSubscribe(subscription, result, token);
+        return result;
+    }
     public Task UnsubscribeDagRunAsync(Guid subscription, Guid host, CancellationToken token) =>
         inner.UnsubscribeDagRunAsync(subscription, host, token);
     public Task<int> PruneExpiredDagRunObserversAsync(int maxCount, CancellationToken token) =>
-        inner.PruneExpiredDagRunObserversAsync(maxCount, token);
+        SkipObserverMaintenance ? Task.FromResult(0) : inner.PruneExpiredDagRunObserversAsync(maxCount, token);
 
     public Task<InboxAcceptanceCommitResult> AcceptAsync(InboxAcceptance acceptance, CancellationToken token) => inbox.AcceptAsync(acceptance, token);
     public Task<InboxAcceptanceCommitResult> AcceptDefinitionFanoutAsync(InboxDefinitionFanoutAcceptance acceptance, CancellationToken token) =>

@@ -34,6 +34,9 @@ public static class DagProcessRestartCertification
     public static Task RunHealthyHandoffAsync(string provider, string connection, string schema, string cut, CancellationToken token) =>
         RunPhasesAsync(provider, connection, schema, [cut, "handoff-healthy-recover"], token, cut);
 
+    public static Task RunAddressedObserverCrashAsync(string provider, string connection, string schema, CancellationToken token) =>
+        RunPhasesAsync(provider, connection, schema, ["observer-before-addressed-ack", "observer-recover"], token, "observer-before-addressed-ack");
+
     private static async Task RunPhasesAsync(string provider, string connection, string schema, string[] phases, CancellationToken token,
         string? crashPhase = null, TimeSpan? phaseTimeout = null)
     {
