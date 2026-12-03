@@ -58,6 +58,16 @@ The companion replay fixture exposed a durable driver defect in a root loop with
 - **JS-AC-011.** The first child keeps both original tickets and its exact wait across host replacement. Its first post-resume step checks the original operation ID, token, UID and terminal evidence inside the lease. The first step outside the lease reads one committed release for those exact tickets. The companion terminal-report cases supply the stale and nonterminal rejection checks.
 - **AC-609.** The restarted run has two admitted nodes and an independent ready node. Releasing pool tickets allows the queued Job to submit while the first child remains parked outside the lease and occupies its DAG slot. Only that child's terminal join admits the independent node, which finishes while the second Job still holds both tickets. The workflow path limit is three and the separate DAG limit is two.
 
+## Three independent companion deadlines
+
+**JS-AC-008.** The [deadline certification](../../../../tests/OrcaCore.ProviderCertification/CompanionDeadlineCertification.cs) runs three clock-controlled cases through the durable engine on [PostgreSQL](../../../../tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlCompanionReplayTests.cs) and [SQL Server](../../../../tests/OrcaCore.Providers.SqlServer.Tests/SqlServerCompanionReplayTests.cs). The same fake Job survives durable owner replacement in each case.
+
+- At the step attempt deadline, the engine discards the late submit result. The replacement owner processes the committed retry timer, observes the original Job and operation in attempt two, and consumes its successful report.
+- At the Job active deadline, the fake API reports `DeadlineExceeded` under the original UID and token. The waiting workflow consumes the report and returns that typed outcome without firing a durable timer.
+- At the workflow deadline, the replacement owner processes the original workflow timer and ends the workflow as `TimedOut` while the Job is still running. Quarantine retains the original ticket. The later Job deadline report neither matches a wait nor changes the outcome.
+
+The provider timers, journal and resource state are real. The Job deadline is simulated by the fake API.
+
 ## Durable driving and DAG
 
 | ID | Status | Passing compiled evidence | Remaining proof |

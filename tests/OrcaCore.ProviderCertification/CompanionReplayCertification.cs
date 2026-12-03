@@ -191,7 +191,7 @@ public static class CompanionReplayCertification
     private static DurableDefinitionHandle<int, int> Definition(IServiceProvider provider, DurableWorkflowDefinition<int, int> definition) =>
         provider.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference);
 
-    private static async Task DriveUntilAsync(IServiceProvider owner, InstanceId instance, Func<ValueTask<bool>> condition,
+    internal static async Task DriveUntilAsync(IServiceProvider owner, InstanceId instance, Func<ValueTask<bool>> condition,
         CancellationToken token)
     {
         var runtime = owner.GetRequiredService<DurableWorkflowRuntime>();
@@ -209,7 +209,7 @@ public static class CompanionReplayCertification
         Assert.Fail($"The real runtime did not reach the expected checkpoint. Journal: {diagnostic}");
     }
 
-    private static Task<IReadOnlyList<WorkflowEvent>> HistoryAsync(IServiceProvider provider, InstanceId instance, CancellationToken token) =>
+    internal static Task<IReadOnlyList<WorkflowEvent>> HistoryAsync(IServiceProvider provider, InstanceId instance, CancellationToken token) =>
         provider.GetRequiredService<IWorkflowEventStore>().LoadTailAsync(new(instance), StreamVersion.Empty, token);
 
     private static async Task<WatchResponse> WatchAsync(Func<IServiceCollection> createProvider, Clock clock, Job job,

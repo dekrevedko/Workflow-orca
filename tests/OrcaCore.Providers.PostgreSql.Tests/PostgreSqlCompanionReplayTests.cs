@@ -26,4 +26,13 @@ public sealed class PostgreSqlCompanionReplayTests : IAsyncLifetime
         CompanionReplayCertification.RunAsync(
             () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
             typeof(PostgreSqlDurableProviderOptions), early);
+
+    [Theory]
+    [InlineData(CompanionDeadlineCertification.Winner.Attempt)]
+    [InlineData(CompanionDeadlineCertification.Winner.Job)]
+    [InlineData(CompanionDeadlineCertification.Winner.Workflow)]
+    public Task CompanionDeadline_OnlyTheSelectedBoundWins(CompanionDeadlineCertification.Winner winner) =>
+        CompanionDeadlineCertification.RunAsync(
+            () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            typeof(PostgreSqlDurableProviderOptions), winner);
 }
