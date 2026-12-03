@@ -23,7 +23,7 @@
 ## 3. Final evidence and registry closeout
 
 - [x] 3.1 Freeze complete implementation/acceptance/provider evidence and refresh stale status in a reviewed target, preserving all earlier approved/rejected packets. [Final qualification evidence](artifacts/task-3-1-final-qualification.md).
-- [ ] 3.2 Obtain independent final APPROVE, bind Complete to actual checkpoint/evidence/verdict objects, checkpoint the closeout, add its evidence, then activate this checkbox only. Archive separately if requested.
+- [x] 3.2 Obtain independent final APPROVE, bind Complete to actual checkpoint/evidence/verdict objects, checkpoint the closeout, add its evidence, then activate this checkbox only. Archive separately if requested.
 
 **Atomic 1.3/1.4 checkpointed:** independent transition APPROVE is bound to checkpoint 1770b2b, evidence 18bf865 and activation 89e3b18. Tasks 1.3/1.4 are complete. The RC-3 packet and dated transition addendum remain byte-exact.
 
