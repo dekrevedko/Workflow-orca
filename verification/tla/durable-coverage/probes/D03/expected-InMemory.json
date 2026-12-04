@@ -30,7 +30,7 @@
     "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DurableContinuation_StaleOwner(schedule: Takeover)"
   ],
   "sourceTestPath": "tests/OrcaCore.ProviderCertification/InMemoryProviderCertificationTests.cs",
-  "sourceTestSha256": "dcf00744e6b60fe3ee24d68a3eed07da0e4fabb2170c9283974bef317e36ea7e",
+  "sourceTestSha256": "077fbea6a2298e72e2771dfdf1b10e6f99884c95dbd0b2534852bfe373f233a7",
   "sourceInputs": [
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
@@ -54,7 +54,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InMemoryProviderCertificationTests.cs",
-      "sha256": "dcf00744e6b60fe3ee24d68a3eed07da0e4fabb2170c9283974bef317e36ea7e"
+      "sha256": "077fbea6a2298e72e2771dfdf1b10e6f99884c95dbd0b2534852bfe373f233a7"
     },
     {
       "path": "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs",

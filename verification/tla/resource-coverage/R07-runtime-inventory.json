@@ -40,7 +40,7 @@
     },
     {
       "path": "scripts/verification/Test-HistoricalWaitQualification.ps1",
-      "sha256": "c11344bb9170de898a8ba6e04f6946747cd0e35205abe5fa4d1a50acf93d0088"
+      "sha256": "2931099ef3c14ed2430175902aa8c67f2c18d06b91bf72ba18dd8a6e914cab78"
     },
     {
       "path": "scripts/verification/prepare_resource_management_probes.py",
@@ -56,11 +56,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "4cab26dc1f55162ee3e165626dff9dc98134ade87f4467fd7440f85e6a1e69e7"
+      "sha256": "eabf791ba2e58a6216aab07c0e3eefcfef6b41a84463f83263b9cf3368813a57"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "0cc0f91cac68413dad61b17569dccb0091e91ba4ae758e786fd5d860eaf075a6"
+      "sha256": "e1cbf05853dc9f6fd90b7d6616db25bfed02660f46d051ea24e35bf98c3074a6"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",

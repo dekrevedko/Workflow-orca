@@ -19,8 +19,8 @@ function Get-HistoricalCheckerBody([string]$Path,[switch]$AuthenticateCaptureReg
     if($AuthenticateCaptureRegion) {
         $region=$text.Substring($start,$end-$start)
         $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($region))).ToLowerInvariant()
-        if($hash -cne 'a409755124bff405c92f37357154dc5e6a1416ec9960130a4ab27c26d17c0264') {
-            throw [IO.InvalidDataException]::new('[History.CaptureHash] The R05-reviewed capture code changed; review it before excluding bookkeeping.')
+        if($hash -cne '671b3286ddb16caf24cbc38ddb4157be58f4e7bb9722f42fece8e143620168b6') {
+            throw [IO.InvalidDataException]::new('[History.CaptureHash] The reviewed source capture code changed; review it before excluding bookkeeping.')
         }
     }
     return $text.Substring(0,$start) + '<reviewed-source-capture-section>' + $text.Substring($end)
@@ -68,7 +68,7 @@ $newBody=Get-HistoricalCheckerBody $current -AuthenticateCaptureRegion
 if($oldBody -cne $newBody){throw 'Checker execution/classification changed since historical qualification; fresh review/proof is required.'}
 $bodyHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($newBody))).ToLowerInvariant()
 $checks.Add(@{ path=$runner; historicalFullSha256=(Get-LfSha256 $old); currentFullSha256=(Get-LfSha256 $current);
-    authenticatedCurrentCaptureSha256='a409755124bff405c92f37357154dc5e6a1416ec9960130a4ab27c26d17c0264';
+    authenticatedCurrentCaptureSha256='671b3286ddb16caf24cbc38ddb4157be58f4e7bb9722f42fece8e143620168b6';
     executionAndClassificationSha256=$bodyHash; classification='source-capture-bookkeeping-only-difference' })
 $record=[ordered]@{ status='passed'; historicalQualificationCommit=$qualification;
     sourceRevision=(& git -C $repo rev-parse HEAD); checks=@($checks);

@@ -82,9 +82,15 @@ def ordinary(repo, out):
         '(schedule: JournalMovesBeforeConfirmation)',
         'OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.'
         'DagObserverCapacity_SerializesAndPreservesRenewal',
+        'OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.'
+        'DagScheduler_UsesOnlyDirectDetachedResultfulOutputs',
+        'OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.'
+        'DagScheduler_ClassifiesMapperFaultsAndHostStop',
+        'OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.'
+        'DagScheduler_EagerlyDecodesUnusedDependencyAndPreservesNull',
     ]
     names.extend(current_additions)
-    require(len(names) == len(set(names)) == 272, 'exact current ordinary identities')
+    require(len(names) == len(set(names)) == 275, 'exact current ordinary identities')
     classes = sorted({n.split('(')[0].rsplit('.', 1)[0] for n in names})
     selector = '|'.join('FullyQualifiedName~'+n+'.' for n in classes)
     write(out/'ordinary-expectation.json', dict(sourceArchiveSha256=sha(packet.read_bytes()),
@@ -96,7 +102,7 @@ def ordinary(repo, out):
     native(['dotnet', 'test', 'tests/OrcaCore.Providers.PostgreSql.Tests', '-c', 'Release', '--no-build', '--no-restore', '--filter', 'FullyQualifiedName='+name,
         '--logger', 'trx;LogFileName=master-postgresql.trx', '--results-directory', str(out)], out/'master-postgresql.log', repo)
     results.append(dict(id='master-postgresql', **assert_trx(out/'master-postgresql.trx', [name])))
-    require(sum(r['passed'] for r in results) == 306, 'complete independent ordinary selections')
+    require(sum(r['passed'] for r in results) == 309, 'complete independent ordinary selections')
     write(out/'qualification.json', dict(status='passed', case='R08-ordinary', results=results))
     return results
 
@@ -180,31 +186,44 @@ def main():
     with zipfile.ZipFile(packet) as z: old = E.fromstring(z.read('BuildAndPackages/guards/guards.trx'))
     names = [r.get('testName') for r in old.findall('.//t:UnitTestResult', NS)]
     require(len(names) == len(set(names)) == 324, '324 exact guard expectation')
-    old_name = ('OrcaCore.DeveloperSurface.Guards.DagRuntimeViewBoundaryGuards.'
-        'Hosting_ConsumesExactlyTheThreeTypesAndSeventeenReviewedSignatures')
-    current_name = ('OrcaCore.DeveloperSurface.Guards.DagRuntimeViewBoundaryGuards.'
-        'Hosting_ConsumesOnlyReviewedDagTypesAndSignatures')
-    require(names.count(old_name) == 1 and current_name not in names, 'exact renamed DAG guard')
-    names[names.index(old_name)] = current_name
+    renamed_guards = {
+        ('OrcaCore.DeveloperSurface.Guards.DagRuntimeViewBoundaryGuards.'
+         'Hosting_ConsumesExactlyTheThreeTypesAndSeventeenReviewedSignatures'):
+        ('OrcaCore.DeveloperSurface.Guards.DagRuntimeViewBoundaryGuards.'
+         'Hosting_ConsumesOnlyReviewedDagTypesAndSignatures'),
+        ('OrcaCore.DeveloperSurface.Guards.ProductionDeletionLedgerInfrastructureGuards.'
+         'Ledger_RequiredCapabilityGapsStayDeferredToTheirLoadBearingTasks'):
+        ('OrcaCore.DeveloperSurface.Guards.ProductionDeletionLedgerInfrastructureGuards.'
+         'Ledger_RestoredCapabilitiesNameTheirActiveOwners'),
+    }
+    for old_name, current_name in renamed_guards.items():
+        require(names.count(old_name) == 1 and current_name not in names, 'exact renamed guard: ' + old_name)
+        names[names.index(old_name)] = current_name
     names.extend(
         'OrcaCore.DeveloperSurface.Guards.DagMappingCompileTests.'
         f'OutputOf_RequiresAResultfulReferenceOfTheRequestedType(scenario: "{scenario}")'
         for scenario in ('resultless', 'wrong-type', 'valid')
     )
+    names.extend([
+        'OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Section8_UsesCompiledStandaloneAndCombinedAttributes',
+        'OrcaCore.DeveloperSurface.Guards.PackageConsumerProductGuards.KubernetesCompanion_HasOneWaySampleProjectReferences',
+    ])
     require(len(names) == len(set(names)) == 329, 'exact current Infrastructure identities')
     infrastructure = assert_trx(out/'guards/guards.trx', names)
     native(['pwsh', '-NoProfile', '-Command', "$ErrorActionPreference = 'Stop'; openspec --version; exit $LASTEXITCODE"], out/'openspec-version.log', repo)
     require((out/'openspec-version.log').read_text(encoding='utf-8-sig').strip() == '1.6.0', 'pinned OpenSpec CLI 1.6.0')
     native(['pwsh', '-NoProfile', '-Command', "$ErrorActionPreference = 'Stop'; openspec validate --all --strict; exit $LASTEXITCODE"], out/'strict.log', repo)
-    require('Totals: 41 passed, 0 failed (41 items)' in (out/'strict.log').read_text(encoding='utf-8-sig'), '41 strict items')
+    strict_items = 42
+    require(f'Totals: {strict_items} passed, 0 failed ({strict_items} items)' in
+        (out/'strict.log').read_text(encoding='utf-8-sig'), f'{strict_items} strict items')
     ordinary_out = out/'ordinary'; ordinary_out.mkdir(); regressions = ordinary(repo, ordinary_out)
     negative_out = out/'candidate-negatives'; negative_out.mkdir(); negatives = damaged_candidates(repo, negative_out, source)
     require(not git('status', '--porcelain=v1', '-z') and git('rev-parse', 'HEAD').decode().strip() == source and
         git('rev-parse', 'HEAD^{tree}').decode().strip() == tree, 'exact-head clean closeout')
     for row in rows: require(sha((repo/row['path']).read_bytes()) == row['workingSha256'], 'final input byte identity '+row['path'])
     write(out/'qualification.json', dict(schemaVersion=1, status='passed', case='R08-head-readiness', sourceRevision=source,
-        sourceTree=tree, sourceClean=True, scope='Build/feed/installed/Infrastructure/strict/306 ordinary/input-gate qualification only; 23 area lanes and inherited/final hosted checks are separately mandatory',
-        infrastructure=infrastructure, strictItems=41, ordinary=regressions, candidateNegatives=negatives, entrypointChecks=entries,
+        sourceTree=tree, sourceClean=True, scope='Build/feed/installed/Infrastructure/strict/309 ordinary/input-gate qualification only; 23 area lanes and inherited/final hosted checks are separately mandatory',
+        infrastructure=infrastructure, strictItems=strict_items, ordinary=regressions, candidateNegatives=negatives, entrypointChecks=entries,
         sourcePaths=len(rows), distinctGitBlobs=len({r['gitOid'] for r in rows})))
     print('R08 exact-head readiness passed; separate resource/inherited/final-HEAD hosted gates remain.', flush=True)
 
