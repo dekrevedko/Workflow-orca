@@ -233,7 +233,9 @@ jobs:
         shell: pwsh
         env:
           PACKAGE_VERSION: ${{ inputs.package-version || format('0.1.0-preview.{0}.{1}', github.run_number, github.run_attempt) }}
-        run: ./eng/Test-Packages.ps1 -Version $env:PACKAGE_VERSION | Tee-Object -FilePath .codex-run/task-810-package-consumer.log
+        run: |
+          $consumerLog = Join-Path $env:GITHUB_WORKSPACE '.codex-run/task-810-package-consumer.log'
+          ./eng/Test-Packages.ps1 -Version $env:PACKAGE_VERSION | Tee-Object -FilePath $consumerLog
 
       - name: Verify package identity and publication guards
         shell: pwsh
