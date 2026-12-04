@@ -143,6 +143,33 @@ public sealed partial class OpenSpecCorpusGuards
     ];
 
     private const string DagRunChange = "admit-durable-dag-run-progression";
+    private const string DagRunTasks = "openspec/changes/admit-durable-dag-run-progression/tasks.md";
+    private const string DagSourceCloseoutArtifact =
+        "openspec/changes/admit-durable-dag-run-progression/artifacts/task-2-1-2-3-source-closeout.md";
+    private const string DagSourceCloseoutLink =
+        " [Compiled source closeout and qualification status](artifacts/task-2-1-2-3-source-closeout.md).";
+    private static readonly string[] DagSourceCloseoutTasks = ["2.1", "2.2", "2.3"];
+    private const string DagRunQualificationArtifact =
+        "openspec/changes/admit-durable-dag-run-progression/artifacts/task-3-1-final-qualification.md";
+    private const string DagRunQualificationLink =
+        " [Final qualification evidence](artifacts/task-3-1-final-qualification.md).";
+    private const string DagRunRegistryPath =
+        "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/post-gate-amendment-path.json";
+    private const string DagRunFinalTaskText =
+        "3.2 Obtain independent final APPROVE, bind Complete to actual checkpoint/evidence/verdict objects, " +
+        "checkpoint the closeout, add its evidence, then activate this checkbox only. Archive separately if requested.";
+    private const string DagRunRegistryVerdictPath =
+        "docs/review/durable-dag-progression-task-3-2-review-2026-12-03.md";
+    private static readonly PostGateDagRunCompleteEvidence ExactDagRunCompleteEvidence = new(
+        "71d93232d80e35e03ce79bf7a7b88abbe7fb80eb",
+        "73d4908871159e9ea7ad4d0091e30c92eb78dcc8",
+        "d85e04010729379aadce2b5a51b3f6cf813cbba2",
+        "docs/review/durable-dag-progression-task-3-1-review-2026-12-03.md",
+        "a7c6915d26b9ae8a5b9f9f8085e2133883c3724989840aa31d515e126d164326");
+    private const string DagBridgeCloseoutArtifact =
+        "openspec/changes/reshape-developer-facing-interfaces/artifacts/task-8-4-8-5-compiled-closeout.md";
+    private const string DagBridgeCloseoutLink =
+        " [Compiled child protocol and progression evidence](artifacts/task-8-4-8-5-compiled-closeout.md).";
     private static readonly (string Path, string Sha256)[] RejectedDagRunContractArtifactPins =
     [
         ("openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-1-run-contract-2026-10-04.md", "a792b9d44968612d852fe772e1b7195c4880291530895aa082453fde23729d7b"),
@@ -161,7 +188,7 @@ public sealed partial class OpenSpecCorpusGuards
     [
         ("openspec/changes/admit-durable-dag-run-progression/proposal.md", "7a7171de1ed81cfb9afd08dcb88f74c9de99dd8bf888169a346dc94ec2af4d11"),
         ("openspec/changes/admit-durable-dag-run-progression/design.md", "f63cbe461c6205a8f75e25a8fc16c1fc4a55e5b3782164baf7f2beea3a79fa9c"),
-        ("openspec/changes/admit-durable-dag-run-progression/tasks.md", "96f3ea32fce421f41d82bfa86361d9465e016176f41cf8684efbe55c6b157e9d"),
+        (DagRunTasks, "96f3ea32fce421f41d82bfa86361d9465e016176f41cf8684efbe55c6b157e9d"),
         ("openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-1-run-contract-rc-3-remediation-2026-10-05.md", "f8a1a7f6d69dc337854dd7e6dc9bbe59a2e7c3a43329635cf1b57c9f8280d665"),
         ("openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-1-exact-api-additions-rc-3-remediation-2026-10-05.md", "766ad5d84c90a0666a8a631018fdd686f9a59b00d6c8d50f3378b1b4fa6a308f"),
         ("openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-1-standalone-signatures-rc-3-remediation-2026-10-05.cs", "8301094ba0a14634f9c8ba08ac2642eb2b8e5128981da453ecd0623762926189"),
@@ -225,6 +252,8 @@ public sealed partial class OpenSpecCorpusGuards
             "reshape-developer-facing-interfaces", "ADDED", "MODIFIED", ApprovedPendingPostGateStage, "1.3",
             "11741edaf2f26fd43846948d5395a8fe5be92ce61c016e3dc232d11dc810cd40", "fe738cf91b0a4048a9594deac8650a86c70d0bd9b35d2394d9be8b217e61dac8", "81fe1db4624403098328534bb4903b4bf8df5c99d382783ce567077414a83904")
     ];
+    private static readonly PostGateApprovedRunSuccessor[] ExactCompleteDagRunSuccessors =
+        ExactApprovedDagRunSuccessors.Select(row => row with { Stage = CompletePostGateStage }).ToArray();
     private static readonly PostGateSupersededPredecessor[] ExactDagRunSupersededPredecessors =
     [
         new("reshape-developer-facing-interfaces", "durable-persistence-and-outbox", "Workflow store persists first-class durable records", "MODIFIED",
@@ -306,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "a11d262680d7fb4538ee1cbe4c68ce05de5093dc5184068fa0a94e93ce253efc";
+        "fc94d0a12c2605ae180bf28d4fd657ccc9679bc1f0b9ad4ec6659ec3ffc9a8a8";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -351,9 +380,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "6f5f5bc5b3d31fbac2918c0ab090aaaa3320a203c24324c4f636e334038d3536";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 59;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 61;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "e9001546abacf1523dcf4c38190d7ece87e8fa2aa2e2f7413fb9666305f67c01";
+        "73a039d4a99276b604c58be235b0f7806d3aad8b66e17bf723d6d4bd0bbe10dd";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -474,7 +503,11 @@ public sealed partial class OpenSpecCorpusGuards
             ("openspec/changes/support-ephemeral-native-aot/artifacts/task-2-3-r1-openspec-provenance-2026-10-26.md",
                 "17a708272839f1319d0cdcf2aeee6438d98d0855f6202038f5217275a0428c05"),
             ("openspec/changes/support-ephemeral-native-aot/artifacts/task-2-4-boundary-openspec-provenance-2026-10-27.md",
-                "a6c69937b197e814462d918f42735f02757c08579715d9619a80f3f9dd985ace")
+                "a6c69937b197e814462d918f42735f02757c08579715d9619a80f3f9dd985ace"),
+            ("openspec/changes/bound-dag-observer-admission/artifacts/sync-openspec-provenance-2026-12-02.md",
+                "a11d262680d7fb4538ee1cbe4c68ce05de5093dc5184068fa0a94e93ce253efc"),
+            ("openspec/changes/define-durable-state-unavailability/artifacts/contract-openspec-provenance-2026-12-03.md",
+                "8b1434d78f7506248328f24491dd00910f2f543dc76de1a54780a32c613616f1"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -1004,6 +1037,7 @@ public sealed partial class OpenSpecCorpusGuards
     ];
 
     [Fact]
+    [Trait("Evidence", "Task810")]
     public void ReviewManifests_PreserveRawGitOrderOrDiscloseSetOnlyEvidence()
     {
         var root = FixtureDefinitions.RepositoryRoot();
@@ -1131,211 +1165,53 @@ public sealed partial class OpenSpecCorpusGuards
 
         var waivers = File.ReadAllText(Path.Combine(root, "tests", "OrcaCore.Core.Tests",
             "RepositoryGuardTests.cs"));
-        foreach (var (criterion, fragment) in new[]
-        {
-            ("AC-317", "task 9.1"), ("AC-321", "tasks 8.9 and 8.10"),
-            ("AC-528", "tasks 8.7 and 8.10"), ("DR-AC-008", "tasks 8.4-8.6 and 8.10")
-        })
-        {
-            var line = waivers.Split('\n').Single(value => value.Contains($"[\"{criterion}\"]", StringComparison.Ordinal));
-            line.Should().Contain(fragment, $"the {criterion} waiver must name its real owner");
-        }
-        var section8WaiverIds = waivers.Split('\n')
-            .Where(line => Regex.IsMatch(line, @"(?<!\d)8\.\d+", RegexOptions.CultureInvariant))
-            .Select(line => Regex.Match(line,
-                @"\[""((?:AC|DR-AC|JS-AC)-\d{3})""\]",
-                RegexOptions.CultureInvariant))
-            .Where(match => match.Success)
-            .Select(match => match.Groups[1].Value)
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-        section8WaiverIds.Should().Equal(new[]
-            {
-                "AC-321", "AC-528", "AC-617", "AC-618", "DR-AC-008",
-                "JS-AC-014", "JS-AC-015", "JS-AC-016", "JS-AC-017", "JS-AC-018"
-            }.Order(StringComparer.Ordinal),
-            "every waiver naming a Section 8 task must be explicitly reviewed in the handoff");
-
-        ValidateSection8CompiledAcceptanceBaseline(root, ledger);
-    }
-
-    private static void ValidateSection8CompiledAcceptanceBaseline(string root, string ledger)
-    {
-        ReadCompiledAcceptanceTraitIds(
-            "[Trait(\"AC\", \"AC-606\")]\n" +
-            "// [Trait(\"AC\", \"AC-607\")]\n" +
-            "/* [Trait(\"AC\", \"AC-608\")] */\n" +
-            "var decoy = \"[Trait(\\\"AC\\\", \\\"AC-609\\\")]\";\n" +
-            "var raw = \"\"\"[Trait(\"AC\", \"AC-610\")]\"\"\";")
-            .Should().Equal(new[] { "AC-606" },
-                "comment and string decoys are not compiled attributes");
+        var inMemoryAcceptanceSource = Path.Combine(root, "tests", "OrcaCore.Acceptance.Tests",
+            "DevelopmentOnlyDurableProviderAcceptanceTests.cs");
+        File.ReadAllText(inMemoryAcceptanceSource).Should().Contain("[Trait(\"AC\", \"AC-317\")]");
+        waivers.Should().NotContain("[\"AC-317\"]");
         var required = Enumerable.Range(606, 13).Select(index => $"AC-{index:000}")
             .Concat(Enumerable.Range(1, 18).Select(index => $"JS-AC-{index:000}"))
             .Concat(["DR-AC-008", "AC-321", "AC-528"])
-            .ToHashSet(StringComparer.Ordinal);
-        var active = new HashSet<string>(StringComparer.Ordinal);
-        var excluded = new HashSet<string>(StringComparer.Ordinal);
-        var inventoryPath = Path.Combine(root, "tests", "OrcaCore.DeveloperSurface.Guards",
-            "Fixtures", "section-07-r-declaration-crosswalk.json");
-        using var inventory = JsonDocument.Parse(File.ReadAllText(inventoryPath));
-        foreach (var source in inventory.RootElement.GetProperty("sourceInventory").EnumerateArray())
-        {
-            var status = source.GetProperty("status").GetString();
-            if (status is not ("active" or "compile-excluded"))
-            {
-                continue;
-            }
+            .ToArray();
+        foreach (var criterion in required)
+            waivers.Should().NotContain($"[\"{criterion}\"]", "Task 8.10 uses the compiled case catalog");
 
-            var path = source.GetProperty("source").GetString()!;
-            var contents = File.ReadAllText(Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar)));
-            var destination = status == "active" ? active : excluded;
-            foreach (var trait in ReadCompiledAcceptanceTraitIds(contents))
-            {
-                if (required.Contains(trait))
-                {
-                    destination.Add(trait);
-                }
-            }
-        }
+        Regex.Matches(ledger, @"(?m)^[ \t]*-[ \t]+\[[xX]\][ \t]+8\.10\b")
+            .Should().HaveCount(1, "the Section 8 ledger must record compiled acceptance verification");
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(
+            root, "openspec/changes/reshape-developer-facing-interfaces/artifacts/task-8-10-cases.json")));
+        var criteria = catalog.RootElement.GetProperty("criteria").EnumerateObject().ToArray();
+        criteria.Select(row => row.Name).Should().BeEquivalentTo(required);
+        criteria.Should().OnlyContain(row => row.Value.GetArrayLength() > 0);
+        var cases = catalog.RootElement.GetProperty("cases").EnumerateObject().Select(row => row.Name);
+        var coveredCases = criteria.SelectMany(row => row.Value.EnumerateArray()).Select(value => value.GetString());
+        var controls = catalog.RootElement.GetProperty("controls").EnumerateArray().Select(value => value.GetString());
+        cases.Should().BeEquivalentTo(coveredCases.Concat(controls).Distinct(StringComparer.Ordinal));
+    }
 
-        var missing = required.Except(active, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        foreach (var completed in new[]
+    [Fact, Trait("Evidence", "Task810")]
+    public void Section8_UsesCompiledStandaloneAndCombinedAttributes()
+    {
+        var guard = typeof(OpenSpecCorpusGuards);
+        foreach (var method in new[]
         {
-            "- [x] 8.10", "- [X] 8.10", "- [x]  8.10", "  - [x] 8.10"
+            nameof(Section8_UsesCompiledStandaloneAndCombinedAttributes),
+            nameof(ReviewManifests_PreserveRawGitOrderOrDiscloseSetOnlyEvidence)
         })
         {
-            IsTask810Complete(completed).Should().BeTrue(
-                $"ledger-equivalent completion syntax {completed} must close the gate");
+            var attributes = guard.GetMethod(method)!.GetCustomAttributesData();
+            attributes.Should().ContainSingle(attribute => attribute.AttributeType == typeof(FactAttribute));
+            attributes.Should().ContainSingle(attribute => attribute.AttributeType == typeof(TraitAttribute) &&
+                Equals(attribute.ConstructorArguments[0].Value, "Evidence") &&
+                Equals(attribute.ConstructorArguments[1].Value, "Task810"));
         }
-        IsTask810Complete("- [ ] 8.10").Should().BeFalse();
-        if (IsTask810Complete(ledger))
-        {
-            if (missing.Length != 0)
-            {
-                throw new InvalidDataException(
-                    "Task 8.10 cannot close while these Section 8 criteria lack compiled trait-bearing tests: " +
-                    string.Join(", ", missing));
-            }
-            return;
-        }
-
-        active.Should().BeEmpty("the Task 8.0 baseline has no genuine compiled Section 8 acceptance credit");
-        excluded.Except(active, StringComparer.Ordinal).Should().BeEquivalentTo(
-            Enumerable.Range(606, 11).Select(index => $"AC-{index:000}")
-                .Concat(Enumerable.Range(1, 13).Select(index => $"JS-AC-{index:000}")),
-            "compile-removed legacy files are recorded as debt, never executable credit");
-        missing.Except(excluded, StringComparer.Ordinal).Should().BeEquivalentTo(
-            new[] { "AC-321", "AC-528", "AC-617", "AC-618", "DR-AC-008",
-                "JS-AC-014", "JS-AC-015", "JS-AC-016", "JS-AC-017", "JS-AC-018" });
+        guard.GetMethod("ExcludedSection8Evidence").Should().BeNull("disabled source cannot earn acceptance credit");
     }
 
-    private static bool IsTask810Complete(string ledger)
-    {
-        var completion = Regex.Matches(ledger,
-            @"(?m)^[ \t]*-[ \t]+\[([ xX])\][ \t]+8\.10\b",
-            RegexOptions.CultureInvariant);
-        completion.Should().HaveCount(1, "reshape Task 8.10 must have exactly one ledger row");
-        return completion[0].Groups[1].Value.Equals("x", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static IReadOnlyList<string> ReadCompiledAcceptanceTraitIds(string source)
-    {
-        var visible = source.ToCharArray();
-        var code = new bool[source.Length];
-        for (var index = 0; index < source.Length;)
-        {
-            if (source[index] == '/' && index + 1 < source.Length && source[index + 1] is '/' or '*')
-            {
-                var line = source[index + 1] == '/';
-                visible[index++] = ' ';
-                visible[index++] = ' ';
-                while (index < source.Length)
-                {
-                    if (line && source[index] is '\r' or '\n')
-                    {
-                        break;
-                    }
-                    if (!line && source[index] == '*' && index + 1 < source.Length && source[index + 1] == '/')
-                    {
-                        visible[index++] = ' ';
-                        visible[index++] = ' ';
-                        break;
-                    }
-                    if (source[index] is not ('\r' or '\n'))
-                    {
-                        visible[index] = ' ';
-                    }
-                    index++;
-                }
-                continue;
-            }
-
-            if (source[index] is '"' or '\'')
-            {
-                var quote = source[index];
-                var rawWidth = 0;
-                if (quote == '"')
-                {
-                    while (index + rawWidth < source.Length && source[index + rawWidth] == '"')
-                    {
-                        rawWidth++;
-                    }
-                }
-                if (rawWidth >= 3)
-                {
-                    index += rawWidth;
-                    while (index < source.Length)
-                    {
-                        var closingWidth = 0;
-                        while (index + closingWidth < source.Length && source[index + closingWidth] == '"')
-                        {
-                            closingWidth++;
-                        }
-                        if (closingWidth >= rawWidth)
-                        {
-                            index += closingWidth;
-                            break;
-                        }
-                        index++;
-                    }
-                    continue;
-                }
-
-                var verbatim = quote == '"' && index > 0 &&
-                    (source[index - 1] == '@' || index > 1 && source[index - 1] == '$' && source[index - 2] == '@');
-                index++;
-                while (index < source.Length)
-                {
-                    if (!verbatim && source[index] == '\\')
-                    {
-                        index = Math.Min(index + 2, source.Length);
-                        continue;
-                    }
-                    if (source[index] == quote)
-                    {
-                        index++;
-                        if (verbatim && index < source.Length && source[index] == '"')
-                        {
-                            index++;
-                            continue;
-                        }
-                        break;
-                    }
-                    index++;
-                }
-                continue;
-            }
-
-            code[index++] = true;
-        }
-
-        return Regex.Matches(new string(visible),
-                @"\[[ \t\r\n]*Trait[ \t\r\n]*\([ \t\r\n]*""AC""[ \t\r\n]*,[ \t\r\n]*""((?:AC|DR-AC|JS-AC)-\d{3})""[ \t\r\n]*\)[ \t\r\n]*\]",
-                RegexOptions.CultureInvariant)
-            .Where(match => code[match.Index])
-            .Select(match => match.Groups[1].Value)
-            .ToArray();
-    }
+#if TASK810_DISABLED_CONTROL
+    [Fact, Trait("Evidence", "Task810")]
+    public void ExcludedSection8Evidence() => throw new InvalidOperationException("This test must not compile into the assembly.");
+#endif
 
     private static void ValidateFinalHarmonizationCloseout(
         string root,
@@ -1802,6 +1678,8 @@ public sealed partial class OpenSpecCorpusGuards
             activeDeltaRequirements,
             activeCapabilityDirectories);
 
+        ValidateDurableStateQuerySynchronization(root);
+        ValidateV1ReleaseStatus(root);
         PreserveRuntimeConcurrencyStrayDisposition(root, changesRoot);
     }
 
@@ -1877,6 +1755,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     internal static void ProjectDagFacadeSeamRegistryExtension(JsonObject current)
     {
+        ProjectDagRunCompletionRegistry(current);
         ProjectContinuationRegistry(current);
         current["schemaVersion"]!.GetValue<int>().Should().Be(26);
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -1888,6 +1767,17 @@ public sealed partial class OpenSpecCorpusGuards
         current.Remove("proposedDagFacadeSeamSuccessors");
         current.Remove("dagFacadeCompleteEvidence");
         current["schemaVersion"] = 24;
+    }
+
+    private static void ProjectDagRunCompletionRegistry(JsonObject registry)
+    {
+        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        JsonNode.DeepEquals(registry["dagRunCompleteEvidence"],
+            JsonSerializer.SerializeToNode(ExactDagRunCompleteEvidence, options)).Should().BeTrue();
+        JsonNode.DeepEquals(registry["approvedDagRunSuccessors"],
+            JsonSerializer.SerializeToNode(ExactCompleteDagRunSuccessors, options)).Should().BeTrue();
+        registry.Remove("dagRunCompleteEvidence");
+        registry["approvedDagRunSuccessors"] = JsonSerializer.SerializeToNode(ExactApprovedDagRunSuccessors, options);
     }
 
     private static HashSet<string> ValidateProposedDagFacadeSeamSuccessors(
@@ -2265,10 +2155,21 @@ public sealed partial class OpenSpecCorpusGuards
         // The activation already landed; reopening 1.4 is no longer permitted.
         ValidateDagSourceSliceApprovals(root);
         ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, "2.4", CompleteTaskState));
-        foreach (var task in new[] { "2.1", "2.2", "2.3", "3.1", "3.2" })
-            ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, task, OpenTaskState));
+        foreach (var task in DagSourceCloseoutTasks)
+            ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, task, CompleteTaskState));
+        var sourceCloseout = RequireNonEmptyFile(root, DagSourceCloseoutArtifact, "compiled DAG source evidence");
+        Sha256(NormalizeLineEndings(File.ReadAllText(sourceCloseout))).Should()
+            .Be("27dcc4042997f781ccac05e8b6c6cce3e099a29d48f52b9b98df4820220b2482");
+        ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, "3.1", CompleteTaskState));
+        ValidateDagRunRegistryCompletion(root, checkpoint.DagRunCompleteEvidence);
+        var qualification = RequireNonEmptyFile(root, DagRunQualificationArtifact, "final DAG qualification");
+        Sha256(NormalizeLineEndings(File.ReadAllText(qualification))).Should()
+            .Be("9e3f199a410bca70d26f094e6599b9569c0f2c57fa3704f92c3128f6895605f6");
         foreach (var task in new[] { "8.4", "8.5" })
-            ValidateTaskReference(root, new PostGateTaskReference("reshape-developer-facing-interfaces", task, OpenTaskState));
+            ValidateTaskReference(root, new PostGateTaskReference("reshape-developer-facing-interfaces", task, CompleteTaskState));
+        var bridgeCloseout = RequireNonEmptyFile(root, DagBridgeCloseoutArtifact, "compiled bridge and progression evidence");
+        Sha256(NormalizeLineEndings(File.ReadAllText(bridgeCloseout))).Should()
+            .Be("45b8eff62513272516ed8e027098838393e0aae0a763b6fc60d26f792b60f933");
 
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var successor in checkpoint.ProposedDagRunSuccessors)
@@ -2317,7 +2218,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static void RequireDagRunRegistryPresent(string root, PostGateApprovedRunSuccessor[] rows)
     {
-        rows.Should().Equal(ExactApprovedDagRunSuccessors,
+        rows.Should().Equal(ExactCompleteDagRunSuccessors,
             "withdrawal requires a separately reviewed registry/source-pin disposition, not deleting rows and owner");
         _ = ResolveChangeRecord(root, DagRunChange);
     }
@@ -2355,11 +2256,13 @@ public sealed partial class OpenSpecCorpusGuards
             duplicate.Should().Throw<InvalidDataException>().WithMessage("*found 2*");
             Directory.Delete(active);
             ResolveChangeRecord(temporary, DagRunChange).Should().Be(archive);
-            RequireDagRunRegistryPresent(temporary, ExactApprovedDagRunSuccessors);
+            RequireDagRunRegistryPresent(temporary, ExactCompleteDagRunSuccessors);
+            Action staleStage = () => RequireDagRunRegistryPresent(temporary, ExactApprovedDagRunSuccessors);
+            staleStage.Should().Throw<Exception>("a completed owner must retain all four Complete rows");
             Action withdrawnRows = () => RequireDagRunRegistryPresent(temporary, []);
             withdrawnRows.Should().Throw<Exception>("withdrawal may not silently drop the exact registry");
             Directory.Delete(archive);
-            Action withdrawnOwner = () => RequireDagRunRegistryPresent(temporary, ExactApprovedDagRunSuccessors);
+            Action withdrawnOwner = () => RequireDagRunRegistryPresent(temporary, ExactCompleteDagRunSuccessors);
             withdrawnOwner.Should().Throw<InvalidDataException>().WithMessage("*found 0*");
             var undated = Path.Combine(temporary, "openspec", "changes", "archive", $"undated-{DagRunChange}");
             Directory.CreateDirectory(undated);
@@ -2370,6 +2273,61 @@ public sealed partial class OpenSpecCorpusGuards
         {
             Directory.Delete(temporary, recursive: true);
         }
+    }
+
+    private static void ValidateDagRunRegistryCompletion(string root, PostGateDagRunCompleteEvidence evidence)
+    {
+        evidence.Should().Be(ExactDagRunCompleteEvidence);
+        var tree = RunGit(root, "rev-parse", $"{evidence.CheckpointCommit}^{{tree}}");
+        tree.ExitCode.Should().Be(0);
+        tree.StandardOutput.Trim().Should().Be(evidence.CheckpointTree);
+        ValidateDagApprovalEvidence(root, evidence.CheckpointCommit, evidence.ApprovalEvidenceCommit,
+            evidence.ApprovalVerdictPath, evidence.ApprovalVerdictSha256, "3.1");
+        RunGit(root, "merge-base", "--is-ancestor", evidence.ApprovalEvidenceCommit, "HEAD").ExitCode.Should().Be(0);
+        var qualificationBytes = ReadGitBlob(root, evidence.CheckpointCommit, DagRunQualificationArtifact);
+        NormalizeLineEndings(Encoding.UTF8.GetString(qualificationBytes)).Should().Be(
+            NormalizeLineEndings(File.ReadAllText(Path.Combine(root, DagRunQualificationArtifact))));
+
+        var tasks = NormalizeLineEndings(File.ReadAllText(Path.Combine(ResolveChangeRecord(root, DagRunChange), "tasks.md")));
+        var activated = tasks.Split('\n').Contains("- [x] " + DagRunFinalTaskText, StringComparer.Ordinal);
+        ValidateTaskReference(root, new PostGateTaskReference(DagRunChange, "3.2",
+            activated ? CompleteTaskState : OpenTaskState));
+        if (activated)
+            ValidateDagRunRegistryActivation(root, evidence);
+    }
+
+    private static void ValidateDagRunRegistryActivation(string root, PostGateDagRunCompleteEvidence evidence)
+    {
+        var history = RunGit(root, "log", "--format=%H", "--diff-filter=A", "HEAD", "--", DagRunRegistryVerdictPath);
+        history.ExitCode.Should().Be(0);
+        var additions = history.StandardOutput.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        additions.Should().ContainSingle("registry activation follows one committed final verdict");
+        var verdict = additions[0];
+        var parents = RunGit(root, "rev-list", "--parents", "-n", "1", verdict);
+        parents.ExitCode.Should().Be(0);
+        var commits = parents.StandardOutput.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        commits.Should().HaveCount(2, "the registry verdict has one reviewed parent");
+        var checkpoint = commits[1];
+        var change = RunGit(root, "diff-tree", "--no-commit-id", "--name-only", "-r", verdict);
+        change.ExitCode.Should().Be(0);
+        NormalizeLineEndings(change.StandardOutput).Trim().Should().Be(DagRunRegistryVerdictPath);
+
+        var bytes = ReadGitBlob(root, verdict, DagRunRegistryVerdictPath);
+        ValidateDagApprovalEvidence(root, checkpoint, verdict, DagRunRegistryVerdictPath, Sha256(bytes), "3.2");
+        var tree = RunGit(root, "rev-parse", $"{checkpoint}^{{tree}}");
+        tree.ExitCode.Should().Be(0);
+        Encoding.UTF8.GetString(bytes).Should().Contain($"Reviewed staged tree `{tree.StandardOutput.Trim()}`");
+        RunGit(root, "merge-base", "--is-ancestor", evidence.ApprovalEvidenceCommit, checkpoint)
+            .ExitCode.Should().Be(0);
+
+        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        using var registry = JsonDocument.Parse(ReadGitBlob(root, checkpoint, DagRunRegistryPath));
+        registry.RootElement.GetProperty("dagRunCompleteEvidence")
+            .Deserialize<PostGateDagRunCompleteEvidence>(options).Should().Be(evidence);
+        registry.RootElement.GetProperty("approvedDagRunSuccessors")
+            .Deserialize<PostGateApprovedRunSuccessor[]>(options).Should().Equal(ExactCompleteDagRunSuccessors);
+        var tasks = NormalizeLineEndings(Encoding.UTF8.GetString(ReadGitBlob(root, checkpoint, DagRunTasks)));
+        tasks.Split('\n').Should().Contain("- [ ] " + DagRunFinalTaskText);
     }
 
     private static void ValidateDagSourceSliceApprovals(string root)
@@ -2416,6 +2374,16 @@ public sealed partial class OpenSpecCorpusGuards
         }
     }
 
+    private static string BeforeDagRunTaskCloseout(string text, string task, string evidenceLink)
+    {
+        var rows = Regex.Matches(text, $@"(?m)^- \[x\] {Regex.Escape(task)} .+$");
+        rows.Should().ContainSingle();
+        var row = rows[0];
+        row.Value.Should().EndWith(evidenceLink);
+        return text.Remove(row.Index, row.Length)
+            .Insert(row.Index, "- [ ]" + row.Value[5..^evidenceLink.Length]);
+    }
+
     private static void ValidateDagRunContractPlanning(string root)
     {
         RejectedDagRunContractArtifactPins.Should().HaveCount(11);
@@ -2428,6 +2396,13 @@ public sealed partial class OpenSpecCorpusGuards
         foreach (var (path, hash) in DagRunContractPlanningPins)
         {
             var text = NormalizeLineEndings(File.ReadAllText(RequireNonEmptyFile(root, path, "DAG run contract planning")));
+            if (path == DagRunTasks)
+            {
+                foreach (var task in DagSourceCloseoutTasks)
+                    text = BeforeDagRunTaskCloseout(text, task, DagSourceCloseoutLink);
+                text = BeforeDagRunTaskCloseout(text, "3.1", DagRunQualificationLink);
+                text = text.Replace("- [x] " + DagRunFinalTaskText, "- [ ] " + DagRunFinalTaskText, StringComparison.Ordinal);
+            }
             Sha256(text).Should().Be(hash, $"whole planning decision {path}, including activated task 1.4, must remain review-bound");
         }
         DagRunDocumentDispositionPins.Should().HaveCount(16);
@@ -2669,11 +2644,19 @@ public sealed partial class OpenSpecCorpusGuards
         var reshape = NormalizeLineEndings(File.ReadAllText(
             RequireNonEmptyFile(root, "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
                 "proposed mapping and durable bridge handoff")));
-        var handoff = Regex.Matches(reshape, @"(?m)^- \[ \] 8\.[345] .+$")
+        var handoff = Regex.Matches(reshape, @"(?m)^- \[[ x]\] 8\.[345] .+$")
             .Select(match => match.Value).ToArray();
         handoff.Should().HaveCount(3);
+        const string mappingCloseout = " [The independently approved runtime-view closeout](../admit-dag-hosting-runtime-view/artifacts/task-3-2-runtime-view-closeout-2026-10-04.md) binds the compiled mapper and boundary evidence to the reviewed runtime-view source.";
+        handoff[0].Should().StartWith("- [x] 8.3 ").And.EndWith(mappingCloseout);
+        handoff[0] = "- [ ]" + handoff[0][5..^mappingCloseout.Length];
+        for (var index = 1; index < handoff.Length; index++)
+        {
+            handoff[index].Should().StartWith($"- [x] 8.{index + 3} ").And.EndWith(DagBridgeCloseoutLink);
+            handoff[index] = "- [ ]" + handoff[index][5..^DagBridgeCloseoutLink.Length];
+        }
         Sha256(string.Join('\n', handoff)).Should().Be(RuntimeViewReshapeHandoffSha256,
-            "the proposed open 8.3–8.5 mapping/codec ownership remains durable without pinning Task 1.2");
+            "the reviewed mapping and codec handoff must survive each exact closeout");
     }
 
     private static void ValidateCompletedDagFriend(string root, PostGateCompleteEvidence evidence)
@@ -5007,6 +4990,8 @@ public sealed partial class OpenSpecCorpusGuards
             var path = RelativePath(root, specPath);
             var currentHeadings = DagObserverOwners.Where(owner => path == $"openspec/specs/{owner.Capability}/spec.md")
                 .Select(owner => owner.Heading).ToHashSet(StringComparer.Ordinal);
+            if (path == DurableStateQueryCanonical)
+                currentHeadings.Add(DurableStateQueryRequirement);
             if (currentHeadings.Count != 0)
                 requirements = requirements.Where(block => !currentHeadings.Contains(block.Requirement))
                     .Concat(ReadRequirementBlocks(root, specPath, isDelta: false)
@@ -5182,7 +5167,7 @@ public sealed partial class OpenSpecCorpusGuards
         var fidelity = ReadFidelityContract(root);
         var previous = PriorValueFidelityCanonical(root, beforeObservation, fidelity);
         var rows = activeDeltaRequirements
-            .Select(requirement => requirement.Change == DagObserverChange
+            .Select(requirement => requirement.Change is DagObserverChange or DurableStateQueryChange
                 ? ClassifyProvenance(canonicalRequirements, requirement)
                 : AfterAmendment(canonicalRequirements, beforeDagObserver, requirement,
                     requirement.Change == SqlSupportChange
@@ -5840,6 +5825,46 @@ public sealed partial class OpenSpecCorpusGuards
         File.Exists(path).Should().BeTrue($"{description} must exist at '{relativePath}'");
         new FileInfo(path).Length.Should().BeGreaterThan(0, $"{description} must not be empty");
         return path;
+    }
+
+    private const string V1ReleaseStatusEdits =
+        "openspec/changes/reshape-developer-facing-interfaces/artifacts/task-9-release-status-edits.json";
+
+    private static JsonElement ReadV1ReleaseStatusEdits(string root)
+    {
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, V1ReleaseStatusEdits)));
+        Sha256(text).Should().Be("7f3e682c33a2598e6b67b9fb768156b7617cb3ed3704e092949e4994965eb8a4");
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
+    }
+
+    private static string BeforeV1ReleaseStatus(string root, string path, string current)
+    {
+        if (path is not ("README.md" or "docs/README.md" or
+            "docs/active-implementation-index.md" or "docs/end-to-end-plan.md" or
+            "docs/implementation/developer-facing-interface-refactor-phased-plan-2026-07-14.md" or "docs/packages.md" or
+            "docs/production-readiness.md" or "docs/project-technical-overview.md" or
+            "docs/specs/17-selected-mode-capability-matrix.md"))
+            return current;
+
+        foreach (var edit in ReadV1ReleaseStatusEdits(root).GetProperty(path).EnumerateArray())
+        {
+            var after = edit.GetProperty("after").GetString()!;
+            if (!current.Contains(after, StringComparison.Ordinal)) continue;
+            current.Split(after, StringSplitOptions.None).Should().HaveCount(2);
+            current = current.Replace(after, edit.GetProperty("before").GetString()!, StringComparison.Ordinal);
+        }
+        return current;
+    }
+
+    private static void ValidateV1ReleaseStatus(string root)
+    {
+        foreach (var row in ReadV1ReleaseStatusEdits(root).EnumerateObject())
+        {
+            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, row.Name)));
+            foreach (var edit in row.Value.EnumerateArray())
+                current.Split(edit.GetProperty("after").GetString()!, StringSplitOptions.None).Should().HaveCount(2);
+        }
     }
 
     private static void RequireApprovalEvidence(
@@ -7634,6 +7659,7 @@ public sealed partial class OpenSpecCorpusGuards
         PostGateApprovedRunSuccessor[] ApprovedDagRunSuccessors,
         PostGateSupersededPredecessor[] SupersededDagRunPredecessors,
         PostGateRunApprovalEvidence ApprovedDagRunEvidence,
+        PostGateDagRunCompleteEvidence DagRunCompleteEvidence,
         PostGateAmendment[] Amendments,
         EphemeralRetentionContractEvidence EphemeralRetentionContractEvidence,
         EphemeralRetentionCanonicalEvidence EphemeralRetentionCanonicalEvidence,
@@ -7696,6 +7722,10 @@ public sealed partial class OpenSpecCorpusGuards
         string ApprovalEvidenceCommit, string ApprovalVerdictPath, string ApprovalVerdictSha256,
         string CanonicalSyncTask, string RegistryTransitionTask, string AddendumRelativePath,
         string AddendumSha256, string WithdrawalPolicy, string ArchivalPolicy);
+
+    private sealed record PostGateDagRunCompleteEvidence(
+        string CheckpointCommit, string CheckpointTree, string ApprovalEvidenceCommit,
+        string ApprovalVerdictPath, string ApprovalVerdictSha256);
 
     private sealed record PostGateSupersededPredecessor(
         string Change, string Capability, string Requirement, string Operation,

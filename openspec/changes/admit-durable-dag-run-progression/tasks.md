@@ -15,15 +15,15 @@
 
 ## 2. Separately reviewed source/provider slices
 
-- [ ] 2.1 Implement the approved stream identity, run protocol, exact provider ports/fences/discovery and atomic aggregate transitions, with API baselines, complete first-create PostgreSQL/SQL Server schemas and real-storage certification; no additional friend or codec permission.
-- [ ] 2.2 Implement dedicated role-independent child pumps and DAG-role-only ready sink/claim partition; prove wrong-lane release and no external acknowledgement, deterministic start/join/cancel recovery and poison rules.
-- [ ] 2.3 Implement the approved Dag.Hosting-to-durable bridge and full run lifecycle: exact declared-output decoding, CapacityDeferred versus AdmissionStopped, current-owner limits after restart, notification-driven joins/cancellation/terminal waits. Include the deferred source-only UnsafeAccessor/expression ban and DagRuntimeView.cs evidence-path audit without claiming they were fixed by this process gate. **RC-3 P3-2 source obligation:** define active/retired evaluation-lane gauges (including cancelled stuck mappers), idle dedicated-worker reuse and lifecycle accounting in this separately reviewed source slice; any API/signature additions need that review, not this transition.
+- [x] 2.1 Implement the approved stream identity, run protocol, exact provider ports/fences/discovery and atomic aggregate transitions, with API baselines, complete first-create PostgreSQL/SQL Server schemas and real-storage certification; no additional friend or codec permission. [Compiled source closeout and qualification status](artifacts/task-2-1-2-3-source-closeout.md).
+- [x] 2.2 Implement dedicated role-independent child pumps and DAG-role-only ready sink/claim partition; prove wrong-lane release and no external acknowledgement, deterministic start/join/cancel recovery and poison rules. [Compiled source closeout and qualification status](artifacts/task-2-1-2-3-source-closeout.md).
+- [x] 2.3 Implement the approved Dag.Hosting-to-durable bridge and full run lifecycle: exact declared-output decoding, CapacityDeferred versus AdmissionStopped, current-owner limits after restart, notification-driven joins/cancellation/terminal waits. Include the deferred source-only UnsafeAccessor/expression ban and DagRuntimeView.cs evidence-path audit without claiming they were fixed by this process gate. **RC-3 P3-2 source obligation:** define active/retired evaluation-lane gauges (including cancelled stuck mappers), idle dedicated-worker reuse and lifecycle accounting in this separately reviewed source slice; any API/signature additions need that review, not this transition. [Compiled source closeout and qualification status](artifacts/task-2-1-2-3-source-closeout.md).
 - [x] 2.4 Obtain independent implementation approval for each large slice and checkpoint it before the next; refresh only the explicitly reviewed baseline/provenance changes. Reshape 8.4/8.5 may close only on their complete compiled evidence, not this contract checkbox.
 
 ## 3. Final evidence and registry closeout
 
-- [ ] 3.1 Freeze complete implementation/acceptance/provider evidence and refresh stale status in a reviewed target, preserving all earlier approved/rejected packets.
-- [ ] 3.2 Obtain independent final APPROVE, bind Complete to actual checkpoint/evidence/verdict objects, checkpoint the closeout, add its evidence, then activate this checkbox only. Archive separately if requested.
+- [x] 3.1 Freeze complete implementation/acceptance/provider evidence and refresh stale status in a reviewed target, preserving all earlier approved/rejected packets. [Final qualification evidence](artifacts/task-3-1-final-qualification.md).
+- [x] 3.2 Obtain independent final APPROVE, bind Complete to actual checkpoint/evidence/verdict objects, checkpoint the closeout, add its evidence, then activate this checkbox only. Archive separately if requested.
 
 **Atomic 1.3/1.4 checkpointed:** independent transition APPROVE is bound to checkpoint 1770b2b, evidence 18bf865 and activation 89e3b18. Tasks 1.3/1.4 are complete. The RC-3 packet and dated transition addendum remain byte-exact.
 

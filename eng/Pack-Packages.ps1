@@ -28,7 +28,7 @@ foreach ($package in $contract.packages) {
     if ($projects.Count -ne 1) { throw "Expected one source project for '$($package.id)'." }
     & dotnet pack $projects[0].FullName -c Release --no-build --no-restore --nologo --output $output `
         "-p:PackageVersion=$Version" '-p:Authors=OrcaCore contributors' `
-        '-p:Description=Pre-production .NET workflow engine. APIs and persistence formats may change. Durable DAG execution is incomplete.' `
+        '-p:Description=Pre-production .NET workflow engine. APIs and persistence formats may change.' `
         '-p:PackageLicenseExpression=Apache-2.0' `
         '-p:PackageProjectUrl=https://github.com/dekrevedko/Workflow-orca' `
         '-p:RepositoryUrl=https://github.com/dekrevedko/Workflow-orca' `

@@ -16,6 +16,7 @@ public sealed class DurableStartIdempotencyFacadeTests
     [InlineData(true, false)]
     [InlineData(true, true)]
     [Trait("AC", "AC-328")]
+    [Trait("AC", "AC-502")]
     public async Task FailedInitIsTerminalAcrossHostsWithoutCommittingState(bool throws, bool withDeadline)
     {
         var token = TestContext.Current.CancellationToken;
@@ -67,6 +68,15 @@ public sealed class DurableStartIdempotencyFacadeTests
         Assert.Equal(1, calls);
         Assert.False(projected);
         Assert.False((await store.LoadCheckpointAsync(instance.InstanceId, token)).HasValue);
+        var stateError = await Assert.ThrowsAsync<WorkflowStateUnavailableException>(
+            () => instance.GetStateAsync<LossyInput>(token).AsTask());
+        Assert.Equal(instance.InstanceId, stateError.InstanceId);
+        Assert.Equal("WF-STATE-UNAVAILABLE", stateError.Code);
+        var mismatch = await Assert.ThrowsAsync<WorkflowStateTypeMismatchException>(
+            () => instance.GetStateAsync<State>(token).AsTask());
+        Assert.Equal(instance.InstanceId, mismatch.InstanceId);
+        Assert.Equal(typeof(LossyInput), mismatch.ActualType);
+        Assert.Equal(typeof(State), mismatch.RequestedType);
         var events = await store.LoadTailAsync(new global::OrcaCore.Abstractions.Ids.WorkflowStreamId(instance.InstanceId),
             global::OrcaCore.Abstractions.Ids.StreamVersion.Empty, token);
         Assert.Collection(events,
@@ -80,6 +90,7 @@ public sealed class DurableStartIdempotencyFacadeTests
     [InlineData("Init returns", 1)]
     [InlineData("Init throws", 1)]
     [Trait("AC", "AC-328")]
+    [Trait("AC", "AC-502")]
     public async Task InitDeadlineDiscardsLateWorkWithoutACheckpoint(string expiry, int expectedCalls)
     {
         var token = TestContext.Current.CancellationToken;
@@ -125,6 +136,12 @@ public sealed class DurableStartIdempotencyFacadeTests
         Assert.Equal(WorkflowInstanceStatus.TimedOut, snapshot.Status);
         Assert.Contains("WF-DEADLINE-EXCEEDED", snapshot.ErrorSummary);
         Assert.False((await store.LoadCheckpointAsync(start.InstanceId!, token)).HasValue);
+        var facade = CreateRegistry(store).Register(authored).GetHandleOrThrow();
+        var instance = await facade.GetInstanceAsync(start.InstanceId!, token);
+        var stateError = await Assert.ThrowsAsync<WorkflowStateUnavailableException>(
+            () => instance.GetStateAsync<State>(token).AsTask());
+        Assert.Equal(instance.InstanceId, stateError.InstanceId);
+        Assert.Equal("WF-STATE-UNAVAILABLE", stateError.Code);
     }
 
     private sealed class DeadlineInput

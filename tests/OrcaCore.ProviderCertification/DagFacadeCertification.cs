@@ -206,7 +206,8 @@ public static partial class DagRunCertification
     }
 
     private static IHost FacadeHost(IServiceCollection provider, DagEventStoreProbe? probe = null,
-        DurableWorkflowDefinition<int, int>? child = null, FacadeGate? gate = null, int? dagLimit = 1)
+        DurableWorkflowDefinition<int, int>? child = null, FacadeGate? gate = null, int? dagLimit = 1,
+        Action<OrcaCoreDurableEngineBuilder>? configureEngine = null)
     {
         if (probe is not null)
         {
@@ -220,6 +221,7 @@ public static partial class DagRunCertification
             ResourcePools = new DurableResourcePoolOptions { PartitionId = ResourceGovernancePartitionId.Create("dag-facade-certification"), Pools = [] }
         });
         if (child is not null) engine.AddWorkflow(child);
+        configureEngine?.Invoke(engine);
         if (gate is not null) provider.AddSingleton(gate);
         if (dagLimit is { } limit) provider.AddOrcaCoreDag(new DagHostOptions { MaxConcurrentNodes = limit });
         return Host.CreateDefaultBuilder().ConfigureServices(services =>

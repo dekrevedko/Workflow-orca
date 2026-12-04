@@ -11,6 +11,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\OrcaCore.Abstractions\OrcaCore.csproj" />
     <ProjectReference Include="..\..\src\OrcaCore.Engine.Ephemeral\OrcaCore.Engine.Ephemeral.csproj" />
+    <ProjectReference Include="..\..\src\OrcaCore.Dag.Hosting\OrcaCore.Dag.Hosting.csproj" />
+    <ProjectReference Include="..\..\src\OrcaCore.Durable.Hosting\OrcaCore.Durable.Hosting.csproj" />
+    <ProjectReference Include="..\..\src\OrcaCore.Providers.InMemory\OrcaCore.Providers.InMemory.csproj" />
   </ItemGroup>
 
 </Project>

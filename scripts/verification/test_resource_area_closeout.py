@@ -186,6 +186,12 @@ def main():
         'Hosting_ConsumesOnlyReviewedDagTypesAndSignatures')
     require(names.count(old_name) == 1 and current_name not in names, 'exact renamed DAG guard')
     names[names.index(old_name)] = current_name
+    names.extend(
+        'OrcaCore.DeveloperSurface.Guards.DagMappingCompileTests.'
+        f'OutputOf_RequiresAResultfulReferenceOfTheRequestedType(scenario: "{scenario}")'
+        for scenario in ('resultless', 'wrong-type', 'valid')
+    )
+    require(len(names) == len(set(names)) == 329, 'exact current Infrastructure identities')
     infrastructure = assert_trx(out/'guards/guards.trx', names)
     native(['pwsh', '-NoProfile', '-Command', "$ErrorActionPreference = 'Stop'; openspec --version; exit $LASTEXITCODE"], out/'openspec-version.log', repo)
     require((out/'openspec-version.log').read_text(encoding='utf-8-sig').strip() == '1.6.0', 'pinned OpenSpec CLI 1.6.0')

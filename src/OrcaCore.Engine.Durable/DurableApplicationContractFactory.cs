@@ -264,6 +264,9 @@ internal static class DurableContractAdapter
             actualType,
             requestedType);
 
+    internal static WorkflowStateUnavailableException StateUnavailable(InstanceId instanceId) =>
+        new WorkflowStateUnavailableException(instanceId);
+
     internal static WorkflowOutputUnavailableException OutputUnavailable(
         WorkflowInstanceStatus status,
         WorkflowFailure? failure) =>

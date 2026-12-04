@@ -426,8 +426,8 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
             accounting.GetProperty(pair.Key).GetInt32().Should().Be(pair.Value, pair.Key);
         }
 
-        expected["activeFiles"].Should().Be(366);
-        expected["activeDeclarations"].Should().Be(1246);
+        expected["activeFiles"].Should().Be(422);
+        expected["activeDeclarations"].Should().Be(1326);
         expected["compileExcludedFiles"].Should().Be(131);
         expected["compileExcludedDeclarations"].Should().Be(688);
         expected["outOfBandFixtureFiles"].Should().Be(25);
@@ -462,7 +462,7 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
         var acceptanceSources = sources
             .Where(source => source.Source.StartsWith("tests/OrcaCore.Acceptance.Tests/", StringComparison.Ordinal))
             .ToArray();
-        acceptanceSources.Where(source => source.Status == ActiveStatus).Sum(source => source.Declarations).Should().Be(37);
+        acceptanceSources.Where(source => source.Status == ActiveStatus).Sum(source => source.Declarations).Should().Be(38);
         acceptanceSources.Where(source => source.Status == CompileExcludedStatus).Sum(source => source.Declarations).Should().Be(27);
 
         var expectedExcluded = new[]

@@ -1,4 +1,7 @@
 using System.IO.Compression;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using AwesomeAssertions;
@@ -130,6 +133,9 @@ public sealed class PackageConsumerProductGuards
         var feed = Path.Combine(root, "artifacts", "phase0-packages");
         var contract = FixtureDefinitions.Read<V1PublicContract>(
             "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json");
+        var productIds = contract.Packages.Select(package => package.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var frameworkAssemblies = Directory.EnumerateFiles(RuntimeEnvironment.GetRuntimeDirectory(), "*.dll")
+            .Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
         Directory.Exists(feed).Should().BeTrue("the Phase 0 pack command must create the local feed");
         foreach (var package in contract.Packages)
         {
@@ -142,19 +148,77 @@ public sealed class PackageConsumerProductGuards
             var document = XDocument.Load(stream);
             document.Descendants().Single(x => x.Name.LocalName == "id").Value.Should().Be(package.Id);
             document.Descendants().Single(x => x.Name.LocalName == "version").Value.Should().Be("0.0.0-phase0");
-            document.Descendants().Where(x => x.Name.LocalName == "dependency")
+            var dependencies = document.Descendants().Where(x => x.Name.LocalName == "dependency")
                 .Select(x => x.Attribute("id")?.Value)
                 .OfType<string>()
-                .Where(id => id.StartsWith("OrcaCore", StringComparison.Ordinal))
-                .Distinct()
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            dependencies.Where(id => id.StartsWith("OrcaCore", StringComparison.Ordinal))
                 .Should().BeEquivalentTo(package.Dependencies);
-            archive.Entries
-                .Where(entry =>
+            dependencies.Should().OnlyContain(id => productIds.Contains(id) || IsAllowedExternalReference(package.Id, id),
+                $"{package.Id} package dependencies must exclude companion and orchestration SDKs");
+            var assembly = archive.Entries.Should().ContainSingle(entry =>
                     entry.FullName.StartsWith("lib/", StringComparison.Ordinal) &&
-                    entry.FullName.EndsWith(".dll", StringComparison.Ordinal))
-                .Select(entry => Path.GetFileName(entry.FullName))
-                .Should().Equal([$"{package.Id}.dll"],
-                    $"{package.Id} must own exactly one matching implementation assembly");
+                    entry.FullName.EndsWith(".dll", StringComparison.Ordinal)).Subject;
+            Path.GetFileName(assembly.FullName).Should().Be($"{package.Id}.dll");
+            using var packed = assembly.Open();
+            using var bytes = new MemoryStream();
+            packed.CopyTo(bytes);
+            bytes.Position = 0;
+            using var image = new PEReader(bytes);
+            var metadata = image.GetMetadataReader();
+            metadata.GetString(metadata.GetAssemblyDefinition().Name).Should().Be(package.Id);
+            var references = metadata.AssemblyReferences.Select(handle => metadata.GetString(metadata.GetAssemblyReference(handle).Name)).ToArray();
+            references.Should().OnlyContain(name => productIds.Contains(name) ||
+                frameworkAssemblies.Contains(name) || IsAllowedExternalReference(package.Id, name),
+                $"{package.Id} compiled references must exclude companion and orchestration SDKs");
+            if (package.Id is not ("OrcaCore.Dag" or "OrcaCore.Dag.Hosting"))
+            {
+                dependencies.Concat(references).Should().NotContain(name =>
+                    name.Equals("OrcaCore.Dag", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("OrcaCore.Dag.", StringComparison.OrdinalIgnoreCase),
+                    $"{package.Id} cannot depend on either opt-in DAG package");
+            }
+        }
+    }
+
+    private static bool IsAllowedExternalReference(string package, string name) =>
+        name is "Microsoft.Extensions.Configuration.Abstractions" or "Microsoft.Extensions.DependencyInjection" or
+            "Microsoft.Extensions.DependencyInjection.Abstractions" or "Microsoft.Extensions.Hosting.Abstractions" or
+            "Microsoft.Extensions.Logging" or "Microsoft.Extensions.Logging.Abstractions" or "Microsoft.Extensions.Options" ||
+        package == "OrcaCore.Providers.PostgreSql" && name is ("Npgsql" or "Dapper") ||
+        package == "OrcaCore.Providers.SqlServer" && name is ("Microsoft.Data.SqlClient" or "System.Security.Cryptography.Pkcs");
+
+    [Fact]
+    public void KubernetesCompanion_HasOneWaySampleProjectReferences()
+    {
+        var root = FixtureDefinitions.RepositoryRoot();
+        var companion = Path.GetFullPath(Path.Combine(root, "samples", "OrcaCore.KubernetesCompanion", "OrcaCore.KubernetesCompanion.csproj"));
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        static string Resolve(string directory, string path) =>
+            Path.GetFullPath(Path.Combine(directory, path.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar)));
+
+        XDocument.Load(Path.Combine(root, "OrcaCore.slnx")).Descendants("Project")
+            .Select(project => Resolve(root, (string)project.Attribute("Path")!))
+            .Count(path => comparer.Equals(path, companion)).Should().Be(1);
+
+        var project = XDocument.Load(companion);
+        project.Descendants("OutputType").Should().ContainSingle().Which.Value.Should().Be("Exe");
+        project.Descendants("IsPackable").Should().ContainSingle().Which.Value.Should().Be("false");
+        project.Descendants("ProjectReference")
+            .Select(reference => Resolve(Path.GetDirectoryName(companion)!, (string)reference.Attribute("Include")!))
+            .Should().BeEquivalentTo(new[]
+            {
+                Resolve(root, "src/OrcaCore.Abstractions/OrcaCore.csproj"),
+                Resolve(root, "src/OrcaCore.Durable.Hosting/OrcaCore.Durable.Hosting.csproj"),
+                Resolve(root, "src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj")
+            });
+
+        foreach (var sourceProject in Directory.EnumerateFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories))
+        {
+            XDocument.Load(sourceProject).Descendants("ProjectReference")
+                .Select(reference => Resolve(Path.GetDirectoryName(sourceProject)!, (string)reference.Attribute("Include")!))
+                .Should().NotContain(path => comparer.Equals(path, companion),
+                    "product projects must not reference the application-owned companion");
         }
     }
 

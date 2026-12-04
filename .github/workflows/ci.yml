@@ -233,13 +233,32 @@ jobs:
         shell: pwsh
         env:
           PACKAGE_VERSION: ${{ inputs.package-version || format('0.1.0-preview.{0}.{1}', github.run_number, github.run_attempt) }}
-        run: ./eng/Test-Packages.ps1 -Version $env:PACKAGE_VERSION
+        run: ./eng/Test-Packages.ps1 -Version $env:PACKAGE_VERSION | Tee-Object -FilePath .codex-run/task-810-package-consumer.log
 
       - name: Verify package identity and publication guards
         shell: pwsh
         env:
           PACKAGE_VERSION: ${{ inputs.package-version || format('0.1.0-preview.{0}.{1}', github.run_number, github.run_attempt) }}
         run: ./eng/Test-Publishing.ps1 -Version $env:PACKAGE_VERSION -SourceCommit (git rev-parse HEAD) -PackageDirectory artifacts/packages
+
+      - name: Download compiled unit evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: unit-results
+          path: task-810-evidence/unit
+
+      - name: Download compiled provider evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: provider-results
+          path: task-810-evidence/providers
+
+      - name: Verify the Task 8.10 acceptance catalog
+        run: >
+          python3 scripts/verification/verify_task_810.py
+          --unit task-810-evidence/unit --providers task-810-evidence/providers
+          --packages-receipt .codex-run/ci-packages-checkout.json
+          --packed-consumer-log .codex-run/task-810-package-consumer.log
 
       - name: Upload installable packages
         uses: actions/upload-artifact@v4
@@ -250,4 +269,5 @@ jobs:
             artifacts/packages/*.nupkg
             artifacts/packages/SHA256SUMS
             .codex-run/ci-packages-checkout.json
+            .codex-run/task-810-package-consumer.log
           if-no-files-found: error

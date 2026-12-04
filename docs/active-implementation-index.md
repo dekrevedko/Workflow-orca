@@ -23,8 +23,12 @@ at the repository root.
 
 ## Operations And Handoffs
 
-- [Samples](../samples/README.md) - runnable examples from simple engine usage
-  through durable host APIs, plus the advanced dashboard sample.
+- [Samples](../samples/README.md) - typed ephemeral and durable journeys, structured execution,
+  public DAG progression, and a telemetry dashboard.
+- [Application behavior](production-readiness.md#delivery-guarantees) - deadlines, operation identity,
+  ingress buffering, outbox delivery and resource ownership.
+- [Management](specs/09-requirements-management-operations.md) - typed snapshots, state and output,
+  cancellation and fenced termination.
 - [End-to-End Plan](end-to-end-plan.md) - current integration baseline,
   missing host/runtime surfaces, staged e2e workstreams, and verification gates.
 - [Developer-Facing Interface Refactor Plan](implementation/developer-facing-interface-refactor-phased-plan-2026-07-14.md) -
@@ -32,11 +36,9 @@ at the repository root.
 - [Historical Review-E Remediation and Phase 0 Status](review/developer-facing-interface-v1-simplification-review-e-remediation-and-phase-00-status-2026-07-19.md) -
   immutable evidence for the completed Phase 0 gate. Sections 4 through 7 were subsequently
   implemented, independently approved, and checkpointed through commit `50254d08175431896d580ecfcc93d8e49e1c2ec7`.
-  The post-checkpoint Section 7A public-surface/test-evidence closure is active, and the pending
-  Section 7B amendment proposes durable messaging and application catalogs. Section 8 remains
-  blocked until the combined Section 7A/7B target is approved and checkpointed and the revised,
-  non-conflicting downstream-capability harmonization change is approved, synchronized, reviewed,
-  and checkpointed.
+  Section 7A, Section 7B and the downstream harmonization are complete. The
+  [readiness notes](production-readiness.md) track the DAG source candidate, its qualification,
+  and the distinct published preview.
 - [Historical Root-Only Fan-Out Decision and Revalidation](review/developer-facing-interface-v1-root-only-fan-out-decision-and-revalidation-2026-07-19.md) -
   immutable owner decision selecting root-only `Parallel`, `ForEach`, and `While`. Its placement
   rule remains incorporated in current authority; its earlier guard-readiness verdict is a

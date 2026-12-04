@@ -23,8 +23,53 @@ internal static class Program
         var statePath = args[3];
         var connection = Environment.GetEnvironmentVariable("ORCA_DAG_PROBE_CONNECTION")
             ?? throw new InvalidOperationException("A test connection is required.");
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        // These runs can include the normal one-minute promotion sweep.
+        var limit = phase is "resource-budget" or "companion-reconcile" ? TimeSpan.FromSeconds(150) : TimeSpan.FromSeconds(90);
+        using var timeout = new CancellationTokenSource(limit);
         var token = timeout.Token;
+        if (phase is "companion-label-cut" or "companion-reconcile")
+        {
+            await CompanionUnlabelledJobScenario.RunAsync(phase, provider, connection, schema, statePath, token);
+            Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
+            return;
+        }
+        if (phase == "resource-budget")
+        {
+            await DagResourceBudgetScenario.RunAsync(provider, connection, schema, token);
+            Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
+            return;
+        }
+        if (phase is "ready-before-ack" or "ready-after-ack" or "ready-poisoned" or "ready-while-mapper" or "ready-recover")
+        {
+            await DagReadyCrashScenario.RunAsync(phase, provider, connection, schema, statePath, token);
+            Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
+            return;
+        }
+        if (phase is "handoff-start-cut" or "handoff-output-cut" or "handoff-recover")
+        {
+            await DagCrashHandoffScenario.RunAsync(phase, provider, connection, schema, statePath, token);
+            Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
+            return;
+        }
+        if (phase is "handoff-before-intent" or "handoff-after-intent" or "handoff-before-join" or
+            "handoff-after-join" or "handoff-after-join-ack" or "handoff-healthy-recover")
+        {
+            await DagHealthyHandoffScenario.RunAsync(phase, provider, connection, schema, statePath, token);
+            Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
+            return;
+        }
+        if (phase is "observer-before-addressed-ack" or "observer-recover")
+        {
+            await DagAddressedObserverCrashScenario.RunAsync(phase, provider, connection, schema, statePath, token);
+            Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
+            return;
+        }
+        if (phase is "diamond-seed" or "diamond-resume")
+        {
+            await DagDiamondScenario.RunAsync(phase, provider, connection, schema, statePath, token);
+            Console.WriteLine($"DAG_RESTART_PASS phase={phase} pid={Environment.ProcessId}");
+            return;
+        }
         if (phase is "mixed-seed" or "mixed-resume" or "mixed-inspect")
         {
             await DagMixedOutboxScenario.RunAsync(phase, provider, connection, schema, statePath, token);

@@ -405,6 +405,7 @@
       "proposedBlockSha256": "fe738cf91b0a4048a9594deac8650a86c70d0bd9b35d2394d9be8b217e61dac8"
     }
   ],
+  "dagRunCompleteEvidence": {"checkpointCommit":"71d93232d80e35e03ce79bf7a7b88abbe7fb80eb","checkpointTree":"73d4908871159e9ea7ad4d0091e30c92eb78dcc8","approvalEvidenceCommit":"d85e04010729379aadce2b5a51b3f6cf813cbba2","approvalVerdictPath":"docs/review/durable-dag-progression-task-3-1-review-2026-12-03.md","approvalVerdictSha256":"a7c6915d26b9ae8a5b9f9f8085e2133883c3724989840aa31d515e126d164326"},
   "approvedDagRunSuccessors": [
     {
       "capability": "durable-persistence-and-outbox",
@@ -413,7 +414,7 @@
       "predecessorChange": "reshape-developer-facing-interfaces",
       "predecessorOperation": "MODIFIED",
       "successorOperation": "MODIFIED",
-      "stage": "ApprovedPending",
+      "stage": "Complete",
       "turnsGreenTask": "1.3",
       "predecessorBlockSha256": "75cf33d00e6129e0ae702d04a37e0438358158adb76101bf9896dcc8144b6020",
       "proposedBlockSha256": "7d0fd8f4345f412fc3b76b82e5bbbe76dc420b2d43fcff99bc927f12fb7e9660",
@@ -426,7 +427,7 @@
       "predecessorChange": "reshape-developer-facing-interfaces",
       "predecessorOperation": "MODIFIED",
       "successorOperation": "MODIFIED",
-      "stage": "ApprovedPending",
+      "stage": "Complete",
       "turnsGreenTask": "1.3",
       "predecessorBlockSha256": "777a930986599b2931d71b6b3665e15fadf5869d4df748b954bf6f252670551d",
       "proposedBlockSha256": "2aa07f46a0a53766db5aaf3adc743506e615f542d2bf6e9c033fbaa0db34f926",
@@ -439,7 +440,7 @@
       "predecessorChange": "reshape-developer-facing-interfaces",
       "predecessorOperation": "ADDED",
       "successorOperation": "MODIFIED",
-      "stage": "ApprovedPending",
+      "stage": "Complete",
       "turnsGreenTask": "1.3",
       "predecessorBlockSha256": "1b539ab44adefc0cd020131c389ff420b6c31b2973cd123bd7e59ed436e852cb",
       "proposedBlockSha256": "30ffcff973c7aac408396c002180b75d995b60493163b8f62ba0455df73260db",
@@ -452,7 +453,7 @@
       "predecessorChange": "reshape-developer-facing-interfaces",
       "predecessorOperation": "ADDED",
       "successorOperation": "MODIFIED",
-      "stage": "ApprovedPending",
+      "stage": "Complete",
       "turnsGreenTask": "1.3",
       "predecessorBlockSha256": "11741edaf2f26fd43846948d5395a8fe5be92ce61c016e3dc232d11dc810cd40",
       "proposedBlockSha256": "fe738cf91b0a4048a9594deac8650a86c70d0bd9b35d2394d9be8b217e61dac8",

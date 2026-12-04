@@ -51,7 +51,7 @@ file accounting alone, including in-place member removal and forbidden compatibi
 | Saga authoring, protocol, state, and audit source | Defer | task 9.6 registry | Saga is future/non-v1; recovery source remains addressable and earns no current capability credit. |
 | Public children and generic external jobs | Defer | task 9.6 registry | The public concepts are future/non-v1; excluded runtime source is retained only for recovery. |
 | Monolithic workflow builder | Replace/relocate | `OrcaCore.Core` typed authoring | Mode-specific staged authoring replaces the former builder. |
-| DAG builder and durable runner | Defer | task 8.5, `OrcaCore.Dag*` | Package ownership exists, but runnable DAG semantics remain Section 8 work and receive no replacement credit yet. |
+| DAG builder and durable runner | Replace/relocate | `OrcaCore.Dag`, `OrcaCore.Dag.Hosting`, `OrcaCore.Durable.Hosting` | Typed DAG authoring and the durable scheduler and child pumps are active. Task 8.5 binds their compiled restart and admission evidence. |
 | Content-type serializer and raw runtime event-name catalog | Replace/relocate | fixed codec and event descriptors | One fixed codec and typed descriptors replace selectable serialization and raw names. |
 | Broad management/query and legacy instance/statistics projections | Replace / relocate | provider operational store + ephemeral diagnostics | Forbidden application enumeration stays absent. Provider-authoritative durable pressure and internal ephemeral grouped statistics supply host/operator views and BCL gauges. |
 | Application-replaceable ephemeral snapshotter | Remove | `OrcaCore.Engine.Ephemeral` | The fixed runtime-owned snapshot/codec path has no application serializer hook. |
@@ -97,5 +97,6 @@ active owner and behavior tests. The machine ledger supplies per-file Git recove
 The four still-retired provider trees remain classified outside the current manifest. The deleted
 provisional SQL Server tree is separately classified `Replace/relocate`: its old source stays
 deleted while the new complete current-port provider owns the active replacement. Both ledger
-representations and their retired-root/package assertions changed atomically. Task 8.5
-remains load-bearing for the remaining DAG capability gap.
+representations and their retired-root/package assertions changed atomically. The
+[Task 8.5 closeout](artifacts/task-8-4-8-5-compiled-closeout.md) records the
+compiled progression proof for the relocated DAG runner.

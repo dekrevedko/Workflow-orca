@@ -26,7 +26,7 @@ developer guides that explain it.
 8. [Packages](packages.md) - install prerelease NuGet packages in another project and publish
    validated GitHub release downloads.
 9. [GitHub publishing status](github-publishing-status.md) — published preview.3 packages, registry verification, and earlier release history.
-10. [Durable source verification](production-readiness.md#durable-source-verification) — recent recovery fixes, SQL provider evidence, and remaining verification work.
+10. [Production readiness](production-readiness.md) — published packages, candidate qualification, provider tiers, and deployment scope.
 
 ## Active source layout
 

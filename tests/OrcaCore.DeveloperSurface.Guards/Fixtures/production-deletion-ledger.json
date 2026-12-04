@@ -207,18 +207,19 @@
     },
     {
       "id": "dag-authoring-and-runner-relocation",
-      "disposition": "Defer",
+      "disposition": "ReplaceOrRelocate",
       "normativeIds": [
         "quality-and-verification::Every code and test removal has complete burden-of-proof evidence",
         "durable-runtime::Durable DAG progression is runtime owned"
       ],
-      "owner": "task:8.5",
+      "owner": "active:OrcaCore.Dag+OrcaCore.Dag.Hosting+OrcaCore.Durable.Hosting",
       "recoveryPaths": ["git:d76192f089dd07f68e310c21fe4e5a38dd93cf7f:src/OrcaCore.Core/Building/WorkflowDagBuilder.cs", "git:d76192f089dd07f68e310c21fe4e5a38dd93cf7f:src/OrcaCore.Engine.Durable/Execution/DurableDagRunner.cs"],
-      "successorPaths": ["src/OrcaCore.Dag", "src/OrcaCore.Dag.Hosting"],
+      "successorPaths": ["src/OrcaCore.Dag", "src/OrcaCore.Dag.Hosting", "src/OrcaCore.Durable.Hosting/Dag"],
       "symbolFamilies": ["DAG authoring", "durable DAG scheduling"],
       "executableEvidence": [
         "test:tests/OrcaCore.DeveloperSurface.Guards/DagContractGuards.cs#ExactDagAssembliesAndTypesExist",
-        "test:tests/OrcaCore.DeveloperSurface.Guards/ProductionDeletionLedgerGuards.cs#Ledger_RequiredCapabilityGapsStayDeferredToTheirLoadBearingTasks"
+        "test:tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDagDiamondTests.cs#DagFacade_TypedDiamondAndParkedAdmissionSurviveProcessRestart",
+        "test:tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDagDiamondTests.cs#DagFacade_TypedDiamondAndParkedAdmissionSurviveProcessRestart"
       ],
       "deletedPaths": ["src/OrcaCore.Core/Building/WorkflowDagBuilder.cs", "src/OrcaCore.Engine.Durable/Execution/DurableDagRunner.cs"]
     },

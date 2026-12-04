@@ -8,6 +8,12 @@ using OrcaCore.Hosting.ResourceLeases;
 using OrcaCore.Providers.InMemory;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
+var references = typeof(SimulatedJobs).Assembly.GetReferencedAssemblies();
+Require(references.Any(reference => reference.Name == "OrcaCore"),
+    "The packed companion must reference the primary application assembly.");
+Require(references.Any(reference => reference.Name == "OrcaCore.Durable.Hosting"),
+    "The packed companion must reference the durable host assembly.");
+
 foreach (var report in Enum.GetValues<ReportCase>())
 {
     using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));

@@ -379,7 +379,9 @@ must not have positive public-surface fixtures until document 07's amendment gat
   authority. [MG-001/002/005]
 - **AC-502** *Root-state query is honest* — `GetStateAsync<TState>` returns a fixed-codec-
   detached copy of only the last committed root state, rejects type mismatch, and never exposes
-  private branch/item or in-flight attempt state. [MG-003]
+  private branch/item or in-flight attempt state. A durable query with an absent checkpoint
+  reports typed state absence for an existing instance and typed instance absence after purge.
+  [MG-003]
 - **AC-503** *Typed output variants are closed* — Resultful handles return `Pending`,
   `Available`, or `Unavailable`; resultless handles have no output member. [MG-003]
 - **AC-504** *Cancellation request is idempotent* — A live instance returns `Requested`, a
