@@ -58,7 +58,7 @@ public sealed partial class NormativeContractInfrastructureGuards
         Contract.RuntimeCreatedValues.Should().HaveCount(5).And.OnlyHaveUniqueItems();
         Contract.WorkflowDiagnostics.Should().HaveCount(28).And.OnlyHaveUniqueItems();
         Contract.DagDiagnostics.Should().HaveCount(7).And.OnlyHaveUniqueItems();
-        Contract.FailureCodes.Should().HaveCount(31).And.OnlyHaveUniqueItems();
+        Contract.FailureCodes.Should().HaveCount(32).And.OnlyHaveUniqueItems();
         Contract.AllowedFriends.Should().Equal(
             "OrcaCore->OrcaCore.Core",
             "OrcaCore->OrcaCore.Dag",
@@ -156,7 +156,9 @@ public sealed partial class NormativeContractInfrastructureGuards
                 "docs/specs/17-public-authoring-contract.cs text eol=lf",
                 "openspec/specs/**/*.md text eol=lf",
                 "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json text eol=lf",
-                "docs/review/**/*.md whitespace=-trailing-space"
+                "docs/review/**/*.md whitespace=-trailing-space",
+                "docs/review/durable-dag-progression-task-3-1-review-2026-12-03.md text eol=lf",
+                "docs/review/durable-dag-progression-task-3-2-review-2026-12-03.md text eol=lf"
             ],
             "the repository attributes are an exact reviewed allowlist; a broad whitespace exemption " +
             "must not conceal defects outside immutable review records");

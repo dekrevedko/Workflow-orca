@@ -18,9 +18,10 @@ packages, three complete durable providers, retained pre-wait ingress, four self
 routes, durable workflow-authored `Publish`, exact role-specific hosting, the fixed codec, and
 provider/operator maintenance ownership. The separate `harmonize-downstream-capability-specs`
 change has completed canonical synchronization, final independent approval, and checkpoint.
-Reshape Task 8.0's Section 8 requirement map received independent approval and the exact
-checkpoint `3a4bbf0f18d48f03f84d6261daac8d180bdae20e`. Task 8.1 may begin as a separately
-reviewed source slice; Task 8.0 approval does not approve the implementation of tasks 8.1–8.10.
+The reviewed Task 8.0 checkpoint `3a4bbf0f18d48f03f84d6261daac8d180bdae20e` established the
+Section 8 requirements. The [compiled Section 8 catalog](../../openspec/changes/reshape-developer-facing-interfaces/artifacts/task-8-10-compiled-acceptance-map.md)
+and [DAG progression qualification](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-3-1-final-qualification.md)
+now record its implementation evidence. The live task ledger supplies current release-review status.
 
 **Primary change:** [`reshape-developer-facing-interfaces`](../../openspec/changes/reshape-developer-facing-interfaces/)
 
@@ -525,7 +526,9 @@ machine-readable execution record. Counts must agree. All dated amendments, stat
 reviews A-E, the earlier consolidated review, and the root-only decision are immutable historical
 inputs and are not rewritten by this synchronization.
 
-Current disposition:
+The [live task ledger](../../openspec/changes/reshape-developer-facing-interfaces/tasks.md)
+records current task counts and gates. The [readiness notes](../production-readiness.md) summarize
+candidate and published scope. The following records preserve earlier checkpoint results.
 
 - Review-E planning remediation is applied and independently approved for guard retargeting;
 - revisions 4 and 6 of the 2026-07-28 documentation amendment are rejected; revision 8 supersedes
@@ -583,8 +586,8 @@ Current disposition:
   `Publish`, fixed-codec durable payloads, exact host roles, and provider/operator operational
   ownership. Harmonization's final review, closeout checkpoint, evidence, and activation are complete.
   Task 8.0 mapped the Section 8 requirements separately and received independent approval and
-  checkpoint `3a4bbf0f18d48f03f84d6261daac8d180bdae20e`. Task 8.1 may proceed under its own
-  review and checkpoint gate; later Section 8 tasks remain separately gated.
+  checkpoint `3a4bbf0f18d48f03f84d6261daac8d180bdae20e`. The current Section 8 qualification
+  follows the compiled evidence links above.
 
 <!-- dag-run-contract-proposal:start -->
 #### Durable DAG run contract: reviewed source slices checkpointed (2026-11-15)

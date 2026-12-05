@@ -48,6 +48,13 @@ failures propagate to the caller for retry. Ephemeral waits remain notification-
 admission under MG-057: an admitted wait pins its instance, but a successful start alone does
 not reserve a future wait or guarantee a minimum observation window.
 
+When a correctly typed durable state read observes an absent checkpoint, the facade SHALL read
+the instance projection. An existing projection yields `WorkflowStateUnavailableException` with
+code `WF-STATE-UNAVAILABLE` and the instance identity. An absent projection yields
+`WorkflowInstanceNotFoundException`. A checkpoint committed after the absent read is available
+to a subsequent query. A present checkpoint follows the existing validation and detached decode.
+Use `GetSnapshotAsync` for lifecycle status.
+
 The sole live-reference exception is an elected ephemeral business-step original
 in WorkflowOutputUnavailableException.InnerException. Failure remains detached and
 authoritative, including nullable diagnostic ExceptionType; snapshots, state/output

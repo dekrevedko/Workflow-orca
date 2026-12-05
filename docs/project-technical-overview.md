@@ -133,7 +133,7 @@ are independently approved in issue #2 and included in `0.1.0-preview.2`.
 | Durable hosting | `src/OrcaCore.Durable.Hosting/` | Public durable engine/ingress registration, management and diagnostics facades, plus internal hosted pumps and operational sweeps. |
 | Provider contract and protocol | `src/OrcaCore.Provider.Abstractions/`, `src/OrcaCore.Runtime.Protocol/` | Advanced split provider ports/commit records and advanced durable wire/storage records; neither is an ordinary application surface. |
 | V1 providers | `src/OrcaCore.Providers.InMemory/`, `src/OrcaCore.Providers.PostgreSql/`, `src/OrcaCore.Providers.SqlServer/` | Development/test in-memory registration plus complete independently certified production-target PostgreSQL and experimental SQL Server role sets. |
-| DAG boundary | `src/OrcaCore.Dag/`, `src/OrcaCore.Dag.Hosting/` | Reserved v1 DAG packages; Section 8 implementation remains gated. |
+| DAG boundary | `src/OrcaCore.Dag/`, `src/OrcaCore.Dag.Hosting/` | Public typed DAG plans and run handles, with scheduling and the internal durable bridge in DAG Hosting. |
 | Tests | `tests/` | Unit, acceptance, hosting, provider certification, integration, and support fixtures. |
 | Samples | `samples/` | Public-API console examples, generic host, and Blazor operations dashboard. |
 

@@ -2776,6 +2776,16 @@
       "sha256": "844d0767cd1c3b49a212f261eaddf6e08beadcff8aa3be03c8fcaaa798872f75"
     },
     {
+      "path": "docs/review/durable-dag-progression-task-3-1-review-2026-12-03.md",
+      "bytes": 925,
+      "sha256": "a7c6915d26b9ae8a5b9f9f8085e2133883c3724989840aa31d515e126d164326"
+    },
+    {
+      "path": "docs/review/durable-dag-progression-task-3-2-review-2026-12-03.md",
+      "bytes": 873,
+      "sha256": "7445d0c559d5ae0ee07b2295a122e340b72424a7c6f81ead30776a1c449767f0"
+    },
+    {
       "path": "docs/review/harmonize-downstream-capability-specs-task-7-2-aaa-1-and-task-7-3-dirty-manifest-2026-09-18.txt",
       "bytes": 2101,
       "sha256": "f83199de37f7f8c4537316efa0a7ef50a44834930abd8611c31410a79be6637e"

@@ -68,6 +68,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     internal static string BeforeContinuationApi(string current)
     {
+        current = BeforeDurableStateQueryApi(current);
         const string oldBlock = "  property [OrcaCore]OrcaCore.EventId! EventId { get:public }\n  property [OrcaCore]OrcaCore.WorkflowEventContract! EventContract { get:public }";
         const string newBlock = "  property [OrcaCore]OrcaCore.EventId! EventId { get:public }\n  property [OrcaCore]OrcaCore.EventId? CausationEventId { get:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]\n  property [OrcaCore]OrcaCore.WorkflowEventContract! EventContract { get:public }";
         if (!current.Contains(newBlock, StringComparison.Ordinal)) return current;
@@ -139,7 +140,7 @@ public sealed partial class OpenSpecCorpusGuards
             "openspec/specs/ephemeral-continuation-ownership/spec.md"));
         var currentApi = NormalizeLineEndings(File.ReadAllText(Path.Combine(root,
             "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/PublicApi/v1/OrcaCore.api.txt")));
-        Sha256(currentApi).Should().Be("6163324bef696547da680a5128ffa96ca7c65e7f32050a155b21b2f594a48fb1");
+        Sha256(BeforeDurableStateQueryApi(currentApi)).Should().Be("6163324bef696547da680a5128ffa96ca7c65e7f32050a155b21b2f594a48fb1");
         BeforeContinuationApi(currentApi).Should().NotBe(currentApi);
         canonical[canonical.IndexOf("### Requirement:", StringComparison.Ordinal)..].Should()
             .Be(delta[delta.IndexOf("### Requirement:", StringComparison.Ordinal)..]);

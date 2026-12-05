@@ -19,8 +19,10 @@ is test evidence, not a publication commitment.
 
 The approved first-release surface is [spec 17](specs/17-selected-mode-capability-matrix.md).
 Sections 4 through 7, including Section 7A/7B, are implemented, independently approved, and
-checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The task ledger still
-tracks runtime progression and host concurrency work under 8.5 and 8.7.
+checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The local
+qualification candidate covers all 34 Section 8.10 criteria and the DAG progression contract,
+including PostgreSQL and experimental SQL Server restart and cancellation cases.
+[DAG qualification](../openspec/changes/admit-durable-dag-run-progression/artifacts/task-3-1-final-qualification.md)
 [DAG facade](https://github.com/dekrevedko/Workflow-orca/pull/27) ·
 [Implementation tasks](../openspec/changes/reshape-developer-facing-interfaces/tasks.md)
 
@@ -30,8 +32,7 @@ The candidate package checks cover a typed DAG dependency and cancellation, plus
 protected Job journey. The opt-in real-cluster probe passed stale-UID and nonterminal report
 cases using Docker Desktop Kubernetes 1.36.1 and PostgreSQL 16. It verified worker replacement
 while the original Job was running, trusted stop confirmation, and successor completion.
-These results apply to candidate assemblies. EKS authentication and the full Section 8 acceptance
-catalog have separate qualification scope. [Run the Kubernetes companion probe](../eng/qualification/KubernetesCompanion/README.md)
+These results apply to candidate assemblies. EKS authentication has a separate deployment qualification scope. [Run the Kubernetes companion probe](../eng/qualification/KubernetesCompanion/README.md)
 
 ## Native package qualification
 
@@ -41,7 +42,12 @@ merged source `057ec062`. All six jobs verified the same twelve candidate packag
 
 ## Durable storage support
 
-PostgreSQL is the v1 production storage target. SQL Server is experimental. Ordinary workflow and governance mutations serialize within each shared document, and a read can transfer unrelated workflow state or retained governance history. DAG streams use dedicated relational tables. Both providers run the complete correctness and restart lanes. SQL Server has no qualified scale envelope.
+PostgreSQL is the v1 production storage target. SQL Server is experimental. Its ordinary
+workflow and governance mutations serialize within each shared document, and a read can
+transfer unrelated workflow state or retained governance history. DAG streams use dedicated
+relational tables. Both providers run the correctness and restart lanes. Production support
+for SQL Server depends on native indexed workflow and governance storage plus measurement
+against a defined mixed-load latency and throughput target.
 
 ## Candidate DAG observer envelope
 
@@ -70,6 +76,13 @@ results separate. [Observer qualification](../openspec/changes/bound-dag-observe
 - **Contention.** A governance mutation can exhaust its 32 attempts. Both providers preserved
   the ticket, waiter, and capacity when conflicts were forced, and the operation succeeded on retry
   after contention subsided. [Retry evidence](../openspec/changes/grant-fifo-waiters-on-pool-upsize/validation.md#conflict-exhaustion)
+- **Ephemeral retention bursts.** The index keeps steady-state eligibility selection incremental.
+  An 80,000-entry expiry wave held the shared gate for about 64–71 ms in the measured workload.
+  The next retention change depends on an application admission-latency target at that scale.
+  [Retention measurement](../tools/measure-ephemeral-retention/README.md)
+- **Durable state before initialization.** A known instance with no committed state raises
+  `WorkflowStateUnavailableException` from `GetStateAsync`. `GetSnapshotAsync` can still report
+  its lifecycle status. [State-query contract](specs/09-requirements-management-operations.md)
 
 Ephemeral wait ownership passed all twelve per-target TLC searches at the original pilot bounds.
 They cover same-key contention, all four key-isolation cases and conditional progress. The original
@@ -99,8 +112,16 @@ joint searches remain inconclusive. [Bounds, assumptions and evidence](../verifi
   it schedules another read within one second to observe completion on another host, subject to
   provider and scheduler availability. Ephemeral output waits and DAG terminal waits use
   notifications without periodic reads. Caller cancellation ends only the local wait.
-- `WithStepTimeout` fences one attempt and `CompleteWithin` preserves one original absolute
-  deadline across `ContinueAsNew`; neither proves ambiguous external work stopped.
+- `WithStepTimeout` fences one attempt. `CompleteWithin` preserves the original absolute workflow
+  deadline across `ContinueAsNew`. The stable operation ID survives retries and takeover, while
+  the attempt ordinal identifies a specific attempt for diagnostics. For external work, use
+  the operation ID to create or observe the same operation. Reuse protected capacity only after
+  trusted stop evidence or authoritative completion.
+- A fixed outcome names the workflow's decision. A typed output carries application data on
+  successful completion. The host execution-path ceiling, step-type throttle, ephemeral
+  transient pool, durable resource ticket, and per-run DAG child ceiling each govern a
+  different lifetime. The [concurrency contract](specs/17-selected-mode-capability-matrix.md)
+  defines what each releases and retains.
 - Durable resource capacity is owned by one serialized governance aggregate per configured
   provider partition. `AcquireResources(request, body)` is legal only at a durable root, inside
   root `If`/`While` bodies, and in independent durable branch/item bodies when no live ancestor

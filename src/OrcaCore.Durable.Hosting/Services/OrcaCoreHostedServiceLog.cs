@@ -15,4 +15,12 @@ internal static partial class OrcaCoreHostedServiceLog
         string serviceName,
         TimeSpan failureBackoff,
         Exception exception);
+
+    private const int DevelopmentOnlyProviderUsedEventId = 1902;
+
+    [LoggerMessage(
+        EventId = DevelopmentOnlyProviderUsedEventId,
+        Level = LogLevel.Warning,
+        Message = "OrcaCore durable provider {ProviderName} is for development and tests only. Restart durability is unsupported.")]
+    internal static partial void DevelopmentOnlyProviderUsed(ILogger logger, string providerName);
 }

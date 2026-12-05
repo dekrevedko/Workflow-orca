@@ -1,16 +1,17 @@
 # 17. Selected-Mode Capability and Signature Matrix
 
-Status: **normative first-release planning baseline with a Section 7B amendment pending independent
-approval**, revised 2026-08-01. Product tasks 7.24–7.34 remain blocked until task 7.23 records that
-approval. The live remediation and Phase 0 route is
-[Review E remediation and Phase 00 status](../review/developer-facing-interface-v1-simplification-review-e-remediation-and-phase-00-status-2026-07-19.md).
+Status: **normative first-release baseline**. The Section 7B messaging and workflow-catalog
+amendment is approved and synchronized. The [readiness notes](../production-readiness.md) track
+source qualification and published releases. The
+[Review E remediation and Phase 00 status](../review/developer-facing-interface-v1-simplification-review-e-remediation-and-phase-00-status-2026-07-19.md)
+records the earlier planning checkpoint.
 The approved root-only fan-out boundary remains recorded in the
 [root-only fan-out decision and final revalidation](../review/developer-facing-interface-v1-root-only-fan-out-decision-and-revalidation-2026-07-19.md).
 
 This document is the single public authoring, compiler, package, and concurrency contract
 shared by `reshape-developer-facing-interfaces` and `add-runtime-concurrency-limits`. Source,
 tests, samples, task plans, or review fixtures that conflict with it are non-conforming. OrcaCore
-has not shipped; superseded provisional members are deleted rather than aliased, deprecated, or
+publishes prereleases. Superseded provisional members are deleted rather than aliased, deprecated, or
 left as placeholders.
 
 ## 17.1 Selected-mode capability matrix
@@ -637,6 +638,12 @@ public sealed class WorkflowStateTypeMismatchException : OrcaCoreException
         Type registeredType);
     public Type RequestedType { get; }
     public Type RegisteredType { get; }
+}
+
+public sealed class WorkflowStateUnavailableException : OrcaCoreException
+{
+    internal WorkflowStateUnavailableException(InstanceId instanceId);
+    public InstanceId InstanceId { get; }
 }
 ```
 
@@ -1853,6 +1860,7 @@ All public `OrcaCoreException` codes and runtime failure projection codes are fi
 | `WF-DEADLINE-EXCEEDED` | `WorkflowDeadlineExceededException` |
 | `WF-WAIT-AMBIGUOUS` | `AmbiguousWaitRegistrationException` |
 | `WF-STATE-TYPE-MISMATCH` | `WorkflowStateTypeMismatchException` |
+| `WF-STATE-UNAVAILABLE` | `WorkflowStateUnavailableException` |
 | `WF-LEASE-LOST` | `LeaseLostException` |
 | `WF-RESOURCE-POOL-NOT-CONFIGURED` | `ResourcePoolNotConfiguredException` |
 | `WF-INSTANCE-NOT-FOUND` | `WorkflowInstanceNotFoundException` |
@@ -3159,7 +3167,10 @@ or result variant grants no runtime authority. Query values are fixed-codec deta
 contract; absence and mismatch use `WorkflowInstanceNotFoundException` and
 `WorkflowInstanceDefinitionMismatchException` rather than an untyped null.
 `GetStateAsync<TState>` returns only the last-committed root state and fails with a typed state-type
-mismatch; it never exposes private branch/item or in-flight attempt copies. `GetOutputAsync` remains
+mismatch; it never exposes private branch/item or in-flight attempt copies. A correct-type durable
+state query whose checkpoint read observed absence raises `WorkflowStateUnavailableException`
+when the instance projection exists. The exception carries the instance identity. A missing
+projection raises `WorkflowInstanceNotFoundException`. `GetOutputAsync` remains
 a nonblocking pending/available/unavailable snapshot query. `WaitForOutputAsync` subscribes
 before its first authoritative read, returns detached successful output, and throws
 `WorkflowOutputUnavailableException` carrying terminal status/failure when no output can exist.

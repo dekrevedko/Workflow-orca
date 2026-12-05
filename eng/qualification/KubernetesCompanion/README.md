@@ -1,8 +1,10 @@
 # Candidate package qualification on Kubernetes
 
-The probe uses the public durable workflow and event-ingress APIs with PostgreSQL and Kubernetes
-`batch/v1` Jobs. The package consumer runs outside the repository with a fresh NuGet cache and
-checks the restored OrcaCore package bytes against the candidate feed.
+The [companion application](../../../samples/OrcaCore.KubernetesCompanion/) is an executable
+project in `OrcaCore.slnx`. It uses the public durable workflow and event-ingress APIs with
+PostgreSQL and Kubernetes `batch/v1` Jobs. The qualification runner builds the same sources
+outside the repository with a fresh NuGet cache and checks the restored OrcaCore package
+bytes against the candidate feed.
 
 Use PowerShell 7, the repository's .NET SDK, `kubectl`, a disposable PostgreSQL database, and a
 Kubernetes context that can create and remove disposable namespaces and manage Jobs and Pods.

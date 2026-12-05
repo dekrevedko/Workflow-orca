@@ -84,7 +84,8 @@ public sealed class DagRunCreationTests
         var childKey = $"workflow:{child.DefinitionId}:1";
         var graph = new DagRunGraphV1(plan, key,
             [new(0, "first", child, childKey + ":input", childKey + ":output", []),
-                new(1, "second", child, childKey + ":input", childKey + ":output", [])]);
+                new(1, "second", child, childKey + ":input", childKey + ":output", []),
+                new(2, "unadmitted", child, childKey + ":input", childKey + ":output", [])]);
         var store = services.GetRequiredService<DurableDagRunStore>();
         var runId = Guid.NewGuid();
         var created = await store.CreateOrReopenAsync(new(runId, new("admit-test"), graph, 5, typeof(int)), token);
@@ -94,6 +95,7 @@ public sealed class DagRunCreationTests
             workflow.DefinitionFingerprint, typeof(int), typeof(int));
         var later = await admission.PrepareMappingAsync(new(new(runId, 1), binding, []), new(8, typeof(int)), false, token);
         var earlier = await admission.PrepareMappingAsync(new(new(runId, 0), binding, []), new(7, typeof(int)), false, token);
+        var unadmitted = await admission.PrepareMappingAsync(new(new(runId, 2), binding, []), new(9, typeof(int)), false, token);
 
         (await Admit(later with { }, created.Snapshot!.StreamVersion, 2)).Outcome.Should().Be(DurableDagMutationOutcomeV1.IntegrityConflict);
         (await Admit(later, created.Snapshot.StreamVersion, 2)).Outcome.Should().Be(DurableDagMutationOutcomeV1.CapacityDeferred);
@@ -103,8 +105,27 @@ public sealed class DagRunCreationTests
         (await Admit(later, first.Version!.Value, 1)).Outcome.Should().Be(DurableDagMutationOutcomeV1.CapacityDeferred);
         var second = await Admit(later, first.Version!.Value, 2);
         second.Outcome.Should().Be(DurableDagMutationOutcomeV1.Committed);
-        second.Snapshot!.Nodes.Select(node => node.State).Should().Equal(DagNodeStateV1.StartAuthorized, DagNodeStateV1.StartAuthorized);
+        second.Snapshot!.Nodes.Select(node => node.State).Should().Equal(
+            DagNodeStateV1.StartAuthorized, DagNodeStateV1.StartAuthorized, DagNodeStateV1.Ready);
         second.Snapshot.Nodes[1].Input!.Bytes.Should().Equal("8"u8.ToArray());
+
+        var cancellation = services.GetRequiredService<DurableDagRunCancellation>();
+        (await cancellation.RequestRunCancellationAsync(runId, token)).Outcome.Should().Be(DurableDagCancelOutcomeV1.Requested);
+        var beforeStopped = (await store.ReadAsync(runId, token))!;
+        beforeStopped.State.Should().Be(DagRunStateV1.CancellationRequested);
+        beforeStopped.Nodes.Select(node => node.State).Should().Equal(
+            DagNodeStateV1.CancellationRequested, DagNodeStateV1.CancellationRequested, DagNodeStateV1.Cancelled);
+        beforeStopped.Nodes[2].Input.Should().BeNull();
+        beforeStopped.Nodes[2].ChildInstanceId.Should().BeNull();
+        var events = services.GetRequiredService<IWorkflowEventStore>();
+        var stream = WorkflowStreamId.ForDagRun(runId);
+        var stoppedTail = await events.LoadDagRunTailAsync(stream, StreamVersion.Empty, token);
+        var stopped = await Admit(unadmitted, beforeStopped.StreamVersion, 3);
+        stopped.Outcome.Should().Be(DurableDagMutationOutcomeV1.AdmissionStopped);
+        stopped.Version.Should().Be(beforeStopped.StreamVersion);
+        stopped.Snapshot.Should().BeEquivalentTo(beforeStopped);
+        (await events.LoadDagRunTailAsync(stream, StreamVersion.Empty, token)).Should()
+            .BeEquivalentTo(stoppedTail, options => options.WithStrictOrdering());
 
         async Task<DurableDagMutationResultV1> Admit(DurableDagPreparedMappingV1 receipt, StreamVersion version, int limit)
         {

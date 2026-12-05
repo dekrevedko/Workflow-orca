@@ -364,6 +364,7 @@ public sealed partial class OpenSpecCorpusGuards
     private static string BeforeR07PrereleaseNotes(string root, string path, string current)
     {
         if (path != "docs/prerelease-notes.md") return current;
+        current = BeforeDurableStateQuerySynchronization(root, path, current);
         var row = ReadR07PrereleaseNotes(root);
         if (Sha256(current) != row.GetProperty("afterSha256").GetString()) return current;
         var prior = DagFacadeApprovedHistory.TextAt(root, row.GetProperty("baseRevision").GetString()!, path);
@@ -384,7 +385,8 @@ public sealed partial class OpenSpecCorpusGuards
         Sha256(review).Should().Be(row.GetProperty("reviewSha256").GetString());
         review.Should().Contain("APPROVE").And.Contain("same-authoring-session");
         var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, "docs/prerelease-notes.md")));
-        Sha256(current).Should().Be(row.GetProperty("afterSha256").GetString());
+        Sha256(BeforeDurableStateQuerySynchronization(root, "docs/prerelease-notes.md", current))
+            .Should().Be(row.GetProperty("afterSha256").GetString());
         Sha256(BeforeR07PrereleaseNotes(root, "docs/prerelease-notes.md", current)).Should().Be(row.GetProperty("beforeSha256").GetString());
     }
 

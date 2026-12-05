@@ -1,8 +1,9 @@
 # Install and publish OrcaCore prerelease packages
 
 Status: GUIDE. Requires .NET 10. APIs, provider schemas, and persistence formats can change.
-Durable DAG execution is still incomplete; packaging does not complete the implementation gates
-in the active OpenSpec changes. Start with the ephemeral engine guide or the durable samples.
+Use the [runnable samples](../samples/README.md) for ephemeral, durable, and DAG composition.
+The [readiness notes](production-readiness.md) identify the published package surface, source
+qualification, and environment-specific deployment work.
 
 The [2026-10-16 publishing audit](github-publishing-status.md) records the preparation checks
 and the owner-approved 75% coverage gate. Version `0.1.0-preview.3` is available on

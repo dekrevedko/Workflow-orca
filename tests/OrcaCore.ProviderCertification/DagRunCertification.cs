@@ -17,6 +17,7 @@ using OrcaCore.Engine.Durable.Diagnostics;
 using OrcaCore.Dag;
 using OrcaCore.Dag.Hosting;
 using OrcaCore.Hosting;
+using OrcaCore.Hosting.Tests;
 
 namespace OrcaCore.ProviderCertification;
 
@@ -34,9 +35,28 @@ public static partial class DagRunCertification
     {
         var child = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<int>(input => input).End(state => state.Value).Build();
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(90));
+        token = timeout.Token;
+        var entered = new TaskCompletionSource<Thread>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
+        using var finishLateVisit = new ManualResetEventSlim();
+        TaskCompletionSource? nextVisit = null;
+        var holdLateVisit = false;
+        Guid target = default;
+        var inMapper = new AsyncLocal<bool>();
+        var probe = new DagEventStoreProbe
+        {
+            RewriteCheckpoint = checkpoint =>
+            {
+                if (checkpoint.RunId == target && !inMapper.Value &&
+                    Volatile.Read(ref nextVisit)?.TrySetResult() == true && Volatile.Read(ref holdLateVisit))
+                {
+                    finishLateVisit.Wait(token);
+                }
+                return checkpoint;
+            }
+        };
         var evaluationCount = 0;
         var authored = OrcaCore.Dag.Dag.Define<int>(DefinitionId.New(), DefinitionVersion.Initial);
         var first = authored.Node(DagNodeId.Create("first"), child.Reference).MapInput(input =>
@@ -44,34 +64,23 @@ public static partial class DagRunCertification
             if (input.RunInput == 7)
             {
                 Interlocked.Increment(ref evaluationCount);
-                entered.TrySetResult();
-                try { release.Wait(token); }
-                finally { exited.TrySetResult(); }
+                inMapper.Value = true;
+                entered.TrySetResult(Thread.CurrentThread);
+                release.Wait(token);
             }
             return input.RunInput;
         });
         var second = authored.Node(DagNodeId.Create("second"), child.Reference).DependsOn(first)
             .MapInput(input => input.OutputOf(first) + 1);
         var plan = authored.Build();
-        services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
-        {
-            StructuredExecution = new StructuredExecutionHostOptions { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },
-            ResourcePools = new DurableResourcePoolOptions
-            {
-                PartitionId = ResourceGovernancePartitionId.Create("dag-scheduler-certification"), Pools = []
-            }
-        }).AddWorkflow(child);
-        services.AddOrcaCoreDag(new DagHostOptions { MaxConcurrentNodes = 1 });
-        using var host = Host.CreateDefaultBuilder().ConfigureServices(registrations =>
-        {
-            foreach (var descriptor in services) registrations.Add(descriptor);
-        }).Build();
+        using var host = FacadeHost(services, probe, child, dagLimit: 1);
         await host.StartAsync(token);
         try
         {
             var definition = host.Services.GetRequiredService<IDagDefinitionRegistry>().Register(plan).GetHandleOrThrow();
             var slow = (await definition.StartOrGetAsync(7, StartIdempotencyKey.Create(Guid.NewGuid().ToString("D")), token)).GetHandleOrThrow();
-            await entered.Task.WaitAsync(token);
+            target = slow.RunId.Value;
+            var worker = await entered.Task.WaitAsync(token);
             var healthy = (await definition.StartOrGetAsync(42, StartIdempotencyKey.Create(Guid.NewGuid().ToString("D")), token)).GetHandleOrThrow();
             var completed = await healthy.WaitForTerminalAsync(token);
             completed.Status.Should().Be(DagRunStatus.Succeeded);
@@ -84,15 +93,55 @@ public static partial class DagRunCertification
             var cancelled = await slow.WaitForTerminalAsync(token);
             cancelled.Status.Should().Be(DagRunStatus.Cancelled);
             cancelled.Nodes.Should().OnlyContain(node => node.MappedInputFingerprint == null);
-            Volatile.Read(ref evaluationCount).Should().Be(1);
+            var stream = WorkflowStreamId.ForDagRun(target);
+            var before = await probe.Inner.LoadDagRunTailAsync(stream, StreamVersion.Empty, token);
+            var beforeSnapshot = await FacadeReadAsync(probe.Inner, target, token);
+            before.Last().Kind.Should().Be(DagRunRecordKindV1.Terminal);
+            beforeSnapshot.Nodes.Should().OnlyContain(node => node.Input == null && node.ChildInstanceId == null);
+
+            // Prove the live coordinator visits the terminal run while the mapper
+            // is blocked, then again after its late result is released.
+            await VisitAndDrainAsync("before-late-result");
+            worker.IsAlive.Should().BeTrue();
+            Volatile.Write(ref holdLateVisit, true);
+            var lateVisit = ObserveNextVisit();
             release.Set();
-            await exited.Task.WaitAsync(token);
+            await lateVisit.WaitAsync(token);
+            worker.Join(TimeSpan.FromSeconds(10)).Should().BeTrue("the released mapper worker must physically exit");
+            finishLateVisit.Set();
+            await DrainAfterVisitAsync(lateVisit, "after-late-result");
+
+            var after = await probe.Inner.LoadDagRunTailAsync(stream, StreamVersion.Empty, token);
+            var afterSnapshot = await FacadeReadAsync(probe.Inner, target, token);
+            JsonSerializer.Serialize(after, Json).Should().Be(JsonSerializer.Serialize(before, Json));
+            afterSnapshot.StreamVersion.Should().Be(beforeSnapshot.StreamVersion);
+            afterSnapshot.Nodes.Should().OnlyContain(node => node.Input == null && node.ChildInstanceId == null);
+            after.Should().NotContain(record => record.Kind == DagRunRecordKindV1.InputAdmitted || record.Kind == DagRunRecordKindV1.ChildJoined);
+            Volatile.Read(ref evaluationCount).Should().Be(1);
+
+            Task ObserveNextVisit()
+            {
+                var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                Volatile.Write(ref nextVisit, signal);
+                return signal.Task;
+            }
+
+            Task VisitAndDrainAsync(string key) => DrainAfterVisitAsync(ObserveNextVisit(), key);
+
+            async Task DrainAfterVisitAsync(Task visit, string key)
+            {
+                await visit.WaitAsync(token);
+                // The dispatcher visits one run at a time, so the later marker
+                // cannot finish until the observed visit has returned.
+                var marker = (await definition.StartOrGetAsync(0, StartIdempotencyKey.Create(key), token)).GetHandleOrThrow();
+                (await marker.WaitForTerminalAsync(token)).Status.Should().Be(DagRunStatus.Succeeded);
+            }
         }
         finally
         {
             release.Set();
-            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            await host.StopAsync(stop.Token);
+            finishLateVisit.Set();
+            await StopFacadeHost(host);
         }
 
     }
@@ -476,12 +525,33 @@ public static partial class DagRunCertification
         var subscription = new DagRunSubscriptionV1(Guid.Parse("00000000-0000-0000-0000-000000000001"), host, start.RunId, new(1), TimeSpan.FromSeconds(5));
         (await store.SubscribeDagRunAsync(subscription, token)).Outcome.Should()
             .Be(DagRunSubscribeOutcomeV1.Subscribed);
+        var departing = subscription with { SubscriptionId = Guid.NewGuid(), RecipientHostId = Guid.NewGuid() };
+        (await store.SubscribeDagRunAsync(departing, token)).Outcome.Should().Be(DagRunSubscribeOutcomeV1.Subscribed);
         var fence = (await store.AcquireDagRunLeaseAsync(Request(start.RunId), token)).Fence!;
         var first = Admit(start, fence);
         (await store.AppendAsync(first, token)).IsSuccess.Should().BeTrue();
         await store.ReleaseDagRunLeaseAsync(fence, token);
         var request = new OutboxClaimRequest(1000, now(), TimeSpan.FromSeconds(10))
             { RecipientHostId = host, KindSelector = OutboxKindSelector.Including(["dag-run-ready-v1"]) };
+        var operations = (IWorkflowOperationalStore)store;
+        var beforeUnsubscribe = (await operations.GetOperatorStatisticsAsync(token)).Pressure;
+        beforeUnsubscribe.ActiveDagObserverCount.Should().Be(2);
+        beforeUnsubscribe.DagObserverPendingCount.Should().Be(2);
+        await store.UnsubscribeDagRunAsync(departing.SubscriptionId, host, token);
+        (await operations.GetOperatorStatisticsAsync(token)).Pressure.Should().Be(beforeUnsubscribe);
+
+        await store.UnsubscribeDagRunAsync(departing.SubscriptionId, departing.RecipientHostId, token);
+        var afterUnsubscribe = (await operations.GetOperatorStatisticsAsync(token)).Pressure;
+        afterUnsubscribe.ActiveDagObserverCount.Should().Be(1);
+        afterUnsubscribe.DagObserverPendingCount.Should().Be(1);
+        afterUnsubscribe.InternalDagPendingCount.Should().Be(beforeUnsubscribe.InternalDagPendingCount);
+        var remaining = await outbox.ClaimAsync(request with { RecipientHostId = departing.RecipientHostId }, token);
+        remaining.Should().NotBeEmpty("unaddressed progression hints survive unsubscribe");
+        remaining.Should().OnlyContain(write => write.RecipientHostId == null && write.DagRunSubscriptionId == null,
+            "the departing host's unclaimed notice was removed immediately");
+        foreach (var write in remaining)
+            (await outbox.ReleaseAsync(write.OutboxRecordId, write.DispatchAttempt, token)).Should().BeTrue();
+
         var notices = await outbox.ClaimAsync(request, token);
         var addressed = notices.Single(w => w.DagRunSubscriptionId == subscription.SubscriptionId);
         advance(TimeSpan.FromSeconds(6));

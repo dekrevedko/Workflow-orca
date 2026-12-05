@@ -274,27 +274,16 @@ public sealed class ProductionDeletionLedgerInfrastructureGuards
     }
 
     [Fact]
-    public void Ledger_RequiredCapabilityGapsStayDeferredToTheirLoadBearingTasks()
+    public void Ledger_RestoredCapabilitiesNameTheirActiveOwners()
     {
         var root = FixtureDefinitions.RepositoryRoot();
         using var document = LoadLedger(root);
         var families = document.RootElement.GetProperty("families").EnumerateArray()
             .ToDictionary(family => RequiredString(family, "id"), StringComparer.Ordinal);
-        var requiredDeferrals = new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["dag-authoring-and-runner-relocation"] = "task:8.5"
-        };
-
-        foreach (var (familyId, owner) in requiredDeferrals)
-        {
-            families.Should().ContainKey(familyId);
-            RequiredString(families[familyId], "disposition").Should().Be("Defer",
-                "required capability gap '{0}' has no complete active equivalent yet", familyId);
-            RequiredString(families[familyId], "owner").Should().Be(owner);
-        }
-
         var restoredCapabilities = new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["dag-authoring-and-runner-relocation"] =
+                "active:OrcaCore.Dag+OrcaCore.Dag.Hosting+OrcaCore.Durable.Hosting",
             ["provider-retention-capability-replacement"] =
                 "active:OrcaCore.Provider.Abstractions+OrcaCore.Providers.InMemory+OrcaCore.Providers.PostgreSql",
             ["management-and-operational-projection-replacement"] =
@@ -315,11 +304,8 @@ public sealed class ProductionDeletionLedgerInfrastructureGuards
             "changes",
             "reshape-developer-facing-interfaces",
             "tasks.md"));
-        foreach (var taskId in new[] { "8.5" })
-        {
-            Regex.Matches(tasks, $@"(?m)^\s*-\s+\[ \]\s+{Regex.Escape(taskId)}\b")
-                .Should().ContainSingle("load-bearing owner task '{0}' must remain explicitly pending", taskId);
-        }
+        Regex.Matches(tasks, @"(?m)^\s*-\s+\[x\]\s+8\.5\b")
+            .Should().ContainSingle("the active DAG runner relocation requires its reviewed Task 8.5 evidence");
     }
 
     private static JsonDocument LoadLedger(string root) =>

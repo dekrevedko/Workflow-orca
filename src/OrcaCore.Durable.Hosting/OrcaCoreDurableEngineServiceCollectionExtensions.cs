@@ -356,13 +356,31 @@ public sealed class OrcaCoreDurableEngineBuilder
 
 internal sealed class OrcaCoreDurableWorkflowCatalogReadinessHostedService : IHostedService
 {
+    private readonly IDurableProviderRole providerRole;
+    private readonly ILogger<OrcaCoreDurableWorkflowCatalogReadinessHostedService> logger;
+    private readonly IHostEnvironment? environment;
+
     public OrcaCoreDurableWorkflowCatalogReadinessHostedService(
-        IWorkflowDefinitionRegistry registry)
+        IWorkflowDefinitionRegistry registry,
+        IDurableProviderRole providerRole,
+        ILogger<OrcaCoreDurableWorkflowCatalogReadinessHostedService> logger,
+        IHostEnvironment? environment = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
+        this.providerRole = providerRole;
+        this.logger = logger;
+        this.environment = environment;
     }
 
-    public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        var isExplicitDevelopmentOrTest = environment is not null &&
+            (environment.IsDevelopment() || environment.IsEnvironment("Test") || environment.IsEnvironment("Testing"));
+        if (providerRole.IsDevelopmentOnly && !isExplicitDevelopmentOrTest)
+            OrcaCoreHostedServiceLog.DevelopmentOnlyProviderUsed(logger, providerRole.Name);
+
+        return Task.CompletedTask;
+    }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

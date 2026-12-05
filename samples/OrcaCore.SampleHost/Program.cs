@@ -16,10 +16,12 @@ namespace OrcaCore.SampleHost;
 /// </remarks>
 public static class SampleHostApplication
 {
-    public static IHost Build(string[] args)
+    public static IHost Build(string[] args) => Build(args, includeExample: false);
+
+    internal static IHost Build(string[] args, bool includeExample)
     {
         var builder = Host.CreateApplicationBuilder(args);
-        builder.Services
+        var catalog = builder.Services
             .AddOrcaCoreInMemoryDurableProvider()
             .AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
@@ -31,9 +33,12 @@ public static class SampleHostApplication
                 ResourcePools = new DurableResourcePoolOptions
                 {
                     PartitionId = ResourceGovernancePartitionId.Create("sample"),
-                    Pools = Array.Empty<DurableResourcePoolDefinition>()
+                    Pools = includeExample ? [ApprovalExample.Pool] : []
                 }
             });
+        if (includeExample)
+            ApprovalExample.Configure(builder.Services, catalog);
+
         return builder.Build();
     }
 }
@@ -42,6 +47,16 @@ internal static class Program
 {
     private static async Task Main(string[] args)
     {
-        await SampleHostApplication.Build(args).RunAsync().ConfigureAwait(false);
+        var runExample = args.Contains("--approval-example", StringComparer.Ordinal);
+        if (!runExample)
+        {
+            await SampleHostApplication.Build(args).RunAsync().ConfigureAwait(false);
+            return;
+        }
+
+        var hostArgs = args.Where(arg => arg != "--approval-example").ToArray();
+        using var host = SampleHostApplication.Build(hostArgs, includeExample: true);
+        using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        await ApprovalExample.RunAsync(host, budget.Token).ConfigureAwait(false);
     }
 }

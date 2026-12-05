@@ -87,6 +87,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static string BeforeSupportGuideUpdates(string root, string path, string current)
     {
+        current = BeforeV1ReleaseStatus(root, path, current);
         if (path == "docs/packages.md")
         {
             Sha256(current).Should().Be("6ffe6bd0b5eafc879fddc313bbea6b1003d7acffcf9061cea22f64ddf0749e8a",
@@ -102,6 +103,39 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static string BeforeNativeCompanionQualificationGuide(string root, string path, string current)
     {
+        if (path == "docs/production-readiness.md")
+        {
+            const string status = """
+                checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The candidate ledger
+                records the reviewed runtime view (8.3) and verified DAG node admission across restart (8.7).
+                The durable child protocol and full DAG progression closeout remain tracked under 8.4 and 8.5.
+                """;
+            const string bridgeStatus = """
+                checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The candidate ledger
+                binds the compiled durable child protocol (8.4) and runtime progression (8.5) to their evidence.
+                The full provider and scheduler qualification remains under DAG progression Task 3.1.
+                """;
+            const string prior = """
+                checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The task ledger still
+                tracks runtime progression and host concurrency work under 8.5 and 8.7.
+                """;
+            const string qualifiedStatus = """
+                checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The local
+                qualification candidate covers all 34 Section 8.10 criteria and the DAG progression contract,
+                including PostgreSQL and experimental SQL Server restart and cancellation cases.
+                [DAG qualification](../openspec/changes/admit-durable-dag-run-progression/artifacts/task-3-1-final-qualification.md)
+                """;
+            const string qualifiedCluster = "EKS authentication has a separate deployment qualification scope.";
+            const string priorCluster = "EKS authentication and the full Section 8 acceptance\ncatalog have separate qualification scope.";
+            current.Split(qualifiedStatus, StringSplitOptions.None).Should().HaveCount(2);
+            current.Split(qualifiedCluster, StringSplitOptions.None).Should().HaveCount(2);
+            current = current.Replace(qualifiedStatus, bridgeStatus, StringComparison.Ordinal)
+                .Replace(qualifiedCluster, priorCluster, StringComparison.Ordinal);
+            current.Split(bridgeStatus, StringSplitOptions.None).Should().HaveCount(2);
+            current = current.Replace(bridgeStatus, status, StringComparison.Ordinal);
+            current.Split(status, StringSplitOptions.None).Should().HaveCount(2);
+            current = current.Replace(status, prior, StringComparison.Ordinal);
+        }
         var reviewedHash = path switch
         {
             "docs/production-readiness.md" => "3a7094a255a6e822fdbb799caabe1b06b917e1243eb8c16569745ef1cbe04e77",

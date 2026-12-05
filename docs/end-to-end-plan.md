@@ -14,10 +14,10 @@ ingress, pre-wait retention, definition fanout, start-or-deliver, workflow-autho
 application dispatcher, the fixed codec, exact host roles, and the three certified durable
 providers are current product authority.
 
-The separate `harmonize-downstream-capability-specs` change has synchronized the canonical
-requirements and is reconciling the remaining active guides. Section 8 source work remains blocked
-until that harmonization target is independently approved and checkpointed; this guide does not
-grant Section 8 authority.
+The downstream harmonization is synchronized, reviewed and checkpointed. Section 8's compiled
+acceptance and the DAG progression qualification are recorded in
+[readiness notes](production-readiness.md). The remaining release review uses the active
+[reshape tasks](../openspec/changes/reshape-developer-facing-interfaces/tasks.md).
 
 ## Selected application journeys
 
@@ -33,28 +33,22 @@ implementations:
 6. Request cooperative cancellation or immediate fenced termination through that handle.
 7. Repeat the durable journey on a replacement host and a certified provider.
 
-The approved ephemeral retention amendment in MG-054–058 remains source-pending. Its consumer
-evidence must distinguish accepted starts from admitted output waits: count pressure can retire
-a completed instance between them, and replaying the expired key can repeat external effects.
-Accepted-instance host-lifetime retention remains the default; aborted unaccepted starts still
-require settlement cleanup with the policy omitted.
+Ephemeral retention is optional. Count pressure can retire a completed instance before the caller
+registers its output wait. Reusing an expired start key can repeat external effects. The default
+keeps accepted instances for the host lifetime. Aborted starts release their unaccepted ownership.
 
 The ephemeral host role is registered by
 `AddOrcaCoreEphemeralEngine(EphemeralEngineHostOptions)`. The durable host uses
 `AddOrcaCoreDurableEngine(DurableEngineHostOptions)` or callback-only
-`AddOrcaCoreDurableEventIngress`, together with exactly one durable provider role. Development and
-test use `AddOrcaCoreInMemoryDurableProvider`; production certification covers
-`AddOrcaCorePostgreSqlDurableProvider(PostgreSqlDurableProviderOptions)` and
-`AddOrcaCoreSqlServerDurableProvider(SqlServerDurableProviderOptions)`.
+`AddOrcaCoreDurableEventIngress`, together with exactly one durable provider role. In-memory is
+development/test only, PostgreSQL is the production target, and SQL Server is experimental.
+Both SQL providers have real-engine correctness and restart certification.
 
-The issue #2 source candidate implements ephemeral shutdown: use the same engine
-role's reserved IEphemeralWorkflowHostLifetime singleton. Close submitters, drain
-pending initialized starts and accepted handles, then observe StopAsync; retain the
-actual host/provider/scopes on Incomplete and dispose only after Completed. Generic
-Host ApplicationStopping closes admission without cancelling; a sequential hosted
-drainer runs before engine stop, with one HostOptions.ShutdownTimeout budget. Plain
-DI controls its own submitters. PR-041 and the engine guide define all three recipes;
-independent source/consumer approval and publication remain pending.
+Ephemeral shutdown uses the same engine role's `IEphemeralWorkflowHostLifetime`. Close submitters,
+drain initialized starts and accepted handles, then observe `StopAsync`. Retain dependency ownership
+on `Incomplete` and dispose after `Completed`. The
+[engine guide](ephemeral-engine-developer-guide.md#shutdown-drain-recipes) describes Generic Host,
+explicit ownership and plain DI.
 
 ## Validation lanes
 
@@ -99,10 +93,10 @@ non-container build/test lanes may run in parallel when they use independent out
 
 ## Workstream C: Section 8 DAG boundary
 
-Section 8 begins only after both preceding workstreams are approved and checkpointed. Its task graph
-owns the typed DAG packages, the single internal durable child bridge, runtime-owned progression,
-restart/cancellation behavior, and outward companion scheduler boundary. No current guide or test
-may pre-approve those source changes.
+Section 8 owns the typed DAG packages, the single durable child bridge, runtime-owned progression,
+restart and cancellation, and the outward companion boundary. The
+[compiled acceptance catalog](../openspec/changes/reshape-developer-facing-interfaces/artifacts/task-8-10-compiled-acceptance-map.md)
+binds all 34 acceptance criteria. EKS identity and discovery remain deployment qualification.
 
 ## Observability and operations
 
