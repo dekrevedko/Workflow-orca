@@ -5,24 +5,21 @@ Use the [runnable samples](../samples/README.md) for ephemeral, durable, and DAG
 The [readiness notes](production-readiness.md) identify the published package surface, source
 qualification, and environment-specific deployment work.
 
-The [2026-10-16 publishing audit](github-publishing-status.md) records the preparation checks
-and the owner-approved 75% coverage gate. Version `0.1.0-preview.3` is available on
-[NuGet.org](https://www.nuget.org/packages/OrcaCore.Engine.Ephemeral/0.1.0-preview.3)
-and as [GitHub release downloads](https://github.com/dekrevedko/Workflow-orca/releases).
+Version `0.1.0-preview.4` is on NuGet.org and authenticated GitHub Packages.
+The full release run enforced the 75% engine line-coverage gate and qualified
+the bounded ephemeral native recipe on the exact release packages.
+[NuGet.org](https://www.nuget.org/packages/OrcaCore.Engine.Ephemeral/0.1.0-preview.4) ·
+[GitHub release downloads](https://github.com/dekrevedko/Workflow-orca/releases/tag/v0.1.0-preview.4) · [Publication record](releases/0.1.0-preview.4/published-2026-12-05.md)
 
-Preview.3 includes issue #13's bounded ephemeral native support. The
-[publication record](releases/0.1.0-preview.3/published-2026-10-29.md) binds the
-release assets, source commit, registry checks and six native cells. The original
-preview.2 assessment remains historical; it does not gain support retroactively.
-
-The next release retains both relational packages. PostgreSQL is the v1 production storage target. SQL Server is experimental and has no qualified scale envelope. Both run the real-storage correctness suites.
+PostgreSQL is the v1 production storage target. SQL Server is experimental.
+Both providers run the real-storage correctness suites.
 
 ## Install in another project
 
 Install the engine role you need directly from NuGet.org:
 
 ```powershell
-dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.3
+dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.4
 ```
 
 The application contracts package `OrcaCore` and internal kernel are transitive dependencies.
@@ -31,9 +28,9 @@ For durable applications, reference `OrcaCore.Durable.Hosting` and the selected
 `OrcaCore.Providers.PostgreSql` or `OrcaCore.Providers.SqlServer` package at the same version.
 `OrcaCore.Providers.InMemory` is for development and testing.
 
-The [NuGet.org publishing run](https://github.com/dekrevedko/Workflow-orca/actions/runs/40997094707)
-verified all twelve public versions and their source metadata. A fresh external consumer
-restored exclusively from NuGet.org and ran the typed workflow, returning `42`.
+The release workflow verified all twelve public versions and their source
+metadata. An external consumer restored the packages exclusively from NuGet.org
+and ran the typed workflow, returning `42`. [Release workflow](https://github.com/dekrevedko/Workflow-orca/actions/runs/47593733696)
 
 ### Install from GitHub Packages
 
@@ -71,7 +68,7 @@ and restore the project:
 
 ```powershell
 $env:NuGetPackageSourceCredentials_github = "Username=YOUR_GITHUB_USERNAME;Password=$env:GH_PACKAGES_READ_TOKEN;ValidAuthenticationTypes=Basic"
-dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.3 --no-restore
+dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.4 --no-restore
 dotnet restore YourProject.csproj --configfile NuGet.Config
 ```
 
@@ -93,7 +90,7 @@ Register the extracted directory as a local NuGet source, then reference the des
 ```powershell
 # Replace the directory and version with those you downloaded.
 dotnet nuget add source C:\packages\OrcaCore --name OrcaCore-local
-dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.3
+dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.4
 ```
 
 GitHub release downloads work without a package-registry credential. They are a directory feed
@@ -129,19 +126,18 @@ benchmark smoke checks, unit and acceptance suites, infrastructure contract guar
 and SQL Server tests, and integration tests. It also enforces the 75% engine line-coverage gate.
 Only a successful run can upload the installable package artifact.
 
-Create and push a new, unused prerelease tag on the reviewed commit (for example, the next preview 4):
+Use an unused prerelease version and the reviewed source commit. When publishing
+the current workflow and source together, push a new prerelease tag on that
+commit. To release an earlier commit already merged into `master`, dispatch
+from `master` and pass the full source SHA:
 
 ```powershell
-git tag v0.1.0-preview.4
-git push origin v0.1.0-preview.4
+gh workflow run release.yml --ref master -f 'version=<unused-prerelease>' -f 'source-commit=<40-character-source-sha>'
 ```
 
-The `Publish prerelease` workflow reruns CI, the external package consumer and the six native
-consumer cells against the exact same twelve-package artifact before creating the
-GitHub prerelease with all twelve packages and checksums. It only grants `contents: write` to the
-final publishing job and needs no additional secrets. After the workflow exists on the default
-branch, it can also be run manually with a prerelease version. Stable versions are rejected.
-Do not reuse a published version; choose a new version for changed source.
+The workflow reruns CI, the external consumer journeys, and all six native
+cells on the exact feed. It creates the GitHub prerelease at the source commit
+and verifies both registries with fresh consumers.
 
 The [publishing guide](nuget-publishing.md) covers NuGet.org trusted publishing and
 mirroring an existing prerelease to GitHub Packages without rebuilding it. The
@@ -178,8 +174,6 @@ exceptions in `WorkflowOutputUnavailableException.InnerException`, and passive
 explains when per-instance settlement allows resource disposal and when a
 host-wide join is required.
 
-The selected ephemeral recipe passed 392 cases across Windows Server 2025 and
-Ubuntu 24.04 x64 in JIT, full trimming and Native AOT. The run used a matched
-`0.0.0-phase0` feed for source qualification. Published `0.1.0-preview.3`
-predates these APIs. Use a future matched package version for rollout and
-qualify its exact release assets separately. [Native run 42554435708](https://github.com/dekrevedko/Workflow-orca/actions/runs/42554435708)
+Preview.4 includes these APIs. Its bounded ephemeral recipe passed 392 cases in
+JIT, full trimming, and Native AOT on Windows Server 2025 and Ubuntu 24.04 x64.
+[Exact release qualification](releases/0.1.0-preview.4/published-2026-12-05.md#native-qualification)
