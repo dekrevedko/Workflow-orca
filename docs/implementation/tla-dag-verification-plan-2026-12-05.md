@@ -6,20 +6,23 @@ The completed E00–E08, D00–D07 and R00–R08 series are ancestors of this
 baseline. PR #44 and the architecture/DAG qualification in PR #58 also landed.
 The fifteen dirty paths in the primary X: checkout belong to separate work.
 
-Status: G00–G06 retain their recorded case evidence; the G07 owning campaign
-passed at `9c25a67f`. G08's source/evidence checkpoint is
-recorded in `verification/tla/dag-coverage/G08-closeout.md`; final qualification
-requires that checkpoint's own live 15-workflow/88-job gate and seven exact-head
-area artifacts. Its source-bound read-only completion attestation will be recorded
-in [PR62](https://github.com/dekrevedko/Workflow-orca/pull/62) after the final gate,
-outside its own commit.
-An earlier green source is never substituted for that final execution.
+Status: G00–G08 completed their source-bound qualification at `96914199`,
+including the actual 15-workflow/88-job matrix and seven reviewed owning artifacts
+(605 members). Its read-only attestation is historical in
+[PR62](https://github.com/dekrevedko/Workflow-orca/pull/62). The G09 follow-up must
+qualify its own final source; earlier green evidence is never substituted.
 
 The owner subsequently authorized the raw projection CreatedAt follow-up on this
 same branch (2026-12-06). G09's design/test/API gate and resumable sequence are in
 `verification/tla/dag-coverage/G09-created-at-design.md`. G00–G08 retain their
 qualification at the previously recorded sources; G09 needs its own reviews,
-executions and final-head hosted attestation.
+executions and final-head hosted attestation. The reviewed implementation is
+checkpointed at `9b851665`; 44 focused, 319 full Durable and ten provider rows
+pass, including 18 native cold lifecycle schedules. Two source faults are killed
+with restored passing flanks. The exact two-property API candidate, 12-package
+source capture and live inventory increment were reviewed. Current maintenance
+and the final hosted gate are the remaining steps; see
+`verification/tla/dag-coverage/G09-implementation-review.md`.
 
 The owner authorized sequential coverage work, saved plans, periodic master
 synchronization and Astra 6.2 reviews. This branch does not activate an old
@@ -71,11 +74,13 @@ adequate existing tests instead of adding duplicate tests/models.
 | G05 — addressed observation | Audit cursor/recipient replacement, first usable wake, stale acknowledge and terminal wait subscribe/recheck. Reuse existing provider/process tests; add a finite model only for a distinct remaining ordering question. | Local case complete: 47 distinct passes including three new provider rows, two killed controls/eight positive flanks; both Astra peers approve exact packet. See G05-astra-review.md. |
 | G06 — installed public recovery | Exercise package-only public DAG start/replay/conflict, cold reopen, dependent typed output and cancellation against relational stores. ProjectReference process proof is a separate boundary. | Local case complete: clean d43444b1 source/all 4,546 inputs, twelve packages, six actual application phases plus separate metadata, eleven intended evidence rejects; both Astra peers approve. StartedAt repair and nineteen corpus/package guards separately reviewed. See G06-astra-review.md. |
 | G07 — exact qualification | Bind every required DAG model profile/configuration and native test name to actual source. Cover DAG hosting/process-probe/provider-certification inputs in CI, reject incomplete searches/empty selections/skips and wrong source. | Complete at clean 9c25a67f: all seven owning hosted jobs, 47 profiles, 999 selected rows, installed journey and 24 classifier probes; all seven archives/605 members reviewed. See G07-astra-review.md. The wider PR's R08 inventory failure remains G08 integration work. |
-| G08 — area closeout | Re-run the scoped final source, controls, provider/process/package checks and final-head hosted matrix; inspect artifacts and obtain Astra reviews. Update roadmap with explicit limitations. | Source/evidence checkpoint reviewed: exact R08 identity successor with separate 310-row/two-damaged-candidate evidence, saved closeout and current roadmap. Acceptance requires the actual final checkpoint's own 15-workflow/88-job hosted gate, seven exact-head artifacts and read-only completion attestation in PR62. See G08-closeout.md and G08-astra-review.md. |
+| G08 — area closeout | Re-run the scoped final source, controls, provider/process/package checks and final-head hosted matrix; inspect artifacts and obtain Astra reviews. Update roadmap with explicit limitations. | Complete at 96914199: actual 15-workflow/88-job gate, seven owning artifacts/605 members and reviewed read-only attestation in PR62. See G08-closeout.md and G08-astra-review.md; its historical qualification does not cover G09. |
+| G09 — raw projection origin | Preserve original creation through ordinary checkpoint and continue-as-new recovery, qualify optional date metadata and retained-prefix fallback without read-side repair. | Implementation reviewed and committed at 9b851665; focused/full/native/control/wire evidence passes. Live API/source bookkeeping and the new final-head hosted matrix remain. See G09-created-at-design.md and G09-implementation-review.md. |
 
 G00 inventory and case records live under `verification/tla/dag-coverage/`.
-To resume, inspect PR62's actual current-head gate and read-only attestation before
-claiming G08 complete. The exact inventory includes twenty parent/controller rows:
+To resume G09, inspect PR62's actual current-head gate and read-only attestation.
+The live successor selects 704 ordinary, 329 guards and twenty explicit rows;
+the historical G07/G08 receipts retain their 999-row selections. Parent/controller rows include
 twelve inherited plus eight G01/G03/G04 rows. Three worker entrypoints are child
 evidence only. All four planned areas have source campaigns; additional deployment,
 performance, server-restart or unbounded correctness work is a separate scope.

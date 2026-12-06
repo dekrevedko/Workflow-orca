@@ -44,7 +44,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.cs",
-      "sha256": "230d9b9f275cbb9f399f2a113cf232ba2d62dae7a97dcf9c60db4e3d7240c092"
+      "sha256": "90e64f6410a1d1c036dfb3a3e18e483864be20ac0b2e769e5d80fcc61386a061"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
@@ -52,7 +52,7 @@
     },
     {
       "path": "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs",
-      "sha256": "9b02d1e73347fa69988ead773a634aab70f9316bd99ec454d3643b4417020ac1"
+      "sha256": "63f3506358829a40e8ac7c2ae94b2215a118afd80b2f456552e7e25984d0b7ad"
     }
   ]
 }

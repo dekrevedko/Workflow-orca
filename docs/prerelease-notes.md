@@ -11,6 +11,15 @@ origin time. After a successful history read, the handle reuses the validated
 origin while checking the current projection on each snapshot request. Concurrent
 first requests can each read history, and failed reads can retry.
 
+Raw durable projections now retain the original creation time after checkpoint
+recovery and continue-as-new. WorkflowRuntimeCheckpointState adds optional
+CreatedAt and UpdatedAt values; all three providers preserve their ticks and
+offsets. Older or partially populated checkpoints recover both dates from the
+retained committed prefix through their captured version. Current checkpoints
+keep the normal checkpoint-and-suffix read path. Opening a handle performs no
+repair write; the next winning projection write corrects an already drifted
+summary. Historical terminal rows without another write are not bulk-migrated.
+
 ## Unreleased — durable resource management and recovery views
 
 Resource diagnostics now retain the complete original ticket group when a

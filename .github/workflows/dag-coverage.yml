@@ -68,7 +68,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Qualify 650 ordinary and 20 explicit native rows
+      - name: Qualify 704 ordinary and 20 explicit native rows
         run: python scripts/verification/test_dag_qualification.py --mode native --output .codex-run/dag-area-native --expected-source ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/upload-artifact@v4
         if: always()
