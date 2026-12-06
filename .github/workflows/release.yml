@@ -9,6 +9,11 @@ on:
         description: "Prerelease NuGet version (for example 0.1.0-preview.1)"
         required: true
         type: string
+      source-commit:
+        description: "Exact commit already in master to build for a full release"
+        required: false
+        type: string
+        default: ""
       nuget-only:
         description: "Publish an existing GitHub prerelease to NuGet.org without rebuilding it"
         required: false
@@ -32,7 +37,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      source-commit: ${{ steps.version.outputs.source-commit }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Require a prerelease version
         id: version
         shell: pwsh
@@ -42,7 +52,9 @@ jobs:
           NUGET_ONLY: ${{ inputs.nuget-only }}
           GITHUB_PACKAGES_ONLY: ${{ inputs.github-packages-only }}
           SOURCE_REF: ${{ github.ref }}
+          REQUESTED_SOURCE: ${{ inputs.source-commit || '' }}
         run: |
+          $ErrorActionPreference = 'Stop'
           if ($env:NUGET_ONLY -eq 'true' -and $env:GITHUB_PACKAGES_ONLY -eq 'true') {
             throw 'Choose only one existing-release publication mode.'
           }
@@ -53,7 +65,21 @@ jobs:
           if ($env:PACKAGE_VERSION -cnotmatch '^\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*$') {
             throw 'This implementation only publishes prerelease versions.'
           }
+          $source = $env:GITHUB_SHA
+          if ($env:REQUESTED_SOURCE) {
+            if ($env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:SOURCE_REF -cne 'refs/heads/master' -or
+                $env:NUGET_ONLY -eq 'true' -or $env:GITHUB_PACKAGES_ONLY -eq 'true' -or
+                $env:REQUESTED_SOURCE -cnotmatch '^[a-f0-9]{40}$') {
+              throw 'A full master dispatch must specify a lowercase 40-character release commit'
+            }
+            $objectType = & git cat-file -t $env:REQUESTED_SOURCE
+            if ($LASTEXITCODE -ne 0 -or $objectType -cne 'commit') { throw 'Release source must identify a commit' }
+            & git merge-base --is-ancestor $env:REQUESTED_SOURCE $env:GITHUB_SHA
+            if ($LASTEXITCODE -ne 0) { throw 'Release source must be an ancestor of the master dispatch revision' }
+            $source = $env:REQUESTED_SOURCE
+          }
           "version=$env:PACKAGE_VERSION" >> $env:GITHUB_OUTPUT
+          "source-commit=$source" >> $env:GITHUB_OUTPUT
 
   ci:
     needs: validate
@@ -61,6 +87,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       package-version: ${{ needs.validate.outputs.version }}
+      source-commit: ${{ inputs.source-commit && needs.validate.outputs.source-commit || '' }}
 
   native:
     needs: [validate, ci]
@@ -69,6 +96,7 @@ jobs:
     with:
       package-version: ${{ needs.validate.outputs.version }}
       existing-feed-artifact: orcacore-packages
+      source-commit: ${{ inputs.source-commit && needs.validate.outputs.source-commit || '' }}
 
   publish:
     needs: [validate, ci, native]
@@ -88,6 +116,13 @@ jobs:
           name: orcacore-packages
           path: packages
 
+      - name: Verify download against the selected release source
+        shell: pwsh
+        env:
+          PACKAGE_VERSION: ${{ needs.validate.outputs.version }}
+          SOURCE_COMMIT: ${{ needs.validate.outputs.source-commit }}
+        run: ./eng/Test-ReleasePackages.ps1 -Version $env:PACKAGE_VERSION -SourceCommit $env:SOURCE_COMMIT -PackageDirectory packages
+
       - name: Require six actually completed native jobs before publication
         env:
           GH_TOKEN: ${{ github.token }}
@@ -102,12 +137,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PACKAGE_VERSION: ${{ needs.validate.outputs.version }}
-          SOURCE_COMMIT: ${{ github.sha }}
-        run: >
-          gh release create "v$PACKAGE_VERSION" packages/*.nupkg packages/SHA256SUMS
-          --target "$SOURCE_COMMIT" --prerelease
-          --title "OrcaCore $PACKAGE_VERSION"
-          --notes-file docs/prerelease-notes.md --generate-notes
+          SOURCE_COMMIT: ${{ needs.validate.outputs.source-commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$PACKAGE_VERSION"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            tagged_source=$(git rev-parse "$tag^{commit}")
+            [[ "$tagged_source" == "$SOURCE_COMMIT" ]] || { echo "Release tag points at a different source" >&2; exit 1; }
+          fi
+          notes="docs/releases/$PACKAGE_VERSION/release-notes.md"
+          if [[ ! -f "$notes" ]]; then
+            notes=docs/prerelease-notes.md
+          fi
+          gh release create "$tag" packages/*.nupkg packages/SHA256SUMS \
+            --target "$SOURCE_COMMIT" --prerelease --title "OrcaCore $PACKAGE_VERSION" \
+            --notes-file "$notes" --generate-notes
 
   nuget:
     name: Publish and verify NuGet.org packages

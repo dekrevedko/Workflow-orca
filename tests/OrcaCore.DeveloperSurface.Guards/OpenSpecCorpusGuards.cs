@@ -5830,10 +5830,22 @@ public sealed partial class OpenSpecCorpusGuards
     private const string V1ReleaseStatusEdits =
         "openspec/changes/reshape-developer-facing-interfaces/artifacts/task-9-release-status-edits.json";
 
-    private static JsonElement ReadV1ReleaseStatusEdits(string root)
+    private const string Preview4ReleaseStatusEdits =
+        "docs/releases/0.1.0-preview.4/documentation-edits.json";
+    private const string Preview4ReleaseStatusSha256 =
+        "50897571d3fd33dcfb1d022696721cdc579e31824ef2a48958f37a930fea1dc1";
+
+    private static JsonElement ReadV1ReleaseStatusEdits(string root) =>
+        ReadReleaseStatusEdits(root, V1ReleaseStatusEdits,
+            "7f3e682c33a2598e6b67b9fb768156b7617cb3ed3704e092949e4994965eb8a4");
+
+    private static JsonElement ReadPreview4ReleaseStatusEdits(string root) =>
+        ReadReleaseStatusEdits(root, Preview4ReleaseStatusEdits, Preview4ReleaseStatusSha256);
+
+    private static JsonElement ReadReleaseStatusEdits(string root, string path, string expectedHash)
     {
-        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, V1ReleaseStatusEdits)));
-        Sha256(text).Should().Be("7f3e682c33a2598e6b67b9fb768156b7617cb3ed3704e092949e4994965eb8a4");
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+        Sha256(text).Should().Be(expectedHash);
         using var document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
     }
@@ -5847,7 +5859,18 @@ public sealed partial class OpenSpecCorpusGuards
             "docs/specs/17-selected-mode-capability-matrix.md"))
             return current;
 
-        foreach (var edit in ReadV1ReleaseStatusEdits(root).GetProperty(path).EnumerateArray())
+        current = BeforePreview4ReleaseStatus(root, path, current);
+        return ReverseReleaseStatusEdits(current, ReadV1ReleaseStatusEdits(root).GetProperty(path));
+    }
+
+    private static string BeforePreview4ReleaseStatus(string root, string path, string current) =>
+        ReadPreview4ReleaseStatusEdits(root).TryGetProperty(path, out var edits)
+            ? ReverseReleaseStatusEdits(current, edits)
+            : current;
+
+    private static string ReverseReleaseStatusEdits(string current, JsonElement edits)
+    {
+        foreach (var edit in edits.EnumerateArray())
         {
             var after = edit.GetProperty("after").GetString()!;
             if (!current.Contains(after, StringComparison.Ordinal)) continue;
@@ -5859,12 +5882,23 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static void ValidateV1ReleaseStatus(string root)
     {
+        foreach (var row in ReadPreview4ReleaseStatusEdits(root).EnumerateObject())
+        {
+            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, row.Name)));
+            ValidateReleaseStatusEdits(current, row.Value);
+        }
+
         foreach (var row in ReadV1ReleaseStatusEdits(root).EnumerateObject())
         {
             var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, row.Name)));
-            foreach (var edit in row.Value.EnumerateArray())
-                current.Split(edit.GetProperty("after").GetString()!, StringSplitOptions.None).Should().HaveCount(2);
+            ValidateReleaseStatusEdits(BeforePreview4ReleaseStatus(root, row.Name, current), row.Value);
         }
+    }
+
+    private static void ValidateReleaseStatusEdits(string current, JsonElement edits)
+    {
+        foreach (var edit in edits.EnumerateArray())
+            current.Split(edit.GetProperty("after").GetString()!, StringSplitOptions.None).Should().HaveCount(2);
     }
 
     private static void RequireApprovalEvidence(

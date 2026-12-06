@@ -105,11 +105,12 @@ designer, and broader lifecycle management are outside its current shipped surfa
 As of **2026-11-23**, **v0.1.0-preview.3** is the latest published package release for .NET 10.
 It is a pre-production preview. APIs, provider schemas, and persistence formats can change.
 
-**Since preview.3**, the source on `master` has gained the public DAG run facade and fixes for
+**The next prerelease is qualified from source.** Since preview.3, the source on `master` has gained the public DAG run facade and fixes for
 wait ownership, continuation leases, and child joins after restart. Durable resource pools now
 recover from the latest committed state and grant eligible FIFO waiters when capacity increases.
-These changes are available when building from source. See the [DAG facade](https://github.com/dekrevedko/Workflow-orca/pull/27),
-[recovery models and tests](verification/tla/README.md), and [source qualification status](docs/production-readiness.md#durable-source-verification).
+Merged source `97dcd79e` passed all 34 DAG acceptance criteria, including both packed journeys.
+[Readiness and deployment scope](docs/production-readiness.md) ·
+[Hosted acceptance evidence](https://github.com/dekrevedko/Workflow-orca/actions/runs/47569770808)
 
 ### Published preview.3
 
