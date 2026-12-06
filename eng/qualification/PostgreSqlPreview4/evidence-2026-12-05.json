@@ -1,0 +1,501 @@
+{
+  "date": "2026-12-05",
+  "base": "90dbb33576e94938c1013463d482e395d5be44c7",
+  "checklistCommit": "29b4fe24c7a20d7a45f752516dab7b5793ab0268",
+  "version": "0.1.0-preview.4",
+  "packageSourceCommit": "97dcd79ef070f47d37ee8697458a3f59a7706772",
+  "registry": "https://api.nuget.org/v3/index.json",
+  "harnessSha256": {
+    "Invoke-Pilot.ps1": "40c0571c3123cfecef9bc363bf958772084b7c9c3ff330bb07923a69e2f3b91b",
+    "Pilot.csproj": "19ac2f7a0c382222f2c832aa084663070ea5e7801149b8fae5905502b8a228e0",
+    "Program.cs": "c26928dc446ed65aa9fc014d1770f68ca7545d4538a0bfdc0d155f44f1788f3e",
+    "PilotRuntime.cs": "b0f070822d32b6bbb5e53eb1f24392b5c0aef26e9fd13dfa733b04fb6f4abca2",
+    "Worker.cs": "160e2e2a0212b7c7d80b14aee63f1dceaafce0fcd86e0172c7abc1ac1bacd5ce"
+  },
+  "environment": {
+    "postgresVersion": "17.10",
+    "postgresImageId": "sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4",
+    "sdk": "10.0.403",
+    "host": "Microsoft Windows 10.0.26300 X64",
+    "nugetOrgSignedArchives": {
+      "OrcaCore": "4dd599400959b0d8fab06322085283823fb93b392463f3395604feaa644091b8",
+      "OrcaCore.Core": "7872032edf541f098ef0a4d08c19849c7ce51bc8f811aa3f7c341922c00db6af",
+      "OrcaCore.Dag": "fe3d526e37b8fb77c6f44bec0ca1c2fa63280449ea36485add049268ee5bc161",
+      "OrcaCore.Dag.Hosting": "199d8b5c3b3c6f9ce878bb563f62d131e9f5d2a9097d4261dd4e79bacbc73e49",
+      "OrcaCore.Durable.Hosting": "5e5cc163c522f91e4b9cd5f6b5955a1e24608afa93757f8732bd4984bfcfc2cc",
+      "OrcaCore.Engine.Durable": "a1fd39c05bcc4793b53615aecd0940c4ae5db275571d74d6f4773d518d915c49",
+      "OrcaCore.Provider.Abstractions": "2fafda816c523dbf7ec14e1bf4431775d3c9b25c56fa499c5fd542635650e29a",
+      "OrcaCore.Providers.PostgreSql": "5a8587bc866bdebdf8f1bb9912247652173b41c87636e2a8eea3d4cda8f6ec9a",
+      "OrcaCore.Runtime.Protocol": "a7a1a84659b2bd2d1b1d127e459a86a28a2e5bdb3629e282036f74d5d2e6b5ee"
+    }
+  },
+  "repetitions": [
+    {
+      "number": 1,
+      "stages": [
+        {
+          "stage": "competing",
+          "observations": {
+            "schema": "orca_pilot_4b0d7d85a0b448d89f04f289f942cafe",
+            "originalPid": 63952,
+            "survivorPid": 20768,
+            "runs": [
+              {
+                "Number": 40,
+                "runId": "01a24967-8ea5-7c97-8d7f-49b34205099d",
+                "child": "b3719b8f-2f7e-39a4-1513-b602746d22cc"
+              },
+              {
+                "Number": 41,
+                "runId": "01a24967-a1b5-746a-89d2-3c1f4253a294",
+                "child": "e641cd34-77bb-8cab-f7e1-276b02cbe817"
+              },
+              {
+                "Number": 42,
+                "runId": "01a24967-a1b5-7057-bd53-ed8347f10ad3",
+                "child": "2a8631e2-ec6e-43d7-ffc9-472b21045e44"
+              }
+            ],
+            "reserved": 1,
+            "queued": 2,
+            "Wait": "01a24967-9f64-74af-add2-09e74d384ac8",
+            "Ticket": "01a249679ed277ad85ead6d815a6c1e6",
+            "ProviderGeneration": 1
+          }
+        },
+        {
+          "stage": "crash-reopened",
+          "observations": {
+            "stoppedPid": 63952,
+            "survivorPid": 20768,
+            "runId": "01a24967-8ea5-7c97-8d7f-49b34205099d",
+            "child": "b3719b8f-2f7e-39a4-1513-b602746d22cc",
+            "Wait": "01a24967-9f64-74af-add2-09e74d384ac8",
+            "Ticket": "01a249679ed277ad85ead6d815a6c1e6",
+            "ProviderGeneration": 1,
+            "reserved": 1,
+            "queued": 2
+          }
+        },
+        {
+          "stage": "survivor-completed",
+          "observations": {
+            "runId": "01a24967-8ea5-7c97-8d7f-49b34205099d",
+            "child": "b3719b8f-2f7e-39a4-1513-b602746d22cc",
+            "Number": 42,
+            "EnteredPid": 63952,
+            "ResumedPid": 20768,
+            "crashToTerminalMs": 4549.6768
+          }
+        },
+        {
+          "stage": "replacement-ready",
+          "observations": {
+            "replacementPid": 109408,
+            "survivorPid": 20768,
+            "readyMs": 398.9309,
+            "firstHandoffMs": 59783.9592,
+            "child": "e641cd34-77bb-8cab-f7e1-276b02cbe817",
+            "Wait": "01a24968-9194-7aa4-b703-2a388cad2eb6",
+            "Ticket": "01a24967ab2d7e8cbe7ecfce4198a6e5",
+            "ProviderGeneration": 2,
+            "reserved": 1,
+            "queued": 1
+          }
+        },
+        {
+          "stage": "replacement-completed",
+          "observations": {
+            "stoppedPid": 20768,
+            "replacementPid": 109408,
+            "secondHandoffMs": 60709.7306,
+            "runs": [
+              {
+                "runId": "01a24967-a1b5-746a-89d2-3c1f4253a294",
+                "child": "e641cd34-77bb-8cab-f7e1-276b02cbe817",
+                "Ticket": "01a24967ab2d7e8cbe7ecfce4198a6e5",
+                "output": {
+                  "Number": 43,
+                  "EnteredPid": 20768,
+                  "ResumedPid": 109408
+                }
+              },
+              {
+                "runId": "01a24967-a1b5-7057-bd53-ed8347f10ad3",
+                "child": "2a8631e2-ec6e-43d7-ffc9-472b21045e44",
+                "Ticket": "01a249689540751ebd6f2d15f482ac3a",
+                "output": {
+                  "Number": 44,
+                  "EnteredPid": 109408,
+                  "ResumedPid": 109408
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "drained",
+          "observations": {
+            "reserved": 0,
+            "queued": 0,
+            "outstanding": 0,
+            "elapsedMs": 132411.7324
+          }
+        }
+      ],
+      "result": "pass"
+    },
+    {
+      "number": 2,
+      "stages": [
+        {
+          "stage": "competing",
+          "observations": {
+            "schema": "orca_pilot_de325d796df94d4bb7e6621797ced3f6",
+            "originalPid": 110124,
+            "survivorPid": 120160,
+            "runs": [
+              {
+                "Number": 40,
+                "runId": "01a24969-98e6-70d8-ab87-54952d2e882e",
+                "child": "e8180e5e-95fc-7977-600b-787b638dda0e"
+              },
+              {
+                "Number": 41,
+                "runId": "01a24969-ac9a-70cf-978f-926e19c55a49",
+                "child": "ee0faacc-0806-5caf-2ad6-b2296ccd316a"
+              },
+              {
+                "Number": 42,
+                "runId": "01a24969-ac9b-7a4a-950a-372a02160c91",
+                "child": "fac4bc81-76dd-a6d4-3653-106668cb272f"
+              }
+            ],
+            "reserved": 1,
+            "queued": 2,
+            "Wait": "01a24969-a9c5-74db-8b2a-1bdf7ded5054",
+            "Ticket": "01a24969a91f7d02af44f4c0ec9b5389",
+            "ProviderGeneration": 1
+          }
+        },
+        {
+          "stage": "crash-reopened",
+          "observations": {
+            "stoppedPid": 110124,
+            "survivorPid": 120160,
+            "runId": "01a24969-98e6-70d8-ab87-54952d2e882e",
+            "child": "e8180e5e-95fc-7977-600b-787b638dda0e",
+            "Wait": "01a24969-a9c5-74db-8b2a-1bdf7ded5054",
+            "Ticket": "01a24969a91f7d02af44f4c0ec9b5389",
+            "ProviderGeneration": 1,
+            "reserved": 1,
+            "queued": 2
+          }
+        },
+        {
+          "stage": "survivor-completed",
+          "observations": {
+            "runId": "01a24969-98e6-70d8-ab87-54952d2e882e",
+            "child": "e8180e5e-95fc-7977-600b-787b638dda0e",
+            "Number": 42,
+            "EnteredPid": 110124,
+            "ResumedPid": 120160,
+            "crashToTerminalMs": 4735.3942
+          }
+        },
+        {
+          "stage": "replacement-ready",
+          "observations": {
+            "replacementPid": 36304,
+            "survivorPid": 120160,
+            "readyMs": 447.4056,
+            "firstHandoffMs": 59697.748,
+            "child": "fac4bc81-76dd-a6d4-3653-106668cb272f",
+            "Wait": "01a2496a-9ba8-7f96-a803-41ee30888f0d",
+            "Ticket": "01a24969b56175a79dba9aecbc106d28",
+            "ProviderGeneration": 2,
+            "reserved": 1,
+            "queued": 1
+          }
+        },
+        {
+          "stage": "replacement-completed",
+          "observations": {
+            "stoppedPid": 120160,
+            "replacementPid": 36304,
+            "secondHandoffMs": 60734.6297,
+            "runs": [
+              {
+                "runId": "01a24969-ac9b-7a4a-950a-372a02160c91",
+                "child": "fac4bc81-76dd-a6d4-3653-106668cb272f",
+                "Ticket": "01a24969b56175a79dba9aecbc106d28",
+                "output": {
+                  "Number": 44,
+                  "EnteredPid": 120160,
+                  "ResumedPid": 36304
+                }
+              },
+              {
+                "runId": "01a24969-ac9a-70cf-978f-926e19c55a49",
+                "child": "ee0faacc-0806-5caf-2ad6-b2296ccd316a",
+                "Ticket": "01a2496a9faa76bfb83c95f71f917999",
+                "output": {
+                  "Number": 43,
+                  "EnteredPid": 36304,
+                  "ResumedPid": 36304
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "drained",
+          "observations": {
+            "reserved": 0,
+            "queued": 0,
+            "outstanding": 0,
+            "elapsedMs": 132383.2406
+          }
+        }
+      ],
+      "result": "pass"
+    },
+    {
+      "number": 3,
+      "stages": [
+        {
+          "stage": "competing",
+          "observations": {
+            "schema": "orca_pilot_5e2fe11ee7224097a7e1463f28ae8f1f",
+            "originalPid": 44912,
+            "survivorPid": 82136,
+            "runs": [
+              {
+                "Number": 40,
+                "runId": "01a2496b-a2f8-7232-b3b3-aaf582e48b63",
+                "child": "bcdef801-8be4-74e9-e5e9-ebab5066898d"
+              },
+              {
+                "Number": 41,
+                "runId": "01a2496b-b62b-7f6c-9ebc-729d0e8b0388",
+                "child": "cf345757-ed65-47d9-73ed-d4a08061d4ed"
+              },
+              {
+                "Number": 42,
+                "runId": "01a2496b-b62c-7e7a-aa4e-2233339b840b",
+                "child": "ff23e762-0d24-351b-7777-d383a0c9f44d"
+              }
+            ],
+            "reserved": 1,
+            "queued": 2,
+            "Wait": "01a2496b-b3b7-7094-a415-9819b3f5c6b4",
+            "Ticket": "01a2496bb32174e789edc5b7ea4de420",
+            "ProviderGeneration": 1
+          }
+        },
+        {
+          "stage": "crash-reopened",
+          "observations": {
+            "stoppedPid": 44912,
+            "survivorPid": 82136,
+            "runId": "01a2496b-a2f8-7232-b3b3-aaf582e48b63",
+            "child": "bcdef801-8be4-74e9-e5e9-ebab5066898d",
+            "Wait": "01a2496b-b3b7-7094-a415-9819b3f5c6b4",
+            "Ticket": "01a2496bb32174e789edc5b7ea4de420",
+            "ProviderGeneration": 1,
+            "reserved": 1,
+            "queued": 2
+          }
+        },
+        {
+          "stage": "survivor-completed",
+          "observations": {
+            "runId": "01a2496b-a2f8-7232-b3b3-aaf582e48b63",
+            "child": "bcdef801-8be4-74e9-e5e9-ebab5066898d",
+            "Number": 42,
+            "EnteredPid": 44912,
+            "ResumedPid": 82136,
+            "crashToTerminalMs": 4843.463
+          }
+        },
+        {
+          "stage": "replacement-ready",
+          "observations": {
+            "replacementPid": 85896,
+            "survivorPid": 82136,
+            "readyMs": 398.2933,
+            "firstHandoffMs": 59058.3625,
+            "child": "cf345757-ed65-47d9-73ed-d4a08061d4ed",
+            "Wait": "01a2496c-a5f7-77d8-940f-e62e4b918f5d",
+            "Ticket": "01a2496bc38e7288bf7ae49ba94971b3",
+            "ProviderGeneration": 2,
+            "reserved": 1,
+            "queued": 1
+          }
+        },
+        {
+          "stage": "replacement-completed",
+          "observations": {
+            "stoppedPid": 82136,
+            "replacementPid": 85896,
+            "secondHandoffMs": 60695.5488,
+            "runs": [
+              {
+                "runId": "01a2496b-b62b-7f6c-9ebc-729d0e8b0388",
+                "child": "cf345757-ed65-47d9-73ed-d4a08061d4ed",
+                "Ticket": "01a2496bc38e7288bf7ae49ba94971b3",
+                "output": {
+                  "Number": 43,
+                  "EnteredPid": 82136,
+                  "ResumedPid": 85896
+                }
+              },
+              {
+                "runId": "01a2496b-b62c-7e7a-aa4e-2233339b840b",
+                "child": "ff23e762-0d24-351b-7777-d383a0c9f44d",
+                "Ticket": "01a2496ca9b77a3187b7b10982322b67",
+                "output": {
+                  "Number": 44,
+                  "EnteredPid": 85896,
+                  "ResumedPid": 85896
+                }
+              }
+            ]
+          }
+        },
+        {
+          "stage": "drained",
+          "observations": {
+            "reserved": 0,
+            "queued": 0,
+            "outstanding": 0,
+            "elapsedMs": 132435.5178
+          }
+        }
+      ],
+      "result": "pass"
+    }
+  ],
+  "independentRepetition": {
+    "number": 1,
+    "stages": [
+      {
+        "stage": "competing",
+        "observations": {
+          "schema": "orca_pilot_13553fcbdc704f36a91d48839caed743",
+          "originalPid": 44880,
+          "survivorPid": 111296,
+          "runs": [
+            {
+              "Number": 40,
+              "runId": "01a24968-15d9-7439-bfd1-949e34348052",
+              "child": "0cedce2a-3b9e-7099-6047-89aacd86452f"
+            },
+            {
+              "Number": 41,
+              "runId": "01a24968-2918-7632-84ef-622884fcf328",
+              "child": "707e39b8-86d8-8563-ace9-2b14a12f4624"
+            },
+            {
+              "Number": 42,
+              "runId": "01a24968-2918-722e-b340-c5983210d05f",
+              "child": "c250a007-d2c1-4c31-338c-64d754fca2e7"
+            }
+          ],
+          "reserved": 1,
+          "queued": 2,
+          "Wait": "01a24968-26b3-75c7-97d2-b44d7b014215",
+          "Ticket": "01a24968260d7c65a09b9b3489cd744c",
+          "ProviderGeneration": 1
+        }
+      },
+      {
+        "stage": "crash-reopened",
+        "observations": {
+          "stoppedPid": 44880,
+          "survivorPid": 111296,
+          "runId": "01a24968-15d9-7439-bfd1-949e34348052",
+          "child": "0cedce2a-3b9e-7099-6047-89aacd86452f",
+          "Wait": "01a24968-26b3-75c7-97d2-b44d7b014215",
+          "Ticket": "01a24968260d7c65a09b9b3489cd744c",
+          "ProviderGeneration": 1,
+          "reserved": 1,
+          "queued": 2
+        }
+      },
+      {
+        "stage": "survivor-completed",
+        "observations": {
+          "runId": "01a24968-15d9-7439-bfd1-949e34348052",
+          "child": "0cedce2a-3b9e-7099-6047-89aacd86452f",
+          "Number": 42,
+          "EnteredPid": 44880,
+          "ResumedPid": 111296,
+          "crashToTerminalMs": 4844.4077
+        }
+      },
+      {
+        "stage": "replacement-ready",
+        "observations": {
+          "replacementPid": 106812,
+          "survivorPid": 111296,
+          "readyMs": 396.9909,
+          "firstHandoffMs": 59096.3061,
+          "child": "c250a007-d2c1-4c31-338c-64d754fca2e7",
+          "Wait": "01a24969-18ee-7965-b2be-2be17fdfad06",
+          "Ticket": "01a24968368f7bc6b14950707d893bb3",
+          "ProviderGeneration": 2,
+          "reserved": 1,
+          "queued": 1
+        }
+      },
+      {
+        "stage": "replacement-completed",
+        "observations": {
+          "stoppedPid": 111296,
+          "replacementPid": 106812,
+          "secondHandoffMs": 60697.7609,
+          "runs": [
+            {
+              "runId": "01a24968-2918-722e-b340-c5983210d05f",
+              "child": "c250a007-d2c1-4c31-338c-64d754fca2e7",
+              "Ticket": "01a24968368f7bc6b14950707d893bb3",
+              "output": {
+                "Number": 44,
+                "EnteredPid": 111296,
+                "ResumedPid": 106812
+              }
+            },
+            {
+              "runId": "01a24968-2918-7632-84ef-622884fcf328",
+              "child": "707e39b8-86d8-8563-ace9-2b14a12f4624",
+              "Ticket": "01a249691ccb78789b35e3cb04c48dcb",
+              "output": {
+                "Number": 43,
+                "EnteredPid": 106812,
+                "ResumedPid": 106812
+              }
+            }
+          ]
+        }
+      },
+      {
+        "stage": "drained",
+        "observations": {
+          "reserved": 0,
+          "queued": 0,
+          "outstanding": 0,
+          "elapsedMs": 132462.0083
+        }
+      }
+    ],
+    "result": "pass"
+  },
+  "control": {
+    "change": "Suppress the first worker kill in a disposable copy",
+    "programSha256": "ee2c952f096a56c356eed39631eb9c1ac1506e109fb2694f92411f65aed0bfbf",
+    "lastSuccessfulBarrier": "competing",
+    "failure": "The crash did not leave the survivor running.",
+    "result": "rejected"
+  }
+}

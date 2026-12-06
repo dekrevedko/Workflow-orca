@@ -33,13 +33,14 @@ hashes, environment, results, and owner decision at each exit.
   database configuration. Agree on throughput, tail-latency, unplanned recovery
   time, and acceptable failed or retried operations. Keep raw samples and operation
   counts together with their targets.
-- [ ] Rehearse ordinary operation and worker loss from clean published packages.
+- [x] Rehearse ordinary operation and worker loss from clean published packages.
   Run two processes against one PostgreSQL store with concurrently active DAG
   runs and contention for a single scarce pool. Observe the held capacity and
   queued work before restarting a worker. Confirm the committed run and child
   identities survive, the original lease still protects its work, competing
   runs progress after release, and every run reaches the expected terminal result.
   Record which process executed work and which resumed it.
+  [PostgreSQL rehearsal and independent repeat](../eng/qualification/PostgreSqlPreview4/README.md#results)
 - [ ] Extend the rehearsal to the agreed load and history sizes. Count duplicate
   committed effects, wait reads, observer saturation, outbox backlog and redelivery,
   governance retry exhaustion, and pooled capacity conservation. Compare timings
