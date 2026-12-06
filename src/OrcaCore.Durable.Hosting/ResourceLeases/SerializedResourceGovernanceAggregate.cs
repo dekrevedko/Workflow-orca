@@ -22,7 +22,8 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
     DurableResourcePoolOptions options,
     IWorkflowEventStore? workflows = null,
     TimeProvider? clock = null,
-    IDurableResourceLeaseCertificationGate? promotionGate = null) :
+    IDurableResourceLeaseCertificationGate? promotionGate = null,
+    ScopedReservationPromotionQueue? promotionQueue = null) :
     IResourcePoolStore, IScopedReservationCloser, IDurableResourceLeaseOwnershipStore
 {
     private const int MaxConflictRetries = 32;
@@ -143,14 +144,17 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
             var resized = found with { CurrentCapacity = capacity };
             var updated = state with { Pools = Replace(state.Pools, found, resized) };
             Dictionary<InstanceId, long>? checkpoints = null;
+            AdmissionRead? admissions = null;
+            WaiterDocument[] promoted = [];
             if (capacity > found.CurrentCapacity && state.Waiters.Length != 0)
             {
-                var admissions = await ReadWaiterAdmissionsAsync(state, cancellationToken).ConfigureAwait(false);
+                admissions = await ReadWaiterAdmissionsAsync(state, cancellationToken).ConfigureAwait(false);
                 var promotion = PromoteWaiters(updated, (clock ?? TimeProvider.System).GetUtcNow(), admissions, version + 1);
                 if (workflows is null && promotion.Granted.Any(waiter => waiter.ProtectionToken is not null))
                     throw new InvalidOperationException("Resizing a pool with a grantable scoped waiter requires the workflow event store.");
                 updated = promotion.State;
-                checkpoints = admissions.ForPromotions(promotion.Granted);
+                promoted = promotion.Granted;
+                checkpoints = admissions.ForPromotions(promoted);
             }
 
             var snapshot = ManagementSnapshot(updated, resized);
@@ -161,6 +165,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
             if (await TryAppendAsync(version, "pool-resized", updated, cancellationToken, checkpoints)
                     .ConfigureAwait(false))
             {
+                QueuePromotions(admissions, promoted);
                 return new DurableResourcePoolResizeResult.Applied(
                     operationId,
                     pool,
@@ -390,6 +395,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
             if (await TryAppendAsync(version, "holder-released", working, cancellationToken, admissions.ForPromotions(granted))
                     .ConfigureAwait(false))
             {
+                QueuePromotions(admissions, granted);
                 return new ResourcePoolReleaseResult(
                     released.Select(MaterializeTicket).ToArray(),
                     granted.Select(MaterializeWaiter).ToArray());
@@ -510,6 +516,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                         cancellationToken, admissions.ForPromotions(granted))
                     .ConfigureAwait(false))
             {
+                QueuePromotions(admissions, granted);
                 return ResourcePoolStopConfirmationStatus.Released;
             }
         }
@@ -669,6 +676,16 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                 .Distinct().Where(Versions.ContainsKey).ToDictionary(id => id, id => Versions[id]);
 
         internal bool Allows(string token) => !CheckOwner || Tokens.Contains(token);
+    }
+
+    private void QueuePromotions(AdmissionRead? admissions, WaiterDocument[] granted)
+    {
+        if (promotionQueue is null || admissions is null) return;
+        foreach (var waiter in granted)
+        {
+            if (waiter.ProtectionToken is { } token && admissions.Owners.TryGetValue(token, out var proof))
+                promotionQueue.Enqueue(ProofOwner(proof));
+        }
     }
 
     private Task<AdmissionRead> ReadWaiterAdmissionsAsync(GovernanceDocument state, CancellationToken cancellationToken) =>

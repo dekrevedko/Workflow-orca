@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Driver;
+using OrcaCore.Hosting.ResourceLeases;
 
 namespace OrcaCore.Hosting.Services;
 
@@ -17,7 +18,8 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
     DurableContinuationPump pump,
     IOptions<DurableHostedServiceOptions> options,
     TimeProvider timeProvider,
-    ILogger<OrcaCoreContinuationPumpHostedService> logger) : BackgroundService
+    ILogger<OrcaCoreContinuationPumpHostedService> logger,
+    ScopedReservationPromotionPump? promotionPump = null) : BackgroundService
 {
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -69,6 +71,9 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
         CancellationToken admissionToken,
         CancellationToken drainToken)
     {
+        if (promotionPump is not null)
+            await promotionPump.DrainAsync(value.ContinuationPumpBatchSize, admissionToken, drainToken).ConfigureAwait(false);
+
         await RunPumpsOnceAsync(
             token => inboxPump.PumpOnceAsync(value.ContinuationPumpBatchSize, token),
             token =>
