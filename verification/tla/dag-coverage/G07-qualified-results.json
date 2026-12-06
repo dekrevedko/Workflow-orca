@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "status": "passed-owning-campaign",
+  "sourceRevision": "9c25a67fe4e3c2e17a775d1a473a98c615c72770",
+  "sourceTree": "cbc9d0e17a83563fd1eb5fa763e56edc7450801a",
+  "sourcePaths": 4569,
+  "distinctGitBlobs": 4369,
+  "registrySha256": "51b6e492a0d092ce332513631bb1bb0086a141f96ba26fcac34418621bc0bf3b",
+  "run": 47621980888,
+  "attempt": 1,
+  "jobs": [
+    {
+      "id": 145994889491,
+      "name": "native",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47621980888/job/145994889491"
+    },
+    {
+      "id": 145994889627,
+      "name": "models (prepared)",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47621980888/job/145994889627"
+    },
+    {
+      "id": 145994889633,
+      "name": "models (start)",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47621980888/job/145994889633"
+    },
+    {
+      "id": 145994889681,
+      "name": "gate-controls",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47621980888/job/145994889681"
+    },
+    {
+      "id": 145994889693,
+      "name": "installed",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47621980888/job/145994889693"
+    },
+    {
+      "id": 145994889732,
+      "name": "guards",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47621980888/job/145994889732"
+    },
+    {
+      "id": 145994889740,
+      "name": "models (join)",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47621980888/job/145994889740"
+    }
+  ],
+  "models": {
+    "profiles": 47,
+    "normal": 9,
+    "mutation": 19,
+    "witness": 19,
+    "normalQueue": 0,
+    "preparedProjectedClasses": [
+      4977760,
+      2309502
+    ]
+  },
+  "tests": {
+    "ordinary": 650,
+    "guards": 329,
+    "explicit": 20,
+    "total": 999,
+    "explicitMethods": 9,
+    "processControllers": 12,
+    "directRelational": 8,
+    "workerEntrypointsNotCredited": 3
+  },
+  "installed": {
+    "packageCount": 12,
+    "restoredProducts": 10,
+    "actualLoadedProductsPerPhase": 10,
+    "applicationPhases": 6,
+    "separateMetadataHelper": true,
+    "intendedRejections": 11,
+    "termination": "graceful"
+  },
+  "classifierProbes": 24,
+  "artifacts": {
+    "models-start": {
+      "id": 15975663003,
+      "name": "dag-area-model-start-1",
+      "sha256": "6a73309ed7072a4a053a9d94b775da658b13a960277dc1f6f100364bb96b0ba1",
+      "bytes": 2667907,
+      "memberCount": 47,
+      "retainedPayloads": 46,
+      "downloadUrl": "https://api.github.com/repos/dekrevedko/Workflow-orca/actions/artifacts/15975663003/zip"
+    },
+    "controls": {
+      "id": 15976121661,
+      "name": "dag-area-controls-1",
+      "sha256": "a245e8c74643b5be0b80c92b4ef8ccd79a6e6c7994f8b3950a00c193b2533795",
+      "bytes": 813058,
+      "memberCount": 45,
+      "retainedPayloads": 45,
+      "downloadUrl": "https://api.github.com/repos/dekrevedko/Workflow-orca/actions/artifacts/15976121661/zip"
+    },
+    "models-join": {
+      "id": 15976261860,
+      "name": "dag-area-model-join-1",
+      "sha256": "f664373184a415b05bdc45d10c686429fc8686526c2336d21e6692a4ad75a3b0",
+      "bytes": 2712063,
+      "memberCount": 71,
+      "retainedPayloads": 70,
+      "downloadUrl": "https://api.github.com/repos/dekrevedko/Workflow-orca/actions/artifacts/15976261860/zip"
+    },
+    "models-prepared": {
+      "id": 15976990363,
+      "name": "dag-area-model-prepared-1",
+      "sha256": "c5373cfeafd63d13273189dc5df954731ac245735931b22939a36a6a7c90f26b",
+      "bytes": 2759609,
+      "memberCount": 65,
+      "retainedPayloads": 64,
+      "downloadUrl": "https://api.github.com/repos/dekrevedko/Workflow-orca/actions/artifacts/15976990363/zip"
+    },
+    "native": {
+      "id": 15977015888,
+      "name": "dag-area-native-1",
+      "sha256": "3b7eb8150965d9475bd662011d57300626063cb2bc9689c1c4cb5e4a70d4c4a7",
+      "bytes": 629818,
+      "memberCount": 142,
+      "retainedPayloads": 142,
+      "downloadUrl": "https://api.github.com/repos/dekrevedko/Workflow-orca/actions/artifacts/15977015888/zip"
+    },
+    "guards": {
+      "id": 15976900852,
+      "name": "dag-area-guards-1",
+      "sha256": "cc43849b6e71a9f86e5ed17853a44468ccd2eb27830f65b6b8c7462e4ff944a7",
+      "bytes": 2124519,
+      "memberCount": 61,
+      "retainedPayloads": 49,
+      "downloadUrl": "https://api.github.com/repos/dekrevedko/Workflow-orca/actions/artifacts/15976900852/zip"
+    },
+    "installed": {
+      "id": 15975773686,
+      "name": "dag-area-installed-1",
+      "sha256": "552e62ae6883e98de9e4a00475875a40046bd552941d564a2111ac55f1bc92c3",
+      "bytes": 7236641,
+      "memberCount": 174,
+      "retainedPayloads": 127,
+      "downloadUrl": "https://api.github.com/repos/dekrevedko/Workflow-orca/actions/artifacts/15975773686/zip"
+    }
+  },
+  "packet": {
+    "path": "verification/tla/dag-coverage/G07-qualified-evidence.tar.xz",
+    "sha256": "36cd7f406cdf435a459a6e649f33d5969cfd760d0248ae06c28eaabf69557e66",
+    "bytes": 697588,
+    "payloads": 588,
+    "format": "solid tar.xz; byte-exact retained payloads with complete original-service member inventories"
+  },
+  "retentionScope": "All model/config/log, source/checkout, native discovery/TRX/XML/launch, process/package metadata and independent audit payloads retained. Original service ZIPs, jars and package/PE binaries were independently inspected and remain in ignored local downloads and hosted artifacts until service expiration; omitted binaries are indexed, not reconstructed by the compact packet.",
+  "wholePrCampaign": "not qualified: collateral R08 exact-name inventory failed, separately repaired; final successor15 workflows88jobs and seven exact-head area artifacts remain mandatory"
+}
