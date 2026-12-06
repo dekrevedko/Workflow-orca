@@ -12,14 +12,14 @@ if((Get-Location).Path -cne $repo){throw 'Run from the repository root'}
 $source=Assert-EphemeralRepositoryClean $repo
 $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,$repo))
 $fixturePath=Join-Path $repo 'verification/tla/durable-coverage/probes/D07/expected-HostingOrdinary.json'
-if((Get-LfSha256 $fixturePath) -cne 'b015ae9b7d33646a2e8d5f2aa1b34c61fcd4ce9693e12c2b1d7bcbec55b56131'){throw 'Exact reviewed Hosting inventory changed'}
+if((Get-LfSha256 $fixturePath) -cne '848b327b9badbd86e2e19a32b8a6a0db61202e2ec2527cf0dfddb7114129f8c6'){throw 'Exact reviewed Hosting inventory changed'}
 $fixture=Get-Content $fixturePath -Raw | ConvertFrom-Json
-if($fixture.schemaVersion -ne 1 -or $fixture.fullCount -ne 172 -or $fixture.nonDockerCount -ne 162 -or $fixture.dockerCount -ne 10){throw 'Unknown ordinary Hosting inventory'}
-if(@($fixture.names).Count -ne 172 -or @($fixture.nonDockerNames).Count -ne 162 -or @($fixture.dockerNames).Count -ne 10 -or @($fixture.excludedExplicitNames).Count -ne 54 -or @($fixture.excludedExplicitMethods).Count -ne 21){throw 'Incomplete exact inventory'}
+if($fixture.schemaVersion -ne 1 -or $fixture.fullCount -ne 174 -or $fixture.nonDockerCount -ne 164 -or $fixture.dockerCount -ne 10){throw 'Unknown ordinary Hosting inventory'}
+if(@($fixture.names).Count -ne 174 -or @($fixture.nonDockerNames).Count -ne 164 -or @($fixture.dockerNames).Count -ne 10 -or @($fixture.excludedExplicitNames).Count -ne 58 -or @($fixture.excludedExplicitMethods).Count -ne 22){throw 'Incomplete exact inventory'}
 $all=[Collections.Generic.HashSet[string]]::new([string[]]$fixture.names,[StringComparer]::Ordinal)
 $nonDocker=[Collections.Generic.HashSet[string]]::new([string[]]$fixture.nonDockerNames,[StringComparer]::Ordinal)
 $docker=[Collections.Generic.HashSet[string]]::new([string[]]$fixture.dockerNames,[StringComparer]::Ordinal)
-if($all.Count -ne 172 -or $nonDocker.Count -ne 162 -or $docker.Count -ne 10 -or $nonDocker.Overlaps($docker)){throw 'Duplicate or overlapping ordinary routing'}
+if($all.Count -ne 174 -or $nonDocker.Count -ne 164 -or $docker.Count -ne 10 -or $nonDocker.Overlaps($docker)){throw 'Duplicate or overlapping ordinary routing'}
 $union=[Collections.Generic.HashSet[string]]::new($nonDocker,[StringComparer]::Ordinal)
 $union.UnionWith($docker)
 if(!$union.SetEquals($all)){throw 'Ordinary routing leaves missing cases'}
@@ -47,5 +47,5 @@ $commands+=[ordered]@{stage='test';nativeExit=$code;arguments=$args}
 $summary=Assert-EphemeralTrx (Join-Path $output 'runtime.trx') $expected $code
 if($summary.total -ne $expected.Count -or $summary.extraPassed -ne 0){throw 'Extra ordinary or hidden explicit rows are not accepted'}
 if((Assert-EphemeralRepositoryClean $repo) -cne $source){throw 'Frozen source changed'}
-[ordered]@{status='passed';sourceRevision=$source;sourceTree=(& git rev-parse 'HEAD^{tree}').Trim();lane=$Lane;total=$expected.Count;names=$expected;excludedExplicitRows=54;native=$commands;fixtureSha256=(Get-FileHash $fixturePath).Hash.ToLowerInvariant();trxSha256=(Get-FileHash (Join-Path $output 'runtime.trx')).Hash.ToLowerInvariant()} | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $output 'qualification.json') -Encoding utf8NoBOM
+[ordered]@{status='passed';sourceRevision=$source;sourceTree=(& git rev-parse 'HEAD^{tree}').Trim();lane=$Lane;total=$expected.Count;names=$expected;excludedExplicitRows=58;native=$commands;fixtureSha256=(Get-FileHash $fixturePath).Hash.ToLowerInvariant();trxSha256=(Get-FileHash (Join-Path $output 'runtime.trx')).Hash.ToLowerInvariant()} | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $output 'qualification.json') -Encoding utf8NoBOM
 Write-Output "$Lane ordinary Hosting qualified exactly $($expected.Count) rows, with no explicit or skipped credit."

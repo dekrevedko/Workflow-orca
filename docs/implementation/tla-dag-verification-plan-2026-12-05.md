@@ -51,7 +51,7 @@ adequate existing tests instead of adding duplicate tests/models.
 | G00 — inventory | What do current canonical requirements, compiled tests, provider/process fixtures and two finite models actually cover? Review this matrix and G01 design. | Complete; two Astra reviews approve G01 tests-first. Fresh Hosting baseline: 92 passed, 15 explicit NotExecuted rows receive no credit. See G00-astra-review.md. |
 | G01 — integrity reconciliation | Can reconciliation clear a fault when an already-joined child's authoritative terminal output or cancellation cause contradicts its saved join? Preserve poison, slots and operation identity until authority agrees. | Local case complete: three-provider red/green, three killed source controls/six flanks, all 172 ordinary Hosting rows pass. Both final Astra peers approved the exact archive/receipt; see G01-astra-review.md. G07/G08 hosted gates remain. |
 | G02 — competing creation | Force two genuine relational hosts to observe the same absent start key; verify the single winner, exact replay and typed changed-input conflict with no losing writes. | Local case complete: twelve provider schedules, three killed source controls/24 positive flank rows; all three Astra peers approved, no production changes. See G02-astra-review.md. |
-| G03 — captured turns on relational stores | Does a prepared receipt survive capacity deferral while an old captured turn remains unable to use a replacement owner's larger limit? Reuse the in-memory schedule on genuine PostgreSQL and SQL Server. | Two-schedule design approved: retired local bridge and separately held native stale append, at unchanged journal version. Begin after G02 checkpoint 9a21b99f. |
+| G03 — captured turns on relational stores | Does a prepared receipt survive capacity deferral while an old captured turn remains unable to use a replacement owner's larger limit? Reuse the in-memory schedule on genuine PostgreSQL and SQL Server. | Local case complete: six provider schedules, scoped admission error repair, four killed controls/16 flank rows, all 174 ordinary Hosting rows pass. Both final Astra peers approved the exact packet; see G03-astra-review.md. |
 | G04 — prepared receipt authority | Model competing joins, changed authored rank, parent cancellation, capacity and turn/version changes without conflating a detached prepared input with current eligibility. Bind controls to native admission/receipt fixtures. | Planned; design review required. |
 | G05 — addressed observation | Audit cursor/recipient replacement, first usable wake, stale acknowledge and terminal wait subscribe/recheck. Reuse existing provider/process tests; add a finite model only for a distinct remaining ordering question. | Planned. |
 | G06 — installed public recovery | Exercise package-only public DAG start/replay/conflict, cold reopen, dependent typed output and cancellation against relational stores. ProjectReference process proof is a separate boundary. | Planned. |
@@ -59,7 +59,7 @@ adequate existing tests instead of adding duplicate tests/models.
 | G08 — area closeout | Re-run the scoped final source, controls, provider/process/package checks and final-head hosted matrix; inspect artifacts and obtain Astra reviews. Update roadmap with explicit limitations. | Planned. |
 
 G00 inventory and case records live under `verification/tla/dag-coverage/`.
-The next action is G03's reviewed tests-first implementation.
+The next action is master synchronization, then G04's reviewed model design.
 
 ## Entry synchronization
 

@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using OrcaCore.Abstractions.Durable.Dag;
+using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Providers.Dag;
@@ -112,13 +113,19 @@ internal sealed class DurableDagAdmission(IWorkflowEventStore events, DurableDag
         }
         var append = await events.AppendAsync(batch, token).ConfigureAwait(false);
         if (append.IsFailure)
-            return Result(append.Error.Code switch
+        {
+            var code = append.Error.Code;
+            if (append.Error is WorkflowConcurrencyException && code == "WF-LEGACY-CONCURRENCY" &&
+                append.Error.Message.IndexOf(':') is > 0 and var separator)
+                code = append.Error.Message[..separator];
+            return Result(code switch
             {
                 "DAG_VERSION_CONFLICT" => DurableDagMutationOutcomeV1.VersionConflict,
                 "DAG_STALE_FENCE" or "DAG_TURN_ALREADY_COMMITTED" => DurableDagMutationOutcomeV1.StaleFence,
                 "DAG_INTEGRITY_CONFLICT" => DurableDagMutationOutcomeV1.IntegrityConflict,
                 _ => throw append.Error
             });
+        }
         return new(prepared.IsMappingInvalid ? DurableDagMutationOutcomeV1.MappingInvalid : DurableDagMutationOutcomeV1.Committed,
             append.Value.NewVersion, await store.ReadAsync(run.RunId, token).ConfigureAwait(false));
 
