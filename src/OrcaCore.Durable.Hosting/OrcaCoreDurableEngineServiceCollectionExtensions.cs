@@ -42,6 +42,8 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
         }
 
         AddCommonServices(services);
+        services.TryAddSingleton<ScopedReservationPromotionQueue>();
+        services.TryAddSingleton<ScopedReservationPromotionPump>();
         services.TryAddSingleton(provider =>
             new SerializedResourceGovernanceAggregate(
                 provider.GetRequiredService<IDurableResourceGovernanceStore>(),
@@ -52,7 +54,8 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                         .OrderBy(pool => pool.Name.Value, StringComparer.Ordinal)
                         .ToArray()
                 }, provider.GetRequiredService<IWorkflowEventStore>(), provider.GetRequiredService<TimeProvider>(),
-                provider.GetService<IDurableResourceLeaseCertificationGate>()));
+                provider.GetService<IDurableResourceLeaseCertificationGate>(),
+                provider.GetRequiredService<ScopedReservationPromotionQueue>()));
         services.Replace(ServiceDescriptor.Singleton<IResourcePoolStore>(provider =>
             provider.GetRequiredService<SerializedResourceGovernanceAggregate>()));
         services.AddOptions<DurableHostedServiceOptions>();

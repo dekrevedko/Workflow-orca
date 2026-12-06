@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 578,
-    "physicalDeclarations": 2014,
-    "activeFiles": 422,
-    "activeDeclarations": 1326,
+    "physicalFiles": 579,
+    "physicalDeclarations": 2015,
+    "activeFiles": 423,
+    "activeDeclarations": 1327,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -2857,6 +2857,12 @@
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/MessageDispatcherCertificationTests.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.ProviderCertification/NormalReleaseHostedWakeTests.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
       "declarations": 1

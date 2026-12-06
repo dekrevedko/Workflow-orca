@@ -134,6 +134,54 @@ internal static class DurableScopedReservationRecovery
         ExpectedStreamVersion = version
     };
 
+    internal static async Task AdoptPromotionAsync(IWorkflowEventStore events, DurableCommandProcessor processor,
+        DurableResourceLeaseOwner promoted, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var current = await events.LoadCheckpointAsync(promoted.InstanceId, cancellationToken).ConfigureAwait(false);
+        if (!current.HasValue || current.Value.ContentType != DurableExecutionEnvelopeV2.ContentType ||
+            current.Value.Status != WorkflowInstanceStatus.Waiting) return;
+
+        var checkpoint = current.Value;
+        var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+        var lease = envelope.OwnedObligations.SingleOrDefault(o => o.ObligationId == promoted.ObligationId);
+        if (!envelope.InstanceId.Equals(promoted.InstanceId) || lease is null || !IsPendingReservation(lease) ||
+            ReadOwner(checkpoint, envelope, lease) != promoted) return;
+
+        await TryAdoptAsync(checkpoint, envelope, lease, promoted, processor, clock, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool IsPendingReservation(DurableOwnedObligationState obligation) =>
+        obligation.Kind == DurableOwnedObligationKind.Resource && obligation.ProtectionToken is not null &&
+        obligation.HolderKey is not null &&
+        obligation.LeasePhase is (nameof(DurableLeaseObligationPhase.Queued) or nameof(DurableLeaseObligationPhase.PendingCommit));
+
+    private static DurableResourceLeaseOwner ReadOwner(CheckpointWrite checkpoint, DurableExecutionEnvelopeV2 envelope,
+        DurableOwnedObligationState obligation) =>
+        new(checkpoint.InstanceId, checked((int)envelope.ContinueAsNewGeneration), obligation.ObligationId,
+            obligation.FiberId, obligation.ScopeId ?? "root", obligation.HolderKey!, obligation.ProtectionToken!);
+
+    private static async Task<bool> TryAdoptAsync(CheckpointWrite checkpoint, DurableExecutionEnvelopeV2 envelope,
+        DurableOwnedObligationState lease, DurableResourceLeaseOwner owner, DurableCommandProcessor processor,
+        TimeProvider clock, CancellationToken cancellationToken)
+    {
+        if (envelope.WorkflowDeadline is { } observedDeadline && observedDeadline <= clock.GetUtcNow() ||
+            !checkpoint.RuntimeState.ActiveWaits.Any(wait => wait.WaitId.Equals(WaitId.Parse(lease.ObligationId))) ||
+            !await processor.HasReservationToRecoverAsync(owner, lease.LeaseRequirements, cancellationToken)
+                .ConfigureAwait(false)) return false;
+
+        var now = clock.GetUtcNow();
+        if (envelope.WorkflowDeadline is { } deadline && deadline <= now) return false;
+
+        // A winning adoption writes the ordinary durable continuation. The same W/G fences
+        // apply to an operational sweep, a promotion hint, and a competing workflow drive.
+        await processor.ProcessAsync(CreateAdoptionCommand(owner, lease, new DurableCheckpointPayload
+        {
+            ContentType = checkpoint.ContentType,
+            Payload = checkpoint.Payload
+        }, checkpoint.StreamVersion, now), cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
     internal static async Task SweepAsync(IWorkflowEventStore events, IWorkflowProjectionStore projections,
         IResourcePoolStore pools, DurableCommandProcessor processor, TimeProvider clock, CancellationToken cancellationToken)
     {
@@ -168,27 +216,12 @@ internal static class DurableScopedReservationRecovery
 
             foreach (var obligation in envelope.OwnedObligations)
             {
-                if (obligation.Kind != DurableOwnedObligationKind.Resource || obligation.ProtectionToken is null ||
-                    obligation.HolderKey is null ||
-                    obligation.LeasePhase is not (nameof(DurableLeaseObligationPhase.Queued) or nameof(DurableLeaseObligationPhase.PendingCommit)) ||
-                    !granted.Contains((workflow.InstanceId, obligation.HolderKey)) ||
-                    !checkpoint.RuntimeState.ActiveWaits.Any(wait => wait.WaitId.Equals(WaitId.Parse(obligation.ObligationId)))) continue;
+                if (!IsPendingReservation(obligation) ||
+                    !granted.Contains((workflow.InstanceId, obligation.HolderKey!))) continue;
 
-                var owner = new DurableResourceLeaseOwner(workflow.InstanceId, checked((int)envelope.ContinueAsNewGeneration),
-                    obligation.ObligationId, obligation.FiberId, obligation.ScopeId ?? "root", obligation.HolderKey,
-                    obligation.ProtectionToken);
-                if (!await processor.HasReservationToRecoverAsync(owner, obligation.LeaseRequirements, cancellationToken)
-                        .ConfigureAwait(false)) continue;
-                var now = clock.GetUtcNow();
-                if (envelope.WorkflowDeadline is { } deadline && deadline <= now) break;
-                // A winning adoption journals the exact grant and writes the ordinary continuation.
-                // No author step runs on the sweep worker. A competing commit leaves discovery retryable.
-                await processor.ProcessAsync(CreateAdoptionCommand(owner, obligation, new DurableCheckpointPayload
-                {
-                    ContentType = checkpoint.ContentType,
-                    Payload = checkpoint.Payload
-                }, checkpoint.StreamVersion, now), cancellationToken).ConfigureAwait(false);
-                break;
+                var owner = ReadOwner(checkpoint, envelope, obligation);
+                if (await TryAdoptAsync(checkpoint, envelope, obligation, owner, processor, clock, cancellationToken)
+                        .ConfigureAwait(false)) break;
             }
         }
     }
