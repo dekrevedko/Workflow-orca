@@ -18,12 +18,11 @@ the approved normalized source SHA-256 record plus the current Release assemblie
 is test evidence, not a publication commitment.
 
 The approved first-release surface is [spec 17](specs/17-selected-mode-capability-matrix.md).
-Sections 4 through 7, including Section 7A/7B, are implemented, independently approved, and
-checkpointed. The public DAG run facade (task 8.6) has landed on `master`. The local
-qualification candidate covers all 34 Section 8.10 criteria and the DAG progression contract,
-including PostgreSQL and experimental SQL Server restart and cancellation cases.
-[DAG qualification](../openspec/changes/admit-durable-dag-run-progression/artifacts/task-3-1-final-qualification.md)
-[DAG facade](https://github.com/dekrevedko/Workflow-orca/pull/27) ·
+The architecture remediation landed on `master` at `97dcd79e`. Hosted CI confirmed all
+34 Task 8.10 criteria, 94 compiled test rows, and both packed journeys on that commit.
+The DAG progression record covers PostgreSQL and experimental SQL Server restart and
+cancellation cases. [Hosted acceptance evidence](https://github.com/dekrevedko/Workflow-orca/actions/runs/47569770808) ·
+[DAG qualification](../openspec/changes/admit-durable-dag-run-progression/artifacts/task-3-1-final-qualification.md) ·
 [Implementation tasks](../openspec/changes/reshape-developer-facing-interfaces/tasks.md)
 
 ## Candidate companion qualification
@@ -36,9 +35,11 @@ These results apply to candidate assemblies. EKS authentication has a separate d
 
 ## Native package qualification
 
-Windows Server 2025 and Ubuntu 24.04 passed JIT, trimmed and AOT candidate consumption on
-merged source `057ec062`. All six jobs verified the same twelve candidate package hashes.
-[Native candidate results](https://github.com/dekrevedko/Workflow-orca/actions/runs/46840943261)
+On merged source `97dcd79e`, the bounded public ephemeral recipe passed 392 cases in
+JIT, full trimming, and Native AOT on Windows Server 2025 and Ubuntu 24.04 x64. All six
+jobs verified the same twelve candidate package hashes. The prerelease publication
+workflow qualifies the packages it builds at the release version.
+[Native candidate results](https://github.com/dekrevedko/Workflow-orca/actions/runs/47569786312)
 
 ## Durable storage support
 
