@@ -1,0 +1,157 @@
+name: DAG coverage
+
+on:
+  pull_request:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dag-coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MSBUILDDISABLENODEREUSE: 1
+  DOTNET_CLI_USE_MSBUILD_SERVER: 0
+  UseSharedCompilation: false
+
+jobs:
+  models:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [join, start, prepared]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Preserve Git blob bytes before checkout
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Qualify exact model family and complete source
+        run: python scripts/verification/test_dag_qualification.py --mode models --family ${{ matrix.family }} --output .codex-run/dag-area-model-${{ matrix.family }} --expected-source ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dag-area-model-${{ matrix.family }}-${{ github.run_attempt }}
+          include-hidden-files: true
+          if-no-files-found: error
+          path: |
+            .codex-run/dag-area-model-${{ matrix.family }}
+            !.codex-run/dag-area-model-${{ matrix.family }}/models/**/states/**
+            !.codex-run/dag-area-model-${{ matrix.family }}/models/**/java-tmp/**
+
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Preserve Git blob bytes before checkout
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Qualify 650 ordinary and 20 explicit native rows
+        run: python scripts/verification/test_dag_qualification.py --mode native --output .codex-run/dag-area-native --expected-source ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dag-area-native-${{ github.run_attempt }}
+          include-hidden-files: true
+          if-no-files-found: error
+          path: .codex-run/dag-area-native
+
+  guards:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Preserve Git blob bytes before checkout
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Qualify 329 exact infrastructure and DAG guards
+        run: python scripts/verification/test_dag_qualification.py --mode guards --output .codex-run/dag-area-guards --expected-source ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dag-area-guards-${{ github.run_attempt }}
+          include-hidden-files: true
+          if-no-files-found: error
+          path: .codex-run/dag-area-guards
+
+  installed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Preserve Git blob bytes before checkout
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Qualify current package-only application recovery
+        run: python scripts/verification/test_dag_qualification.py --mode installed --output .codex-run/dag-area-installed --expected-source ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dag-area-installed-${{ github.run_attempt }}
+          include-hidden-files: true
+          if-no-files-found: error
+          path: .codex-run/dag-area-installed
+
+  gate-controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Preserve Git blob bytes before checkout
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reject wrong source, config, project and incomplete evidence
+        run: python scripts/verification/test_dag_qualification.py --mode controls --output .codex-run/dag-area-controls --expected-source ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dag-area-controls-${{ github.run_attempt }}
+          include-hidden-files: true
+          if-no-files-found: error
+          path: .codex-run/dag-area-controls
