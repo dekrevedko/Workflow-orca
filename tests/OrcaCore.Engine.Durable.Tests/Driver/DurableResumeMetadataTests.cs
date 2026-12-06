@@ -314,19 +314,29 @@ public sealed class DurableResumeMetadataTests
         var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(store), registry, new Clock(Matched.AddDays(8)), new DurableDriverBudget(1, TimeSpan.FromMinutes(1)), projectionStore: store);
         runtime.RegisterDefinition(definition);
         registry.ResolveExecutor(definition.DefinitionId, definition.DefinitionVersion, envelope.PlanBinding.PlanFingerprint).Should().NotBeNull("the original global type and plan identities must match before importing untouched bytes");
-        // Explicit test compaction/import: journal positions rebase to 1/2; the captured
-        // envelope, runtime DTO, fact IDs, wait/fiber IDs and timestamps are unchanged.
-        var version = new StreamVersion(materialized ? 2 : 1);
+        // This fragment import authors its missing genesis fact explicitly. Its time/ID
+        // and rebased W2/W3 are synthetic; all captured old envelope/runtime/fact bytes,
+        // wait/fiber IDs and match times remain unchanged. Production retains genesis.
+        var origin = registered.OccurredAt.AddHours(-1);
+        var started = new WorkflowStartedEvent
+        {
+            EventId = EventId.Create("g09-import-start-" + Guid.NewGuid().ToString()),
+            CommandId = CommandId.New(), CausationId = CausationId.New(),
+            InstanceId = envelope.InstanceId, OccurredAt = origin,
+            DefinitionId = definition.DefinitionId, DefinitionVersion = definition.DefinitionVersion
+        };
+        var version = new StreamVersion(materialized ? 3 : 2);
         var write = new CheckpointWrite(envelope.InstanceId, version, DurableExecutionEnvelopeV2.ContentType, bytes)
         {
             RuntimeState = runtimeState, DefinitionId = definition.DefinitionId, DefinitionVersion = definition.DefinitionVersion,
             Status = materialized ? WorkflowInstanceStatus.Running : WorkflowInstanceStatus.Waiting
         };
         (await store.AppendAsync(new ProviderCommitBatch { StreamId = new WorkflowStreamId(envelope.InstanceId), ExpectedVersion = StreamVersion.Empty,
-            Events = materialized ? [registered, matched] : [registered], Checkpoint = write }, token)).IsSuccess.Should().BeTrue();
+            Events = materialized ? [started, registered, matched] : [started, registered], Checkpoint = write }, token)).IsSuccess.Should().BeTrue();
         if (!materialized)
             (await store.AppendAsync(new ProviderCommitBatch { StreamId = new WorkflowStreamId(envelope.InstanceId), ExpectedVersion = version, Events = [matched] }, token)).IsSuccess.Should().BeTrue();
         (await store.LoadTailAsync(new WorkflowStreamId(envelope.InstanceId), version, token)).Should().HaveCount(materialized ? 0 : 1);
+        (await Aggregate(store, envelope.InstanceId)).CreatedAt.Should().Be(origin);
         await Until(() => Task.FromResult(observation.Calls == 1), runtime, envelope.InstanceId);
         observation.Envelope.Should().NotBeNull("[D01.legacy.resume-envelope] legacy first consumer must own its matched envelope");
         var seen = observation.Envelope!;
@@ -338,6 +348,7 @@ public sealed class DurableResumeMetadataTests
         else { observation.Value.Should().BeNull("[D01.legacy.dynamic-payload]"); observation.Error.Should().BeOfType<ArgumentException>().Which.Message.Should().Contain("durable awaited binding"); }
         (await Events(store, envelope.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle().Which.WaitId.Should().Be(matched.WaitId);
         (await Aggregate(store, envelope.InstanceId)).WaitState.PendingResumes.Should().BeEmpty();
+        (await store.GetAsync(envelope.InstanceId, token)).Value.CreatedAt.Should().Be(origin);
     }
 
     private static string LegacyFolder()

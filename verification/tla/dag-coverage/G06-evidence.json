@@ -1,0 +1,46 @@
+{
+  "status": "clean-local-passed-pending-final-review",
+  "sourceRevision": "d43444b12d8b5a5037e4e3abaeabc62a141eee42",
+  "sourceTree": "8f54f7f11be4d2e2473a841127ff557d6fd3a79b",
+  "sourcePaths": 4546,
+  "sourceClean": true,
+  "qualificationSha256": "5bdb365541858b6642e5e16eff8d13d6d7717671b031172cf241c6807f4ca448",
+  "sourceIndexSha256": "51162b42cd34a7fce4ece214058946361e9d85336ed6bfc3e596fd5826bb1c5f",
+  "consumerSha256": "88558fe50c0d11eafdb5293bf2e88d8e9e4e0a1529ca174fe9a7ea73ee4044a7",
+  "packageCount": 12,
+  "resolvedCount": 10,
+  "nativeApplicationExecutions": 6,
+  "metadata": {
+    "nativeExit": 0,
+    "pid": 29440,
+    "receiptSha256": "90a362542867ff8b0ca02f58296dacb10e27a9e50c0235b45aa2adbd60331f7a",
+    "consumerSha256": "88558fe50c0d11eafdb5293bf2e88d8e9e4e0a1529ca174fe9a7ea73ee4044a7"
+  },
+  "processes": [
+    {
+      "provider": "PostgreSQL",
+      "pids": [
+        59032,
+        39604,
+        125536
+      ]
+    },
+    {
+      "provider": "SQLServer",
+      "pids": [
+        119848,
+        104392,
+        106888
+      ]
+    }
+  ],
+  "gateNegatives": 11,
+  "packageGuardPasses": 1,
+  "evidence": {
+    "path": "evidence/G06-local-evidence.zip",
+    "sha256": "96e960193c9d413767fcbe8c3242978525f922f06e367bb90067a939a392c0b0",
+    "bytes": 568676,
+    "members": 133
+  },
+  "limits": "Graceful public-package application recovery; cold runs pumps with no explicit redelivery; source/model/hosted final-area gates G07/G08 pending; full binary artifacts retained outside compact Git capsule."
+}

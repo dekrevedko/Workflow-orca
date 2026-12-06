@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "sourceTestPath": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableResumeMetadataTests.cs",
-  "sourceTestSha256": "35224dbbb1a7ce7fcc6811dca752cf1f918e12a8ee205d81550406e7e846f326",
+  "sourceTestSha256": "f994e0fb857c0046321f66f306b36c19f002550b28c11d92772cfb9d82bc3f5b",
   "expectedCount": 46,
   "names": [
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.ActualOldWriterBytes_ReplayMatchedTailOrMaterializedPendingWithoutInventingOriginalFields(label: \"dynamic\", materialized: False)",

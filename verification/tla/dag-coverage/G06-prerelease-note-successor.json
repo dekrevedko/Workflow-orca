@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "baseRevision": "a2706d6f1d8edc304b74f01826e687230d481dab",
+  "implementationRevision": "a2706d6f1d8edc304b74f01826e687230d481dab",
+  "path": "docs/prerelease-notes.md",
+  "beforeSha256": "404b9d216a2f61838816763c56199f9f10a93897c02d10a471d8af87236245aa",
+  "afterSha256": "e6a5e5cea20851a8a38ad2834a58e265556bea62539e064d0205f7223edc4f36",
+  "prepend": "## Unreleased \u2014 DAG recovery and durable snapshot origin\n\nDAG reconciliation now retains an integrity fault when an already joined child's\nauthoritative terminal result contradicts its saved join. Native admission version\nand turn-fence rejections return their defined retry outcomes; prepared input\nremains bound to its issuing coordinator across supported retries.\n\nDurable workflow snapshots derive StartedAt from the committed workflow start.\nResume, cancellation and an already stale projection no longer move that public\norigin time. After a successful history read, the handle reuses the validated\norigin while checking the current projection on each snapshot request. Concurrent\nfirst requests can each read history, and failed reads can retry.\n\n"
+}

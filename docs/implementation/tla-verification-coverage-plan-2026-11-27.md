@@ -1,7 +1,13 @@
 # Engine protocol verification coverage plan
 
-Created: 2026-11-27. Status: E00–E08 complete; final master integration independently approved by Astra 6.2.
-Qualification is limited to the recorded finite bounds and local executable schedules.
+Created: 2026-11-27. Roadmap refreshed: 2026-12-05. E00–E08, D00–D07 and
+R00–R08 are merged. The DAG G07 owning campaign passed at `9c25a67f`; earlier
+DAG cases retain their recorded evidence sources. G08's final
+checkpoint is accepted only by its own live hosted gate and read-only attestation
+in [PR62](https://github.com/dekrevedko/Workflow-orca/pull/62).
+Each area's qualification retains its recorded source, finite bounds and executed
+boundaries. Commissioned Astra 6.2 reviews are technical reviews within authoring
+sessions; no outside-author approval or release acceptance is asserted.
 
 Branch: `codex/ephemeral-tla-coverage-plan`. Initial base: `origin/master` at
 `960c0383c6eef477d97630d39cb55ef4844a1f36`. The dedicated worktree is
@@ -19,8 +25,10 @@ implementation as part of this authorization.
 
 ## Resume and synchronize
 
-1. Read this document, the case ledger, and the last evidence/review record. Inspect
-   branch status and worktrees before editing. Resume the first open ephemeral case.
+1. Read the current area's linked plan, case ledger and last evidence/review record.
+   Inspect branch status and worktrees before editing. For G08, read its completion
+   rule and PR62's actual-head attestation; the detailed ephemeral ledger below is
+   historical and does not reopen completed cases.
 2. Fetch `origin master` on resume, before starting each case, before handing a case
    to Astra for review, and before committing it. During longer active work, check at
    least every 30 minutes. These are work-session checks, not a background automation.
@@ -42,14 +50,14 @@ implementation as part of this authorization.
 
 | Area | Current scope | Entry condition |
 |---|---|---|
-| Ephemeral engine | Detailed cases E00–E08 below | Complete; [independent area verdict](../../verification/tla/ephemeral-coverage/E08-astra-review.md) and [final master integration review](../../verification/tla/ephemeral-coverage/E08-master-sync-astra-review.md) |
-| Durable execution and messaging | Later plan: competing commits, recovery, leases, waits/timers and step outcomes | Ephemeral area has a reviewed coverage record; refresh master and inventory existing work |
-| Durable resource governance | Later plan: grants, closure, resize, adoption and their execution seams | Plan this area from its current source and provider evidence |
-| DAG orchestration | Later plan: admission, child facts, cancellation, joins and worker recovery | Plan this area from its current source and owning changes |
+| Ephemeral engine | Detailed cases E00–E08 below | Merged; [area verdict](../../verification/tla/ephemeral-coverage/E08-astra-review.md) and [master integration review](../../verification/tla/ephemeral-coverage/E08-master-sync-astra-review.md) retain their sources and limits. |
+| Durable execution and messaging | [D00–D07 plan](tla-durable-verification-plan-2026-11-27.md): competing commits, recovery, leases, waits/timers and step outcomes | Merged in [PR51](https://github.com/dekrevedko/Workflow-orca/pull/51); [recorded closeout](../../verification/tla/durable-coverage/D07-closeout.md). |
+| Durable resource governance | [R00–R08 plan](tla-resource-governance-verification-plan-2026-11-29.md): grants, closure, resize, adoption and execution seams | Merged in [PR54](https://github.com/dekrevedko/Workflow-orca/pull/54); [recorded closeout](../../verification/tla/resource-coverage/R08-closeout.md). |
+| DAG orchestration | [G00–G08 plan](tla-dag-verification-plan-2026-12-05.md): admission, child facts, cancellation, joins, observation and installed recovery | G07 owning campaign passed at 9c25a67f; G00–G06 retain their case sources. [G08 closeout](../../verification/tla/dag-coverage/G08-closeout.md) specifies the actual final checkpoint's hosted gate; [PR62](https://github.com/dekrevedko/Workflow-orca/pull/62) will record its read-only completion attestation after that gate. |
 
-The later areas are an ordered backlog, not implementation tasks in this branch's
-current scope. Shared core changes needed for an ephemeral case stay with that
-case and must account for their durable consumers. Cross-mode fixes use the
+These are separate area campaigns, with separate branches, scope and evidence.
+The remainder of this document preserves the original ephemeral plan and ledger.
+Shared changes must account for their other consumers. Cross-mode fixes use the
 existing owning change or a focused OpenSpec change when required.
 
 ## Method for every case

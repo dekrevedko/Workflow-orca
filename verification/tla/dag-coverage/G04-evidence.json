@@ -1,0 +1,384 @@
+{
+  "schemaVersion": 1,
+  "status": "local-passed-pending-final-review",
+  "source": {
+    "base": "d13c747039cad54c900b8c6a87385d36453273c1",
+    "baseTree": "a90247682bdfabc73f6cb77a575e21069bd37872",
+    "integratedMaster": "90dbb33576e94938c1013463d482e395d5be44c7",
+    "persistentProductionDiff": "none",
+    "caseFiles": [
+      {
+        "path": "scripts/verification/Invoke-OrdinaryHostingQualification.ps1",
+        "sha256": "c7364a346e68cd09e16d05560828580b82b69f9c411e6b8ab311ec2cc9104af4"
+      },
+      {
+        "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ForeignReceipt.cs",
+        "sha256": "66530300e87bcd8b9f77a7ef8a8a4fd15096870a59583e1f0a4b8a2c3a1ff78c"
+      },
+      {
+        "path": "verification/tla/README.md",
+        "sha256": "58c78744148f1d7b2b78c94d74c62b349d406ea54466c9425c9adf9d05ac0c62"
+      },
+      {
+        "path": "verification/tla/alignment-review.md",
+        "sha256": "fe8039afcc9efc981326e08cbb34bdde27f61ed3aacad664b313eb305ffcffd0"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/DagPreparedAdmission.tla",
+        "sha256": "5f64fe662c9b7ca3a0d903aed008faaba3119b4428f24de5342f2b3cea044668"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/README.md",
+        "sha256": "5ea4869367f31d9bcdafb10250628df69b83948bffb037246df34732525b87fa"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/barrier-retention.cfg",
+        "sha256": "c27226ea8d4c293af6dd0733c4d079ed1e7fa36cd2f730752098e734914d0855"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/capacity.cfg",
+        "sha256": "3c215b741fecc936685744bfcbb124a4283de53b3cee021fb15cd2e255ef9e14"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/foreign-receipt.cfg",
+        "sha256": "2f01ee6f0a102e7b84e5f899673ce5477aed51c1a8c4699a1bd0c556e4281b03"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/held-admission.cfg",
+        "sha256": "f8f8063f586f127ff3966963329959be94ad8f4b2ba7cb62572875fa8cb89a76"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/lower-limit-success.cfg",
+        "sha256": "d1071b7fc9a5c12682f0d7a37c9b73738f4ff4a39dcd1e9edfe2616f7108d539"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/mapped-binding.cfg",
+        "sha256": "9fdf30fcee6e52933ff1a384437d4b9bba4c1b5a8d2fe94c2d136231680c7511"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/native-fence-recovery.cfg",
+        "sha256": "46b60d5890d2c9215bea61cf77ba22f86a4108e763bfd00561e1d09d537e8f13"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/native-fence.cfg",
+        "sha256": "706b94201d92813a2b4f217cc48252f1e12eee862ce0892fd6cf352780b322fa"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/native-version-order.cfg",
+        "sha256": "94ed3eda974bdb60a38387cb445fd06b63ddac16ae8567e92dbe128932596486"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/profiles.json",
+        "sha256": "28970b18340a17bebb560923347dd10b236940f799d2b804bef49c37024c0d6b"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/rank-deferral.cfg",
+        "sha256": "fcf26a342ae500b802f3f0006e108b348d55ce6588ff7047f6a0d31675df7e39"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/rank-invalidation.cfg",
+        "sha256": "b531388f00e92bed0efcdbdc6a8d2038b037f45bdf59af9d49d76bdc3a3265e5"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/receipt-identity.cfg",
+        "sha256": "39eebe2b22b9ef87f3f8ef46cf72fd95a442c9d8ef1aa581be49a1675f5fc156"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/replacement-mint.cfg",
+        "sha256": "def9ad4a745011f951862e862d163d000db76e5928793b4fab6c505581366880"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/retained-version-retry.cfg",
+        "sha256": "71a38037a4a36305ef3e7a242e562dff59d7523ec7fdcd16d081c4fd6b77813d"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/source-independent.cfg",
+        "sha256": "639869fa2e44b1218f0fcaa0107f30966049c8eac7e2f8d965c02dc5b967ba5a"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/source-ranked.cfg",
+        "sha256": "fadd300259fdfd8c837faadef830809672dd6c7eb5d5cd086fbaab482ef043e8"
+      },
+      {
+        "path": "verification/tla/dag-prepared-admission/start-pair.cfg",
+        "sha256": "8edf76bdc8065c1e9275a0a588f49f38221b4846883cd399730f26198f5f1f7b"
+      },
+      {
+        "path": "verification/tla/durable-coverage/probes/D07/expected-HostingOrdinary.json",
+        "sha256": "fce112ca956f55d77168a9a30ab4177837dfb9129257fca0784bb3ec01d7fe9b"
+      }
+    ],
+    "native22SourceManifestMeaning": "native-correspondence.json pins all1081trackedcompiled inputs atd13; Hosting175/foreign2 later include the new test file, separately hashed here.",
+    "genericTlcSourceManifestMeaning": "Subset only; does not bind DAG runtime or native fixtures. Model/operator/config/tool identities are explicitly checked."
+  },
+  "formal": {
+    "moduleSha256": "5f64fe662c9b7ca3a0d903aed008faaba3119b4428f24de5342f2b3cea044668",
+    "manifestSha256": "28970b18340a17bebb560923347dd10b236940f799d2b804bef49c37024c0d6b",
+    "normalCount": 2,
+    "mutationCount": 9,
+    "witnessCount": 6,
+    "normalProjectedDistinctStates": 7287262,
+    "profiles": [
+      {
+        "profile": "source-ranked",
+        "kind": "normal",
+        "expected": "",
+        "directory": "qualified-ranked-v3/source-ranked",
+        "exitCode": 0,
+        "status": "passed",
+        "stateCounts": "28085550 states generated, 4977760 distinct states found, 0 states left on queue",
+        "elapsedSeconds": 320.574,
+        "timeoutSeconds": 900,
+        "configSha256": "fadd300259fdfd8c837faadef830809672dd6c7eb5d5cd086fbaab482ef043e8",
+        "logSha256": "383b5e90b35f9cfa5196e9fad71c755a3745e677931033e48fffc3e011d82a57"
+      },
+      {
+        "profile": "source-independent",
+        "kind": "normal",
+        "expected": "",
+        "directory": "qualified-v3/source-independent",
+        "exitCode": 0,
+        "status": "passed",
+        "stateCounts": "12871668 states generated, 2309502 distinct states found, 0 states left on queue",
+        "elapsedSeconds": 142.926,
+        "timeoutSeconds": 300,
+        "configSha256": "639869fa2e44b1218f0fcaa0107f30966049c8eac7e2f8d965c02dc5b967ba5a",
+        "logSha256": "a6c43c7f163acd003835bfa1c7dbf373a7b2f842e494536c101821199d009eca"
+      },
+      {
+        "profile": "rank-deferral",
+        "kind": "mutation",
+        "expected": "RankDefersBeforeNative",
+        "directory": "qualified-v3/rank-deferral",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "2406 states generated, 850 distinct states found, 226 states left on queue",
+        "elapsedSeconds": 1.1,
+        "timeoutSeconds": 300,
+        "configSha256": "fcf26a342ae500b802f3f0006e108b348d55ce6588ff7047f6a0d31675df7e39",
+        "logSha256": "5e9d6a65123703e7cc96efe7f2f6c7818980afc6bc34202ea48a8cb6ee603931"
+      },
+      {
+        "profile": "capacity",
+        "kind": "mutation",
+        "expected": "CapacityAtCommit",
+        "directory": "qualified-v3/capacity",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "331921 states generated, 38292 distinct states found, 19230 states left on queue",
+        "elapsedSeconds": 4.48,
+        "timeoutSeconds": 300,
+        "configSha256": "3c215b741fecc936685744bfcbb124a4283de53b3cee021fb15cd2e255ef9e14",
+        "logSha256": "01fae5ab6c843938536de23317943f35999210e2cee0e7dfc2d4fe07d04d9d4d"
+      },
+      {
+        "profile": "receipt-identity",
+        "kind": "mutation",
+        "expected": "RegisteredReceiptOnly",
+        "directory": "qualified-v3/receipt-identity",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "17220 states generated, 1884 distinct states found, 1158 states left on queue",
+        "elapsedSeconds": 1.51,
+        "timeoutSeconds": 300,
+        "configSha256": "39eebe2b22b9ef87f3f8ef46cf72fd95a442c9d8ef1aa581be49a1675f5fc156",
+        "logSha256": "45523848f789187e68e38d6d264539fc543ee12201747bf2d00bf3038aa09a2e"
+      },
+      {
+        "profile": "native-fence",
+        "kind": "mutation",
+        "expected": "LiveFenceAtCommit",
+        "directory": "qualified-v3/native-fence",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "376 states generated, 166 distinct states found, 49 states left on queue",
+        "elapsedSeconds": 0.998,
+        "timeoutSeconds": 300,
+        "configSha256": "706b94201d92813a2b4f217cc48252f1e12eee862ce0892fd6cf352780b322fa",
+        "logSha256": "3eb5453f06c66931a8cf8db707f319692c5e13769b993c260595dfc4fa2b3d06"
+      },
+      {
+        "profile": "start-pair",
+        "kind": "mutation",
+        "expected": "InputHasActualStart",
+        "directory": "qualified-v3/start-pair",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "1699 states generated, 508 distinct states found, 169 states left on queue",
+        "elapsedSeconds": 1.101,
+        "timeoutSeconds": 300,
+        "configSha256": "8edf76bdc8065c1e9275a0a588f49f38221b4846883cd399730f26198f5f1f7b",
+        "logSha256": "c65ec1c62a298d54d2230041b3618d4e70eef32b3e9dc1ad96da2b813a117a12"
+      },
+      {
+        "profile": "held-admission",
+        "kind": "mutation",
+        "expected": "PriorAdmissionRetained",
+        "directory": "qualified-v3/held-admission",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "15 states generated, 10 distinct states found, 8 states left on queue",
+        "elapsedSeconds": 1.163,
+        "timeoutSeconds": 300,
+        "configSha256": "f8f8063f586f127ff3966963329959be94ad8f4b2ba7cb62572875fa8cb89a76",
+        "logSha256": "c975cbabd621f0c30da67a0097fc6bc7b8f12d9a13638990bf0174d04c3a353f"
+      },
+      {
+        "profile": "native-version-order",
+        "kind": "mutation",
+        "expected": "NativeResultOrdering",
+        "directory": "qualified-v3/native-version-order",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "1130 states generated, 387 distinct states found, 109 states left on queue",
+        "elapsedSeconds": 1.051,
+        "timeoutSeconds": 300,
+        "configSha256": "94ed3eda974bdb60a38387cb445fd06b63ddac16ae8567e92dbe128932596486",
+        "logSha256": "78e570cf21f32ae7134ad78c1ae9c2f1f830b6a8df0226dd37d0d3e39533b8d3"
+      },
+      {
+        "profile": "rank-invalidation",
+        "kind": "witness",
+        "expected": "NoRankInvalidation",
+        "directory": "qualified-v3/rank-invalidation",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "5112 states generated, 1886 distinct states found, 148 states left on queue",
+        "elapsedSeconds": 1.155,
+        "timeoutSeconds": 300,
+        "configSha256": "b531388f00e92bed0efcdbdc6a8d2038b037f45bdf59af9d49d76bdc3a3265e5",
+        "logSha256": "bc170f39b7f66f083e3e3a7c04e5a975aabc325d76910f316519127c8ba3e592"
+      },
+      {
+        "profile": "retained-version-retry",
+        "kind": "witness",
+        "expected": "NoRetainedVersionRetry",
+        "directory": "qualified-v3/retained-version-retry",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "3134 states generated, 1215 distinct states found, 90 states left on queue",
+        "elapsedSeconds": 1.122,
+        "timeoutSeconds": 300,
+        "configSha256": "71a38037a4a36305ef3e7a242e562dff59d7523ec7fdcd16d081c4fd6b77813d",
+        "logSha256": "f05015c7f620978ba25004b302664340d482cfdc20d1f4061cff498f841deb42"
+      },
+      {
+        "profile": "lower-limit-success",
+        "kind": "witness",
+        "expected": "NoLowerLimitSuccess",
+        "directory": "qualified-v3/lower-limit-success",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "1821509 states generated, 288179 distinct states found, 67587 states left on queue",
+        "elapsedSeconds": 18.833,
+        "timeoutSeconds": 300,
+        "configSha256": "d1071b7fc9a5c12682f0d7a37c9b73738f4ff4a39dcd1e9edfe2616f7108d539",
+        "logSha256": "46f8e9771eb9934c92e64af554793556cfb3dcdcecd9a40b52367acc85d15d36"
+      },
+      {
+        "profile": "native-fence-recovery",
+        "kind": "witness",
+        "expected": "NoNativeFenceRecovery",
+        "directory": "qualified-v3/native-fence-recovery",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "394 states generated, 171 distinct states found, 15 states left on queue",
+        "elapsedSeconds": 1.071,
+        "timeoutSeconds": 300,
+        "configSha256": "46b60d5890d2c9215bea61cf77ba22f86a4108e763bfd00561e1d09d537e8f13",
+        "logSha256": "103441a04cf912aad75833871bfd3d04c0340d6e8379b6672e96262eb0ecaa88"
+      },
+      {
+        "profile": "barrier-retention",
+        "kind": "witness",
+        "expected": "NoBarrierRetention",
+        "directory": "qualified-v3/barrier-retention",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "982 states generated, 300 distinct states found, 93 states left on queue",
+        "elapsedSeconds": 1.062,
+        "timeoutSeconds": 300,
+        "configSha256": "c27226ea8d4c293af6dd0733c4d079ed1e7fa36cd2f730752098e734914d0855",
+        "logSha256": "6a33161ffe32dc7cb85937a3d59f84f0fcbde26f01dfb6e3fc5d771eea6a1c79"
+      },
+      {
+        "profile": "replacement-mint",
+        "kind": "witness",
+        "expected": "NoReplacementMint",
+        "directory": "qualified-v3/replacement-mint",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "291490 states generated, 36891 distinct states found, 13532 states left on queue",
+        "elapsedSeconds": 4.201,
+        "timeoutSeconds": 300,
+        "configSha256": "def9ad4a745011f951862e862d163d000db76e5928793b4fab6c505581366880",
+        "logSha256": "0577066c2c8642919a5bc5ad069fd17b0a2f8ce23030de990f09b733314801f3"
+      },
+      {
+        "profile": "foreign-receipt",
+        "kind": "mutation",
+        "expected": "RegisteredReceiptOnly",
+        "directory": "qualified-v3/foreign-receipt",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "17220 states generated, 1884 distinct states found, 1158 states left on queue",
+        "elapsedSeconds": 1.289,
+        "timeoutSeconds": 300,
+        "configSha256": "2f01ee6f0a102e7b84e5f899673ce5477aed51c1a8c4699a1bd0c556e4281b03",
+        "logSha256": "acd8bf2f2457fa04cac827553070e85a4a9dbed0db79af52521ac74a2b05101a"
+      },
+      {
+        "profile": "mapped-binding",
+        "kind": "mutation",
+        "expected": "MappedBindingAtCommit",
+        "directory": "qualified-v3/mapped-binding",
+        "exitCode": 12,
+        "status": "expected-counterexample",
+        "stateCounts": "1699 states generated, 508 distinct states found, 169 states left on queue",
+        "elapsedSeconds": 1.084,
+        "timeoutSeconds": 300,
+        "configSha256": "9fdf30fcee6e52933ff1a384437d4b9bba4c1b5a8d2fe94c2d136231680c7511",
+        "logSha256": "d35cf4e9620247b2623a31d5498fe4c69bbb30bbc12cc92206a64c24fa641bdc"
+      }
+    ],
+    "jarSha256": "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88",
+    "qualificationSha256": "c53abd06739c882bfaf0ed85dbfafe1a970089d714f2838eafebcc192cca8112",
+    "excluded": "qualified-v3/source-ranked exceeded300s; same-source retry900s completed. Superseded v1/v2/draft searches are not case qualification."
+  },
+  "runtime": {
+    "providerCorrespondencePasses": 18,
+    "originalHostingCorrespondencePasses": 4,
+    "newForeignIdentities": 3,
+    "focusedDistinctIdentities": 25,
+    "ordinaryHostingPasses": 175,
+    "explicitForeignPasses": 2,
+    "ordinaryTrxSha256": "ddcb63b272f5c94e2762169d00720f0582339f033db5cefa50e4e2136819ac41",
+    "foreignXmlSha256": "d7adad260b25d5dac39c3be5d1f06dd94d2d14c9b3ea140b8fb77feea6a23977"
+  },
+  "sourceControl": {
+    "killed": 1,
+    "intendedFailedRows": 1,
+    "unaffectedRows": 1,
+    "positiveFlankRows": 4,
+    "scope": "InMemory static-registry fault plus existing copy test",
+    "restoredSha256": "2c499f9f039666e7d81a69027bc3ca11d73d070c08c192710f4ec0296050830f",
+    "timeout": 0,
+    "survived": 0,
+    "uncovered": 0,
+    "compileError": 0,
+    "ignored": 0
+  },
+  "evidence": {
+    "path": "evidence/G04-local-evidence.zip",
+    "bytes": 553789,
+    "sha256": "adac3acea9a1039b81273f729a8636bfd5cca01f66202081586a0fb07795d3ee",
+    "verifiedMembers": 118
+  },
+  "limits": [
+    "Two separate finite layouts and projected classes, no runtime refinement/fairness/arbitrary data or graph.",
+    "No SQL source mutations or process/database restart.",
+    "Copied/foreign model faults show incorrect frontend responses before input commit.",
+    "Generic TLC source manifest is a subset; native source is pinned separately.",
+    "Actual final-HEAD clean-wrapper/hosted execution remains G07/G08."
+  ]
+}

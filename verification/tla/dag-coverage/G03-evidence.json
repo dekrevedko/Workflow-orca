@@ -1,0 +1,883 @@
+{
+  "schemaVersion": 1,
+  "status": "local-passed-pending-final-review",
+  "source": {
+    "base": "2bded60bc3bc7e790e67069f4b90a6864f3c3797",
+    "executedMaster": "b505c64f38d830535d429dd4fb26f9ba490df6f0",
+    "fetchedUnmergedMaster": "90dbb33576e94938c1013463d482e395d5be44c7",
+    "caseFiles": [
+      {
+        "path": "src/OrcaCore.Durable.Hosting/Dag/DurableDagAdmission.cs",
+        "sha256": "2c499f9f039666e7d81a69027bc3ca11d73d070c08c192710f4ec0296050830f"
+      },
+      {
+        "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.AdmissionAuthority.cs",
+        "sha256": "939caa70509b4821c7cd5e0048260fb1a60ef1d1f614de44627bf3ecd2badde8"
+      },
+      {
+        "path": "scripts/verification/Invoke-OrdinaryHostingQualification.ps1",
+        "sha256": "6c67b3fe07b831f0e7d54e43af841b3ddb2405b9bde8e7d034dedd7304d5488c"
+      },
+      {
+        "path": "verification/tla/durable-coverage/probes/D07/expected-HostingOrdinary.json",
+        "sha256": "848b327b9badbd86e2e19a32b8a6a0db61202e2ec2527cf0dfddb7114129f8c6"
+      }
+    ],
+    "redFixtureSha256": "7cad47eafe341560e1571bb86344e6ab24ad7eaaa271349e502bba9b0c748587"
+  },
+  "qualifiedInputCount": 1124,
+  "runtime": {
+    "redMemory": {
+      "sha256": "a015bb4ad3a0d53cbed105dfef53e96cb97a899e51efef0b227d080ccab4a5e2",
+      "counters": {
+        "total": "2",
+        "executed": "2",
+        "passed": "1",
+        "failed": "1",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_RetainsReceiptAcrossTurnChange(nativeAppendCut: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_RetainsReceiptAcrossTurnChange(nativeAppendCut: True)",
+          "outcome": "Failed"
+        }
+      ]
+    },
+    "redRelational": {
+      "sha256": "304f1a76bf17c5c4838bd79922c9751627f382cdfe573886f2598dc4f4bce5cf",
+      "rows": [
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_Relational(provider: \\\"PostgreSql\\\", nativeAppendCut: False)",
+          "outcome": "Pass"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_Relational(provider: \\\"PostgreSql\\\", nativeAppendCut: True)",
+          "outcome": "Fail"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_Relational(provider: \\\"SqlServer\\\", nativeAppendCut: False)",
+          "outcome": "Pass"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_Relational(provider: \\\"SqlServer\\\", nativeAppendCut: True)",
+          "outcome": "Fail"
+        }
+      ]
+    },
+    "greenMemory": {
+      "sha256": "d07eed365dc03b6a1c6e6722527b7d6a7a745eece405789eb37dc16db47b18f8",
+      "counters": {
+        "total": "2",
+        "executed": "2",
+        "passed": "2",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_RetainsReceiptAcrossTurnChange(nativeAppendCut: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_RetainsReceiptAcrossTurnChange(nativeAppendCut: False)",
+          "outcome": "Passed"
+        }
+      ]
+    },
+    "greenRelational": {
+      "sha256": "e2c37205fa0bfe9a604c55cae42b5afcb159796bdc251fb867f082019ff36d27",
+      "rows": [
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_Relational(provider: \\\"PostgreSql\\\", nativeAppendCut: False)",
+          "outcome": "Pass"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_Relational(provider: \\\"PostgreSql\\\", nativeAppendCut: True)",
+          "outcome": "Pass"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_Relational(provider: \\\"SqlServer\\\", nativeAppendCut: False)",
+          "outcome": "Pass"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_Relational(provider: \\\"SqlServer\\\", nativeAppendCut: True)",
+          "outcome": "Pass"
+        }
+      ]
+    },
+    "ordinaryHosting": {
+      "sha256": "f8a677067ec91e7aff20e76ea88d18778251a1f29fad38a2f185d0c3d58a6a88",
+      "counters": {
+        "total": "174",
+        "executed": "174",
+        "passed": "174",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.DispatchFailure_RequiresANonblankStableCode",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.ChildRechecksShareTimerAndBackoffAcrossStaggeredCallers",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.OpaqueMapperOutputOutsideDirectDependencies_FailsBeforeAdmission(source: \"unrelated\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"partition\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CapacityDenialRechecksTerminalOrFaultedState(fault: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.InvalidCheckpointOrValue_IsRejectedOnReopenReplayAndRead(corruption: \"format\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_WithoutCapableSinkMakesNoClaimCall",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.DeterministicChildCollision_IsPoisonedWithoutAdoptingOrMutatingTheForeignStream",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.PendingDurableOutputWaitEndsWhenItsObservingHostStops(useGenericHost: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"CHILD_TIMED_OUT\", message: \"The node child workflow timed out.\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: False, change: \"paths\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.PublicSurfaceBoundaryTests.DurableHosting_ExportsOnlyTheDocumentedOptionsContractsAndExtension",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: False, change: \"retention\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.LegacyWinner_RequiresConsistentTerminalFactsAndProvableFirstJoin(barrierBeforeJoin: False, conflictingTerminal: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CancellationPreservesMixedOutcomesUntilWaitingChildJoins",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.WaitersShareOnePhysicalObserver(cancelLast: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagRunCreationTests.Admission_RejectsCopiedReceiptAndRetainsTheOriginalAcrossOrdinalDeferral",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagSchedulerTests.ShippedHost_DiscardsHigherReceiptWhenAChildJoinMakesLowerOrdinalReady",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublicOutboxPump_PermanentFailurePersistsImmutableFailureCodeAndDetail",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ChildLane_PoisonWaitsForVisibleOwningFaultAndDoesNotAcknowledgeSuccess",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.DeniedObserverOperation_UsesOneSharedReadForPendingPublicWaiters(renewal: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing(stopDuringDelay: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.MappingFailure_IsProjectedWithBlockedDependents",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.Adapter_ClassifiesPayloadSchemaMismatchAsPermanentBeforeApplicationDispatch",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: StopDuringClaimPreparation)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.TerminalWait_ReturnsAuthoritativeSnapshotAcrossRegistrationCuts(cut: \"during\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: ClaimedDrainExpiry)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagRunCreationTests.IntegrityReconciliation_RebuildsOnlyOwningChildWorkAndReplaysOperation",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EquivalentThrottleOrderAndRetentionValuesAreIdempotent(durable: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ChildLane_AcknowledgesOnlyAfterHandlerCommit",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"CHILD_FAILED\", message: \"The node child workflow failed.\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublishDefinition_RequiresTheApplicationDispatcherBeforeRegistryMutation",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.NonSuccessChildOutcomes_BlockDescendantsAndPreserveIndependentWork(childStatus: TimedOut, failureCode: \"CHILD_TIMED_OUT\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.CompetingCancellationRequests_AfterBarrierKeepFirstWinner(independentFirst: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.OpaqueMapperOutputOutsideDirectDependencies_FailsBeforeAdmission(source: \"ancestor\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.LegacyResizeIdentityReplaysFromTheLatestHeadAndACorruptReceiptFailsClosed",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_AcknowledgesOnlyAfterAuthoritativeReadAndWakeAcceptance(claimStillCurrent: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagSchedulerTests.ShippedHost_SlowMapperDoesNotBlockAnotherRunOrHoldTurn",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.SameFullNameAndShape_DoesNotMakeDifferentClrTypesCompatible",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EquivalentThrottleOrderAndRetentionValuesAreIdempotent(durable: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.FailedJoin_BlocksDescendantsButPreservesIndependentReadyWork",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_RejectsOutputRoleUsedAsInputBeforeStartingChild",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.InvalidCheckpointOrValue_IsRejectedOnReopenReplayAndRead(corruption: \"json\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: ClaimedDrainExpiry)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.SnapshotsOutputsAndCancellation_UseAuthoredNodesAndDetachedPublicValues",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.OperationalTelemetryAndMaintenanceTests.CanonicalStructuredLogs_ExposeStableEventIdsAndStructuredProperties",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.LossyInput_IsRejectedOnReplay_WithoutChangingOwner",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.WrongPartitionCannotInitializeOrMutate",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.OperationalTelemetryAndMaintenanceTests.DurableHost_UsesProviderOwnedOperationalAndMaintenancePorts",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ChildLane_DefersWithoutPoisonWhenOwningFaultCouldNotCommit",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: StopDuringClaimPreparation)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.LossyMappedInput_FailsTheNodeBeforeAChildStarts",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.InvalidCheckpointOrValue_IsRejectedOnReopenReplayAndRead(corruption: \"key\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CapacityDenialRechecksTerminalOrFaultedState(fault: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublicOutboxPump_PoisonsStructurallyInvalidRecordsWithoutApplicationDispatch",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.SampleHostSmokeTests.SampleHost_StartsWithInMemoryProvider_ResolvesHostedServices",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.InboxSweepFailure_DoesNotGateTheSharedContinuationLane",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: StopBetweenInboxAndContinuation)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_SinkInfrastructureFailureReleasesInsteadOfPoisoningHint",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"foreign-ticket-token\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_PoisonsTerminalOutputWithWrongSchemaAndKeepsAdmission",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.NewWaiterWaitsForLastCallerUnsubscribeToFinish",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"capacity\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"DEPENDENCY_BLOCKED\", message: \"A dependency of the node did not succeed.\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: StopDuringClaimPreparation)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.DelimitersInPoolNamesCannotHideAConflictingProfile(durable: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.MissingOrMismatchedChildBinding_HasPublicConfigurationErrorWithoutStart(mismatched: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartPreservesMultiPoolOwnershipAndFifo(thirdRequestedAtSeconds: 0)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CapacityDenialRequiresAnAdvancedSettledSnapshot(renewal: False, alreadyFaulted: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_RecoversDeterministicStartAndAtomicTerminalJoinWithoutDagOrDispatcher",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublishDefinition_RegistersWhenTheApplicationDispatcherIsPresent",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: False, change: \"throttles\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.MissingInstalledDefinition_RetriesWithoutPoisonOrSuccessfulAcknowledgement",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"padded-token\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.DuplicatePoolRequirementsCannotReserveCapacityFromAnIncomingOrPersistedRequest",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: TerminalBeforePhysicalReturn)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.CancellationPump_MaterializesAnAuthorizedChildBeforeCancellingAndKeepsAdmissionUntilJoin",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.Reconciliation_RejectsContradictoryJoinedOutput_ThenReplaysRestoredOperation",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.BrokerAdapterExamples_FailureCodesRemainValidatedWhenCopied",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagRunInputBindingTests.Restart_ResolvesOnlyExactLocallyInstalledRunInput",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CreateReplayReopen_AreConsistentUnderOneBinding",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_ReleasesForeignBootAndWrongKindBeforeCallingSink",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagRunInputBindingTests.Shape_RejectsRecursiveDeclaredGraphWithoutInstallingIt",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EquivalentProfilesAreIdempotentRegardlessOfPoolOrder(durable: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: TerminalCleanup)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ChildLane_ReleasesForeignRecordsWithoutCallingHandlerOrAcknowledging",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"duplicate-pool\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: StopBetweenInboxAndContinuation)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.DelimitersInPoolNamesCannotHideAConflictingProfile(durable: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.TerminalWait_ReturnsAuthoritativeSnapshotAcrossRegistrationCuts(cut: \"before\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"DAG_INPUT_MAPPING_INVALID\", message: \"The node input mapping was invalid.\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.JoinRace_ChangedTerminalOutputOnRedelivery_FaultsWithoutASecondJoin",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.ConflictingResizeRecoversWinningIdentitiesBeforeRetry",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.MalformedChildSignal_FaultsItsTrustedRunAndPreservesUncertainAdmissionBeforePoison",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"empty-pools\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CanonicalCorruptRunInput_ReachesIntegrityCheckBeforeReplayOrMapping(corruption: \"json\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagSchedulerTests.FullRun_ReleasesItsMapperThreadWhileAnotherRootIsReady",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.FaultedRun_ThrowsFromWaitAndCancel_KeepsPreFaultStatus_ThenRecovers",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.JoinRace_ParentCancellationBeforeFirstJoin_PreservesIndependentCause",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagTurnQueueCertificationTests.MixedPurposeLocalQueueIsBoundedCoalescedAndRespectsProviderFifo",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.LegacyWinner_RequiresConsistentTerminalFactsAndProvableFirstJoin(barrierBeforeJoin: False, conflictingTerminal: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.OperationalTelemetryAndMaintenanceTests.OperationalSweep_RefreshesBclGaugesFromTheProviderSnapshot",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.CompetingCancellationRequests_AfterBarrierKeepFirstWinner(independentFirst: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.InvalidCheckpointOrValue_IsRejectedOnReopenReplayAndRead(corruption: \"fingerprint\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty-without-token\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.PublicSurfaceBoundaryTests.DurableHosting_HidesTheResourcePoolImplementation",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagRunCreationTests.Create_EmptyPlanTerminatesAtomicallyAndMissingBindingWritesNothing",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.UnknownChildSignalVersion_IsRejectedBeforeChildEffects(version: 0)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.PublicSurfaceBoundaryTests.DurableHosting_UsesOnlyTheApprovedFriendAssemblies",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_RetainsReceiptAcrossTurnChange(nativeAppendCut: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartPreservesMultiPoolOwnershipAndFifo(thirdRequestedAtSeconds: 2)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: TerminalBeforePhysicalReturn)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"unknown-kind\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.UnknownChildSignalVersion_IsRejectedBeforeChildEffects(version: 2)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.Waiter_HeldAcrossFaultAndReconciliation_ContinuesWithoutException",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.LegacyWinner_RequiresConsistentTerminalFactsAndProvableFirstJoin(barrierBeforeJoin: True, conflictingTerminal: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.WaitersShareOnePhysicalObserver(cancelLast: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.NonSuccessChildOutcomes_BlockDescendantsAndPreserveIndependentWork(childStatus: Failed, failureCode: \"CHILD_FAILED\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagTurnQueueCertificationTests.CapturedChildBridgeCannotBorrowANewerTurnOrItsLimit",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.OpaqueMapperOutputOutsideDirectDependencies_FailsBeforeAdmission(source: \"foreign\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagSchedulerTests.ShippedHost_TwoReadyRootsWithOneSlotMapAndAdmitInAuthoredOrder",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.PublicOutboxPump_RetryRedispatchesTheSameOutboundEventIdentity",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.AdmissionAuthority_RetainsReceiptAcrossTurnChange(nativeAppendCut: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CanonicalCorruptRunInput_ReachesIntegrityCheckBeforeReplayOrMapping(corruption: \"key\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CapacityDenialForPendingRunSurfacesPublicException",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CapacityDenialRequiresAnAdvancedSettledSnapshot(renewal: True, alreadyFaulted: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.LossyRunInput_IsRejectedBeforeAnyRunExists",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.JoinRace_LostAckThenParentCancellation_ReplaysTheCommittedJoin",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.DurableHost_RejectsAConflictingStagedBatchAtReadiness",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.NonSuccessChildOutcomes_BlockDescendantsAndPreserveIndependentWork(childStatus: Terminated, failureCode: \"CHILD_TERMINATED\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.PendingDurableOutputWaitEndsWhenItsObservingHostStops(useGenericHost: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.VersionAndStructuralFingerprintBindTheStartKeyOwner",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"throttles\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.Adapter_ExposesOnlyTheCompleteApplicationEventAndMapsClosedResults",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CapacityDenialRequiresAnAdvancedSettledSnapshot(renewal: False, alreadyFaulted: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"CHILD_TERMINATED\", message: \"The node child workflow was terminated.\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: ClaimedDrainExpiry)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: StopBetweenInboxAndContinuation)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"paths\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"Tickets\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.LifecyclePublications_UseOnlyTheConfiguredInternalDispatcher",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.BrokerAdapterExamples_AcknowledgeOnlyDurablyOwnedInboundEvents",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.CancellationBeforeRunBarrier_DoesNotMaterializeOrMutateAChild",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.SQLServer(scenario: TerminalCleanup)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.PostgreSQL(scenario: TerminalBeforePhysicalReturn)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: True, change: \"review\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"foreign-ticket-owner\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartUsesLatestStateAndRetainsResizeIdentityDespiteAnUnreadableEarlierEnvelope",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"ReleaseEvidence\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.RestartValidatesScopedClosureReceiptsFromTheLatestRecord(shape: \"empty-with-confirmation\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.BrokerAdapterExamples_MapApplicationPublishOutcomesWithoutProviderTypes",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.InboxContinuationPump_IsOwnedOnlyByTheDefinitionEngineRole",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.TerminalWait_ReturnsAuthoritativeSnapshotAcrossRegistrationCuts(cut: \"after\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagOutboxPumpTests.ReadyLane_AcknowledgesOnlyAfterAuthoritativeReadAndWakeAcceptance(claimStillCurrent: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.DeniedObserverOperation_UsesOneSharedReadForPendingPublicWaiters(renewal: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DurableLifecycleOwnershipTests.InMemory(scenario: TerminalCleanup)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.MalformedOwnerInCurrentSnapshotCannotBeServedOrRecommitted(collection: \"Waiters\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.StoredInputThatNoLongerRoundTrips_IsSkippedNotFailed_AndACompatibleHostFinishesIt",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CompetingCreates_ResolveOneAuthoritativeOwner",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.IncompatibleHost_ConsumesCancellationCommittedByCompatibleHost",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.DispatcherRegistrationOrder_DoesNotDisablePublishProgression",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.OperationalTelemetryAndMaintenanceTests.DurableOperationalPolicy_RejectsNonpositiveOrUnrepresentableThresholds",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EveryBehavioralProfileDifferenceIsRejectedBeforeMutation(durable: False, change: \"capacity\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagRunCreationTests.Create_ReopensExactGraphAndRejectsConflictingInputOrIdentity",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.MissingOrMismatchedChildBinding_HasPublicConfigurationErrorWithoutStart(mismatched: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.RegistrationAndStart_UseDistinctClosedConflicts_AndReopenReportsFullTriple",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.ResourceGovernanceHostedPacingTests.OperationalSweep_FailurePacing(stopDuringDelay: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.GovernanceRecoveryTests.InvalidLatestStatePreventsStartupAndMutation(fault: \"missing-history-field\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.EngineRegistrationProfileTests.EquivalentProfilesAreIdempotentRegardlessOfPoolOrder(durable: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.NonSuccessChildOutcomes_BlockDescendantsAndPreserveIndependentWork(childStatus: Cancelled, failureCode: \"CHILD_CANCELLED\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.NodeFailure_HasStableCodeLocationAndRootOccurrence(code: \"CHILD_CANCELLED\", message: \"The node child workflow was cancelled without a ru\"\u00b7\u00b7\u00b7)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagRunInputBindingTests.Shape_UsesCodecMemberNamesOrderAndNullableValueTypes",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.Adapter_RejectsInternalContinuationBeforeInvokingTheApplication",
+          "outcome": "Passed"
+        }
+      ]
+    }
+  },
+  "sourceControls": {
+    "killed": 4,
+    "expectedFailedRows": 5,
+    "unaffectedMutationRows": 3,
+    "positiveFlankRows": 16,
+    "timeout": 0,
+    "survived": 0,
+    "uncovered": 0,
+    "compileError": 0,
+    "ignored": 0,
+    "scope": "InMemory; twelve exact directories in controls-final.json",
+    "restoredSource": {
+      "DurableDagAdmission.cs": "2c499f9f039666e7d81a69027bc3ca11d73d070c08c192710f4ec0296050830f",
+      "DurableDagChildBridge.cs": "4dc26963315dd0af94ce688ef0a6249125caac493bcddc72b2851f7e5d6013da"
+    }
+  },
+  "evidence": {
+    "path": "evidence/G03-local-evidence.zip",
+    "sha256": "54760b6614b30716a13b14ff1c0cb4d6a290a6c6f7eb05fede51b05360d6013b",
+    "bytes": 237990,
+    "verifiedMembers": 54
+  },
+  "limitations": [
+    "Logical admission/no started physical bodies.",
+    "Same-version native fence cut, no distinct genuine version-race claim.",
+    "No SQL mutation, process-restart or new model claim.",
+    "Incoming master fetched but executions remain attached to their original source.",
+    "Clean wrapper and final-head hosted execution remain G07/G08."
+  ]
+}
