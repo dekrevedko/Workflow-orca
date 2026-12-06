@@ -12,9 +12,16 @@ on:
         type: string
         required: false
         default: ""
+      source-commit:
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
+
+env:
+  ORCA_CI_RELEASE_SOURCE: ${{ inputs.source-commit || '' }}
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -34,7 +41,7 @@ jobs:
 
       - name: Record actual integrated checkout
         shell: pwsh
-        run: ./scripts/verification/Write-QualificationCheckout.ps1 -AllowIntegratedMerge -OutputPath .codex-run/ci-checkout.json
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -AllowIntegratedMerge -CheckoutReleaseSource $env:ORCA_CI_RELEASE_SOURCE -OutputPath .codex-run/ci-checkout.json
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -173,7 +180,7 @@ jobs:
 
       - name: Record actual integrated provider checkout
         shell: pwsh
-        run: ./scripts/verification/Write-QualificationCheckout.ps1 -AllowIntegratedMerge -OutputPath .codex-run/ci-providers-checkout.json
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -AllowIntegratedMerge -CheckoutReleaseSource $env:ORCA_CI_RELEASE_SOURCE -OutputPath .codex-run/ci-providers-checkout.json
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -218,7 +225,7 @@ jobs:
           fetch-depth: 0
       - name: Record actual integrated package checkout
         shell: pwsh
-        run: ./scripts/verification/Write-QualificationCheckout.ps1 -AllowIntegratedMerge -OutputPath .codex-run/ci-packages-checkout.json
+        run: ./scripts/verification/Write-QualificationCheckout.ps1 -AllowIntegratedMerge -CheckoutReleaseSource $env:ORCA_CI_RELEASE_SOURCE -OutputPath .codex-run/ci-packages-checkout.json
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
@@ -266,10 +273,17 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: orcacore-packages
-          include-hidden-files: true
           path: |
             artifacts/packages/*.nupkg
             artifacts/packages/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Upload packed acceptance evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: task-810-package-evidence
+          include-hidden-files: true
+          path: |
             .codex-run/ci-packages-checkout.json
             .codex-run/task-810-package-consumer.log
           if-no-files-found: error
