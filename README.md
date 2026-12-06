@@ -4,7 +4,7 @@
 
 **Typed workflows. Explicit durability. Your .NET host.**
 
-[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](global.json) [![Prerelease](https://img.shields.io/badge/release-0.1.0--preview.3-0078D4)](https://github.com/dekrevedko/Workflow-orca/releases/tag/v0.1.0-preview.3) [![Engine coverage gate](https://img.shields.io/badge/engine_coverage_gate-75%25-22863A)](docs/github-publishing-status.md) [![Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-59636E)](LICENSE)
+[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](global.json) [![Prerelease](https://img.shields.io/badge/release-0.1.0--preview.4-0078D4)](https://github.com/dekrevedko/Workflow-orca/releases/tag/v0.1.0-preview.4) [![Engine coverage gate](https://img.shields.io/badge/engine_coverage_gate-75%25-22863A)](docs/github-publishing-status.md) [![Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-59636E)](LICENSE)
 
 [Quick start](#use-in-another-project) · [Why OrcaCore](#why-orcacore) · [Comparison](#how-it-compares) · [Status](#current-status) · [Documentation](#documentation)
 
@@ -14,9 +14,9 @@ Build workflow logic in C#, keep execution inside your application, and choose t
 your workload needs: **ephemeral** for process-local coordination, or **durable** with
 PostgreSQL for the v1 production storage target or experimental SQL Server for persisted execution and recovery.
 
-> **Available on NuGet.org:** [v0.1.0-preview.3](https://www.nuget.org/packages/OrcaCore.Engine.Ephemeral/0.1.0-preview.3)
-> ships twelve installable packages. This is a pre-production preview; see [current status](#current-status)
-> and [remaining work](#remaining-work) before adoption.
+> **Available on NuGet.org** [v0.1.0-preview.4](https://www.nuget.org/packages/OrcaCore.Engine.Ephemeral/0.1.0-preview.4)
+> ships twelve installable packages. See the [release status](#current-status) and
+> [readiness guide](docs/production-readiness.md) before adoption.
 
 ## Why OrcaCore
 
@@ -102,36 +102,29 @@ designer, and broader lifecycle management are outside its current shipped surfa
 
 ## Current status
 
-As of **2026-11-23**, **v0.1.0-preview.3** is the latest published package release for .NET 10.
-It is a pre-production preview. APIs, provider schemas, and persistence formats can change.
+**v0.1.0-preview.4** is the current prerelease for .NET 10. APIs, provider
+schemas, and persistence formats can change. [GitHub release](https://github.com/dekrevedko/Workflow-orca/releases/tag/v0.1.0-preview.4)
 
-**The next prerelease is qualified from source.** Since preview.3, the source on `master` has gained the public DAG run facade and fixes for
-wait ownership, continuation leases, and child joins after restart. Durable resource pools now
-recover from the latest committed state and grant eligible FIFO waiters when capacity increases.
-Merged source `97dcd79e` passed all 34 DAG acceptance criteria, including both packed journeys.
-[Readiness and deployment scope](docs/production-readiness.md) ·
-[Hosted acceptance evidence](https://github.com/dekrevedko/Workflow-orca/actions/runs/47569770808)
+Preview.4 ships the typed DAG run facade, durable checkpoint and lease fencing,
+bounded remote completion waits, value round-trip validation, and latest-state
+governance recovery. [Release notes](docs/releases/0.1.0-preview.4/release-notes.md)
 
-### Published preview.3
-
-| Item | Status |
+| Qualification | Result |
 |---|---|
-| Distribution | Twelve packages on NuGet.org and authenticated GitHub Packages; package files and `SHA256SUMS` also available on the GitHub release |
-| NuGet.org | [All twelve versions and source metadata verified; a fresh NuGet.org-only consumer returned `42`](https://github.com/dekrevedko/Workflow-orca/actions/runs/40997094707) |
-| Published source | [`6b4ab95`](https://github.com/dekrevedko/Workflow-orca/commit/6b4ab952376de366a102e236b5e2b5b1ddfade41) |
-| Release validation | [Build, tests, coverage, provider/integration tests, packaging and clean consumer passed](https://github.com/dekrevedko/Workflow-orca/actions/runs/40997094707) |
-| Engine line coverage | Passed the approved **75%** gate |
-| Downloaded packages | Exact twelve-package inventory, SHA-256 checksums and source metadata verified |
-| Included changes | [#7: Retention](https://github.com/dekrevedko/Workflow-orca/pull/7), [#8: Shutdown](https://github.com/dekrevedko/Workflow-orca/pull/8), [#9: Native assessment](https://github.com/dekrevedko/Workflow-orca/pull/9), [#14: Native support](https://github.com/dekrevedko/Workflow-orca/pull/14) |
+| Release source | [`97dcd79e`](https://github.com/dekrevedko/Workflow-orca/commit/97dcd79ef070f47d37ee8697458a3f59a7706772) |
+| Full release CI | Passed the 75% engine line-coverage gate, real provider tests, all 34 Task 8.10 criteria and both packed journeys |
+| Native ephemeral recipe | 392 cases passed on Windows Server 2025 and Ubuntu 24.04 x64, using the exact release packages |
+| Registry consumers | Each restored all twelve packages from its intended registry and returned `42` |
 
-See the [preview.3 verification record](docs/releases/0.1.0-preview.3/published-2026-10-29.md) for registry checks, native results and the corrected native-gate incident.
+[Release workflow](https://github.com/dekrevedko/Workflow-orca/actions/runs/47593733696) · [Exact package and registry verification](docs/releases/0.1.0-preview.4/published-2026-12-05.md) ·
+[Readiness and deployment scope](docs/production-readiness.md)
 
 ## Use in another project
 
 Install directly from NuGet.org in a .NET 10 project:
 
 ```powershell
-dotnet add ./YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.3
+dotnet add ./YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.4
 ```
 
 Replace `./YourProject.csproj` with your project path. For durable applications, reference
@@ -142,10 +135,10 @@ GitHub release download feed.
 
 ## Remaining work
 
-- Source builds include typed DAG execution and its local provider qualification. See the [release and deployment boundaries](docs/production-readiness.md).
-- Released preview.2 retains issue #3's unsupported trimming/AOT profiles. Preview.3
-  qualifies issue #13's bounded ephemeral recipe on the two tested x64 platforms.
-  See [native support and startup requirements](docs/ephemeral-native-support.md).
+- EKS identity and deployment have a separate qualification scope. SQL Server
+  remains experimental. See the [provider and deployment boundaries](docs/production-readiness.md).
+- Native AOT and full trimming are qualified for the bounded ephemeral recipe
+  on Windows Server 2025 and Ubuntu 24.04 x64. See [startup requirements](docs/ephemeral-native-support.md).
 - Retention is opt-in and is not a byte/RSS cap or a minimum result-retention guarantee.
   Shutdown requires the actual dependency owner to retain resources after `Incomplete`.
 
@@ -201,16 +194,12 @@ are unsupported for the earlier preview.2 profile. That assessment grants no
 native support to those released packages. See [the assessment harness](tools/ephemeral-native-assessment/README.md)
 for the tested packages, toolchain, raw evidence and reproduction instructions.
 
-## Native AOT and trimming (issue #13; published in preview.3)
+## Native AOT and trimming
 
-User-approved corrected source `d8c55f3`, with review-only child `25fa36c`, passes the selected
-public ephemeral recipe on Windows Server 2025 x64 and Ubuntu 24.04 x64 in JIT,
-full-trim and Native AOT profiles. [Native run 40762764617](https://github.com/dekrevedko/Workflow-orca/actions/runs/40762764617)
-records source qualification in six cells, 384 cases total. Preview.3 is now published;
-[exact-asset run 40998543857](https://github.com/dekrevedko/Workflow-orca/actions/runs/40998543857)
-passed 384/384 cases against the released package files. Preview.2 lacks
-`WorkflowJsonMetadata` and retains its earlier unsupported assessment. No broad
-compatibility badge is granted.
+Preview.4 passed 392 cases on the exact release packages in JIT, full trimming,
+and Native AOT. The issue #13 preview.3 qualification ran 384 cases on its
+release packages. [Preview.4 qualification](docs/releases/0.1.0-preview.4/published-2026-12-05.md#native-qualification) ·
+[Preview.3 qualification](docs/releases/0.1.0-preview.3/published-2026-10-29.md)
 
 The [qualified recipe](docs/ephemeral-native-support.md) explains packages,
 source-generated metadata, process-wide startup order, the finite type boundary
@@ -227,8 +216,6 @@ exceptions in `WorkflowOutputUnavailableException.InnerException`, and passive
 explains when per-instance settlement allows resource disposal and when a
 host-wide join is required.
 
-The selected ephemeral recipe passed 392 cases across Windows Server 2025 and
-Ubuntu 24.04 x64 in JIT, full trimming and Native AOT. The run used a matched
-`0.0.0-phase0` feed for source qualification. Published `0.1.0-preview.3`
-predates these APIs. Use a future matched package version for rollout and
-qualify its exact release assets separately. [Native run 42554435708](https://github.com/dekrevedko/Workflow-orca/actions/runs/42554435708)
+Preview.4 includes these APIs. The selected ephemeral recipe passed 392 cases
+across Windows Server 2025 and Ubuntu 24.04 x64 in JIT, full trimming and Native
+AOT on the exact release packages. [Release qualification](docs/releases/0.1.0-preview.4/published-2026-12-05.md)

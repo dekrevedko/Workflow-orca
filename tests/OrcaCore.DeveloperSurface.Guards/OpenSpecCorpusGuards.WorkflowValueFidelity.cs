@@ -157,6 +157,9 @@ public sealed partial class OpenSpecCorpusGuards
             current = DagFacadeApprovedHistory.TextAt(root, statusRefresh + "^", path);
         }
 
+        if (path == "docs/ephemeral-native-support.md")
+            current = BeforePreview4ReleaseStatus(root, path, current);
+
         current = BeforeObservationSynchronization(root, path, current);
         // Only these two guide updates are projected before older documentation checks.
         (string After, string Before)? guide = path switch

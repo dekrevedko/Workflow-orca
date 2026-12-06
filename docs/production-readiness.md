@@ -1,10 +1,10 @@
 # OrcaCore Production Readiness Notes
 
-As of 2026-12-02, OrcaCore is pre-production. The latest published release is
-`0.1.0-preview.3`. All twelve packages were verified on NuGet.org and authenticated GitHub
-Packages, including fresh external consumer runs. Package-author signing, SourceLink, and a
-stable compatibility promise remain deferred. [Publication verification](releases/0.1.0-preview.3/published-2026-10-29.md) ·
-[Package installation](packages.md)
+As of 2026-12-05, OrcaCore is pre-production. Release `0.1.0-preview.4` is
+published from `97dcd79e`. Fresh consumers restored all twelve packages from
+NuGet.org and authenticated GitHub Packages and returned `42` in each run.
+API stability, package-author signing, and SourceLink remain deferred.
+[Publication verification](releases/0.1.0-preview.4/published-2026-12-05.md) · [Package installation](packages.md)
 
 The exhaustive first-release package manifest is `OrcaCore`, `OrcaCore.Core`,
 `OrcaCore.Engine.Ephemeral`, `OrcaCore.Runtime.Protocol`, `OrcaCore.Provider.Abstractions`,
@@ -18,10 +18,9 @@ the approved normalized source SHA-256 record plus the current Release assemblie
 is test evidence, not a publication commitment.
 
 The approved first-release surface is [spec 17](specs/17-selected-mode-capability-matrix.md).
-The architecture remediation landed on `master` at `97dcd79e`. Hosted CI confirmed all
-34 Task 8.10 criteria, 94 compiled test rows, and both packed journeys on that commit.
-The DAG progression record covers PostgreSQL and experimental SQL Server restart and
-cancellation cases. [Hosted acceptance evidence](https://github.com/dekrevedko/Workflow-orca/actions/runs/47569770808) ·
+Release CI exercised 34 Task 8.10 criteria, 94 compiled test rows, and both packed
+journeys on the released source. The DAG progression record covers PostgreSQL and experimental
+SQL Server restart and cancellation cases. [Release acceptance evidence](https://github.com/dekrevedko/Workflow-orca/actions/runs/47593733696) ·
 [DAG qualification](../openspec/changes/admit-durable-dag-run-progression/artifacts/task-3-1-final-qualification.md) ·
 [Implementation tasks](../openspec/changes/reshape-developer-facing-interfaces/tasks.md)
 
@@ -35,11 +34,10 @@ These results apply to candidate assemblies. EKS authentication has a separate d
 
 ## Native package qualification
 
-On merged source `97dcd79e`, the bounded public ephemeral recipe passed 392 cases in
-JIT, full trimming, and Native AOT on Windows Server 2025 and Ubuntu 24.04 x64. All six
-jobs verified the same twelve candidate package hashes. The prerelease publication
-workflow qualifies the packages it builds at the release version.
-[Native candidate results](https://github.com/dekrevedko/Workflow-orca/actions/runs/47569786312)
+The bounded public ephemeral recipe passed 392 cases in JIT, full trimming, and
+Native AOT on Windows Server 2025 and Ubuntu 24.04 x64. The six cells matched
+source `97dcd79e` and all twelve original release package hashes.
+[Native release qualification](releases/0.1.0-preview.4/published-2026-12-05.md#native-qualification)
 
 ## Durable storage support
 
@@ -50,7 +48,7 @@ relational tables. Both providers run the correctness and restart lanes. Product
 for SQL Server depends on native indexed workflow and governance storage plus measurement
 against a defined mixed-load latency and throughput target.
 
-## Candidate DAG observer envelope
+## DAG observer envelope
 
 A run allows up to 64 live provider registrations across hosts. Callers waiting at the same run
 version on one host share a registration. Each caller can cancel independently and receives its

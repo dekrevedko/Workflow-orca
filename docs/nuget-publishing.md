@@ -1,10 +1,8 @@
 # NuGet.org trusted publishing
 
-Status: GUIDE. Updated 2026-10-29. All twelve `0.1.0-preview.3` packages are available on
-[NuGet.org](https://www.nuget.org/packages/OrcaCore.Engine.Ephemeral/0.1.0-preview.3).
-The [publishing run](https://github.com/dekrevedko/Workflow-orca/actions/runs/40997094707)
-verified public version indexes and source metadata, then restored and ran a fresh consumer
-using only NuGet.org. The packages also remain available as GitHub release downloads.
+Status — GUIDE. Updated 2026-12-05. Both registries serve all twelve `0.1.0-preview.4`
+packages. The release run verified public version indexes, package source
+metadata, and fresh consumers on each registry. [Publication record](releases/0.1.0-preview.4/published-2026-12-05.md)
 
 ## One-time account setup
 
@@ -53,7 +51,7 @@ signature can change the package file hash.
 To resume or reverify publication of the existing preview:
 
 ```powershell
-gh workflow run release.yml --ref master -f version=0.1.0-preview.3 -F nuget-only=true
+gh workflow run release.yml --ref master -f version=0.1.0-preview.4 -F nuget-only=true
 ```
 
 This mode downloads the already published GitHub release files. It verifies the exact
@@ -63,10 +61,11 @@ It preserves the source and version of the existing GitHub release.
 
 ## Publish subsequent previews
 
-Push a new prerelease tag through the normal release workflow. Once `NUGET_USER` is set,
-successful build/test/coverage and package-consumer gates lead to the GitHub release,
-then NuGet.org publication. The OIDC permission is restricted to the NuGet job.
-GitHub release publication remains usable before account setup is complete.
+Publish an unused prerelease version through the release workflow. Use a tag
+at a reviewed source revision, or dispatch from `master` with the full
+`source-commit` SHA of an approved ancestor. A pinned dispatch builds that
+source and creates its tag after CI and the six exact-package native cells
+pass. OIDC permission is restricted to the NuGet job. [Release commands](packages.md#publish-on-github)
 
 The NuGet push tolerates an already uploaded version so an interrupted twelve-package
 submission can resume. The following public-feed check still requires every package's
@@ -81,7 +80,7 @@ it resumes publication and verification without rebuilding or replacing release 
 Install a verified version with:
 
 ```powershell
-dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.3
+dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.4
 ```
 
 The [GitHub download installation instructions](packages.md#install-from-github-release-downloads)
@@ -100,7 +99,7 @@ Normal releases run both registry jobs after CI and GitHub release creation succ
 To mirror an existing release without rebuilding it or repeating NuGet.org publication:
 
 ```powershell
-gh workflow run release.yml --ref master -f version=0.1.0-preview.3 -F github-packages-only=true
+gh workflow run release.yml --ref master -f version=0.1.0-preview.4 -F github-packages-only=true
 ```
 
 The existing-release modes are mutually exclusive and require `master`. The mirror

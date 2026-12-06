@@ -25,8 +25,8 @@ developer guides that explain it.
    provisional cursor checkpoints or incompatible compiled-plan changes.
 8. [Packages](packages.md) - install prerelease NuGet packages in another project and publish
    validated GitHub release downloads.
-9. [GitHub publishing status](github-publishing-status.md) — published preview.3 packages, registry verification, and earlier release history.
-10. [Production readiness](production-readiness.md) — published packages, candidate qualification, provider tiers, and deployment scope.
+9. [GitHub publishing status](github-publishing-status.md) — the current preview, registry verification, and earlier releases.
+10. [Production readiness](production-readiness.md) — release qualification, provider tiers, and deployment scope.
 
 ## Active source layout
 
