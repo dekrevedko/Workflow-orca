@@ -1,0 +1,25 @@
+{
+  "status": "focused-local-passed-installed-pending",
+  "baseProductSource": "03bd6733",
+  "planningOnlySuccessor": "32ee6d5c",
+  "durablePasses": 275,
+  "killed": 1,
+  "failedMutationRows": 1,
+  "unaffectedMutationRows": 8,
+  "passingFlankRows": 18,
+  "archiveSha256": "3dc1b57b7182b73bd1e1263b1d306501ef585b4fbb2f96976cd5f56c182113f8",
+  "archiveBytes": 102912,
+  "members": 16,
+  "sources": [
+    {
+      "path": "source/src/OrcaCore.Engine.Durable/Facade/DurableWorkflowFacade.cs",
+      "bytes": 39343,
+      "sha256": "3cc883b8c8e4d5e0c5a6704598740118f57fac65cae484ffba876212ba9f4fbf"
+    },
+    {
+      "path": "source/tests/OrcaCore.Engine.Durable.Tests/Facade/DurableStartTimestampTests.cs",
+      "bytes": 8453,
+      "sha256": "805e422b347c0b16497373c7ee0b1ef80270286c6ca9681ca81cfcb905c13080"
+    }
+  ]
+}
