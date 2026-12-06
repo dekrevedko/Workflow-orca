@@ -1,0 +1,631 @@
+{
+  "status": "local-executed-pending-final-review",
+  "source": {
+    "revision": "f9cb92e0365c74287039db26f7fd24ff7132c9ab",
+    "tree": "be93757e5a2f45f86008ea9f0a58c82e850639a8",
+    "integratedMaster": "90dbb33576e94938c1013463d482e395d5be44c7",
+    "caseFiles": [
+      {
+        "path": "tests/OrcaCore.ProviderCertification/DagRunCertification.RecipientReplacement.cs",
+        "sha256": "6919450cabfdf3131a5fc11a3fac30e0011ef694c526895fe2ffbb499d80d1d9"
+      },
+      {
+        "path": "tests/OrcaCore.ProviderCertification/InMemoryProviderCertificationTests.cs",
+        "sha256": "75236548fe42d062515759665a8beadf26444cefad00ba98ed48d5aede965881"
+      },
+      {
+        "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
+        "sha256": "158b97e2b6df070d3b6ef1c3b42d9d0c3abf677f282f693e7c4e59068f01526d"
+      },
+      {
+        "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
+        "sha256": "cbb64212098c1eca055ca520bc81a648c9dc5b049f1534ac8b189a51fd03f63c"
+      }
+    ],
+    "productionRestoredSha256": "e1e383c7b474b14bc6ac1128011e09192a6be35333f4a00fb955e2c05ab950c5"
+  },
+  "fullTrackedInputCount": 4522,
+  "runtime": [
+    {
+      "file": "ProviderCertification.trx",
+      "sha256": "6b2467c3679e3428e58376e6c5c3be9bb4b30b153103309b4803186bc117afbd",
+      "counters": {
+        "total": "8",
+        "executed": "8",
+        "passed": "8",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagObservers_CleanExpiredNoticesButRetainClaimsPoisonAndBusinessWork",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagObserverCapacity_SerializesAndPreservesRenewal",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagObservers_RecipientReplacementRejectsLateOldCleanup",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_CursorAndAppendSerialize(cursorFirst: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_DeliveryRetainsPayloadClaimLeaseAndHistory",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_CursorAndAppendSerialize(cursorFirst: True)",
+          "outcome": "Passed"
+        }
+      ]
+    },
+    {
+      "file": "PostgreSql.trx",
+      "sha256": "252be19c48574ba64013f95b0625ddbfd0c8cc1cdb63cbdfebc4d61426dcaaad",
+      "counters": {
+        "total": "10",
+        "executed": "10",
+        "passed": "10",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_DeliveryRetainsPayloadClaimLeaseAndHistory",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: AppendBeforeCursor)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagObservers_RecipientReplacementRejectsLateOldCleanup",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagObserverCapacity_SerializesAcrossStoresAndPreservesRenewal",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagObservers_CleanExpiredNoticesButRetainClaimsPoisonAndBusinessWork",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: CursorFirst)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: AppendBeforeAck)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: AckFirst)",
+          "outcome": "Passed"
+        }
+      ]
+    },
+    {
+      "file": "SqlServer.trx",
+      "sha256": "fc523dbddf0e2056e397cde81f7a7ca3d14dfb1479d0a8c5950560f81a1c59aa",
+      "counters": {
+        "total": "10",
+        "executed": "10",
+        "passed": "10",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagObservers_CleanExpiredNoticesButRetainClaimsPoisonAndBusinessWork",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: CursorFirst)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_DeliveryRetainsPayloadClaimLeaseAndHistory",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagObservers_RecipientReplacementRejectsLateOldCleanup",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: AppendBeforeAck)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: AppendBeforeCursor)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagObserverCapacity_SerializesAcrossStoresAndPreservesRenewal",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_OperationsSerialize(order: AckFirst)",
+          "outcome": "Passed"
+        }
+      ]
+    },
+    {
+      "file": "Hosting.trx",
+      "sha256": "65733943fbcc6fd2ccf888e11261363fad3e8c044f1257d3ebf202f604e69d8d",
+      "counters": {
+        "total": "7",
+        "executed": "7",
+        "passed": "7",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.Waiter_HeldAcrossFaultAndReconciliation_ContinuesWithoutException",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.TerminalWait_ReturnsAuthoritativeSnapshotAcrossRegistrationCuts(cut: \"after\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.TerminalWait_ReturnsAuthoritativeSnapshotAcrossRegistrationCuts(cut: \"before\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.DeniedObserverOperation_UsesOneSharedReadForPendingPublicWaiters(renewal: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.TerminalWait_ReturnsAuthoritativeSnapshotAcrossRegistrationCuts(cut: \"during\")",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.DeniedObserverOperation_UsesOneSharedReadForPendingPublicWaiters(renewal: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.FaultedRun_ThrowsFromWaitAndCancel_KeepsPreFaultStatus_ThenRecovers",
+          "outcome": "Passed"
+        }
+      ]
+    },
+    {
+      "file": "Hosting-observers.trx",
+      "sha256": "095c4bdfbe3755aa01f1bf0dd6c5973968d16669e17d5ff7a2d85477c1d3b06c",
+      "counters": {
+        "total": "10",
+        "executed": "10",
+        "passed": "10",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CapacityDenialRequiresAnAdvancedSettledSnapshot(renewal: False, alreadyFaulted: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CapacityDenialRechecksTerminalOrFaultedState(fault: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CapacityDenialRechecksTerminalOrFaultedState(fault: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.WaitersShareOnePhysicalObserver(cancelLast: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.WaitersShareOnePhysicalObserver(cancelLast: True)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CapacityDenialForPendingRunSurfacesPublicException",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CapacityDenialRequiresAnAdvancedSettledSnapshot(renewal: False, alreadyFaulted: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.ChildRechecksShareTimerAndBackoffAcrossStaggeredCallers",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.CapacityDenialRequiresAnAdvancedSettledSnapshot(renewal: True, alreadyFaulted: False)",
+          "outcome": "Passed"
+        },
+        {
+          "name": "OrcaCore.Hosting.Tests.DagFacadeTests.NewWaiterWaitsForLastCallerUnsubscribeToFinish",
+          "outcome": "Passed"
+        }
+      ]
+    },
+    {
+      "file": "PostgreSql-process.trx",
+      "sha256": "857fffa42ce1cd8b2e64957c62850e95ab8bd8e89c106770975cc197fe5ac611",
+      "counters": {
+        "total": "1",
+        "executed": "1",
+        "passed": "1",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDagMixedOutboxTests.DagFacade_AddressedObserverSurvivesProcessDeath",
+          "outcome": "Passed"
+        }
+      ]
+    },
+    {
+      "file": "SqlServer-process.trx",
+      "sha256": "5ffa48e8f89619280db7a4b595e06eccfcde910d9b804bad1c9dcf960c550be5",
+      "counters": {
+        "total": "1",
+        "executed": "1",
+        "passed": "1",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerDagMixedOutboxTests.DagFacade_AddressedObserverSurvivesProcessDeath",
+          "outcome": "Passed"
+        }
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "directory": "controls/unsubscribe-recipient-before",
+      "receipt": {
+        "fault": "unsubscribe-recipient",
+        "phase": "before",
+        "exit": 0,
+        "counters": {
+          "total": "2",
+          "executed": "2",
+          "passed": "2",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "rows": [
+          {
+            "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagObservers_RecipientReplacementRejectsLateOldCleanup",
+            "outcome": "Passed"
+          },
+          {
+            "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_DeliveryRetainsPayloadClaimLeaseAndHistory",
+            "outcome": "Passed"
+          }
+        ],
+        "sourceSha256": "e1e383c7b474b14bc6ac1128011e09192a6be35333f4a00fb955e2c05ab950c5",
+        "trxSha256": "a84b611782087e36a08a5028a08890cbb7100224f12371ce35e56364a7e4ad3c"
+      }
+    },
+    {
+      "directory": "controls/unsubscribe-recipient-mutant",
+      "receipt": {
+        "fault": "unsubscribe-recipient",
+        "phase": "mutant",
+        "exit": 1,
+        "counters": {
+          "total": "2",
+          "executed": "2",
+          "passed": "1",
+          "failed": "1",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "rows": [
+          {
+            "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_DeliveryRetainsPayloadClaimLeaseAndHistory",
+            "outcome": "Passed"
+          },
+          {
+            "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagObservers_RecipientReplacementRejectsLateOldCleanup",
+            "outcome": "Failed"
+          }
+        ],
+        "sourceSha256": "13da02d499b7fec064b84d18026e978f07fb9d7d45a210d2093e35a2db60f787",
+        "trxSha256": "156044dcfd0b76a8d72fa73fc1623550724a5116d6c84c5e15a93780975c155f"
+      }
+    },
+    {
+      "directory": "controls/unsubscribe-recipient-after",
+      "receipt": {
+        "fault": "unsubscribe-recipient",
+        "phase": "after",
+        "exit": 0,
+        "counters": {
+          "total": "2",
+          "executed": "2",
+          "passed": "2",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "rows": [
+          {
+            "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagObservers_RecipientReplacementRejectsLateOldCleanup",
+            "outcome": "Passed"
+          },
+          {
+            "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_DeliveryRetainsPayloadClaimLeaseAndHistory",
+            "outcome": "Passed"
+          }
+        ],
+        "sourceSha256": "e1e383c7b474b14bc6ac1128011e09192a6be35333f4a00fb955e2c05ab950c5",
+        "trxSha256": "457391768a70496973e454cc755ef978bca7dee32acd18a6d33ead8a23850ef1"
+      }
+    },
+    {
+      "directory": "controls-live-claim-reviewed/live-claim-prune-before",
+      "receipt": {
+        "fault": "live-claim-prune",
+        "phase": "before",
+        "exit": 0,
+        "counters": {
+          "total": "2",
+          "executed": "2",
+          "passed": "2",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "rows": [
+          {
+            "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_DeliveryRetainsPayloadClaimLeaseAndHistory",
+            "outcome": "Passed"
+          },
+          {
+            "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagObservers_RecipientReplacementRejectsLateOldCleanup",
+            "outcome": "Passed"
+          }
+        ],
+        "sourceSha256": "e1e383c7b474b14bc6ac1128011e09192a6be35333f4a00fb955e2c05ab950c5",
+        "trxSha256": "71464e9df63a0d6449798d32267d90a59352312eb9fe9c7652a45c5b85d001c3"
+      }
+    },
+    {
+      "directory": "controls-live-claim-reviewed/live-claim-prune-mutant",
+      "receipt": {
+        "fault": "live-claim-prune",
+        "phase": "mutant",
+        "exit": 1,
+        "counters": {
+          "total": "2",
+          "executed": "2",
+          "passed": "1",
+          "failed": "1",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "rows": [
+          {
+            "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_DeliveryRetainsPayloadClaimLeaseAndHistory",
+            "outcome": "Passed"
+          },
+          {
+            "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagObservers_RecipientReplacementRejectsLateOldCleanup",
+            "outcome": "Failed"
+          }
+        ],
+        "sourceSha256": "acc4848f36ecc204cc5fe9cf3be22b181e367a5b578b02595b866a58242ea2a3",
+        "trxSha256": "7a70ab6ab94963c019bcb74cc80563eb79b9e82296ce8daee9e2981ad2c1a855"
+      }
+    },
+    {
+      "directory": "controls-live-claim-reviewed/live-claim-prune-after",
+      "receipt": {
+        "fault": "live-claim-prune",
+        "phase": "after",
+        "exit": 0,
+        "counters": {
+          "total": "2",
+          "executed": "2",
+          "passed": "2",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "rows": [
+          {
+            "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_DeliveryRetainsPayloadClaimLeaseAndHistory",
+            "outcome": "Passed"
+          },
+          {
+            "name": "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagObservers_RecipientReplacementRejectsLateOldCleanup",
+            "outcome": "Passed"
+          }
+        ],
+        "sourceSha256": "e1e383c7b474b14bc6ac1128011e09192a6be35333f4a00fb955e2c05ab950c5",
+        "trxSha256": "31c08d5f600ca35fc164fa23daea45cbd83f82db732292b54aa4ab78e436aa59"
+      }
+    }
+  ],
+  "counts": {
+    "distinctPasses": 47,
+    "newIdentities": 3,
+    "killed": 2,
+    "failedMutationRows": 2,
+    "unaffectedMutationRows": 2,
+    "passingFlankRows": 8
+  },
+  "evidence": {
+    "path": "evidence/G05-local-evidence.zip",
+    "bytes": 314706,
+    "sha256": "5ff5529c848de48bfcdf67c80ae8a366d2ca825955fef692ef35a18649a590b1",
+    "members": 44
+  },
+  "limits": "Provider-contract ID reuse; no public UUID promise, arbitrary purge ABA, installed-package restart or independent PID receipt claim; final-head hosted remains G07/G08."
+}

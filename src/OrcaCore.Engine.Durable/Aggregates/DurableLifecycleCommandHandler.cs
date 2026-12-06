@@ -188,7 +188,7 @@ internal static class DurableLifecycleCommandHandler
                 ErrorSummary = null,
                 OutcomeName = null,
                 ContinueAsNewGeneration = generation,
-                RuntimeState = aggregate.ToContinueAsNewCheckpointRuntimeState()
+                RuntimeState = aggregate.ProjectEvents(events).ToContinueAsNewCheckpointRuntimeState()
             };
 
         return new DurableDecision(events, checkpoint);

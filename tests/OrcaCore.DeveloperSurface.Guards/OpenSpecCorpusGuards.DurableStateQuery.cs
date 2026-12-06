@@ -20,6 +20,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static string BeforeDurableStateQuerySynchronization(string root, string path, string current)
     {
+        current = BeforeDagCoveragePrereleaseNotes(root, path, current);
         current = BeforeV1ReleaseStatus(root, path, current);
         return DurableStateQueryDeclarations.TryGetValue(path, out var expected) && Sha256(current) == expected
             ? DagFacadeApprovedHistory.TextAt(root, DurableStateQueryProposal, path)
@@ -53,7 +54,8 @@ public sealed partial class OpenSpecCorpusGuards
         foreach (var (path, expected) in DurableStateQueryDeclarations)
         {
             var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
-            Sha256(BeforeV1ReleaseStatus(root, path, current))
+            Sha256(BeforeV1ReleaseStatus(root, path,
+                BeforeDagCoveragePrereleaseNotes(root, path, current, requireCurrent: true)))
                 .Should().Be(expected, "the reviewed durable state-query declaration at {0}", path);
         }
 

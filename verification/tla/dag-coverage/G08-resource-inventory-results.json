@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "scope": "Focused current R08 ordinary310 + two real damaged clean-candidate rejections only. No installed/guards/strict/entrypoint rerun claim; final full hosted R08 remains required.",
+  "sourceRevision": "2eb66e69040da6307b87dee46b8b3c01e46942a7",
+  "sourceTree": "089cede87f5ca288148115e1e4a8d0fbb3fc0699",
+  "sourcePaths": 4569,
+  "ordinaryPassed": 310,
+  "ordinaryGroups": {
+    "policy": 33,
+    "ordinary": 276,
+    "master-postgresql": 1
+  },
+  "candidateNegatives": [
+    {
+      "actualPreflightArtifacts": [
+        "current-source-blobs.jsonl"
+      ],
+      "case": "second-model-weakened-config",
+      "changedPaths": [
+        "verification/tla/lease-confirmation-race/Source.cfg"
+      ],
+      "gateScope": "Reviewed gate fails before model/native launch; no runtime/model credit",
+      "nativeExit": 1,
+      "patchSha256": "f1258e2beeb0a387dfe11a9dcde1eb55b97ce2924b4c4f43efb050650b8e522c",
+      "permittedPreflightArtifacts": [
+        "current-source-blobs.jsonl"
+      ],
+      "qualificationProduced": false,
+      "requiredDiscriminator": "[R07.ReviewedConfigClosure]",
+      "sourceClean": true,
+      "sourceParent": "2eb66e69040da6307b87dee46b8b3c01e46942a7",
+      "sourceRevision": "f998ca7b1f53beb9bd182853e1f71311a4baf082",
+      "sourceTree": "9e198f53845cbd20c53a67ba3def73cfdb8bed03",
+      "worktree": "C:\\oc-r08-neg-wtfp_1_r\\repo"
+    },
+    {
+      "actualPreflightArtifacts": [],
+      "case": "provider-project-reassignment",
+      "changedPaths": [
+        "verification/tla/resource-coverage/R07-runtime-inventory.json"
+      ],
+      "gateScope": "Reviewed gate fails before model/native launch; no runtime/model credit",
+      "nativeExit": 1,
+      "patchSha256": "e0b84042593e3753cba5e87cf56f4bb8645dca9efe0e261ae0a36372d4f3a5c1",
+      "permittedPreflightArtifacts": [],
+      "qualificationProduced": false,
+      "requiredDiscriminator": "[R07.ReviewedInputs]",
+      "sourceClean": true,
+      "sourceParent": "2eb66e69040da6307b87dee46b8b3c01e46942a7",
+      "sourceRevision": "8d62a790cdee74f12cbcd03304696c4087e752da",
+      "sourceTree": "f781fa63aa65ec4bd24d7ad489a1eee3addf0b21",
+      "worktree": "C:\\oc-r08-neg-u2ihrhxc\\repo"
+    }
+  ],
+  "executedDriverSha256": "d4128e221db8bbeb60cfff453722b688f3b492b21a0e6ec23e52fb005e373bcd",
+  "priorFailure": {
+    "run": 47621980858,
+    "job": 145994889135,
+    "artifact": 15976167867,
+    "archiveSha256": "3203ad27b9305cbe95468f8f20810e44c26579b7ac8b945f45e0b2f61673ceac",
+    "cause": "276 native passed; the exact old275-name oracle rejected sole new G05 observer identity",
+    "parserProbes": "unchanged strict parser accepts explicit sixth addition, rejects missing and duplicated new row"
+  },
+  "archive": {
+    "path": "verification/tla/dag-coverage/G08-resource-inventory-evidence.tar.xz",
+    "sha256": "b03e4e3d5d65fe68e419e25548983509092c374b03f55a54b4d2b8be5e60225d",
+    "bytes": 500496,
+    "payloads": 32,
+    "format": "tar.xz, original raw payload bytes plus index; no service ZIP reconstruction"
+  },
+  "historicalAnchorsUnchanged": true,
+  "finalFullHostedR08": "required at final checkpoint head"
+}

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "path": "docs/prerelease-notes.md",
+  "baseRevision": "9b851665d76d3a47fcd178019d67db1b41eea9d3",
+  "beforeSha256": "e6a5e5cea20851a8a38ad2834a58e265556bea62539e064d0205f7223edc4f36",
+  "afterSha256": "2fbcb24e34d0c897d8e96a2ed9fd6027b1569252bd9dd4039239c330bdfeee06",
+  "anchor": "first requests can each read history, and failed reads can retry.\n\n",
+  "insert": "Raw durable projections now retain the original creation time after checkpoint\nrecovery and continue-as-new. WorkflowRuntimeCheckpointState adds optional\nCreatedAt and UpdatedAt values; all three providers preserve their ticks and\noffsets. Older or partially populated checkpoints recover both dates from the\nretained committed prefix through their captured version. Current checkpoints\nkeep the normal checkpoint-and-suffix read path. Opening a handle performs no\nrepair write; the next winning projection write corrects an already drifted\nsummary. Historical terminal rows without another write are not bulk-migrated.\n\n"
+}

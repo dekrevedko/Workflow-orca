@@ -421,6 +421,8 @@ internal sealed class DurableWorkflowAggregate
     {
         return new WorkflowRuntimeCheckpointState
         {
+            CreatedAt = CreatedAt,
+            UpdatedAt = UpdatedAt,
             ActiveTimers = timerState.CreateCheckpointActiveTimers(),
             ActiveWaits = waitState.CreateCheckpointActiveWaits(),
             ActiveResourceTickets = resourcePoolState.CreateCheckpointActiveResourceTickets(),
@@ -436,7 +438,7 @@ internal sealed class DurableWorkflowAggregate
     /// </summary>
     internal WorkflowRuntimeCheckpointState ToContinueAsNewCheckpointRuntimeState()
     {
-        return new WorkflowRuntimeCheckpointState();
+        return new WorkflowRuntimeCheckpointState { CreatedAt = CreatedAt, UpdatedAt = UpdatedAt };
     }
 
     private ProjectionWorkflowInstanceSnapshot? ToInstanceSnapshot()

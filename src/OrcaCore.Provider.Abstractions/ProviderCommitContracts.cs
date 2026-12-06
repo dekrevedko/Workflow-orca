@@ -1,4 +1,5 @@
 using OrcaCore.Abstractions.Durable;
+using System.Text.Json.Serialization;
 using OrcaCore.Abstractions.Ids;
 using DurableWorkflowEvent = global::OrcaCore.Abstractions.Durable.WorkflowEvent;
 using ProjectionActiveWaitSnapshot = global::OrcaCore.Abstractions.Providers.WorkflowProjectionActiveWaitSnapshot;
@@ -149,6 +150,14 @@ public sealed record CheckpointWrite(
 /// </summary>
 public sealed record WorkflowRuntimeCheckpointState
 {
+    /// <summary>Gets the original instance creation time, absent in legacy checkpoints.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? CreatedAt { get; init; }
+
+    /// <summary>Gets the occurrence time of the last fact materialized at this checkpoint, absent in legacy checkpoints.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? UpdatedAt { get; init; }
+
     /// <summary>
     /// Gets an empty runtime-state checkpoint.
     /// </summary>

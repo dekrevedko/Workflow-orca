@@ -1114,6 +1114,7 @@ public abstract partial class EventStoreCertificationTests
             runtimeState,
             "every current runtime collection must survive checkpoint compaction, " +
             "or rehydrated aggregates silently lose in-flight state");
+        AssertExactDates(checkpoint.Value.RuntimeState, runtimeState);
         foreach (var lineage in new (InstanceId? Parent, InstanceId? Root)[]
         {
             (InstanceId.Parse(Guid.CreateVersion7().ToString()), InstanceId.Parse(Guid.CreateVersion7().ToString())), (null, null)
@@ -1139,6 +1140,15 @@ public abstract partial class EventStoreCertificationTests
             checkpoint = await fixture.EventStore.LoadCheckpointAsync(instanceId, TestContext.Current.CancellationToken);
             checkpoint.HasValue.Should().BeTrue();
             checkpoint.Value.Should().BeEquivalentTo(next);
+            AssertExactDates(checkpoint.Value.RuntimeState, runtimeState);
+        }
+
+        static void AssertExactDates(WorkflowRuntimeCheckpointState actual, WorkflowRuntimeCheckpointState expected)
+        {
+            actual.CreatedAt.Should().NotBeNull();
+            actual.UpdatedAt.Should().NotBeNull();
+            actual.CreatedAt!.Value.EqualsExact(expected.CreatedAt!.Value).Should().BeTrue("creation ticks and offset must survive provider storage");
+            actual.UpdatedAt!.Value.EqualsExact(expected.UpdatedAt!.Value).Should().BeTrue("update ticks and offset must survive provider storage");
         }
     }
 
@@ -1413,6 +1423,8 @@ public abstract partial class EventStoreCertificationTests
 
         return new WorkflowRuntimeCheckpointState
         {
+            CreatedAt = Timestamp(1).ToOffset(TimeSpan.FromMinutes(345)).AddTicks(1234567),
+            UpdatedAt = Timestamp(8).ToOffset(TimeSpan.FromMinutes(-210)).AddTicks(7654321),
             ActiveTimers =
             [
                 new CheckpointActiveTimer(timerId, Timestamp(40), "timeout", Timestamp(2))

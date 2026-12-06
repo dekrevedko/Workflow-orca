@@ -1,0 +1,104 @@
+[
+  {
+    "name": "source-ranked",
+    "kind": "normal",
+    "config": "source-ranked.cfg",
+    "expected": ""
+  },
+  {
+    "name": "source-independent",
+    "kind": "normal",
+    "config": "source-independent.cfg",
+    "expected": ""
+  },
+  {
+    "name": "rank-deferral",
+    "kind": "mutation",
+    "config": "rank-deferral.cfg",
+    "expected": "RankDefersBeforeNative"
+  },
+  {
+    "name": "capacity",
+    "kind": "mutation",
+    "config": "capacity.cfg",
+    "expected": "CapacityAtCommit"
+  },
+  {
+    "name": "receipt-identity",
+    "kind": "mutation",
+    "config": "receipt-identity.cfg",
+    "expected": "RegisteredReceiptOnly"
+  },
+  {
+    "name": "native-fence",
+    "kind": "mutation",
+    "config": "native-fence.cfg",
+    "expected": "LiveFenceAtCommit"
+  },
+  {
+    "name": "start-pair",
+    "kind": "mutation",
+    "config": "start-pair.cfg",
+    "expected": "InputHasActualStart"
+  },
+  {
+    "name": "held-admission",
+    "kind": "mutation",
+    "config": "held-admission.cfg",
+    "expected": "PriorAdmissionRetained"
+  },
+  {
+    "name": "native-version-order",
+    "kind": "mutation",
+    "config": "native-version-order.cfg",
+    "expected": "NativeResultOrdering"
+  },
+  {
+    "name": "rank-invalidation",
+    "kind": "witness",
+    "config": "rank-invalidation.cfg",
+    "expected": "NoRankInvalidation"
+  },
+  {
+    "name": "retained-version-retry",
+    "kind": "witness",
+    "config": "retained-version-retry.cfg",
+    "expected": "NoRetainedVersionRetry"
+  },
+  {
+    "name": "lower-limit-success",
+    "kind": "witness",
+    "config": "lower-limit-success.cfg",
+    "expected": "NoLowerLimitSuccess"
+  },
+  {
+    "name": "native-fence-recovery",
+    "kind": "witness",
+    "config": "native-fence-recovery.cfg",
+    "expected": "NoNativeFenceRecovery"
+  },
+  {
+    "name": "barrier-retention",
+    "kind": "witness",
+    "config": "barrier-retention.cfg",
+    "expected": "NoBarrierRetention"
+  },
+  {
+    "name": "replacement-mint",
+    "kind": "witness",
+    "config": "replacement-mint.cfg",
+    "expected": "NoReplacementMint"
+  },
+  {
+    "name": "foreign-receipt",
+    "kind": "mutation",
+    "config": "foreign-receipt.cfg",
+    "expected": "RegisteredReceiptOnly"
+  },
+  {
+    "name": "mapped-binding",
+    "kind": "mutation",
+    "config": "mapped-binding.cfg",
+    "expected": "MappedBindingAtCommit"
+  }
+]

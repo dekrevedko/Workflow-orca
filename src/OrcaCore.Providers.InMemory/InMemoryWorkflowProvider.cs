@@ -1905,6 +1905,8 @@ internal sealed partial class InMemoryWorkflowProvider :
     {
         return new WorkflowRuntimeCheckpointState
         {
+            CreatedAt = state.CreatedAt,
+            UpdatedAt = state.UpdatedAt,
             ActiveTimers = state.ActiveTimers.Select(timer => timer with { }).ToArray(),
             ActiveWaits = state.ActiveWaits.Select(wait => wait with { }).ToArray(),
             ActiveResourceTickets = state.ActiveResourceTickets.Select(ticket => ticket with { }).ToArray(),

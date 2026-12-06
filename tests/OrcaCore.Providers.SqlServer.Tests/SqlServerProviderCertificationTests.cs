@@ -375,6 +375,18 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
     }
 
     [Fact]
+    public async Task DagObservers_RecipientReplacementRejectsLateOldCleanup()
+    {
+        var time = DagRunCertification.WakeTestTime();
+        var documents = new SqlServerStateDocumentStore(container.ConnectionString, certificationDocuments!.Schema);
+        var other = new SqlServerWorkflowStore(documents, TimeProvider.System);
+        certificationStore!.DagTransactionClock.TestUtcNow = () => time;
+        other.DagTransactionClock.TestUtcNow = () => time;
+        await DagRunCertification.ObserverRecipientReplacementAsync(certificationStore, other,
+            () => time, duration => time += duration, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public Task DagCancellationAndIntegrity_PreserveAdmissionsAndDeriveCancelledTerminal() =>
         DagRunCertification.CancellationAndIntegrityAsync(certificationStore!, TestContext.Current.CancellationToken);
 

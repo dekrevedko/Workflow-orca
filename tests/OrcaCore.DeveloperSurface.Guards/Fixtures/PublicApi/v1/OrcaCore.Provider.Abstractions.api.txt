@@ -970,6 +970,8 @@ type public sealed class OrcaCore.Abstractions.Providers.WorkflowRuntimeCheckpoi
   property [System.Private.CoreLib]System.Int32 ContinuationFailureCount { get:public; init:public }
   property [System.Private.CoreLib]System.Nullable`1[[OrcaCore]OrcaCore.Abstractions.Ids.StreamVersion] ContinuationFailurePositionStreamVersion { get:public; init:public }
   property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] ContinuationRetryNotBefore { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] CreatedAt { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] UpdatedAt { get:public; init:public }
 type public interface OrcaCore.Provider.Abstractions.IDurableProviderRole
   property [System.Private.CoreLib]System.Boolean IsDevelopmentOnly { get:public abstract }
   property [System.Private.CoreLib]System.String! Name { get:public abstract }
