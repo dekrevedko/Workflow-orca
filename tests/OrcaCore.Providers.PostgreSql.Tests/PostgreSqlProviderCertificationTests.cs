@@ -422,6 +422,18 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
     }
 
     [Fact]
+    public async Task DagObservers_RecipientReplacementRejectsLateOldCleanup()
+    {
+        var time = DagRunCertification.WakeTestTime();
+        await using var other = new PostgreSqlWorkflowStore(container.GetConnectionString());
+        await other.InitializeAsync(TestContext.Current.CancellationToken);
+        certificationStore!.DagTransactionClock.TestUtcNow = () => time;
+        other.DagTransactionClock.TestUtcNow = () => time;
+        await DagRunCertification.ObserverRecipientReplacementAsync(certificationStore, other,
+            () => time, duration => time += duration, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public Task DagCancellationAndIntegrity_PreserveAdmissionsAndDeriveCancelledTerminal() =>
         DagRunCertification.CancellationAndIntegrityAsync(certificationStore!, TestContext.Current.CancellationToken);
 
