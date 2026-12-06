@@ -1,5 +1,6 @@
 using OrcaCore.Abstractions.Durable.Dag;
 using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Providers.Dag;
 using OrcaCore.Engine.Durable.Dag;
@@ -46,12 +47,14 @@ internal sealed class DurableDagIntegrity(IWorkflowEventStore events, DurableDag
         {
             foreach (var node in run.Nodes.Where(node => node.ChildInstanceId is not null))
             {
-                var observed = await children.ObserveAsync(run, node.Ordinal, token).ConfigureAwait(false);
                 if (node.State is DagNodeStateV1.Succeeded or DagNodeStateV1.Failed or DagNodeStateV1.Cancelled)
                 {
-                    if (observed is not { IsTerminal: true }) return Result(DurableDagMutationOutcomeV1.IntegrityConflict);
+                    var terminal = await children.ReadTerminalAsync(run, node.Ordinal, token).ConfigureAwait(false);
+                    if (terminal is null) return Result(DurableDagMutationOutcomeV1.IntegrityConflict);
+                    DurableDagChildCoordinator.ValidateJoined(node, terminal);
                     continue;
                 }
+                var observed = await children.ObserveAsync(run, node.Ordinal, token).ConfigureAwait(false);
                 if (node.State is not (DagNodeStateV1.StartAuthorized or DagNodeStateV1.CancellationRequested))
                     return Result(DurableDagMutationOutcomeV1.IntegrityConflict);
                 var kind = observed is { IsTerminal: true } ? DurableDagKinds.Join :
@@ -79,7 +82,13 @@ internal sealed class DurableDagIntegrity(IWorkflowEventStore events, DurableDag
         if (result.IsSuccess)
             return new(DurableDagMutationOutcomeV1.Committed, result.Value.NewVersion,
                 await runs.ReadAsync(run.RunId, token).ConfigureAwait(false));
-        return new(result.Error.Code switch
+        var code = result.Error.Code;
+        // The provider's existing concurrency contract carries its DAG token in
+        // the message. Preserve unknown/storage failures as their original error.
+        if (result.Error is WorkflowConcurrencyException && code == "WF-LEGACY-CONCURRENCY" &&
+            result.Error.Message.IndexOf(':') is > 0 and var separator)
+            code = result.Error.Message[..separator];
+        return new(code switch
         {
             "DAG_VERSION_CONFLICT" => DurableDagMutationOutcomeV1.VersionConflict,
             "DAG_STALE_FENCE" or "DAG_TURN_ALREADY_COMMITTED" => DurableDagMutationOutcomeV1.StaleFence,

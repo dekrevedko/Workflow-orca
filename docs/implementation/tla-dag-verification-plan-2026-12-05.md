@@ -49,7 +49,7 @@ adequate existing tests instead of adding duplicate tests/models.
 | Case | Question and boundary | State |
 | --- | --- | --- |
 | G00 — inventory | What do current canonical requirements, compiled tests, provider/process fixtures and two finite models actually cover? Review this matrix and G01 design. | Complete; two Astra reviews approve G01 tests-first. Fresh Hosting baseline: 92 passed, 15 explicit NotExecuted rows receive no credit. See G00-astra-review.md. |
-| G01 — integrity reconciliation | Can reconciliation clear a fault when an already-joined child's authoritative terminal output or cancellation cause contradicts its saved join? Preserve poison, slots and operation identity until authority agrees. | Design in review; no implementation credit. |
+| G01 — integrity reconciliation | Can reconciliation clear a fault when an already-joined child's authoritative terminal output or cancellation cause contradicts its saved join? Preserve poison, slots and operation identity until authority agrees. | Local case complete: three-provider red/green, three killed source controls/six flanks, all 172 ordinary Hosting rows pass. Both final Astra peers approved the exact archive/receipt; see G01-astra-review.md. G07/G08 hosted gates remain. |
 | G02 — competing creation | Force two genuine relational hosts to observe the same absent start key; verify the single winner, exact replay and typed changed-input conflict with no losing writes. | Planned; existing relational replay is sequential. |
 | G03 — captured turns on relational stores | Does a prepared receipt survive capacity deferral while an old captured turn remains unable to use a replacement owner's larger limit? Reuse the in-memory schedule on genuine PostgreSQL and SQL Server. | Planned. |
 | G04 — prepared receipt authority | Model competing joins, changed authored rank, parent cancellation, capacity and turn/version changes without conflating a detached prepared input with current eligibility. Bind controls to native admission/receipt fixtures. | Planned; design review required. |
@@ -59,7 +59,7 @@ adequate existing tests instead of adding duplicate tests/models.
 | G08 — area closeout | Re-run the scoped final source, controls, provider/process/package checks and final-head hosted matrix; inspect artifacts and obtain Astra reviews. Update roadmap with explicit limitations. | Planned. |
 
 G00 inventory and case records live under `verification/tla/dag-coverage/`.
-The next action is G01's approved test-first authority check.
+The next action is G02's reviewed tests-first implementation.
 
 ## Entry synchronization
 

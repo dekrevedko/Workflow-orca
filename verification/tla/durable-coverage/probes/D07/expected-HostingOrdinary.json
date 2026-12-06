@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "fullCount": 171,
-  "nonDockerCount": 161,
+  "fullCount": 172,
+  "nonDockerCount": 162,
   "dockerCount": 10,
   "names": [
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.CancellationBeforeRunBarrier_DoesNotMaterializeOrMutateAChild",
@@ -21,6 +21,7 @@
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.LegacyWinner_RequiresConsistentTerminalFactsAndProvableFirstJoin(barrierBeforeJoin: True, conflictingTerminal: False)",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.MalformedChildSignal_FaultsItsTrustedRunAndPreservesUncertainAdmissionBeforePoison",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.MissingInstalledDefinition_RetriesWithoutPoisonOrSuccessfulAcknowledgement",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.Reconciliation_RejectsContradictoryJoinedOutput_ThenReplaysRestoredOperation",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.UnknownChildSignalVersion_IsRejectedBeforeChildEffects(version: 0)",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.UnknownChildSignalVersion_IsRejectedBeforeChildEffects(version: 2)",
     "OrcaCore.Hosting.Tests.DagFacadeTests.CancellationPreservesMixedOutcomesUntilWaitingChildJoins",
@@ -194,6 +195,7 @@
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.LegacyWinner_RequiresConsistentTerminalFactsAndProvableFirstJoin(barrierBeforeJoin: True, conflictingTerminal: False)",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.MalformedChildSignal_FaultsItsTrustedRunAndPreservesUncertainAdmissionBeforePoison",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.MissingInstalledDefinition_RetriesWithoutPoisonOrSuccessfulAcknowledgement",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.Reconciliation_RejectsContradictoryJoinedOutput_ThenReplaysRestoredOperation",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.UnknownChildSignalVersion_IsRejectedBeforeChildEffects(version: 0)",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.UnknownChildSignalVersion_IsRejectedBeforeChildEffects(version: 2)",
     "OrcaCore.Hosting.Tests.DagFacadeTests.CancellationPreservesMixedOutcomesUntilWaitingChildJoins",
@@ -361,6 +363,8 @@
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.PostgreSqlChildStartCancellationProcessRestart(continuationFirst: True)",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.PostgreSqlProcessRestart(loseAcknowledgement: False)",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.PostgreSqlProcessRestart(loseAcknowledgement: True)",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.Reconciliation_RelationalJoinedOutput(provider: \"PostgreSql\")",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.Reconciliation_RelationalJoinedOutput(provider: \"SqlServer\")",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.SqlServerChildStartCancellationOverlap(insideBody: False)",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.SqlServerChildStartCancellationOverlap(insideBody: True)",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.SqlServerChildStartCancellationProcessRestart(continuationFirst: False)",
@@ -412,6 +416,7 @@
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.PostgreSqlChildStartCancellationOverlap",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.PostgreSqlChildStartCancellationProcessRestart",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.PostgreSqlProcessRestart",
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.Reconciliation_RelationalJoinedOutput",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.SqlServerChildStartCancellationOverlap",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.SqlServerChildStartCancellationProcessRestart",
     "OrcaCore.Hosting.Tests.DagChildRecoveryTests.SqlServerProcessRestart",
@@ -475,6 +480,10 @@
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ProcessRestartWorker.cs",
       "sha256": "d6dbb2746b83ac510a838f208b1886076b6f196457b224efd2ad460d1053a9de"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.Reconciliation.cs",
+      "sha256": "c1ef8dd4447a0c5b0b10113d62c8159b548440798d24520f0f314e6127dfb557"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.cs",
@@ -677,5 +686,5 @@
       "sha256": "45e20ef472d54ac7a523ac934a90fac35eebe8a764629568688db49e2a6f2a9a"
     }
   ],
-  "scope": "Ordinary non-explicit Hosting discovery;42 explicit process rows receive no ordinary credit and retain deliberate controller qualification. Native filter excludes exact explicit method set, and full171 must equal disjoint161+10."
+  "scope": "Ordinary non-explicit Hosting discovery: full172 equals disjoint162+10. All54 explicit rows and21 methods receive no ordinary credit and retain deliberate controller qualification."
 }

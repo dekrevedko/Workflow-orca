@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "status": "local-runtime-controls-passed-pending-final-review",
+  "base": "d0288afb7bda4fcbcf55671dab99730b66582bd1",
+  "master": "b505c64f38d830535d429dd4fb26f9ba490df6f0",
+  "caseFiles": [
+    {
+      "path": "src/OrcaCore.Durable.Hosting/Dag/DurableDagIntegrity.cs",
+      "sha256": "c8733aa82b100482e127297375a17ceb73bbfa64820fb672615976a645f3b60c"
+    },
+    {
+      "path": "src/OrcaCore.Durable.Hosting/Dag/DurableDagChildCoordinator.cs",
+      "sha256": "1a27066620356108ac259229a8ef1effa16ece1efe13bd54a1bf3c9fff644e2a"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.Reconciliation.cs",
+      "sha256": "c1ef8dd4447a0c5b0b10113d62c8159b548440798d24520f0f314e6127dfb557"
+    },
+    {
+      "path": "scripts/verification/Invoke-OrdinaryHostingQualification.ps1",
+      "sha256": "a29cbb93c6f406308029d50c6654f586287220a4be673a608c1e5c77edfb3afa"
+    },
+    {
+      "path": "verification/tla/durable-coverage/probes/D07/expected-HostingOrdinary.json",
+      "sha256": "b015ae9b7d33646a2e8d5f2aa1b34c61fcd4ce9693e12c2b1d7bcbec55b56131"
+    }
+  ],
+  "evidence": {
+    "path": "evidence/G01-local-evidence.zip",
+    "sha256": "baada63322d7abc1923ec9c11bfdbf32d238291205bfe1d219f6c0779d8fdae4",
+    "bytes": 269300,
+    "verifiedMembers": 49
+  },
+  "runtime": {
+    "red": {
+      "InMemory": 1,
+      "PostgreSql": 1,
+      "SqlServer": 1,
+      "expectedFailure": "Expected IntegrityConflict; actual Committed"
+    },
+    "green": {
+      "InMemory": 1,
+      "PostgreSql": 1,
+      "SqlServer": 1
+    },
+    "ordinaryHostingPassed": 172,
+    "ordinaryHostingNamesSha256": "792e60feb4761c23db19d73a9d71e5b95c656820aa10685709e7f25c4fa400f2",
+    "skippedCredit": 0
+  },
+  "sourceControls": {
+    "killed": 3,
+    "positiveFlanks": 6,
+    "timeout": 0,
+    "survived": 0,
+    "uncovered": 0,
+    "compileError": 0,
+    "ignored": 0,
+    "scope": "InMemory only"
+  },
+  "limitations": [
+    "Controlled synthetic checkpoint corruption/restoration, not a supported user repair API.",
+    "No separately occupied sibling-slot proof.",
+    "Poison row reads expose state/code/detail only; immutable notice coordinates captured at actual redelivery.",
+    "No new TLA model or SQL mutation coverage.",
+    "Final branch-head hosted qualification remains G08."
+  ]
+}
