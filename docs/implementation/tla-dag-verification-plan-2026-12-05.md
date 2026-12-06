@@ -15,6 +15,12 @@ in [PR62](https://github.com/dekrevedko/Workflow-orca/pull/62) after the final g
 outside its own commit.
 An earlier green source is never substituted for that final execution.
 
+The owner subsequently authorized the raw projection CreatedAt follow-up on this
+same branch (2026-12-06). G09's design/test/API gate and resumable sequence are in
+`verification/tla/dag-coverage/G09-created-at-design.md`. G00–G08 retain their
+qualification at the previously recorded sources; G09 needs its own reviews,
+executions and final-head hosted attestation.
+
 The owner authorized sequential coverage work, saved plans, periodic master
 synchronization and Astra 6.2 reviews. This branch does not activate an old
 OpenSpec task, qualify a release, or authorize its own merge. Commissioned
