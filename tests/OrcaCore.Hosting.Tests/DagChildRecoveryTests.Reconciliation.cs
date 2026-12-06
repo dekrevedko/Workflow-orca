@@ -13,6 +13,7 @@ using OrcaCore.Hosting.Services;
 using OrcaCore.Providers.InMemory;
 using OrcaCore.Providers.PostgreSql;
 using OrcaCore.Providers.SqlServer;
+using OrcaCore.TestSupport;
 using Testcontainers.MsSql;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -26,6 +27,7 @@ public sealed partial class DagChildRecoveryTests
         ReconcileJoinedOutputAsync(null);
 
     [Theory(Explicit = true)]
+    [Trait(Traits.Container, "Relational")]
     [InlineData("PostgreSql")]
     [InlineData("SqlServer")]
     public async Task Reconciliation_RelationalJoinedOutput(string provider)

@@ -13,6 +13,7 @@ using OrcaCore.Durable.Hosting.Dag;
 using OrcaCore.Providers.InMemory;
 using OrcaCore.Providers.PostgreSql;
 using OrcaCore.Providers.SqlServer;
+using OrcaCore.TestSupport;
 using Testcontainers.MsSql;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -25,6 +26,7 @@ public sealed partial class DagChildRecoveryTests
     public Task ForeignReceipt_RequiresTheReceivingCoordinatorsOwnMint() => ForeignReceiptAsync(null);
 
     [Theory(Explicit = true)]
+    [Trait(Traits.Container, "Relational")]
     [InlineData("PostgreSql")]
     [InlineData("SqlServer")]
     public async Task ForeignReceipt_Relational(string provider)

@@ -473,7 +473,7 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.AdmissionAuthority.cs",
-      "sha256": "939caa70509b4821c7cd5e0048260fb1a60ef1d1f614de44627bf3ecd2badde8"
+      "sha256": "14413be5171e098237a636ad3992f2a3d9c34d12df36eb4eefed68534131ef22"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ChildStartCancellation.cs",
@@ -485,7 +485,7 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ForeignReceipt.cs",
-      "sha256": "66530300e87bcd8b9f77a7ef8a8a4fd15096870a59583e1f0a4b8a2c3a1ff78c"
+      "sha256": "dbc358360257026659afd5101ef8b9b1e1654296e3ec8b6894bf609ab548fe8d"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.JoinRace.cs",
@@ -505,7 +505,7 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.Reconciliation.cs",
-      "sha256": "c1ef8dd4447a0c5b0b10113d62c8159b548440798d24520f0f314e6127dfb557"
+      "sha256": "90f6838a138ea3b40857a286eb868bd22862a2bdfd181a29da5a144d0d5f4881"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.cs",

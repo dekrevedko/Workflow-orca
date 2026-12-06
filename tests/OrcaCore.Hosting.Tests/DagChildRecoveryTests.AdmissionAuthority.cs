@@ -15,6 +15,7 @@ using OrcaCore.Durable.Hosting.Dag;
 using OrcaCore.Providers.InMemory;
 using OrcaCore.Providers.PostgreSql;
 using OrcaCore.Providers.SqlServer;
+using OrcaCore.TestSupport;
 using Testcontainers.MsSql;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -30,6 +31,7 @@ public sealed partial class DagChildRecoveryTests
         AdmissionAuthorityAsync(null, nativeAppendCut);
 
     [Theory(Explicit = true)]
+    [Trait(Traits.Container, "Relational")]
     [InlineData("PostgreSql", false)]
     [InlineData("PostgreSql", true)]
     [InlineData("SqlServer", false)]

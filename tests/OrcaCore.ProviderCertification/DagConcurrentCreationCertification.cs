@@ -174,7 +174,7 @@ public static partial class DagRunCertification
                 foreach (var probe in probes) probe.Proceed.TrySetResult();
                 // Both results are observed above on a passing path. Drain cleanup
                 // without replacing the primary assertion when a control fails.
-                try { await Task.WhenAll(starts).WaitAsync(TimeSpan.FromSeconds(10), CancellationToken.None); }
+                try { await Task.WhenAll(starts); }
                 catch (Exception) { }
             }
         }

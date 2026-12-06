@@ -55,7 +55,7 @@ adequate existing tests instead of adding duplicate tests/models.
 | G04 — prepared receipt authority | Model competing joins, changed authored rank, parent cancellation, capacity and turn/version changes without conflating a detached prepared input with current eligibility. Bind controls to native admission/receipt fixtures. | Local case complete: seventeen profiles (two completed normals, nine mutations, six witnesses), 25 focused native identities, one killed registry control/four flanks, all 175 ordinary Hosting rows. Three Astra peers approve the frozen packet; see G04-astra-review.md. |
 | G05 — addressed observation | Audit cursor/recipient replacement, first usable wake, stale acknowledge and terminal wait subscribe/recheck. Reuse existing provider/process tests; add a finite model only for a distinct remaining ordering question. | Local case complete: 47 distinct passes including three new provider rows, two killed controls/eight positive flanks; both Astra peers approve exact packet. See G05-astra-review.md. |
 | G06 — installed public recovery | Exercise package-only public DAG start/replay/conflict, cold reopen, dependent typed output and cancellation against relational stores. ProjectReference process proof is a separate boundary. | Local case complete: clean d43444b1 source/all 4,546 inputs, twelve packages, six actual application phases plus separate metadata, eleven intended evidence rejects; both Astra peers approve. StartedAt repair and nineteen corpus/package guards separately reviewed. See G06-astra-review.md. |
-| G07 — exact qualification | Bind every required DAG model profile/configuration and native test name to actual source. Cover DAG hosting/process-probe/provider-certification inputs in CI, reject incomplete searches/empty selections/skips and wrong source. | Registry/layout approved: 47 profiles, 979 ordinary/guard plus 20 explicit rows, separate installed journey. Implementing exact runner and owning head workflow; discovery is not execution. See G07-registry-astra-review.md. |
+| G07 — exact qualification | Bind every required DAG model profile/configuration and native test name to actual source. Cover DAG hosting/process-probe/provider-certification inputs in CI, reject incomplete searches/empty selections/skips and wrong source. | Runner/workflow approved: 47 profiles, 979 ordinary/guard plus 20 explicit rows, separate installed journey. First source passed local 47/670 but hosted integration found guard/trait/pin gaps and a pressure-fixture race. Reviewed focused repairs pass 15 provider rows and 408 Core rows; fresh complete successor qualification remains open. See G07-integration-repair-astra-review.md. |
 | G08 — area closeout | Re-run the scoped final source, controls, provider/process/package checks and final-head hosted matrix; inspect artifacts and obtain Astra reviews. Update roadmap with explicit limitations. | Planned. |
 
 G00 inventory and case records live under `verification/tla/dag-coverage/`.
@@ -78,3 +78,9 @@ Master advanced to `90dbb335` during G03 qualification. The reviewed automatic
 merge `2c269d77` preserves all incoming publication/guard changes and passed all
 eighteen affected corpus guards. Historical G03 runtime proof stays at its own
 executed source. See `verification/tla/dag-coverage/master-sync-90dbb335-review.md`.
+
+Master advanced again to `7d125ce0` during G07. Reviewed merge `ed2777b7` adds
+eight acceptance-guide/published-preview pilot files without overlapping changes.
+The earlier G07 results retain their actual `a7ffceb5` identity; fresh successor
+qualification includes the complete merged Git tree. See
+`verification/tla/dag-coverage/G07-integration-repair-astra-review.md`.

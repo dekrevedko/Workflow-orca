@@ -123,7 +123,7 @@ def ordinary(group,out):
 def native_mode(registry,out,lane):
     build(out); compile_checks(registry,out)
     if lane=='guards':
-        feed=out/'feed'; run(['pwsh','-NoProfile','-File','tests/OrcaCore.DeveloperSurface.Guards/pack-exact-package-feed.ps1','-OutputDirectory',str(feed),'-NoBuild'],out/'pack',1200)
+        feed=ROOT/'artifacts/phase0-packages'; run(['pwsh','-NoProfile','-File','tests/OrcaCore.DeveloperSurface.Guards/pack-exact-package-feed.ps1','-OutputDirectory',str(feed),'-NoBuild'],out/'pack',1200)
         os.environ['ORCACORE_PUBLIC_API_PACKAGE_FEED']=str(feed)
         support.feed_packages(ROOT,feed,git('rev-parse','HEAD').decode().strip(),out)
     results=[ordinary(g,out) for g in registry['native'] if g['lane']==lane]
