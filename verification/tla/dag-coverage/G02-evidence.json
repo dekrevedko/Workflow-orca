@@ -1,0 +1,2076 @@
+{
+  "schemaVersion": 1,
+  "status": "local-passed-pending-final-review",
+  "source": {
+    "base": "ded3d60729252cbaec1eb5093348993d23fd221a",
+    "master": "b505c64f38d830535d429dd4fb26f9ba490df6f0",
+    "trackedRuntimeTestScriptDiff": "empty",
+    "newCaseFiles": [
+      {
+        "path": "tests/OrcaCore.ProviderCertification/DagConcurrentCreationCertification.cs",
+        "sha256": "a9f226eba46e5f9c6bb925540bb4de56ff17ba68262aeb4520e0cc7c32360fe8"
+      },
+      {
+        "path": "tests/OrcaCore.ProviderCertification/InMemoryDagCreationRaceTests.cs",
+        "sha256": "59f2bfd02ab9ef64c2d798ab26a0eedbb4e4ad2b98ad0f7f5e26062db7cdbb81"
+      },
+      {
+        "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDagCreationRaceTests.cs",
+        "sha256": "465ac9c96c1d3ead5b4cc4a8bd7322ec68fb5d84c99ef9eca86845566e9ac555"
+      },
+      {
+        "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDagCreationRaceTests.cs",
+        "sha256": "2f259f6fbd868d567013244481fc2e8f0882891583b5d2955e8d8fed605e47e2"
+      }
+    ],
+    "restoredStoreSha256": "068410028367f5cfeab126c02e0516f7640a02f6cb4ac528cdcc04901a75ebf1"
+  },
+  "positiveExecutions": [
+    {
+      "provider": "InMemory",
+      "counters": {
+        "total": "4",
+        "executed": "4",
+        "passed": "4",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "names": [
+        "OrcaCore.ProviderCertification.InMemoryDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: False, secondWins: False)",
+        "OrcaCore.ProviderCertification.InMemoryDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: False, secondWins: True)",
+        "OrcaCore.ProviderCertification.InMemoryDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: True, secondWins: False)",
+        "OrcaCore.ProviderCertification.InMemoryDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: True, secondWins: True)"
+      ],
+      "trxSha256": "14c2c12a31d4d9c4a6a90c9e47bbe286ba4bdbe19389bc19f98cfa6dbb9d6521",
+      "traces": [
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: True, secondWins: True)",
+          "receipt": {
+            "differentInput": true,
+            "secondWins": true,
+            "winningId": "01a2493a-c61c-7e85-bae5-b159d18810b1",
+            "losingId": "01a2493a-c61c-74cf-b5fc-766d58eaccb8",
+            "winningFingerprint": "4EC9599FC203D176A301536C2E091A19BC852759B255BD6818810A42C5FED14A",
+            "checkpointSha256": "75D645A761771195476ED9609A470C0E8270F61B950222FA518D6074B1B984DF",
+            "nativeAppendSuccess": [
+              false,
+              true
+            ],
+            "nativeAppendError": [
+              "DAG_START_KEY_CONFLICT: caller key is already bound",
+              null
+            ],
+            "keyObservations": [
+              [
+                null,
+                "01a2493a-c61c-7e85-bae5-b159d18810b1"
+              ],
+              [
+                null
+              ]
+            ],
+            "callerTrace": [
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-66e0c604d1674032890d9cf956c6cc9c",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c61c-74cf-b5fc-766d58eaccb8",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493a-c61c-74cf-b5fc-766d58eaccb8",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493a-c61c-74cf-b5fc-766d58eaccb8",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493a-c61c-74cf-b5fc-766d58eaccb8",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": false
+                },
+                {
+                  "Kind": "key",
+                  "RunId": "01a2493a-c61c-7e85-bae5-b159d18810b1",
+                  "Key": "creation-race-66e0c604d1674032890d9cf956c6cc9c",
+                  "Exists": true,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c61c-74cf-b5fc-766d58eaccb8",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c61c-7e85-bae5-b159d18810b1",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "75D645A761771195476ED9609A470C0E8270F61B950222FA518D6074B1B984DF",
+                  "Succeeded": null
+                }
+              ],
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-66e0c604d1674032890d9cf956c6cc9c",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c61c-7e85-bae5-b159d18810b1",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493a-c61c-7e85-bae5-b159d18810b1",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493a-c61c-7e85-bae5-b159d18810b1",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493a-c61c-7e85-bae5-b159d18810b1",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": true
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c61c-7e85-bae5-b159d18810b1",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "75D645A761771195476ED9609A470C0E8270F61B950222FA518D6074B1B984DF",
+                  "Succeeded": null
+                }
+              ]
+            ],
+            "nativeStoreType": "OrcaCore.Providers.InMemory.InMemoryWorkflowProvider"
+          }
+        },
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: True, secondWins: False)",
+          "receipt": {
+            "differentInput": true,
+            "secondWins": false,
+            "winningId": "01a2493a-c62c-7959-a28b-b6b72cd97c3b",
+            "losingId": "01a2493a-c62c-792c-ab86-5930f0852b34",
+            "winningFingerprint": "4523540F1504CD17100C4835E85B7EEFD49911580F8EFFF0599A8F283BE6B9E3",
+            "checkpointSha256": "7C8A0CAEABC07E8EB1D7964086BFB1AE3724AB364023914830FB9C6E76B1A130",
+            "nativeAppendSuccess": [
+              true,
+              false
+            ],
+            "nativeAppendError": [
+              null,
+              "DAG_START_KEY_CONFLICT: caller key is already bound"
+            ],
+            "keyObservations": [
+              [
+                null
+              ],
+              [
+                null,
+                "01a2493a-c62c-7959-a28b-b6b72cd97c3b"
+              ]
+            ],
+            "callerTrace": [
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-1bc84bdd7d31468cac54546aca4a9820",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c62c-7959-a28b-b6b72cd97c3b",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493a-c62c-7959-a28b-b6b72cd97c3b",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493a-c62c-7959-a28b-b6b72cd97c3b",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493a-c62c-7959-a28b-b6b72cd97c3b",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": true
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c62c-7959-a28b-b6b72cd97c3b",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "7C8A0CAEABC07E8EB1D7964086BFB1AE3724AB364023914830FB9C6E76B1A130",
+                  "Succeeded": null
+                }
+              ],
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-1bc84bdd7d31468cac54546aca4a9820",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c62c-792c-ab86-5930f0852b34",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493a-c62c-792c-ab86-5930f0852b34",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493a-c62c-792c-ab86-5930f0852b34",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493a-c62c-792c-ab86-5930f0852b34",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": false
+                },
+                {
+                  "Kind": "key",
+                  "RunId": "01a2493a-c62c-7959-a28b-b6b72cd97c3b",
+                  "Key": "creation-race-1bc84bdd7d31468cac54546aca4a9820",
+                  "Exists": true,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c62c-792c-ab86-5930f0852b34",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c62c-7959-a28b-b6b72cd97c3b",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "7C8A0CAEABC07E8EB1D7964086BFB1AE3724AB364023914830FB9C6E76B1A130",
+                  "Succeeded": null
+                }
+              ]
+            ],
+            "nativeStoreType": "OrcaCore.Providers.InMemory.InMemoryWorkflowProvider"
+          }
+        },
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: False, secondWins: True)",
+          "receipt": {
+            "differentInput": false,
+            "secondWins": true,
+            "winningId": "01a2493a-c60e-72d2-a29a-31aef1c32551",
+            "losingId": "01a2493a-c60d-771b-ad18-a13d18f84d33",
+            "winningFingerprint": "4523540F1504CD17100C4835E85B7EEFD49911580F8EFFF0599A8F283BE6B9E3",
+            "checkpointSha256": "EFAB9F055E9F2C9AE5A2360C1C4F6ABF3EE2F3A9365D25CE817460471FD0ED40",
+            "nativeAppendSuccess": [
+              false,
+              true
+            ],
+            "nativeAppendError": [
+              "DAG_START_KEY_CONFLICT: caller key is already bound",
+              null
+            ],
+            "keyObservations": [
+              [
+                null,
+                "01a2493a-c60e-72d2-a29a-31aef1c32551"
+              ],
+              [
+                null
+              ]
+            ],
+            "callerTrace": [
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-77b0bfbf6ae8499dabf3d143eb4e052d",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c60d-771b-ad18-a13d18f84d33",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493a-c60d-771b-ad18-a13d18f84d33",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493a-c60d-771b-ad18-a13d18f84d33",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493a-c60d-771b-ad18-a13d18f84d33",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": false
+                },
+                {
+                  "Kind": "key",
+                  "RunId": "01a2493a-c60e-72d2-a29a-31aef1c32551",
+                  "Key": "creation-race-77b0bfbf6ae8499dabf3d143eb4e052d",
+                  "Exists": true,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c60d-771b-ad18-a13d18f84d33",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c60e-72d2-a29a-31aef1c32551",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "EFAB9F055E9F2C9AE5A2360C1C4F6ABF3EE2F3A9365D25CE817460471FD0ED40",
+                  "Succeeded": null
+                }
+              ],
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-77b0bfbf6ae8499dabf3d143eb4e052d",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c60e-72d2-a29a-31aef1c32551",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493a-c60e-72d2-a29a-31aef1c32551",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493a-c60e-72d2-a29a-31aef1c32551",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493a-c60e-72d2-a29a-31aef1c32551",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": true
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c60e-72d2-a29a-31aef1c32551",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "EFAB9F055E9F2C9AE5A2360C1C4F6ABF3EE2F3A9365D25CE817460471FD0ED40",
+                  "Succeeded": null
+                }
+              ]
+            ],
+            "nativeStoreType": "OrcaCore.Providers.InMemory.InMemoryWorkflowProvider"
+          }
+        },
+        {
+          "name": "OrcaCore.ProviderCertification.InMemoryDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: False, secondWins: False)",
+          "receipt": {
+            "differentInput": false,
+            "secondWins": false,
+            "winningId": "01a2493a-c4f9-717e-843c-7df1da4362af",
+            "losingId": "01a2493a-c538-7b6b-9cc5-abaac06b81b3",
+            "winningFingerprint": "4523540F1504CD17100C4835E85B7EEFD49911580F8EFFF0599A8F283BE6B9E3",
+            "checkpointSha256": "4DFA959BF4DA9940223CAEB05F340D3764F0642F920DB714D001F3BB9C76F9DA",
+            "nativeAppendSuccess": [
+              true,
+              false
+            ],
+            "nativeAppendError": [
+              null,
+              "DAG_START_KEY_CONFLICT: caller key is already bound"
+            ],
+            "keyObservations": [
+              [
+                null
+              ],
+              [
+                null,
+                "01a2493a-c4f9-717e-843c-7df1da4362af"
+              ]
+            ],
+            "callerTrace": [
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-881d3885641342ada66bcc81b66c0da5",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c4f9-717e-843c-7df1da4362af",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493a-c4f9-717e-843c-7df1da4362af",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493a-c4f9-717e-843c-7df1da4362af",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493a-c4f9-717e-843c-7df1da4362af",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": true
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c4f9-717e-843c-7df1da4362af",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "4DFA959BF4DA9940223CAEB05F340D3764F0642F920DB714D001F3BB9C76F9DA",
+                  "Succeeded": null
+                }
+              ],
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-881d3885641342ada66bcc81b66c0da5",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c538-7b6b-9cc5-abaac06b81b3",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493a-c538-7b6b-9cc5-abaac06b81b3",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493a-c538-7b6b-9cc5-abaac06b81b3",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493a-c538-7b6b-9cc5-abaac06b81b3",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": false
+                },
+                {
+                  "Kind": "key",
+                  "RunId": "01a2493a-c4f9-717e-843c-7df1da4362af",
+                  "Key": "creation-race-881d3885641342ada66bcc81b66c0da5",
+                  "Exists": true,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c538-7b6b-9cc5-abaac06b81b3",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-c4f9-717e-843c-7df1da4362af",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "4DFA959BF4DA9940223CAEB05F340D3764F0642F920DB714D001F3BB9C76F9DA",
+                  "Succeeded": null
+                }
+              ]
+            ],
+            "nativeStoreType": "OrcaCore.Providers.InMemory.InMemoryWorkflowProvider"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "PostgreSql",
+      "counters": {
+        "total": "4",
+        "executed": "4",
+        "passed": "4",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "names": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: False, secondWins: False)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: False, secondWins: True)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: True, secondWins: False)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: True, secondWins: True)"
+      ],
+      "trxSha256": "790ba82655006a38e15a8086161a3f6e43fd084c08c50a30590f60311ccabd96",
+      "traces": [
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: True, secondWins: False)",
+          "receipt": {
+            "differentInput": true,
+            "secondWins": false,
+            "winningId": "01a2493b-1425-76a5-bd27-7b7759266c37",
+            "losingId": "01a2493b-1425-7907-8679-e160afa6e6cb",
+            "winningFingerprint": "4523540F1504CD17100C4835E85B7EEFD49911580F8EFFF0599A8F283BE6B9E3",
+            "checkpointSha256": "85667C5639A9BA3C0718E8A3831CC751506FC1773A89CC32EBEC6F5E6DE10B82",
+            "nativeAppendSuccess": [
+              true,
+              false
+            ],
+            "nativeAppendError": [
+              null,
+              "DAG_START_KEY_CONFLICT: caller key is already bound"
+            ],
+            "keyObservations": [
+              [
+                null
+              ],
+              [
+                null,
+                "01a2493b-1425-76a5-bd27-7b7759266c37"
+              ]
+            ],
+            "callerTrace": [
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-c30be52c9319474982285013320b38ef",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-1425-76a5-bd27-7b7759266c37",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-1425-76a5-bd27-7b7759266c37",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-1425-76a5-bd27-7b7759266c37",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-1425-76a5-bd27-7b7759266c37",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": true
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-1425-76a5-bd27-7b7759266c37",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "85667C5639A9BA3C0718E8A3831CC751506FC1773A89CC32EBEC6F5E6DE10B82",
+                  "Succeeded": null
+                }
+              ],
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-c30be52c9319474982285013320b38ef",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-1425-7907-8679-e160afa6e6cb",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-1425-7907-8679-e160afa6e6cb",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-1425-7907-8679-e160afa6e6cb",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-1425-7907-8679-e160afa6e6cb",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": false
+                },
+                {
+                  "Kind": "key",
+                  "RunId": "01a2493b-1425-76a5-bd27-7b7759266c37",
+                  "Key": "creation-race-c30be52c9319474982285013320b38ef",
+                  "Exists": true,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-1425-7907-8679-e160afa6e6cb",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-1425-76a5-bd27-7b7759266c37",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "85667C5639A9BA3C0718E8A3831CC751506FC1773A89CC32EBEC6F5E6DE10B82",
+                  "Succeeded": null
+                }
+              ]
+            ],
+            "nativeStoreType": "OrcaCore.Providers.PostgreSql.PostgreSqlWorkflowStore"
+          }
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: False, secondWins: False)",
+          "receipt": {
+            "differentInput": false,
+            "secondWins": false,
+            "winningId": "01a2493a-f9f7-7dda-b6f6-f654d83373ba",
+            "losingId": "01a2493a-fa03-7fb3-97c0-ffbfc09d7cde",
+            "winningFingerprint": "4523540F1504CD17100C4835E85B7EEFD49911580F8EFFF0599A8F283BE6B9E3",
+            "checkpointSha256": "28BE23166DDE0A803D40A4252C19760882B7CC57933842BE28F21957224294DD",
+            "nativeAppendSuccess": [
+              true,
+              false
+            ],
+            "nativeAppendError": [
+              null,
+              "DAG_START_KEY_CONFLICT: caller key is already bound"
+            ],
+            "keyObservations": [
+              [
+                null
+              ],
+              [
+                null,
+                "01a2493a-f9f7-7dda-b6f6-f654d83373ba"
+              ]
+            ],
+            "callerTrace": [
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-658e38af1d054db99b0580b3bd0fef54",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-f9f7-7dda-b6f6-f654d83373ba",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493a-f9f7-7dda-b6f6-f654d83373ba",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493a-f9f7-7dda-b6f6-f654d83373ba",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493a-f9f7-7dda-b6f6-f654d83373ba",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": true
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-f9f7-7dda-b6f6-f654d83373ba",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "28BE23166DDE0A803D40A4252C19760882B7CC57933842BE28F21957224294DD",
+                  "Succeeded": null
+                }
+              ],
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-658e38af1d054db99b0580b3bd0fef54",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-fa03-7fb3-97c0-ffbfc09d7cde",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493a-fa03-7fb3-97c0-ffbfc09d7cde",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493a-fa03-7fb3-97c0-ffbfc09d7cde",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493a-fa03-7fb3-97c0-ffbfc09d7cde",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": false
+                },
+                {
+                  "Kind": "key",
+                  "RunId": "01a2493a-f9f7-7dda-b6f6-f654d83373ba",
+                  "Key": "creation-race-658e38af1d054db99b0580b3bd0fef54",
+                  "Exists": true,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-fa03-7fb3-97c0-ffbfc09d7cde",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493a-f9f7-7dda-b6f6-f654d83373ba",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "28BE23166DDE0A803D40A4252C19760882B7CC57933842BE28F21957224294DD",
+                  "Succeeded": null
+                }
+              ]
+            ],
+            "nativeStoreType": "OrcaCore.Providers.PostgreSql.PostgreSqlWorkflowStore"
+          }
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: False, secondWins: True)",
+          "receipt": {
+            "differentInput": false,
+            "secondWins": true,
+            "winningId": "01a2493b-20bf-7d87-a222-dec8dd477bee",
+            "losingId": "01a2493b-20bf-7e5a-9fce-ff74d4b01c45",
+            "winningFingerprint": "4523540F1504CD17100C4835E85B7EEFD49911580F8EFFF0599A8F283BE6B9E3",
+            "checkpointSha256": "BB39F4DA44B4DA24D3099642000C0BD5BABB54FBEB34D47AEC81A3EBD13061D8",
+            "nativeAppendSuccess": [
+              false,
+              true
+            ],
+            "nativeAppendError": [
+              "DAG_START_KEY_CONFLICT: caller key is already bound",
+              null
+            ],
+            "keyObservations": [
+              [
+                null,
+                "01a2493b-20bf-7d87-a222-dec8dd477bee"
+              ],
+              [
+                null
+              ]
+            ],
+            "callerTrace": [
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-dfbdeb8daffc40fe882168ec50cdd3cf",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-20bf-7e5a-9fce-ff74d4b01c45",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-20bf-7e5a-9fce-ff74d4b01c45",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-20bf-7e5a-9fce-ff74d4b01c45",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-20bf-7e5a-9fce-ff74d4b01c45",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": false
+                },
+                {
+                  "Kind": "key",
+                  "RunId": "01a2493b-20bf-7d87-a222-dec8dd477bee",
+                  "Key": "creation-race-dfbdeb8daffc40fe882168ec50cdd3cf",
+                  "Exists": true,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-20bf-7e5a-9fce-ff74d4b01c45",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-20bf-7d87-a222-dec8dd477bee",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "BB39F4DA44B4DA24D3099642000C0BD5BABB54FBEB34D47AEC81A3EBD13061D8",
+                  "Succeeded": null
+                }
+              ],
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-dfbdeb8daffc40fe882168ec50cdd3cf",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-20bf-7d87-a222-dec8dd477bee",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-20bf-7d87-a222-dec8dd477bee",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-20bf-7d87-a222-dec8dd477bee",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-20bf-7d87-a222-dec8dd477bee",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": true
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-20bf-7d87-a222-dec8dd477bee",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "BB39F4DA44B4DA24D3099642000C0BD5BABB54FBEB34D47AEC81A3EBD13061D8",
+                  "Succeeded": null
+                }
+              ]
+            ],
+            "nativeStoreType": "OrcaCore.Providers.PostgreSql.PostgreSqlWorkflowStore"
+          }
+        },
+        {
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: True, secondWins: True)",
+          "receipt": {
+            "differentInput": true,
+            "secondWins": true,
+            "winningId": "01a2493b-07a4-7c3f-a1b1-908ba5b189b7",
+            "losingId": "01a2493b-07a4-70db-857e-4d2343664500",
+            "winningFingerprint": "4EC9599FC203D176A301536C2E091A19BC852759B255BD6818810A42C5FED14A",
+            "checkpointSha256": "FB7EF51BEBAA3D0F06917D41210E1F21DF16FA4407E11B05C00033C8E040290E",
+            "nativeAppendSuccess": [
+              false,
+              true
+            ],
+            "nativeAppendError": [
+              "DAG_START_KEY_CONFLICT: caller key is already bound",
+              null
+            ],
+            "keyObservations": [
+              [
+                null,
+                "01a2493b-07a4-7c3f-a1b1-908ba5b189b7"
+              ],
+              [
+                null
+              ]
+            ],
+            "callerTrace": [
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-ba5155f3800d4e8c9098e09293bd3f4f",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-07a4-70db-857e-4d2343664500",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-07a4-70db-857e-4d2343664500",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-07a4-70db-857e-4d2343664500",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-07a4-70db-857e-4d2343664500",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": false
+                },
+                {
+                  "Kind": "key",
+                  "RunId": "01a2493b-07a4-7c3f-a1b1-908ba5b189b7",
+                  "Key": "creation-race-ba5155f3800d4e8c9098e09293bd3f4f",
+                  "Exists": true,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-07a4-70db-857e-4d2343664500",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-07a4-7c3f-a1b1-908ba5b189b7",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "FB7EF51BEBAA3D0F06917D41210E1F21DF16FA4407E11B05C00033C8E040290E",
+                  "Succeeded": null
+                }
+              ],
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-ba5155f3800d4e8c9098e09293bd3f4f",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-07a4-7c3f-a1b1-908ba5b189b7",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-07a4-7c3f-a1b1-908ba5b189b7",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-07a4-7c3f-a1b1-908ba5b189b7",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-07a4-7c3f-a1b1-908ba5b189b7",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": true
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-07a4-7c3f-a1b1-908ba5b189b7",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "FB7EF51BEBAA3D0F06917D41210E1F21DF16FA4407E11B05C00033C8E040290E",
+                  "Succeeded": null
+                }
+              ]
+            ],
+            "nativeStoreType": "OrcaCore.Providers.PostgreSql.PostgreSqlWorkflowStore"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "SqlServer",
+      "counters": {
+        "total": "4",
+        "executed": "4",
+        "passed": "4",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "names": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: False, secondWins: False)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: False, secondWins: True)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: True, secondWins: False)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: True, secondWins: True)"
+      ],
+      "trxSha256": "bb804cd6ab5a1e9fc8fac4f2456b93d73599d9050d6850a1c2fd5bcb14c53d0e",
+      "traces": [
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: True, secondWins: True)",
+          "receipt": {
+            "differentInput": true,
+            "secondWins": true,
+            "winningId": "01a2493b-6d74-72fe-af78-be98ae9b2b69",
+            "losingId": "01a2493b-6d74-79f8-a42d-d99a13f9e6d2",
+            "winningFingerprint": "4EC9599FC203D176A301536C2E091A19BC852759B255BD6818810A42C5FED14A",
+            "checkpointSha256": "87C3A3901B2FB804B4EC8804722935AAEEE3E1CF65832B32F525A8C009217A08",
+            "nativeAppendSuccess": [
+              false,
+              true
+            ],
+            "nativeAppendError": [
+              "DAG_START_KEY_CONFLICT: caller key is already bound",
+              null
+            ],
+            "keyObservations": [
+              [
+                null,
+                "01a2493b-6d74-72fe-af78-be98ae9b2b69"
+              ],
+              [
+                null
+              ]
+            ],
+            "callerTrace": [
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-5e0c466146894917bada2d62b6e12fa1",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6d74-79f8-a42d-d99a13f9e6d2",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-6d74-79f8-a42d-d99a13f9e6d2",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-6d74-79f8-a42d-d99a13f9e6d2",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-6d74-79f8-a42d-d99a13f9e6d2",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": false
+                },
+                {
+                  "Kind": "key",
+                  "RunId": "01a2493b-6d74-72fe-af78-be98ae9b2b69",
+                  "Key": "creation-race-5e0c466146894917bada2d62b6e12fa1",
+                  "Exists": true,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6d74-79f8-a42d-d99a13f9e6d2",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6d74-72fe-af78-be98ae9b2b69",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "87C3A3901B2FB804B4EC8804722935AAEEE3E1CF65832B32F525A8C009217A08",
+                  "Succeeded": null
+                }
+              ],
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-5e0c466146894917bada2d62b6e12fa1",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6d74-72fe-af78-be98ae9b2b69",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-6d74-72fe-af78-be98ae9b2b69",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-6d74-72fe-af78-be98ae9b2b69",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-6d74-72fe-af78-be98ae9b2b69",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": true
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6d74-72fe-af78-be98ae9b2b69",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "87C3A3901B2FB804B4EC8804722935AAEEE3E1CF65832B32F525A8C009217A08",
+                  "Succeeded": null
+                }
+              ]
+            ],
+            "nativeStoreType": "OrcaCore.Providers.SqlServer.Internal.SqlServerWorkflowStore"
+          }
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: False, secondWins: True)",
+          "receipt": {
+            "differentInput": false,
+            "secondWins": true,
+            "winningId": "01a2493b-68ee-7d19-ade2-4393edee7def",
+            "losingId": "01a2493b-68e0-79f9-85a6-d23afb3fc7e9",
+            "winningFingerprint": "4523540F1504CD17100C4835E85B7EEFD49911580F8EFFF0599A8F283BE6B9E3",
+            "checkpointSha256": "75F7122D9316D3D3F730E18C2666831E53A57EE7D99AA32DB9957A1C25D208B2",
+            "nativeAppendSuccess": [
+              false,
+              true
+            ],
+            "nativeAppendError": [
+              "DAG_START_KEY_CONFLICT: caller key is already bound",
+              null
+            ],
+            "keyObservations": [
+              [
+                null,
+                "01a2493b-68ee-7d19-ade2-4393edee7def"
+              ],
+              [
+                null
+              ]
+            ],
+            "callerTrace": [
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-635b2691c7ce4aa8903fbe5b93e8a294",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-68e0-79f9-85a6-d23afb3fc7e9",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-68e0-79f9-85a6-d23afb3fc7e9",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-68e0-79f9-85a6-d23afb3fc7e9",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-68e0-79f9-85a6-d23afb3fc7e9",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": false
+                },
+                {
+                  "Kind": "key",
+                  "RunId": "01a2493b-68ee-7d19-ade2-4393edee7def",
+                  "Key": "creation-race-635b2691c7ce4aa8903fbe5b93e8a294",
+                  "Exists": true,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-68e0-79f9-85a6-d23afb3fc7e9",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-68ee-7d19-ade2-4393edee7def",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "75F7122D9316D3D3F730E18C2666831E53A57EE7D99AA32DB9957A1C25D208B2",
+                  "Succeeded": null
+                }
+              ],
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-635b2691c7ce4aa8903fbe5b93e8a294",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-68ee-7d19-ade2-4393edee7def",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-68ee-7d19-ade2-4393edee7def",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-68ee-7d19-ade2-4393edee7def",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-68ee-7d19-ade2-4393edee7def",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": true
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-68ee-7d19-ade2-4393edee7def",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "75F7122D9316D3D3F730E18C2666831E53A57EE7D99AA32DB9957A1C25D208B2",
+                  "Succeeded": null
+                }
+              ]
+            ],
+            "nativeStoreType": "OrcaCore.Providers.SqlServer.Internal.SqlServerWorkflowStore"
+          }
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: True, secondWins: False)",
+          "receipt": {
+            "differentInput": true,
+            "secondWins": false,
+            "winningId": "01a2493b-6b5b-7968-8567-e2b14123053b",
+            "losingId": "01a2493b-6b5c-7829-9d5b-0a4199fb3b07",
+            "winningFingerprint": "4523540F1504CD17100C4835E85B7EEFD49911580F8EFFF0599A8F283BE6B9E3",
+            "checkpointSha256": "4EA7541531081F6C5465E8F51B537473C8223342527D83C9E17A0EF5756A120E",
+            "nativeAppendSuccess": [
+              true,
+              false
+            ],
+            "nativeAppendError": [
+              null,
+              "DAG_START_KEY_CONFLICT: caller key is already bound"
+            ],
+            "keyObservations": [
+              [
+                null
+              ],
+              [
+                null,
+                "01a2493b-6b5b-7968-8567-e2b14123053b"
+              ]
+            ],
+            "callerTrace": [
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-a35a2684915e4c6e8177fbc02053a303",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6b5b-7968-8567-e2b14123053b",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-6b5b-7968-8567-e2b14123053b",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-6b5b-7968-8567-e2b14123053b",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-6b5b-7968-8567-e2b14123053b",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": true
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6b5b-7968-8567-e2b14123053b",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "4EA7541531081F6C5465E8F51B537473C8223342527D83C9E17A0EF5756A120E",
+                  "Succeeded": null
+                }
+              ],
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-a35a2684915e4c6e8177fbc02053a303",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6b5c-7829-9d5b-0a4199fb3b07",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-6b5c-7829-9d5b-0a4199fb3b07",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-6b5c-7829-9d5b-0a4199fb3b07",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-6b5c-7829-9d5b-0a4199fb3b07",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": false
+                },
+                {
+                  "Kind": "key",
+                  "RunId": "01a2493b-6b5b-7968-8567-e2b14123053b",
+                  "Key": "creation-race-a35a2684915e4c6e8177fbc02053a303",
+                  "Exists": true,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6b5c-7829-9d5b-0a4199fb3b07",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6b5b-7968-8567-e2b14123053b",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "4EA7541531081F6C5465E8F51B537473C8223342527D83C9E17A0EF5756A120E",
+                  "Succeeded": null
+                }
+              ]
+            ],
+            "nativeStoreType": "OrcaCore.Providers.SqlServer.Internal.SqlServerWorkflowStore"
+          }
+        },
+        {
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerDagCreationRaceTests.DagFacade_CompetingCreates(differentInput: False, secondWins: False)",
+          "receipt": {
+            "differentInput": false,
+            "secondWins": false,
+            "winningId": "01a2493b-6c76-79f6-9048-e71f6e379d60",
+            "losingId": "01a2493b-6c76-779e-9312-c202032ab426",
+            "winningFingerprint": "4523540F1504CD17100C4835E85B7EEFD49911580F8EFFF0599A8F283BE6B9E3",
+            "checkpointSha256": "0B8DFF1C5A307347A0D8DE894766FECF2602C10D946FB440E0C0680B33FD8717",
+            "nativeAppendSuccess": [
+              true,
+              false
+            ],
+            "nativeAppendError": [
+              null,
+              "DAG_START_KEY_CONFLICT: caller key is already bound"
+            ],
+            "keyObservations": [
+              [
+                null
+              ],
+              [
+                null,
+                "01a2493b-6c76-79f6-9048-e71f6e379d60"
+              ]
+            ],
+            "callerTrace": [
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-079b1336dfaa4237bb106433998a2651",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6c76-79f6-9048-e71f6e379d60",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-6c76-79f6-9048-e71f6e379d60",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-6c76-79f6-9048-e71f6e379d60",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-6c76-79f6-9048-e71f6e379d60",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": true
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6c76-79f6-9048-e71f6e379d60",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "0B8DFF1C5A307347A0D8DE894766FECF2602C10D946FB440E0C0680B33FD8717",
+                  "Succeeded": null
+                }
+              ],
+              [
+                {
+                  "Kind": "key",
+                  "RunId": null,
+                  "Key": "creation-race-079b1336dfaa4237bb106433998a2651",
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6c76-779e-9312-c202032ab426",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "candidate",
+                  "RunId": "01a2493b-6c76-779e-9312-c202032ab426",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-forward",
+                  "RunId": "01a2493b-6c76-779e-9312-c202032ab426",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "append-result",
+                  "RunId": "01a2493b-6c76-779e-9312-c202032ab426",
+                  "Key": null,
+                  "Exists": null,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": false
+                },
+                {
+                  "Kind": "key",
+                  "RunId": "01a2493b-6c76-79f6-9048-e71f6e379d60",
+                  "Key": "creation-race-079b1336dfaa4237bb106433998a2651",
+                  "Exists": true,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6c76-779e-9312-c202032ab426",
+                  "Key": null,
+                  "Exists": false,
+                  "Version": null,
+                  "Digest": null,
+                  "Succeeded": null
+                },
+                {
+                  "Kind": "checkpoint",
+                  "RunId": "01a2493b-6c76-79f6-9048-e71f6e379d60",
+                  "Key": null,
+                  "Exists": true,
+                  "Version": 1,
+                  "Digest": "0B8DFF1C5A307347A0D8DE894766FECF2602C10D946FB440E0C0680B33FD8717",
+                  "Succeeded": null
+                }
+              ]
+            ],
+            "nativeStoreType": "OrcaCore.Providers.SqlServer.Internal.SqlServerWorkflowStore"
+          }
+        }
+      ]
+    }
+  ],
+  "sourceControls": {
+    "killed": 3,
+    "positiveFlankRows": 24,
+    "expectedFailedRows": 10,
+    "unaffectedMutationRows": 2,
+    "timeout": 0,
+    "survived": 0,
+    "uncovered": 0,
+    "compileError": 0,
+    "ignored": 0,
+    "scope": "InMemory; all nine corrected runs in controls-final"
+  },
+  "evidence": {
+    "path": "evidence/G02-local-evidence.zip",
+    "sha256": "a52573078f8c2db70205ee005bd04cac075aa38b99a6cbff40199a19621c0aa1",
+    "bytes": 67644,
+    "verifiedMembers": 36
+  },
+  "limitations": [
+    "Forced absent reads and serialized native appends, not overlapping SQL statement timing.",
+    "Fresh third service root, not fresh PID, database restart or package consumer.",
+    "No production changes, new model or SQL mutation coverage.",
+    "Final branch-head hosted qualification remains G08."
+  ]
+}
