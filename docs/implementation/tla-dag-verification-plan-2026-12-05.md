@@ -1,0 +1,71 @@
+# DAG orchestration verification plan
+
+Resumable plan for `codex/dag-tla-coverage`, checkout `C:/oc-dag-tla-plan`.
+Entry master: `b505c64f38d830535d429dd4fb26f9ba490df6f0` (2026-12-05).
+The completed E00–E08, D00–D07 and R00–R08 series are ancestors of this
+baseline. PR #44 and the architecture/DAG qualification in PR #58 also landed.
+The fifteen dirty paths in the primary X: checkout belong to separate work.
+
+The owner authorized sequential coverage work, saved plans, periodic master
+synchronization and Astra 6.2 reviews. This branch does not activate an old
+OpenSpec task, qualify a release, or authorize its own merge. Commissioned
+Astra reviews are technical reviews within this authoring session.
+
+## Execution and evidence
+
+Fetch master on entry, before each design/evidence review and coherent commit,
+and at least every thirty minutes. Integrate at a coherent checkpoint and repeat
+affected checks. Record current source, changed inputs and actual executed source
+separately; earlier qualification retains its original identity. Preserve all
+other checkouts and diagnostic artifacts. Use C: for new output; X: is full.
+
+Each case follows inventory/question, reviewed design, executable regression and
+controls, implementation if needed, actual evidence review, then a focused commit.
+Canonical requirements govern expected behavior. A synthetic corruption fixture
+is an integrity/recovery test, not evidence of an ordinary business transition or
+a supported user repair API. Do not amend contracts merely to accept current code.
+
+Capture compiled test discovery and exact executed names. Explicit worker and
+database cases are separate from ordinary tests; skipped rows earn no execution
+credit. Relational/process/package claims require the actual boundary. PostgreSQL
+is the production target; SQL Server is experimental. A small finite model checks
+its stated ordering and assumptions, not a verified refinement of the runtime.
+Normal TLC searches must finish with a nonempty explored state set and empty
+queue. Mutations/witnesses must violate exactly the named invariant; temporal
+controls must name their sole property. Timeouts are inconclusive.
+
+Store raw outputs in ignored `.codex-run/dag-coverage/`. Commit compact source
+identities, result summaries and review records; avoid TLC state databases and
+duplicated build trees. Final area completion requires actual final-head hosted
+checks and inspected artifacts. A green build alone is neither review approval
+nor whole-area completion. Keep the final read-only attestation outside its own
+commit to avoid a self-referential evidence loop.
+
+## Ordered cases
+
+The inventory refines scope before each design gate. Reuse fresh executions of
+adequate existing tests instead of adding duplicate tests/models.
+
+| Case | Question and boundary | State |
+| --- | --- | --- |
+| G00 — inventory | What do current canonical requirements, compiled tests, provider/process fixtures and two finite models actually cover? Review this matrix and G01 design. | Complete; two Astra reviews approve G01 tests-first. Fresh Hosting baseline: 92 passed, 15 explicit NotExecuted rows receive no credit. See G00-astra-review.md. |
+| G01 — integrity reconciliation | Can reconciliation clear a fault when an already-joined child's authoritative terminal output or cancellation cause contradicts its saved join? Preserve poison, slots and operation identity until authority agrees. | Design in review; no implementation credit. |
+| G02 — competing creation | Force two genuine relational hosts to observe the same absent start key; verify the single winner, exact replay and typed changed-input conflict with no losing writes. | Planned; existing relational replay is sequential. |
+| G03 — captured turns on relational stores | Does a prepared receipt survive capacity deferral while an old captured turn remains unable to use a replacement owner's larger limit? Reuse the in-memory schedule on genuine PostgreSQL and SQL Server. | Planned. |
+| G04 — prepared receipt authority | Model competing joins, changed authored rank, parent cancellation, capacity and turn/version changes without conflating a detached prepared input with current eligibility. Bind controls to native admission/receipt fixtures. | Planned; design review required. |
+| G05 — addressed observation | Audit cursor/recipient replacement, first usable wake, stale acknowledge and terminal wait subscribe/recheck. Reuse existing provider/process tests; add a finite model only for a distinct remaining ordering question. | Planned. |
+| G06 — installed public recovery | Exercise package-only public DAG start/replay/conflict, cold reopen, dependent typed output and cancellation against relational stores. ProjectReference process proof is a separate boundary. | Planned. |
+| G07 — exact qualification | Bind every required DAG model profile/configuration and native test name to actual source. Cover DAG hosting/process-probe/provider-certification inputs in CI, reject incomplete searches/empty selections/skips and wrong source. | Planned; existing workflow success is baseline evidence only. |
+| G08 — area closeout | Re-run the scoped final source, controls, provider/process/package checks and final-head hosted matrix; inspect artifacts and obtain Astra reviews. Update roadmap with explicit limitations. | Planned. |
+
+G00 inventory and case records live under `verification/tla/dag-coverage/`.
+The next action is G01's approved test-first authority check.
+
+## Entry synchronization
+
+- Fetched master at entry; created the branch directly from `b505c64f`.
+- Current master has all thirteen push workflows completed successfully, including
+  both dedicated DAG workflows. This confirms their configured checks only.
+- Existing F04 cancellation classification/replay repair is present. Progression
+  tasks 3.1 and 3.2 are checked complete in the current owning change; historical
+  open-task footers do not reopen them.

@@ -45,7 +45,7 @@ implementation as part of this authorization.
 | Ephemeral engine | Detailed cases E00–E08 below | Complete; [independent area verdict](../../verification/tla/ephemeral-coverage/E08-astra-review.md) and [final master integration review](../../verification/tla/ephemeral-coverage/E08-master-sync-astra-review.md) |
 | Durable execution and messaging | Later plan: competing commits, recovery, leases, waits/timers and step outcomes | Ephemeral area has a reviewed coverage record; refresh master and inventory existing work |
 | Durable resource governance | Later plan: grants, closure, resize, adoption and their execution seams | Plan this area from its current source and provider evidence |
-| DAG orchestration | Later plan: admission, child facts, cancellation, joins and worker recovery | Plan this area from its current source and owning changes |
+| DAG orchestration | [G00–G08 plan](tla-dag-verification-plan-2026-12-05.md): admission, child facts, cancellation, joins, observation and installed recovery | G00 inventory and G01 design reviewed on current master; G01 next. Historical E/D/R closeouts retain their recorded sources. |
 
 The later areas are an ordered backlog, not implementation tasks in this branch's
 current scope. Shared core changes needed for an ephemeral case stay with that
