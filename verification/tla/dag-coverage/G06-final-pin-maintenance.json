@@ -1,0 +1,55 @@
+{
+  "iterations": 6,
+  "changed": [
+    {
+      "path": "verification/tla/resource-coverage/R05-runtime-inventory.json",
+      "oldSha256": "60ac653a41ab8a2ae2921d1c5287524da3fc8f1ef6f6121991ab919eaa6c1f6e",
+      "newSha256": "1bf11f16636fc757eeb67e3846a41c53d446ceca0d753dcdffafd4ae0751221e"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R06-runtime-inventory.json",
+      "oldSha256": "02af42cb5db7d774db77b0773f4d07b8dc27c455760d62999ce4bdd6b0740f57",
+      "newSha256": "0c13d490a8aee0556e82ac7a8463e29114b0ee4f40d47fdafc76ef6e07138c92"
+    },
+    {
+      "path": "verification/tla/resource-coverage/R07-runtime-inventory.json",
+      "oldSha256": "70a572db98588de423c8ecea4d8ca1640ef236322575440b0735927f57233d92",
+      "newSha256": "9ad724696a39322391ad100b8eca7f1a0d94403bf149becf60f4dbc99b993a5f"
+    },
+    {
+      "path": "scripts/verification/test_resource_confirmation_controls.py",
+      "oldSha256": "4dc31c44c5e2b892ddf24a3c15b44eb899849747f8e516814a92924106a9fe91",
+      "newSha256": "789cebbb6e3210df2836182a36d66398e99d0def8f0ef4f9ca0e1cf7dd492750"
+    },
+    {
+      "path": "scripts/verification/test_resource_confirmation_qualification.py",
+      "oldSha256": "2096ac206c244b228b5c8555c0b375f64548a7c14b24226b725f349ed45b5556",
+      "newSha256": "ce15211fc2166f1bde48d4e8c9eb0ad875d7a59a7cdc8e02261d19bc7d6c3c81"
+    },
+    {
+      "path": "scripts/verification/test_resource_management_controls.py",
+      "oldSha256": "8446f87ffbc4be610065e4d1e7308da51886f32d695bb33d431b38a58ea07f2b",
+      "newSha256": "c0dd6c5e6e9729f4775114d4a6b990a59d3055a33e57094bedaa01ff81ee3ffa"
+    },
+    {
+      "path": "scripts/verification/test_resource_management_qualification.py",
+      "oldSha256": "6ad63e91637d4cfb1358cf52eabe2791a3fdb9927d366dec960e4ca48c566c7f",
+      "newSha256": "cb0be8d36ad90f245ce94cb1a036cbf68ea32562ceac5cc994df9f1fad3197f9"
+    },
+    {
+      "path": "scripts/verification/test_resource_settlement_controls.py",
+      "oldSha256": "8df068737caf5f6a805f4a805be2360dc4b697037770f687fed92db9f35a598b",
+      "newSha256": "3971df55ce7ff18b1cc61ea57eec92614f3f923fc9d5d5b29ca240b973dacb2a"
+    },
+    {
+      "path": "scripts/verification/test_resource_settlement_qualification.py",
+      "oldSha256": "b4b58b5e9a160f276ae12cd056c96092e54ee90a142cc8f996ae0f1e26244d9a",
+      "newSha256": "b885463307179d29ecbd28985bc8e8e36152f2511e4f69c207fe7c0780dcd857"
+    },
+    {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
+      "oldSha256": "6eb402b2076d2bc482874f7e7f1e92313ba87742de0bb476a40293d0f98cd081",
+      "newSha256": "82427d71be64874635a431db32c750061379d690d786508e9fde13e753123acb"
+    }
+  ]
+}

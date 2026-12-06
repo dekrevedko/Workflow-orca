@@ -1,3 +1,16 @@
+## Unreleased — DAG recovery and durable snapshot origin
+
+DAG reconciliation now retains an integrity fault when an already joined child's
+authoritative terminal result contradicts its saved join. Native admission version
+and turn-fence rejections return their defined retry outcomes; prepared input
+remains bound to its issuing coordinator across supported retries.
+
+Durable workflow snapshots derive StartedAt from the committed workflow start.
+Resume, cancellation and an already stale projection no longer move that public
+origin time. After a successful history read, the handle reuses the validated
+origin while checking the current projection on each snapshot request. Concurrent
+first requests can each read history, and failed reads can retry.
+
 ## Unreleased — durable resource management and recovery views
 
 Resource diagnostics now retain the complete original ticket group when a
