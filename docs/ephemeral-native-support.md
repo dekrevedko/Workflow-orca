@@ -1,9 +1,20 @@
 # Ephemeral Native AOT and trimming support
 
-Status: **published in 0.1.0-preview.3**. All twelve distribution packages are
-verified on NuGet.org and GitHub Packages. The selected ephemeral recipe passed
-all six cells, 384/384 cases, in [exact-asset qualification 40998543857](https://github.com/dekrevedko/Workflow-orca/actions/runs/40998543857).
-See [the publication record](releases/0.1.0-preview.3/published-2026-10-29.md).
+**Preview.4 qualification.** The bounded ephemeral recipe passed all six
+cells, 392 cases, using the exact published 0.1.0-preview.4 packages. Each cell
+verified the pinned source and all twelve release package hashes.
+[Release qualification](releases/0.1.0-preview.4/published-2026-12-05.md#native-qualification)
+
+| Native host | Self-contained JIT | Full trimming | Native AOT |
+|---|---:|---:|---:|
+| Windows Server 2025 / win-x64 | 84/84 | 56/56 | 56/56 |
+| Ubuntu 24.04 / linux-x64 | 84/84 | 56/56 | 56/56 |
+
+## Preview.3 qualification history
+
+Preview.3 passed all six cells, 384 cases, across the same hosts and modes.
+[Exact-asset qualification](https://github.com/dekrevedko/Workflow-orca/actions/runs/40998543857) ·
+[Preview.3 publication record](releases/0.1.0-preview.3/published-2026-10-29.md)
 
 The 2026-10-28 preparation status was **source-qualified; release pending**.
 Its historical source qualification requires the corrected
@@ -21,7 +32,7 @@ issue #13 remains closed. Its release package hashes match all six native report
 and all 360 product/build inputs match the released source. The
 [release preparation](release-0.1.0-preview.3.md) remains a dated planning record.
 
-## Qualified profiles
+## Ephemeral recipe and qualification limits
 
 [Native run 40762764617](https://github.com/dekrevedko/Workflow-orca/actions/runs/40762764617)
 used one exact candidate feed, external PackageReference-only consumers, fresh

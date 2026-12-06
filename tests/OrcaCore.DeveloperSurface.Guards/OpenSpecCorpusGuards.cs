@@ -5833,7 +5833,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string Preview4ReleaseStatusEdits =
         "docs/releases/0.1.0-preview.4/documentation-edits.json";
     private const string Preview4ReleaseStatusSha256 =
-        "50897571d3fd33dcfb1d022696721cdc579e31824ef2a48958f37a930fea1dc1";
+        "da5593eccb787775c7c629b8339961efb49b06770df3949334abd9559bfacce3";
 
     private static JsonElement ReadV1ReleaseStatusEdits(string root) =>
         ReadReleaseStatusEdits(root, V1ReleaseStatusEdits,

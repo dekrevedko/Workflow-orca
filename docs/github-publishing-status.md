@@ -2,13 +2,10 @@
 
 ## Latest published release
 
-As of 2026-11-23, the latest release is **0.1.0-preview.3**. All twelve packages were verified
-on NuGet.org and authenticated GitHub Packages. The release also includes the package files and
-`SHA256SUMS`. [Release assets](https://github.com/dekrevedko/Workflow-orca/releases/tag/v0.1.0-preview.3) ·
-[Publication and clean-consumer verification](releases/0.1.0-preview.3/published-2026-10-29.md)
-
-Subsequent durable recovery and FIFO resize fixes are available from source.
-[Current source verification](production-readiness.md#durable-source-verification)
+**0.1.0-preview.4** is published from `97dcd79e`. All twelve packages passed
+fresh-consumer checks on NuGet.org and authenticated GitHub Packages. Native
+qualification ran against the exact release assets before publication.
+[GitHub release](https://github.com/dekrevedko/Workflow-orca/releases/tag/v0.1.0-preview.4) · [Publication and clean-consumer verification](releases/0.1.0-preview.4/published-2026-12-05.md)
 
 The dated sections below record the status at each checkpoint.
 

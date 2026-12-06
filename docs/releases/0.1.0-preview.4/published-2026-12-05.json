@@ -1,0 +1,188 @@
+{
+  "version": "0.1.0-preview.4",
+  "sourceCommit": "97dcd79ef070f47d37ee8697458a3f59a7706772",
+  "sourceTree": "6dae800633ba982212859290697567c3c3f8805b",
+  "workflowCommit": "b505c64f38d830535d429dd4fb26f9ba490df6f0",
+  "workflowUrl": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47593733696",
+  "runAttempt": 1,
+  "releaseUrl": "https://github.com/dekrevedko/Workflow-orca/releases/tag/v0.1.0-preview.4",
+  "immutable": true,
+  "publishedAt": "2026-12-06T02:06:30Z",
+  "publishedDate": "2026-12-05",
+  "native": {
+    "cases": 392,
+    "sourceInputs": 411,
+    "harnessInputs": 23,
+    "cells": [
+      {
+        "os": "ubuntu-24.04",
+        "architecture": "x64",
+        "flavor": "aot",
+        "cases": 56,
+        "reportSha256": "d64930a4e9f8203f5360a71edb1f6672bfa70cb41698b3628feafd5dc2e4bc24"
+      },
+      {
+        "os": "ubuntu-24.04",
+        "architecture": "x64",
+        "flavor": "jit",
+        "cases": 84,
+        "reportSha256": "2fbd964a8c5e6261a67c81d5f17f08d3e32c4b2214a393d14c388eba3f479d97"
+      },
+      {
+        "os": "ubuntu-24.04",
+        "architecture": "x64",
+        "flavor": "trimmed",
+        "cases": 56,
+        "reportSha256": "f61ee0832f360cea3cfc041ed0a1a978a1d4e9cd39d4993a8c299246ab7772e3"
+      },
+      {
+        "os": "windows-2025",
+        "architecture": "x64",
+        "flavor": "aot",
+        "cases": 56,
+        "reportSha256": "58ac9565db77363cf273f6e56a268b62debb8c32c09932d1dea2439b5d425105"
+      },
+      {
+        "os": "windows-2025",
+        "architecture": "x64",
+        "flavor": "jit",
+        "cases": 84,
+        "reportSha256": "38cf20c96fafcd49600f55cd05cea1d321ee9bb0e3f3319ab48b0618db40433f"
+      },
+      {
+        "os": "windows-2025",
+        "architecture": "x64",
+        "flavor": "trimmed",
+        "cases": 56,
+        "reportSha256": "2fd996028dd8d53345014e6e5219b5ffb09d68fcd80990b71d9f012030a306e9"
+      }
+    ],
+    "evidence": "native-qualification-v0.1.0-preview.4.zip",
+    "evidenceSha256": "76bee2e138c99a45ea7342b4581d8116b88af2105b9a5583293e112d0d0da501"
+  },
+  "acceptance": {
+    "criteria": 34,
+    "compiledRows": 94,
+    "packedJourneys": [
+      "DAG",
+      "protected companion"
+    ]
+  },
+  "registry": {
+    "nugetOrgJob": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47593733696/job/145914573338",
+    "githubPackagesJob": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47593733696/job/145914573323",
+    "consumerResult": 42,
+    "nugetOrgLocalVerification": true,
+    "githubPackagesMatchedReleaseSha256": true
+  },
+  "packages": [
+    {
+      "id": "OrcaCore",
+      "nugetUrl": "https://www.nuget.org/packages/OrcaCore/0.1.0-preview.4",
+      "releaseSha256": "87360be3daf9a99bf6d7f064e9a39214a582bc95ca595dc2d95d4f1b79943955",
+      "nugetOrgSignedArchiveSha256": "4dd599400959b0d8fab06322085283823fb93b392463f3395604feaa644091b8",
+      "dllSha256": {
+        "lib/net10.0/OrcaCore.dll": "78228c61a725d42ad6cede7460669b119a3cf8cdecccf7ef9a6c8c3c178184e7"
+      }
+    },
+    {
+      "id": "OrcaCore.Core",
+      "nugetUrl": "https://www.nuget.org/packages/OrcaCore.Core/0.1.0-preview.4",
+      "releaseSha256": "23353e198a4868998df1053ac9b826fd33fdd263679cdde76cc0527b5b745b9d",
+      "nugetOrgSignedArchiveSha256": "7872032edf541f098ef0a4d08c19849c7ce51bc8f811aa3f7c341922c00db6af",
+      "dllSha256": {
+        "lib/net10.0/OrcaCore.Core.dll": "7052c2c5084855e8c8fc12aa5de7080dc5e6199a5f036a2e2e8f1896015679f6"
+      }
+    },
+    {
+      "id": "OrcaCore.Engine.Ephemeral",
+      "nugetUrl": "https://www.nuget.org/packages/OrcaCore.Engine.Ephemeral/0.1.0-preview.4",
+      "releaseSha256": "293c89217f1bb0a565bf610561271d842314eaaecc298fb1942499fb3fb54719",
+      "nugetOrgSignedArchiveSha256": "5d4974f090574df870021fc512852279e74fafefd4892c341ffcebd38d8d8196",
+      "dllSha256": {
+        "lib/net10.0/OrcaCore.Engine.Ephemeral.dll": "fafbca651e933469e1e7f15027e3693bc724bba2e3a9aea859c7caeadb782676"
+      }
+    },
+    {
+      "id": "OrcaCore.Runtime.Protocol",
+      "nugetUrl": "https://www.nuget.org/packages/OrcaCore.Runtime.Protocol/0.1.0-preview.4",
+      "releaseSha256": "9074df55522e2e246e9600863496999060b5d17568a61ba81ab7e73387283a18",
+      "nugetOrgSignedArchiveSha256": "a7a1a84659b2bd2d1b1d127e459a86a28a2e5bdb3629e282036f74d5d2e6b5ee",
+      "dllSha256": {
+        "lib/net10.0/OrcaCore.Runtime.Protocol.dll": "656429531200e781c8d5ebedba9d0274aed1456c783ef52551b1f5321b5c7266"
+      }
+    },
+    {
+      "id": "OrcaCore.Provider.Abstractions",
+      "nugetUrl": "https://www.nuget.org/packages/OrcaCore.Provider.Abstractions/0.1.0-preview.4",
+      "releaseSha256": "ed56b04bb73bc7afddedcb902caf45084830a5a845eae63e359d4b18c003cd41",
+      "nugetOrgSignedArchiveSha256": "2fafda816c523dbf7ec14e1bf4431775d3c9b25c56fa499c5fd542635650e29a",
+      "dllSha256": {
+        "lib/net10.0/OrcaCore.Provider.Abstractions.dll": "df59542935a7f3d4905c5bfa1558df8f1b9b5238d88c9307b7fd8fccd46be180"
+      }
+    },
+    {
+      "id": "OrcaCore.Engine.Durable",
+      "nugetUrl": "https://www.nuget.org/packages/OrcaCore.Engine.Durable/0.1.0-preview.4",
+      "releaseSha256": "161429c25f18c7beeb2f93a7d1cf080ed50d386db39afe56ab7ed6126c80c233",
+      "nugetOrgSignedArchiveSha256": "a1fd39c05bcc4793b53615aecd0940c4ae5db275571d74d6f4773d518d915c49",
+      "dllSha256": {
+        "lib/net10.0/OrcaCore.Engine.Durable.dll": "b596e3d229fcd584a09324e451f479d8f359f7437de57bde1baa75999eead2bd"
+      }
+    },
+    {
+      "id": "OrcaCore.Durable.Hosting",
+      "nugetUrl": "https://www.nuget.org/packages/OrcaCore.Durable.Hosting/0.1.0-preview.4",
+      "releaseSha256": "dde199957eadfc895ced9114d7649be80178b0700c7757f7d885410c60901566",
+      "nugetOrgSignedArchiveSha256": "5e5cc163c522f91e4b9cd5f6b5955a1e24608afa93757f8732bd4984bfcfc2cc",
+      "dllSha256": {
+        "lib/net10.0/OrcaCore.Durable.Hosting.dll": "a40a8f2e93dc4319f3fa6fede2d2b5114d9e6deb0275dfdc647cf6bfe4ec6d43"
+      }
+    },
+    {
+      "id": "OrcaCore.Providers.InMemory",
+      "nugetUrl": "https://www.nuget.org/packages/OrcaCore.Providers.InMemory/0.1.0-preview.4",
+      "releaseSha256": "d05f9466a09eefb1cc82539e77ce6f8bb567c733531fbdbc0cf94db202dd555b",
+      "nugetOrgSignedArchiveSha256": "a96946beeff14319ec7d781f3dac0c3ba293383f644f87addf933d591ba00a2a",
+      "dllSha256": {
+        "lib/net10.0/OrcaCore.Providers.InMemory.dll": "aa37f2d5d1afc9d769fa720626f2211b4fce0de963f9d3bbe7f457d21f71a5c3"
+      }
+    },
+    {
+      "id": "OrcaCore.Providers.PostgreSql",
+      "nugetUrl": "https://www.nuget.org/packages/OrcaCore.Providers.PostgreSql/0.1.0-preview.4",
+      "releaseSha256": "72ea53738d296de50ff20584884c47625f460d73394963439cbdd7eab920a8f7",
+      "nugetOrgSignedArchiveSha256": "5a8587bc866bdebdf8f1bb9912247652173b41c87636e2a8eea3d4cda8f6ec9a",
+      "dllSha256": {
+        "lib/net10.0/OrcaCore.Providers.PostgreSql.dll": "7b7c41145c14c8b0904900bb56b6e8cc7613b8363f45f18152218fadf883a464"
+      }
+    },
+    {
+      "id": "OrcaCore.Providers.SqlServer",
+      "nugetUrl": "https://www.nuget.org/packages/OrcaCore.Providers.SqlServer/0.1.0-preview.4",
+      "releaseSha256": "2971b3f0ebb3e11206cd78568da043832173ec2ed2a2e002052860daa1b058aa",
+      "nugetOrgSignedArchiveSha256": "6b91d8f0b8613d98cf88d8b028c2670e6513751574e933ad0c41662040ec6afd",
+      "dllSha256": {
+        "lib/net10.0/OrcaCore.Providers.SqlServer.dll": "3ccc2d09dd0d6d31b78de543640fa5098fd9c342ddfeec321e5376a65d4eb65e"
+      }
+    },
+    {
+      "id": "OrcaCore.Dag",
+      "nugetUrl": "https://www.nuget.org/packages/OrcaCore.Dag/0.1.0-preview.4",
+      "releaseSha256": "f56d4724378ca65702c58a98ed8990c6e75a1e9c4bca9fbfed5b3e0db4811f1c",
+      "nugetOrgSignedArchiveSha256": "fe3d526e37b8fb77c6f44bec0ca1c2fa63280449ea36485add049268ee5bc161",
+      "dllSha256": {
+        "lib/net10.0/OrcaCore.Dag.dll": "466f25ebb376acaa911515d71c1edff16954379fe4ae5126af1a6608b627b826"
+      }
+    },
+    {
+      "id": "OrcaCore.Dag.Hosting",
+      "nugetUrl": "https://www.nuget.org/packages/OrcaCore.Dag.Hosting/0.1.0-preview.4",
+      "releaseSha256": "10b51907e92704ec4c223a98cb16717ad97a981d30c8ed1191ede8dde8f48f26",
+      "nugetOrgSignedArchiveSha256": "199d8b5c3b3c6f9ce878bb563f62d131e9f5d2a9097d4261dd4e79bacbc73e49",
+      "dllSha256": {
+        "lib/net10.0/OrcaCore.Dag.Hosting.dll": "ef54bf18ad198c227acf43240bd0c5892e78fecfb3d0ca3ceb5be6b9dc6a63ff"
+      }
+    }
+  ]
+}
