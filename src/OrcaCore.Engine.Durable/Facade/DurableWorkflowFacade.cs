@@ -534,6 +534,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         CancellationToken cancellationToken)
     {
         var snapshot = await GetProjectionAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false);
+        var startedAt = await GetStartedAtAsync(binding, cancellationToken).ConfigureAwait(false);
         var terminal = IsTerminal(snapshot.Status);
         CheckpointWrite? checkpoint = null;
         DurableExecutionEnvelopeV2? envelope = null;
@@ -550,7 +551,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             snapshot.DefinitionVersion,
             binding.DefinitionFingerprint,
             snapshot.Status,
-            snapshot.CreatedAt,
+            startedAt,
             terminal ? snapshot.UpdatedAt : null,
             string.IsNullOrWhiteSpace(snapshot.EndOutcomeName)
                 ? null
@@ -560,6 +561,20 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                 .Select(wait => MapWait(wait, checkpoint!, envelope!))
                 .OfType<global::OrcaCore.ActiveWaitSnapshot>()
                 .ToArray());
+    }
+
+    private async ValueTask<DateTimeOffset> GetStartedAtAsync(InstanceBinding binding, CancellationToken cancellationToken)
+    {
+        if (binding.ReadStartedAt() is { } cached) return cached;
+        // Checkpoints may omit aggregate dates and a summary may already have drifted.
+        // Resolve the immutable origin once per handle without changing command/driver paths.
+        var history = await eventStore.LoadTailAsync(new WorkflowStreamId(binding.InstanceId), StreamVersion.Empty,
+            cancellationToken).ConfigureAwait(false);
+        if (history.FirstOrDefault() is not WorkflowStartedEvent start ||
+            !start.InstanceId.Equals(binding.InstanceId) || !start.DefinitionId.Equals(binding.DefinitionId) ||
+            !start.DefinitionVersion.Equals(binding.DefinitionVersion) || history.Skip(1).Any(fact => fact is WorkflowStartedEvent))
+            throw new InvalidDataException("The durable instance has no unique bound start event.");
+        return binding.RememberStartedAt(start.OccurredAt);
     }
 
     private async ValueTask<object?> GetStateAsync(
@@ -861,7 +876,16 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         DefinitionId DefinitionId,
         DefinitionVersion DefinitionVersion,
         DefinitionFingerprint DefinitionFingerprint,
-        Type StateType);
+        Type StateType)
+    {
+        private readonly object startGate = new();
+        private DateTimeOffset? startedAt;
+        internal DateTimeOffset? ReadStartedAt() { lock (startGate) return startedAt; }
+        internal DateTimeOffset RememberStartedAt(DateTimeOffset value)
+        {
+            lock (startGate) return startedAt ??= value;
+        }
+    }
     private sealed record StartBinding(
         InstanceId InstanceId,
         DefinitionId DefinitionId,

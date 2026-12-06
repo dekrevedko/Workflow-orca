@@ -763,6 +763,8 @@ public sealed class FakeWorkflowEventStore :
             Payload = [.. checkpoint.Payload],
             RuntimeState = new WorkflowRuntimeCheckpointState
             {
+                CreatedAt = checkpoint.RuntimeState.CreatedAt,
+                UpdatedAt = checkpoint.RuntimeState.UpdatedAt,
                 ActiveTimers = checkpoint.RuntimeState.ActiveTimers.Select(timer => timer with { }).ToArray(),
                 ActiveWaits = checkpoint.RuntimeState.ActiveWaits.Select(wait => wait with { }).ToArray(),
                 ActiveResourceTickets = checkpoint.RuntimeState.ActiveResourceTickets.Select(ticket => ticket with { }).ToArray(),

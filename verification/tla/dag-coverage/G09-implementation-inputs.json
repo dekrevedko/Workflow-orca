@@ -1,0 +1,67 @@
+{
+  "phase": "G09 implementation checkpoint",
+  "base": "8af1fec830000322d49f7d7b198cbaa961fce69b",
+  "rule": "Current source identities; historical test receipts retain their actual executed source. API/live bookkeeping/final-head CI remain pending.",
+  "files": [
+    {
+      "path": "src/OrcaCore.Engine.Durable/Aggregates/DurableLifecycleCommandHandler.cs",
+      "sha256": "33ec09c5e4ca27335c3980eebdd74fea8d429f2d59766408673b2784bd587483"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Aggregates/DurableWorkflowAggregate.cs",
+      "sha256": "ea808b97d10a41aec2a74fe80da93b791d51d85c52eac6222a9b5de47beb02c5"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableAggregateLoader.cs",
+      "sha256": "a8d63dc8c482ecacddcb5695f45ae0911f8d33e8b52103fee5da04f3354c0874"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Execution/DurableCheckpointMapper.cs",
+      "sha256": "0669261b4cffcd9560d4501587488570cb847c457cf23f3d0a3083a3c7c493b1"
+    },
+    {
+      "path": "src/OrcaCore.Provider.Abstractions/ProviderCommitContracts.cs",
+      "sha256": "9259b10b5d9528292ea0d060ec0bdd0da490ebf439cd0c2edca5c8bded1bdb63"
+    },
+    {
+      "path": "src/OrcaCore.Providers.InMemory/InMemoryWorkflowProvider.cs",
+      "sha256": "8da36335b9039ed7c0a21f3e349675c8b3829d79f89568ce35bd1933a7f27d31"
+    },
+    {
+      "path": "src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStateEngine.cs",
+      "sha256": "955f27bf162b24fa2cba6d7474bf7014c4d67c07fca7e1c6e644dac6106c574a"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableResumeMetadataTests.cs",
+      "sha256": "f994e0fb857c0046321f66f306b36c19f002550b28c11d92772cfb9d82bc3f5b"
+    },
+    {
+      "path": "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableCreationTimeTests.cs",
+      "sha256": "03d7c2cadd92e39700e4b5b38ade340c57dd5ce7a41da1940f25e21574e4fe17"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/DurableCreationTimeCertification.cs",
+      "sha256": "457c4cc2cbb8f46ec68babc68a26e54d30fae282720a7fe1a95c430d295f39a6"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.cs",
+      "sha256": "90e64f6410a1d1c036dfb3a3e18e483864be20ac0b2e769e5d80fcc61386a061"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InMemoryCreationTimeTests.cs",
+      "sha256": "fd0a8f0d2f49ad584279d6ac27068832263af141a1577f572b0fffb185eac14a"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlCreationTimeTests.cs",
+      "sha256": "cc881706a4c0f91d6988c89d87b5f57518a8c4af34d004053d7840ea870a5a20"
+    },
+    {
+      "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerCreationTimeTests.cs",
+      "sha256": "bee30b99982d16e4e0700d0124a673aa9e5562aef98139408da8ccb443743da1"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs",
+      "sha256": "63f3506358829a40e8ac7c2ae94b2215a118afd80b2f456552e7e25984d0b7ad"
+    }
+  ]
+}

@@ -24,7 +24,7 @@
     "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DurableContinuation_StaleOwner(schedule: Takeover)"
   ],
   "sourceTestPath": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-  "sourceTestSha256": "7b8c26e7a0aa926a4fed9b5117695df39c8f3209ecaf007c99aa503811db34b6",
+  "sourceTestSha256": "158b97e2b6df070d3b6ef1c3b42d9d0c3abf677f282f693e7c4e59068f01526d",
   "sourceInputs": [
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
@@ -44,15 +44,15 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.cs",
-      "sha256": "230d9b9f275cbb9f399f2a113cf232ba2d62dae7a97dcf9c60db4e3d7240c092"
+      "sha256": "90e64f6410a1d1c036dfb3a3e18e483864be20ac0b2e769e5d80fcc61386a061"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-      "sha256": "7b8c26e7a0aa926a4fed9b5117695df39c8f3209ecaf007c99aa503811db34b6"
+      "sha256": "158b97e2b6df070d3b6ef1c3b42d9d0c3abf677f282f693e7c4e59068f01526d"
     },
     {
       "path": "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs",
-      "sha256": "9b02d1e73347fa69988ead773a634aab70f9316bd99ec454d3643b4417020ac1"
+      "sha256": "63f3506358829a40e8ac7c2ae94b2215a118afd80b2f456552e7e25984d0b7ad"
     }
   ]
 }

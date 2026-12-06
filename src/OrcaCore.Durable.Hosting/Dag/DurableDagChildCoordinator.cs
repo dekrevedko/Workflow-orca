@@ -126,7 +126,7 @@ internal sealed class DurableDagChildCoordinator(IWorkflowEventStore store, Dura
         _ => throw new InvalidDataException("DAG join is not authoritative terminality.")
     };
 
-    private static void ValidateJoined(DagRunNodeStateV1 node, DurableDagChildFact fact)
+    internal static void ValidateJoined(DagRunNodeStateV1 node, DurableDagChildFact fact)
     {
         // An old winner identifies the child but not the issuer. Its already-committed
         // classification may take either legal cancellation form. All other facts still match exactly.

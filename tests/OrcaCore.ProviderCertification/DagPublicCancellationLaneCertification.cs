@@ -155,16 +155,16 @@ public static partial class DagRunCertification
         workerProbe.Inbox = worker.Services.GetRequiredService<IWorkflowInboxStore>();
         var outbox = worker.Services.GetRequiredService<CancellationJoinHold>();
         var definition = scheduler.Services.GetRequiredService<IDagDefinitionRegistry>().Register(plan).GetHandleOrThrow();
-        await worker.StartAsync(token);
-        Volatile.Write(ref captureMeter, 1);
-        await scheduler.StartAsync(token);
-        Volatile.Write(ref captureMeter, 0);
-        Assert.NotNull(owner);
         var cancelStarted = false;
         using var canceller = FacadeHost(SchedulerProvider(), cancelProbe, child, dagLimit: 1);
         var cancelDefinition = canceller.Services.GetRequiredService<IDagDefinitionRegistry>().Register(plan).GetHandleOrThrow();
         try
         {
+            await worker.StartAsync(token);
+            Volatile.Write(ref captureMeter, 1);
+            await scheduler.StartAsync(token);
+            Volatile.Write(ref captureMeter, 0);
+            Assert.NotNull(owner);
             var run = (await definition.StartOrGetAsync(0,
                 StartIdempotencyKey.Create("cancel-lane-" + Guid.NewGuid().ToString("N")), token)).GetHandleOrThrow();
             target = run.RunId.Value;
@@ -196,6 +196,7 @@ public static partial class DagRunCertification
             Assert.Equal(1, joinPressure.InternalDagClaimedCount);
             Assert.Equal(0, joinPressure.DagObserverClaimedCount);
             Assert.Equal(0, joinPressure.ExternalOutboxClaimedCount);
+            outbox.ReleaseExternal.TrySetResult();
             var childProjection = (await worker.Services.GetRequiredService<IWorkflowProjectionStore>().GetAsync(rootWait.InstanceId, token)).Value;
             Assert.Equal(WorkflowInstanceStatus.Cancelled, childProjection.Status);
             var cancellation = await FacadeReadAsync(workerProbe.Inner, target, token);
@@ -260,12 +261,14 @@ public static partial class DagRunCertification
         }
         finally
         {
+            Volatile.Write(ref captureMeter, 0);
             releaseCancelRead.Set();
             finishLateRead.Set();
             releaseOld.Set();
             releaseHealthy.Set();
             outbox.ReleaseCancel.TrySetResult();
             outbox.ReleaseJoin.TrySetResult();
+            outbox.ReleaseExternal.TrySetResult();
             if (cancelStarted) await StopFacadeHost(canceller);
             await StopFacadeHost(scheduler);
             await StopFacadeHost(worker);
@@ -281,10 +284,15 @@ public static partial class DagRunCertification
         internal TaskCompletionSource JoinDispatched { get; } = NewSignal();
         internal TaskCompletionSource<OutboxWrite> HeldJoin { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource ReleaseJoin { get; } = NewSignal();
+        internal TaskCompletionSource ReleaseExternal { get; } = NewSignal();
         public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(int maxCount, CancellationToken token) =>
             throw new InvalidOperationException("The shipped pumps must claim through their lane.");
         public async Task<IReadOnlyList<OutboxWrite>> ClaimAsync(OutboxClaimRequest request, CancellationToken token)
         {
+            // Lifecycle publications share the external lane. Keep that independent
+            // pump before its native claim while sampling the held DAG claims.
+            if (request.KindSelector?.Matches("workflow-lifecycle-v1") != false)
+                await ReleaseExternal.Task.WaitAsync(token);
             var claimed = await inner.ClaimAsync(request, token);
             var cancel = claimed.FirstOrDefault(write => write.Kind == "dag-child-cancel-v1" && write.DagRunOwner == target());
             if (cancel != null && Interlocked.CompareExchange(ref heldCancel, 1, 0) == 0)

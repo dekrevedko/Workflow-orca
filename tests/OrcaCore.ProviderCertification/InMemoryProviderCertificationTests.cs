@@ -237,6 +237,15 @@ public sealed class InMemoryProviderCertificationTests : ContinueAsNewCertificat
     }
 
     [Fact]
+    public async Task DagObservers_RecipientReplacementRejectsLateOldCleanup()
+    {
+        var clock = new DagCertificationTimeProvider();
+        using var provider = InMemoryProviderPorts.Create(clock);
+        await DagRunCertification.ObserverRecipientReplacementAsync(provider.EventStore, provider.EventStore,
+            clock.GetUtcNow, clock.Advance, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task DagConcurrentLeaseRequests_AreSerialized()
     {
         using var provider = InMemoryProviderPorts.Create();
