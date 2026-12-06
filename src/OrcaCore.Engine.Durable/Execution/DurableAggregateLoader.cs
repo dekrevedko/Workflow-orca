@@ -40,6 +40,8 @@ internal sealed class DurableAggregateLoader
             .ConfigureAwait(false);
 
         var checkpoint = checkpointOption.HasValue ? DurableCheckpointMapper.ToAggregateCheckpoint(checkpointOption.Value) : null;
+        if (checkpoint is not null)
+            checkpoint = await RestoreDatesAsync(instanceId, checkpoint, cancellationToken).ConfigureAwait(false);
         var aggregate = DurableWorkflowAggregate.Rehydrate(
             instanceId,
             checkpoint,
@@ -66,6 +68,47 @@ internal sealed class DurableAggregateLoader
             _ => false
         }));
         return new(checkpointOption, aggregate, needsReload, needsReload is null ? null : tail);
+    }
+
+    private async Task<DurableAggregateCheckpoint> RestoreDatesAsync(
+        InstanceId instanceId, DurableAggregateCheckpoint checkpoint, CancellationToken token)
+    {
+        if (!instanceId.Equals(checkpoint.InstanceId))
+            throw new InvalidDataException("Checkpoint creation metadata belongs to another instance.");
+        var version = checkpoint.StreamVersion.Value;
+        if (version == 0)
+        {
+            if (checkpoint.CreatedAt is not null || checkpoint.UpdatedAt is not null)
+                throw new InvalidDataException("A zero-version checkpoint cannot contain established creation metadata.");
+            return checkpoint;
+        }
+        if (checkpoint.CreatedAt is not null && checkpoint.UpdatedAt is not null)
+            return checkpoint;
+
+        // Legacy metadata is reconstructed at the captured W only. This independent
+        // lookup must not adopt a later head or replace the already selected suffix.
+        var history = await eventStore.LoadTailAsync(new(instanceId), StreamVersion.Empty, token).ConfigureAwait(false);
+        if (version > history.Count)
+            throw new InvalidDataException("The committed history does not cover the checkpoint creation metadata.");
+        var limit = checked((int)version);
+        for (var index = 0; index < limit; index++)
+        {
+            var fact = history[index];
+            if (fact is null || !instanceId.Equals(fact.InstanceId) || index > 0 && fact is WorkflowStartedEvent)
+                throw new InvalidDataException("The checkpoint prefix has an ambiguous or foreign creation origin.");
+        }
+        if (history[0] is WorkflowStartedEvent start)
+        {
+            if (checkpoint.DefinitionId is { } definition && !definition.Equals(start.DefinitionId) ||
+                checkpoint.DefinitionVersion is { } definitionVersion && !definitionVersion.Equals(start.DefinitionVersion))
+                throw new InvalidDataException("The committed creation origin does not match the checkpoint definition.");
+        }
+        else if (checkpoint.DefinitionId is not null || checkpoint.DefinitionVersion is not null)
+            throw new InvalidDataException("A bound checkpoint has no first committed workflow start.");
+
+        // A pair is recovered together, including contradictory partial hints. Unbound
+        // bookkeeping retains its existing first-fact semantics without gaining identity.
+        return checkpoint with { CreatedAt = history[0].OccurredAt, UpdatedAt = history[limit - 1].OccurredAt };
     }
 }
 
