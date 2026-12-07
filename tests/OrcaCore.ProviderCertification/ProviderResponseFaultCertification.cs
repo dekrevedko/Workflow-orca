@@ -350,6 +350,23 @@ public static class ProviderResponseFaultCertification
         var binding = (await cold.Fixture.StartIdempotencyStore.GetStartedAsync(key.Value, token)).Value;
         binding.Should().BeEquivalentTo(Assert.Single(batch.StartIdempotencyOperations));
     }
+
+    public static async Task<object> ResumePendingStartAsync<TInput, TOutput>(Func<IServiceCollection> create,
+        DurableWorkflowDefinition<TInput, TOutput> definition, TInput input, TOutput expectedOutput,
+        StartIdempotencyKey key, InstanceId expectedInstance, CancellationToken token)
+    {
+        await using var cold = await Root.CreateAsync(create(), token);
+        var result = Assert.IsType<WorkflowStartResult<WorkflowInstanceHandle<TOutput>>.Accepted>(
+            await cold.Registry.Register(definition).GetHandleOrThrow().StartOrGetAsync(input, key, token));
+        Assert.True(result.WasExisting); Assert.Equal(expectedInstance, result.Handle.InstanceId);
+        var output = await result.WaitForOutputAsync(token);
+        Assert.Equal(expectedOutput, output);
+        var facts = await History(cold, expectedInstance, token);
+        Assert.Single(facts.OfType<WorkflowStartedEvent>()); Assert.Single(facts.OfType<WorkflowCompletedEvent>());
+        Assert.Single(facts.OfType<WorkflowTerminalEvent>());
+        Assert.Equal(WorkflowInstanceStatus.Completed, (await cold.Fixture.EventStore.LoadCheckpointAsync(expectedInstance, token)).Value.Status);
+        return new { result.WasExisting, instance = result.Handle.InstanceId.Value, output, facts = facts.Select(f => f.GetType().Name) };
+    }
     private static StartCut ArmStart(Root root, StartIdempotencyKey key, bool commit)
     {
         var cut = new StartCut();

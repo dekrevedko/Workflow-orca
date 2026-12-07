@@ -129,7 +129,7 @@ public static class ProviderNativeFaultCertification
         return new(Append, VerifyAppend, batch, canary, dag.Subscription);
     }
 
-    private static async Task VerifyWorkflowAsync(IWorkflowEventStore reader, ProviderCommitBatch batch, CancellationToken token)
+    public static async Task VerifyWorkflowAsync(IWorkflowEventStore reader, ProviderCommitBatch batch, CancellationToken token)
     {
         (await reader.LoadTailAsync(batch.StreamId, StreamVersion.Empty, token)).Should().BeEquivalentTo(batch.Events, o => o.WithStrictOrdering());
         (await reader.LoadCheckpointAsync(batch.StreamId.InstanceId, token)).Value.Should().BeEquivalentTo(batch.Checkpoint);

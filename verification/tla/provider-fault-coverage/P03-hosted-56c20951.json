@@ -1,0 +1,654 @@
+{
+  "verdict": "APPROVE hosted P03 only, two provider jobs and one digest-comparator control job",
+  "head": "56c20951c5ce685e8e01f445ef42e7892bc673c5",
+  "tree": "d411e150d49f37b2ba7c4d5b709b59481b1bef1c",
+  "runId": 47771777140,
+  "attempt": 1,
+  "pr": 65,
+  "base": "3980eaf793716f92a956f9c1651d0cd71dc4200f",
+  "uniqueSourcePaths": 4629,
+  "distinctBlobs": 4429,
+  "jobs": [
+    {
+      "job": "P03 native (SqlServer)",
+      "jobId": 146469679769,
+      "checkId": 146469679769,
+      "checkout": "56c20951c5ce685e8e01f445ef42e7892bc673c5",
+      "artifact": "provider-fault-P03-SqlServer-1",
+      "artifactId": 16038004054,
+      "serviceDigest": "sha256:58dd21b1847d8becdbaf536ec0de7119ae6ee1681f995a32867b343d9acc93a1",
+      "bytes": 304653,
+      "members": {
+        "P03/build.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03/build.stdout": {
+          "sha256": "bf581c313498700acdf54a81cd7d53ac06a05362d617b45ebd8ea353bfd3daa6",
+          "bytes": 4747
+        },
+        "P03/commands.json": {
+          "sha256": "317f7ae9a006fbfbd7fdcdfdc8108ccedf38a15427c480005a2a260e816b7cab",
+          "bytes": 3206
+        },
+        "P03/compile.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03/compile.stdout": {
+          "sha256": "a172bb44c80601ee4c4bd97ca5f7952b157c44e50e950489a59b8610c0e8e0bd",
+          "bytes": 28766
+        },
+        "P03/discovery.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03/discovery.stdout": {
+          "sha256": "c5aecc42cf641ac263b1d7eafb24231dea312dd88deb98cf2d50d630b8fe6f54",
+          "bytes": 44192
+        },
+        "P03/native.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03/native.stdout": {
+          "sha256": "2971a7458b8b74f38f829d792771461724537d63375afbfc09ed3bc8a697ef4b",
+          "bytes": 481
+        },
+        "P03/qualification.json": {
+          "sha256": "48bc0dc2e381427601e43cfb2104fc4ef9a23ba1ec6b05357c783b67bcab9982",
+          "bytes": 171990
+        },
+        "P03/results.trx": {
+          "sha256": "7433bb55dddbf9b9ee442a31a9dde72265b19f8f837cd762643fd8a52382b37d",
+          "bytes": 177812
+        },
+        "P03/shared-compile.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03/shared-compile.stdout": {
+          "sha256": "cbddab7ef2793795f58803d3ccc0dec51fc934fdad47eec3f0b024cd0e85627f",
+          "bytes": 102345
+        },
+        "P03/source-inputs.json": {
+          "sha256": "1c728c401971f55525ad9dd47fcee0a4dcc79f6cb9f244ce2de3a72c1d7748b2",
+          "bytes": 943503
+        },
+        "P03-gate-controls/P03-SqlServer/candidate.trx": {
+          "sha256": "72c31f63b22d92d8c2e5670fe51334138c50cb42d8640ae585250080378060f0",
+          "bytes": 177993
+        },
+        "P03-gate-controls/child-nonzero.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-gate-controls/child-nonzero.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-gate-controls/child-positive.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-gate-controls/child-positive.stdout": {
+          "sha256": "356407fad14de3b6f496ee32dfbb12e756cfaa2f8e6af37552bf061219ffc505",
+          "bytes": 16
+        },
+        "P03-gate-controls/child-timeout-fallback.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-gate-controls/child-timeout-fallback.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-gate-controls/commands.json": {
+          "sha256": "5c0dadcc45bee2a0ebe91c2d25307545c6b9b75840a9022b80676101b504f10c",
+          "bytes": 1631
+        },
+        "P03-gate-controls/controls.json": {
+          "sha256": "8c5059a8ef46cea2510c6a62197344d4d005e1f9f51f58550ae06031eec00be6",
+          "bytes": 9002
+        }
+      },
+      "sourceInputsSha256": "1c728c401971f55525ad9dd47fcee0a4dcc79f6cb9f244ce2de3a72c1d7748b2",
+      "qualificationSha256": "48bc0dc2e381427601e43cfb2104fc4ef9a23ba1ec6b05357c783b67bcab9982",
+      "colderInitObservations": [
+        {
+          "schedule": "MigrationLock",
+          "actors": [
+            "Hosted",
+            "Public"
+          ],
+          "evaluationsBeforeCommit": 2,
+          "precommitW": 1,
+          "checkpointAbsent": true,
+          "evaluationsAfterTerminalRetry": 2,
+          "retryWasExisting": true
+        }
+      ],
+      "names": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerInitializationFaultTests.AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerInitializationFaultTests.CompetingFreshHosts_WaitForNativeMigrationLock_ThenSupportColdRetry"
+      ],
+      "counters": {
+        "total": "2",
+        "executed": "2",
+        "passed": "2",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "trxSha256": "7433bb55dddbf9b9ee442a31a9dde72265b19f8f837cd762643fd8a52382b37d",
+      "nativeCommittedControls": 0,
+      "artifactExpectedReds": 29,
+      "restoredPositives": 29,
+      "launcherChecks": 3,
+      "nativeCommands": 5,
+      "outputDlls": 107
+    },
+    {
+      "job": "P03 native (PostgreSql)",
+      "jobId": 146469679921,
+      "checkId": 146469679921,
+      "checkout": "56c20951c5ce685e8e01f445ef42e7892bc673c5",
+      "artifact": "provider-fault-P03-PostgreSql-1",
+      "artifactId": 16039815196,
+      "serviceDigest": "sha256:ac890850474d79c1351f95c720b4569c6e3cebd7d824de02955804487866a267",
+      "bytes": 364057,
+      "members": {
+        "P03/build.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03/commands.json": {
+          "sha256": "845189f4c4d36e785841f5721286b67497bac2498bf957026cbeece459797bb0",
+          "bytes": 3216
+        },
+        "P03/build.stdout": {
+          "sha256": "982683c5d6079668e2c6c911355b4761fa4d2e68968db9171fd46e13edb68dde",
+          "bytes": 4750
+        },
+        "P03/compile.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03/compile.stdout": {
+          "sha256": "7dcf3cd38b779ac107559cb61980667770a4d83f2f903804fd2bc8035d5ed403",
+          "bytes": 30733
+        },
+        "P03/discovery.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03/discovery.stdout": {
+          "sha256": "d236ebc741cdb7b4a006e151f12ce80ca965d7e99ca792e9df1fedb1c9002e45",
+          "bytes": 49609
+        },
+        "P03/native.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03/native.stdout": {
+          "sha256": "2c1454ab6559a5f276abdda790b3a7065ed4542fdf47adb682b36416f873f7d5",
+          "bytes": 485
+        },
+        "P03/qualification.json": {
+          "sha256": "fcd36dfeebe0d2a7e191468f873ff744a792aa937fe712502b5a97446541d563",
+          "bytes": 397091
+        },
+        "P03/results.trx": {
+          "sha256": "f9e7e862e25aee78f487411728dff5660a0bea565174b74e584dfa520cd89a8e",
+          "bytes": 480374
+        },
+        "P03/shared-compile.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03/shared-compile.stdout": {
+          "sha256": "cbddab7ef2793795f58803d3ccc0dec51fc934fdad47eec3f0b024cd0e85627f",
+          "bytes": 102345
+        },
+        "P03/source-inputs.json": {
+          "sha256": "1c728c401971f55525ad9dd47fcee0a4dcc79f6cb9f244ce2de3a72c1d7748b2",
+          "bytes": 943503
+        },
+        "P03-gate-controls/P03-PostgreSql/candidate.trx": {
+          "sha256": "e1071e493d17debaef3d8353f4a54272baa1bfe8f1759e6b1f15255094736f79",
+          "bytes": 480599
+        },
+        "P03-gate-controls/child-nonzero.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-gate-controls/child-nonzero.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-gate-controls/child-positive.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-gate-controls/child-positive.stdout": {
+          "sha256": "356407fad14de3b6f496ee32dfbb12e756cfaa2f8e6af37552bf061219ffc505",
+          "bytes": 16
+        },
+        "P03-gate-controls/child-timeout-fallback.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-gate-controls/commands.json": {
+          "sha256": "5527657fa6c27ebf101ac40a02e16aef7f51cfb47131f60c74b66b22698c23cb",
+          "bytes": 1630
+        },
+        "P03-gate-controls/child-timeout-fallback.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-gate-controls/controls.json": {
+          "sha256": "e61183f115c76574692bad3f654d724329031ae16907b41eeeeb837cafe6585e",
+          "bytes": 8568
+        }
+      },
+      "sourceInputsSha256": "1c728c401971f55525ad9dd47fcee0a4dcc79f6cb9f244ce2de3a72c1d7748b2",
+      "qualificationSha256": "fcd36dfeebe0d2a7e191468f873ff744a792aa937fe712502b5a97446541d563",
+      "colderInitObservations": [
+        {
+          "schedule": "UnappliedMigration",
+          "actors": [
+            "Hosted",
+            "Public"
+          ],
+          "evaluationsBeforeCommit": 2,
+          "precommitW": 1,
+          "checkpointAbsent": true,
+          "evaluationsAfterTerminalRetry": 2,
+          "retryWasExisting": true
+        },
+        {
+          "schedule": "JournalCreation",
+          "actors": [
+            "Hosted",
+            "Public"
+          ],
+          "evaluationsBeforeCommit": 2,
+          "precommitW": 1,
+          "checkpointAbsent": true,
+          "evaluationsAfterTerminalRetry": 2,
+          "retryWasExisting": true
+        }
+      ],
+      "names": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlInitializationFaultTests.AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlInitializationFaultTests.CompetingFreshHosts_LeaveCompleteSchemaAndSupportColdRetry(schedule: \"JournalCreation\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlInitializationFaultTests.CompetingFreshHosts_LeaveCompleteSchemaAndSupportColdRetry(schedule: \"UnappliedMigration\")"
+      ],
+      "counters": {
+        "total": "3",
+        "executed": "3",
+        "passed": "3",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "trxSha256": "f9e7e862e25aee78f487411728dff5660a0bea565174b74e584dfa520cd89a8e",
+      "nativeCommittedControls": 0,
+      "artifactExpectedReds": 27,
+      "restoredPositives": 27,
+      "launcherChecks": 3,
+      "nativeCommands": 5,
+      "outputDlls": 107
+    },
+    {
+      "job": "initialization-digest-controls",
+      "jobId": 146469679933,
+      "checkId": 146469679933,
+      "checkout": "56c20951c5ce685e8e01f445ef42e7892bc673c5",
+      "artifact": "provider-fault-P03-digest-controls-1",
+      "artifactId": 16037934124,
+      "serviceDigest": "sha256:9fdf170d089a1f9d777f0b61b4d8ab78bab4440c523ffccc82df482acafb4ded",
+      "bytes": 289343,
+      "members": {
+        "P03-source-controls/PostgreSqlDigestIgnored/PostgreSqlDigestIgnored-reverse-check.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/after/PostgreSqlDigestIgnored-after.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/PostgreSqlDigestIgnored-reverse-check.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/after/PostgreSqlDigestIgnored-after.stdout": {
+          "sha256": "2ffbac3ccd73ed13bb6c891d585e184a9508feb6dbf99d4f4f098b3a36a9898a",
+          "bytes": 3121
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/after/commands.json": {
+          "sha256": "c8cea31049f52b6923242dfc1635d91690216ee48a18534258a451218d583d42",
+          "bytes": 3544
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/after/results.trx": {
+          "sha256": "f59af0c07d695cbcd853029ac7b569feebd009ef759364c32db6eb736cdcad40",
+          "bytes": 30427
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/before/PostgreSqlDigestIgnored-before.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/before/PostgreSqlDigestIgnored-before.stdout": {
+          "sha256": "db674b3a34c57b9ffc49e32284a8f95679f99f0836af9c212db4fac49fa46bfa",
+          "bytes": 5212
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/before/commands.json": {
+          "sha256": "7131ed029a434ba0f2aac9b3e8e755667eda42781ecdb143742fad84818ed2d3",
+          "bytes": 980
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/before/results.trx": {
+          "sha256": "4ac3484124e3382a4139d163dc49293718ee86db2c472b2af59e350fd134a1a4",
+          "bytes": 30427
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/commands.json": {
+          "sha256": "a11442301282b023e017e34a0dd84da40b5b9676b2bbea47951630a8cafefa09",
+          "bytes": 1590
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/mutant/PostgreSqlDigestIgnored-mutant.stderr": {
+          "sha256": "59ac3de2d5159f406894f02dee8afdac32fd2d6ba026eb9cc6d4f3a0f460a9b6",
+          "bytes": 171
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/mutant/PostgreSqlDigestIgnored-mutant.stdout": {
+          "sha256": "cc720cfc95dd0e0e78a9774869a5903476811a529c1ba64186870f040a74e4c0",
+          "bytes": 5186
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/mutant/commands.json": {
+          "sha256": "7b77a24298cfce917e6f47044f154f13798cd73816585fa9d0d3dd1db66c7b5a",
+          "bytes": 2567
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/mutant/results.trx": {
+          "sha256": "31b9c70a290e64d6d89e7b1945e2b55729ac2ea7d872ba05db7a7b9be5c524e9",
+          "bytes": 7742
+        },
+        "P03-source-controls/PostgreSqlDigestIgnored/source.patch": {
+          "sha256": "38720c4288b428fe71f66e18568be4cb176dc3c0d4fa23ffacbffca112623d34",
+          "bytes": 975
+        },
+        "P03-source-controls/SqlServerDigestIgnored/SqlServerDigestIgnored-reverse-check.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-source-controls/SqlServerDigestIgnored/SqlServerDigestIgnored-reverse-check.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-source-controls/SqlServerDigestIgnored/after/SqlServerDigestIgnored-after.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-source-controls/SqlServerDigestIgnored/after/SqlServerDigestIgnored-after.stdout": {
+          "sha256": "c325c2a12997b68788954796436728bfaa1611d7fea8ed8589e395a60646cd20",
+          "bytes": 3114
+        },
+        "P03-source-controls/SqlServerDigestIgnored/after/commands.json": {
+          "sha256": "7e1f42cb24628372a4ddf876b894c3ffbeca4309c799376de814e32ebb3664db",
+          "bytes": 7064
+        },
+        "P03-source-controls/SqlServerDigestIgnored/after/results.trx": {
+          "sha256": "dc9c507363c7eb611d89b3391c17bb2c2278dc5e958efe00057d1ff3f2c6d5dc",
+          "bytes": 59056
+        },
+        "P03-source-controls/SqlServerDigestIgnored/before/SqlServerDigestIgnored-before.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P03-source-controls/SqlServerDigestIgnored/before/SqlServerDigestIgnored-before.stdout": {
+          "sha256": "dd18dda275b5cdcbce077193a3b831d77ee29a02c5cfa9d4e6e36c7d7c927fa0",
+          "bytes": 3273
+        },
+        "P03-source-controls/SqlServerDigestIgnored/before/commands.json": {
+          "sha256": "041fb416ca4dc881328e7ad4ee1f20b6b58813d7d8b686094b2e08d22acb4188",
+          "bytes": 4511
+        },
+        "P03-source-controls/SqlServerDigestIgnored/before/results.trx": {
+          "sha256": "3c5bde6826d85604dff8ae51d6c48b106bac028bf579b39d219bdd66b7f05526",
+          "bytes": 59056
+        },
+        "P03-source-controls/SqlServerDigestIgnored/commands.json": {
+          "sha256": "f96a04cecbb5e8bc1dddc070e1d3fbe5f6b2e0fa3d2f56d9b8c13e15f6f977d5",
+          "bytes": 5120
+        },
+        "P03-source-controls/SqlServerDigestIgnored/mutant/SqlServerDigestIgnored-mutant.stderr": {
+          "sha256": "65e219528f2ed9c42e1457752faeba437ad7db7003c73d73ab18b374486e49b7",
+          "bytes": 169
+        },
+        "P03-source-controls/SqlServerDigestIgnored/mutant/SqlServerDigestIgnored-mutant.stdout": {
+          "sha256": "64a6df711a791d800ad94ef373b2835df4bd6938867d0946e4eb49bf268a73eb",
+          "bytes": 4892
+        },
+        "P03-source-controls/SqlServerDigestIgnored/mutant/commands.json": {
+          "sha256": "23afcf3ab87238c6df53a6a842c0d9f6904c14c55f29a5a489e006d8f3ad83da",
+          "bytes": 6093
+        },
+        "P03-source-controls/SqlServerDigestIgnored/mutant/results.trx": {
+          "sha256": "9832c991c14d5f0923f587c6479c39cd8d9b67dc071176b144cb386be81fd028",
+          "bytes": 7131
+        },
+        "P03-source-controls/SqlServerDigestIgnored/source.patch": {
+          "sha256": "dee0066c6aea970cb9ed07479ba3be7f0c4fe64bf2effa01a10d556b70108acc",
+          "bytes": 902
+        },
+        "P03-source-controls/controls.json": {
+          "sha256": "beac81ceaeaa53ca52290d957db1745158c4fd0011a617ac56500750f4b9df4c",
+          "bytes": 13526
+        },
+        "P03-source-controls/source-inputs.json": {
+          "sha256": "1c728c401971f55525ad9dd47fcee0a4dcc79f6cb9f244ce2de3a72c1d7748b2",
+          "bytes": 943503
+        }
+      },
+      "sourceInputsSha256": "1c728c401971f55525ad9dd47fcee0a4dcc79f6cb9f244ce2de3a72c1d7748b2",
+      "qualificationSha256": "beac81ceaeaa53ca52290d957db1745158c4fd0011a617ac56500750f4b9df4c",
+      "mutations": [
+        {
+          "provider": "PostgreSql",
+          "case": "PostgreSqlDigestIgnored",
+          "discriminator": "[P03.DigestRejection]",
+          "originalSha256": "d1063c6dcf7ed389f7d0b3d6e4aef2574958131a26c927ab43006ef15892b14e",
+          "mutatedSha256": "ddb995976384ce0c27b9140ae5c2531cc3ea1db5a621c5d6fd323b26dc8c1eb4",
+          "patchSha256": "38720c4288b428fe71f66e18568be4cb176dc3c0d4fa23ffacbffca112623d34"
+        },
+        {
+          "provider": "SqlServer",
+          "case": "SqlServerDigestIgnored",
+          "discriminator": "[P03.DigestRejection]",
+          "originalSha256": "39a662f906d29e76498123e6734b69609c448e8d1b34ba589730b1fcc74ea1a6",
+          "mutatedSha256": "5d321215df006f1b1816c758a892810f5facb7b7833a78f9e6a6e236783f0ea7",
+          "patchSha256": "dee0066c6aea970cb9ed07479ba3be7f0c4fe64bf2effa01a10d556b70108acc"
+        }
+      ],
+      "restoredNativeFlanks": 4,
+      "nativeExpectedReds": 2,
+      "reverseChecks": 2
+    }
+  ],
+  "rawApiLogs": {
+    "146469679769-check.json": "d2dffa147f0d0f07ff3e57224d955649b3e69f89b09a279f395e01a5118d1287",
+    "146469679769.log": "68e709bed1ade1947d8db8c7b6806291574e3c03e06e408a7a377778919d0a14",
+    "146469679921-check.json": "5e424bd0022f51eedda2eb3b57bcd3604bb9270dae79aa56c3725c813a20f55e",
+    "146469679921.log": "3346085eb1f9d9964b23e872795c98f090dd78d58bfd1a0870ba6967e2aec702",
+    "146469679933-check.json": "bc018213a01c344fb83ebb80198cec1a37fdbef2181b65430fd2c68df251a0da",
+    "146469679933.log": "5c2c7a9fb767abe03bc4c6393f84f87a65afbc5f083e7b05075c70908c8e96e0",
+    "artifacts.json": "c96bf314255c6a7edf49e750ce79417f7addea25681afe77f21489069598a59f",
+    "ci-container-check.json": "c39286073546c64c09dd7aa4230c21e1e02ea38d82245912ca94a441f915c031",
+    "ci-container.log": "4404abf08cac50a5d856711fab33a4b03ce87fcd9d9c5ff856315448892c7a1e",
+    "jobs.json": "934c1f5327ba8168f59b1f8b6830fd5e31aa0ad335e814d16139107b619f03e6",
+    "pr.json": "f9144b487927860d878215ac5e92e55b70bb863855dbee26270ffc9bee558cd1",
+    "run.json": "44987198e63ac01e0c18b5eba157cf7aeb459f26eca2c604c47be826864afeb8"
+  },
+  "limits": "All source and parser comparisons use frozen 56c20951 Git objects. Recorded DLL hashes bind output directories before and after execution; no DLL archive or per-assembly load claim. P08 final source remains pending. Clean-head P03 jobs and default-integrated general provider results are distinguished. The earlier 8b general CI failure remains historical. Broader checks are an API snapshot, not a final P08 qualification.",
+  "generalIntegration": {
+    "run": 47771777213,
+    "attempt": 1,
+    "conclusion": "success",
+    "runJobs": {
+      "build + unit tests": "success",
+      "container + integration tests": "success",
+      "pack + clean consumer": "success"
+    },
+    "job": 146469679436,
+    "sourceReceipt": {
+      "sourceRevision": "28b2a18a670377a8e7e693e5ceb65e6ea3160f51",
+      "sourceTree": "d411e150d49f37b2ba7c4d5b709b59481b1bef1c",
+      "eventName": "pull_request",
+      "eventCandidate": "56c20951c5ce685e8e01f445ef42e7892bc673c5",
+      "expectedCheckout": "28b2a18a670377a8e7e693e5ceb65e6ea3160f51",
+      "baseRevision": "3980eaf793716f92a956f9c1651d0cd71dc4200f",
+      "syntheticMergeRevision": "3442d7f610cd4b8a66a9a79a964c411baed065dd",
+      "allowIntegratedMerge": true,
+      "workflowRunId": "47771777213",
+      "workflowAttempt": "1"
+    },
+    "actualCheckout": "28b2a18a670377a8e7e693e5ceb65e6ea3160f51",
+    "parents": [
+      "3980eaf793716f92a956f9c1651d0cd71dc4200f",
+      "56c20951c5ce685e8e01f445ef42e7892bc673c5"
+    ],
+    "sameTreeAsHead": true,
+    "artifact": 16040002592,
+    "serviceDigest": "sha256:a12b87bb787ee0a42dba509263cdaed20f6a9fd4cfb91e8193727e51e0242a11",
+    "size": 637461,
+    "members": {
+      "TestResults/_ip-10-0-128-113_2026-12-07_07_31_37_net10.0.trx": {
+        "bytes": 4438673,
+        "sha256": "6c950215abc4e41a3860ea72d5b1e4a15f590269c1bf54efbd4eb38af5df94a7"
+      },
+      "TestResults/_ip-10-0-128-113_2026-12-07_07_38_10_net10.0.trx": {
+        "bytes": 4226335,
+        "sha256": "3afdb5c6fed913c88eb34d816b705257970f54503effd5973cb0d1899791043e"
+      },
+      "TestResults/_ip-10-0-128-113_2026-12-07_07_47_46_net10.0.trx": {
+        "bytes": 19000,
+        "sha256": "dcec9a2c5392d909fcb6e893831f7c1d617b9dccb48ba501dd6c7b27055a0840"
+      },
+      ".codex-run/ci-providers-checkout.json": {
+        "bytes": 514,
+        "sha256": "9e32ae3a4b6a0f4c48e964d35e00ade558f7371ce84dbd793b3cd00d064ec850"
+      }
+    },
+    "results": [
+      {
+        "project": "orcacore.providers.postgresql.tests.dll",
+        "counters": {
+          "total": "360",
+          "executed": "357",
+          "passed": "357",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "actualOutcomes": {
+          "Passed": 357,
+          "NotExecuted": 3
+        },
+        "p03Names": [
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlInitializationFaultTests.CompetingFreshHosts_LeaveCompleteSchemaAndSupportColdRetry(schedule: \"UnappliedMigration\")",
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlInitializationFaultTests.CompetingFreshHosts_LeaveCompleteSchemaAndSupportColdRetry(schedule: \"JournalCreation\")",
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlInitializationFaultTests.AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork"
+        ]
+      },
+      {
+        "project": "orcacore.providers.sqlserver.tests.dll",
+        "counters": {
+          "total": "325",
+          "executed": "322",
+          "passed": "322",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "actualOutcomes": {
+          "Passed": 322,
+          "NotExecuted": 3
+        },
+        "p03Names": [
+          "OrcaCore.Providers.SqlServer.Tests.SqlServerInitializationFaultTests.AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork",
+          "OrcaCore.Providers.SqlServer.Tests.SqlServerInitializationFaultTests.CompetingFreshHosts_WaitForNativeMigrationLock_ThenSupportColdRetry"
+        ]
+      },
+      {
+        "project": "orcacore.integration.tests.dll",
+        "counters": {
+          "total": "11",
+          "executed": "11",
+          "passed": "11",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "actualOutcomes": {
+          "Passed": 11
+        },
+        "p03Names": []
+      }
+    ]
+  },
+  "snapshotOfHeadChecks": {
+    "total": 96,
+    "conclusions": {
+      "success": 96
+    },
+    "incompleteOrUnsuccessful": [],
+    "rawSha256": "a4fd156610ae8b965d9e5fe5ae31e203236cbbad28954ddf7ffce35afea65b78"
+  }
+}

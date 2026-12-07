@@ -54,6 +54,11 @@ def run_controls(evidence, output):
             result = next(r for r in candidate.findall('.//t:UnitTestResult', gate.NS) if f'domain: "{domain}"' in r.attrib['testName'])
             node = result.find('t:Output/t:StdOut', gate.NS)
             node.text = edit(node.text.replace('\r\n', '\n'))
+        if case == 'P04':
+            from provider_restart_gate_controls import challenge_restart
+            challenge_restart(tree, provider, reject)
+            check_record(tree, folder, provider, case)
+            continue
         if case == 'P03':
             def edit_initialization(candidate, edit, schedule='AlteredDigest'):
                 for result in candidate.findall('.//t:UnitTestResult', gate.NS):

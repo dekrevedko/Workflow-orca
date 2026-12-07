@@ -39,6 +39,12 @@ def profile(case, provider):
         method = 'LostProviderReply_ColdOwnerReconcilesExactIntent'
         arguments = [f'(protocol: {p}, schedule: {s})' for p in ['Start', 'Inbox'] for s in ['NoCommit', 'Committed', 'Competitor']]
         helpers = ['ProviderResponseFaultCertification.cs', 'DurableHandoffPortProbe.cs']
+    elif case == 'P04':
+        owner = provider + 'DatabaseRestartTests'
+        method = 'DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant'
+        arguments = ['']
+        helpers = ['ProviderDatabaseRestartCertification.cs', 'ProviderResponseFaultCertification.cs',
+                   'ProviderNativeFaultCertification.cs', 'DurableHandoffPortProbe.cs']
     else:
         require(case == 'P03', 'Unknown case')
         owner = provider + 'InitializationFaultTests'
@@ -350,10 +356,16 @@ def validate_results(trx_path, provider, prefix, expected, binary_dir, project_n
             except (KeyError, TypeError, ValueError, IndexError) as error: raise RuntimeError('P02 malformed result') from error
             rows.append({'name': result.attrib['testName'], 'outcome': 'Passed', 'protocol': data['protocol'], 'schedule': data['schedule'],
                          'outputSha256': hashlib.sha256(text.encode()).hexdigest(), 'controls': [], 'evidence': data})
-        else:
+        elif case == 'P03':
             from provider_initialization_validation import validate_initialization_output
             try: data = validate_initialization_output(text, provider, result.attrib['testName'], require)
             except (KeyError, TypeError, ValueError, IndexError) as error: raise RuntimeError('P03 malformed result') from error
+            rows.append({'name': result.attrib['testName'], 'outcome': 'Passed', 'schedule': data['schedule'],
+                         'outputSha256': hashlib.sha256(text.encode()).hexdigest(), 'controls': [], 'evidence': data})
+        else:
+            from provider_restart_validation import validate_restart_output
+            try: data = validate_restart_output(text, provider, require)
+            except (KeyError, TypeError, ValueError, IndexError) as error: raise RuntimeError('P04 malformed result') from error
             rows.append({'name': result.attrib['testName'], 'outcome': 'Passed', 'schedule': data['schedule'],
                          'outputSha256': hashlib.sha256(text.encode()).hexdigest(), 'controls': [], 'evidence': data})
     if case == 'P02':
@@ -408,14 +420,15 @@ def qualify(args):
                "commands": commands, "trxSha256": sha(output / "results.trx"),
                "claims": "Native definite abort and exact retry in three independent commit domains." if args.case == 'P01' else
                          ("Native commit plus injected response loss at the actual start/inbox API boundary, cold persisted intent reconciliation; no wire COMMIT-ack or generic exactly-once claim." if args.case == 'P02' else
-                          "Native initialization barriers, complete schema conformance and fail-closed real-host readiness with original admitted-work recovery; no concurrent-first-start success guarantee.")}
+                          ("Native initialization barriers, complete schema conformance and fail-closed real-host readiness with original admitted-work recovery; no concurrent-first-start success guarantee." if args.case == 'P03' else
+                           "Actual owned database-process crash on retained volume, native pre-initialization frame equality, live-client attempt fencing and same-key cold public recovery; explicit request-time lease boundaries, not wall-clock expiry or installed hosted failover."))}
     (output / "qualification.json").write_bytes((json.dumps(receipt, indent=2) + "\n").encode())
     print(json.dumps({"case": args.case, "provider": args.provider, "rows": len(rows), "controls": sum(len(r['controls']) for r in rows), "status": "Passed"}))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", choices=["P01", "P02", "P03"], required=True)
+    parser.add_argument("--case", choices=["P01", "P02", "P03", "P04"], required=True)
     parser.add_argument("--provider", choices=["PostgreSql", "SqlServer"], required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--dotnet", default="dotnet")

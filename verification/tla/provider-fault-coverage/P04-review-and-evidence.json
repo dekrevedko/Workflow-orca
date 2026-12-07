@@ -1,0 +1,1709 @@
+{
+  "case": "P04",
+  "status": "Local implementation, prepared native/source-control evidence and inherited regressions approved; clean committed hosted/final campaign qualification remains P08",
+  "sourceKind": "prepared_working_tree",
+  "baseRevision": "c0c34eb58e9cd553b1cbc93a631ad98183ba77e1",
+  "sourceRevision": null,
+  "sourceInputsSha256": "8b3ff920c76472b2780fcc58c4ec3b6042918cd23d72bff4a57a4a99e7fd409f",
+  "sourcePaths": 4639,
+  "reviewKind": "Same-authoring-session Astra 6.2 technical peer; not outside-author approval",
+  "design": {
+    "initialDesignSha256": "5b8092ac9e95ef3bfc130dfb3253895a806e65d715a36df9ee1371d26ea8393b",
+    "routeDesignSha256": "798c0288d56698de10408eccb62f1a9ddc0f4ee0a5dfe238cadeeced458d0947"
+  },
+  "reviews": {
+    "final-primary-review.json": {
+      "path": "_metadata/final-primary-review.json",
+      "sha256": "a72dfa5bc0b8a0dd59c8e5ee1799f3321cd9b117e005261966fd2b3642851145",
+      "verdict": "APPROVE prepared P04 primary, artifact-gate and inherited regression receipts"
+    },
+    "final-native-review.json": {
+      "path": "_metadata/final-native-review.json",
+      "sha256": "0c75857d48642dd9afaa823f75e01ea0408129108d2385e129643d2a51d67d56",
+      "verdict": "Approved prepared-source native primary rows"
+    },
+    "final-source-controls-review.json": {
+      "path": "_metadata/final-source-controls-review.json",
+      "sha256": "284d500860adfaa65bf613a2e08ad9e9928028bf5fb4c9f156abc408bb745ae8",
+      "verdict": "Approved four prepared-source mutation controls"
+    }
+  },
+  "native": [
+    {
+      "provider": "PostgreSql",
+      "qualificationSha256": "cbdc14173e53cd604f58b9cd7b115627d2f190aca0a430aceb053be5427bd5ef",
+      "trxSha256": "69caccc9379cded2172d1cfe158d95d45a3878e37ca09c4b79502d8cca88295e",
+      "counters": {
+        "total": "1",
+        "executed": "1",
+        "passed": "1",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "exactRows": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant"
+      ],
+      "commands": 5,
+      "outputDllHashes": 107
+    },
+    {
+      "provider": "SqlServer",
+      "qualificationSha256": "0167289cfa6887f49737ae5f747d7080cddd9bc8c9559c4b9461e11bff15e118",
+      "trxSha256": "55572f971de05295b63d66902f62841b86713fbf413073f6cdc1a128d8255f3f",
+      "counters": {
+        "total": "1",
+        "executed": "1",
+        "passed": "1",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "exactRows": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant"
+      ],
+      "commands": 5,
+      "outputDllHashes": 107
+    }
+  ],
+  "sourceControls": {
+    "receiptSha256": "cfec2113216423029a01a9cd36e4c23baa1dc5d75cc1a91e80a2b167d5cf6e14",
+    "controls": [
+      {
+        "control": "PostgreSqlReleaseAttemptIgnored",
+        "provider": "PostgreSql",
+        "target": "src/OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs",
+        "sourceSha256": "b4de5b04d256036934c1dc50fba94571dd3b79404d2adc555ee8e2fa472ca5cb",
+        "mutatedSha256": "0b6a500d45b32460958e63922dec69b56df51d39ba9769eae8a6ff9eb7de56dc",
+        "patchSha256": "9591d823a72715ccfc4af0d2065f8d61032a1a7d18eba6f5d2d81ccc0b327db3",
+        "namedFailure": "[P04.StaleRelease]",
+        "before": {
+          "phase": "before",
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant",
+          "counters": {
+            "total": "1",
+            "executed": "1",
+            "passed": "1",
+            "failed": "0",
+            "error": "0",
+            "timeout": "0",
+            "aborted": "0",
+            "inconclusive": "0",
+            "passedButRunAborted": "0",
+            "notRunnable": "0",
+            "notExecuted": "0",
+            "disconnected": "0",
+            "warning": "0",
+            "completed": "0",
+            "inProgress": "0",
+            "pending": "0"
+          },
+          "trxSha256": "d35cf519f8d916a48f1c86e6dc77fa326aa587e3d77846378b063ed27d96797d"
+        },
+        "mutant": {
+          "phase": "mutant",
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant",
+          "counters": {
+            "total": "1",
+            "executed": "1",
+            "passed": "0",
+            "failed": "1",
+            "error": "0",
+            "timeout": "0",
+            "aborted": "0",
+            "inconclusive": "0",
+            "passedButRunAborted": "0",
+            "notRunnable": "0",
+            "notExecuted": "0",
+            "disconnected": "0",
+            "warning": "0",
+            "completed": "0",
+            "inProgress": "0",
+            "pending": "0"
+          },
+          "trxSha256": "a00997183318388b694516985f1bd6b32096c2963b490038236d60ac4a33458a"
+        },
+        "after": {
+          "phase": "after",
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant",
+          "counters": {
+            "total": "1",
+            "executed": "1",
+            "passed": "1",
+            "failed": "0",
+            "error": "0",
+            "timeout": "0",
+            "aborted": "0",
+            "inconclusive": "0",
+            "passedButRunAborted": "0",
+            "notRunnable": "0",
+            "notExecuted": "0",
+            "disconnected": "0",
+            "warning": "0",
+            "completed": "0",
+            "inProgress": "0",
+            "pending": "0"
+          },
+          "trxSha256": "e0bd3b2126d2eb160d93fccdff76517420df980f0c1dadc42c4ae3d8744e8f31"
+        }
+      },
+      {
+        "control": "PostgreSqlMarkAttemptIgnored",
+        "provider": "PostgreSql",
+        "target": "src/OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs",
+        "sourceSha256": "b4de5b04d256036934c1dc50fba94571dd3b79404d2adc555ee8e2fa472ca5cb",
+        "mutatedSha256": "96839d21cb230dfa09b66e6a1f4ce18aa57ea6dae7bb8c6b57acd057b998a14d",
+        "patchSha256": "ded4f6f6dc207f9d6dd7dbfcf7cd2f0cbc1a69ffb777d4134067849b9ae9778a",
+        "namedFailure": "[P04.StaleMark]",
+        "before": {
+          "phase": "before",
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant",
+          "counters": {
+            "total": "1",
+            "executed": "1",
+            "passed": "1",
+            "failed": "0",
+            "error": "0",
+            "timeout": "0",
+            "aborted": "0",
+            "inconclusive": "0",
+            "passedButRunAborted": "0",
+            "notRunnable": "0",
+            "notExecuted": "0",
+            "disconnected": "0",
+            "warning": "0",
+            "completed": "0",
+            "inProgress": "0",
+            "pending": "0"
+          },
+          "trxSha256": "bc0064d1459f31d5b39d362f05169e0c6a1f5cb4f725ded22d757c10efe15afe"
+        },
+        "mutant": {
+          "phase": "mutant",
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant",
+          "counters": {
+            "total": "1",
+            "executed": "1",
+            "passed": "0",
+            "failed": "1",
+            "error": "0",
+            "timeout": "0",
+            "aborted": "0",
+            "inconclusive": "0",
+            "passedButRunAborted": "0",
+            "notRunnable": "0",
+            "notExecuted": "0",
+            "disconnected": "0",
+            "warning": "0",
+            "completed": "0",
+            "inProgress": "0",
+            "pending": "0"
+          },
+          "trxSha256": "c7a1afe9bef2c35d9bd2886fa4966014003dd32ae81fc81f49f0eaadfec804d8"
+        },
+        "after": {
+          "phase": "after",
+          "name": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant",
+          "counters": {
+            "total": "1",
+            "executed": "1",
+            "passed": "1",
+            "failed": "0",
+            "error": "0",
+            "timeout": "0",
+            "aborted": "0",
+            "inconclusive": "0",
+            "passedButRunAborted": "0",
+            "notRunnable": "0",
+            "notExecuted": "0",
+            "disconnected": "0",
+            "warning": "0",
+            "completed": "0",
+            "inProgress": "0",
+            "pending": "0"
+          },
+          "trxSha256": "84aadfe5455ef1bd5cfc65183e8ee597a2f889a84add88ce2fd485a783e27838"
+        }
+      },
+      {
+        "control": "SqlServerReleaseAttemptIgnored",
+        "provider": "SqlServer",
+        "target": "src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStateEngine.cs",
+        "sourceSha256": "955f27bf162b24fa2cba6d7474bf7014c4d67c07fca7e1c6e644dac6106c574a",
+        "mutatedSha256": "a83042065a11cedb53d84b7f0bb4796e368e4f86d8bc1592f1fd8ecaea39755f",
+        "patchSha256": "b7bb2d8eb7adf540287d9e2a0c17343d2378c1e0a48a28828b591a656798b738",
+        "namedFailure": "[P04.StaleRelease]",
+        "before": {
+          "phase": "before",
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant",
+          "counters": {
+            "total": "1",
+            "executed": "1",
+            "passed": "1",
+            "failed": "0",
+            "error": "0",
+            "timeout": "0",
+            "aborted": "0",
+            "inconclusive": "0",
+            "passedButRunAborted": "0",
+            "notRunnable": "0",
+            "notExecuted": "0",
+            "disconnected": "0",
+            "warning": "0",
+            "completed": "0",
+            "inProgress": "0",
+            "pending": "0"
+          },
+          "trxSha256": "f85505e7731da55cba40330f8810e0ddaf2bd2394ec9c909542f62f6a58a7111"
+        },
+        "mutant": {
+          "phase": "mutant",
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant",
+          "counters": {
+            "total": "1",
+            "executed": "1",
+            "passed": "0",
+            "failed": "1",
+            "error": "0",
+            "timeout": "0",
+            "aborted": "0",
+            "inconclusive": "0",
+            "passedButRunAborted": "0",
+            "notRunnable": "0",
+            "notExecuted": "0",
+            "disconnected": "0",
+            "warning": "0",
+            "completed": "0",
+            "inProgress": "0",
+            "pending": "0"
+          },
+          "trxSha256": "1f21f51b8cdecc98ea0e7a8c922977d381903036e4b2e5a8b4ac80fe029aff74"
+        },
+        "after": {
+          "phase": "after",
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant",
+          "counters": {
+            "total": "1",
+            "executed": "1",
+            "passed": "1",
+            "failed": "0",
+            "error": "0",
+            "timeout": "0",
+            "aborted": "0",
+            "inconclusive": "0",
+            "passedButRunAborted": "0",
+            "notRunnable": "0",
+            "notExecuted": "0",
+            "disconnected": "0",
+            "warning": "0",
+            "completed": "0",
+            "inProgress": "0",
+            "pending": "0"
+          },
+          "trxSha256": "5696a678974918b9432caab8049ada8436fdcef5dfd3654cc823f64a08a6f1a1"
+        }
+      },
+      {
+        "control": "SqlServerMarkAttemptIgnored",
+        "provider": "SqlServer",
+        "target": "src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStateEngine.cs",
+        "sourceSha256": "955f27bf162b24fa2cba6d7474bf7014c4d67c07fca7e1c6e644dac6106c574a",
+        "mutatedSha256": "89ad17ed9994cb150c6aaab6c069892d06484302c1f7548470732f2f4504a1e0",
+        "patchSha256": "58ff6c3c146d097a31a6c4d531dcc924c05b0da9ac8670a72f0eeb4c0d9c1e73",
+        "namedFailure": "[P04.StaleMark]",
+        "before": {
+          "phase": "before",
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant",
+          "counters": {
+            "total": "1",
+            "executed": "1",
+            "passed": "1",
+            "failed": "0",
+            "error": "0",
+            "timeout": "0",
+            "aborted": "0",
+            "inconclusive": "0",
+            "passedButRunAborted": "0",
+            "notRunnable": "0",
+            "notExecuted": "0",
+            "disconnected": "0",
+            "warning": "0",
+            "completed": "0",
+            "inProgress": "0",
+            "pending": "0"
+          },
+          "trxSha256": "230e8b876c6873b931bb192e64033e02c7814e66d2e32276d7b385750a0da9e9"
+        },
+        "mutant": {
+          "phase": "mutant",
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant",
+          "counters": {
+            "total": "1",
+            "executed": "1",
+            "passed": "0",
+            "failed": "1",
+            "error": "0",
+            "timeout": "0",
+            "aborted": "0",
+            "inconclusive": "0",
+            "passedButRunAborted": "0",
+            "notRunnable": "0",
+            "notExecuted": "0",
+            "disconnected": "0",
+            "warning": "0",
+            "completed": "0",
+            "inProgress": "0",
+            "pending": "0"
+          },
+          "trxSha256": "098be02badcd65951dcf849f50ab6fadd42e886e3ffa2fe940fe2f681dfe4f2a"
+        },
+        "after": {
+          "phase": "after",
+          "name": "OrcaCore.Providers.SqlServer.Tests.SqlServerDatabaseRestartTests.DatabaseCrash_RetainsStoreAndFencesLiveOldClaimant",
+          "counters": {
+            "total": "1",
+            "executed": "1",
+            "passed": "1",
+            "failed": "0",
+            "error": "0",
+            "timeout": "0",
+            "aborted": "0",
+            "inconclusive": "0",
+            "passedButRunAborted": "0",
+            "notRunnable": "0",
+            "notExecuted": "0",
+            "disconnected": "0",
+            "warning": "0",
+            "completed": "0",
+            "inProgress": "0",
+            "pending": "0"
+          },
+          "trxSha256": "686efa578581d782d3bbdef1c2abbd3cbd98350e73cfc33078fa80054823d112"
+        }
+      }
+    ],
+    "nativeInvocations": 12,
+    "intendedNamedFailures": 4,
+    "passingFlanks": 8,
+    "commands": 16
+  },
+  "artifactControls": {
+    "receiptSha256": "bedc0adaf2ed22b5c5b064015c9971968cdeb498bed1d5c975e8736367737643",
+    "recordedEntries": 86,
+    "namedRejections": 84,
+    "restoredPositives": 84,
+    "originalPositives": 2,
+    "launcherChildProbes": 3,
+    "changedHeadRejected": true,
+    "optimizedPythonRejected": true
+  },
+  "inheritedRegressions": {
+    "receiptSha256": "251ab5c711d0f9b60148638d38aebdd8b46d944bbadff7adfd19352e348c851a",
+    "rows": [
+      {
+        "project": "OrcaCore.Providers.PostgreSql.Tests",
+        "owner": "PostgreSqlProviderCertificationTests.cs",
+        "names": [
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ContinuationLease_CollidingAppendCannotResetAttemptOrPartiallyCommit",
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: False, afterDispatch: False)",
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: False, afterDispatch: True)",
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: True, afterDispatch: False)",
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: True, afterDispatch: True)",
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ContinuationLease_LateRetryCannotReopenReplacementPumpDispatch"
+        ],
+        "counters": {
+          "total": "6",
+          "executed": "6",
+          "passed": "6",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "trxSha256": "86f9e2db55746511d4e5a999ac89c30e51e3148502cdac5dcd4b8ede99eea473",
+        "binaries": [
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/AwesomeAssertions.dll",
+            "sha256": "8f82174cf548ce9b0a7ac70eb2894e0102619113f4fef6d6e7582570d76b20a9"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Azure.Core.dll",
+            "sha256": "224d09cb39eae4d8c30272a0c49beb19d873c87347eae9487f0ddd859d752b56"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Azure.Identity.dll",
+            "sha256": "af18f20be25b2895c912f3ba0a9f2901a82dda823edcad76e6a19eac9886a40f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/BouncyCastle.Cryptography.dll",
+            "sha256": "ef92fc661e8d7ba8ec4d39a7cdfcdba41f14cb327f0d24fe79d0b5bb428899b5"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Dapper.dll",
+            "sha256": "de7f5e5a2be661651246a0eb456fcea482b7375093bfd73dd396a89fee982428"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Docker.DotNet.dll",
+            "sha256": "ff9768ddbea7eb09f4b15ee98ccca7f73f13802804039237ef7f5a275ad54170"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Docker.DotNet.Handler.Abstractions.dll",
+            "sha256": "4342827d95cc66b3af20b99d7737429972b04911ea09546f3e1106006ea485dd"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Docker.DotNet.LegacyHttp.dll",
+            "sha256": "dbe4131c0ec6ee327449957f4a1bbf781274548a0ae678923c7f9f279d9bf07e"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Docker.DotNet.NativeHttp.dll",
+            "sha256": "01ac42a419ba745393e05218841032c6db8cc8246af61443f869111e0cc32408"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Docker.DotNet.NPipe.dll",
+            "sha256": "f828fa2d9bc33f3515e9266b613192f7846dfdd41f915f101219bb38b71121d8"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Docker.DotNet.Unix.dll",
+            "sha256": "1c1aae52a5f0b7b010507fe35696a75063f351cfcc57e53292806d647737467d"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Docker.DotNet.X509.dll",
+            "sha256": "726dcaab743b645a9ec894d81d94a0eb8c86c01264593e0e30a1a7cc0cab9a9d"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/ICSharpCode.SharpZipLib.dll",
+            "sha256": "32ea2d0ce3512e74f1c7ad82591fe67e6b8939d76a8a4ff9c93ead030131e71c"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.ApplicationInsights.dll",
+            "sha256": "bf9a4b88c7f94267e1cc7ed0700c575d3eb3266ff25bcb76e4f40f1b0fba022d"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Bcl.AsyncInterfaces.dll",
+            "sha256": "136d5965cf4768e8420b547a8bddea882921f426c371833d558a858a2f0c235a"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Bcl.Cryptography.dll",
+            "sha256": "009a27b8e3093fdd2960bba63e4acd48eab05c4f8f8a6d9fe8c24b4657f44c4f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Data.SqlClient.dll",
+            "sha256": "9a803503419ec4a6ad71d41698a2e98cdf038fc9bdf29a29f4c828a7c71b2fb8"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Caching.Abstractions.dll",
+            "sha256": "001baee94c7cac0cac5b4a49accce3a1e9d21053ea99abe42f871710d96640ad"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Caching.Memory.dll",
+            "sha256": "b2205b4ce4ca238a3d36ab36cd312d59e5189c581c5f5af5775b9853150cb871"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.Abstractions.dll",
+            "sha256": "a7ae16937ad2931ec036cefde5bc230f6a29e4bcb4a0aca10a29a699a0a51b33"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.Binder.dll",
+            "sha256": "e74c683b76e3f9bfdb9ea136e139244aca2361d7dba9b9c4505db40f2d140cdf"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.CommandLine.dll",
+            "sha256": "c3602cbce48c7a90589410467e252c4813e9ad1db6e40daad57b031a3fc8353c"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.dll",
+            "sha256": "997b6440cff60fc5e4cc38fa7bddff453937b6f1c9bb349c923c08f278f8b121"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.EnvironmentVariables.dll",
+            "sha256": "19a47022fd28c0dd43a3485b8e0ec57b2fefdb0482058b88bc03ac5ca56c6b06"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.FileExtensions.dll",
+            "sha256": "3529842524c5afa84fd91c97f489257af1fadf254f46b69f9244cc40a8c202f7"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.Json.dll",
+            "sha256": "7d84d4eb997b3edd38b5841589b1263cc5e88993792329212fdcc1ce065f01fb"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.UserSecrets.dll",
+            "sha256": "a1aef33f5b642a60e25361ac862decc764872bae27d1e926fee037339e27e539"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll",
+            "sha256": "621f220163119dfb08c8d1dd5bc0df6c038bd9baab0662050042acd7f906b7b7"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.DependencyInjection.dll",
+            "sha256": "660201ba6898f047c273a611306e4ea6750f5bbe1f6d6c4702ab301dbb16a869"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Diagnostics.Abstractions.dll",
+            "sha256": "d1c04cf42e58d5fe52a61e8e547c9365795fa4c464aaa91cbc115d3c43da0c63"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Diagnostics.dll",
+            "sha256": "b3a0e7b1ad317276d98b62525b9f72a97d42c6f2f29d9e9b28e2358893f2c15f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.FileProviders.Abstractions.dll",
+            "sha256": "718ba4fbad76976e6bc2b4f16f2465e6f8216bf973f8d447b218c7847cb64970"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.FileProviders.Physical.dll",
+            "sha256": "4445cc46bedada8d5f8b0847bfe386ed590ac3343307b7ab66e6db95b88a6980"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.FileSystemGlobbing.dll",
+            "sha256": "e12418e357464967af8dd8f7e32a3b2076127a829c661695ad65f98e22be388c"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Hosting.Abstractions.dll",
+            "sha256": "7055b34edd36e3554da3ae33af57a374304cc615786bceca8f4c167e233c036f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Hosting.dll",
+            "sha256": "235207a6eb9f37033ad72d50c849b2a3233b401f7573b5153e936a7993c648a4"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.Abstractions.dll",
+            "sha256": "5dcb4934cb0dcc5547aeaebebc5bb687cc2522390b7032d68713b29af64f7fd5"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.Configuration.dll",
+            "sha256": "8314031fcf6d3c2e5337cb8834fd93e3ad574026d4b5702987c6b39989763a15"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.Console.dll",
+            "sha256": "4a8a39d30cfdbd6060612fd8a60a42fd847172c8d0534c61976304bd21841d51"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.Debug.dll",
+            "sha256": "9ed546872fba22239923a389cb48f0e4088b5d38633f109eb75ea229d74803f6"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.dll",
+            "sha256": "c012df727dcb65440fbb1b9924744a96932b617a3d058cc9b9b91c855ebd760f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.EventLog.dll",
+            "sha256": "7bd322f460a68a60c3e13a37dc9195efa195cb0db7d218cdb39bcf302d59b0db"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.EventSource.dll",
+            "sha256": "fea7b01b95594edee794832e2b1baadf0097a0789e70f19b5bf3b6beb24121c0"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Options.ConfigurationExtensions.dll",
+            "sha256": "61a435deaf0535d5e130af286a597b44ca216c731663d5831ef98da71e34cccb"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Options.dll",
+            "sha256": "a5a6cd30705512cc512a12d4086c07b7a76243174299aaef6b0dee61832fb0d3"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.Primitives.dll",
+            "sha256": "d85aa4a5e5acabb4a96798e2d280153ceb073ba924d0c5d6b5d63fa3f7bfceb8"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Extensions.TimeProvider.Testing.dll",
+            "sha256": "7e42ba72f502c4cbd28d18bac6178a66352303e45da158724f5d292abd709266"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Identity.Client.dll",
+            "sha256": "10d59df4170053ea9597e3c20adc9607ad17318ad5d8747eda3d930a5a4b463a"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Identity.Client.Extensions.Msal.dll",
+            "sha256": "9c1f736b16cacd318afe07d3b9d707a4b4b56def5e403b0aff471c1af413aaf0"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.IdentityModel.Abstractions.dll",
+            "sha256": "27af0812016ee6bb9a22beef2b8697a9d1eda96913f11335878458fff79a717f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.IdentityModel.JsonWebTokens.dll",
+            "sha256": "e6add69ec50664469f739c527fb74c37fbffa072c36e889d91e058faa64542b1"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.IdentityModel.Logging.dll",
+            "sha256": "4eb68fb71d38d86e93e0c9145620ea3e528fc49333d82c923140f9868f1ea426"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.IdentityModel.Protocols.dll",
+            "sha256": "4e81eb0584e24d6274916a6f470c990ac3aaa924c2f10255e64679c1a032f0e2"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.IdentityModel.Protocols.OpenIdConnect.dll",
+            "sha256": "8e845988a113b5c146f1392e993e8f554a34756d37563a85c64bb399e45a4c0b"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.IdentityModel.Tokens.dll",
+            "sha256": "07d46c63c931f8792e932cc131dc9580dd4575e0872cae92878d26847c9f248e"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Net.Http.Client.dll",
+            "sha256": "00ad7f744c4bc9afdbb81555f150168b24fc01d337c25c980cd184d77761820a"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.SqlServer.Server.dll",
+            "sha256": "a9dca1b42bc875f966b78b2c0880e62b838f0ed6567166d7f1f07ae4b76ec4bf"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Testing.Extensions.MSBuild.dll",
+            "sha256": "f6ef5ef03b5c22f7900fb67fe741847e75cf3ce26f652106a27d8cfcc834bb7f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Testing.Extensions.Telemetry.dll",
+            "sha256": "548751ae749bca1e823f1bc3698ac751a0dc0ca47c396a9d32b432bd828848df"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Testing.Extensions.TrxReport.Abstractions.dll",
+            "sha256": "acae6c525ead26f77ceab1b1d640fe7e8c07fec2acdfc78bf753b220a49ef3e6"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.Testing.Platform.dll",
+            "sha256": "519744d3b6321320e366495fbed0d8c37f9b0e11207667eb89eb5c0c425a7462"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.TestPlatform.CommunicationUtilities.dll",
+            "sha256": "303a93493b75eb30689071f668c76273d313b39d41fc0a082f74802327a78cb5"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.TestPlatform.CoreUtilities.dll",
+            "sha256": "e9986348cdacf7a96fd6ffd6325dbead7839ed8f565dac80713ec9faa5479cf2"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.TestPlatform.CrossPlatEngine.dll",
+            "sha256": "28daf3efed2f3c5197d0176ab0ca570e486a08a04733ca727203d69932dcc81e"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.TestPlatform.PlatformAbstractions.dll",
+            "sha256": "8628a4725c36b738e4af7c5bc8f090c6e816d323306e717a61107dcbd6cbc585"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.TestPlatform.Utilities.dll",
+            "sha256": "79d35a24741db338195e915581108bd2568673937db46fd28366148f09d3d7c0"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.VisualStudio.CodeCoverage.Shim.dll",
+            "sha256": "c33d14d9bdbcca7491487c86130b9016389257afbecbef5883ab693e41c48fdd"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.VisualStudio.TestPlatform.Common.dll",
+            "sha256": "56e57e36da0a06acde08b04dfde4118c2c310c85adb929540491eda697cec29e"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Microsoft.VisualStudio.TestPlatform.ObjectModel.dll",
+            "sha256": "436ddc36a43ffd9d44e5cded13c5513907699871c735d8cc529f983891c1c669"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Newtonsoft.Json.dll",
+            "sha256": "22c649f75fce5be7c7ccda8880473b634ef69ecf33f5d1ab8ad892caf47d5a07"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Npgsql.dll",
+            "sha256": "e2bcafe1660fe4543fe9dfcabed972ec8d32259e5ea8009462ce1de23c7034c2"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.Core.dll",
+            "sha256": "23cdb1cd48777bab713c62b0c4b95bfc75e30975bf9e99c1efb9147ac4a0792f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.Dag.dll",
+            "sha256": "0404e10d1fd799c2705be2736e56e316468ce1813032db47da299d7f67a7ba5f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.Dag.Hosting.dll",
+            "sha256": "b103a5fed4f196cc3a153c85f1253f5364d11fa54f47883675907dee87571fa1"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.Dag.ProcessProbe.dll",
+            "sha256": "7e6d3e3e99b34ee099c7791b959c3eb506678f23cf82c5a78c51ecb88a93c9fc"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.DeveloperSurface.BehaviorContracts.dll",
+            "sha256": "ea6da3a281e808bb0c4d6ba0653fe18c2a0d15343b793f37d00db69e2af01a83"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.dll",
+            "sha256": "9e2d8c0e6a94922601b54c90c9cb1798c1ff26a5deb2baa7a28ae9c3ae55281c"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.Durable.Hosting.dll",
+            "sha256": "b71db71f46843c9bfa6b171a9c6b512be8056b921bdb3b4b74dc8c41faa2d34d"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.Engine.Durable.dll",
+            "sha256": "e0550c173a1a60a58e6aaf638d80716bf3c2ceb65c12859e3d17318568596cc4"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.Provider.Abstractions.dll",
+            "sha256": "880e67de06d5b25fccf17d72bb4d4dee5a45baf6541f9fde2183065edaf10036"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.ProviderCertification.dll",
+            "sha256": "28d85398f3a6336f0ab64052a1c0bc7acdf3e94d550f9144d5beab83c9842f42"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.Providers.InMemory.dll",
+            "sha256": "96340a4c4c8f54ae4377a1b681e05e79436949f448cd8c62f1823e46cb6d93c7"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.Providers.PostgreSql.dll",
+            "sha256": "e704b4a09a0bbf71682e5e428c29d79e2828bd117af9b989af81f6d987076d13"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.Providers.PostgreSql.Tests.dll",
+            "sha256": "d10a42b34933a667f2814a05cb3aa5a704902f2c26701a038169b8f871969f21"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.Providers.SqlServer.dll",
+            "sha256": "7fd3bd73476f3ba248f8e877e060d158c1a3421b8cb20e72dbb99165a509f8c4"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.Runtime.Protocol.dll",
+            "sha256": "90ce03311322b2962c9135815559d998b6dc6847cd95b46c340e69e1c19b8814"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/OrcaCore.TestSupport.dll",
+            "sha256": "900e5ca8ebec92e5ac85034a8ad89237901316f794d238c166189f2a16f59a9f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Renci.SshNet.dll",
+            "sha256": "1eea433e249e328d60512b72a134961074e059c22cfdf5427d03a893ca46ff1e"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/System.ClientModel.dll",
+            "sha256": "ce44a4fae4c4787c12475700e19a365fc2f388ae5d0f6182557ce5ea175be7f6"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/System.Configuration.ConfigurationManager.dll",
+            "sha256": "08b618461d62fe65451bdac4dbc25f8ac8ab16a914a687f2dbe3923bf0e8b3e7"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/System.Diagnostics.EventLog.dll",
+            "sha256": "10e4d49fc910695c2972a6ae49c2c0d792e82c9c059ee0510334403007c85f09"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/System.IdentityModel.Tokens.Jwt.dll",
+            "sha256": "8027f6bfe795fd5718b1c7bbb3951af064ba29cb92ee965bbe237f6808cfd28c"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/System.Memory.Data.dll",
+            "sha256": "bae79a4ff6e8fcfb65a3d88eb53d281898e699e5471ebd780843e5616753f0c3"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/System.Security.Cryptography.Pkcs.dll",
+            "sha256": "6fd9ac565a32464c11b0ee1c3c0bc3d9abffcca27c31e22deac0b6f38b97be62"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/System.Security.Cryptography.ProtectedData.dll",
+            "sha256": "02321322ec85e0a68f28ad33e549213b1dbf3de0e66c3f7803f9ae32c0d00ffd"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Testcontainers.dll",
+            "sha256": "fe3c807b55ab93f9020f9e97b753838f0b526771d22a17e243c6b199d7bae4ca"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/Testcontainers.PostgreSql.dll",
+            "sha256": "f7f7422dac9ae0f0fcfd1436ad46f4b0a09f15d563f9d4cbcecc5bb8f9f22def"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/testhost.dll",
+            "sha256": "64254e1bed9bc899a257f2c70113c308239f31ee6967bcbff31ebb114d8a347d"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/xunit.abstractions.dll",
+            "sha256": "3166dc70323fb30ccf1cedb0fe86f2ad122c46d254542342d90386efc4c9285c"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/xunit.runner.visualstudio.testadapter.dll",
+            "sha256": "384aba4bad96399a7fd2205a5a3517b643a16f4d7e843bd0b92e1e42f81fce2a"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/xunit.v3.assert.dll",
+            "sha256": "483aec8a5b7faea0a92d0ae4f11a3479045f8f5e3f551dfc4dac6bedeaafa9ce"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/xunit.v3.common.dll",
+            "sha256": "e4175bc165d01b9828acdc996776370adf4f8d0a5865e75ec9ded17fb70258a9"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/xunit.v3.core.dll",
+            "sha256": "b3641e9e80cd8175e2d9995d6fa9750b8fb31740c87ba121e56cfe515f7f06cc"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/xunit.v3.mtp-v1.dll",
+            "sha256": "69903f4e48e5794350154d97bc911909974469780cd1931e23da3af419a1f2e7"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/xunit.v3.runner.common.dll",
+            "sha256": "8d9b157ebd8d9240d292ed922f5f26ba4011de5fd07812ceaac7baccfc5e6bc4"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/xunit.v3.runner.inproc.console.dll",
+            "sha256": "360ef1613c7d4148a715b8495d9f7ad95e4126f75ed86dda6cf81139c28b1431"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.PostgreSql.Tests/bin/Release/net10.0/xunit.v3.runner.utility.netcore.dll",
+            "sha256": "abce062185b0d72b665aae07d76c681aff1cd794525a34cfa1b3b0137af76aff"
+          }
+        ]
+      },
+      {
+        "project": "OrcaCore.Providers.SqlServer.Tests",
+        "owner": "SqlServerProviderCertificationTests.cs",
+        "names": [
+          "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ContinuationLease_CollidingAppendCannotResetAttemptOrPartiallyCommit",
+          "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: False, afterDispatch: False)",
+          "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: False, afterDispatch: True)",
+          "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: True, afterDispatch: False)",
+          "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement(retry: True, afterDispatch: True)",
+          "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ContinuationLease_LateRetryCannotReopenReplacementPumpDispatch"
+        ],
+        "counters": {
+          "total": "6",
+          "executed": "6",
+          "passed": "6",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "trxSha256": "8b0eedcfbb803c90d4cfe6f1b5b4c0dde88599704e189cec482fd59b446c6406",
+        "binaries": [
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/AwesomeAssertions.dll",
+            "sha256": "8f82174cf548ce9b0a7ac70eb2894e0102619113f4fef6d6e7582570d76b20a9"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Azure.Core.dll",
+            "sha256": "224d09cb39eae4d8c30272a0c49beb19d873c87347eae9487f0ddd859d752b56"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Azure.Identity.dll",
+            "sha256": "af18f20be25b2895c912f3ba0a9f2901a82dda823edcad76e6a19eac9886a40f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/BouncyCastle.Cryptography.dll",
+            "sha256": "ef92fc661e8d7ba8ec4d39a7cdfcdba41f14cb327f0d24fe79d0b5bb428899b5"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Dapper.dll",
+            "sha256": "de7f5e5a2be661651246a0eb456fcea482b7375093bfd73dd396a89fee982428"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Docker.DotNet.dll",
+            "sha256": "00a8a4af181137cccd815f9c06cc4b4ddd6d8fb8a367b0630a2e51307f2f7c1e"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Docker.DotNet.Handler.Abstractions.dll",
+            "sha256": "020151a5729f4c05fd0ddce04e11d7d05f5a0317d00742dc112b99c43ba714c9"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Docker.DotNet.LegacyHttp.dll",
+            "sha256": "b2dcade7fd991c63e8628222170bfd0d8f6ca7479d25f687ea55a283ad24021f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Docker.DotNet.NativeHttp.dll",
+            "sha256": "419cb6b91178711705fca2b0adbcbaa0460cc129647eb941b13421de08f0e8ad"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Docker.DotNet.NPipe.dll",
+            "sha256": "dd366e86f1ad474e390e98b01b4a93582fc2bec30191bd9098fc8b346d213cae"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Docker.DotNet.Unix.dll",
+            "sha256": "dc24e10dc567492da12c48a45b6963cacefdc245a3c7c74dc0c5e4897ff197f6"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Docker.DotNet.X509.dll",
+            "sha256": "17f423bae61e2b7677b608e83673e9140e69ab6b503d96be73e4b9c5666b1fa8"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/ICSharpCode.SharpZipLib.dll",
+            "sha256": "32ea2d0ce3512e74f1c7ad82591fe67e6b8939d76a8a4ff9c93ead030131e71c"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.ApplicationInsights.dll",
+            "sha256": "bf9a4b88c7f94267e1cc7ed0700c575d3eb3266ff25bcb76e4f40f1b0fba022d"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Bcl.AsyncInterfaces.dll",
+            "sha256": "136d5965cf4768e8420b547a8bddea882921f426c371833d558a858a2f0c235a"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Bcl.Cryptography.dll",
+            "sha256": "009a27b8e3093fdd2960bba63e4acd48eab05c4f8f8a6d9fe8c24b4657f44c4f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Data.SqlClient.dll",
+            "sha256": "9a803503419ec4a6ad71d41698a2e98cdf038fc9bdf29a29f4c828a7c71b2fb8"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Caching.Abstractions.dll",
+            "sha256": "001baee94c7cac0cac5b4a49accce3a1e9d21053ea99abe42f871710d96640ad"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Caching.Memory.dll",
+            "sha256": "b2205b4ce4ca238a3d36ab36cd312d59e5189c581c5f5af5775b9853150cb871"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.Abstractions.dll",
+            "sha256": "a7ae16937ad2931ec036cefde5bc230f6a29e4bcb4a0aca10a29a699a0a51b33"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.Binder.dll",
+            "sha256": "e74c683b76e3f9bfdb9ea136e139244aca2361d7dba9b9c4505db40f2d140cdf"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.CommandLine.dll",
+            "sha256": "c3602cbce48c7a90589410467e252c4813e9ad1db6e40daad57b031a3fc8353c"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.dll",
+            "sha256": "997b6440cff60fc5e4cc38fa7bddff453937b6f1c9bb349c923c08f278f8b121"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.EnvironmentVariables.dll",
+            "sha256": "19a47022fd28c0dd43a3485b8e0ec57b2fefdb0482058b88bc03ac5ca56c6b06"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.FileExtensions.dll",
+            "sha256": "3529842524c5afa84fd91c97f489257af1fadf254f46b69f9244cc40a8c202f7"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.Json.dll",
+            "sha256": "7d84d4eb997b3edd38b5841589b1263cc5e88993792329212fdcc1ce065f01fb"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Configuration.UserSecrets.dll",
+            "sha256": "a1aef33f5b642a60e25361ac862decc764872bae27d1e926fee037339e27e539"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll",
+            "sha256": "621f220163119dfb08c8d1dd5bc0df6c038bd9baab0662050042acd7f906b7b7"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.DependencyInjection.dll",
+            "sha256": "660201ba6898f047c273a611306e4ea6750f5bbe1f6d6c4702ab301dbb16a869"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Diagnostics.Abstractions.dll",
+            "sha256": "d1c04cf42e58d5fe52a61e8e547c9365795fa4c464aaa91cbc115d3c43da0c63"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Diagnostics.dll",
+            "sha256": "b3a0e7b1ad317276d98b62525b9f72a97d42c6f2f29d9e9b28e2358893f2c15f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.FileProviders.Abstractions.dll",
+            "sha256": "718ba4fbad76976e6bc2b4f16f2465e6f8216bf973f8d447b218c7847cb64970"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.FileProviders.Physical.dll",
+            "sha256": "4445cc46bedada8d5f8b0847bfe386ed590ac3343307b7ab66e6db95b88a6980"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.FileSystemGlobbing.dll",
+            "sha256": "e12418e357464967af8dd8f7e32a3b2076127a829c661695ad65f98e22be388c"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Hosting.Abstractions.dll",
+            "sha256": "7055b34edd36e3554da3ae33af57a374304cc615786bceca8f4c167e233c036f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Hosting.dll",
+            "sha256": "235207a6eb9f37033ad72d50c849b2a3233b401f7573b5153e936a7993c648a4"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.Abstractions.dll",
+            "sha256": "5dcb4934cb0dcc5547aeaebebc5bb687cc2522390b7032d68713b29af64f7fd5"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.Configuration.dll",
+            "sha256": "8314031fcf6d3c2e5337cb8834fd93e3ad574026d4b5702987c6b39989763a15"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.Console.dll",
+            "sha256": "4a8a39d30cfdbd6060612fd8a60a42fd847172c8d0534c61976304bd21841d51"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.Debug.dll",
+            "sha256": "9ed546872fba22239923a389cb48f0e4088b5d38633f109eb75ea229d74803f6"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.dll",
+            "sha256": "c012df727dcb65440fbb1b9924744a96932b617a3d058cc9b9b91c855ebd760f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.EventLog.dll",
+            "sha256": "7bd322f460a68a60c3e13a37dc9195efa195cb0db7d218cdb39bcf302d59b0db"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Logging.EventSource.dll",
+            "sha256": "fea7b01b95594edee794832e2b1baadf0097a0789e70f19b5bf3b6beb24121c0"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Options.ConfigurationExtensions.dll",
+            "sha256": "61a435deaf0535d5e130af286a597b44ca216c731663d5831ef98da71e34cccb"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Options.dll",
+            "sha256": "a5a6cd30705512cc512a12d4086c07b7a76243174299aaef6b0dee61832fb0d3"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.Primitives.dll",
+            "sha256": "d85aa4a5e5acabb4a96798e2d280153ceb073ba924d0c5d6b5d63fa3f7bfceb8"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Extensions.TimeProvider.Testing.dll",
+            "sha256": "7e42ba72f502c4cbd28d18bac6178a66352303e45da158724f5d292abd709266"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Identity.Client.dll",
+            "sha256": "10d59df4170053ea9597e3c20adc9607ad17318ad5d8747eda3d930a5a4b463a"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Identity.Client.Extensions.Msal.dll",
+            "sha256": "9c1f736b16cacd318afe07d3b9d707a4b4b56def5e403b0aff471c1af413aaf0"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.IdentityModel.Abstractions.dll",
+            "sha256": "27af0812016ee6bb9a22beef2b8697a9d1eda96913f11335878458fff79a717f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.IdentityModel.JsonWebTokens.dll",
+            "sha256": "e6add69ec50664469f739c527fb74c37fbffa072c36e889d91e058faa64542b1"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.IdentityModel.Logging.dll",
+            "sha256": "4eb68fb71d38d86e93e0c9145620ea3e528fc49333d82c923140f9868f1ea426"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.IdentityModel.Protocols.dll",
+            "sha256": "4e81eb0584e24d6274916a6f470c990ac3aaa924c2f10255e64679c1a032f0e2"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.IdentityModel.Protocols.OpenIdConnect.dll",
+            "sha256": "8e845988a113b5c146f1392e993e8f554a34756d37563a85c64bb399e45a4c0b"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.IdentityModel.Tokens.dll",
+            "sha256": "07d46c63c931f8792e932cc131dc9580dd4575e0872cae92878d26847c9f248e"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Net.Http.Client.dll",
+            "sha256": "65743129c2b8a72e8b3841e3813f5b3d129034585a04ca6fd955c043290859e3"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.SqlServer.Server.dll",
+            "sha256": "a9dca1b42bc875f966b78b2c0880e62b838f0ed6567166d7f1f07ae4b76ec4bf"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Testing.Extensions.MSBuild.dll",
+            "sha256": "f6ef5ef03b5c22f7900fb67fe741847e75cf3ce26f652106a27d8cfcc834bb7f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Testing.Extensions.Telemetry.dll",
+            "sha256": "548751ae749bca1e823f1bc3698ac751a0dc0ca47c396a9d32b432bd828848df"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Testing.Extensions.TrxReport.Abstractions.dll",
+            "sha256": "acae6c525ead26f77ceab1b1d640fe7e8c07fec2acdfc78bf753b220a49ef3e6"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.Testing.Platform.dll",
+            "sha256": "519744d3b6321320e366495fbed0d8c37f9b0e11207667eb89eb5c0c425a7462"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.TestPlatform.CommunicationUtilities.dll",
+            "sha256": "303a93493b75eb30689071f668c76273d313b39d41fc0a082f74802327a78cb5"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.TestPlatform.CoreUtilities.dll",
+            "sha256": "e9986348cdacf7a96fd6ffd6325dbead7839ed8f565dac80713ec9faa5479cf2"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.TestPlatform.CrossPlatEngine.dll",
+            "sha256": "28daf3efed2f3c5197d0176ab0ca570e486a08a04733ca727203d69932dcc81e"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.TestPlatform.PlatformAbstractions.dll",
+            "sha256": "8628a4725c36b738e4af7c5bc8f090c6e816d323306e717a61107dcbd6cbc585"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.TestPlatform.Utilities.dll",
+            "sha256": "79d35a24741db338195e915581108bd2568673937db46fd28366148f09d3d7c0"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.VisualStudio.CodeCoverage.Shim.dll",
+            "sha256": "c33d14d9bdbcca7491487c86130b9016389257afbecbef5883ab693e41c48fdd"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.VisualStudio.TestPlatform.Common.dll",
+            "sha256": "56e57e36da0a06acde08b04dfde4118c2c310c85adb929540491eda697cec29e"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Microsoft.VisualStudio.TestPlatform.ObjectModel.dll",
+            "sha256": "436ddc36a43ffd9d44e5cded13c5513907699871c735d8cc529f983891c1c669"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Newtonsoft.Json.dll",
+            "sha256": "22c649f75fce5be7c7ccda8880473b634ef69ecf33f5d1ab8ad892caf47d5a07"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Npgsql.dll",
+            "sha256": "e2bcafe1660fe4543fe9dfcabed972ec8d32259e5ea8009462ce1de23c7034c2"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.Core.dll",
+            "sha256": "23cdb1cd48777bab713c62b0c4b95bfc75e30975bf9e99c1efb9147ac4a0792f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.Dag.dll",
+            "sha256": "0404e10d1fd799c2705be2736e56e316468ce1813032db47da299d7f67a7ba5f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.Dag.Hosting.dll",
+            "sha256": "b103a5fed4f196cc3a153c85f1253f5364d11fa54f47883675907dee87571fa1"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.Dag.ProcessProbe.dll",
+            "sha256": "7e6d3e3e99b34ee099c7791b959c3eb506678f23cf82c5a78c51ecb88a93c9fc"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.DeveloperSurface.BehaviorContracts.dll",
+            "sha256": "ea6da3a281e808bb0c4d6ba0653fe18c2a0d15343b793f37d00db69e2af01a83"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.dll",
+            "sha256": "9e2d8c0e6a94922601b54c90c9cb1798c1ff26a5deb2baa7a28ae9c3ae55281c"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.Durable.Hosting.dll",
+            "sha256": "b71db71f46843c9bfa6b171a9c6b512be8056b921bdb3b4b74dc8c41faa2d34d"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.Engine.Durable.dll",
+            "sha256": "e0550c173a1a60a58e6aaf638d80716bf3c2ceb65c12859e3d17318568596cc4"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.Provider.Abstractions.dll",
+            "sha256": "880e67de06d5b25fccf17d72bb4d4dee5a45baf6541f9fde2183065edaf10036"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.ProviderCertification.dll",
+            "sha256": "28d85398f3a6336f0ab64052a1c0bc7acdf3e94d550f9144d5beab83c9842f42"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.Providers.InMemory.dll",
+            "sha256": "96340a4c4c8f54ae4377a1b681e05e79436949f448cd8c62f1823e46cb6d93c7"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.Providers.PostgreSql.dll",
+            "sha256": "e704b4a09a0bbf71682e5e428c29d79e2828bd117af9b989af81f6d987076d13"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.Providers.SqlServer.dll",
+            "sha256": "7fd3bd73476f3ba248f8e877e060d158c1a3421b8cb20e72dbb99165a509f8c4"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.Providers.SqlServer.Tests.dll",
+            "sha256": "a521cd7fa303c5ce9c47282b1ab2340d9979239cf8c21d1ce643b4d8ba9e83ce"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.Runtime.Protocol.dll",
+            "sha256": "90ce03311322b2962c9135815559d998b6dc6847cd95b46c340e69e1c19b8814"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/OrcaCore.TestSupport.dll",
+            "sha256": "900e5ca8ebec92e5ac85034a8ad89237901316f794d238c166189f2a16f59a9f"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Renci.SshNet.dll",
+            "sha256": "1eea433e249e328d60512b72a134961074e059c22cfdf5427d03a893ca46ff1e"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/System.ClientModel.dll",
+            "sha256": "ce44a4fae4c4787c12475700e19a365fc2f388ae5d0f6182557ce5ea175be7f6"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/System.Configuration.ConfigurationManager.dll",
+            "sha256": "08b618461d62fe65451bdac4dbc25f8ac8ab16a914a687f2dbe3923bf0e8b3e7"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/System.Diagnostics.EventLog.dll",
+            "sha256": "10e4d49fc910695c2972a6ae49c2c0d792e82c9c059ee0510334403007c85f09"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/System.IdentityModel.Tokens.Jwt.dll",
+            "sha256": "8027f6bfe795fd5718b1c7bbb3951af064ba29cb92ee965bbe237f6808cfd28c"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/System.Memory.Data.dll",
+            "sha256": "bae79a4ff6e8fcfb65a3d88eb53d281898e699e5471ebd780843e5616753f0c3"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/System.Security.Cryptography.Pkcs.dll",
+            "sha256": "6fd9ac565a32464c11b0ee1c3c0bc3d9abffcca27c31e22deac0b6f38b97be62"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/System.Security.Cryptography.ProtectedData.dll",
+            "sha256": "02321322ec85e0a68f28ad33e549213b1dbf3de0e66c3f7803f9ae32c0d00ffd"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Testcontainers.dll",
+            "sha256": "3021a2644303a176822dfd7fcce26be4f26e5e6200551bb49f13eef130e89e32"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/Testcontainers.MsSql.dll",
+            "sha256": "50d26b1a0266097d66e7eed2d4aad3109c43661c82dc01debe7452b835af0a75"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/testhost.dll",
+            "sha256": "64254e1bed9bc899a257f2c70113c308239f31ee6967bcbff31ebb114d8a347d"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/xunit.abstractions.dll",
+            "sha256": "3166dc70323fb30ccf1cedb0fe86f2ad122c46d254542342d90386efc4c9285c"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/xunit.runner.visualstudio.testadapter.dll",
+            "sha256": "384aba4bad96399a7fd2205a5a3517b643a16f4d7e843bd0b92e1e42f81fce2a"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/xunit.v3.assert.dll",
+            "sha256": "483aec8a5b7faea0a92d0ae4f11a3479045f8f5e3f551dfc4dac6bedeaafa9ce"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/xunit.v3.common.dll",
+            "sha256": "e4175bc165d01b9828acdc996776370adf4f8d0a5865e75ec9ded17fb70258a9"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/xunit.v3.core.dll",
+            "sha256": "b3641e9e80cd8175e2d9995d6fa9750b8fb31740c87ba121e56cfe515f7f06cc"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/xunit.v3.mtp-v1.dll",
+            "sha256": "69903f4e48e5794350154d97bc911909974469780cd1931e23da3af419a1f2e7"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/xunit.v3.runner.common.dll",
+            "sha256": "8d9b157ebd8d9240d292ed922f5f26ba4011de5fd07812ceaac7baccfc5e6bc4"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/xunit.v3.runner.inproc.console.dll",
+            "sha256": "360ef1613c7d4148a715b8495d9f7ad95e4126f75ed86dda6cf81139c28b1431"
+          },
+          {
+            "path": "tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0/xunit.v3.runner.utility.netcore.dll",
+            "sha256": "abce062185b0d72b665aae07d76c681aff1cd794525a34cfa1b3b0137af76aff"
+          }
+        ]
+      },
+      {
+        "project": "OrcaCore.DeveloperSurface.Guards",
+        "owner": "RecoveryCrosswalkGuards.cs",
+        "names": [
+          "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.GuardDocumentationInputs_ExcludeHistoricalArchiveAndRecursiveDocsScans",
+          "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.TestSourceInventory_AndEveryRetiredDeclarationHaveExactNonCreditedDispositions"
+        ],
+        "counters": {
+          "total": "2",
+          "executed": "2",
+          "passed": "2",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "trxSha256": "2c79708fac13d863e78b18a96296939247256ab14dc7cf5697830d28e57970a2",
+        "binaries": [
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/AwesomeAssertions.dll",
+            "sha256": "8f82174cf548ce9b0a7ac70eb2894e0102619113f4fef6d6e7582570d76b20a9"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Azure.Core.dll",
+            "sha256": "224d09cb39eae4d8c30272a0c49beb19d873c87347eae9487f0ddd859d752b56"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Azure.Identity.dll",
+            "sha256": "af18f20be25b2895c912f3ba0a9f2901a82dda823edcad76e6a19eac9886a40f"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Dapper.dll",
+            "sha256": "de7f5e5a2be661651246a0eb456fcea482b7375093bfd73dd396a89fee982428"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.ApplicationInsights.dll",
+            "sha256": "bf9a4b88c7f94267e1cc7ed0700c575d3eb3266ff25bcb76e4f40f1b0fba022d"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Bcl.AsyncInterfaces.dll",
+            "sha256": "136d5965cf4768e8420b547a8bddea882921f426c371833d558a858a2f0c235a"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Bcl.Cryptography.dll",
+            "sha256": "009a27b8e3093fdd2960bba63e4acd48eab05c4f8f8a6d9fe8c24b4657f44c4f"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Data.SqlClient.dll",
+            "sha256": "9a803503419ec4a6ad71d41698a2e98cdf038fc9bdf29a29f4c828a7c71b2fb8"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Extensions.Caching.Abstractions.dll",
+            "sha256": "001baee94c7cac0cac5b4a49accce3a1e9d21053ea99abe42f871710d96640ad"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Extensions.Caching.Memory.dll",
+            "sha256": "b2205b4ce4ca238a3d36ab36cd312d59e5189c581c5f5af5775b9853150cb871"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Extensions.Configuration.Abstractions.dll",
+            "sha256": "a7ae16937ad2931ec036cefde5bc230f6a29e4bcb4a0aca10a29a699a0a51b33"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll",
+            "sha256": "621f220163119dfb08c8d1dd5bc0df6c038bd9baab0662050042acd7f906b7b7"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Extensions.DependencyInjection.dll",
+            "sha256": "660201ba6898f047c273a611306e4ea6750f5bbe1f6d6c4702ab301dbb16a869"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Extensions.Diagnostics.Abstractions.dll",
+            "sha256": "d1c04cf42e58d5fe52a61e8e547c9365795fa4c464aaa91cbc115d3c43da0c63"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Extensions.FileProviders.Abstractions.dll",
+            "sha256": "718ba4fbad76976e6bc2b4f16f2465e6f8216bf973f8d447b218c7847cb64970"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Extensions.Hosting.Abstractions.dll",
+            "sha256": "7055b34edd36e3554da3ae33af57a374304cc615786bceca8f4c167e233c036f"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Extensions.Logging.Abstractions.dll",
+            "sha256": "5dcb4934cb0dcc5547aeaebebc5bb687cc2522390b7032d68713b29af64f7fd5"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Extensions.Logging.dll",
+            "sha256": "c012df727dcb65440fbb1b9924744a96932b617a3d058cc9b9b91c855ebd760f"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Extensions.Options.dll",
+            "sha256": "a5a6cd30705512cc512a12d4086c07b7a76243174299aaef6b0dee61832fb0d3"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Extensions.Primitives.dll",
+            "sha256": "d85aa4a5e5acabb4a96798e2d280153ceb073ba924d0c5d6b5d63fa3f7bfceb8"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Identity.Client.dll",
+            "sha256": "10d59df4170053ea9597e3c20adc9607ad17318ad5d8747eda3d930a5a4b463a"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Identity.Client.Extensions.Msal.dll",
+            "sha256": "9c1f736b16cacd318afe07d3b9d707a4b4b56def5e403b0aff471c1af413aaf0"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.IdentityModel.Abstractions.dll",
+            "sha256": "27af0812016ee6bb9a22beef2b8697a9d1eda96913f11335878458fff79a717f"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.IdentityModel.JsonWebTokens.dll",
+            "sha256": "e6add69ec50664469f739c527fb74c37fbffa072c36e889d91e058faa64542b1"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.IdentityModel.Logging.dll",
+            "sha256": "4eb68fb71d38d86e93e0c9145620ea3e528fc49333d82c923140f9868f1ea426"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.IdentityModel.Protocols.dll",
+            "sha256": "4e81eb0584e24d6274916a6f470c990ac3aaa924c2f10255e64679c1a032f0e2"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.IdentityModel.Protocols.OpenIdConnect.dll",
+            "sha256": "8e845988a113b5c146f1392e993e8f554a34756d37563a85c64bb399e45a4c0b"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.IdentityModel.Tokens.dll",
+            "sha256": "07d46c63c931f8792e932cc131dc9580dd4575e0872cae92878d26847c9f248e"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.SqlServer.Server.dll",
+            "sha256": "a9dca1b42bc875f966b78b2c0880e62b838f0ed6567166d7f1f07ae4b76ec4bf"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Testing.Extensions.MSBuild.dll",
+            "sha256": "f6ef5ef03b5c22f7900fb67fe741847e75cf3ce26f652106a27d8cfcc834bb7f"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Testing.Extensions.Telemetry.dll",
+            "sha256": "548751ae749bca1e823f1bc3698ac751a0dc0ca47c396a9d32b432bd828848df"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Testing.Extensions.TrxReport.Abstractions.dll",
+            "sha256": "acae6c525ead26f77ceab1b1d640fe7e8c07fec2acdfc78bf753b220a49ef3e6"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.Testing.Platform.dll",
+            "sha256": "519744d3b6321320e366495fbed0d8c37f9b0e11207667eb89eb5c0c425a7462"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.TestPlatform.CommunicationUtilities.dll",
+            "sha256": "303a93493b75eb30689071f668c76273d313b39d41fc0a082f74802327a78cb5"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.TestPlatform.CoreUtilities.dll",
+            "sha256": "e9986348cdacf7a96fd6ffd6325dbead7839ed8f565dac80713ec9faa5479cf2"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.TestPlatform.CrossPlatEngine.dll",
+            "sha256": "28daf3efed2f3c5197d0176ab0ca570e486a08a04733ca727203d69932dcc81e"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.TestPlatform.PlatformAbstractions.dll",
+            "sha256": "8628a4725c36b738e4af7c5bc8f090c6e816d323306e717a61107dcbd6cbc585"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.TestPlatform.Utilities.dll",
+            "sha256": "79d35a24741db338195e915581108bd2568673937db46fd28366148f09d3d7c0"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.VisualStudio.CodeCoverage.Shim.dll",
+            "sha256": "c33d14d9bdbcca7491487c86130b9016389257afbecbef5883ab693e41c48fdd"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.VisualStudio.TestPlatform.Common.dll",
+            "sha256": "56e57e36da0a06acde08b04dfde4118c2c310c85adb929540491eda697cec29e"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Microsoft.VisualStudio.TestPlatform.ObjectModel.dll",
+            "sha256": "436ddc36a43ffd9d44e5cded13c5513907699871c735d8cc529f983891c1c669"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Newtonsoft.Json.dll",
+            "sha256": "22c649f75fce5be7c7ccda8880473b634ef69ecf33f5d1ab8ad892caf47d5a07"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/Npgsql.dll",
+            "sha256": "e2bcafe1660fe4543fe9dfcabed972ec8d32259e5ea8009462ce1de23c7034c2"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.Core.dll",
+            "sha256": "23cdb1cd48777bab713c62b0c4b95bfc75e30975bf9e99c1efb9147ac4a0792f"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.Dag.dll",
+            "sha256": "0404e10d1fd799c2705be2736e56e316468ce1813032db47da299d7f67a7ba5f"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.Dag.Hosting.dll",
+            "sha256": "b103a5fed4f196cc3a153c85f1253f5364d11fa54f47883675907dee87571fa1"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.DeveloperSurface.BehaviorContracts.dll",
+            "sha256": "ea6da3a281e808bb0c4d6ba0653fe18c2a0d15343b793f37d00db69e2af01a83"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.DeveloperSurface.Guards.dll",
+            "sha256": "41f0dee72c62039a5af40af7a0e33ea20b96d064d7978715c79879512fbdd87f"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.dll",
+            "sha256": "9e2d8c0e6a94922601b54c90c9cb1798c1ff26a5deb2baa7a28ae9c3ae55281c"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.Durable.Hosting.dll",
+            "sha256": "b71db71f46843c9bfa6b171a9c6b512be8056b921bdb3b4b74dc8c41faa2d34d"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.Engine.Durable.dll",
+            "sha256": "e0550c173a1a60a58e6aaf638d80716bf3c2ceb65c12859e3d17318568596cc4"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.Engine.Ephemeral.dll",
+            "sha256": "b41008f07939d27515ce155f24cd78531c5f1c2cc37a446131bc14f8edce30b3"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.Provider.Abstractions.dll",
+            "sha256": "880e67de06d5b25fccf17d72bb4d4dee5a45baf6541f9fde2183065edaf10036"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.Providers.InMemory.dll",
+            "sha256": "96340a4c4c8f54ae4377a1b681e05e79436949f448cd8c62f1823e46cb6d93c7"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.Providers.PostgreSql.dll",
+            "sha256": "e704b4a09a0bbf71682e5e428c29d79e2828bd117af9b989af81f6d987076d13"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.Providers.SqlServer.dll",
+            "sha256": "7fd3bd73476f3ba248f8e877e060d158c1a3421b8cb20e72dbb99165a509f8c4"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/OrcaCore.Runtime.Protocol.dll",
+            "sha256": "90ce03311322b2962c9135815559d998b6dc6847cd95b46c340e69e1c19b8814"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/System.ClientModel.dll",
+            "sha256": "ce44a4fae4c4787c12475700e19a365fc2f388ae5d0f6182557ce5ea175be7f6"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/System.Configuration.ConfigurationManager.dll",
+            "sha256": "08b618461d62fe65451bdac4dbc25f8ac8ab16a914a687f2dbe3923bf0e8b3e7"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/System.Diagnostics.EventLog.dll",
+            "sha256": "df5c292e44872ddbf657e393a4cef4259825d2db573e6e6db794bbf1157b41d0"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/System.IdentityModel.Tokens.Jwt.dll",
+            "sha256": "8027f6bfe795fd5718b1c7bbb3951af064ba29cb92ee965bbe237f6808cfd28c"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/System.Memory.Data.dll",
+            "sha256": "bae79a4ff6e8fcfb65a3d88eb53d281898e699e5471ebd780843e5616753f0c3"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/System.Security.Cryptography.Pkcs.dll",
+            "sha256": "6fd9ac565a32464c11b0ee1c3c0bc3d9abffcca27c31e22deac0b6f38b97be62"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/System.Security.Cryptography.ProtectedData.dll",
+            "sha256": "02321322ec85e0a68f28ad33e549213b1dbf3de0e66c3f7803f9ae32c0d00ffd"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/testhost.dll",
+            "sha256": "64254e1bed9bc899a257f2c70113c308239f31ee6967bcbff31ebb114d8a347d"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/xunit.abstractions.dll",
+            "sha256": "3166dc70323fb30ccf1cedb0fe86f2ad122c46d254542342d90386efc4c9285c"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/xunit.runner.visualstudio.testadapter.dll",
+            "sha256": "384aba4bad96399a7fd2205a5a3517b643a16f4d7e843bd0b92e1e42f81fce2a"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/xunit.v3.assert.dll",
+            "sha256": "483aec8a5b7faea0a92d0ae4f11a3479045f8f5e3f551dfc4dac6bedeaafa9ce"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/xunit.v3.common.dll",
+            "sha256": "e4175bc165d01b9828acdc996776370adf4f8d0a5865e75ec9ded17fb70258a9"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/xunit.v3.core.dll",
+            "sha256": "b3641e9e80cd8175e2d9995d6fa9750b8fb31740c87ba121e56cfe515f7f06cc"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/xunit.v3.mtp-v1.dll",
+            "sha256": "69903f4e48e5794350154d97bc911909974469780cd1931e23da3af419a1f2e7"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/xunit.v3.runner.common.dll",
+            "sha256": "8d9b157ebd8d9240d292ed922f5f26ba4011de5fd07812ceaac7baccfc5e6bc4"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/xunit.v3.runner.inproc.console.dll",
+            "sha256": "360ef1613c7d4148a715b8495d9f7ad95e4126f75ed86dda6cf81139c28b1431"
+          },
+          {
+            "path": "tests/OrcaCore.DeveloperSurface.Guards/bin/Release/net10.0/xunit.v3.runner.utility.netcore.dll",
+            "sha256": "abce062185b0d72b665aae07d76c681aff1cd794525a34cfa1b3b0137af76aff"
+          }
+        ]
+      }
+    ],
+    "executedPasses": 14,
+    "projects": 3,
+    "commands": 10
+  },
+  "bookkeeping": {
+    "physicalFiles": 608,
+    "physicalDeclarations": 2058,
+    "activeFiles": 452,
+    "activeDeclarations": 1370,
+    "retiredDeclarations": 866,
+    "liveResourcePins": 482,
+    "liveDurablePins": 176,
+    "firstPinMaintenanceSha256": "20473872d8950ab75d9d359ed2ad6b1a8932397cd010d3612540087bf15db022",
+    "stablePinMaintenanceSha256": "e9fa0852a54a110a96f1a7c741e269bdf6cad4065c40ab6264aa0242078ff329"
+  },
+  "archive": {
+    "path": "verification/tla/provider-fault-coverage/P04-prepared-evidence.zip",
+    "bytes": 824808,
+    "sha256": "c34c2c7104fe7ed2fdbdedd94c1c4cb6a34129b65bc9be0aa4a9c5e956a879ef",
+    "members": 139,
+    "payloads": 138,
+    "sourceInputsSha256": "8b3ff920c76472b2780fcc58c4ec3b6042918cd23d72bff4a57a4a99e7fd409f",
+    "sourcePaths": 4639
+  },
+  "master": {
+    "revision": "3980eaf793716f92a956f9c1651d0cd71dc4200f",
+    "latestFetchedUtc": "2026-12-07T08:25:01Z"
+  },
+  "limits": [
+    "Owned disposable PostgreSQL17 and SQLServer2022 database processes, same retained volume, stable live TCP forwarding route; no production operation.",
+    "Original A is an identified live in-process provider object; this is not installed app-worker replacement.",
+    "Full raw native frame equality applies before any post-restart provider mutation; exact logical authority applies across SQL non-applying claim/disposition calls that may update physical metadata.",
+    "Original claim expiry is tested using explicit claim-request times, not elapsed ten-minute wall time.",
+    "Governance retention uses a nonempty opaque journal canary, not a decoded physical resource job or stop/return receipt.",
+    "Fresh diagnostic logins use identical healthy/outage nonpooled 30-second options; PG disables SSL/GSS only for that diagnostic. Both actual failed operations require non-timeout transport evidence.",
+    "Earlier fixed-port, setup timeout and earlier-source trials are unqualified or historical; no carried-forward final-source credit.",
+    "No uncertain wire COMMIT-ack, backup/restore, network-partition, HA, RPO/RTO, generic exactly-once or new protocol/model claim."
+  ]
+}
