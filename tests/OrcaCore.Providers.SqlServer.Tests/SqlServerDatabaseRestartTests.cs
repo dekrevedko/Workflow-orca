@@ -120,12 +120,16 @@ public sealed class SqlServerDatabaseRestartTests
             var clientDuring = scenario.Alive();
             var outage = Assert.IsType<SqlException>(await Record.ExceptionAsync(async () =>
             { await using var connection = new SqlConnection(diagnosticOptions.ConnectionString); await connection.OpenAsync(token); }));
+            TestContext.Current.TestOutputHelper!.WriteLine("P04_OUTAGE_DIAGNOSTIC=" + outage);
+            TestContext.Current.TestOutputHelper!.WriteLine("P04_OUTAGE_ERRORS=" + string.Join(";", outage.Errors.Cast<SqlError>().Select(e => $"{e.Number}/{e.Class}/{e.State}/{e.Message}")));
             Assert.DoesNotContain(outage.Errors.Cast<SqlError>(), e => e.Number == -2);
-            Assert.Contains(outage.Number, new[] { 53, 233, 10054, 10061 });
+            Assert.True(outage.Number is 53 or 233 or 10054 or 10061 || CleanEndOfStream(outage), "[P04.NativeTransport] The stopped engine requires a native connection/transport failure.");
             NoTimeout(outage);
             var native = Assert.IsType<SqlException>(await Record.ExceptionAsync(() => pending));
+            TestContext.Current.TestOutputHelper!.WriteLine("P04_WRITER_DIAGNOSTIC=" + native);
+            TestContext.Current.TestOutputHelper!.WriteLine("P04_WRITER_ERRORS=" + string.Join(";", native.Errors.Cast<SqlError>().Select(e => $"{e.Number}/{e.Class}/{e.State}/{e.Message}")));
             Assert.DoesNotContain(native.Errors.Cast<SqlError>(), e => e.Number is -2 or 51004);
-            Assert.True(native.Number is 53 or 233 or 10054 or 10061 or 596, "[P04.NativeTransport] The killed writer requires an actual primary native connection/transport failure.");
+            Assert.True(native.Number is 53 or 233 or 10054 or 10061 or 596 || CleanEndOfStream(native), "[P04.NativeTransport] The killed writer requires an actual primary native connection/transport failure.");
             NoTimeout(native);
             await database.StartAsync(token); restarted = true; Assert.Equal(port, route.GetMappedPublicPort(1433));
             Assert.Equal(connectionString, new SqlConnectionStringBuilder(database.GetConnectionString()) { DataSource = route.Hostname + "," + port, InitialCatalog = "p04_durable", Pooling = false, ConnectRetryCount = 0 }.ConnectionString);
@@ -198,6 +202,11 @@ public sealed class SqlServerDatabaseRestartTests
         async Task Append() => Assert.True((await originalA.AppendAsync(scenario.Candidate, writerStop.Token)).IsSuccess);
     }
 
+    // Linux SqlClient reports a peer-closed socket as number 0 rather than a Winsock number.
+    private static bool CleanEndOfStream(SqlException error) =>
+        error is { Number: 0, Class: 20, State: 0, Errors.Count: 1 } &&
+        (error.Message.Contains("(provider: TCP Provider, error: 0 - Success)", StringComparison.Ordinal) ||
+         error.Message.Contains("(provider: TCP Provider, error: 2 - Connection was terminated)", StringComparison.Ordinal));
     private static void NoTimeout(Exception error)
     {
         var pending = new Stack<Exception>(); pending.Push(error);

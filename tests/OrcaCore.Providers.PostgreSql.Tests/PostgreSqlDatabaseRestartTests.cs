@@ -111,7 +111,9 @@ public sealed class PostgreSqlDatabaseRestartTests
             release.TrySetResult();
             var native = Assert.IsAssignableFrom<NpgsqlException>(await Record.ExceptionAsync(() => pending));
             TestContext.Current.TestOutputHelper!.WriteLine("P04_WRITER_DIAGNOSTIC=" + native);
-            var writerCause = Transport(native);
+            // A backend can report the postmaster's death before the connection drops.
+            var writerCause = native is PostgresException { SqlState: "57P01", Severity: "FATAL", MessageText: "terminating connection due to unexpected postmaster exit" }
+                ? native : Transport(native);
             armed = false;
             await database.StartAsync(token); Assert.Equal(port, route.GetMappedPublicPort(5432));
             Assert.Equal(connectionString, new NpgsqlConnectionStringBuilder(database.GetConnectionString()) { Host = route.Hostname, Port = port, Pooling = false }.ConnectionString);

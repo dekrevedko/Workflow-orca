@@ -83,16 +83,23 @@ def validate_restart_output(text, provider, require):
                                             ('writerErrors', 'nativeFailure', {53, 233, 10054, 10061, 596})]:
             errors = d[field]
             require(isinstance(errors, list) and errors and all(type(e['number']) is int and type(e['class']) is int and type(e['state']) is int and
-                    e['number'] not in {-2, 51004} and e['message'] for e in errors) and errors[0]['number'] in allowed and
+                    e['number'] not in {-2, 51004} and e['message'] for e in errors) and (errors[0]['number'] in allowed or (len(errors) == 1 and (errors[0]['number'], errors[0]['class'], errors[0]['state']) == (0, 20, 0) and
+                    any(f'(provider: TCP Provider, error: {tail})' in errors[0]['message']
+                        for tail in ['0 - Success', '2 - Connection was terminated']))) and
                     d[diagnostic].startswith('Microsoft.Data.SqlClient.SqlException') and
-                    f"Error Number:{errors[0]['number']},State:{errors[0]['state']},Class:{errors[0]['class']}" in d[diagnostic] and
+                    (f"Error Number:{errors[0]['number']},State:{errors[0]['state']},Class:{errors[0]['class']}" in d[diagnostic]
+                     if errors[0]['number'] else 'Error Number:' not in d[diagnostic]) and
                     errors[0]['message'] in d[diagnostic], 'P04 SQL native error attribution mismatch')
     else:
         require(d['diagnosticMode'] == {'ssl': 'Disable', 'gss': 'Disable', 'pooling': False, 'timeout': 30, 'commandTimeout': 30}, 'P04 diagnostic login mode mismatch')
         require(stage['state'] == 'idle in transaction' and 'orcacore_timers' in stage['statement'] and
                 d['outageType'] == 'Npgsql.NpgsqlException' and d['outageCause'] in ['System.IO.EndOfStreamException', 'System.IO.IOException', 'System.Net.Sockets.SocketException'] and
-                d['writerCause'] in ['System.IO.EndOfStreamException', 'System.IO.IOException', 'System.Net.Sockets.SocketException'] and
-                d['nativeFailure'].startswith('Npgsql.NpgsqlException') and d['writerCause'] in d['nativeFailure'] and
+                ((d['writerCause'] in ['System.IO.EndOfStreamException', 'System.IO.IOException', 'System.Net.Sockets.SocketException'] and
+                  d['nativeFailure'].startswith('Npgsql.NpgsqlException')) or
+                 (d['writerCause'] == 'Npgsql.PostgresException' and
+                  d['nativeFailure'].startswith('Npgsql.PostgresException') and
+                  '57P01: terminating connection due to unexpected postmaster exit' in d['nativeFailure'])) and
+                d['writerCause'] in d['nativeFailure'] and
                 d['outageCause'] in d['outageDiagnostic'] and 'TimeoutException' not in d['nativeFailure'] + d['outageDiagnostic'], 'P04 PG native transport evidence mismatch')
     rec = d['recovered']; a, b = rec['claimA'], rec['claimB']
     seed, canary, candidate = rec['seed'], rec['canary'], rec['candidate']
