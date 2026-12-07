@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "status": "verified-post-merge",
+  "verifiedAtUtc": "2026-12-06T19:34:40.270689+00:00",
+  "pr": "https://github.com/dekrevedko/Workflow-orca/pull/62",
+  "mergeCommit": "217e3651dd8cffa227005e9a1e8f9a726fa57953",
+  "reviewedHead": "22963c979d4018f183e79ed5d6ac876f0aea8dfb",
+  "tree": "43caf20a4fdbd5d84c6937593b8bf15d9f65d9d4",
+  "latestFetchedMaster": "217e3651dd8cffa227005e9a1e8f9a726fa57953",
+  "workflows": 15,
+  "jobs": 88,
+  "attempts": "all first attempts",
+  "event": "push",
+  "sourceBranch": "master",
+  "checkoutKinds": {
+    "event-default": 23,
+    "explicit-push-sha": 64,
+    "aggregate": 1
+  },
+  "actualCheckoutJobs": 87,
+  "runs": [
+    {
+      "id": 47689152140,
+      "workflow": ".github/workflows/ci.yml",
+      "attempt": 1,
+      "jobs": 3,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152140"
+    },
+    {
+      "id": 47689152225,
+      "workflow": ".github/workflows/durable-step-outcome.yml",
+      "attempt": 1,
+      "jobs": 3,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152225"
+    },
+    {
+      "id": 47689152193,
+      "workflow": ".github/workflows/resource-governance.yml",
+      "attempt": 1,
+      "jobs": 23,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152193"
+    },
+    {
+      "id": 47689152209,
+      "workflow": ".github/workflows/ephemeral-protocols.yml",
+      "attempt": 1,
+      "jobs": 9,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152209"
+    },
+    {
+      "id": 47689152171,
+      "workflow": ".github/workflows/wait-ownership.yml",
+      "attempt": 1,
+      "jobs": 13,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152171"
+    },
+    {
+      "id": 47689152314,
+      "workflow": ".github/workflows/durable-protocols.yml",
+      "attempt": 1,
+      "jobs": 11,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152314"
+    },
+    {
+      "id": 47689152196,
+      "workflow": ".github/workflows/dag-child-start-cancellation.yml",
+      "attempt": 1,
+      "jobs": 5,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152196"
+    },
+    {
+      "id": 47689152164,
+      "workflow": ".github/workflows/lease-confirmation-race.yml",
+      "attempt": 1,
+      "jobs": 3,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152164"
+    },
+    {
+      "id": 47689152222,
+      "workflow": ".github/workflows/dag-coverage.yml",
+      "attempt": 1,
+      "jobs": 7,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152222"
+    },
+    {
+      "id": 47689152165,
+      "workflow": ".github/workflows/late-protected-step.yml",
+      "attempt": 1,
+      "jobs": 4,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152165"
+    },
+    {
+      "id": 47689152162,
+      "workflow": ".github/workflows/durable-resource-grant.yml",
+      "attempt": 1,
+      "jobs": 1,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152162"
+    },
+    {
+      "id": 47689152141,
+      "workflow": ".github/workflows/start-idempotency.yml",
+      "attempt": 1,
+      "jobs": 1,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152141"
+    },
+    {
+      "id": 47689152180,
+      "workflow": ".github/workflows/resource-installed.yml",
+      "attempt": 1,
+      "jobs": 1,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152180"
+    },
+    {
+      "id": 47689152220,
+      "workflow": ".github/workflows/durable-wait-handoff.yml",
+      "attempt": 1,
+      "jobs": 1,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152220"
+    },
+    {
+      "id": 47689152211,
+      "workflow": ".github/workflows/dag-child-join.yml",
+      "attempt": 1,
+      "jobs": 3,
+      "conclusion": "success",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152211"
+    }
+  ],
+  "models": 47,
+  "selectedRows": 1053,
+  "nativeOrdinary": 704,
+  "explicit": 20,
+  "guards": 329,
+  "owningArtifacts": 7,
+  "owningArtifactMembers": 605,
+  "areaCases": {
+    "E": 9,
+    "D": 8,
+    "R": 9,
+    "G": 10
+  },
+  "roadmapCases": 36,
+  "sourceIndexSha256": "943f5ee4feb4f859a28c8cec09dfc58d61cf4879f7bf82afc707642cf9f0dca7",
+  "receiptSha256": {
+    "merge.json": "4d42a1d4b461562ee5c3adf9d8f4fad5a76957a0b86999ccaeb3459a373cb131",
+    "inventory/final-postmerge-verdict.json": "3f4740474709273cfac149a0c8ff2abe496c3b42fb9f5bc17d8106a53eb2321c",
+    "inventory/workflow-matrix.json": "25dafe702b4680b0960b3ad82cee4264f5b3369da704645c49a17cf0b8fc9e60",
+    "inventory/checkout-review.json": "ac572137c519203e6eeb6453c9dd423f7627b97484dcbde1672fa803c9323344",
+    "artifact-review.json": "bd95dfdba31d1f5c9980490bad6ab08e8cab31b442c1b5b158677d170d5df51c",
+    "coverage-inventory.json": "777dc6ea1bb2c694a61dd89c7ad5ecc62d2c5561af5a258ea9a67bc55b3e39ea"
+  },
+  "scope": "Actual master push runs on the merge commit, independently checked job/check/checkout identity and source-bound owning artifact receipts. Same reviewed source tree as PR head; no release or unbounded refinement theorem is implied. Historical case evidence retains its recorded source/bounds."
+}
