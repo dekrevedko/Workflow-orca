@@ -1,0 +1,143 @@
+{
+  "status": "Prospective, no execution or qualification",
+  "inspectedRevision": "c0c34eb58e9cd553b1cbc93a631ad98183ba77e1",
+  "inheritedImplementation": "3980eaf793716f92a956f9c1651d0cd71dc4200f",
+  "designSha256": "89f41c10552b28cb1d00f12154c1997f7549a27be73a7bfdae647e8151b87abf",
+  "proposedRows": [
+    {
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "provider": "PostgreSql",
+      "proposedName": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlPromotionRecoveryTests.ProducerQueueLoss_ColdHostedSweepAdoptsPersistedPromotion"
+    },
+    {
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "provider": "PostgreSql",
+      "proposedName": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlPromotionRecoveryTests.StaleAndDuplicateOccurrenceHints_CurrentHintCompetesWithHostedSweep"
+    },
+    {
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "provider": "SqlServer",
+      "proposedName": "OrcaCore.Providers.SqlServer.Tests.SqlServerPromotionRecoveryTests.ProducerQueueLoss_ColdHostedSweepAdoptsPersistedPromotion"
+    },
+    {
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "provider": "SqlServer",
+      "proposedName": "OrcaCore.Providers.SqlServer.Tests.SqlServerPromotionRecoveryTests.StaleAndDuplicateOccurrenceHints_CurrentHintCompetesWithHostedSweep"
+    }
+  ],
+  "reuseSelections": [
+    {
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "declaration": "OrcaCore.ProviderCertification.NormalReleaseHostedWakeTests.Promotion_WakesDrainedSuccessorThroughHostedContinuationPump",
+      "parameters": {
+        "promotion": "release"
+      }
+    },
+    {
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "declaration": "OrcaCore.ProviderCertification.NormalReleaseHostedWakeTests.Promotion_WakesDrainedSuccessorThroughHostedContinuationPump",
+      "parameters": {
+        "promotion": "resize"
+      }
+    },
+    {
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "declaration": "OrcaCore.ProviderCertification.NormalReleaseHostedWakeTests.Promotion_WakesDrainedSuccessorThroughHostedContinuationPump",
+      "parameters": {
+        "promotion": "confirm-stop"
+      }
+    },
+    {
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "declaration": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.PromotedReservation_WakesDrainedSuccessor",
+      "parameters": {
+        "resize": false,
+        "cancelBeforeAdoption": false
+      }
+    },
+    {
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "declaration": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.PromotedReservation_WakesDrainedSuccessor",
+      "parameters": {
+        "resize": true,
+        "cancelBeforeAdoption": false
+      }
+    },
+    {
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "declaration": "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.PromotedReservation_WakesDrainedSuccessor",
+      "parameters": {
+        "resize": false,
+        "cancelBeforeAdoption": true
+      }
+    },
+    {
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "declaration": "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.PromotedReservation_WakesDrainedSuccessor",
+      "parameters": {
+        "resize": false,
+        "cancelBeforeAdoption": false
+      }
+    },
+    {
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "declaration": "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.PromotedReservation_WakesDrainedSuccessor",
+      "parameters": {
+        "resize": true,
+        "cancelBeforeAdoption": false
+      }
+    },
+    {
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "declaration": "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.PromotedReservation_WakesDrainedSuccessor",
+      "parameters": {
+        "resize": false,
+        "cancelBeforeAdoption": true
+      }
+    }
+  ],
+  "counts": {
+    "newNativeRows": 4,
+    "freshReuseRows": 9,
+    "totalDistinctPositiveRows": 13,
+    "proposedSourceControls": 4,
+    "positiveControlFlanks": 8,
+    "creditNow": 0
+  },
+  "sourceDiscriminators": [
+    "P05.EmittedOwner",
+    "P05.ColdSweepAdopted",
+    "P05.CurrentHintProposed",
+    "P05.StaleHintNoActivation"
+  ],
+  "existingFormalDependencies": [
+    "verification/tla/durable-resource-grant",
+    "verification/tla/durable-resource-grant-wake",
+    "verification/tla/grant-ownership-proof"
+  ],
+  "boundaries": [
+    "Resolve final compiled FQNs/expanded names/counts and required compilation inputs at source freeze.",
+    "No required database reboot, process kill, channel saturation, ContinueAsNew, external physical job, or unbounded delivery claim.",
+    "Literal duplicate means equality of the seven fields of the actually emitted owner tuple. Verify the queue is idle before fixture reads.",
+    "Healthy sweep completion or post-hint production inbox read is positive evidence; a timeout alone cannot kill any control.",
+    "Strong negative stale-hint source control keeps native fences intact; capture the actual resulting wrong adoption or its proposal.",
+    "Predecessor selections depend on actual re-execution and do not prove cold loss or two current competing providers."
+  ],
+  "scheduleBCuts": [
+    "A durably parked; B1 promoted at capacity 2 and genuine old tuple saved before starting consumers",
+    "while B1 actual step Task is held, public-start/drive C until G shows C queued; release B1 Task only then",
+    "B1 business wait and matching report; B1 normal release promotes C; activate and park C; drive B2 to durable queue",
+    "all setup Continue records drained, no eligible target Continue, A/C original immutable tickets held; setup independent of hosted hint drain",
+    "fresh idle H only resizes 2 to 3; real B2 persistent reservation and emitted owner peeked",
+    "idle S awaits one real reflected stale DrainAsync then compares W/G/logical outbox and body delta",
+    "H and R propose at same W before either native append; candidate Continue IDs distinct",
+    "H native success with return held; independent winning W/H pending Continue read; R native conflict and R Continue absent",
+    "idle S2 awaits exact-duplicate DrainAsync, zero logical change; H released and actual winner Continue claimed and B2 body joined"
+  ],
+  "controlCompletionOracles": {
+    "P05.EmittedOwner": "successful returned native promotion plus missing peek",
+    "P05.ColdSweepAdopted": "completed successful operational sweep log 1801 with no matching adoption",
+    "P05.CurrentHintProposed": "first actual H inbox discovery after hint stage with no matching proposal",
+    "P05.StaleHintNoActivation": "completed reflected stale DrainAsync with actual wrong proposal or effect"
+  }
+}
