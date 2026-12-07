@@ -322,6 +322,34 @@ public static class ProviderResponseFaultCertification
     }
 
     private sealed class StartCut { internal ProviderCommitBatch? Batch; internal int Hits; internal bool Committed; }
+
+    // Seeds a real START/continue commit at the existing post-commit/pre-reply cut.
+    // No Generic Host pumps or author instructions run in this seeding root.
+    public static async Task<ProviderCommitBatch> SeedPendingStartAsync<TInput, TOutput>(Func<IServiceCollection> create,
+        DurableWorkflowDefinition<TInput, TOutput> definition, TInput input, StartIdempotencyKey key, CancellationToken token)
+    {
+        await using var root = await Root.CreateAsync(create(), token);
+        var cut = ArmStart(root, key, true);
+        var handle = root.Registry.Register(definition).GetHandleOrThrow();
+        Assert.Equal(LostReply, (await Assert.ThrowsAsync<IOException>(() => handle.StartOrGetAsync(input, key, token).AsTask())).Message);
+        Assert.True(cut.Committed); Assert.Equal(1, cut.Hits);
+        return cut.Batch!;
+    }
+
+    public static async Task VerifyPendingStartAsync(Func<IServiceCollection> create, ProviderCommitBatch batch,
+        StartIdempotencyKey key, byte[] input, CancellationToken token)
+    {
+        await using var cold = await Root.CreateAsync(create(), token);
+        var facts = await cold.Fixture.EventStore.LoadTailAsync(batch.StreamId, StreamVersion.Empty, token);
+        facts.Should().BeEquivalentTo(batch.Events, o => o.WithStrictOrdering());
+        var origin = Assert.IsType<WorkflowStartedEvent>(Assert.Single(facts));
+        Assert.Equal(input, origin.InputPayload);
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(input)), origin.InputFingerprint);
+        Assert.Equal(key.Value, origin.IdempotencyKey);
+        Assert.False((await cold.Fixture.EventStore.LoadCheckpointAsync(batch.StreamId.InstanceId, token)).HasValue);
+        var binding = (await cold.Fixture.StartIdempotencyStore.GetStartedAsync(key.Value, token)).Value;
+        binding.Should().BeEquivalentTo(Assert.Single(batch.StartIdempotencyOperations));
+    }
     private static StartCut ArmStart(Root root, StartIdempotencyKey key, bool commit)
     {
         var cut = new StartCut();

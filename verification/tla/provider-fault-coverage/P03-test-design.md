@@ -133,3 +133,23 @@ No new finite model is proposed for conformance to the existing initializer and
 readiness protocol. A repair introducing a distinct ordering protocol reopens
 the design/model gate before implementation. This design authorizes no schema
 upgrade/backfill, rolling mixed-writer compatibility or production deployment.
+
+## Native implementation refinement (same reviewed scope)
+
+The SQL native sampler observes the actual exclusive wait queue: B can be
+soft-blocked by queued A, while A waits on the fixture controller. Require both
+WAIT rows to match the controller's GRANT resource/database/principal and native
+transactions, and require the measured direct-or-one-other-waiter ancestry to
+reach that controller. Retain inner `xp_userlock` and the actual caller input
+buffer containing `sys.sp_getapplock`. This does not claim A owns the granted
+production lock while B waits. Both real first calls must subsequently be ready.
+
+The PostgreSQL allowed-loser classification is narrowed to the actually observed
+journal/events catalog-creation collisions (exact native `23505`, constraint,
+namespace OID, detail and losing tagged backend's CREATE statement), or the exact
+`001_initial` journal duplicate INSERT with its own diagnostic. Unfamiliar
+outcomes stay unclassified. The complete schema plus successful fresh host
+retry remains the requirement; neither first-start failure is called a runtime
+contract defect. Pin canonical `001_initial` digests separately from the loader:
+PG `09b689c3886cfebc4be682c404f27104721eda4a893e0bb65e64146e61f8f000`;
+SQL `530f917a54e378bc4826fddbfb4f732f4c2e07f7301ed59d4d6d3902882e69bc`.

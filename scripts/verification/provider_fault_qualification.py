@@ -16,6 +16,7 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 
+sys.dont_write_bytecode = True
 if not __debug__:
     raise RuntimeError("Optimized Python is forbidden for qualification")
 
@@ -33,12 +34,22 @@ def profile(case, provider):
         method = 'NativeAbortAfterStaging_PreservesFullFrame_ThenRetries'
         arguments = [f'(domain: "{d}")' for d in DOMAINS]
         helpers = ['DagRunCertification.ProviderFault.cs', 'ProviderNativeFaultCertification.cs', 'ProviderNativeFaultCertification.Frames.cs']
-    else:
-        require(case == 'P02', 'Unknown case')
+    elif case == 'P02':
         owner = provider + 'ProviderResponseFaultTests'
         method = 'LostProviderReply_ColdOwnerReconcilesExactIntent'
         arguments = [f'(protocol: {p}, schedule: {s})' for p in ['Start', 'Inbox'] for s in ['NoCommit', 'Committed', 'Competitor']]
         helpers = ['ProviderResponseFaultCertification.cs', 'DurableHandoffPortProbe.cs']
+    else:
+        require(case == 'P03', 'Unknown case')
+        owner = provider + 'InitializationFaultTests'
+        prefix = project + '.' + owner
+        expected = {prefix + '.AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork'}
+        if provider == 'PostgreSql':
+            expected |= {prefix + '.CompetingFreshHosts_LeaveCompleteSchemaAndSupportColdRetry(schedule: "' + s + '")'
+                         for s in ['JournalCreation', 'UnappliedMigration']}
+        else: expected.add(prefix + '.CompetingFreshHosts_WaitForNativeMigrationLock_ThenSupportColdRetry')
+        return project, f'tests/{project}/{owner}.cs', prefix, expected, ['ProviderInitializationFaultCertification.cs',
+            'ProviderResponseFaultCertification.cs', 'ProviderNativeFaultCertification.cs', 'DurableHandoffPortProbe.cs']
     prefix = project + '.' + owner + '.' + method
     return project, f'tests/{project}/{owner}.cs', prefix, {prefix + a for a in arguments}, helpers
 
@@ -324,20 +335,26 @@ def validate_results(trx_path, provider, prefix, expected, binary_dir, project_n
         require(definition.attrib['name'] == result.attrib['testName'] and
                 definition.attrib['storage'].replace('\\', '/').lower() == dll and
                 method.attrib['codeBase'].replace('\\', '/').lower() == dll and
-                method.attrib['className'] == prefix.rsplit('.', 1)[0] and
-                method.attrib['name'] == prefix.rsplit('.', 1)[1], 'TRX compiled owner binding mismatch')
+                method.attrib['className'] == result.attrib['testName'].split('(')[0].rsplit('.', 1)[0] and
+                method.attrib['name'] == result.attrib['testName'].split('(')[0].rsplit('.', 1)[1], 'TRX compiled owner binding mismatch')
         text = result.find("t:Output/t:StdOut", NS).text or ""
         if case == 'P01':
             domain = next(d for d in DOMAINS if f'domain: "{d}"' in result.attrib["testName"])
             controls = validate_output(text.replace('\r\n', '\n'), domain, provider)
             rows.append({"name": result.attrib["testName"], "outcome": "Passed", "domain": domain,
                          "outputSha256": hashlib.sha256(text.encode()).hexdigest(), "controls": controls})
-        else:
+        elif case == 'P02':
             match = re.search(r'\(protocol: (Start|Inbox), schedule: (NoCommit|Committed|Competitor)\)$', result.attrib['testName'])
             require(match is not None, 'P02 wrong display identity')
             try: data = validate_response_output(text, *match.groups(), provider)
             except (KeyError, TypeError, ValueError, IndexError) as error: raise RuntimeError('P02 malformed result') from error
             rows.append({'name': result.attrib['testName'], 'outcome': 'Passed', 'protocol': data['protocol'], 'schedule': data['schedule'],
+                         'outputSha256': hashlib.sha256(text.encode()).hexdigest(), 'controls': [], 'evidence': data})
+        else:
+            from provider_initialization_validation import validate_initialization_output
+            try: data = validate_initialization_output(text, provider, result.attrib['testName'], require)
+            except (KeyError, TypeError, ValueError, IndexError) as error: raise RuntimeError('P03 malformed result') from error
+            rows.append({'name': result.attrib['testName'], 'outcome': 'Passed', 'schedule': data['schedule'],
                          'outputSha256': hashlib.sha256(text.encode()).hexdigest(), 'controls': [], 'evidence': data})
     if case == 'P02':
         inbox = {r['schedule']: r['evidence'] for r in rows if r['protocol'] == 'Inbox'}
@@ -390,14 +407,15 @@ def qualify(args):
                "compiledExactlyOnce": True, "counters": counters, "rows": rows,
                "commands": commands, "trxSha256": sha(output / "results.trx"),
                "claims": "Native definite abort and exact retry in three independent commit domains." if args.case == 'P01' else
-                         "Native commit plus injected response loss at the actual start/inbox API boundary, cold persisted intent reconciliation; no wire COMMIT-ack or generic exactly-once claim."}
+                         ("Native commit plus injected response loss at the actual start/inbox API boundary, cold persisted intent reconciliation; no wire COMMIT-ack or generic exactly-once claim." if args.case == 'P02' else
+                          "Native initialization barriers, complete schema conformance and fail-closed real-host readiness with original admitted-work recovery; no concurrent-first-start success guarantee.")}
     (output / "qualification.json").write_bytes((json.dumps(receipt, indent=2) + "\n").encode())
     print(json.dumps({"case": args.case, "provider": args.provider, "rows": len(rows), "controls": sum(len(r['controls']) for r in rows), "status": "Passed"}))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", choices=["P01", "P02"], required=True)
+    parser.add_argument("--case", choices=["P01", "P02", "P03"], required=True)
     parser.add_argument("--provider", choices=["PostgreSql", "SqlServer"], required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--dotnet", default="dotnet")

@@ -162,7 +162,7 @@ public static class ProviderNativeFaultCertification
 
     public static async Task<SortedDictionary<string, string[]>> FrameAsync(DbConnection connection, string schema, bool sqlServer, CancellationToken token)
     {
-        await connection.OpenAsync(token);
+        if (connection.State != System.Data.ConnectionState.Open) await connection.OpenAsync(token);
         var tables = new List<string>();
         await using (var command = connection.CreateCommand())
         {

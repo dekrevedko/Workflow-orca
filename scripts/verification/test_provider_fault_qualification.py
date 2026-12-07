@@ -54,6 +54,86 @@ def run_controls(evidence, output):
             result = next(r for r in candidate.findall('.//t:UnitTestResult', gate.NS) if f'domain: "{domain}"' in r.attrib['testName'])
             node = result.find('t:Output/t:StdOut', gate.NS)
             node.text = edit(node.text.replace('\r\n', '\n'))
+        if case == 'P03':
+            def edit_initialization(candidate, edit, schedule='AlteredDigest'):
+                for result in candidate.findall('.//t:UnitTestResult', gate.NS):
+                    node = result.find('t:Output/t:StdOut', gate.NS); lines = node.text.splitlines()
+                    for index, line in enumerate(lines):
+                        if line.startswith('P03_RESULT='):
+                            data = json.loads(line.split('=', 1)[1])
+                            if data['schedule'] == schedule:
+                                edit(data); lines[index] = 'P03_RESULT=' + json.dumps(data); node.text = '\n'.join(lines); return
+                raise RuntimeError('P03 native control schedule missing')
+            schema_schedule = 'MigrationLock' if provider == 'SqlServer' else 'JournalCreation'
+            reject('initialization schedule swap', lambda t: edit_initialization(t, lambda d: d.update(schedule='other')), 'P03 schedule identity mismatch')
+            reject('initializer digest unpinned', lambda t: edit_initialization(t, lambda d: d.update(expectedDigest='0' * 64)), 'P03 digest identity mismatch')
+            reject('initializer became ready', lambda t: edit_initialization(t, lambda d: d.update(rejectedReady=True)), 'P03 fail-closed readiness/recovery mismatch')
+            reject('author ran before readiness', lambda t: edit_initialization(t, lambda d: d.update(effectsBeforeHealthy=1)), 'P03 fail-closed readiness/recovery mismatch')
+            reject('restored host never completed', lambda t: edit_initialization(t, lambda d: d.update(effects=0)), 'P03 fail-closed readiness/recovery mismatch')
+            reject('wrong digest diagnostic', lambda t: edit_initialization(t, lambda d: d.update(diagnostic='unrelated failure')), 'P03 fail-closed readiness/recovery mismatch')
+            reject('failed state changed', lambda t: edit_initialization(t, lambda d: d['rejected'].update(extra=[])), 'P03 incomplete work frame')
+            reject('wrong original input', lambda t: edit_initialization(t, lambda d: d['seedOrigin'].update(inputPayload='NDI=')), 'P03 original input mismatch')
+            reject('lost original continuation', lambda t: edit_initialization(t, lambda d: d['recovered'].update({'doc:workflow:outbox' if provider == 'SqlServer' else 'orcacore_outbox': []})),
+                   'P03 native document/slice mismatch' if provider == 'SqlServer' else 'P03 original continuation missing/duplicate')
+            reject('terminal proof absent', lambda t: edit_initialization(t, lambda d: d['finalFacts'].remove('WorkflowCompletedEvent')), 'P03 completion/seed control mismatch')
+            reject('schema mismatch', lambda t: edit_initialization(t, lambda d: d['schema']['columns'].pop(), schema_schedule), 'P03 native schema/reference mismatch')
+            def coherent_empty_schema(data):
+                data['schema'] = {k: [] for k in data['schema']}; data['reference'] = data['schema']
+            reject('both catalogs empty', lambda t: edit_initialization(t, coherent_empty_schema, schema_schedule), 'P03 incomplete native schema')
+            def coherent_index_loss(data):
+                data['schema']['indexes'].pop(); data['reference']['indexes'] = data['schema']['indexes']
+            reject('same native index lost in both catalogs', lambda t: edit_initialization(t, coherent_index_loss, schema_schedule), 'P03 reviewed native catalog differs')
+            def coherent_work_loss(data):
+                for stage in ['seed', 'rejected', 'recovered']:
+                    frame = data[stage]
+                    keys = ['doc:workflow:streams', 'doc:workflow:startIdempotency'] if provider == 'SqlServer' else ['orcacore_events', 'orcacore_start_idempotency', 'orcacore_stream_heads']
+                    for key in keys: frame[key] = []
+                    if provider == 'SqlServer':
+                        records = [json.loads(row) for row in frame['orcacore_provider_state']]
+                        for record in records:
+                            if record['state_key'] == 'workflow':
+                                payload = json.loads(record['payload_json']); payload['streams'] = []; payload['startIdempotency'] = []
+                                record['payload_json'] = json.dumps(payload)
+                        frame['orcacore_provider_state'] = [json.dumps(row) for row in records]
+            reject('all original persisted start authority removed', lambda t: edit_initialization(t, coherent_work_loss),
+                   'P03 native START stream missing' if provider == 'SqlServer' else 'P03 native W mismatch')
+            reject('missing migration journal', lambda t: edit_initialization(t, lambda d: d.update(journal=[]), schema_schedule), 'P03 migration journal mismatch')
+            reject('one native waiter missing', lambda t: edit_initialization(t, lambda d: d['samples'].pop(), schema_schedule), 'P03 native waiter identity mismatch')
+            reject('cold write/read vacuous', lambda t: edit_initialization(t, lambda d: d['cold'].update(output=0), schema_schedule), 'P03 cold usable persistence mismatch')
+            def cold_terminal_loss(data):
+                data['cold']['finalFacts'].remove('WorkflowTerminalEvent'); data['cold']['version'] -= 1
+            reject('cold terminal removed with coherent version', lambda t: edit_initialization(t, cold_terminal_loss, schema_schedule), 'P03 cold usable persistence mismatch')
+            if provider == 'SqlServer':
+                def empty_native_document(data):
+                    for stage in ['seed', 'rejected', 'recovered']:
+                        records = [json.loads(row) for row in data[stage]['orcacore_provider_state']]
+                        for row in records:
+                            if row['state_key'] == 'workflow': row['payload_json'] = '{}'
+                        data[stage]['orcacore_provider_state'] = [json.dumps(row) for row in records]
+                reject('empty native document retains fabricated logical slices', lambda t: edit_initialization(t, empty_native_document), 'P03 native document member set mismatch')
+                def no_sql_blocker(data):
+                    data['holder'] = 0
+                    for i, value in enumerate(data['samples']):
+                        row = json.loads(value); row['blocking_session_id'] = 0; data['samples'][i] = json.dumps(row)
+                reject('zero controller and no SQL blocker', lambda t: edit_initialization(t, no_sql_blocker, schema_schedule), 'P03 native waiter identity mismatch')
+                def different_resource(data):
+                    row = json.loads(data['samples'][0]); row['resource_description'] += 'other'; data['samples'][0] = json.dumps(row)
+                reject('different SQL application resources', lambda t: edit_initialization(t, different_resource, schema_schedule), 'P03 native SQL resource mismatch')
+            else:
+                def unrelated_pg_log(data):
+                    loser = next(e for e in data['nativeErrors'] if e['outcome'] == 'NativeFailure')
+                    loser['failure']['lines'] = [loser['tag'] + ' ' + str(loser['failure']['pid']) + ' STATEMENT:  select 1']
+                reject('PG error log unrelated to claimed DDL', lambda t: edit_initialization(t, unrelated_pg_log, schema_schedule), 'P03 native PG error attribution mismatch')
+            reject('native starts unjoined', lambda t: edit_initialization(t, lambda d: d.update(startsJoined=False), schema_schedule), 'P03 cleanup/schema control mismatch')
+            def foreign_waiter(data):
+                row = json.loads(data['samples'][0]); row['program_name' if provider == 'SqlServer' else 'application_name'] = 'unrelated'; data['samples'][0] = json.dumps(row)
+            reject('foreign native waiter', lambda t: edit_initialization(t, foreign_waiter, schema_schedule), 'P03 native waiter identity mismatch')
+            def wrong_initialization_owner(t): t.find('.//t:UnitTest/t:TestMethod', gate.NS).set('className', 'Unrelated.Test')
+            reject('wrong compiled initialization class', wrong_initialization_owner, 'TRX compiled owner binding mismatch')
+            def initialization_skip(t): t.find('.//t:Counters', gate.NS).set('notExecuted', '1')
+            reject('skipped initialization row', initialization_skip, 'Empty/skipped/failed/non-completed native selection')
+            check_record(tree, folder, provider, case)
+            continue
         if case == 'P02':
             def edit_response(candidate, edit, protocol='Inbox', schedule='Competitor'):
                 result = next(r for r in candidate.findall('.//t:UnitTestResult', gate.NS) if f'(protocol: {protocol}, schedule: {schedule})' in r.attrib['testName'])
