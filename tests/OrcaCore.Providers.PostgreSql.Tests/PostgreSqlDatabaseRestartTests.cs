@@ -110,6 +110,7 @@ public sealed class PostgreSqlDatabaseRestartTests
             var socket = Transport(outage);
             release.TrySetResult();
             var native = Assert.IsAssignableFrom<NpgsqlException>(await Record.ExceptionAsync(() => pending));
+            TestContext.Current.TestOutputHelper!.WriteLine("P04_WRITER_DIAGNOSTIC=" + native);
             var writerCause = Transport(native);
             armed = false;
             await database.StartAsync(token); Assert.Equal(port, route.GetMappedPublicPort(5432));
