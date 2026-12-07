@@ -1,0 +1,52 @@
+name: Provider fault and deployment qualification
+
+on:
+  pull_request:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: provider-fault-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MSBUILDDISABLENODEREUSE: 1
+  DOTNET_CLI_USE_MSBUILD_SERVER: 0
+  UseSharedCompilation: false
+
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [PostgreSql, SqlServer]
+    steps:
+      - name: Preserve source bytes
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Native interruption and committed-data controls
+        run: python scripts/verification/provider_fault_qualification.py --case P01 --provider ${{ matrix.provider }} --output .codex-run/provider-fault/P01 --expected-head ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Reject incomplete or misattributed evidence
+        run: python scripts/verification/test_provider_fault_qualification.py --evidence .codex-run/provider-fault/P01 --output .codex-run/provider-fault/P01-gate-controls
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: provider-fault-${{ matrix.provider }}-${{ github.run_attempt }}
+          include-hidden-files: true
+          if-no-files-found: error
+          path: .codex-run/provider-fault
