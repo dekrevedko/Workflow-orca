@@ -13,9 +13,10 @@ PR #64 retains that historical boundary. Entry master also includes PR #63's
 bounded lease-promotion hint queue and sweep recovery; this area must qualify
 its current behavior rather than treating old DAG/resource results as new runs.
 
-Status: P00 is complete. P01 implementation and prepared-source evidence are
-approved; clean hosted qualification remains a P08 gate. No runtime defect was
-found. P02 is next under its reviewed design.
+Status: P00–P02 are locally complete and reviewed. P01 at a1ddb9d3 also has
+90 green hosted checks and an inspected clean native artifact pair. P02 retains
+prepared-source attribution; final source qualification remains P08. No runtime
+defect has been established. P03 initialization/readiness is next.
 The ordering below is bounded and may be refined by the inventory/reviews.
 
 ## Area boundaries
@@ -57,8 +58,8 @@ separate campaigns.
 | Case | Boundary and evidence gate | State |
 | --- | --- | --- |
 | P00 — current inventory | Map requirements, actual provider/hosting paths, compiled and excluded tests, current model roles and installed/deployment evidence. Review P01/P02 designs and this case order. | Complete; P00-review.json. |
-| P01 — definitely aborted native transition | Stage a real transition in each independent workflow, DAG and governance commit domain on both relational providers. Interrupt the identified native session before COMMIT and prove no partial committed frame. Retry the same intended transition and observe its complete result once. Distinguish logical/hook refusal from native interruption; do not impose atomicity between separate port commits. | Local completion approved; P01-review-and-evidence.json. Clean hosted qualification pending P08. |
-| P02 — committed outcome with lost response | Match outward caller failure after a native winning commit and after no commit; use fresh ownership and actual StartIdempotencyKey/normalized EventId reconciliation. Include changed intent and a competing binding at equal observed version. Reuse adequate handoff tests with new actual source qualification. | Design approved; next implementation case. |
+| P01 — definitely aborted native transition | Stage a real transition in each independent workflow, DAG and governance commit domain on both relational providers. Interrupt the identified native session before COMMIT and prove no partial committed frame. Retry the same intended transition and observe its complete result once. Distinguish logical/hook refusal from native interruption; do not impose atomicity between separate port commits. | Complete at a1ddb9d3; P01 prepared and hosted receipts. Final campaign source remains P08. |
+| P02 — committed outcome with lost response | Match outward caller failure after a native winning commit and after no commit; use fresh ownership and actual StartIdempotencyKey/normalized EventId reconciliation. Include changed intent and a competing binding at equal observed version. Reuse adequate handoff tests with new actual source qualification. | Local completion approved; P02-review-and-evidence.json. Clean hosted qualification pending P08. |
 | P03 — initialization and readiness | Exercise fresh competing roots, failed catalog/migration preflight and altered migration digest. Verify complete migration journal/checksums, no business dispatch before readiness, visible failure and cold retry. Any PostgreSQL first-create race must be reproduced before classification. | Pending. |
 | P04 — database outage and retained-state restart | Identify the actual database lifetime and native writer/transaction, stop and restart the owned engine on the same retained data, and prove changed boot identity plus the original durable-store marker before cold recovery. Compare full persisted authority and separate app-worker death. Connectivity disruption is an optional distinct cut and cannot substitute for engine restart. | Pending. |
 | P05 — deployment hint loss and current authority | Include PR #63: lose all promoting-host hints after durable promotion, exercise duplicate/stale hints and hint/sweep competition, and revalidate current owner/wait/generation after cancellation or reacquisition. Prove exact ticket and single permitted activation/body entry; retain the normal no-pressure path. | Pending. |

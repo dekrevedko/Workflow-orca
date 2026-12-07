@@ -15,13 +15,11 @@ gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 
 
-def check_record(tree, folder, provider):
-    project = f'OrcaCore.Providers.{provider}.Tests'
-    prefix = f'{project}.{provider}NativeFaultTests.NativeAbortAfterStaging_PreservesFullFrame_ThenRetries'
-    expected = {prefix + f'(domain: "{d}")' for d in gate.DOMAINS}
+def check_record(tree, folder, provider, case='P01'):
+    project, _, prefix, expected, _ = gate.profile(case, provider)
     tree.write(folder / 'candidate.trx', encoding='utf-8', xml_declaration=True)
     return gate.validate_results(folder / 'candidate.trx', provider, prefix, expected,
-                                 gate.ROOT / f'tests/{project}/bin/Release/net10.0', project)
+                                 gate.ROOT / f'tests/{project}/bin/Release/net10.0', project, case)
 
 
 def run_controls(evidence, output):
@@ -37,24 +35,65 @@ def run_controls(evidence, output):
                        'trxSha256': receipt['trxSha256'], 'sourceInputsSha256': receipt['sourceInputsSha256'],
                        'baseRevision': receipt['baseRevision'], 'sourceRevision': receipt['sourceRevision'], 'sourceKind': receipt['sourceKind']})
         provider = receipt['provider']
+        case = receipt['case']
         tree = ET.parse(directory / 'results.trx')
-        folder = output / provider
+        folder = output / (case + '-' + provider)
         folder.mkdir()
-        check_record(tree, folder, provider)
+        check_record(tree, folder, provider, case)
         records.append({'provider': provider, 'control': 'restored native positive', 'outcome': 'Passed'})
         def reject(name, alter, expected_failure):
             candidate = copy.deepcopy(tree)
             alter(candidate)
-            try: check_record(candidate, folder, provider)
+            try: check_record(candidate, folder, provider, case)
             except RuntimeError as failure:
                 require(expected_failure in str(failure), name + ': wrong rejection ' + str(failure))
             else: raise RuntimeError('Unkilled gate control: ' + name)
-            check_record(tree, folder, provider)
+            check_record(tree, folder, provider, case)
             records.append({'provider': provider, 'control': name, 'outcome': 'ExpectedRed', 'namedFailure': expected_failure, 'restoredPositive': True})
         def edit_output(candidate, edit, domain='workflow'):
             result = next(r for r in candidate.findall('.//t:UnitTestResult', gate.NS) if f'domain: "{domain}"' in r.attrib['testName'])
             node = result.find('t:Output/t:StdOut', gate.NS)
             node.text = edit(node.text.replace('\r\n', '\n'))
+        if case == 'P02':
+            def edit_response(candidate, edit, protocol='Inbox', schedule='Competitor'):
+                result = next(r for r in candidate.findall('.//t:UnitTestResult', gate.NS) if f'(protocol: {protocol}, schedule: {schedule})' in r.attrib['testName'])
+                node = result.find('t:Output/t:StdOut', gate.NS)
+                lines = node.text.splitlines()
+                index = next(i for i, line in enumerate(lines) if line.startswith('P02_RESULT='))
+                data = json.loads(lines[index].split('=', 1)[1]); edit(data)
+                lines[index] = 'P02_RESULT=' + json.dumps(data); node.text = '\n'.join(lines)
+            reject('response schedule swap', lambda t: edit_response(t, lambda d: d.update(schedule='Committed')), 'P02 wrong schedule identity')
+            reject('response failure differs', lambda t: edit_response(t, lambda d: d.update(visibleMessage='different')), 'P02 wrong visible outcome')
+            reject('false native success', lambda t: edit_response(t, lambda d: d.update(originalNativeCommitted=True)), 'P02 wrong original native cut')
+            reject('missing result member', lambda t: edit_response(t, lambda d: d.pop('winningFingerprint')), 'P02 malformed result')
+            reject('wrong start W', lambda t: edit_response(t, lambda d: d.update(observedVersion=7), 'Start'), 'P02 cold start W mismatch')
+            reject('competitor candidate adopted', lambda t: edit_response(t, lambda d: d.update(competitorCandidate=d['originalCandidate']), 'Start'), 'P02 competing intent adopted')
+            reject('missing new binding', lambda t: edit_response(t, lambda d: d.update(postRetryBinding=None), 'Start', 'NoCommit'), 'P02 malformed result')
+            reject('refused start called existing', lambda t: edit_response(t, lambda d: d.update(retryWasExisting=True), 'Start', 'NoCommit'), 'P02 no-commit reconciliation mismatch')
+            reject('two wait IDs collapsed', lambda t: edit_response(t, lambda d: d.update(secondWait=d['firstWait'])), 'P02 wait occurrence evidence mismatch')
+            reject('duplicate matched event', lambda t: edit_response(t, lambda d: d.update(matchEvents=[d['eventId'], d['eventId']])), 'P02 matched identity mismatch')
+            reject('postterminal inbox changed', lambda t: edit_response(t, lambda d: d['afterTerminalRecord'].update(state=3)), 'P02 immutable inbox record changed')
+            reject('Received stage fabricated', lambda t: edit_response(t, lambda d: d['beforeRecord'].update(state=1)), 'P02 Received-to-Applied identity changed')
+            def wrong_cause(data):
+                for key in ['beforeRecord', 'appliedRecord', 'afterTerminalRecord']: data[key]['envelope']['causationEventId'] = data['originalCause']
+            reject('coherent wrong owner cause', lambda t: edit_response(t, wrong_cause), 'P02 submitted inbox envelope mismatch')
+            reject('missing terminal fact', lambda t: edit_response(t, lambda d: d['finalFacts'].remove('WorkflowCompletedEvent')), 'P02 terminal facts mismatch')
+            reject('fake public interface', lambda t: edit_response(t, lambda d: d.update(publicIngress='Internal.Test.Core')), 'P02 public DI boundary mismatch')
+            reject('mock native provider', lambda t: edit_response(t, lambda d: d.update(nativeProvider='MyMocks.Not' + provider + 'EventStore')), 'P02 wrong native provider')
+            reject('third repeated matched event', lambda t: edit_response(t, lambda d: d['matchEvents'].append(d['matchEvents'][1])), 'P02 matched identity mismatch')
+            def foreign_origin(data):
+                foreign = '00000000-0000-0000-0000-000000000002'
+                data['stagedStart']['eventId'] = foreign; data['finalOrigin']['eventId'] = foreign
+            reject('coherent foreign origin', lambda t: edit_response(t, foreign_origin, 'Start', 'Committed'), 'P02 recorded origin identity mismatch')
+            def foreign_definition(data):
+                for key in ['binding', 'postRetryBinding', 'stagedStart', 'finalOrigin']:
+                    data[key]['definitionId'] = '00000000-0000-0000-0000-000000000003'
+            reject('coherent foreign definition', lambda t: edit_response(t, foreign_definition, 'Start', 'Committed'), 'P02 durable definition mismatch')
+            reject('unequal observed inbox versions', lambda t: edit_response(t, lambda d: d.update(parkedVersion=1)), 'P02 indistinguishable inbox W differs')
+            def response_skip(t): t.find('.//t:Counters', gate.NS).set('notExecuted', '1')
+            reject('skipped response row', response_skip, 'Empty/skipped/failed/non-completed native selection')
+            check_record(tree, folder, provider, case)
+            continue
         reject('missing abort frame', lambda t: edit_output(t, lambda s: '\n'.join(l for l in s.splitlines() if not l.startswith('FRAME_ABORT='))), 'Missing/duplicate cold frame: FRAME_ABORT')
         reject('duplicate native cut', lambda t: edit_output(t, lambda s: s + '\n' + next(l for l in s.splitlines() if l.startswith('domain='))), 'Missing/duplicate native cut')
         reject('zero writer', lambda t: edit_output(t, lambda s: gate.re.sub(r'writer=[0-9]+', 'writer=0', s)), 'Invalid native session/transaction identity')
@@ -85,8 +124,21 @@ def run_controls(evidence, output):
         reject('skipped row', incomplete, 'Empty/skipped/failed/non-completed native selection')
         def empty(t): t.find('.//t:Counters', gate.NS).set('total', '0')
         reject('empty selection', empty, 'Empty/skipped/failed/non-completed native selection')
-        check_record(tree, folder, provider)
+        check_record(tree, folder, provider, case)
     require(records, 'Empty native gate controls')
+    source_spec = importlib.util.spec_from_file_location('response_source_controls', Path(__file__).with_name('provider_response_source_controls.py'))
+    source_gate = importlib.util.module_from_spec(source_spec); source_spec.loader.exec_module(source_gate)
+    source_head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=gate.ROOT).decode().strip()
+    source_status = subprocess.check_output(['git', 'status', '--porcelain=v1', '-z', '--untracked-files=all'], cwd=gate.ROOT)
+    source_rows = gate.source_index()
+    actual_git = source_gate.subprocess.check_output
+    def same_tree_new_head(command, *args, **kwargs):
+        return b'0000000000000000000000000000000000000001\n' if command == ['git', 'rev-parse', 'HEAD'] else actual_git(command, *args, **kwargs)
+    with patch.object(source_gate.subprocess, 'check_output', side_effect=same_tree_new_head):
+        try: source_gate.source_end(gate.ROOT, source_head, source_status, source_rows)
+        except RuntimeError as error: require('Source control HEAD drift' in str(error), 'Wrong HEAD-drift rejection')
+        else: raise RuntimeError('Changed same-tree HEAD accepted')
+    source_gate.source_end(gate.ROOT, source_head, source_status, source_rows)
     commands = []
     gate.launch([sys.executable, '-B', '-c', 'print("joined-positive")'], 'child-positive', output, commands, timeout=10)
     try: gate.launch([sys.executable, '-B', '-c', 'raise SystemExit(7)'], 'child-nonzero', output, commands, timeout=10)
@@ -104,6 +156,7 @@ def run_controls(evidence, output):
     optimized = subprocess.run([sys.executable, '-B', '-O', str(Path(gate.__file__)), '--help'], capture_output=True, timeout=10)
     require(optimized.returncode != 0 and b'Optimized Python is forbidden' in optimized.stderr, 'Optimized assertions accepted')
     result = {'status': 'Passed', 'inputs': inputs, 'nativeArtifactControls': records, 'launcherCommands': commands,
+              'changedSameTreeHeadRejected': True, 'headDriftRestoredPositive': True,
               'optimizedInterpreterRejected': True, 'limits': 'Altered native artifacts exercise gate rejection, not additional provider faults.'}
     (output / 'controls.json').write_bytes((json.dumps(result, indent=2) + '\n').encode())
     print(json.dumps({'status': 'Passed', 'artifactControls': len(records), 'nativeLauncherControls': len(commands)}))

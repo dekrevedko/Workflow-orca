@@ -1,7 +1,9 @@
 # P02 — persisted intent after an uncertain provider response
 
 Design source: `3980eaf793716f92a956f9c1651d0cd71dc4200f`.
-Status: prospective design pending exact Astra review; no new execution credited.
+Status: P00 design approved; the a1ddb9d3 refinement below is approved by
+same-session Astra 6.2 for tests-only implementation. No native execution is
+credited by this design.
 
 ## Authority
 
@@ -95,3 +97,30 @@ result and fault boundary, original/competing bindings and raw record IDs/bytes,
 all sixteen TRX counters, source identity and joined cleanup. No new model is
 proposed while this exercises the existing durable identity protocol. Introducing
 a new independent intent/result state would reopen the formal design gate.
+
+## Public-boundary refinement at a1ddb9d3
+
+The native winning START append may lose its reply before the start service
+caches its result or the driver executes. In the competitor schedule a separate
+public caller uses changed input and loses its own reply at that same committed
+boundary. Cold queries must observe the actual original binding, start fact and
+W1 before either retry can drive. The original refused candidate must have no
+orphan stream. A cold retry returns typed Accepted (new/existing) or Conflict;
+the latter must identify recorded and attempted fingerprints and leave the
+winner's journal and author-entry count untouched before retrying its true intent.
+
+Ingress accepts into the actual Received inbox boundary before best-effort
+inline matching. Keep EventId, occurrence, descriptor, correlation and route
+fixed and change only causation for the competing normalized intent. Observe
+Received and unchanged parked W before retry. Two sequential waits share the
+same contract/correlation but have distinct persisted occurrence IDs. Confirm
+the first matched EventId/WaitId and second parked checkpoint from real facts;
+repeats and conflicts cannot consume the second occurrence. A fresh EventId
+settles it. After terminalization, the exact winner remains Duplicate and changed
+cause remains EventConflict. Inline delivery exceptions may be swallowed, so
+Accepted/Duplicate alone cannot prove matching or business completion.
+
+Challenge the actual input-fingerprint and envelope-fingerprint classifiers in
+isolated source candidates, with the intended identity-owner assertion and
+restored positives. These are existing identity protocols; no new model state
+or generic exactly-once retry behavior is introduced.

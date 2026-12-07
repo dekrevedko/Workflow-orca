@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime
 import hashlib
 import json
@@ -12,6 +13,7 @@ import signal
 import subprocess
 import sys
 import time
+import uuid
 import xml.etree.ElementTree as ET
 
 if not __debug__:
@@ -22,6 +24,97 @@ NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 DOMAINS = ("workflow", "dag", "governance")
 COUNTERS = {"total", "executed", "passed", "failed", "error", "timeout", "aborted", "inconclusive",
             "passedButRunAborted", "notRunnable", "notExecuted", "disconnected", "warning", "completed", "inProgress", "pending"}
+
+
+def profile(case, provider):
+    project = f'OrcaCore.Providers.{provider}.Tests'
+    if case == 'P01':
+        owner = provider + 'NativeFaultTests'
+        method = 'NativeAbortAfterStaging_PreservesFullFrame_ThenRetries'
+        arguments = [f'(domain: "{d}")' for d in DOMAINS]
+        helpers = ['DagRunCertification.ProviderFault.cs', 'ProviderNativeFaultCertification.cs', 'ProviderNativeFaultCertification.Frames.cs']
+    else:
+        require(case == 'P02', 'Unknown case')
+        owner = provider + 'ProviderResponseFaultTests'
+        method = 'LostProviderReply_ColdOwnerReconcilesExactIntent'
+        arguments = [f'(protocol: {p}, schedule: {s})' for p in ['Start', 'Inbox'] for s in ['NoCommit', 'Committed', 'Competitor']]
+        helpers = ['ProviderResponseFaultCertification.cs', 'DurableHandoffPortProbe.cs']
+    prefix = project + '.' + owner + '.' + method
+    return project, f'tests/{project}/{owner}.cs', prefix, {prefix + a for a in arguments}, helpers
+
+
+def validate_response_output(text, protocol, schedule, provider):
+    lines = [l[len('P02_RESULT='):] for l in text.splitlines() if l.startswith('P02_RESULT=')]
+    require(len(lines) == 1, 'P02 missing/duplicate result')
+    data = json.loads(lines[0])
+    require(isinstance(data, dict) and data['protocol'] == protocol and data['schedule'] == schedule, 'P02 wrong schedule identity')
+    require(data['visibleException'] == 'System.IO.IOException' and data['visibleMessage'] == 'P02 selected provider response unavailable', 'P02 wrong visible outcome')
+    require(data['publicIngress'] == 'OrcaCore.Durable.Hosting.DurableWorkflowEventIngress' and
+            data['publicRegistry'] == 'OrcaCore.Engine.Durable.DurableWorkflowDefinitionRegistry', 'P02 public DI boundary mismatch')
+    native_types = {'PostgreSql': 'OrcaCore.Providers.PostgreSql.PostgreSqlWorkflowStore',
+                    'SqlServer': 'OrcaCore.Providers.SqlServer.Internal.SqlServerWorkflowStore'}
+    require(data['nativeProvider'] == native_types[provider], 'P02 wrong native provider')
+    require(data['originalNativeCommitted'] is (schedule == 'Committed'), 'P02 wrong original native cut')
+    require(data['completed'] == 1 and data['finalFacts'].count('WorkflowStartedEvent') == 1 and
+            data['finalFacts'].count('WorkflowCompletedEvent') == 1 and data['finalFacts'].count('WorkflowTerminalEvent') == 1,
+            'P02 terminal facts mismatch')
+    if protocol == 'Start':
+        original, winner = str(uuid.UUID(data['originalCandidate'])), str(uuid.UUID(data['winner']))
+        expected_input = 9 if schedule == 'Competitor' else 7
+        expected_hash = hashlib.sha256(str(expected_input).encode()).hexdigest().upper()
+        require(data['observedVersion'] == (0 if schedule == 'NoCommit' else 1), 'P02 cold start W mismatch')
+        require(data['originalFaultHits'] == 1 and data['expectedInput'] == expected_input and data['expectedFingerprint'] == expected_hash, 'P02 start intent evidence mismatch')
+        require(data['originalStart']['instanceId'] == original and data['originalStart']['inputPayload'] == base64.b64encode(b'7').decode(), 'P02 refused candidate mismatch')
+        require(data['initialized'] == 1 and data['finalFacts'].count('WorkflowWaitMatchedEvent') == 1, 'P02 duplicate start progression')
+        binding = data['postRetryBinding']; origin = data['finalOrigin']
+        require(binding['instanceId'] == winner and binding['inputFingerprint'] == expected_hash and
+                origin['instanceId'] == winner and origin['inputFingerprint'] == expected_hash and
+                origin['inputPayload'] == base64.b64encode(str(expected_input).encode()).decode(), 'P02 durable winning input mismatch')
+        for key in ['definitionId', 'definitionVersion', 'definitionFingerprint']:
+            require(binding[key] == origin[key] == data['originalStart'][key], 'P02 durable definition mismatch')
+        require(data['originalStartEvent'] == origin['eventId'], 'P02 recorded origin identity mismatch')
+        require(binding['idempotencyKey'] == origin['idempotencyKey'] == data['originalStart']['idempotencyKey'], 'P02 ordinal start key mismatch')
+        if schedule == 'NoCommit':
+            require(data['binding'] is None and data['stagedStart'] is None and original != winner and
+                    data['retryOutcome'] == 'Accepted' and data['retryWasExisting'] is False, 'P02 no-commit reconciliation mismatch')
+        else:
+            require(data['binding'] == binding and data['stagedStart'] == origin, 'P02 staged native winner changed')
+            if schedule == 'Committed':
+                require(original == winner and data['competitorCandidate'] is None and data['retryOutcome'] == 'Accepted' and data['retryWasExisting'] is True, 'P02 committed reconciliation mismatch')
+                require(origin['eventId'] == data['originalStart']['eventId'], 'P02 submitted origin identity mismatch')
+            else:
+                require(data['competitorCandidate'] == winner and original != winner and data['competitorNativeCommitted'] is True and
+                        data['competitorFaultHits'] == 1 and data['retryOutcome'] == 'Conflict' and data['retryWasExisting'] is None, 'P02 competing intent adopted')
+    else:
+        require(protocol == 'Inbox', 'P02 unknown protocol')
+        event_id, instance = str(uuid.UUID(data['eventId'])), str(uuid.UUID(data['instance']))
+        original_cause, changed_cause = str(uuid.UUID(data['originalCause'])), str(uuid.UUID(data['changedCause']))
+        require(len({event_id, original_cause, changed_cause}) == 3 and data['originalFingerprint'] != data['changedFingerprint'], 'P02 causal intent collapsed')
+        expected_fingerprint = data['changedFingerprint'] if schedule == 'Competitor' else data['originalFingerprint']
+        require(data['winningFingerprint'] == expected_fingerprint and re.fullmatch('[0-9A-F]{64}', expected_fingerprint), 'P02 inbox fingerprint mismatch')
+        require(data['parkedVersion'] > 0 and data['secondVersion'] > data['parkedVersion'] and data['firstWait'] != data['secondWait'], 'P02 wait occurrence evidence mismatch')
+        require(len(data['matchEvents']) == 2 and data['matchEvents'][0] == event_id and len(set(data['matchEvents'])) == 2 and
+                len(data['matchWaits']) == 2 and data['matchWaits'] == [data['firstWait'], data['secondWait']], 'P02 matched identity mismatch')
+        require(data['terminalStatus'] == 'Completed' and data['finalFacts'].count('WorkflowWaitMatchedEvent') == 2 and
+                data['finalFacts'].count('WorkflowWaitRegisteredEvent') == 2, 'P02 wait or terminal progression mismatch')
+        applied = data['appliedRecord']
+        require(applied['state'] == 1 and data['afterTerminalRecord'] == applied and applied['envelopeFingerprint'] == expected_fingerprint,
+                'P02 immutable inbox record changed')
+        require(applied['eventId'] == event_id and applied['instanceId'] == instance and applied['acceptanceSequence'] > 0,
+                'P02 native inbox ownership mismatch')
+        envelope = applied['envelope']; route = envelope['route']
+        require(envelope['eventId'] == event_id and envelope['causationEventId'] == (changed_cause if schedule == 'Competitor' else original_cause) and
+                envelope['eventName'] == 'p02-two-waits' and envelope['eventContractVersion'] == 1 and
+                route['kind'] == 'direct' and route['instanceId'] == instance and envelope['payload'] is None and envelope['payloadContentType'] is None,
+                'P02 submitted inbox envelope mismatch')
+        expected_outcome = {'NoCommit': 'Accepted', 'Committed': 'Duplicate', 'Competitor': 'Rejected'}[schedule]
+        require(data['retryOutcome'] == expected_outcome, 'P02 public ingress classification mismatch')
+        if schedule == 'NoCommit': require(data['beforeRecord'] is None and data['receivedBeforeRetry'] == 'Absent', 'P02 refused inbox already owned')
+        else:
+            expected_applied = dict(data['beforeRecord'], state=1)
+            require(data['receivedBeforeRetry'] == 'Received' and data['beforeRecord']['state'] == 0 and expected_applied == applied,
+                    'P02 Received-to-Applied identity changed')
+    return data
 
 
 def validate_positive_frames(before, after, domain, provider):
@@ -165,7 +258,7 @@ def source_index():
     return selected
 
 
-def launch(argv, stem, output, commands, timeout=600):
+def launch(argv, stem, output, commands, timeout=600, expected_exit=0):
     command = [str(x) for x in argv]
     started = datetime.datetime.now(datetime.timezone.utc).isoformat()
     with (output / (stem + ".stdout")).open("xb") as stdout, (output / (stem + ".stderr")).open("xb") as stderr:
@@ -207,21 +300,22 @@ def launch(argv, stem, output, commands, timeout=600):
                 commands.append(record)
                 (output / "commands.json").write_bytes((json.dumps(commands, indent=2) + "\n").encode())
             if errors and primary is None: raise RuntimeError('Native cleanup failed: ' + str(errors))
-    require(not timed_out and code == 0, "Native command failed: " + stem)
+    require(not timed_out and code == expected_exit, "Native command failed: " + stem)
     return (output / (stem + ".stdout")).read_text(encoding="utf-8-sig")
 
 
-def validate_results(trx_path, provider, prefix, expected, binary_dir, project_name):
+def validate_results(trx_path, provider, prefix, expected, binary_dir, project_name, case='P01'):
     tree = ET.parse(trx_path)
     counters = tree.find(".//t:Counters", NS).attrib
     require(set(counters) == COUNTERS, "TRX counter schema differs")
-    require(all(int(counters[key]) == (3 if key in {"total", "executed", "passed"} else 0) for key in COUNTERS),
+    count = len(expected)
+    require(all(int(counters[key]) == (count if key in {"total", "executed", "passed"} else 0) for key in COUNTERS),
             "Empty/skipped/failed/non-completed native selection")
     results = tree.findall(".//t:UnitTestResult", NS)
-    require(len(results) == 3 and {r.attrib["testName"] for r in results} == expected, "TRX exact result set mismatch")
+    require(len(results) == count and {r.attrib["testName"] for r in results} == expected, "TRX exact result set mismatch")
     rows = []
     definitions = {d.attrib['id']: d for d in tree.findall('.//t:UnitTest', NS)}
-    require(len(definitions) == 3, 'TRX definitions mismatch')
+    require(len(definitions) == count, 'TRX definitions mismatch')
     for result in results:
         require(result.attrib["outcome"] == "Passed", "Nonpassing row")
         definition = definitions[result.attrib['testId']]
@@ -233,10 +327,21 @@ def validate_results(trx_path, provider, prefix, expected, binary_dir, project_n
                 method.attrib['className'] == prefix.rsplit('.', 1)[0] and
                 method.attrib['name'] == prefix.rsplit('.', 1)[1], 'TRX compiled owner binding mismatch')
         text = result.find("t:Output/t:StdOut", NS).text or ""
-        domain = next(d for d in DOMAINS if f'domain: "{d}"' in result.attrib["testName"])
-        controls = validate_output(text.replace('\r\n', '\n'), domain, provider)
-        rows.append({"name": result.attrib["testName"], "outcome": "Passed", "domain": domain,
-                     "outputSha256": hashlib.sha256(text.encode()).hexdigest(), "controls": controls})
+        if case == 'P01':
+            domain = next(d for d in DOMAINS if f'domain: "{d}"' in result.attrib["testName"])
+            controls = validate_output(text.replace('\r\n', '\n'), domain, provider)
+            rows.append({"name": result.attrib["testName"], "outcome": "Passed", "domain": domain,
+                         "outputSha256": hashlib.sha256(text.encode()).hexdigest(), "controls": controls})
+        else:
+            match = re.search(r'\(protocol: (Start|Inbox), schedule: (NoCommit|Committed|Competitor)\)$', result.attrib['testName'])
+            require(match is not None, 'P02 wrong display identity')
+            try: data = validate_response_output(text, *match.groups(), provider)
+            except (KeyError, TypeError, ValueError, IndexError) as error: raise RuntimeError('P02 malformed result') from error
+            rows.append({'name': result.attrib['testName'], 'outcome': 'Passed', 'protocol': data['protocol'], 'schedule': data['schedule'],
+                         'outputSha256': hashlib.sha256(text.encode()).hexdigest(), 'controls': [], 'evidence': data})
+    if case == 'P02':
+        inbox = {r['schedule']: r['evidence'] for r in rows if r['protocol'] == 'Inbox'}
+        require(inbox['Committed']['parkedVersion'] == inbox['Competitor']['parkedVersion'], 'P02 indistinguishable inbox W differs')
     return counters, rows
 
 
@@ -249,11 +354,8 @@ def qualify(args):
     status = subprocess.check_output(['git', 'status', '--porcelain=v1', '-z', '--untracked-files=all'], cwd=ROOT)
     require(args.prepared or not status, 'Committed qualification requires a clean working tree; use --prepared for development evidence')
     require(not args.expected_head or args.expected_head == head, 'Expected source HEAD mismatch')
-    project_name = f"OrcaCore.Providers.{args.provider}.Tests"
+    project_name, owner, prefix, expected, helpers = profile(args.case, args.provider)
     project = f"tests/{project_name}/{project_name}.csproj"
-    owner = f"tests/{project_name}/{args.provider}NativeFaultTests.cs"
-    prefix = f"{project_name}.{args.provider}NativeFaultTests.NativeAbortAfterStaging_PreservesFullFrame_ThenRetries"
-    expected = {prefix + f'(domain: "{domain}")' for domain in DOMAINS}
     commands = []
     launch([args.dotnet, "build", project, "-c", "Release", "-warnaserror"], "build", output, commands)
     compile_text = launch([args.dotnet, "msbuild", project, "-getItem:Compile", "-p:Configuration=Release"], "compile", output, commands)
@@ -263,7 +365,6 @@ def qualify(args):
     shared_project = 'tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj'
     shared_text = launch([args.dotnet, 'msbuild', shared_project, '-getItem:Compile', '-p:Configuration=Release'], 'shared-compile', output, commands)
     shared_items = json.loads(shared_text)['Items']['Compile']
-    helpers = ['DagRunCertification.ProviderFault.cs', 'ProviderNativeFaultCertification.cs', 'ProviderNativeFaultCertification.Frames.cs']
     for helper in helpers:
         require(sum(Path(item['FullPath']).resolve() == (ROOT / 'tests/OrcaCore.ProviderCertification' / helper).resolve() for item in shared_items) == 1,
                 'Shared helper is not compiled exactly once: ' + helper)
@@ -272,10 +373,10 @@ def qualify(args):
     require(any(p['path'].endswith('/OrcaCore.ProviderCertification.dll') for p in binaries), 'Compiled shared helper DLL missing')
     listing = launch([args.dotnet, "test", project, "-c", "Release", "--no-build", "--list-tests"], "discovery", output, commands)
     discovered = [line.strip() for line in listing.splitlines() if line.strip().startswith(prefix)]
-    require(len(discovered) == 3 and set(discovered) == expected, "P01 exact discovery set mismatch")
+    require(len(discovered) == len(expected) and set(discovered) == expected, args.case + " exact discovery set mismatch")
     launch([args.dotnet, "test", project, "-c", "Release", "--no-build", "--filter", "FullyQualifiedName~" + prefix,
             "--logger", "trx;LogFileName=results.trx", "--results-directory", output], "native", output, commands)
-    counters, rows = validate_results(output / "results.trx", args.provider, prefix, expected, binary_dir, project_name)
+    counters, rows = validate_results(output / "results.trx", args.provider, prefix, expected, binary_dir, project_name, args.case)
     require(before == source_index(), "Source drift during qualification")
     require(status == subprocess.check_output(['git', 'status', '--porcelain=v1', '-z', '--untracked-files=all'], cwd=ROOT), 'Working-state drift')
     require(binaries == [{'path': p.relative_to(ROOT).as_posix(), 'sha256': sha(p)} for p in sorted(binary_dir.glob('*.dll'))], 'Compiled binary drift')
@@ -288,14 +389,15 @@ def qualify(args):
                "sharedCompileOwners": helpers, "binaries": binaries,
                "compiledExactlyOnce": True, "counters": counters, "rows": rows,
                "commands": commands, "trxSha256": sha(output / "results.trx"),
-               "claims": "Native definite abort and exact retry in three independent commit domains. No wire COMMIT-ack, cross-port atomicity or generic exactly-once claim."}
+               "claims": "Native definite abort and exact retry in three independent commit domains." if args.case == 'P01' else
+                         "Native commit plus injected response loss at the actual start/inbox API boundary, cold persisted intent reconciliation; no wire COMMIT-ack or generic exactly-once claim."}
     (output / "qualification.json").write_bytes((json.dumps(receipt, indent=2) + "\n").encode())
     print(json.dumps({"case": args.case, "provider": args.provider, "rows": len(rows), "controls": sum(len(r['controls']) for r in rows), "status": "Passed"}))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", choices=["P01"], required=True)
+    parser.add_argument("--case", choices=["P01", "P02"], required=True)
     parser.add_argument("--provider", choices=["PostgreSql", "SqlServer"], required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--dotnet", default="dotnet")
