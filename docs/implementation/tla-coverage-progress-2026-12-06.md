@@ -52,8 +52,8 @@ source; this document does not qualify itself or silently relabel later master.
 There are no unfinished case IDs in these four plans. Further work includes:
 
 1. **Provider faults and deployment:** inventory broader interruption, restart,
-   host replacement, readiness and failover boundaries. Targeted process and
-   database-restart cases already exist; reuse their actual assertions.
+   host replacement, readiness and failover boundaries. Targeted application
+   process/replacement cases already exist; reuse their actual assertions.
 2. **Sustained operating evidence:** deployment configurations, load, performance
    and resource-growth campaigns beyond recorded tests and finite bounds.
 3. **Formal assurance:** larger joint state spaces and refinement beyond current
@@ -68,3 +68,9 @@ PostgreSQL remains the production provider target; SQL Server remains experiment
 Provider-fault/deployment work is a new area with its own inventory, design gates,
 branch, source qualification and saved plan. No release or production operation
 is performed by this progress record.
+
+The new area's source audit clarified an attribution: lease-confirmation cases
+and CI jobs named database-restart exercise application-worker loss or live
+overlap against a running database. Their actual assertions retain that credit; the label
+does not establish a database-engine reboot. The new area requires observed boot
+identity change and the same durable-store marker for that separate claim.
