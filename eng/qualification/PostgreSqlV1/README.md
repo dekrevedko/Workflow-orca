@@ -1,0 +1,93 @@
+# PostgreSQL 1.0 load and restore pilot
+
+This pilot exercises the [1.0 reference targets](../../../docs/v1-acceptance-checklist.md#reference-postgresql-workload-and-exit-thresholds).
+It extends the [preview.4 rehearsal](../PostgreSqlPreview4/README.md) with
+ordinary durable workflows alongside DAGs, retained history, a real logical
+backup, and an outbox delivery that spans restore.
+
+## Run
+
+Use PowerShell 7, the SDK pinned by `global.json`, Docker with Linux containers,
+and PostgreSQL 17.10. Pack a clean checkout of the candidate with
+`eng/Pack-Packages.ps1` into an empty local feed. Run the pilot from the
+checkout containing this harness. Supply the commit recorded in those packages.
+
+```powershell
+./eng/qualification/PostgreSqlV1/Invoke-Pilot.ps1 `
+    -PackageDirectory $feed -Version '0.1.0-v1pilot.local.1' `
+    -SourceCommit '3980eaf793716f92a956f9c1651d0cd71dc4200f' `
+    -PostgreSqlImage 'sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4'
+```
+
+The runner validates all twelve archives before a fresh restore and verifies the
+nine OrcaCore archives actually restored. It prints a local evidence directory
+with the package receipt, build and run logs, and raw JSON observations. The
+default runs two fresh repetitions sequentially. Each gets its own PostgreSQL
+container and loopback port. `-Repetitions 1` runs a diagnostic repeat. The runner
+retains failure logs and removes each container and its anonymous volume.
+
+## Workload and restore boundary
+
+- Two workers host the real engines. One worker also waits for public DAG
+  terminal signals. The controller uses an unhosted durable output wait, so its
+  typed results rely on remote work. A projection decorator counts only reads
+  made by those output waits. Readiness messages and worker PIDs identify the
+  processes that entered and resumed protected work.
+- Two warm-up waves retain history before four timed waves. Each wave parks six
+  ordinary workflow waits and six DAGs. Two DAG children hold the shared pool
+  and four are queued. The controller records actual provider pressure and
+  releases all parked work through callback-only typed ingress. The provider
+  pressure samples observe the pool and outbox at discrete times. The authored
+  publications use an independent database sink. The other external dispatcher
+  acknowledges lifecycle publications without creating business effects.
+- A final cohort leaves two leases held and a third queued. The sink commits one
+  designated publication but withholds the dispatch acknowledgement. After both
+  workers stop, the controller takes a custom-format schema dump and performs a
+  single-transaction restore into an empty database on the same server. An ingress
+  event accepted only on the source after the dump demonstrates the cutoff.
+  The sink database is outside the dump. [PostgreSQL dump documentation](https://www.postgresql.org/docs/17/app-pgdump.html) ·
+  [PostgreSQL restore documentation](https://www.postgresql.org/docs/17/app-pgrestore.html)
+- The restored controller compares the held ticket, wait and child identities,
+  committed history counts and start-key replays before starting two fresh
+  workers. Pre-cut ingress remains deduplicated, while the post-cut event is
+  accepted on restore. The two held children resume and the queued child gets a
+  distinct ticket. The replayed publication retains its original event ID and
+  payload, with one durable sink effect and an increased dispatch attempt count.
+  Each wave and the restore finish with an exact sink census and zero outstanding
+  leases or external outbox backlog.
+
+The restore clock includes `pg_restore`, the restored identity checks, worker
+startup, ingress, and drain. Backup time is separate. This is a fenced schema
+restore with a surviving sink and local worker processes. The observations apply
+to this workload and machine. Managed failover, point-in-time recovery, active
+writers during backup, and restoration of the sink are separate recovery cases.
+
+## Results from `3980eaf7`
+
+Both repetitions passed from the unsigned private candidate archives. The host
+was Windows 11 x64 with a Ryzen 9 9950X, 32 logical CPUs, Linux Docker, SDK
+10.0.403 and runtime 10.0.14. Each dedicated PostgreSQL 17.10 service used a four
+CPU quota and 2 GiB memory. It had 100 maximum connections, 128 MB shared buffers,
+and both `fsync` and `synchronous_commit` enabled. [Raw observations and hashes](evidence-2026-12-06.jsonl)
+
+| Repetition | Measured drain | Runs/s | DAG p95 | Ordinary p95 | Dump | Restore to drain |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 32.05 s | 1.498 | 7.93 s | 2.79 s | 0.400 s | 8.16 s |
+| 2 | 32.07 s | 1.497 | 8.94 s | 2.89 s | 0.402 s | 7.15 s |
+
+Each repetition retained 24 warm-up runs with 456 committed workflow events and
+72 DAG events, completed all 48 timed runs, and saw 48 accepted releases plus
+48 duplicate dispositions during the timed waves. Each recorded 72 remote
+output-wait projection reads and up to six observer registrations. Sampled
+external outbox backlog peaked at 32 and 30 across both dispatchers. The pool
+peaked at two reserved units. Both repetitions ended with 76 expected sink
+effects, zero extra effects, zero poison or governance retry exhaustion reports,
+and zero outstanding leases. The designated effect had two attempts in the first
+trial and three in the second, with exactly one additional attempt after restore
+in each trial.
+
+A development run timed out waiting for the aggregate external outbox to drain
+because it had no lifecycle consumer. The recorded runs use both dispatchers.
+In a separate negative control, the restored callback client deliberately used
+the source database. The run reached the backup and restore stage and rejected
+the cut because `v1-release-73` was already a duplicate on the source.

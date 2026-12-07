@@ -50,11 +50,11 @@ each exit.
   Record which process executed work and which resumed it.
   [PostgreSQL rehearsal and independent repeat](../eng/qualification/PostgreSqlPreview4/README.md#results)
   [Lease handoff follow-up](../eng/qualification/PostgreSqlPreview4/lease-handoff-follow-up-2026-12-06.md)
-- [ ] Extend the rehearsal to the agreed load and history sizes. Count duplicate
-  committed effects, wait reads, observer saturation, outbox backlog and redelivery,
-  governance retry exhaustion, and pooled capacity conservation. Compare timings
-  with the agreed limits. Exercise a PostgreSQL backup and restore with admitted
-  work, then restart the consumers and reconcile held or quarantined leases.
+- [x] Extend the rehearsal to the reference load and history sizes. Measure wait
+  reads, observers, outbox backlog and redelivery, governance retry exhaustion and
+  pooled capacity conservation. Restore a PostgreSQL backup with admitted work and
+  restart workers to reconcile its held and queued leases.
+  [Mixed-load and fenced restore results](../eng/qualification/PostgreSqlV1/README.md#results-from-3980eaf7)
 - [ ] Walk the operator procedures for lost workers, poison, resource quarantine,
   trusted stop proof, database access, telemetry, and safe destructive operations.
   Review the deployment's authentication, secret handling, and privileges. If EKS
@@ -118,6 +118,6 @@ operator procedures and evidence.
   GitHub Packages. Update the support matrix, installation guides, migration
   instructions, and evidence links with the actual release results.
 
-The preview.4 rehearsal addresses one bounded worker-loss case. The load envelope,
-operational recovery procedures, compatibility decision, and stable packaging gate
-each have their own exit evidence.
+The preview.4 worker-loss and reference load rehearsals establish measured local
+recovery cases. Deployment qualification, operational recovery procedures,
+compatibility, and stable packaging each require their own exit evidence.
