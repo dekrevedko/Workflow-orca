@@ -1,0 +1,130 @@
+# Provider-fault and deployment verification plan
+
+Resumable branch: `codex/provider-fault-deployment-coverage`.
+Worktree: `C:/oc-provider-fault-plan`. Entry master/source:
+`3980eaf793716f92a956f9c1651d0cd71dc4200f` (2026-12-06 local date).
+The owner authorizes automatic sequential completion with saved case records,
+periodic master synchronization and Astra 6.2 reviews.
+
+All four areas of the preceding 36-case E/D/R/G roadmap were on master by
+PR #62; its post-merge source
+`217e3651` passed 15 workflows/88 jobs. The separately opened progress-record
+PR #64 retains that historical boundary. Entry master also includes PR #63's
+bounded lease-promotion hint queue and sweep recovery; this area must qualify
+its current behavior rather than treating old DAG/resource results as new runs.
+
+Status: P00 inventory and executable designs in review. No new runtime defect,
+native fault execution or completed case is asserted by this entry document.
+The ordering below is bounded and may be refined by the inventory/reviews.
+
+## Area boundaries
+
+Cover provider effects before commit, uncertain caller outcomes after native
+commit, initialization/readiness, database-engine outages, host replacement,
+loss/staleness of local deployment hints, concrete compatibility cutovers and
+a PostgreSQL backup/restore rehearsal with logically admitted work.
+
+Use InMemory as a contract/control implementation when useful; it does not
+establish relational transaction, database outage or deployment behavior.
+PostgreSQL is the production target and SQL Server remains experimental.
+Use only disposable owned test databases, containers and application processes.
+This authorization does not deploy production services, publish a release, claim
+EKS acceptance, set an RPO/RTO, or implement a historical CreatedAt bulk backfill.
+Sustained load/performance and an unbounded production refinement proof remain
+separate campaigns.
+
+## Required distinctions
+
+- A stale expected-version rejection is not an interrupted database transaction.
+- Killing an application worker is not restarting a database engine. Same-volume
+  database restart is not backup/restore to an independent database.
+- Throwing after an actual native commit proves a lost provider response at that
+  API boundary; it is not automatically a packet-level COMMIT-ack fault.
+- A naked ProviderCommitBatch has optimistic version control, not a generic
+  exactly-once command identity. Reconciliation must use actual start-key or
+  normalized EventId bindings and exact persisted intent/facts. Equal versions
+  or a version conflict alone cannot identify the caller's successful intent.
+- No-sweep delivery does not prove queue saturation or loss of all local hints.
+- Old-reader DTO compatibility does not establish arbitrary mixed-writer fleet
+  support. Preserve the documented drain-old-writers deployment boundary.
+- A first-start race is a hypothesis. Do not impose both hosts winning their first
+  startup call unless a requirement establishes that behavior. Verify integrity,
+  fail-closed readiness and a supported retry separately.
+
+## Sequential cases
+
+| Case | Boundary and evidence gate | State |
+| --- | --- | --- |
+| P00 — current inventory | Map requirements, actual provider/hosting paths, compiled and excluded tests, current model roles and installed/deployment evidence. Review P01/P02 designs and this case order. | In progress. |
+| P01 — definitely aborted native transition | Stage a real transition in each independent workflow, DAG and governance commit domain on both relational providers. Interrupt the identified native session before COMMIT and prove no partial committed frame. Retry the same intended transition and observe its complete result once. Distinguish logical/hook refusal from native interruption; do not impose atomicity between separate port commits. | Pending P00 design approval. |
+| P02 — committed outcome with lost response | Match outward caller failure after a native winning commit and after no commit; use fresh ownership and actual StartIdempotencyKey/normalized EventId reconciliation. Include changed intent and a competing binding at equal observed version. Reuse adequate handoff tests with new actual source qualification. | Pending design approval. |
+| P03 — initialization and readiness | Exercise fresh competing roots, failed catalog/migration preflight and altered migration digest. Verify complete migration journal/checksums, no business dispatch before readiness, visible failure and cold retry. Any PostgreSQL first-create race must be reproduced before classification. | Pending. |
+| P04 — database outage and retained-state restart | Identify the actual database lifetime and native writer/transaction, stop and restart the owned engine on the same retained data, and prove changed boot identity plus the original durable-store marker before cold recovery. Compare full persisted authority and separate app-worker death. Connectivity disruption is an optional distinct cut and cannot substitute for engine restart. | Pending. |
+| P05 — deployment hint loss and current authority | Include PR #63: lose all promoting-host hints after durable promotion, exercise duplicate/stale hints and hint/sweep competition, and revalidate current owner/wait/generation after cancellation or reacquisition. Prove exact ticket and single permitted activation/body entry; retain the normal no-pressure path. | Pending. |
+| P06 — named compatibility cutover | Use identified old/new binaries, packages and definitions for the supported drain/cold-cutover policy. Verify incompatible bindings fail before instructions and cannot mutate committed state. Scope every old-reader/writer claim to its exact format/loaded binary. | Pending. |
+| P07 — installed deployment and restore rehearsal | Reuse the installed PostgreSQL two-host pilot where adequate. Add a bounded DB-consistent backup with logically admitted held/queued work, stop writers and restore into an independent empty owned database. Before driving a new packaged host, verify target identity and original persisted versions/IDs/obligations; then settle eligible work without inventing release/stop evidence. Separate quarantine claims if actually exercised. | Pending. |
+| P08 — current-head qualification and closeout | Freeze the exact native selection/compiled ownership, model reuse or justified additions, source/command/exit records and meaningful controls. Run affected/full gates and applicable actual final-head hosted matrix, inspect artifacts with Astra and publish a read-only attestation outside its own source commit. | Pending. |
+
+## Design, review and implementation method
+
+Use canonical `durable-persistence-and-outbox`, `durable-runtime`, provider-role,
+resource-governance and hosting requirements. The v1 acceptance checklist names
+backup/restore with admitted work separately from the existing worker-loss pilot.
+Record an actual requirement anchor and observable outcome for each new row.
+An established contract is not weakened to accept an implementation.
+
+For each case: inventory/question → exact Astra design review → compiled native
+baseline and meaningful failing control or deterministic product regression →
+minimal implementation if a defect is established → affected evidence review →
+focused commit. Commit each coherent reviewed phase before advancing. No new
+business requirement, public API or storage format is inferred from this plan;
+an actual semantic change needs its own explicit design/spec gate.
+
+Prefer fresh executions of adequate existing cases to duplicate tests. Inspect
+MSBuild Compile items and actual discovery. The old integration test named
+`INT_EP_002_CrashBeforeCommit_RollsBackAppend` is compile-excluded at entry.
+An inherited test submitting stale W is an early-conflict control, not P01 credit.
+
+Challenge independent oracles with narrow mutations/faults and restored positives.
+Verify native process/session identity, actual cut reached, complete intended
+write frame, original IDs/versions, forbidden side effects and cold observer
+readbacks. Clean up all owned barriers/children in finally and observe termination.
+Timeouts, empty/skipped selections, compile errors, wrong exception/violation or
+an unjoined native child earn no passing credit. Capture all sixteen TRX counters.
+Polling guards use an explicit TimeProvider and bound waits for diagnosis only.
+
+Existing GrantWake, ContinuationLease, DagChildJoin and GrantOwnershipProof
+families cover related authority schedules. They do not prove SQL COMMIT or a
+network protocol. Add a new finite model only for a distinct ordering question
+introduced/exposed here. A new intent/status protocol, if needed, must distinguish
+no commit, this caller's commit and a competitor's commit under identical caller
+observations. Reuse requires exact source/config/role qualification; require
+completed nonempty zero-queue normal searches and the sole registered violation
+for mutations/witnesses. State finite bounds, fairness and external assumptions.
+
+## Master synchronization and preservation
+
+Fetch master at entry, before design/evidence reviews and coherent commits, and
+at least every thirty minutes during work. Record SHA/time and inspect incoming
+provider, hosting, contract, test, runner and CI changes. Integrate at coherent
+checkpoints, preserve both sides and repeat affected review/qualification.
+
+Preserve the primary X: checkout's fifteen unrelated edits, other worktrees and
+all earlier E/D/R/G records. Save new outputs on C:. Run builds serially in this
+worktree; isolate mutation/process candidates so they cannot change another
+running qualification's inputs. Stage only reviewed owned files.
+
+New compact records belong under `verification/tla/provider-fault-coverage/`;
+raw logs, source indices and artifacts belong under ignored
+`.codex-run/provider-fault/`. Reviews are commissioned same-authoring-session
+Astra 6.2 technical reviews, not outside-author acceptance. Final completion
+requires the actual final source's hosted matrix and inspected artifacts; keep
+its final read-only attestation outside its own commit to avoid self-reference.
+Opening/pushing this campaign's PR is authorized; merging it is a separate action.
+
+## Resume
+
+Inspect this plan, the P00 inventory/design/review, current branch/master and the
+last case's executed-source receipt. Do not credit a pending row merely because
+its plan exists. Continue to the next reviewed case automatically while preserving
+all stated scope and evidence distinctions.
