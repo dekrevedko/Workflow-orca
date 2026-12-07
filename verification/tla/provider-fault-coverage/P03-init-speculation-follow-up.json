@@ -1,0 +1,119 @@
+{
+  "case": "P03",
+  "status": "Reviewed deterministic assertion repair locally qualified; new committed hosted/full campaign source remains open",
+  "kind": "Tests and artifact gate only; no runtime repair",
+  "sourceKind": "prepared_working_tree",
+  "baseRevision": "8b6f7aafdcb7f549cca087f96e5aebab7bbd2eb2",
+  "sourceRevision": null,
+  "sourceInputsSha256": "0f3a98515aa77c5eba83beb66012155f64f36d83149086b0836e953f49489e57",
+  "sourcePaths": 4625,
+  "cause": "ColdUsableAsync required exactly one physical Init evaluation although the canonical contract permits repeated evaluation before the normalized result commits. A controlled precommit overlap reproduces the same Expected1Actual2 assertion.",
+  "normativeSource": "docs/specs/17-selected-mode-capability-matrix.md:1784-1789",
+  "historicalFailure": {
+    "head": "8b6f7aafdcb7f549cca087f96e5aebab7bbd2eb2",
+    "run": 47764755460,
+    "job": 146447251065,
+    "project": "OrcaCore.Providers.PostgreSql.Tests",
+    "passed": 356,
+    "failed": 1,
+    "skipped": 0,
+    "interleaving": "Unattributed; the old CI record lacks actor timing proof. The controlled reproduction establishes an allowed cause for that unsupported assertion, not the unique cause of this historical run."
+  },
+  "qualifiedReproduction": {
+    "receiptSha256": "7dcbc8344943862bc05db9b8a226289b4c5f5d6ac5b626f8c2ca5885a5985ee3",
+    "sourceInputsSha256": "c6409213bd69c11a1002e1c3f1e912d5cb27929cfe259a63e74e6e08559bb9c4",
+    "nativeExit": 1,
+    "failedRows": 1,
+    "namedSymptom": "Expected: 1; Actual: 2",
+    "actualPrecommitW": 1,
+    "checkpointAbsent": true,
+    "physicalEvaluations": 2,
+    "taskContexts": [
+      "Hosted",
+      "Public"
+    ]
+  },
+  "fix": "Hold both Init evaluations before either returns; independently read the sole native START/key at W1 with no checkpoint. Release, require one normalized terminal result, join the old host, then verify a fresh same-key public retry returns the original instance/output42 without further Init evaluation or history change.",
+  "actorLabels": "Public is the explicitly marked public start task. Hosted means outside that task in the isolated fixture; this record does not independently identify a pump instance or database CAS loser.",
+  "native": [
+    {
+      "provider": "PostgreSql",
+      "qualificationSha256": "1734353ef0a9e3261efa59e175d9aa3e68d1ea1be8cd1a2a29bf7239875bf2e7",
+      "trxSha256": "9fb196af9a3cdb56671604a5a865409e7c70dfdd57c3096682124b08de3a4291",
+      "counters": {
+        "total": "3",
+        "executed": "3",
+        "passed": "3",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlInitializationFaultTests.CompetingFreshHosts_LeaveCompleteSchemaAndSupportColdRetry(schedule: \"JournalCreation\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlInitializationFaultTests.CompetingFreshHosts_LeaveCompleteSchemaAndSupportColdRetry(schedule: \"UnappliedMigration\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlInitializationFaultTests.AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork"
+      ]
+    },
+    {
+      "provider": "SqlServer",
+      "qualificationSha256": "89fac9d47a0668c6dcd52be23fb9cc026ff39a30f655b4e1e12de31b48cc21a2",
+      "trxSha256": "af607b4a45503769a2000471d1e02b276dd8e2bc09e4308690e77469a9a301e4",
+      "counters": {
+        "total": "2",
+        "executed": "2",
+        "passed": "2",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "rows": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerInitializationFaultTests.AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerInitializationFaultTests.CompetingFreshHosts_WaitForNativeMigrationLock_ThenSupportColdRetry"
+      ]
+    }
+  ],
+  "artifactControls": {
+    "receiptSha256": "dda0efc9f371c40fdb5bdf34bb0f96eeb61f5e3d64a41fcf3465a875913f3751",
+    "namedRejections": 56,
+    "restoredPositives": 56,
+    "originalPositives": 2,
+    "joinedLauncherProbes": 3
+  },
+  "reviewKind": "Same-authoring-session Astra 6.2 technical peer; not outside-author approval",
+  "reviews": {
+    "astra_resource_formal": "Approved normative design and prepared-v3 implementation/evidence; preferred caller-token diagnostic wait applied alone and prepared-v4 requalified for final packet review"
+  },
+  "archive": {
+    "path": "verification/tla/provider-fault-coverage/P03-init-speculation-evidence.zip",
+    "sha256": "5732fc84d075b5cbfe311d7a6e2745d477362469c2714718e29390911b1db5bc",
+    "bytes": 706217,
+    "members": 47,
+    "indexedPayloads": 46
+  },
+  "limits": [
+    "Both positive providers qualify the identical 4625-file prepared source. Added report/archive entries and later integration source were not executed by these local receipts.",
+    "The 56 artifact rejections are gate controls, not provider faults; old and fixed source manifests are distinct and retained.",
+    "This fixture proves two selected speculative task contexts and no postcommit Init invocation on the tested fresh retry. It adds no exactly-once authored side-effect guarantee.",
+    "Historical P00-P03 archives and hosted receipts remain immutable. Final hosted source qualification remains P08."
+  ]
+}

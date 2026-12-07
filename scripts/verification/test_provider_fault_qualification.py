@@ -100,6 +100,10 @@ def run_controls(evidence, output):
             reject('missing migration journal', lambda t: edit_initialization(t, lambda d: d.update(journal=[]), schema_schedule), 'P03 migration journal mismatch')
             reject('one native waiter missing', lambda t: edit_initialization(t, lambda d: d['samples'].pop(), schema_schedule), 'P03 native waiter identity mismatch')
             reject('cold write/read vacuous', lambda t: edit_initialization(t, lambda d: d['cold'].update(output=0), schema_schedule), 'P03 cold usable persistence mismatch')
+            reject('Init reinvoked after terminal commit', lambda t: edit_initialization(t, lambda d: d['cold'].update(evaluationsAfterTerminalRetry=3), schema_schedule), 'P03 cold usable persistence mismatch')
+            reject('speculative Init happened after commit', lambda t: edit_initialization(t, lambda d: d['cold']['initSpeculation'].update(preCommitW=3), schema_schedule), 'P03 speculative Init boundary mismatch')
+            reject('two Init calls from one actor', lambda t: edit_initialization(t, lambda d: d['cold']['initSpeculation'].update(actors=['Public', 'Public']), schema_schedule), 'P03 speculative Init boundary mismatch')
+            reject('boolean fabricated as precommit W1', lambda t: edit_initialization(t, lambda d: d['cold']['initSpeculation'].update(preCommitW=True), schema_schedule), 'P03 speculative Init boundary mismatch')
             def cold_terminal_loss(data):
                 data['cold']['finalFacts'].remove('WorkflowTerminalEvent'); data['cold']['version'] -= 1
             reject('cold terminal removed with coherent version', lambda t: edit_initialization(t, cold_terminal_loss, schema_schedule), 'P03 cold usable persistence mismatch')

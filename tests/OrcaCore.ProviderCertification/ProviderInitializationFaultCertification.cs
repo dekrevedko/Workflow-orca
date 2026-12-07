@@ -167,24 +167,74 @@ public static class ProviderInitializationFaultCertification
     public static async Task<object> ColdUsableAsync(Action<IServiceCollection> provider, CancellationToken token)
     {
         var effects = 0;
+        using var startStop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using var releaseInit = new ManualResetEventSlim();
+        var bothEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var actor = new AsyncLocal<string?>();
+        var actors = new System.Collections.Concurrent.ConcurrentQueue<string>();
         var definition = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
-            .Init<int>(v => { Interlocked.Increment(ref effects); return v; }).End(v => v.Value + 1).Build();
+            .Init<int>(v =>
+            {
+                actors.Enqueue(actor.Value ?? "Hosted");
+                if (Interlocked.Increment(ref effects) == 2) bothEntered.TrySetResult();
+                releaseInit.Wait(startStop.Token);
+                return v;
+            }).End(v => v.Value + 1).Build();
         await using var host = new HostRoot(provider, e => e.AddWorkflow(definition));
         await host.StartAsync(token); Assert.True(host.Ready);
         var key = StartIdempotencyKey.Create("P03-cold-" + Guid.NewGuid().ToString("N"));
-        var start = await host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().Register(definition).GetHandleOrThrow().StartOrGetAsync(41, key, token);
+        var registered = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().Register(definition).GetHandleOrThrow();
+        var pending = Task.Run(async () => { actor.Value = "Public"; return await registered.StartOrGetAsync(41, key, startStop.Token); }, token);
+        object? initSpeculation = null;
+        WorkflowStartedEvent? firstOrigin = null;
+        try
+        {
+            await bothEntered.Task.WaitAsync(token);
+            var binding = (await host.Services.GetRequiredService<IWorkflowStartIdempotencyStore>().GetStartedAsync(key.Value, token)).Value;
+            var storeBefore = host.Services.GetRequiredService<IWorkflowEventStore>();
+            var factsBefore = await storeBefore.LoadTailAsync(new(binding.InstanceId), StreamVersion.Empty, token);
+            var originBefore = Assert.IsType<WorkflowStartedEvent>(Assert.Single(factsBefore));
+            firstOrigin = originBefore;
+            var checkpointAbsent = !(await storeBefore.LoadCheckpointAsync(binding.InstanceId, token)).HasValue;
+            Assert.True(checkpointAbsent);
+            Assert.Equal(new[] { "Hosted", "Public" }, actors.Order());
+            Assert.Equal(2, effects);
+            initSpeculation = new { evaluationsBeforeCommit = effects, actors = actors.Order().ToArray(), preCommitW = factsBefore.Count, checkpointAbsent, originBefore, binding };
+        }
+        catch
+        {
+            await startStop.CancelAsync(); releaseInit.Set();
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            try { await pending.WaitAsync(cleanup.Token); }
+            catch (Exception error) { TestContext.Current.TestOutputHelper!.WriteLine("P03_INIT_CLEANUP=" + error.GetType().FullName); }
+            throw;
+        }
+        finally { releaseInit.Set(); }
+        var start = await pending;
         var output = await start.WaitForOutputAsync(token);
-        Assert.Equal(42, output); Assert.Equal(1, effects);
+        Assert.Equal(42, output); Assert.Equal(2, effects);
+        // Both evaluations were held before any normalized result committed. Stop/join
+        // the old host before an independent terminal read and idempotent public retry.
+        await host.DisposeAsync();
         await using var reader = new HostRoot(provider, e => e.AddWorkflow(definition));
         await reader.StartAsync(token); Assert.True(reader.Ready);
         var store = reader.Services.GetRequiredService<IWorkflowEventStore>();
         var facts = await store.LoadTailAsync(new(start.GetHandleOrThrow().InstanceId), StreamVersion.Empty, token);
         Assert.Single(facts.OfType<WorkflowStartedEvent>()); Assert.Single(facts.OfType<WorkflowCompletedEvent>());
+        Assert.Single(facts.OfType<WorkflowTerminalEvent>());
         var origin = Assert.Single(facts.OfType<WorkflowStartedEvent>());
         Assert.Equal("41"u8.ToArray(), origin.InputPayload); Assert.Equal(key.Value, origin.IdempotencyKey);
+        Assert.Equal(firstOrigin!.EventId, origin.EventId);
         var checkpoint = (await store.LoadCheckpointAsync(start.GetHandleOrThrow().InstanceId, token)).Value;
         Assert.Equal(WorkflowInstanceStatus.Completed, checkpoint.Status); Assert.Equal(facts.Count, checkpoint.StreamVersion.Value);
+        Assert.Equal(2, effects);
+        var repeat = Assert.IsType<WorkflowStartResult<WorkflowInstanceHandle<int>>.Accepted>(
+            await reader.Services.GetRequiredService<IWorkflowDefinitionRegistry>().Register(definition).GetHandleOrThrow().StartOrGetAsync(41, key, token));
+        Assert.True(repeat.WasExisting); Assert.Equal(start.GetHandleOrThrow().InstanceId, repeat.Handle.InstanceId);
+        Assert.Equal(42, await repeat.WaitForOutputAsync(token)); Assert.Equal(2, effects);
+        (await store.LoadTailAsync(new(repeat.Handle.InstanceId), StreamVersion.Empty, token)).Should().BeEquivalentTo(facts, o => o.WithStrictOrdering());
         return new { instance = start.GetHandleOrThrow().InstanceId.Value, key = key.Value, input = 41, output, effects,
+            initSpeculation, evaluationsAfterTerminalRetry = effects, retryWasExisting = repeat.WasExisting,
             ready = host.Ready, coldReaderReady = reader.Ready, origin, version = checkpoint.StreamVersion.Value, status = checkpoint.Status.ToString(),
             finalFacts = facts.Select(f => f.GetType().Name) };
     }

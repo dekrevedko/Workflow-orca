@@ -164,11 +164,20 @@ def validate_initialization_output(text, provider, name, require):
                         require(obj is not None and e['schemaName'] == 'pg_catalog' and e['tableName'] == table and
                                 e['detail'] == f"Key ({columns})=({obj[1]}, {data['namespaceId']}) already exists.", 'P03 native PG catalog loser mismatch')
         cold = data['cold']
-        require(cold['ready'] is True and cold['coldReaderReady'] is True and cold['input'] == 41 and cold['output'] == 42 and
-                cold['effects'] == 1 and cold['status'] == 'Completed' and cold['version'] == len(cold['finalFacts']) and
+        require(all(type(cold[key]) is int for key in ['effects', 'evaluationsAfterTerminalRetry', 'version']) and
+                cold['ready'] is True and cold['coldReaderReady'] is True and cold['input'] == 41 and cold['output'] == 42 and
+                cold['effects'] == cold['evaluationsAfterTerminalRetry'] == 2 and cold['retryWasExisting'] is True and
+                cold['status'] == 'Completed' and cold['version'] == len(cold['finalFacts']) and
                 cold['finalFacts'].count('WorkflowStartedEvent') == cold['finalFacts'].count('WorkflowCompletedEvent') == 1 and
                 cold['finalFacts'].count('WorkflowTerminalEvent') == 1 and
                 cold['origin']['instanceId'] == cold['instance'] and cold['origin']['idempotencyKey'] == cold['key'] and
                 cold['origin']['inputPayload'] == base64.b64encode(b'41').decode() and
                 cold['origin']['inputFingerprint'] == hashlib.sha256(b'41').hexdigest().upper(), 'P03 cold usable persistence mismatch')
+        speculative = cold['initSpeculation']
+        require(type(speculative['evaluationsBeforeCommit']) is int and type(speculative['preCommitW']) is int and
+                speculative['evaluationsBeforeCommit'] == 2 and speculative['actors'] == ['Hosted', 'Public'] and speculative['preCommitW'] == 1 and
+                speculative['checkpointAbsent'] is True and speculative['originBefore'] == cold['origin'] and
+                speculative['binding']['instanceId'] == cold['instance'] and speculative['binding']['idempotencyKey'] == cold['key'] and
+                all(speculative['binding'][key] == cold['origin'][key] for key in ['definitionId', 'definitionVersion', 'definitionFingerprint', 'inputFingerprint']),
+                'P03 speculative Init boundary mismatch')
     return data
