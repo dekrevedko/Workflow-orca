@@ -21,6 +21,11 @@ doc:workflow:history doc:workflow:inbox doc:workflow:inboxRouteRevisions doc:wor
 doc:workflow:outbox doc:workflow:projections doc:workflow:startIdempotency doc:workflow:startIntents doc:workflow:streams
 doc:workflow:summaries doc:workflow:timers orcacore_migrations orcacore_provider_state p04_store_identity'''.split())
 
+SQL_ZERO_MESSAGES = {
+    'outageErrors': 'A connection was successfully established with the server, but then an error occurred during the pre-login handshake. (provider: TCP Provider, error: 0 - Success)',
+    'writerErrors': 'A transport-level error has occurred when receiving results from the server. (provider: TCP Provider, error: 2 - Connection was terminated)',
+}
+
 
 def validate_restart_output(text, provider, require):
     lines = [l.split('=', 1)[1] for l in text.splitlines() if l.startswith('P04_RESULT=')]
@@ -83,24 +88,34 @@ def validate_restart_output(text, provider, require):
                                             ('writerErrors', 'nativeFailure', {53, 233, 10054, 10061, 596})]:
             errors = d[field]
             require(isinstance(errors, list) and errors and all(type(e['number']) is int and type(e['class']) is int and type(e['state']) is int and
-                    e['number'] not in {-2, 51004} and e['message'] for e in errors) and (errors[0]['number'] in allowed or (len(errors) == 1 and (errors[0]['number'], errors[0]['class'], errors[0]['state']) == (0, 20, 0) and
-                    any(f'(provider: TCP Provider, error: {tail})' in errors[0]['message']
-                        for tail in ['0 - Success', '2 - Connection was terminated']))) and
-                    d[diagnostic].startswith('Microsoft.Data.SqlClient.SqlException') and
-                    (f"Error Number:{errors[0]['number']},State:{errors[0]['state']},Class:{errors[0]['class']}" in d[diagnostic]
-                     if errors[0]['number'] else 'Error Number:' not in d[diagnostic]) and
-                    errors[0]['message'] in d[diagnostic], 'P04 SQL native error attribution mismatch')
+                    e['number'] not in {-2, 51004} and isinstance(e['message'], str) and e['message'] for e in errors), 'P04 SQL native error attribution mismatch')
+            raw = d[diagnostic]
+            if errors[0]['number'] == 0:
+                inner = 'outageInnerExceptionType' if field == 'outageErrors' else 'writerInnerExceptionType'
+                require(len(errors) == 1 and (errors[0]['class'], errors[0]['state']) == (20, 0) and errors[0]['message'] == SQL_ZERO_MESSAGES[field] and
+                        inner in d and d[inner] is None and raw.splitlines()[0] == 'Microsoft.Data.SqlClient.SqlException (0x80131904): ' + SQL_ZERO_MESSAGES[field] and
+                        '--->' not in raw and 'Error Number:' not in raw, 'P04 SQL native error attribution mismatch')
+            else:
+                require(errors[0]['number'] in allowed and raw.startswith('Microsoft.Data.SqlClient.SqlException') and
+                        f"Error Number:{errors[0]['number']},State:{errors[0]['state']},Class:{errors[0]['class']}" in raw and
+                        errors[0]['message'] in raw, 'P04 SQL native error attribution mismatch')
     else:
         require(d['diagnosticMode'] == {'ssl': 'Disable', 'gss': 'Disable', 'pooling': False, 'timeout': 30, 'commandTimeout': 30}, 'P04 diagnostic login mode mismatch')
         require(stage['state'] == 'idle in transaction' and 'orcacore_timers' in stage['statement'] and
                 d['outageType'] == 'Npgsql.NpgsqlException' and d['outageCause'] in ['System.IO.EndOfStreamException', 'System.IO.IOException', 'System.Net.Sockets.SocketException'] and
-                ((d['writerCause'] in ['System.IO.EndOfStreamException', 'System.IO.IOException', 'System.Net.Sockets.SocketException'] and
-                  d['nativeFailure'].startswith('Npgsql.NpgsqlException')) or
-                 (d['writerCause'] == 'Npgsql.PostgresException' and
-                  d['nativeFailure'].startswith('Npgsql.PostgresException') and
-                  '57P01: terminating connection due to unexpected postmaster exit' in d['nativeFailure'])) and
-                d['writerCause'] in d['nativeFailure'] and
-                d['outageCause'] in d['outageDiagnostic'] and 'TimeoutException' not in d['nativeFailure'] + d['outageDiagnostic'], 'P04 PG native transport evidence mismatch')
+                d['outageCause'] in d['outageDiagnostic'] and not any(term in d['nativeFailure'] + d['outageDiagnostic'] for term in
+                ['TimeoutException', 'OperationCanceledException', 'TaskCanceledException']), 'P04 PG native transport evidence mismatch')
+        server = d['writerServerDiagnostic']; raw = d['nativeFailure']
+        if d['writerType'] == 'Npgsql.PostgresException':
+            message = 'terminating connection due to unexpected postmaster exit'
+            require('--->' not in raw and d['writerCause'] == 'Npgsql.PostgresException' and server == {'sqlState': '57P01', 'severity': 'FATAL', 'invariantSeverity': 'FATAL', 'messageText': message, 'innerExceptionType': None} and
+                    re.match(r'^Npgsql\.PostgresException \(0x[0-9a-fA-F]+\): 57P01: ' + message + r'(?:\r?\n|$)', raw) is not None and
+                    all(re.findall(r'(?m)^[ \t]*' + re.escape(key) + r': ([^\r\n]*)\r?$', raw) == [value] for key, value in
+                        [('Severity', 'FATAL'), ('SqlState', '57P01'), ('MessageText', message)]), 'P04 PG staged writer diagnostic mismatch')
+        else:
+            require(d['writerType'] == 'Npgsql.NpgsqlException' and server is None and
+                    d['writerCause'] in ['System.IO.EndOfStreamException', 'System.IO.IOException', 'System.Net.Sockets.SocketException'] and
+                    raw.startswith('Npgsql.NpgsqlException') and d['writerCause'] in raw, 'P04 PG staged writer diagnostic mismatch')
     rec = d['recovered']; a, b = rec['claimA'], rec['claimB']
     seed, canary, candidate = rec['seed'], rec['canary'], rec['candidate']
     instance, canary_id, candidate_id = (x['streamId']['instanceId'] for x in [seed, canary, candidate])

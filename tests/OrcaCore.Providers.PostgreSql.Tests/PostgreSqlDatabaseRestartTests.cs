@@ -111,9 +111,7 @@ public sealed class PostgreSqlDatabaseRestartTests
             release.TrySetResult();
             var native = Assert.IsAssignableFrom<NpgsqlException>(await Record.ExceptionAsync(() => pending));
             TestContext.Current.TestOutputHelper!.WriteLine("P04_WRITER_DIAGNOSTIC=" + native);
-            // A backend can report the postmaster's death before the connection drops.
-            var writerCause = native is PostgresException { SqlState: "57P01", Severity: "FATAL", MessageText: "terminating connection due to unexpected postmaster exit" }
-                ? native : Transport(native);
+            var writerCause = WriterFailure(native);
             armed = false;
             await database.StartAsync(token); Assert.Equal(port, route.GetMappedPublicPort(5432));
             Assert.Equal(connectionString, new NpgsqlConnectionStringBuilder(database.GetConnectionString()) { Host = route.Hostname, Port = port, Pooling = false }.ConnectionString);
@@ -132,7 +130,8 @@ public sealed class PostgreSqlDatabaseRestartTests
                 inspectedBefore, stopped, inspectedAfter, commands, stage, before, after, clientBefore, clientDuring, clientMode = "InProcessProviderObject",
                 routeBefore, routeDuring, routeAfter, routeEndpoint = new { host = route.Hostname, port, internalPort = 5432, networkId = networkId, networkName = network.Name, targetAlias = "p04-db" },
                 diagnosticMode = new { ssl = diagnosticOptions.SslMode.ToString(), gss = diagnosticOptions.GssEncryptionMode.ToString(), diagnosticOptions.Pooling, diagnosticOptions.Timeout, diagnosticOptions.CommandTimeout },
-                outageType = outage.GetType().FullName, outageCause = socket.GetType().FullName, outageDiagnostic = outage.ToString(), nativeFailure = native.ToString(), writerCause = writerCause.GetType().FullName, recovered,
+                outageType = outage.GetType().FullName, outageCause = socket.GetType().FullName, outageDiagnostic = outage.ToString(), nativeFailure = native.ToString(), writerCause = writerCause.GetType().FullName,
+                writerType = native.GetType().FullName, writerServerDiagnostic = native is PostgresException server ? new { server.SqlState, server.Severity, server.InvariantSeverity, server.MessageText, innerExceptionType = server.InnerException?.GetType().FullName } : null, recovered,
                 stableEndpoint = connectionString.Replace("Password=orcacore", "Password=<fixture>", StringComparison.Ordinal), port });
         }
         finally
@@ -164,6 +163,13 @@ public sealed class PostgreSqlDatabaseRestartTests
         async Task Append() => Assert.True((await originalA.AppendAsync(scenario.Candidate, writerStop.Token)).IsSuccess);
     }
 
+    private static Exception WriterFailure(NpgsqlException error)
+    {
+        if (error is not PostgresException server) return Transport(error);
+        Assert.Equal("57P01", server.SqlState); Assert.Equal("FATAL", server.Severity); Assert.Equal("FATAL", server.InvariantSeverity);
+        Assert.Equal("terminating connection due to unexpected postmaster exit", server.MessageText); Assert.Null(server.InnerException);
+        return server;
+    }
     private static async Task Marker(string connectionString, Guid marker, CancellationToken token)
     {
         await using var connection = new NpgsqlConnection(connectionString); await connection.OpenAsync(token);

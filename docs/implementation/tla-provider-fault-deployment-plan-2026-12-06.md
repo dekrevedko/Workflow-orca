@@ -1,7 +1,7 @@
 # Provider-fault and deployment verification plan
 
 Resumable branch: `codex/provider-fault-deployment-coverage`.
-Worktree: `C:/oc-provider-fault-plan`. Entry master/source:
+Worktree: `C:/codex_scratch/Workflow-orca/provider-fault-deployment`. Entry master/source:
 `3980eaf793716f92a956f9c1651d0cd71dc4200f` (2026-12-06 local date).
 The owner authorizes automatic sequential completion with saved case records,
 periodic master synchronization and Astra 6.2 reviews.
@@ -20,6 +20,28 @@ P02-hosted-d4aeb239.json receipt. P03 passed five native schedules, two digest c
 The broader P03 run exposed an unsupported one-physical-Init assertion. The tests-only follow-up at 56c20951 qualifies two controlled precommit evaluations and no postcommit re-invocation; its original red and five native passes are saved in P03-init-speculation-follow-up.json. The three P03 hosted jobs and inspected artifacts now pass at that head, including 56 named artifact rejections and restored positives. General CI passes on an integrated checkout with the identical tree (690 executed provider/integration passes and six unexecuted rows); the refreshed head has 96 successful checks. See P03-hosted-56c20951.json. The historical 8b general-CI failure remains a separate record.
 Final campaign-source qualification remains P08. No runtime defect has been
 established in this campaign.
+Resumed 2026-12-10 after scratch consolidation. Master `3e86f3ea` and the
+parallel P04 Linux refinement `781e98eb` are integrated at `9687df8d`.
+The latter has 99 successful hosted checks, including all P04 native and
+attempt-control jobs. Astra inspected the raw records and reproduced artifact
+checker false acceptances (swapped SQL transport roles, altered PostgreSQL
+severity/inner chains). The narrow classifier/checker follow-up passed both native controllers, four
+real comparator removals with eight passing flanks, 106 artifact rejections and
+two restored positives at prepared full-source manifest `01a9a886`. Astra reviewed
+implementation, exact source restoration and all fourteen native TRXs. See
+`P04-linux-refinement-review-and-evidence.json`. The local rows observed IO and
+nonzero SQL failures; fresh clean hosted Linux server/zero branches and final
+P08 source qualification remain required. P05's three
+unqualified development files are preserved outside compilation while this
+coherent P04 follow-up is reviewed and qualified. The primary checkout's fifteen
+unrelated changes remain intact.
+
+The new master includes the PostgreSQL V1 pilot from PR #66. Prospective Astra
+review identifies reusable old/current package and restore machinery for P06/P07;
+neither case earns execution credit from that inventory. Current packages,
+pre-provider full native restore equality and original capacity-one obligations
+remain required by the designs.
+
 The ordering below is bounded and may be refined by the inventory/reviews.
 
 ## Area boundaries
