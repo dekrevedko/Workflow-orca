@@ -1,0 +1,48 @@
+{
+  "case": "P00",
+  "status": "Complete: inventory and prospective design gate only",
+  "source": "3980eaf793716f92a956f9c1651d0cd71dc4200f",
+  "date": "2026-12-06",
+  "review_kind": "same-authoring-session technical peer review; not outside-author acceptance",
+  "reviews": {
+    "astra_resource_inventory": "APPROVE exact amended files and discovery",
+    "astra_resource_formal": "APPROVE exact amended files; no new finite model needed for native transaction/identity tests",
+    "astra_resource_providers": "APPROVE core design; amended native hook/rollback and actual equal-W constraints adopted"
+  },
+  "files": [
+    {
+      "path": "docs/implementation/tla-provider-fault-deployment-plan-2026-12-06.md",
+      "sha256": "46e434b93cb5c0fd767f632616fe0f38ff0cb4debf0cfc5ae2eea914be1afe94"
+    },
+    {
+      "path": "verification/tla/provider-fault-coverage/P00-inventory.md",
+      "sha256": "cd1c084e0ffb0f3346d99e13e06e66093631f532e8571bff152e7a48d219b26a"
+    },
+    {
+      "path": "verification/tla/provider-fault-coverage/P01-test-design.md",
+      "sha256": "a81061e8e48c9b0992407076199adcdcc7ec86e053bab3b69e59ca7292c56537"
+    },
+    {
+      "path": "verification/tla/provider-fault-coverage/P02-test-design.md",
+      "sha256": "eb6acc49996d5fbee2efeb11a73ab096f6f55d6c4bc2ed690272805c6a74564b"
+    },
+    {
+      "path": "verification/tla/provider-fault-coverage/P00-compiled-discovery.json",
+      "sha256": "b2035d4edeac8513191101c144644274aa378f1130294ee5a12a0a613a4ac45b"
+    }
+  ],
+  "execution": {
+    "build": "Release warnaserror: exit 0, zero warnings/errors",
+    "compile_and_list_commands": 12,
+    "all_exits": 0,
+    "discovered_rows": 1554,
+    "executed_fault_rows": 0
+  },
+  "qualification_limits": [
+    "Discovery is not test execution.",
+    "Six P01 and twelve P02 schedules are prospective.",
+    "No new product defect established.",
+    "P04 engine restart and P07 admitted-work restore require separate native observations."
+  ],
+  "next": "P01 implementation using reviewed design"
+}

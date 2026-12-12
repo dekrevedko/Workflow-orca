@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "case": "P04SqlWriteLifetime",
+  "recordedAtUtc": "2026-12-12T03:54:21.806128+00:00",
+  "kind": "Prepared local Windows/Linux qualification and persisted controls; final committed campaign source remains P08",
+  "baseRevision": "cf6de5a436f0ecf72c25ddd6ea37de60bd456022",
+  "integratedMaster": "3e86f3ea424501b562e29d61f5772031687b3b82",
+  "review": {
+    "model": "gpt-6.3-astra",
+    "authority": "Same-authoring-session technical reviews; no outside-author acceptance or merge approval",
+    "runtimeDesign": "sql-write-lifetime-design-gate-d3f2.json",
+    "secondaryNreDesign": "hosted-cf6-secondary-nre-design.json",
+    "runtimeAndEvidence": "sql-lifetime-prepared-evidence-persisted-f91437e0.json",
+    "publicationAndPackage": "astra63-publication-core-f91437e0.json",
+    "location": "Reviews retained inside the ignored local packet and task audit directory"
+  },
+  "source": {
+    "nativePreparedInputsSha256": "f0f792e5cfc7f312712d92e39b296b198dcd4c140bda8c4d826387704220bfde",
+    "nativePreparedFiles": 4668,
+    "persistedControlsInputsSha256": "f91437e05b30c31f3db74ea6282238f64a66534eb8f8f7b22587a2b5be11189e",
+    "persistedControlsFiles": 4671,
+    "publication": "Receipt and saved-plan bookkeeping follow the executed source. Validator CRLF-to-LF normalization is recorded separately. No green committed-source inference.",
+    "productionFiles": [
+      "src/OrcaCore.Providers.SqlServer/Internal/SqlServerStateDocumentStore.cs",
+      "src/OrcaCore.Providers.SqlServer/Internal/SqlServerWriteLifetime.cs"
+    ]
+  },
+  "behavior": {
+    "change": "Preserve only a native SqlException escaping the acquired document-write transaction body, retaining its object and stack; independently attempt transaction and connection disposal and expose secondary diagnostics.",
+    "scope": [
+      "workflow documents",
+      "resource-pool documents",
+      "resource-governance documents"
+    ],
+    "unchanged": [
+      "acquisition precedence",
+      "non-SQL and cancellation precedence",
+      "standalone cleanup failure behavior",
+      "expected result mapping",
+      "public signatures",
+      "schema and protocol",
+      "no automatic retry",
+      "no commit-outcome certainty"
+    ]
+  },
+  "evidence": {
+    "platforms": [
+      "Windows dotnet10.0.403",
+      "Docker Linux dotnet10.0.402"
+    ],
+    "perPlatform": {
+      "nativePassed": 10,
+      "nativeNamedExpectedRed": 4,
+      "nativeSourceControls": 4,
+      "nativeRestoredFlanks": 8,
+      "writeLifetimePassed": 49,
+      "fixtureLifetimePassed": 5,
+      "nativeArtifactNamedExpectedRed": 186,
+      "nativeArtifactPositives": 4,
+      "joinedLauncherControls": 3
+    },
+    "observedSqlWriterCleanup": "All 14 new SQL native executions had clean disposal metadata; zero actual new secondary failure executions credited.",
+    "sqlNativePrimary": [
+      "Windows 10054/20/0",
+      "Linux exact receive-terminated 0/20/0"
+    ],
+    "pgNativePrimary": "EOF/IOException; actual pre-crash, candidate writer and post-restart durability settings on. No new 57P01 execution credit.",
+    "canonicalPolicyControl": {
+      "beforePassed": 49,
+      "mutantNamedExpectedRed": 9,
+      "mutantPassed": 40,
+      "afterPassed": 49,
+      "binding": "Exact compiled owner, source assertion line and expected/actual error text for every failed row; complete source, HEAD and NUL-status restoration."
+    },
+    "persistedConstructedSecondaryClassifier": {
+      "positives": 3,
+      "namedExpectedRed": 12,
+      "restoredOriginalRollbackNrePositiveAfterEach": true,
+      "nativeQualificationCredit": false,
+      "basis": "Current native TRX supplies tag/client identity; cf6 Linux observation supplies primary/driver frames, helper frame is explicitly modeled."
+    },
+    "allSixteenTrxCountersChecked": true
+  },
+  "historicalFailures": {
+    "cf6HostedRun": 48921533374,
+    "cf6": "Both original rollback-NRE rows remain failed. Their bound SQL body error and later disposal error justify only the exact secondary criterion.",
+    "d3Linux": "Original InvalidOperationException disposal masking row remains failed; three declared reversible probes passed with no dual fault and earn diagnostic-only credit.",
+    "older8b": "Historical NRE remains unequated; no underlying SqlClient bug repair claim."
+  },
+  "publicationValidation": {
+    "releaseBuild": {
+      "warnings": 0,
+      "errors": 0
+    },
+    "exactPackages": 12,
+    "infrastructure": {
+      "initialPassed": 328,
+      "initialFailed": 1,
+      "initialTotal": 329,
+      "failure": "Stale SQL provider package source digest",
+      "correctedSameGuardPassed": 1,
+      "correctedSameGuardFailed": 0,
+      "full329RerunClaimed": false
+    },
+    "openspecStrict": {
+      "passed": 42,
+      "failed": 0,
+      "scope": "Structural validation, separately corroborated by the canonical provenance guard"
+    },
+    "canonicalProvenance": {
+      "recordCount": 269,
+      "recordBytes": 72325,
+      "recordSha256": "aa0d28c28d98cb6a5f53856bc8f1a9d0b6029b7d461c3fedb01df2dfd93f3957",
+      "semanticApprovalEligible": true,
+      "pendingCanonicalOperations": []
+    },
+    "census": {
+      "physicalFiles": 614,
+      "physicalDeclarations": 2065,
+      "activeFiles": 458,
+      "activeDeclarations": 1377,
+      "retiredDeclarationsUnchanged": 866
+    },
+    "packageSource": {
+      "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
+      "beforeSha256": "7c57f5fe7bf78321af3cd8ca2fb2d5b2ab99641f3c0874a46d2f4a91e72957e1",
+      "afterSha256": "8c57fac98b9f24d5b0ba903a307115d8658b2e0d84c20e21fb2d0637bf82647f",
+      "changedPackage": "OrcaCore.Providers.SqlServer",
+      "beforeSourceSha256": "4e46cf368a61aac133977a4d15607b4de05c29faee4ae8bc3d982794e0db6d35",
+      "afterSourceSha256": "c433f854366bd531780f1b4bff152a951ddae1bebc572230eb6f179aa92c0a59",
+      "exactOneDigestReplacement": true,
+      "publicApiFilesUnchanged": true,
+      "capture": ".codex-run\\provider-fault\\resume-2026-12-11\\package-source-candidate.json"
+    },
+    "currentResourcePins": {
+      "verified": 432,
+      "digestOnlySubstitutions": 33,
+      "files": 12,
+      "historicalRecordsUnchanged": true
+    }
+  },
+  "localRawPacket": {
+    "path": ".codex-run/provider-fault/resume-2026-12-11/P04-sql-write-lifetime-local-evidence.zip",
+    "sha256": "b74fb9f2efb026c20ea349ab9ff7fb9f899356d0cd98954a47288a052b9bac2b",
+    "bytes": 4919149,
+    "members": 324,
+    "allMemberHashesVerified": true,
+    "versioned": false
+  },
+  "next": "Commit this exact reviewed phase, continue four reviewed P05 test/runner refinements, then fresh-schema P06, restore P07 and actual final-source P08 hosted matrix. No merge or release authorized."
+}

@@ -1,0 +1,114 @@
+{
+  "case": "P02",
+  "status": "Local implementation and prepared-source qualification approved; clean hosted/final-head qualification remains P08",
+  "sourceKind": "prepared_working_tree",
+  "baseRevision": "a1ddb9d3d95d8ae7d7f5e7ca40cfb6206dfba34c",
+  "sourceInputsSha256": "5fc24efc553b98d0eef9b9aef22c17cb1554388b3bd10862cf7eff32c84dbb6d",
+  "sourcePaths": 4612,
+  "reviewKind": "Same-authoring-session Astra 6.2 technical peer; not outside-author approval",
+  "reviews": {
+    "astra_resource_formal": "Approved refined twelve-row existing-identity design",
+    "astra_resource_providers": "Approved public-DI implementation, native identity oracles and actual classifier source controls",
+    "astra_resource_inventory": "Approved six final artifact-gate corrections, current bookkeeping and fresh source-specific evidence"
+  },
+  "native": [
+    {
+      "provider": "PostgreSql",
+      "qualificationSha256": "4d20fc65b98a29eae9b35f4c86611082de050581fbf0a121ca507e1b430f1c19",
+      "trxSha256": "b9b33cf9d5ff2f921fa27193171656cdeb610d13ab844c51b2e35d5b586d1ec2",
+      "counters": {
+        "total": "6",
+        "executed": "6",
+        "passed": "6",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      }
+    },
+    {
+      "provider": "SqlServer",
+      "qualificationSha256": "3ae646ff8f4040bbcf9d38bd9aa2999e201378322f099613bd3aff376b4e2b4b",
+      "trxSha256": "256a571703f0c4a15177d30d4fc4123156fcaf3f6322f2eeb10511619e625efe",
+      "counters": {
+        "total": "6",
+        "executed": "6",
+        "passed": "6",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      }
+    }
+  ],
+  "sourceControls": {
+    "actualRuntimeEdits": 2,
+    "intendedNativeFailures": 2,
+    "passingNativeFlanks": 4,
+    "reversePatchChecks": 2,
+    "receiptSha256": "f68f137275c9b4ae8c70d86414e73d838bd26300ecac00d3f39c236ba3cd2d86",
+    "scope": "Shared classifiers on actual PostgreSQL paths; ordinary twelve-row selection separately covers PostgreSQL and SQL Server."
+  },
+  "artifactControls": {
+    "namedRejections": 42,
+    "restoredPositive": 42,
+    "originalPositive": 2,
+    "joinedChildProcesses": 3,
+    "changedSameTreeHeadRejected": true,
+    "receiptSha256": "113857c3958f985365a1f0b7f0c85fc9db32095e4cc0f66cc0bc4dc18e6d00c9"
+  },
+  "handoffRegression": {
+    "rows": 4,
+    "receiptSha256": "8a449fa97f6c896852bd03207b9dff39d963dc1c713c944d320a32237c72474d",
+    "meaning": "Separate internal match-commit/reply-loss boundary; no synchronous public matching or wire-ack claim."
+  },
+  "bookkeeping": {
+    "physicalSources": 602,
+    "physicalDeclarations": 2052,
+    "activeSources": 446,
+    "activeDeclarations": 1364,
+    "retiredUnchanged": 866,
+    "resourcePins": 482,
+    "durablePins": 176,
+    "livePinOutputs": 12,
+    "affectedGuardsPassed": 2
+  },
+  "archive": {
+    "path": "verification/tla/provider-fault-coverage/P02-prepared-evidence.zip",
+    "bytes": 363022,
+    "sha256": "b719931120fce4bef753cbea6e0882c09bd4d35e5ec20741ea54f35d72576294"
+  },
+  "limits": [
+    "No runtime, public API or provider format change. Product source edits occurred only as isolated, restored negative controls.",
+    "A first START has journal W1 and may have no checkpoint until the driver; both committed arms observe this actual cold boundary.",
+    "No-commit is a controlled refusal before the selected call; P01 separately supplies genuine native in-transaction aborts.",
+    "Native success followed by an injected provider response exception is not physical wire COMMIT-ack loss.",
+    "Public interfaces are resolved through actual provider/engine DI; only native provider initializers start. No Generic Host readiness or background-pump qualification is claimed here.",
+    "Prepared input manifests exclude these later reports/archives and plan-status edits. Output DLL hashes do not prove every DLL was loaded.",
+    "Existing identity protocols require no new finite model. P03\u2013P08 remain pending."
+  ],
+  "p01HostedReview": {
+    "path": "verification/tla/provider-fault-coverage/P01-hosted-a1ddb9d3.json",
+    "originalRawSha256": "f19bd41b5c2728343e60344d4cd9bb13beb1de561a6d76e5cd066993f2532547",
+    "committedLfSha256": "332b7d5debd83e0cf0e7a31fa6ee1c8a93dec3d67ddead62d44e56ce40de0832",
+    "rule": "LF-only copy; JSON value identical. Original raw reviewed receipt remains unchanged under ignored hosted-a1ddb9d3 outputs."
+  }
+}

@@ -1,0 +1,305 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-12-12T06:39:15.876044+00:00",
+  "base": "d02a38f0bb26c82f5383479ba08f309ffad3f253",
+  "productProducer": "d02a38f0bb26c82f5383479ba08f309ffad3f253",
+  "preparedHarness": {
+    "scripts/verification/provider_recovery_qualification.py": "165ab32e45ce0406a004f7166bc9a16aca2052b4130c6bf699ee7a5287872be2",
+    "verification/tla/provider-fault-coverage/P07-test-design.md": "d8cde5ebcd9ec951f282b2d4558b577e80a4e778bfea6b8613e928081515b59d",
+    "verification/tla/provider-fault-coverage/P08-closeout.md": "b19eeed1c44aaf35c6760194efae3fee79b6fca91ecda7fd6ac67aa716822130",
+    "verification/tla/provider-fault-coverage/P07-live-worker-boundary.json": "a4eec6fd84edd2610e468408805440e0e2ceb9b8e56b6b778d1d9422c11fb67d"
+  },
+  "scope": "Installed current-package ordinary A/B plus C publication; independent same-version cold restore and fenced sequential target-worker handover",
+  "qualification": {
+    "controls": [
+      {
+        "decision": "ExpectedRed",
+        "name": "conflicting-effect-content",
+        "property": "P07_EFFECT_MISMATCH",
+        "scope": "actual SQL sink method used by the public dispatcher"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "missing-fence",
+        "property": "P07.FencedSource",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "foreign-store",
+        "property": "P07.ExactIndependentArchive",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "foreign-archive",
+        "property": "P07.ExactIndependentArchive",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "altered-restore-frame",
+        "property": "P07.PreProviderExactRestore",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "unknown-admission",
+        "property": "P07.KnownLostInterval",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "unknown-external-effect",
+        "property": "P07.KnownLostInterval",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "omitted-actual-A-loss",
+        "property": "P07.KnownLostInterval",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "omitted-actual-C-effect",
+        "property": "P07.KnownLostInterval",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "changed-A-route-payload",
+        "property": "P07.KnownLostInterval",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "changed-pre-provider-checkpoint",
+        "property": "P07.PreProviderRestoreEquality orcacore_checkpoints",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "reset-absolute-deadline",
+        "property": "P07.PhysicalOriginalDeadline",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "wrong-held-ticket",
+        "property": "P07.PublicDiagnosticNativeBinding",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "duplicate-physical-entry",
+        "property": "P07.NoDuplicatePhysicalInvocation",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "duplicate-logical-effect",
+        "property": "P07.SingleRetainedLogicalEffect",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "lost-original-history",
+        "property": "P07.ImmutableOriginalHistory orcacore_events",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "handover-wrong-actor",
+        "property": "P07.HandoverActors",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "handover-missing-fence",
+        "property": "P07.HandoverNativeFence",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "handover-pending-work",
+        "property": "P07.HandoverQuiescent",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "handover-changed-fenced-frame",
+        "property": "P07.HandoverFrameEquality afterFence orcacore_checkpoints",
+        "scope": "captured-evidence sensitivity"
+      }
+    ],
+    "decision": "passed",
+    "physicalEntries": 4,
+    "roles": 11,
+    "scope": "Installed current-package ordinary A/B plus C publication; independent same-version cold restore and fenced sequential target-worker handover"
+  },
+  "reviewModel": "gpt-6.3-astra",
+  "reviewScope": "Same-authoring-session technical review; scripted reconciliation, not independent operator authorship",
+  "actors": {
+    "source": 1264,
+    "worker1": {
+      "nonce": "831392773b8846b48fb5f885796be8a2",
+      "pid": 62240
+    },
+    "worker2": {
+      "nonce": "ca5aa0b63968458baa25f31249342242",
+      "pid": 30520
+    },
+    "physical": [
+      {
+        "phase": "source-A-enter",
+        "pid": 1264,
+        "nonce": "9a5a21f0e98f46f5b48f1baaecef0c46"
+      },
+      {
+        "phase": "target-A-resume",
+        "pid": 62240,
+        "nonce": "831392773b8846b48fb5f885796be8a2"
+      },
+      {
+        "phase": "target-B-enter",
+        "pid": 62240,
+        "nonce": "831392773b8846b48fb5f885796be8a2"
+      },
+      {
+        "phase": "target-B-resume",
+        "pid": 30520,
+        "nonce": "ca5aa0b63968458baa25f31249342242"
+      }
+    ]
+  },
+  "handoverControllerEvents": [
+    {
+      "monotonicNs": 63687599314700,
+      "phase": "worker1-ready",
+      "pid": 62240,
+      "sequence": 0,
+      "utc": "2026-12-12T06:38:19.722503+00:00"
+    },
+    {
+      "monotonicNs": 63692303681800,
+      "phase": "quiescent-before-stop",
+      "sequence": 1,
+      "utc": "2026-12-12T06:38:24.426870+00:00"
+    },
+    {
+      "monotonicNs": 63692373168400,
+      "nativeExit": 0,
+      "phase": "worker1-joined",
+      "pid": 62240,
+      "sequence": 2,
+      "utc": "2026-12-12T06:38:24.496354+00:00"
+    },
+    {
+      "monotonicNs": 63693000797800,
+      "phase": "role-fenced",
+      "sequence": 3,
+      "utc": "2026-12-12T06:38:25.123985+00:00"
+    },
+    {
+      "monotonicNs": 63693128871200,
+      "phase": "fenced-frame-equal",
+      "sequence": 4,
+      "utc": "2026-12-12T06:38:25.252059+00:00"
+    },
+    {
+      "monotonicNs": 63694215057900,
+      "phase": "credential-rotated",
+      "rotated": true,
+      "sequence": 5,
+      "utc": "2026-12-12T06:38:26.338245+00:00"
+    },
+    {
+      "monotonicNs": 63694234292000,
+      "phase": "worker2-launched",
+      "pid": 30520,
+      "sequence": 6,
+      "utc": "2026-12-12T06:38:26.357478+00:00"
+    },
+    {
+      "monotonicNs": 63694648758800,
+      "phase": "worker2-ready",
+      "pid": 30520,
+      "sequence": 7,
+      "utc": "2026-12-12T06:38:26.771946+00:00"
+    },
+    {
+      "monotonicNs": 63695633639600,
+      "phase": "b-ingress-accepted",
+      "sequence": 8,
+      "utc": "2026-12-12T06:38:27.756826+00:00"
+    }
+  ],
+  "nativeFence": {
+    "canLogin": false,
+    "deniedDiagnostic": "psql: error: connection to server on socket \"/var/run/postgresql/.s.PGSQL.5432\" failed: FATAL:  role \"binding_app\" is not permitted to log in",
+    "deniedExit": 2,
+    "scope": "workflow database postgres and binding_app; independent sink is outside this fence",
+    "sessions": 0
+  },
+  "frameSha256": {
+    "beforeStop": "abaa8108cd6cd922dbc1b9ec3a1174e1a628a606f7fc0c77de5df28d02ac9b05",
+    "afterStop": "abaa8108cd6cd922dbc1b9ec3a1174e1a628a606f7fc0c77de5df28d02ac9b05",
+    "afterFence": "abaa8108cd6cd922dbc1b9ec3a1174e1a628a606f7fc0c77de5df28d02ac9b05",
+    "worker2Ready": "abaa8108cd6cd922dbc1b9ec3a1174e1a628a606f7fc0c77de5df28d02ac9b05"
+  },
+  "cleanup": [
+    {
+      "anonymousVolumes": [
+        {
+          "destination": "/var/lib/postgresql/data",
+          "name": "9086221a2dc20c99d5d9f3a691a29c1f20625a7bf35ead13c9b9853e818df848",
+          "removed": true
+        }
+      ],
+      "command": [
+        "docker",
+        "rm",
+        "-f",
+        "-v",
+        "5159f641b227769f705af8f6acbf45cd35ece195baf9600b1f971ecc48773556"
+      ],
+      "container": "5159f641b227769f705af8f6acbf45cd35ece195baf9600b1f971ecc48773556",
+      "errors": [],
+      "removed": true
+    },
+    {
+      "anonymousVolumes": [
+        {
+          "destination": "/var/lib/postgresql/data",
+          "name": "115beaf819fd3d17f78cb6c988dc6aa7c9f50605e1de1b7a93d5420a7b0af295",
+          "removed": true
+        }
+      ],
+      "command": [
+        "docker",
+        "rm",
+        "-f",
+        "-v",
+        "7f30c93d927e8a3b18cd64d9d997b1af2e050d7f3885a8daac9ef684a3062c86"
+      ],
+      "container": "7f30c93d927e8a3b18cd64d9d997b1af2e050d7f3885a8daac9ef684a3062c86",
+      "errors": [],
+      "removed": true
+    }
+  ],
+  "historicalFailure": "P07-live-worker-boundary.json",
+  "limits": [
+    "Sequential fenced target-worker handover only; simultaneous target-worker settlement failed at d02 and remains unqualified",
+    "No physical overlap or engine exactly-once violation established by the previous failure",
+    "Four physical entries are checked only for this controlled quiescent schedule, not a global exactly-once guarantee",
+    "No production, PITR, RPO/RTO, mixed-version or quarantine recovery credit; passive future timer cleanup not executed"
+  ],
+  "evidence": {
+    "path": ".codex-run/provider-fault/resume-2026-12-11/P07-drained-handover-prepared-evidence.zip",
+    "sha256": "b3b8ecc8aa75ea324d2e3131463fbf7000520d577f5dd9f5a8fd036c0ff716ef",
+    "bytes": 3906272,
+    "members": 178
+  },
+  "finalGate": "Prepared amended source only; requires final newly committed source/hosted qualification"
+}

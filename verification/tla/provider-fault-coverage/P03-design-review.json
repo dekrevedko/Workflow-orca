@@ -1,0 +1,20 @@
+{
+  "case": "P03",
+  "status": "Prospective design approved; native execution pending",
+  "source": "d4aeb23996508d8659ea774ebb8da1e0c52e2ced",
+  "designSha256": "37374023b9a228e6818d52a97d5874123e730d4d11ae0f460ccb199570ea8b9a",
+  "reviewKind": "Same-authoring-session Astra 6.2 technical peer, not outside-author approval",
+  "reviews": {
+    "astra_resource_formal": "APPROVE exact five-row design, distinct creation openings and fail-closed readiness/recovery oracles",
+    "astra_resource_providers": "APPROVE exact native cut feasibility and source requirement mapping"
+  },
+  "constraints": [
+    "PG schema must already exist and be otherwise pristine; journal and first-migration cuts have distinct actual snapshots.",
+    "Gate PG DDL by two tags/search_path/source text and latch once per backend; object/error stage requires independent native attribution.",
+    "SQL application waiters must bind actual resource/principal/transaction/blocker; no arbitrary loser failure.",
+    "Only actual known contested-object diagnostics may qualify; unexplained failure/timeout/cancellation earns no credit.",
+    "Bad-digest success requires a new Generic Host and ordinary consumption of the original eligible continuation after exact restoration.",
+    "No new runtime defect, protocol, model or production operation is asserted."
+  ],
+  "next": "Implement P03 native controllers and independent schema/work oracles"
+}

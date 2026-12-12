@@ -24,7 +24,7 @@
     },
     {
       "path": "docs/prerelease-notes.md",
-      "sha256": "2fbcb24e34d0c897d8e96a2ed9fd6027b1569252bd9dd4039239c330bdfeee06"
+      "sha256": "f5c0a9d6df48d7e6a310d4edbf8abfff037f07aa5cb39bdb016bc24d71e843db"
     },
     {
       "path": "global.json",
@@ -56,11 +56,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "5f5f5448bb87b5e0c55f628bd0b03c7729cbec02cf29330e1642648c85237e96"
+      "sha256": "9c71ab863016fef5206d0d1cdac5a49f59ae57cf40e36591a4e9a72d3a58d4ce"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "d0d67fdd54e7db5765c4e787db2db968906af7a0dbead98fc26415517d06d1d5"
+      "sha256": "b4520bcfb83d8154789cb10d58532241314ea7a7f78ba8859907adf3c0047ede"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
@@ -224,7 +224,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "dd24f48c81ff135e3835e19cc3a45061fd56cef2ac9004c706a8c72809e06aff"
+      "sha256": "4464c92b2dc230c57867cfebe8092dce58b52d2bfaba26c23c7fb9dcaea9b79e"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -642,15 +642,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "9b3ff9cb9a3fc4b1a76d4ac98107c22805a425fe12c68bbbd50a42d387f4d71a"
+      "sha256": "b88a0c5a117d29d2ab018fd884ccae2b578825282992a90ca817121f72d7e924"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "1998ec4cd05aedbebc7f271703b817ee26050af01fa9b558529af47aa10e7039"
+      "sha256": "55f9d5eb00e1f38c7ecb5b21ac44ecbe3f55c694b9aebf7467015a402cf2bd6f"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "21c7cd240075826d4931f146c086be337fa8f3b38942c53577130338958c2c88"
+      "sha256": "d5bdb8550fa63a00a582e8cbe4290fff037df73f0d165602c88ee25bafdf05cc"
     }
   ],
   "groups": [
