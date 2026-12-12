@@ -247,3 +247,40 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           path: .codex-run/provider-fault/P06-binding
+
+  admitted-work-recovery:
+    name: P07 PostgreSQL admitted-work restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Preserve source bytes
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the identified current producer
+        run: dotnet build OrcaCore.slnx -c Release -warnaserror -m:2 --nologo --verbosity quiet
+      - name: Pack exact current packages
+        shell: pwsh
+        run: ./tests/OrcaCore.DeveloperSurface.Guards/pack-exact-package-feed.ps1 -OutputDirectory artifacts/p07-recovery-packages -NoBuild
+      - name: Rehearse fenced backup, independent restore and reconciled admission
+        run: >-
+          python scripts/verification/provider_recovery_qualification.py
+          --repo . --feed artifacts/p07-recovery-packages
+          --output .codex-run/provider-fault/P07-recovery
+          --external "${{ runner.temp }}/codex_scratch/Workflow-orca/p07-recovery"
+          --producer "${{ github.event.pull_request.head.sha || github.sha }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: provider-fault-P07-recovery-${{ github.run_attempt }}
+          if-no-files-found: error
+          include-hidden-files: true
+          path: .codex-run/provider-fault/P07-recovery

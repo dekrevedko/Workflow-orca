@@ -55,17 +55,17 @@ orcacore_stream_heads orcacore_timers sequence:dag_run_lease_requests_queue_sequ
 sequence:orcacore_inbox_delivery_sequence'''.split())
 
 
-def prepare(repo, feed, out, external, producer):
+def prepare(repo, feed, out, external, producer, fixture='PostgreSqlBindingPark', project_name='BindingPark'):
     require(not external.exists() and not external.is_relative_to(repo), 'fresh consumer outside repository build policy')
     external.mkdir(parents=True)
     packages = installed.feed_packages(repo, feed, producer, out)
-    source = repo/'eng/qualification/PostgreSqlBindingPark'
+    source = repo/'eng/qualification'/fixture
     source_hashes = {p.name:sha(p.read_bytes()) for p in source.iterdir() if p.is_file()}
     for path in source.iterdir():
         require(path.is_file() and path.suffix in {'.cs', '.csproj'}, 'exact fixture source files')
         shutil.copyfile(path, external/path.name)
         require(sha((external/path.name).read_bytes()) == source_hashes[path.name], 'exact copied fixture bytes')
-    project = external/'BindingPark.csproj'
+    project = external/(project_name+'.csproj')
     xml = ET.parse(project).getroot()
     installed.validate_project(xml)
     direct = {r.get('Include'): r.get('Version') for r in xml.iter('PackageReference')}
@@ -98,14 +98,15 @@ def prepare(repo, feed, out, external, producer):
         restored[ident] = row
     require(set(restored) == PRODUCTS, 'exact seven-package product closure')
     installed.native(['dotnet', 'build', str(project), '-c', 'Release', '--no-restore', '-warnaserror', '--nologo'], out/'build.log', external)
-    output = external/'bin/Release/net10.0'; dll = output/'BindingPark.dll'
+    output = external/'bin/Release/net10.0'; dll = output/(project_name+'.dll')
     for ident in PRODUCTS:
         require(sha((output/(ident+'.dll')).read_bytes()) == packages[ident]['assemblySha256'], 'installed product bytes '+ident)
     installed.measure_metadata(repo, out, external, dll, packages, sha(dll.read_bytes()))
     metadata = json.loads((out/'metadata-receipt.json').read_bytes())
     consumer = only([r for r in metadata['Assemblies'] if r['Name'] == '__consumer__'], 'independent consumer PE measurement')
-    consumer['Files'] = {name:sha((output/name).read_bytes()) for name in ['BindingPark.dll','BindingPark.deps.json','BindingPark.runtimeconfig.json']}
-    for name in ['BindingPark.dll', 'BindingPark.deps.json', 'BindingPark.runtimeconfig.json']:
+    consumer_names = [project_name+suffix for suffix in ['.dll','.deps.json','.runtimeconfig.json']]
+    consumer['Files'] = {name:sha((output/name).read_bytes()) for name in consumer_names}
+    for name in consumer_names:
         shutil.copyfile(output/name, out/name)
     shutil.copyfile(assets_path, out/'project.assets.json')
     write(out/'consumer.json', dict(external=str(external), producer=producer, direct=direct,
@@ -117,7 +118,7 @@ def prepare(repo, feed, out, external, producer):
 
 
 class Role:
-    def __init__(self, dll, folder, settings, connection, packages, consumer):
+    def __init__(self, dll, folder, settings, connection, packages, consumer, extra_env=None):
         self.folder = folder; folder.mkdir()
         self.settings = settings; self.packages = packages; self.dll = dll; self.consumer = consumer
         self.manifest = folder/'manifest.json'; self.receipt = folder/'receipt.json'
@@ -126,6 +127,7 @@ class Role:
         require(self.executable == consumer['Sha256'] and all(sha((dll.parent/name).read_bytes()) == digest for name,digest in consumer['Files'].items()), 'immutable original consumer/host manifests at launch')
         self.events = []; self.lines = queue.Queue(); self.error = (folder/'stderr.log').open('wb')
         env = os.environ.copy(); env['ORCA_BINDING_CONNECTION'] = connection
+        if extra_env: env.update(extra_env)
         self.launched = dt.datetime.now(dt.timezone.utc)
         try:
             self.child = subprocess.Popen(['dotnet', str(dll), settings['Role'], str(self.manifest), str(self.receipt)],
@@ -216,9 +218,10 @@ def validate_receipt(receipt, settings, launch, packages, dll, consumer):
 
 
 class Database:
-    def __init__(self, out):
+    def __init__(self, out, label='p06-binding', image='postgres:17'):
         self.out = out; self.container = None; self.password = uuid.uuid4().hex; self.admin_password = uuid.uuid4().hex; self.port = None
         self.run = uuid.uuid4().hex; self.cidfile = out/'owned-container.cid'
+        self.label = label; self.image = image
 
     def command(self, args, input=None, env=None):
         result = subprocess.run(args, input=input, env=env, text=True, encoding='utf-8', stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=45)
@@ -228,8 +231,8 @@ class Database:
     def start(self):
         env = os.environ.copy(); env['POSTGRES_PASSWORD'] = self.admin_password
         self.container = self.command(['docker','run','-d','--rm','--cidfile',str(self.cidfile),
-            '--label','orcacore.qualification=p06-binding','--label','orcacore.qualification.run='+self.run,
-            '-e','POSTGRES_PASSWORD','-p','127.0.0.1::5432','postgres:17',
+            '--label','orcacore.qualification='+self.label,'--label','orcacore.qualification.run='+self.run,
+            '-e','POSTGRES_PASSWORD','-p','127.0.0.1::5432',self.image,
             '-c','fsync=on','-c','full_page_writes=on','-c','synchronous_commit=on'], env=env)
         require(len(self.container) == 64 and all(c in '0123456789abcdef' for c in self.container), 'owned full container ID')
         inspect = json.loads(self.command(['docker','inspect', self.container]))[0]
