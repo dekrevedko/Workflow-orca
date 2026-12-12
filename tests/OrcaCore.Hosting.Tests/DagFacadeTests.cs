@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OrcaCore.Abstractions.Durable.Dag;
+using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Providers.Dag;
 using OrcaCore.Dag;
@@ -256,10 +257,17 @@ public sealed partial class DagFacadeTests(ITestOutputHelper output)
 
             await ReconcileAsync(host, run.RunId.Value, token);
             (await run.RequestCancellationAsync(token)).Should().Be(DagCancellationRequestStatus.Requested);
+            var store = host.Services.GetRequiredService<IWorkflowEventStore>();
+            var stream = WorkflowStreamId.ForDagRun(run.RunId.Value);
+            var barrierVersion = (await store.LoadDagRunCheckpointAsync(stream, token)).Value.StreamVersion;
+            (await run.RequestCancellationAsync(token)).Should().Be(DagCancellationRequestStatus.AlreadyRequested);
+            (await store.LoadDagRunCheckpointAsync(stream, token)).Value.StreamVersion.Should().Be(barrierVersion);
             await FaultAsync(host, run.RunId.Value, token);
             (await run.GetSnapshotAsync(token)).Status.Should().Be(DagRunStatus.CancellationRequested,
                 "the pre-fault status is derived from node states");
+            var faultVersion = (await store.LoadDagRunCheckpointAsync(stream, token)).Value.StreamVersion;
             (await run.RequestCancellationAsync(token)).Should().Be(DagCancellationRequestStatus.AlreadyRequested);
+            (await store.LoadDagRunCheckpointAsync(stream, token)).Value.StreamVersion.Should().Be(faultVersion);
             await ReconcileAsync(host, run.RunId.Value, token);
             gate.SetResult();
             (await run.WaitForTerminalAsync(token)).Status.Should().Be(DagRunStatus.Cancelled);

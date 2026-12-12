@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FsCheck" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <ProjectReference Include="../../../src/OrcaCore.Providers.InMemory/OrcaCore.Providers.InMemory.csproj" />
+    <Compile Include="../../../src/OrcaCore.Runtime.Protocol/Durable/Dag/DagRunStateReducer.cs" Link="Internal/DagRunStateReducer.cs" />
+    <Compile Include="../../../src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunStoreRules.cs" Link="Internal/DagRunStoreRules.cs" />
+  </ItemGroup>
+</Project>

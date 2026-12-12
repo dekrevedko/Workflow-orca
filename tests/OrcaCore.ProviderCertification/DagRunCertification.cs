@@ -693,6 +693,76 @@ public static partial class DagRunCertification
             .Contain(DagRunRecordKindV1.PoisonReconciled);
     }
 
+    public static async Task CancellationBarrierRejectsFreshWritesAsync(IWorkflowEventStore store, int scenario,
+        CancellationToken token)
+    {
+        var run = Initial();
+        (await store.AppendAsync(Creation(run), token)).IsSuccess.Should().BeTrue();
+        var admissionFence = (await store.AcquireDagRunLeaseAsync(Request(run.RunId), token)).Fence!;
+        var admission = Admit(run, admissionFence);
+        (await store.AppendAsync(admission, token)).IsSuccess.Should().BeTrue();
+        await store.ReleaseDagRunLeaseAsync(admissionFence, token);
+        run = Snapshot(admission);
+
+        ProviderCommitBatch? committed = null;
+        // 0 = barrier only, 1 = barrier then fault, 2 = fault without a barrier.
+        if (scenario != 2)
+        {
+            var fence = (await store.AcquireDagRunLeaseAsync(Request(run.RunId) with
+                { Purpose = DagRunLeasePurposeV1.RunCancellation }, token)).Fence!;
+            var at = run.UpdatedAt.AddTicks(1);
+            var nodes = new[] { run.Nodes[0] with { State = DagNodeStateV1.CancellationRequested },
+                run.Nodes[1] with { State = DagNodeStateV1.Cancelled, CompletedAt = at } };
+            var changes = nodes.Select(n => new DagRunNodeChangeV1(n.Ordinal, n.State, n.ChildInstanceId,
+                null, null, null, n.ReadyAt, n.StartedAt, n.CompletedAt)).ToArray();
+            var fact = new DagRunRecordV1(1, DagRunRecordKindV1.CancellationRequested, run.RunId, Guid.NewGuid(),
+                run.StreamVersion.Next(), DagRunStateV1.CancellationRequested, null, changes, at, null);
+            run = run with { StreamVersion = fact.StreamVersion, State = fact.State, Nodes = nodes, UpdatedAt = at };
+            committed = Batch(run, [fact], fence, []);
+            (await store.AppendAsync(committed, token)).IsSuccess.Should().BeTrue();
+            await store.ReleaseDagRunLeaseAsync(fence, token);
+        }
+        if (scenario != 0)
+        {
+            var fence = (await store.AcquireDagRunLeaseAsync(Request(run.RunId) with
+                { Purpose = DagRunLeasePurposeV1.IntegrityReconciliation }, token)).Fence!;
+            var fact = new DagRunRecordV1(1, DagRunRecordKindV1.IntegrityFaulted, run.RunId, Guid.NewGuid(),
+                run.StreamVersion.Next(), DagRunStateV1.IntegrityFault, null, [], run.UpdatedAt, null);
+            run = run with { StreamVersion = fact.StreamVersion, State = fact.State };
+            (await store.AppendAsync(Batch(run, [fact], fence, []), token)).IsSuccess.Should().BeTrue();
+            await store.ReleaseDagRunLeaseAsync(fence, token);
+        }
+
+        var nextFence = (await store.AcquireDagRunLeaseAsync(Request(run.RunId) with
+            { Purpose = DagRunLeasePurposeV1.RunCancellation }, token)).Fence!;
+        if (committed is not null)
+        {
+            var replay = await store.AppendAsync(committed, token);
+            replay.IsSuccess.Should().BeTrue("an exact receipt survives turn turnover");
+            replay.Value.NewVersion.Should().Be(committed.DagRun!.Checkpoint.StreamVersion);
+        }
+        var invalid = new DagRunRecordV1(1, DagRunRecordKindV1.CancellationRequested, run.RunId, Guid.NewGuid(),
+            run.StreamVersion.Next(), DagRunStateV1.CancellationRequested, null, [], run.UpdatedAt, null);
+        var attempted = run with { StreamVersion = invalid.StreamVersion, State = invalid.State };
+        if (committed is not null)
+        {
+            var conflict = invalid with { OperationId = committed.DagRun!.OperationId };
+            var reused = await store.AppendAsync(Batch(attempted, [conflict], nextFence, []), token);
+            reused.IsFailure.Should().BeTrue();
+            reused.Error.Message.Should().StartWith("DAG_INTEGRITY_CONFLICT:");
+        }
+        var result = await store.AppendAsync(Batch(attempted, [invalid], nextFence, []), token);
+        result.IsFailure.Should().BeTrue();
+        result.Error.Message.Should().StartWith("DAG_PROTOCOL_INVALID:");
+        await store.ReleaseDagRunLeaseAsync(nextFence, token);
+        var stream = WorkflowStreamId.ForDagRun(run.RunId);
+        var tail = await store.LoadDagRunTailAsync(stream, StreamVersion.Empty, token);
+        tail.Last().StreamVersion.Should().Be(run.StreamVersion);
+        tail.Last().State.Should().Be(run.State);
+        var checkpoint = (await store.LoadDagRunCheckpointAsync(stream, token)).Value;
+        checkpoint.StreamVersion.Should().Be(run.StreamVersion);
+    }
+
     public static async Task CrossAggregateIdentityAsync(IWorkflowEventStore store, IWorkflowOutboxStore outbox,
         CancellationToken token)
     {

@@ -56,11 +56,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "d1eff43185be961e010ad2e424c8c46892843e27c1c13bc3303a931cf51ca7f9"
+      "sha256": "9c71ab863016fef5206d0d1cdac5a49f59ae57cf40e36591a4e9a72d3a58d4ce"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "d88e4743c9145b5681dbddf04ab04d801ed4f6c9aa89ad2e8eecf6961f092b78"
+      "sha256": "b4520bcfb83d8154789cb10d58532241314ea7a7f78ba8859907adf3c0047ede"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
@@ -224,7 +224,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "8c57fac98b9f24d5b0ba903a307115d8658b2e0d84c20e21fb2d0637bf82647f"
+      "sha256": "4464c92b2dc230c57867cfebe8092dce58b52d2bfaba26c23c7fb9dcaea9b79e"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -232,7 +232,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.cs",
-      "sha256": "d702b035786e1b2d439d0b9009a8379c0c5754d8eb4e4a9bff395f33fe6615b7"
+      "sha256": "38a45dedb87e303b099472ffc3899247082a0e3e1e5980859ab830ceb140d704"
     },
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/Aggregates/DurableResourcePoolStateTests.cs",
@@ -516,7 +516,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-      "sha256": "158b97e2b6df070d3b6ef1c3b42d9d0c3abf677f282f693e7c4e59068f01526d"
+      "sha256": "8c1d9e283cad2ecfc6c43dde0bfdf14abcf42f532fa7b837642e6c7988b16afc"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceConfirmationLiveTests.cs",
@@ -564,7 +564,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-      "sha256": "cbb64212098c1eca055ca520bc81a648c9dc5b049f1534ac8b189a51fd03f63c"
+      "sha256": "6b23fc10e25c19b945fd4d04361e1ea88b3f948a51bf80e155c0cb77af867a6f"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceConfirmationLiveTests.cs",
@@ -646,11 +646,11 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "f929e8e2b2ef2e54761f80699f10479547922160e4d8cfbf93183dad1312783c"
+      "sha256": "55f9d5eb00e1f38c7ecb5b21ac44ecbe3f55c694b9aebf7467015a402cf2bd6f"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "e25236ff4ea7430ddaede55fd83bd28195bc1863ccde58aa8e3ca784df3833bd"
+      "sha256": "d5bdb8550fa63a00a582e8cbe4290fff037df73f0d165602c88ee25bafdf05cc"
     }
   ],
   "groups": [

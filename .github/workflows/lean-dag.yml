@@ -1,0 +1,153 @@
+name: Lean DAG verification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'verification/lean/**'
+      - 'verification/tla/dag-execution/**'
+      - 'verification/tla/toolchain.json'
+      - 'scripts/verification/*.ps1'
+      - 'openspec/changes/verify-dag-execution-contract/**'
+      - 'openspec/changes/verify-dag-production-histories/**'
+      - 'src/OrcaCore.Providers.InMemory/**'
+      - 'openspec/specs/durable-runtime/spec.md'
+      - 'docs/specs/08-requirements-composition.md'
+      - 'tests/OrcaCore.ProviderCertification/**'
+      - 'tests/OrcaCore.Hosting.Tests/Dag*.cs'
+      - '.github/workflows/lean-dag.yml'
+      - 'src/OrcaCore.Runtime.Protocol/**'
+      - 'src/OrcaCore.Abstractions/**'
+      - 'src/OrcaCore.Durable.Hosting/**'
+      - 'src/OrcaCore.Dag.Hosting/**'
+      - 'src/OrcaCore.Engine.Durable/**'
+      - 'src/OrcaCore.Provider.Abstractions/**'
+      - 'Directory.*'
+      - 'global.json'
+  push:
+    branches: [master]
+    paths:
+      - 'verification/lean/**'
+      - 'verification/tla/dag-execution/**'
+      - 'verification/tla/toolchain.json'
+      - 'scripts/verification/*.ps1'
+      - 'openspec/changes/verify-dag-execution-contract/**'
+      - 'openspec/changes/verify-dag-production-histories/**'
+      - 'src/OrcaCore.Providers.InMemory/**'
+      - 'openspec/specs/durable-runtime/spec.md'
+      - 'docs/specs/08-requirements-composition.md'
+      - 'tests/OrcaCore.ProviderCertification/**'
+      - 'tests/OrcaCore.Hosting.Tests/Dag*.cs'
+      - '.github/workflows/lean-dag.yml'
+      - 'src/OrcaCore.Runtime.Protocol/**'
+      - 'src/OrcaCore.Abstractions/**'
+      - 'src/OrcaCore.Durable.Hosting/**'
+      - 'src/OrcaCore.Dag.Hosting/**'
+      - 'src/OrcaCore.Engine.Durable/**'
+      - 'src/OrcaCore.Provider.Abstractions/**'
+      - 'Directory.*'
+      - 'global.json'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: verification/lean
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Verify requirement and proof references
+        run: ./Test-Traceability.ps1
+      - name: Install the pinned Lean release
+        run: |
+          $version = (Get-Content lean-toolchain -Raw).Trim().Replace('leanprover/lean4:v', '')
+          $name = "lean-$version-windows"
+          $archive = Join-Path $env:RUNNER_TEMP "$name.zip"
+          curl.exe -fsSL --retry 3 -o $archive "https://github.com/leanprover/lean4/releases/download/v$version/$name.zip"
+          if ($LASTEXITCODE) { throw 'Lean download failed' }
+          if ((Get-FileHash $archive).Hash -ne '5af5f955df6cfe37082d71c56c7d47fe620faa9f59e14b917b43976c08dc676b') {
+            throw 'Unexpected Lean archive checksum'
+          }
+          tar.exe -xf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { throw 'Lean extraction failed' }
+          Join-Path $env:RUNNER_TEMP "$name/bin" | Out-File $env:GITHUB_PATH -Append
+      - name: Check proofs and examples and build the validator
+        run: lake build
+      - name: Compare graph and runtime models with production rules
+        run: dotnet run --project Compare -c Release -- .lake/build/bin/dagcheck.exe
+      - name: Compare generated graphs, histories and lease traces
+        run: |
+          foreach ($seed in 123, ([int]$env:GITHUB_RUN_NUMBER + 10000)) {
+            dotnet run --no-build --project Compare -c Release -- .lake/build/bin/dagcheck.exe --seed $seed --cases 512
+            if ($LASTEXITCODE) { throw "Seed $seed failed" }
+          }
+          dotnet run --no-build --project Compare -c Release -- .lake/build/bin/dagcheck.exe --seed 7 --cases 8 --negative-control
+      - name: Check every host transition against the Lean models
+        run: |
+          dotnet run --no-build --project Compare -c Release -- .lake/build/bin/dagcheck.exe --host "$env:RUNNER_TEMP/dag-traces"
+          if ($LASTEXITCODE) { throw 'Host refinement failed' }
+          dotnet run --no-build --project Compare -c Release -- .lake/build/bin/dagcheck.exe --replay-trace "$env:RUNNER_TEMP/dag-traces/parallel.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dag-host-traces
+          path: ${{ runner.temp }}/dag-traces/*.json
+      - name: Exercise FsCheck histories and shrink an injected receipt failure
+        run: |
+          dotnet run --project Stateful -c Release
+          if ($LASTEXITCODE) { throw 'Stateful verification failed' }
+          dotnet run --no-build --project Stateful -c Release -- --negative-control
+      - name: Exercise admission and replay through the host
+        run: |
+          dotnet test ../../tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj -c Release --filter "FullyQualifiedName~Admission_RejectsCopiedReceiptAndRetainsTheOriginalAcrossOrdinalDeferral|FullyQualifiedName~JoinRace_LostAckThenParentCancellation_ReplaysTheCommittedJoin|FullyQualifiedName~Reconciliation_RejectsContradictoryJoinedOutput_ThenReplaysRestoredOperation|FullyQualifiedName~FaultedRun_ThrowsFromWaitAndCancel_KeepsPreFaultStatus_ThenRecovers" --logger "trx;LogFileName=host.trx" --results-directory "$env:RUNNER_TEMP/lean-host"
+          if ($LASTEXITCODE) { throw 'Host tests failed' }
+          [xml]$report = Get-Content -Raw "$env:RUNNER_TEMP/lean-host/host.trx"
+          if ($report.TestRun.ResultSummary.Counters.passed -ne 4) { throw 'Expected four passing host tests' }
+      - name: Check fresh cancellation writes and exact retries
+        run: |
+          dotnet test ../../tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj -c Release --filter "FullyQualifiedName~DagCancellation_RejectsFreshBarrierOutsideRunning|FullyQualifiedName~DagConcurrentCancellation_LinearizesRealCalls" --logger "trx;LogFileName=provider.trx" --results-directory "$env:RUNNER_TEMP/lean-provider"
+          if ($LASTEXITCODE) { throw 'Provider tests failed' }
+          [xml]$report = Get-Content -Raw "$env:RUNNER_TEMP/lean-provider/provider.trx"
+          if ($report.TestRun.ResultSummary.Counters.passed -ne 5) { throw 'Expected five passing provider cases' }
+
+  mutations:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Mutate graph dependency and cycle checks
+        shell: pwsh
+        run: ./verification/lean/Invoke-Mutations.ps1 -OutputDirectory "$env:RUNNER_TEMP/dag-mutations"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dag-mutations
+          path: ${{ runner.temp }}/dag-mutations/reports/mutation-report.json
+
+  distributed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Explore two-owner safety, progress and controls
+        shell: pwsh
+        run: ./verification/tla/dag-execution/Invoke-DagExecution.ps1 -OutputDirectory .codex-run/dag-execution
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dag-execution-tlc
+          include-hidden-files: true
+          path: |
+            .codex-run/dag-execution/*.json
+            .codex-run/dag-execution/*/tlc.log

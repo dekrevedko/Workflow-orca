@@ -1,17 +1,36 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 269,
-  "recordBytes": 72325,
-  "recordSha256": "aa0d28c28d98cb6a5f53856bc8f1a9d0b6029b7d461c3fedb01df2dfd93f3957",
-  "semanticApprovalEligible": true,
-  "pendingCanonicalOperations": [],
+  "recordCount": 279,
+  "recordBytes": 74430,
+  "recordSha256": "919aad295837d7a26bc784cc1ada4a3b7b4c654f24e8a6fecdf22156696b1b9c",
+  "semanticApprovalEligible": false,
+  "pendingCanonicalOperations": [
+    {
+      "capability": "durable-persistence-and-outbox",
+      "count": 1,
+      "turnsGreenChange": "verify-dag-execution-contract",
+      "turnsGreenTask": "5.1"
+    }
+  ],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
       "count": 3,
       "disposition": "Planning-only bootstrap capability intentionally outside canonical product specs",
       "evidence": "openspec/changes/bootstrap-orcacore-spec-baseline/proposal.md"
+    },
+    {
+      "capability": "dag-execution-verification",
+      "count": 4,
+      "disposition": "Verification obligations for executable DAG models and test evidence outside the product specification",
+      "evidence": "verification/lean/TRACEABILITY.md"
+    },
+    {
+      "capability": "dag-production-verification",
+      "count": 5,
+      "disposition": "Verification obligations for executable DAG models and test evidence outside the product specification",
+      "evidence": "verification/lean/PRODUCTION.md"
     }
   ],
   "activeNewCapabilitiesAlreadyCanonical": [
@@ -200,11 +219,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 69,
-  "capabilityDirectoryBytes": 5545,
-  "capabilityDirectorySha256": "41ebabd7edb3a6c45b21d4767700a3f25ba6e7a60f019433067854f119c0e8be",
-  "artifactPath": "openspec/changes/define-durable-state-unavailability/artifacts/sync-openspec-provenance-2026-12-03.md",
-  "artifactNormalizedSha256": "fc94d0a12c2605ae180bf28d4fd657ccc9679bc1f0b9ad4ec6659ec3ffc9a8a8",
+  "capabilityDirectoryCount": 72,
+  "capabilityDirectoryBytes": 5795,
+  "capabilityDirectorySha256": "9d81c40be42cd2c949500f0a630c34810e07da0edf2fd543de5da2e17529c73a",
+  "artifactPath": "openspec/changes/verify-dag-production-histories/artifacts/verification-openspec-provenance-2026-12-11.md",
+  "artifactNormalizedSha256": "a865824c48e32eb359c72610f623b2ac887a199a55f99f19c49abde893b04e4e",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

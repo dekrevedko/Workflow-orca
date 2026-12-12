@@ -259,6 +259,17 @@ public sealed class InMemoryProviderCertificationTests : ContinueAsNewCertificat
         await DagRunCertification.CancellationAndIntegrityAsync(provider.EventStore, TestContext.Current.CancellationToken);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task DagCancellation_RejectsFreshBarrierOutsideRunning(int scenario)
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await DagRunCertification.CancellationBarrierRejectsFreshWritesAsync(provider.EventStore, scenario,
+            TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task DagAndWorkflowIdentities_CannotOwnTheSameGuid()
     {
