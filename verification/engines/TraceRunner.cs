@@ -6,7 +6,7 @@ namespace OrcaCore.Verification;
 
 internal static class TraceRunner
 {
-    internal static int Run<T>(string[] args, string name, Arbitrary<T> traces, Func<T, bool, Task<string?>> check, string control)
+    internal static int Run<T>(string[] args, string name, Arbitrary<T> traces, Func<T, bool, Task<string?>> check, string control, int cases = 500)
     {
         var negativeControl = args.Length > 0 && args[0] == "--negative-control";
         var replayArgs = negativeControl ? args[1..] : args;
@@ -32,7 +32,7 @@ internal static class TraceRunner
         }
 
         var config = Config.QuickThrowOnFailure
-            .WithMaxTest(500)
+            .WithMaxTest(cases)
             .WithStartSize(12)
             .WithEndSize(64)
             .WithReplay(FSharpOption<Replay>.Some(new Replay(new Rnd(seed, gamma), size)));

@@ -7,6 +7,9 @@ These local experiments complement the existing [protocol checks](../tla/README.
 | Who can register, consume and reuse a key? | [Wait ownership](../tla/wait-ownership/README.md), EV-011, EV-023/051 | [WaitProperties](WaitProperties/README.md) checks two instances, one key and three event IDs | Sequential, successful continuations only |
 | Can an expired owner change its replacement? | [ContinuationLease](../tla/durable-continuation-lease/README.md), D03.mark.attempt | LeaseProperties checks claim identity, attempt, result and stored state | In-memory outbox, one retained record. Excludes the pump, workflow append after dispatch and database transactions |
 | Can two bodies execute together on one instance? | [Existing lane examples](../../tests/OrcaCore.Engine.Ephemeral.Tests/Execution/ExecutionLaneTests.cs) | CoyoteProbe schedules two callers across a yield and checks both completions | One lane, no shutdown, cancellation or time control |
+| Does a failed continuation retain its event and reservation? | WOP-006 and Witness-rollback | [WaitProperties --rollback](WaitProperties/README.md) exercises repeated failures and retry without resubmission | Buffered delivery, pre-commit faults only |
+| Which continuation commits at a deadline? | WOP-004, Witness-event-first and Witness-timer-first | [Coyote arbitration](CoyoteProbe/README.md) requires both winners across the search and exactly one per path | Already-dispatched timeout, fixed logical time |
+| Can a repeated workflow append change committed history? | [Event store certification](../../tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.cs) | [AppendProperties](AppendProperties/README.md) compares version, conflicts and ordered tails across three stores | Sequential nonempty batches without side effects |
 
 ## Run the bounded checks
 
@@ -16,7 +19,10 @@ Use a fresh scratch directory for each TLC run. The existing runners verify thei
 $base = Join-Path 'C:\codex_scratch\Workflow-orca\engine-verification' ([guid]::NewGuid().ToString('N'))
 ./scripts/verification/Invoke-WaitOwnershipModelCheck.ps1 -Profile HandoverSafety,Mutant-MissingActiveGuard -OutputDirectory "$base/wait"
 ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory "$PWD/verification/tla/durable-continuation-lease" -ModuleName ContinuationLease -Profile Current,Settlement,MissingAttemptCheck -OutputDirectory "$base/lease"
+./scripts/verification/Invoke-WaitOwnershipModelCheck.ps1 -Profile Witness-event-first,Witness-timer-first,Witness-rollback,Mutant-ConsumeOnFailure,Mutant-DualWinner -OutputDirectory "$base/arbitration"
 dotnet run -c Release --project verification/engines/WaitProperties
+dotnet run -c Release --project verification/engines/WaitProperties -- --rollback
+dotnet run -c Release --project verification/engines/AppendProperties
 dotnet run -c Release --project verification/engines/LeaseProperties
 ./verification/engines/Invoke-CoyoteProbe.ps1 -ScratchRoot $base
 ~~~
@@ -25,7 +31,7 @@ For full wait qualification use the [two observer configurations](../tla/wait-ow
 
 ## Interpret and reproduce failures
 
-Both FsCheck pilots run 500 histories with seed 12345 and odd gamma 67891. Substitute the project name to use the same switches for either pilot. The last two commands intentionally exit 1. Confirm the mismatch and reduced trace, since a build failure would also return a nonzero status.
+By default the FsCheck pilots run 500 histories with seed 12345 and odd gamma 67891. Substitute the project name to use the same switches for either pilot. The last two commands intentionally exit 1. Confirm the mismatch and reduced trace, since a build failure would also return a nonzero status.
 
 ~~~powershell
 dotnet run -c Release --project verification/engines/LeaseProperties -- --replay 971 31729
@@ -39,8 +45,12 @@ The ephemeral projects reuse an existing test friend name. Keep their output dir
 
 ## Initial results and next decisions
 
-On Windows with SDK 10.0.403 against master 3e86f3ea, each property passed both seeds above. Both injected input faults reduced to four commands and reproduced with the last-step seed and size. The lease control reduced to Claim → Expire → Claim → ReleaseOld. TLC exhausted HandoverSafety (5,025 distinct states), Current and Settlement (21 each). The mutations violated UniqueActiveWait and LiveClaimPreserved as expected. Coyote replayed the synthetic fault and completed 25 fair lane paths without a reported violation.
+On Windows with SDK 10.0.403 against master 3e86f3ea, the original wait and lease properties passed both seeds above. Both injected input faults reduced to four commands and reproduced with the last-step seed and size. The lease control reduced to Claim → Expire → Claim → ReleaseOld. TLC exhausted HandoverSafety (5,025 distinct states), Current and Settlement (21 each). The mutations violated UniqueActiveWait and LiveClaimPreserved as expected. Coyote replayed the synthetic fault and completed 25 fair lane paths without a reported violation.
 
-1. Extend wait generation to failed continuation rollback. Check an event versus timeout schedule under strict control before expanding to shutdown.
-2. Extend the durable histories to append/replay and compare against provider certification fixtures. Coordinate database runs with the provider fault workstream.
-3. Keep DAG semantics with the existing Lean and TLA+ owners. Add a model only for an uncovered protocol question. Require replayable failures, a measured time budget and separate release review before adding any CI gate.
+## Rollback, deadline and storage results
+
+Against the same engine revision, rollback and ordinary append each passed 500 in-memory cases per seed. Their controls reproduced an early commit and a stale write submitted with the current version. Two optional database runs passed 12 shared histories each across in-memory, PostgreSQL and SQL Server. See the [database commands](AppendProperties/README.md).
+
+TLC reached all three requested witnesses by violating their deliberately negated predicates. ConsumeOnFailure violated RollbackConsistency and DualWinner violated SingleResolution. Two strict Coyote runs each observed 65 event wins and 35 timeout wins in 100 fair paths. These counts describe explored schedules and carry no probability estimate.
+
+Further coverage should focus on shutdown during continuation handoff and competing durable writers. Keep DAG semantics with the Lean and TLA+ workstream. Require replayable failures, a measured time budget and separate release review before adding any CI gate.

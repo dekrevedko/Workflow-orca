@@ -4,6 +4,7 @@ using Microsoft.Coyote.Specifications;
 using Microsoft.Coyote.SystematicTesting;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Engine.Ephemeral.Execution;
+using OrcaCore.Verification.CoyoteProbe;
 
 if (!RewritingEngine.IsAssemblyRewritten(typeof(Program).Assembly))
     throw new InvalidOperationException("Run the scratch rewrite first.");
@@ -39,7 +40,37 @@ else if (args is ["lane"])
     if (probe.TestReport.UncontrolledInvocations.Count != 0)
         throw new InvalidOperationException("Uncontrolled lane calls.");
 }
-else throw new ArgumentException("Expected control or lane.");
+else if (args is ["arbitration"])
+{
+    if (!RewritingEngine.IsAssemblyRewritten(typeof(InstanceExecutionLane).Assembly))
+        throw new InvalidOperationException("Missing engine rewrite.");
+
+    const int iterations = 100;
+    int eventWins = 0, timeoutWins = 0;
+    async Task Explore()
+    {
+        if (await WaitArbitration.RunAsync())
+            eventWins++;
+        else
+            timeoutWins++;
+    }
+
+    using var probe = TestingEngine.Create(config.WithTestingIterations(iterations), Explore);
+    probe.Run();
+    Console.WriteLine(probe.GetReport());
+    if (!string.IsNullOrEmpty(probe.ReproducibleTrace))
+        File.WriteAllText("arbitration.trace", probe.ReproducibleTrace);
+    probe.ThrowIfBugFound();
+    if (probe.TestReport.InternalErrors.Count != 0 ||
+        probe.TestReport.UncontrolledInvocations.Count != 0 ||
+        probe.TestReport.NumOfExploredFairPaths != iterations ||
+        eventWins + timeoutWins != iterations)
+        throw new InvalidOperationException("Incomplete or uncontrolled wait arbitration exploration.");
+    if (eventWins == 0 || timeoutWins == 0)
+        throw new InvalidOperationException($"Missing arbitration outcome. Event wins: {eventWins}, timeout wins: {timeoutWins}.");
+    Console.WriteLine($"Wait arbitration outcomes. Event wins: {eventWins}, timeout wins: {timeoutWins}.");
+}
+else throw new ArgumentException("Expected control, lane, or arbitration.");
 
 static void RequireMarker(TestingEngine engine)
 {

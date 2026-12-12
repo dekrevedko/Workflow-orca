@@ -27,6 +27,7 @@ try {
     dotnet $assembly control
     & $cli rewrite OrcaCore.Engine.Ephemeral.dll
     dotnet $assembly lane
+    dotnet $assembly arbitration
 }
 finally {
     $env:DOTNET_ROLL_FORWARD = $oldRollForward
