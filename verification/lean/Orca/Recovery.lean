@@ -117,7 +117,9 @@ private def businessTransition (before : Snapshot) : Event → Option (RunState 
       some (before.state, closed)
     else none
   | .cancellationRequested =>
-    if before.state = .running then
+    -- The reducer checks Running inside the loop over changed nodes.
+    -- The host separately suppresses duplicate and faulted cancellation commands.
+    if before.state = .running ∨ before.nodes.any beforeCancellation = false then
       some (.cancellationRequested, before.nodes.map cancelNode)
     else none
   | .terminal =>
@@ -591,6 +593,13 @@ theorem terminal_success_requires_all_succeeded {deps : List (List Nat)} {before
   · simp at business
 
 
+/-- A second barrier at the next version is a valid reducer record exactly when
+    it has no work to change. This is distinct from retrying the same version. -/
+theorem repeated_barrier_iff (s : Snapshot) (h : s.state = .cancellationRequested) :
+    apply s.deps (some s) ⟨s.runId, s.version + 1, s.updatedAt, .cancellationRequested⟩ ≠ none ↔
+      s.nodes.any beforeCancellation = false := by
+  simp [apply, h, terminalRun, businessTransition]
+
 private def parseEvent (kind arg : Int) : Option Event :=
   match kind with
   | 0 => some .created
@@ -637,6 +646,7 @@ def check (input : List Int) : List Int :=
       snapshot.nodes.map fun node => Int.ofNat node.code
 
 #guard check [0] == []
+#guard check [1,0, 1,1,1,0,0, 1,2,2,1,0, 1,3,3,4,0, 1,4,4,4,0] == [1,4,4,1,3]
 #guard check [1, 0, 8, 1, 20, 0, 0, 8, 2, 21, 1, 0] == [8, 2, 21, 0, 2]
 #guard check [1, 0, 8, 1, 20, 0, 0, 8, 1, 21, 1, 0] == [-1]
 #guard check [1, 0, 8, 1, 20, 0, 0, 8, 2, 21, 5, 0] == [-1]

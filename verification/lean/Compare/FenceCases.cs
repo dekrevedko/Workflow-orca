@@ -62,16 +62,20 @@ internal static class FenceCases
         {
             var kind = trace[i];
             var who = trace[i + 1];
-            var token = who == 3 ? 1 : who;
+            var token = who switch { 3 => 1, 4 => 2, _ => who };
+            var owner = who switch { 3 => 2, 4 => 1, _ => who };
+            var requestId = who is 3 or 4 ? 1 : who;
             var now = Epoch.AddSeconds(trace[i + 2]);
-            var ticket = new DagRunFenceV1(state.Snapshot.RunId, Id(who == 3 ? 2 : who), token, Id(20 + token));
+            var ticket = new DagRunFenceV1(state.Snapshot.RunId, Id(owner), token, Id(20 + requestId));
             var request = new DagRunLeaseRequestV1(ticket.RunId, ticket.OwnerId, ticket.RequestId,
                 DagRunLeasePurposeV1.IntegrityReconciliation, ticket.Token, TimeSpan.FromSeconds(5));
+            DagRunLeaseResultV1? lease = null;
+            int response = 0;
             switch (kind)
             {
-                case 0: Acquire(state, request with { ExpectedFence = null }, now, () => ++sequence); break;
-                case 1: Renew(state, request, now); break;
-                case 2: Release(state, ticket, now); break;
+                case 0: lease = Acquire(state, request with { ExpectedFence = null }, now, () => ++sequence); break;
+                case 1: lease = Renew(state, request, now); break;
+                case 2: lease = Release(state, ticket, now); break;
                 case 3:
                 case 4:
                     var batch = kind == 3 ? Mutation(state.Snapshot, ticket, i)
@@ -83,16 +87,33 @@ internal static class FenceCases
                         if (kind == 4 || !(message.StartsWith("DAG_STALE_FENCE:", StringComparison.Ordinal) ||
                             message.StartsWith("DAG_TURN_ALREADY_COMMITTED:", StringComparison.Ordinal)))
                             throw new InvalidDataException(message);
+                        response = message.StartsWith("DAG_STALE_FENCE:", StringComparison.Ordinal) ? -1 : -2;
                     }
-                    else receipt ??= batch;
+                    else
+                    {
+                        receipt ??= batch;
+                        response = checked((int)result.Value.NewVersion.Value);
+                    }
                     state = updated!;
                     break;
                 default: throw new InvalidDataException("Unknown action");
             }
             var active = state.ActiveRequest is Guid key ? state.Requests[key] : null;
+            if (lease is not null)
+            {
+                response = (int)lease.Outcome;
+                var granted = lease.Outcome == DagRunLeaseOutcomeV1.Granted;
+                var exact = granted || lease.Outcome == DagRunLeaseOutcomeV1.Released;
+                if (lease.CurrentVersion != state.Snapshot.StreamVersion ||
+                    lease.Fence != (exact ? ticket : null) ||
+                    lease.ExpiresAt != (granted ? active?.ExpiresAt : null) ||
+                    lease.HardDeadline != (granted ? active?.HardDeadline : null) ||
+                    lease.QueueSequence != (exact || lease.Outcome == DagRunLeaseOutcomeV1.Queued ? requestId : (long?)null))
+                    throw new InvalidDataException($"Fence mismatch at step {i / 3} for {string.Join(',', trace)}.");
+            }
             output.AddRange([(int)state.Fence, active is null ? 0 : active.OwnerId == Id(1) ? 1 : 2,
                 (int)state.Snapshot.StreamVersion.Value, (int)(state.LastOperationalAt - Epoch).TotalSeconds,
-                active is null ? 0 : (int)(active.ExpiresAt!.Value - Epoch).TotalSeconds]);
+                active is null ? 0 : (int)(active.ExpiresAt!.Value - Epoch).TotalSeconds, response]);
         }
         return output.ToArray();
     }
@@ -100,8 +121,10 @@ internal static class FenceCases
     // Triples are action (acquire, renew, release, append, replay), caller, sampled seconds.
     private static IEnumerable<int[]> Traces()
     {
+        // Replay the original operation after the second owner committed a newer version.
+        yield return [0, 1, 0, 3, 1, 1, 0, 2, 5, 3, 2, 5, 4, 1, 9];
         foreach (var time in new[] { 0, 1, 4, 5, 6, 14, 15, 16 })
-            foreach (var caller in new[] { 1, 2, 3 })
+            foreach (var caller in new[] { 1, 2, 3, 4 })
             {
                 yield return [0, 1, 0, 0, 2, time, 3, caller, time, 3, caller, time, 1, caller, time];
                 yield return [0, 1, 0, 1, 1, 4, 1, 1, 8, 1, 1, 12, 1, 1, time, 3, caller, time, 0, 2, 15, 3, caller, 16];

@@ -31,7 +31,7 @@ try
         .DistinctBy(c => JsonSerializer.Serialize(c.Input))
         .Concat(JoinCases.Cases()).Concat(FenceCases.Cases()).ToArray();
     // Keep each phase non-vacuous if a fixture generator changes.
-    foreach (var (phase, count) in new[] { (2, 54), (3, 290), (4, 361), (5, 96) })
+    foreach (var (phase, count) in new[] { (2, 54), (3, 290), (4, 544), (5, 129) })
         if (runtime.Count(c => c.Input[0] == phase) != count)
             throw new InvalidDataException($"Unexpected corpus size for phase {phase}.");
     var results = await Run(args[0], runtime.Select(c => c.Input), true);

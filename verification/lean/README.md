@@ -55,7 +55,8 @@ Node metadata is held fixed.
 
 ## Runtime verification
 
-The same commands run all five phases. The runner starts the executable with
+The same commands run all five phases. See the [adversarial review](REVIEW.md)
+for the mutation results, a reducer discrepancy and the separate host checks. The runner starts the executable with
 `--runtime` for the second pass. Each JSON line is an integer array beginning with
 a phase number. The remaining fields encode the model input. Each reply is a single
 array of results. [Compare](Compare/Program.cs) fails on missing, malformed, extra or
@@ -68,7 +69,9 @@ and mapping receipt have been validated. Only a running DAG with a positive limi
 can select a node. The lowest Ready ordinal must have successful dependencies.
 Authorizing a valid input occupies exactly one additional slot within the limit.
 Both StartAuthorized and CancellationRequested occupy slots. A previously prepared
-mapping failure can be recorded at capacity without starting a child.
+mapping failure can be recorded at capacity without starting a child. The invalid flag
+belongs to the lowest Ready node. `admitPrepared` also checks the receipt ordinal,
+so a higher stale receipt cannot authorize the lower node.
 
 [SchedulerRecovery.cs](Compare/SchedulerRecovery.cs) tries every Ready candidate in
 54 three-root snapshots against the production reducer. The cases test ordinal priority
@@ -101,7 +104,7 @@ Other proofs cover version continuity, terminal state preservation, cancellation
 admission. In particular, a newly Ready lower ordinal blocks a higher prepared admission.
 
 The runner links the same [reducer source](../../src/OrcaCore.Runtime.Protocol/Durable/Dag/DagRunStateReducer.cs)
-as the providers. It compares 361 distinct histories, including 70 accepted and 291
+as the providers. It compares 544 distinct histories, including 109 accepted and 435
 rejected. On accepted histories it serializes and restores every nonempty prefix
 using the provider checkpoint codec, replays the suffix and compares final checkpoint
 bytes. Lean assumes a faithful checkpoint. Payload encoding, arbitrary malformed
@@ -117,10 +120,12 @@ can write at a given state. After a write or replacement, that ticket cannot wri
 again under any modeled sequence of actions. An exact operation receipt is a read-only
 replay and may still be returned to an old owner.
 
-[FenceCases.cs](Compare/FenceCases.cs) runs 96 two-owner traces through the linked
+[FenceCases.cs](Compare/FenceCases.cs) runs 129 two-owner traces through the linked
 [store rules](../../src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunStoreRules.cs).
-It compares the token, active owner, stream version, clamped time and expiry after
-each operation. Cases cover contention, renewal, expiry boundaries, clock rollback,
+It compares the token, active owner, stream version, clamped time, expiry and reply
+after each operation. The harness checks lease coordinates, queue sequence and
+deadlines against the request and provider state. Lean predicts the outcome code
+and append version, including replay of the first receipt after a newer commit. Cases cover contention, renewal, expiry boundaries, clock rollback,
 forged ownership, delayed release and receipt replay. This projection omits queue
 fairness, provider transaction isolation, physical concurrency and eventual progress.
 

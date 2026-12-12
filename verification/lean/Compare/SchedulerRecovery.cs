@@ -43,7 +43,7 @@ internal static class SchedulerRecovery
                 if (accepted.Count > 1) throw new InvalidOperationException("Reducer accepted multiple lowest ready nodes.");
                 yield return ([2, run, 10, 0, 3, .. states.Select(s => (int)s), 0, 0, 0], [accepted.Count == 0 ? -1 : accepted[0]]);
             }
-        int[][][] graphs = [[[], [0], [0, 1]], [[], [], [0, 1]], [[]]];
+        int[][][] graphs = [[[], [0], [1]], [[], [0], [0, 1]], [[], [], [0, 1]], [[]]];
         foreach (var graph in graphs)
         {
             // All prefixes of successful, failed, cancelled and integrity-recovery histories,
@@ -56,6 +56,8 @@ internal static class SchedulerRecovery
                 [0, 1, 0, 3, 0, 5, 6],
                 [0, 2, 0, 5],
                 [0, 4, 5],
+                [0, 1, 0, 4, 4], // second barrier with a child still awaiting cancellation
+                [0, 1, 0, 4, 6, 4], // empty cancellation change set while faulted
                 [0, 1, 0, 4, 3, 2, 5],
                 [0, 6, 7, 1, 0, 3, 0, 1, 1, 3, 3, 1, 2, 3, 6, 5],
                 [1, 0], [0, 0], [0, 1, 1], [0, 3, 0], [0, 5], [0, 7],

@@ -12,6 +12,9 @@ on:
       - 'src/OrcaCore.Dag.Hosting/**'
       - 'src/OrcaCore.Engine.Durable/**'
       - 'src/OrcaCore.Provider.Abstractions/**'
+      - 'tests/OrcaCore.Hosting.Tests/DagRunCreationTests.cs'
+      - 'tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.JoinRace.cs'
+      - 'tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.Reconciliation.cs'
       - 'Directory.*'
       - 'global.json'
   push:
@@ -25,6 +28,9 @@ on:
       - 'src/OrcaCore.Dag.Hosting/**'
       - 'src/OrcaCore.Engine.Durable/**'
       - 'src/OrcaCore.Provider.Abstractions/**'
+      - 'tests/OrcaCore.Hosting.Tests/DagRunCreationTests.cs'
+      - 'tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.JoinRace.cs'
+      - 'tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.Reconciliation.cs'
       - 'Directory.*'
       - 'global.json'
 
@@ -61,3 +67,9 @@ jobs:
         run: lake build
       - name: Compare graph and runtime models with production rules
         run: dotnet run --project Compare -c Release -- .lake/build/bin/dagcheck.exe
+      - name: Exercise admission and replay through the host
+        run: |
+          dotnet test ../../tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj -c Release --filter "FullyQualifiedName~Admission_RejectsCopiedReceiptAndRetainsTheOriginalAcrossOrdinalDeferral|FullyQualifiedName~JoinRace_LostAckThenParentCancellation_ReplaysTheCommittedJoin|FullyQualifiedName~Reconciliation_RejectsContradictoryJoinedOutput_ThenReplaysRestoredOperation" --logger "trx;LogFileName=host.trx" --results-directory "$env:RUNNER_TEMP/lean-host"
+          if ($LASTEXITCODE) { throw 'Host tests failed' }
+          [xml]$report = Get-Content -Raw "$env:RUNNER_TEMP/lean-host/host.trx"
+          if ($report.TestRun.ResultSummary.Counters.passed -ne 3) { throw 'Expected three passing host tests' }

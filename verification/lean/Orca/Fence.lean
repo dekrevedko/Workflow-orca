@@ -131,9 +131,29 @@ theorem clock_monotone (s : State) (n : Nat) (a : Action) :
 
 theorem replay_read_only (s : State) (n : Nat) : step s n .replay = s := rfl
 
--- Two-owner traces. Ticket i denotes the ith grant. A forged owner uses code 3.
+/-- A spent live ticket and a stale ticket have different failure responses. -/
+inductive WriteReply where
+  | stale | spent | committed (version : Nat)
+  deriving DecidableEq, Repr
+
+def reply (s : State) (n : Nat) (t : Ticket) : WriteReply :=
+  if live {s with clock := max s.clock n} t then
+    if s.used then .spent else .committed (s.version + 1)
+  else .stale
+
+theorem reply_iff_write (s : State) (n : Nat) (t : Ticket) :
+    reply s n t = .committed (s.version + 1) ↔
+      (step s n (.append t)).version ≠ s.version := by
+  simp only [reply, step]
+  split <;> split <;> simp_all
+
+-- Two-owner traces. The ith grant belongs to owner i and request i.
+-- Codes 3 and 4 independently forge the owner and token of the first grant.
 private def decode (kind who : Nat) : Action :=
-  let t : Ticket := if who = 3 then ⟨2, 1, 1⟩ else ⟨who, who, who⟩
+  let t : Ticket := match who with
+    | 3 => ⟨2, 1, 1⟩
+    | 4 => ⟨1, 1, 2⟩
+    | _ => ⟨who, who, who⟩
   match kind with
   | 0 => .acquire who who
   | 1 => .renew t
@@ -141,14 +161,34 @@ private def decode (kind who : Nat) : Action :=
   | 3 => .append t
   | _ => .replay
 
-private def trace (s : State) : List Int → List Int
+-- Lease replies use the provider enum. Appends return the committed version,
+-- or negative codes for stale (-1) and spent (-2). Replay names the first receipt.
+private def response (s u : State) (a : Action) (receipt : Nat) : Int :=
+  match a with
+  | .acquire .. => if u.current.token = s.current.token then 1 else 0
+  | .renew t => if live {s with clock := u.clock} t then 0 else 3
+  | .release t =>
+    if t.token ≤ s.current.token ∧ t.owner = t.token ∧ t.request = t.token then 6 else 3
+  | .append t =>
+    match reply s u.clock t with
+    | .committed v => Int.ofNat v
+    | .stale => -1
+    | .spent => -2
+  | .replay => Int.ofNat receipt
+
+private def trace (s : State) (receipt : Nat) : List Int → List Int
   | k :: who :: n :: rest =>
-    let u := step s n.toNat (decode k.toNat who.toNat)
+    let a := decode k.toNat who.toNat
+    let u := step s n.toNat a
+    let saved := if receipt = 0 ∧ u.version > s.version then u.version else receipt
     [Int.ofNat u.current.token, if u.active then Int.ofNat u.current.owner else 0,
-      Int.ofNat u.version, Int.ofNat u.clock, if u.active then Int.ofNat u.expiry else 0] ++ trace u rest
+      Int.ofNat u.version, Int.ofNat u.clock, if u.active then Int.ofNat u.expiry else 0,
+      response s u a receipt] ++ trace u saved rest
   | _ => []
 
-def check := trace {}
+def check := trace {} 0
 
-#guard (check [0,1,0, 0,2,5, 3,1,5]).drop 10 == [2,2,1,5,10]
+#guard (check [0,1,0, 0,2,5, 3,1,5]).drop 12 == [2,2,1,5,10,-1]
+#guard (check [0,1,0, 3,1,1, 3,1,2]).drop 12 == [1,1,2,2,5,-2]
+#guard (check [0,1,0, 3,1,1, 0,2,5, 3,2,5, 4,1,9]).drop 24 == [2,2,3,5,10,2]
 end Orca.Fence

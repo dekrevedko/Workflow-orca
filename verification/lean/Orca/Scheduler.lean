@@ -196,6 +196,23 @@ theorem cancellation_stops_selection (deps : List (List Nat)) (nodes : List Node
     select deps nodes .cancellationRequested limit mappingInvalid = none := by
   simp [select]
 
+/-- A prepared mapping, including a failure, belongs to one specific ordinal.
+    Its invalid flag cannot transfer to a newly ready lower ordinal. -/
+def admitPrepared (deps : List (List Nat)) (nodes : List NodeState) (run : RunState)
+    (limit candidate : Nat) (invalid : Bool) : Bool :=
+  decide (select deps nodes run limit invalid = some candidate)
+
+theorem stale_preparation_rejected {deps : List (List Nat)} {nodes : List NodeState}
+    {run : RunState} {limit candidate lower : Nat} (invalid : Bool)
+    (earlier : lower < candidate) (ready : nodes[lower]? = some .ready) :
+    admitPrepared deps nodes run limit candidate invalid = false := by
+  apply decide_eq_false
+  exact fun selected => (select_iff.mp selected).2.2.2.1 lower earlier ready
+
+#guard !admitPrepared [[], [], []] [.ready, .ready, .startAuthorized] .running 1 1 true
+#guard !admitPrepared [[], [], []] [.ready, .ready, .startAuthorized] .running 1 0 false
+#guard admitPrepared [[], [], []] [.ready, .ready, .startAuthorized] .running 1 0 true
+
 /-- Decode a flattened list of counted dependency rows and return the remaining input. -/
 def parseRows : Nat → List Int → Option (List (List Nat) × List Int)
   | 0, rest => some ([], rest)

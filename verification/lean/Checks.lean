@@ -23,6 +23,7 @@ run_cmd do
       ``Orca.Scheduler.selected_unique,
       ``Orca.Scheduler.authorize_respects_capacity,
       ``Orca.Scheduler.cancellation_stops_selection,
+      ``Orca.Scheduler.stale_preparation_rejected,
       ``Orca.Join.independent_first_join,
       ``Orca.Join.owning_first_join_requires_barrier,
       ``Orca.Join.legacy_first_join_requires_running,
@@ -45,6 +46,7 @@ run_cmd do
       ``Orca.Recovery.cancellation_is_barrier,
       ``Orca.Recovery.cancelling_join_only_updates_child,
       ``Orca.Recovery.terminal_success_requires_all_succeeded,
+      ``Orca.Recovery.repeated_barrier_iff,
       ``Orca.Fence.write_requires_live,
       ``Orca.Fence.exclusive,
       ``Orca.Fence.no_second_write,
@@ -54,7 +56,8 @@ run_cmd do
       ``Orca.Fence.live_owner_retained,
       ``Orca.Fence.replaced_never_writes,
       ``Orca.Fence.clock_monotone,
-      ``Orca.Fence.replay_read_only] do
+      ``Orca.Fence.replay_read_only,
+      ``Orca.Fence.reply_iff_write] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Quot.sound, ``Classical.choice].contains ax do
         throwError "{decl} depends on unexpected axiom {ax}"
