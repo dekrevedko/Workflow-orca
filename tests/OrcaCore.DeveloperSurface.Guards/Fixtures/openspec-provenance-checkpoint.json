@@ -1,9 +1,9 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 279,
-  "recordBytes": 74430,
-  "recordSha256": "919aad295837d7a26bc784cc1ada4a3b7b4c654f24e8a6fecdf22156696b1b9c",
+  "recordCount": 295,
+  "recordBytes": 77848,
+  "recordSha256": "8ff31069df8c2540b5e23fe60d8034d542c3f762067861199eea462bf3bbc32e",
   "semanticApprovalEligible": false,
   "pendingCanonicalOperations": [
     {
@@ -31,6 +31,30 @@
       "count": 5,
       "disposition": "Verification obligations for executable DAG models and test evidence outside the product specification",
       "evidence": "verification/lean/PRODUCTION.md"
+    },
+    {
+      "capability": "durable-output-timer-verification",
+      "count": 1,
+      "disposition": "Regression evidence for the existing durable observation contract",
+      "evidence": "openspec/changes/verify-durable-output-timer-isolation/proposal.md"
+    },
+    {
+      "capability": "change-history-reconciliation",
+      "count": 2,
+      "disposition": "Planning obligations for historical evidence and archival integrity",
+      "evidence": "openspec/changes/reconcile-openspec-change-history/proposal.md"
+    },
+    {
+      "capability": "runtime-performance-qualification",
+      "count": 2,
+      "disposition": "Opt-in performance evidence with no change to runtime defaults",
+      "evidence": "openspec/changes/qualify-runtime-performance-and-contention/proposal.md"
+    },
+    {
+      "capability": "sqlite-durable-provider",
+      "count": 11,
+      "disposition": "Proposed single-owner provider pending contract review and explicit package admission",
+      "evidence": "openspec/changes/add-sqlite-durable-provider/proposal.md"
     }
   ],
   "activeNewCapabilitiesAlreadyCanonical": [
@@ -219,11 +243,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 72,
-  "capabilityDirectoryBytes": 5795,
-  "capabilityDirectorySha256": "9d81c40be42cd2c949500f0a630c34810e07da0edf2fd543de5da2e17529c73a",
-  "artifactPath": "openspec/changes/verify-dag-production-histories/artifacts/verification-openspec-provenance-2026-12-11.md",
-  "artifactNormalizedSha256": "a865824c48e32eb359c72610f623b2ac887a199a55f99f19c49abde893b04e4e",
+  "capabilityDirectoryCount": 76,
+  "capabilityDirectoryBytes": 6156,
+  "capabilityDirectorySha256": "b42c8a3bbc8acb7b9791ad28dd3b35bad3b5a39b86881afc6a66ff572bf52b71",
+  "artifactPath": "openspec/changes/reconcile-openspec-change-history/artifacts/recovery-openspec-provenance-2026-12-12.md",
+  "artifactNormalizedSha256": "f4d6f5e10eade9bb438f64f27aae92e620e1557502a168bd725ab941261e4e6d",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",
