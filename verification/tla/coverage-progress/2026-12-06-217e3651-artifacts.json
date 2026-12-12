@@ -1,0 +1,89 @@
+{
+  "status": "passed",
+  "mergeCommit": "217e3651dd8cffa227005e9a1e8f9a726fa57953",
+  "tree": "43caf20a4fdbd5d84c6937593b8bf15d9f65d9d4",
+  "run": 47689152222,
+  "attempt": 1,
+  "event": "push",
+  "artifacts": [
+    {
+      "role": "models-prepared",
+      "id": 16005345959,
+      "name": "dag-area-model-prepared-1",
+      "sha256": "d6cd81a0d197bc0457e5a10ac1eb20e6cce0efd7e22562dd1b1c030b6418e248",
+      "bytes": 2761624,
+      "members": 65,
+      "sourceIndexSha256": "943f5ee4feb4f859a28c8cec09dfc58d61cf4879f7bf82afc707642cf9f0dca7",
+      "qualificationSha256": "2f0dbbad2c5eeea9177a8efabda94e7a6186dbea563be29ae875070d7a215501",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152222/artifacts/16005345959"
+    },
+    {
+      "role": "native",
+      "id": 16005114467,
+      "name": "dag-area-native-1",
+      "sha256": "3c5673d80a4e8ce9daf23a3a1c0868df5cdbc91d4c0e957039d5001cc2b7c707",
+      "bytes": 645185,
+      "members": 142,
+      "sourceIndexSha256": "943f5ee4feb4f859a28c8cec09dfc58d61cf4879f7bf82afc707642cf9f0dca7",
+      "qualificationSha256": "0ed6d0b23600a75c8cebfd3d95855374128e6f94e12246cd0d54f9abbbde0147",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152222/artifacts/16005114467"
+    },
+    {
+      "role": "guards",
+      "id": 16004698114,
+      "name": "dag-area-guards-1",
+      "sha256": "e345c0f268399c15a143e2cc1ceb8adc2e863e323c499cb5879e1109920b0f0d",
+      "bytes": 2128143,
+      "members": 61,
+      "sourceIndexSha256": "943f5ee4feb4f859a28c8cec09dfc58d61cf4879f7bf82afc707642cf9f0dca7",
+      "qualificationSha256": "7b2fe10aa6d31eed50e4f0fd0bc3447f42e2c92750b233e9d62357e1f9d49429",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152222/artifacts/16004698114"
+    },
+    {
+      "role": "controls",
+      "id": 16004695846,
+      "name": "dag-area-controls-1",
+      "sha256": "f42152d4364b113e2188e8276ebefddbd07b7dc00e660ad70f40834f9a65f696",
+      "bytes": 816350,
+      "members": 45,
+      "sourceIndexSha256": "943f5ee4feb4f859a28c8cec09dfc58d61cf4879f7bf82afc707642cf9f0dca7",
+      "qualificationSha256": "50df727de172662480478d85d6a89704219a3cd370aee9ed4d2b824176f25e0d",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152222/artifacts/16004695846"
+    },
+    {
+      "role": "installed",
+      "id": 16004616319,
+      "name": "dag-area-installed-1",
+      "sha256": "80ac8a572ca930b2c60beeba8a624b8b332bfcde48fbbf8c8e247de70e0cd415",
+      "bytes": 7246042,
+      "members": 174,
+      "sourceIndexSha256": "943f5ee4feb4f859a28c8cec09dfc58d61cf4879f7bf82afc707642cf9f0dca7",
+      "qualificationSha256": "639978aede4bd430dcdcfd3d3053cc6772033b834d878e0b1fb875d19aadfe6d",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152222/artifacts/16004616319"
+    },
+    {
+      "role": "models-join",
+      "id": 16004441689,
+      "name": "dag-area-model-join-1",
+      "sha256": "2e27c2278bfa220bfd04665a9ce1a58d16cf6c51999d425689a9ea11125573e0",
+      "bytes": 2714257,
+      "members": 71,
+      "sourceIndexSha256": "943f5ee4feb4f859a28c8cec09dfc58d61cf4879f7bf82afc707642cf9f0dca7",
+      "qualificationSha256": "da36ef147212f853b0565e1bea95a29e5e04bb2ae3678ee4272b486adc09528b",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152222/artifacts/16004441689"
+    },
+    {
+      "role": "models-start",
+      "id": 16004113200,
+      "name": "dag-area-model-start-1",
+      "sha256": "ab4f0354040a4be2babb9f4f2ae4a49c1d5b67e7915b948db1476b9ca67dce5d",
+      "bytes": 2670092,
+      "members": 47,
+      "sourceIndexSha256": "943f5ee4feb4f859a28c8cec09dfc58d61cf4879f7bf82afc707642cf9f0dca7",
+      "qualificationSha256": "19f1de4e622addf8e13836bb0352462ee1c0f3544c848fbebd1888fe6cec1772",
+      "url": "https://github.com/dekrevedko/Workflow-orca/actions/runs/47689152222/artifacts/16004113200"
+    }
+  ],
+  "missingRoles": [],
+  "qualificationBoundary": "Fresh push artifacts are checked for service bytes, qualified source/registry identities, exact counts and recorded command outcomes. Pre-merge full artifact reviews retain their scope; no fresh whole-code proof is inferred."
+}
