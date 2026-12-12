@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../TraceRunner.cs" />
+    <Compile Include="../ContinuationRace.cs" />
     <PackageVersion Include="FsCheck" Version="3.6.0" />
     <PackageReference Include="FsCheck" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />

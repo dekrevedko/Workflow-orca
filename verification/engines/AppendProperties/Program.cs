@@ -11,12 +11,18 @@ using Testcontainers.PostgreSql;
 
 var databases = args is ["--databases", ..];
 if (databases) args = args[1..];
+var competition = args is ["--competition", ..];
+if (competition) args = args[1..];
 using var budget = new CancellationTokenSource(TimeSpan.FromMinutes(4));
 var token = budget.Token;
 await using var memory = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
 var stores = new Dictionary<string, IWorkflowEventStore>
 {
     ["InMemory"] = memory.GetRequiredService<IWorkflowEventStore>()
+};
+var providers = new Dictionary<string, ServiceProvider>
+{
+    ["InMemory"] = memory
 };
 if (!databases) return Run();
 
@@ -32,6 +38,7 @@ await using var sqlServer = new ServiceCollection()
 foreach (var (name, services) in new[] { ("PostgreSQL", postgres), ("SQL Server", sqlServer) })
 {
     await services.GetRequiredService<IHostedService>().StartAsync(token);
+    providers.Add(name, services);
     stores.Add(name, services.GetRequiredService<IWorkflowEventStore>());
 }
 return Run();
@@ -45,6 +52,31 @@ int Run()
         history => history.Steps.Select((_, i) =>
             new History([.. history.Steps[..i], .. history.Steps[(i + 1)..]])));
     Console.WriteLine($"Providers: {string.Join(", ", stores.Keys)}");
+    if (competition)
+    {
+        var leases = Arb.From(Gen.Choose(1, 60), seconds => seconds > 1 ? [1] : Array.Empty<int>());
+        return TraceRunner.Run(args, "competing continuations", leases, async (seconds, control) =>
+        {
+            foreach (var release in new[] { false, true })
+            {
+                var identity = Guid.NewGuid();
+                foreach (var (name, store) in stores)
+                {
+                    try
+                    {
+                        await ContinuationRace.RunAsync(store, providers[name].GetRequiredService<IWorkflowOutboxStore>(),
+                            providers[name].GetRequiredService<ITimerScheduler>(), seconds, release, identity, token, control);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        return $"{name} release={release}: {ex}";
+                    }
+                }
+            }
+            return null;
+        }, "Negative control uses the current attempt to dispatch prematurely.",
+            cases: databases ? 6 : 100);
+    }
     return TraceRunner.Run(args, "workflow append", histories,
         (history, control) => history.CheckAsync(stores, control, token),
         "Negative control replaces a stale expected version with the current version.",

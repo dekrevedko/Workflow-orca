@@ -6,6 +6,17 @@ using OrcaCore.Abstractions.Ids;
 using OrcaCore.Engine.Ephemeral.Execution;
 using OrcaCore.Verification.CoyoteProbe;
 
+if (args is ["native-shutdown"])
+{
+    if (RewritingEngine.IsAssemblyRewritten(typeof(Program).Assembly) ||
+        RewritingEngine.IsAssemblyRewritten(typeof(InstanceExecutionLane).Assembly))
+        throw new InvalidOperationException("Native shutdown requires both original assemblies.");
+    for (var i = 0; i < 100; i++)
+        OwnershipSchedules.ShutdownAsync(holdLane: false).WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+    Console.WriteLine("Native shutdown with lane eviction allowed: 100 completed.");
+    return;
+}
+
 if (!RewritingEngine.IsAssemblyRewritten(typeof(Program).Assembly))
     throw new InvalidOperationException("Run the scratch rewrite first.");
 
@@ -25,52 +36,69 @@ if (args is ["control"])
     RequireMarker(replay);
     Console.WriteLine("Seeded race detected and replayed.");
 }
-else if (args is ["lane"])
-{
-    if (!RewritingEngine.IsAssemblyRewritten(typeof(InstanceExecutionLane).Assembly))
-        throw new InvalidOperationException("Missing engine rewrite.");
-    using var probe = TestingEngine.Create(config, Lane);
-    probe.Run();
-    Console.WriteLine(probe.GetReport());
-    if (!string.IsNullOrEmpty(probe.ReproducibleTrace))
-        File.WriteAllText("lane.trace", probe.ReproducibleTrace);
-    probe.ThrowIfBugFound();
-    if (probe.TestReport.InternalErrors.Count != 0 || probe.TestReport.NumOfExploredFairPaths != 25)
-        throw new InvalidOperationException("Incomplete lane exploration.");
-    if (probe.TestReport.UncontrolledInvocations.Count != 0)
-        throw new InvalidOperationException("Uncontrolled lane calls.");
-}
-else if (args is ["arbitration"])
+else
 {
     if (!RewritingEngine.IsAssemblyRewritten(typeof(InstanceExecutionLane).Assembly))
         throw new InvalidOperationException("Missing engine rewrite.");
 
-    const int iterations = 100;
-    int eventWins = 0, timeoutWins = 0;
-    async Task Explore()
+    switch (args)
     {
-        if (await WaitArbitration.RunAsync())
-            eventWins++;
-        else
-            timeoutWins++;
+        case ["lane"]:
+            RunStrictProbe("lane", 25, Lane);
+            break;
+        case ["arbitration"]:
+            ExploreBoth("arbitration", WaitArbitration.RunAsync, "Wait arbitration", "Event wins", "timeout wins");
+            break;
+        case ["shutdown"]:
+            ExploreBoth("shutdown", () => OwnershipSchedules.ShutdownAsync(holdLane: true), "Shutdown handoff", "Continuation first", "shutdown first");
+            break;
+        case ["shutdown-free"]:
+            ExploreBoth("shutdown-free", () => OwnershipSchedules.ShutdownAsync(holdLane: false),
+                "Shutdown handoff with lane eviction", "Continuation first", "shutdown first");
+            break;
+        case ["cancellation"]:
+            ExploreBoth("cancellation", OwnershipSchedules.CancellationAsync, "Cancellation race", "Cancellation wins", "completion wins");
+            break;
+        case ["capacity"]:
+            ExploreBoth("capacity", OwnershipSchedules.CapacityAsync, "Capacity release", "Logical disposal first", "physical settlement first");
+            break;
+        default:
+            throw new ArgumentException("Expected control, lane, arbitration, shutdown, cancellation, capacity, or the shutdown-free diagnostic.");
     }
+}
 
-    using var probe = TestingEngine.Create(config.WithTestingIterations(iterations), Explore);
+void RunStrictProbe(string name, int iterations, Func<Task> test)
+{
+    using var probe = TestingEngine.Create(config.WithTestingIterations((uint)iterations), test);
     probe.Run();
     Console.WriteLine(probe.GetReport());
     if (!string.IsNullOrEmpty(probe.ReproducibleTrace))
-        File.WriteAllText("arbitration.trace", probe.ReproducibleTrace);
+        File.WriteAllText($"{name}.trace", probe.ReproducibleTrace);
+    if (!string.IsNullOrEmpty(probe.ReadableTrace))
+        File.WriteAllText($"{name}.log", probe.ReadableTrace);
     probe.ThrowIfBugFound();
     if (probe.TestReport.InternalErrors.Count != 0 ||
         probe.TestReport.UncontrolledInvocations.Count != 0 ||
-        probe.TestReport.NumOfExploredFairPaths != iterations ||
-        eventWins + timeoutWins != iterations)
-        throw new InvalidOperationException("Incomplete or uncontrolled wait arbitration exploration.");
-    if (eventWins == 0 || timeoutWins == 0)
-        throw new InvalidOperationException($"Missing arbitration outcome. Event wins: {eventWins}, timeout wins: {timeoutWins}.");
-    Console.WriteLine($"Wait arbitration outcomes. Event wins: {eventWins}, timeout wins: {timeoutWins}.");
+        probe.TestReport.NumOfExploredFairPaths != iterations)
+        throw new InvalidOperationException($"Incomplete or uncontrolled {name} exploration.");
 }
-else throw new ArgumentException("Expected control, lane, or arbitration.");
+
+void ExploreBoth(string name, Func<Task<bool>> test, string title, string firstLabel, string secondLabel)
+{
+    const int iterations = 100;
+    int first = 0, second = 0;
+    RunStrictProbe(name, iterations, async () =>
+    {
+        if (await test())
+            first++;
+        else
+            second++;
+    });
+    var outcomes = $"{title} outcomes. {firstLabel}: {first}, {secondLabel}: {second}.";
+    if (first + second != iterations || first == 0 || second == 0)
+        throw new InvalidOperationException($"Incomplete outcome coverage. {outcomes}");
+    Console.WriteLine(outcomes);
+}
 
 static void RequireMarker(TestingEngine engine)
 {

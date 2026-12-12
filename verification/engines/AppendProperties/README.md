@@ -23,3 +23,18 @@ dotnet run -c Release --project verification/engines/AppendProperties -- --negat
 ~~~
 
 These commands deliberately submit the current version for a stale write. The model still expects rejection. Both should exit 1 with the same mismatch and shrink to a single Stale operation after the fixed start. Replay reproduces command choices with fresh identities. For a database failure put --databases before --replay and use the last-step seed, odd gamma and size printed by FsCheck.
+
+## Competing continuation owners
+
+~~~powershell
+dotnet run -c Release --project verification/engines/AppendProperties -- --competition
+dotnet run -c Release --project verification/engines/AppendProperties -- --databases --competition
+dotnet run -c Release --project verification/engines/AppendProperties -- --competition --negative-control
+dotnet run -c Release --project verification/engines/AppendProperties -- --competition --negative-control --replay 10583536689520296826 7831668272599417759 13
+~~~
+
+The [shared race](../ContinuationRace.cs) follows [D03 overlap](../../tla/durable-continuation-overlap/README.md). Each owner reads version 1 before either writes. The second owner claims at expiry. Both prepare a completion with a distinguishable external outbox write and timer. Whichever append succeeds must return version 2. The other must report a concurrency conflict. Only the winning event, external record and timer may become visible through the tested reads and claims.
+
+Only the second claim may settle the continuation. The first claim races it with a retry or release, even if the first owner won the stream write. The control deliberately dispatches with the replacement attempt before the race and should fail the settlement check. The test does not invoke a physical business step or deliver a real external message.
+
+Each seed samples 100 lease durations in memory or six with databases. Both stale dispositions run for each sample. Replay fixes the generated input. The database scheduler and fresh IDs can vary. The strict [Coyote probe](../DurableProbe/Program.cs) runs the same scenario with deterministic identities, a five-second lease and a fresh in-memory provider per path. It requires both stream winners across 50 fair paths for each stale disposition. The local seed-17 run observed 36 first-owner and 14 replacement-owner commits in each set.
