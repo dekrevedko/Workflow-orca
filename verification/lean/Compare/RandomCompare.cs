@@ -4,7 +4,45 @@ using System.Text.Json;
 // edges, complete history records, or complete lease actions are removed.
 internal static class RandomCompare
 {
-    private sealed record Sample(string Kind, int[][] Graph, int[][] Steps);
+    private const int LeaseFields = 6;
+
+    private sealed record Sample(string Kind, int[][] Graph, int[][] Steps)
+    {
+        // Identifies the same command across candidate deletions and history renumbering.
+        public int[] StepIds { get; init; } = Enumerable.Range(1, Steps.Length).ToArray();
+    }
+
+    private static int Difference(int[] left, int[] right) =>
+        Enumerable.Range(0, Math.Min(left.Length, right.Length)).FirstOrDefault(i => left[i] != right[i], -1);
+
+    private static string LeaseScope(Sample sample, int index)
+    {
+        var action = index / LeaseFields;
+        return action < sample.Steps.Length
+            ? $"step {sample.StepIds[action]}, action {sample.Steps[action][0]}, field {index % LeaseFields}"
+            : $"extra output, field {index}";
+    }
+
+    private static void CheckRepeatedLeaseAction()
+    {
+        var sample = new Sample("lease", [], [[0, 1, 0], [2, 1, 1], [2, 1, 1]]);
+        var candidates = Shrinks(sample).ToArray();
+        var original = FaultScope(sample);
+        // The injected observation follows the final release even when that is a different command.
+        // Deleting the first release must preserve the failure identity. Deleting the target must lose it.
+        if (candidates.Length != 2 || FaultScope(candidates[0]) != original ||
+            FaultScope(candidates[1]) == original)
+            throw new InvalidDataException("Lease shrink changed the identity of a repeated action.");
+        Console.WriteLine("Lease shrink control preserved the original identity among identical actions.");
+
+        static string FaultScope(Sample trace)
+        {
+            var production = FenceCases.Observe(trace.Steps.SelectMany(step => step).ToArray());
+            var fault = production.ToArray();
+            fault[^1] ^= 1;
+            return LeaseScope(trace, Difference(production, fault));
+        }
+    }
 
     internal static async Task<int> Run(string[] args, Func<int[][], bool> graphAccepts,
         Func<string, IEnumerable<object>, bool, Task<string>> lean)
@@ -14,6 +52,7 @@ internal static class RandomCompare
             (args.Length == 6 && args[5] != "--negative-control"))
             throw new ArgumentException("Expected --seed <integer> --cases <1..100000> [--negative-control].");
         var negative = args.Length == 6;
+        if (negative) CheckRepeatedLeaseAction();
         var rng = new Random(seed);
         var samples = new List<Sample>();
         for (var i = 0; i < count; i++)
@@ -114,36 +153,95 @@ internal static class RandomCompare
                 var left = JsonSerializer.Deserialize<int[]>(expected) ?? throw new InvalidDataException("Missing production result.");
                 var right = JsonSerializer.Deserialize<int[]>(actual) ?? throw new InvalidDataException("Invalid Lean runtime result.");
                 mismatch = !left.SequenceEqual(right);
-                var index = Enumerable.Range(0, Math.Min(left.Length, right.Length)).FirstOrDefault(i => left[i] != right[i], -1);
-                scope = index < 0 ? "length" : s.Kind == "lease"
-                    ? $"action {s.Steps[index / 6][0]}, field {index % 6}" : $"field {index}";
+                var index = Difference(left, right);
+                if (s.Kind == "lease")
+                {
+                    var firstField = index < 0 ? Math.Min(left.Length, right.Length) : index;
+                    scope = LeaseScope(s, firstField);
+                    if (index < 0) scope += " (output length)";
+                }
+                else if (mismatch && Rejected(left) != Rejected(right))
+                {
+                    var rejectedBy = Rejected(left) ? "production" : "Lean";
+                    var rejectedPrefix = await FirstRejectedPrefix(s, turnToLean: Rejected(right));
+                    scope = rejectedPrefix == 0
+                        ? $"{rejectedBy} rejected empty prefix"
+                        : $"{rejectedBy} first rejected prefix ending at step {s.StepIds[rejectedPrefix - 1]} " +
+                          $"(record kind {s.Steps[rejectedPrefix - 1][3]})";
+                }
+                else
+                {
+                    scope = index < 0 ? "length" : $"field {index}";
+                }
             }
             return (mismatch, scope, expected, actual);
         }
 
-        async Task<string[]> Batch(bool graphs)
+        async Task<(bool mismatch, string scope, string production, string model)> CheckAt(
+            Sample sample, string stage, string? batched = null)
         {
-            var selected = samples.Where(s => (s.Kind == "graph") == graphs).ToArray();
-            var output = await lean(args[0], selected.Select(Input), !graphs);
+            try { return await Check(sample, batched); }
+            catch (Exception error)
+            {
+                throw new InvalidDataException($"{stage} failed at seed {seed}, sample {JsonSerializer.Serialize(sample)}.", error);
+            }
+        }
+
+        async Task<int> FirstRejectedPrefix(Sample sample, bool turnToLean)
+        {
+            // The full input already rejected. Probe only proper prefixes, stopping at the first rejection.
+            var prefixes = Enumerable.Range(0, sample.Steps.Length)
+                .Select(count => sample with { Steps = sample.Steps[..count], StepIds = sample.StepIds[..count] })
+                .ToArray();
+            if (!turnToLean)
+            {
+                foreach (var prefix in prefixes)
+                    if (Rejected(SchedulerRecovery.Make(prefix.Graph, prefix.Steps).Item2))
+                        return prefix.Steps.Length;
+            }
+            else if (prefixes.Length > 0)
+            {
+                var lines = await Batch(prefixes, graphs: false);
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    var result = JsonSerializer.Deserialize<int[]>(lines[i]) ??
+                        throw new InvalidDataException("Missing Lean history prefix result.");
+                    if (Rejected(result)) return i;
+                }
+            }
+            return sample.Steps.Length;
+        }
+
+        static bool Rejected(int[] result) => result is [-1];
+
+        async Task<string[]> Batch(Sample[] selected, bool graphs)
+        {
+            string output;
+            try { output = await lean(args[0], selected.Select(Input), !graphs); }
+            catch (Exception error)
+            {
+                var context = $"seed {seed}, {selected.Length} samples, starting with {JsonSerializer.Serialize(selected[0])}";
+                throw new InvalidDataException($"Lean batch execution failed at {context}.", error);
+            }
             using var reader = new StringReader(output);
-            var lines = selected.Select(_ => reader.ReadLine() ?? throw new InvalidDataException("Missing Lean output.")).ToArray();
-            if (reader.ReadLine() is not null) throw new InvalidDataException("Unexpected extra Lean output.");
+            var lines = new string[selected.Length];
+            for (var i = 0; i < selected.Length; i++)
+                lines[i] = reader.ReadLine() ?? throw new InvalidDataException(
+                    $"Missing Lean batch output at seed {seed}, response {i + 1}, sample {JsonSerializer.Serialize(selected[i])}.");
+            if (reader.ReadLine() is not null)
+                throw new InvalidDataException($"Unexpected extra Lean batch output at seed {seed}, after " +
+                    $"{selected.Length} responses, last sample {JsonSerializer.Serialize(selected[^1])}.");
             return lines;
         }
-        var graphLines = await Batch(true);
-        var runtimeLines = await Batch(false);
+        var graphLines = await Batch(samples.Where(s => s.Kind == "graph").ToArray(), graphs: true);
+        var runtimeLines = await Batch(samples.Where(s => s.Kind != "graph").ToArray(), graphs: false);
         var graphIndex = 0;
         var runtimeIndex = 0;
         var acceptedHistories = 0;
         foreach (var sample in samples)
         {
             var line = sample.Kind == "graph" ? graphLines[graphIndex++] : runtimeLines[runtimeIndex++];
-            (bool mismatch, string scope, string production, string model) first;
-            try { first = await Check(sample, line); }
-            catch (Exception error)
-            {
-                throw new InvalidDataException($"Comparison failed at seed {seed}, {JsonSerializer.Serialize(sample)}", error);
-            }
+            var first = await CheckAt(sample, "Comparison", line);
             if (sample.Kind == "history" && first.production != "[-1]") acceptedHistories++;
             if (!first.mismatch) continue;
             var minimal = sample;
@@ -159,25 +257,32 @@ internal static class RandomCompare
                         // inapplicable; never classify that as a Lean disagreement.
                         try { _ = FenceCases.Observe(candidate.Steps.SelectMany(x => x).ToArray()); }
                         catch (InvalidOperationException ex) when (ex.Message == "Missing replay receipt") { continue; }
+                        catch (Exception error)
+                        {
+                            throw new InvalidDataException($"Lease shrink failed at seed {seed}, sample " +
+                                $"{JsonSerializer.Serialize(candidate)}.", error);
+                        }
                     }
-                    var result = await Check(candidate);
+                    var result = await CheckAt(candidate, "Shrink comparison");
                     if (!result.mismatch || result.scope != first.scope) continue;
                     minimal = candidate;
                     changed = true;
                     break;
                 }
             }
-            var last = await Check(minimal);
+            var last = await CheckAt(minimal, "Minimized replay");
             if (!last.mismatch || last.scope != first.scope)
-                throw new InvalidDataException("Could not reproduce the minimized discrepancy.");
+                throw new InvalidDataException($"Could not reproduce the minimized discrepancy at seed {seed}, " +
+                    $"sample {JsonSerializer.Serialize(minimal)}.");
             if (negative && (minimal.Kind != "graph" || minimal.Graph.Length != 0 || sample.Graph.Length == 0))
-                throw new InvalidDataException("Negative control did not shrink a graph to the empty graph.");
+                throw new InvalidDataException($"Negative control did not shrink a graph to the empty graph at " +
+                    $"seed {seed}, sample {JsonSerializer.Serialize(sample)}.");
             var source = negative ? "inverted-control" : "production";
             var title = negative ? "Expected negative control" : "Disagreement";
             Console.Error.WriteLine($"{title} seed={seed} kind={sample.Kind} scope={first.scope}\n" +
                 $"original={JsonSerializer.Serialize(sample)} {source}={first.production} lean={first.model}\n" +
                 $"minimized={JsonSerializer.Serialize(minimal)} {source}={last.production} lean={last.model}\n" +
-                $"Replay: dotnet run --project \"{Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Compare.csproj"))}\" -c Release -- \"{Path.GetFullPath(args[0])}\" --seed {seed} --cases {count}" + (negative ? " --negative-control" : ""));
+                $"Replay from repository root: dotnet run --project verification/lean/Compare -c Release -- \"{Path.GetFullPath(args[0])}\" --seed {seed} --cases {count}" + (negative ? " --negative-control" : ""));
             return negative ? 0 : 1;
         }
         if (negative) throw new InvalidDataException("Negative control failed to produce a disagreement.");
@@ -200,7 +305,7 @@ internal static class RandomCompare
                 shorter = shorter.Select((step, j) =>
                     new[] { step[0], step[1] == 99 ? 99 : j + 1, step[2], step[3], step[4] }).ToArray();
             }
-            yield return sample with { Steps = shorter };
+            yield return sample with { Steps = shorter, StepIds = sample.StepIds.Where((_, j) => i != j).ToArray() };
         }
         for (var i = 0; i < sample.Graph.Length; i++)
             for (var j = 0; j < sample.Graph[i].Length; j++)

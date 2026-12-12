@@ -25,6 +25,7 @@ run_cmd do
       ``Orca.Dag.validate_iff_acyclic,
       ``Orca.Dag.validate_iff,
       ``Orca.Execution.close_details,
+      ``Orca.Execution.old_request_is_inadmissible,
       ``Orca.Execution.close_replay,
       ``Orca.Execution.append_details,
       ``Orca.Execution.append_records,

@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Orca.Dag
+import Orca.Production
 import Orca.Fence
 import Orca.Scheduler
 import Orca.Join
@@ -13,6 +14,7 @@ private def runtime (input : List Int) : Except String (List Int) :=
   | 3 :: xs => .ok (Orca.Join.check xs)
   | 4 :: xs => .ok (Orca.Recovery.check xs)
   | 5 :: xs => .ok (Orca.Fence.check xs)
+  | 12 :: xs => .ok (Orca.Production.check xs)
   | _ => .error "Expected a known runtime phase"
 
 def main (args : List String) : IO Unit := do

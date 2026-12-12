@@ -70,6 +70,18 @@ internal static class JoinCases
         Coordinator.GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static)
         ?? throw new MissingMethodException(Coordinator.FullName, name);
 
+    internal static void VerifyRecoveredOutput(DagRunNodeStateV1 node, DagRunValueV1 output)
+    {
+        object Fact(DagRunValueV1 value) => Activator.CreateInstance(FactType, WorkflowInstanceStatus.Completed, value, null)!;
+        ValidateJoined.Invoke(null, [node, Fact(output)]);
+        var bytes = "99999"u8.ToArray();
+        var other = new DagRunValueV1(true, output.ContractKey, output.CodecFormat, bytes,
+            Convert.ToHexString(SHA256.HashData(bytes)));
+        try { ValidateJoined.Invoke(null, [node, Fact(other)]); }
+        catch (TargetInvocationException ex) when (ex.InnerException is InvalidDataException) { return; }
+        throw new InvalidDataException("A different output matched a restored join.");
+    }
+
     private static object ToProductionFact(ChildFact fact)
     {
         var origin = fact.Origin is null ? null : Enum.Parse(OriginType, fact.Origin);

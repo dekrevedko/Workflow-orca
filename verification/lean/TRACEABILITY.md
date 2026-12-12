@@ -20,7 +20,7 @@ assert that the test covers every hypothesis of the theorem.
 | G08 | CP-028 | Cancellation removes pending and ready work | Recovery.cancellation_is_barrier | DurableDagRunCancellation.RequestRunCancellationAsync | InMemoryProviderCertificationTests.DagCancellationAndIntegrity_PreserveAdmissionsAndDeriveCancelledTerminal |
 | G09 | Fresh | Historical duplicate remains readable, fresh gate rejects it | Cancellation.read_write_boundary | DagRunStoreRules.Append | InMemoryProviderCertificationTests.DagCancellation_RejectsFreshBarrierOutsideRunning |
 | G10 | Fresh | Receipt replay uses the original version after ownership changes | Cancellation.receipt_precedence | DagRunStoreRules.Append | DagRunCertification.CancellationBarrierRejectsFreshWritesAsync |
-| G11 | Fresh | Duplicate host requests leave the version unchanged | Cancellation.fresh_gate_iff | DurableDagRunCancellation.Observe | DagFacadeTests.FaultedRun_ThrowsFromWaitAndCancel_KeepsPreFaultStatus_ThenRecovers |
+| G11 | Fresh | Fresh gate excludes a duplicate barrier. Host test checks unchanged version | Cancellation.fresh_gate_iff | DurableDagRunCancellation.Observe | DagFacadeTests.FaultedRun_ThrowsFromWaitAndCancel_KeepsPreFaultStatus_ThenRecovers |
 | G12 | Progression | A replaced ticket cannot authorize a later append | Fence.replaced_never_writes | DagRunStoreRules.MatchesLiveFence | FenceCases.Observe |
 | G13 | Progression | One mutation per grant, possibly two records | Fence.committed_once | DagRunStoreRules.Append | FenceCases.Observe |
 | G14 | CP-024 | Atomic terminal closure with successful nodes | Recovery.terminal_success_requires_all_succeeded | DagRunStateReducer.Apply | InMemoryProviderCertificationTests.DagLastNode_RequiresAtomicRunClosure |
@@ -35,3 +35,7 @@ assert that the test covers every hypothesis of the theorem.
 | G23 | Outcomes | Stream versions count records including terminal companions | Execution.version_coherence | DagRunStoreRules.Append | InMemoryProviderCertificationTests.DagLastNode_RequiresAtomicRunClosure |
 | G24 | Fresh | Operation identity cannot be reused for another intent | Cancellation.changed_intent_conflicts | DagRunStoreRules.Append | DagRunCertification.CancellationBarrierRejectsFreshWritesAsync |
 | G25 | Progression | Re-observing an issued lease cannot mint a fresh token | Fence.retry_preserves_grant | DagRunStoreRules.Acquire | FenceCases.Observe |
+| G26 | Progression | An old request cannot represent a new grant in the integrated model | Execution.old_request_is_inadmissible | DagRunStoreRules.Acquire | FenceCases.Observe |
+| G27 | Outcomes | Host commits have coherent stream coordinates including atomic closure | Execution.version_coherence | DagRunStoreRules.Append | HostTrace.Capture |
+| G28 | Outcomes | A successful join remains readable after an abrupt database restart | Execution.history_preserves_saved_join | DagRunStoreRules.ReadCheckpoint | DagRunCertification.DatabaseCrash.DatabaseCrashRecoveryAsync |
+| G29 | Fresh | A receipt returns the original version in the observed cancellation race | Cancellation.receipt_precedence | DagRunStoreRules.Append | DagRunCertification.Linearizability.ConcurrentCancellationLinearizesAsync |

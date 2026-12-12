@@ -22,7 +22,7 @@ def Mutation.purpose : Mutation → Purpose
   | .join .. => .childJoin
   | .cancel => .cancellation
 
-/-- Acquire takes a fresh request at the head of the logical turn queue. -/
+/-- Acquire models a fresh head request. Number requests in strictly increasing grant order. -/
 inductive Action where
   | acquire (sample owner request : Nat) (purpose : Purpose)
   | renew (sample : Nat) (ticket : Fence.Ticket)
@@ -164,7 +164,8 @@ def recover (s : State) (prefixLength : Nat) : Reply × State :=
 
 def step (s : State) : Action → Reply × State
   | .acquire sample owner request purpose =>
-    if Recovery.terminalRun s.snapshot.state then (.rejected .inadmissible, s) else
+    if Recovery.terminalRun s.snapshot.state || decide (request ≤ s.fence.current.request) then
+      (.rejected .inadmissible, s) else
     let fence := Fence.step s.fence sample (.acquire owner request)
     if fence.current = s.fence.current then (.rejected .busy, { s with fence })
     else (.granted fence.current, { s with fence, purpose := some purpose })
@@ -594,11 +595,17 @@ theorem committed_turn_cannot_write_again {s : State} {sample version resultVers
   spent_or_replaced_cannot_write (committed_turn_spent committed) actions
     laterSample laterVersion laterMutation
 
+/-- A request for a previously numbered turn never mints a new grant. -/
+theorem old_request_is_inadmissible (s : State) (sample owner request : Nat) (purpose : Purpose)
+    (old : request ≤ s.fence.current.request) :
+    step s (.acquire sample owner request purpose) = (.rejected .inadmissible, s) := by
+  simp [step, old]
+
 private theorem grant_advances_token {s : State} {sample owner request : Nat} {purpose : Purpose}
     {ticket : Fence.Ticket}
     (granted : (step s (.acquire sample owner request purpose)).1 = .granted ticket) :
     s.fence.current.token < (step s (.acquire sample owner request purpose)).2.fence.current.token := by
-  by_cases terminal : Recovery.terminalRun s.snapshot.state = true
+  by_cases terminal : (Recovery.terminalRun s.snapshot.state || decide (request ≤ s.fence.current.request)) = true
   · simp [step, terminal] at granted
   · by_cases same : (Fence.step s.fence sample (.acquire owner request)).current = s.fence.current
     · simp [step, terminal, same] at granted

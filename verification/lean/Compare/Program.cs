@@ -2,14 +2,16 @@ using System.Diagnostics;
 using System.Text.Json;
 using OrcaCore.Abstractions.Durable.Dag;
 
-if (args.Length is not (1 or 5 or 6))
+var host = args.Length == 3 && args[1] is "--host" or "--replay-trace";
+if (!host && args.Length is not (1 or 5 or 6))
 {
-    Console.Error.WriteLine("Usage: dotnet run --project verification/lean/Compare -- <Lean CLI executable> [--seed N --cases N [--negative-control]]");
+    Console.Error.WriteLine("Usage: dotnet run --project verification/lean/Compare -- <Lean CLI executable> [--seed N --cases N [--negative-control] | --host output-directory | --replay-trace file]");
     return 2;
 }
 
 try
 {
+    if (host) return await HostTrace.RunAsync(args, Run);
     if (args.Length > 1)
         return await RandomCompare.Run(args, ProductionAccepts, Run);
     var cases = Cases().ToArray();

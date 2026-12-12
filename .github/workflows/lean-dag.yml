@@ -9,6 +9,8 @@ on:
       - 'verification/tla/toolchain.json'
       - 'scripts/verification/*.ps1'
       - 'openspec/changes/verify-dag-execution-contract/**'
+      - 'openspec/changes/verify-dag-production-histories/**'
+      - 'src/OrcaCore.Providers.InMemory/**'
       - 'openspec/specs/durable-runtime/spec.md'
       - 'docs/specs/08-requirements-composition.md'
       - 'tests/OrcaCore.ProviderCertification/**'
@@ -30,6 +32,8 @@ on:
       - 'verification/tla/toolchain.json'
       - 'scripts/verification/*.ps1'
       - 'openspec/changes/verify-dag-execution-contract/**'
+      - 'openspec/changes/verify-dag-production-histories/**'
+      - 'src/OrcaCore.Providers.InMemory/**'
       - 'openspec/specs/durable-runtime/spec.md'
       - 'docs/specs/08-requirements-composition.md'
       - 'tests/OrcaCore.ProviderCertification/**'
@@ -86,6 +90,21 @@ jobs:
             if ($LASTEXITCODE) { throw "Seed $seed failed" }
           }
           dotnet run --no-build --project Compare -c Release -- .lake/build/bin/dagcheck.exe --seed 7 --cases 8 --negative-control
+      - name: Check every host transition against the Lean models
+        run: |
+          dotnet run --no-build --project Compare -c Release -- .lake/build/bin/dagcheck.exe --host "$env:RUNNER_TEMP/dag-traces"
+          if ($LASTEXITCODE) { throw 'Host refinement failed' }
+          dotnet run --no-build --project Compare -c Release -- .lake/build/bin/dagcheck.exe --replay-trace "$env:RUNNER_TEMP/dag-traces/parallel.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dag-host-traces
+          path: ${{ runner.temp }}/dag-traces/*.json
+      - name: Exercise FsCheck histories and shrink an injected receipt failure
+        run: |
+          dotnet run --project Stateful -c Release
+          if ($LASTEXITCODE) { throw 'Stateful verification failed' }
+          dotnet run --no-build --project Stateful -c Release -- --negative-control
       - name: Exercise admission and replay through the host
         run: |
           dotnet test ../../tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj -c Release --filter "FullyQualifiedName~Admission_RejectsCopiedReceiptAndRetainsTheOriginalAcrossOrdinalDeferral|FullyQualifiedName~JoinRace_LostAckThenParentCancellation_ReplaysTheCommittedJoin|FullyQualifiedName~Reconciliation_RejectsContradictoryJoinedOutput_ThenReplaysRestoredOperation|FullyQualifiedName~FaultedRun_ThrowsFromWaitAndCancel_KeepsPreFaultStatus_ThenRecovers" --logger "trx;LogFileName=host.trx" --results-directory "$env:RUNNER_TEMP/lean-host"
@@ -94,10 +113,27 @@ jobs:
           if ($report.TestRun.ResultSummary.Counters.passed -ne 4) { throw 'Expected four passing host tests' }
       - name: Check fresh cancellation writes and exact retries
         run: |
-          dotnet test ../../tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj -c Release --filter "FullyQualifiedName~DagCancellation_RejectsFreshBarrierOutsideRunning" --logger "trx;LogFileName=provider.trx" --results-directory "$env:RUNNER_TEMP/lean-provider"
+          dotnet test ../../tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj -c Release --filter "FullyQualifiedName~DagCancellation_RejectsFreshBarrierOutsideRunning|FullyQualifiedName~DagConcurrentCancellation_LinearizesRealCalls" --logger "trx;LogFileName=provider.trx" --results-directory "$env:RUNNER_TEMP/lean-provider"
           if ($LASTEXITCODE) { throw 'Provider tests failed' }
           [xml]$report = Get-Content -Raw "$env:RUNNER_TEMP/lean-provider/provider.trx"
-          if ($report.TestRun.ResultSummary.Counters.passed -ne 3) { throw 'Expected three passing provider cases' }
+          if ($report.TestRun.ResultSummary.Counters.passed -ne 5) { throw 'Expected five passing provider cases' }
+
+  mutations:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Mutate graph dependency and cycle checks
+        shell: pwsh
+        run: ./verification/lean/Invoke-Mutations.ps1 -OutputDirectory "$env:RUNNER_TEMP/dag-mutations"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dag-mutations
+          path: ${{ runner.temp }}/dag-mutations/reports/mutation-report.json
 
   distributed:
     runs-on: ubuntu-latest
@@ -111,6 +147,7 @@ jobs:
         if: always()
         with:
           name: dag-execution-tlc
+          include-hidden-files: true
           path: |
             .codex-run/dag-execution/*.json
             .codex-run/dag-execution/*/tlc.log

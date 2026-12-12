@@ -6,6 +6,9 @@ Graph validation follows
 It adds no production dependency. Lean uses repeated ready-node removal. The C# validator uses
 indegrees and a queue. Only the accept/reject decision is compared.
 
+See [phases 11–16](PRODUCTION.md) for the independent review, production trace
+checks, FsCheck histories, database restart tests, linearizability and mutation gate.
+
 ## Run locally
 
 From this directory, use Lean and Lake matching [lean-toolchain](lean-toolchain) and a
@@ -200,7 +203,9 @@ Keep the revision and SDK with a failing seed. The generator can change.
 
 A disagreement fails the run and prints the seed, original input, reduced input,
 observations and replay command. The greedy reducer removes edges, nodes or
-complete actions while preserving the first differing field or decision.
+complete actions while preserving the first differing field or decision. Lease
+steps keep their original identities. An acceptance disagreement on a history
+reports the first record rejected by the rejecting side.
 The negative control deliberately inverts graph expectations and succeeds only
 if the discrepancy reproduces on the empty graph. Early generated runs exposed
 a lease model error. Retrying a live request returns the same grant without
