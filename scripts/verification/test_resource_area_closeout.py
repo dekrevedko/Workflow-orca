@@ -90,9 +90,12 @@ def ordinary(repo, out):
         'DagScheduler_EagerlyDecodesUnusedDependencyAndPreservesNull',
         'OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.'
         'DagObservers_RecipientReplacementRejectsLateOldCleanup',
+        *('OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.'
+          f'DagCancellation_RejectsFreshBarrierOutsideRunning(scenario: {scenario})'
+          for scenario in range(3)),
     ]
     names.extend(current_additions)
-    require(len(names) == len(set(names)) == 276, 'exact current ordinary identities')
+    require(len(names) == len(set(names)) == 279, 'exact current ordinary identities')
     classes = sorted({n.split('(')[0].rsplit('.', 1)[0] for n in names})
     selector = '|'.join('FullyQualifiedName~'+n+'.' for n in classes)
     write(out/'ordinary-expectation.json', dict(sourceArchiveSha256=sha(packet.read_bytes()),
@@ -104,7 +107,7 @@ def ordinary(repo, out):
     native(['dotnet', 'test', 'tests/OrcaCore.Providers.PostgreSql.Tests', '-c', 'Release', '--no-build', '--no-restore', '--filter', 'FullyQualifiedName='+name,
         '--logger', 'trx;LogFileName=master-postgresql.trx', '--results-directory', str(out)], out/'master-postgresql.log', repo)
     results.append(dict(id='master-postgresql', **assert_trx(out/'master-postgresql.trx', [name])))
-    require(sum(r['passed'] for r in results) == 310, 'complete independent ordinary selections')
+    require(sum(r['passed'] for r in results) == 313, 'complete independent ordinary selections')
     write(out/'qualification.json', dict(status='passed', case='R08-ordinary', results=results))
     return results
 
@@ -215,7 +218,7 @@ def main():
     native(['pwsh', '-NoProfile', '-Command', "$ErrorActionPreference = 'Stop'; openspec --version; exit $LASTEXITCODE"], out/'openspec-version.log', repo)
     require((out/'openspec-version.log').read_text(encoding='utf-8-sig').strip() == '1.6.0', 'pinned OpenSpec CLI 1.6.0')
     native(['pwsh', '-NoProfile', '-Command', "$ErrorActionPreference = 'Stop'; openspec validate --all --strict; exit $LASTEXITCODE"], out/'strict.log', repo)
-    strict_items = 42
+    strict_items = 45
     require(f'Totals: {strict_items} passed, 0 failed ({strict_items} items)' in
         (out/'strict.log').read_text(encoding='utf-8-sig'), f'{strict_items} strict items')
     ordinary_out = out/'ordinary'; ordinary_out.mkdir(); regressions = ordinary(repo, ordinary_out)
@@ -224,7 +227,7 @@ def main():
         git('rev-parse', 'HEAD^{tree}').decode().strip() == tree, 'exact-head clean closeout')
     for row in rows: require(sha((repo/row['path']).read_bytes()) == row['workingSha256'], 'final input byte identity '+row['path'])
     write(out/'qualification.json', dict(schemaVersion=1, status='passed', case='R08-head-readiness', sourceRevision=source,
-        sourceTree=tree, sourceClean=True, scope='Build/feed/installed/Infrastructure/strict/310 ordinary/input-gate qualification only; 23 area lanes and inherited/final hosted checks are separately mandatory',
+        sourceTree=tree, sourceClean=True, scope='Build/feed/installed/Infrastructure/strict/313 ordinary/input-gate qualification only; 23 area lanes and inherited/final hosted checks are separately mandatory',
         infrastructure=infrastructure, strictItems=strict_items, ordinary=regressions, candidateNegatives=negatives, entrypointChecks=entries,
         sourcePaths=len(rows), distinctGitBlobs=len({r['gitOid'] for r in rows})))
     print('R08 exact-head readiness passed; separate resource/inherited/final-HEAD hosted gates remain.', flush=True)

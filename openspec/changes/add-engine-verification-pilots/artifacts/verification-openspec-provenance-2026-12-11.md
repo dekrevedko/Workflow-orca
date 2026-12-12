@@ -1,21 +1,21 @@
 # Engine verification provenance
 
-The engine pilots add two verification requirements outside the canonical product specification. All 279 prior records are unchanged, including the pending provider cancellation requirement.
+The engine pilots add two verification requirements outside the canonical product specification. All 279 prior records are unchanged, including the synchronized DAG cancellation requirement from PR #68.
 
 - record rows: 281
-- record bytes: 74,813
-- record SHA-256: `ff5a5518734e2680f6ef575bda40d218d31f35b030e693cff8ba67d19c1ea6e7`
-- synchronized operations: 218
-- pending canonical operations: 1
+- record bytes: 74,873
+- record SHA-256: `1f2eeebe8af4e259290c38cb40ea140d09ad34efae1d665a39b8eb8623e22426`
+- synchronized operations: 219
+- pending canonical operations: 0
 - declared new-capability requirements outside the canonical set: 14
-- semantic approval eligible: no
+- semantic approval eligible: yes
 
 | State | Count |
 |---|---:|
-| `Synchronized` | 218 |
+| `Synchronized` | 219 |
 | `SupersededByApprovedSuccessor` | 48 |
 | `SupersededByOwnerAuthorizedCandidate` | 0 |
-| `PendingAddition` | 1 |
+| `PendingAddition` | 0 |
 | `PendingAddedCanonicalConflict` | 0 |
 | `PendingModification` | 0 |
 | `PendingRemoval` | 0 |
@@ -27,7 +27,3 @@ The engine pilots add two verification requirements outside the canonical produc
 - capability directories: 73
 - record bytes: 5,877
 - SHA-256: `caa7d90759f38487e4fa2084927a208433fe92a93f261e008fcc988476c46f17`
-
-| Capability | Pending | Synchronization owner |
-|---|---:|---|
-| `durable-persistence-and-outbox` | 1 | verify-dag-execution-contract task 5.1 |

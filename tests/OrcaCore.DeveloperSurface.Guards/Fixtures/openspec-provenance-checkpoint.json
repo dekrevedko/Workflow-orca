@@ -2,17 +2,10 @@
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
   "recordCount": 281,
-  "recordBytes": 74813,
-  "recordSha256": "ff5a5518734e2680f6ef575bda40d218d31f35b030e693cff8ba67d19c1ea6e7",
-  "semanticApprovalEligible": false,
-  "pendingCanonicalOperations": [
-    {
-      "capability": "durable-persistence-and-outbox",
-      "count": 1,
-      "turnsGreenChange": "verify-dag-execution-contract",
-      "turnsGreenTask": "5.1"
-    }
-  ],
+  "recordBytes": 74873,
+  "recordSha256": "1f2eeebe8af4e259290c38cb40ea140d09ad34efae1d665a39b8eb8623e22426",
+  "semanticApprovalEligible": true,
+  "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -229,7 +222,7 @@
   "capabilityDirectoryBytes": 5877,
   "capabilityDirectorySha256": "caa7d90759f38487e4fa2084927a208433fe92a93f261e008fcc988476c46f17",
   "artifactPath": "openspec/changes/add-engine-verification-pilots/artifacts/verification-openspec-provenance-2026-12-11.md",
-  "artifactNormalizedSha256": "a351cf7c67ad585994c18b84f02c87328277faac045ebab6726049a83346d4cb",
+  "artifactNormalizedSha256": "574f50008ed69d52b14a03300ea13394495657ac77b6e5e9d31b3da51ab9290e",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",
