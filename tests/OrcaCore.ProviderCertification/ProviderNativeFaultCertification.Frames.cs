@@ -145,7 +145,7 @@ public static class ProviderNativeFaultFrameAssertions
         AssertPending(notice, sqlServer);
     }
 
-    private static OutboxWrite Outbox(JsonElement row, bool sqlServer) => sqlServer
+    internal static OutboxWrite Outbox(JsonElement row, bool sqlServer) => sqlServer
         ? row.GetProperty("write").Deserialize<OutboxWrite>(Web)!
         : new(new(row.GetProperty("outbox_record_id").GetGuid()), row.GetProperty("kind").GetString()!, row.GetProperty("payload").GetBytesFromBase64())
         {
@@ -153,7 +153,7 @@ public static class ProviderNativeFaultFrameAssertions
             DagRunSubscriptionId = NullableGuid(row, "dag_run_subscription_id"), DispatchAttempt = row.GetProperty("dispatch_attempt").GetInt32()
         };
     private static Guid? NullableGuid(JsonElement row, string field) => row.GetProperty(field).ValueKind == JsonValueKind.Null ? null : row.GetProperty(field).GetGuid();
-    private static void AssertPending(JsonElement row, bool sqlServer)
+    internal static void AssertPending(JsonElement row, bool sqlServer)
     {
         if (sqlServer) Assert.Equal(0, row.GetProperty("state").GetInt32());
         else Assert.Equal("Pending", row.GetProperty("state").GetString());

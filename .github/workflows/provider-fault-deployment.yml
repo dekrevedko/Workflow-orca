@@ -130,3 +130,34 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           path: .codex-run/provider-fault
+
+  promotion-recovery:
+    name: P05 native and source controls (${{ matrix.provider }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [PostgreSql, SqlServer]
+    steps:
+      - name: Preserve source bytes
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Certify host-local hint loss, replay and competing recovery
+        run: python scripts/verification/provider_promotion_qualification.py --provider ${{ matrix.provider }} --output .codex-run/provider-fault/P05 --expected-head ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: provider-fault-P05-${{ matrix.provider }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          include-hidden-files: true
+          path: .codex-run/provider-fault/P05
