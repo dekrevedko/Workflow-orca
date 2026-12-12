@@ -16,8 +16,11 @@ RECOVERY = 'src/OrcaCore.Engine.Durable/Execution/DurableScopedReservationRecove
 CONTROLS = (
     ('queue', COLD, HOSTING + 'ResourceLeases/SerializedResourceGovernanceAggregate.cs',
      'QueuePromotions(admissions, promoted);', 1, '// P05: omit the local enqueue after committing the promotion.', 'P05.EmittedOwner'),
-    ('sweep', COLD, RECOVERY, 'if (!IsPendingReservation(obligation) ||', 1,
-     'if (IsPendingReservation(obligation) ||', 'P05.ColdSweepAdopted'),
+    ('sweep', COLD, RECOVERY,
+     '''var owner = ReadOwner(checkpoint, envelope, obligation);
+                if (await TryAdoptAsync(checkpoint, envelope, obligation, owner, processor, clock, cancellationToken)
+                        .ConfigureAwait(false)) break;''', 1,
+     '_ = ReadOwner(checkpoint, envelope, obligation);', 'P05.ColdSweepAdopted'),
     ('drain', RACE, HOSTING + 'Services/OrcaCoreContinuationPumpHostedService.cs',
      'if (promotionPump is not null)\n            await promotionPump.DrainAsync(value.ContinuationPumpBatchSize, admissionToken, drainToken).ConfigureAwait(false);', 1,
      '_ = promotionPump;', 'P05.CurrentHintProposed'),
@@ -83,6 +86,9 @@ def validate_failure(row, discriminator):
     stdout = row.findtext('t:Output/t:StdOut', namespaces=gate.NS) or ''
     trace = [json.loads(line.strip()) for line in stdout.splitlines() if line.strip().startswith('{"phase":')]
     cuts = {(item['phase'], item['data'].get('root')) for item in trace}
+    starts = [(item['data']['root'], item['data']['data']['service']) for item in trace if item['phase'] == 'service-start']
+    stops = [(item['data']['root'], item['data']['data']['service']) for item in trace if item['phase'] == 'service-stop']
+    gate.require(starts and sorted(starts) == sorted(stops), 'P05 unjoined service roots')
     required = {
         'P05.EmittedOwner': ('promotion-applied', 'producer'),
         'P05.ColdSweepAdopted': ('sweep-completed', 'cold-sweep'),
@@ -90,6 +96,14 @@ def validate_failure(row, discriminator):
         'P05.StaleHintNoActivation': ('replay-drained', 'stale-hint'),
     }
     gate.require(required[discriminator] in cuts, 'Missing completed cut for ' + discriminator)
+    if discriminator == 'P05.ColdSweepAdopted':
+        emitted = [item['data']['data'] for item in trace if item['phase'] == 'emitted-hint' and item['data']['root'] == 'producer']
+        gate.require(len(emitted) == 1, 'P05 cold omission lacks emitted durable owner')
+        instance = emitted[0]['InstanceId']
+        reads = [item['data']['data'] for item in trace if item['phase'] == 'checkpoint-read' and item['data']['root'] == 'cold-sweep']
+        proposals = [item for item in trace if item['phase'] == 'acquisition-proposal' and item['data']['root'] == 'cold-sweep']
+        gate.require(any(read['id'] == instance for read in reads) and not proposals and
+                     ('promotion-applied', 'producer') in cuts, 'P05 cold omission lacks target read or made a proposal')
     if discriminator == 'P05.StaleHintNoActivation':
         gate.require(('acquisition-proposal', 'stale-hint') in cuts, 'No wrong adoption observed')
 

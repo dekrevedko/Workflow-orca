@@ -170,6 +170,8 @@ jobs:
           python-version: '3.12'
       - name: Remove each native claim attempt comparator and restore passing flanks
         run: python scripts/verification/provider_restart_source_controls.py --output .codex-run/provider-fault/P04-source-controls --expected-head ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Remove SQL body-error preservation and require its nine exact failures
+        run: python scripts/verification/provider_sql_lifetime_controls.py --output .codex-run/provider-fault/P04-lifetime-controls --expected-head ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

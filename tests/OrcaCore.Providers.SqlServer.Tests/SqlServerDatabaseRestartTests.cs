@@ -5,6 +5,7 @@ using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using DotNet.Testcontainers.Builders;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.SqlClient.Diagnostics;
@@ -199,9 +200,59 @@ public sealed class SqlServerDatabaseRestartTests
             lifetime.Stage = "writer-outcome";
             var writerOutcome = await observedWriter; lifetime.WriterError = writerOutcome; lifetime.WriterJoined = true;
             TestContext.Current.TestOutputHelper!.WriteLine("P04_WRITER_DIAGNOSTIC=" + (writerOutcome?.ToString() ?? "<successful append>"));
-            TestContext.Current.TestOutputHelper!.WriteLine("P04_WRITER_COMMAND_DIAGNOSTICS=" + JsonSerializer.Serialize(writerDiagnostics.Receipt()));
+            TestContext.Current.TestOutputHelper!.WriteLine("P04_WRITER_COMMAND_DIAGNOSTICS=" + JsonSerializer.Serialize(writerDiagnostics.Receipt(writerOutcome)));
             normalWriterReceiptPrinted = true;
             var native = Assert.IsType<SqlException>(writerOutcome);
+            Assert.NotEqual(Guid.Empty, native.ClientConnectionId);
+            Assert.True(writerDiagnostics.IsSameCommandError(native), "[P04.WriteCleanup] Primary must be the observed native command error.");
+            var cleanup = Assert.IsType<SqlServerWriteLifetime.CleanupDiagnostics>(SqlServerWriteLifetime.GetCleanupDiagnostics(native));
+            var writeCleanup = new
+            {
+                tag, clientConnectionId = native.ClientConnectionId,
+                primary = new { innerType = native.InnerException?.GetType().FullName,
+                    errors = native.Errors.Cast<SqlError>().Select(e => new { number = e.Number, @class = e.Class, state = e.State, message = e.Message }).ToArray() },
+                schemaVersion = cleanup.SchemaVersion, transactionAttempted = cleanup.TransactionAttempted,
+                connectionAttempted = cleanup.ConnectionAttempted, reportingFailure = cleanup.ReportingFailure,
+                failures = cleanup.Failures.Select(row => new
+                {
+                    phase = row.Phase, type = row.Error.GetType().FullName, message = row.Error.Message,
+                    innerType = row.Error.InnerException?.GetType().FullName, stack = row.Error.StackTrace
+                }).ToArray()
+            };
+            TestContext.Current.TestOutputHelper!.WriteLine("P04_SQL_WRITE_CLEANUP=" + JsonSerializer.Serialize(writeCleanup));
+            Assert.Equal(1, cleanup.SchemaVersion);
+            Assert.True(cleanup.TransactionAttempted && cleanup.ConnectionAttempted);
+            Assert.Null(cleanup.ReportingFailure);
+            Assert.True(cleanup.Failures.Count <= 1, "[P04.WriteCleanup] Unexpected cleanup failures.");
+            foreach (var failure in cleanup.Failures)
+            {
+                Assert.Equal("transaction", failure.Phase);
+                var secondary = failure.Error;
+                var rollbackNre = secondary.GetType() == typeof(NullReferenceException);
+                if (rollbackNre)
+                {
+                    Assert.True(CleanEndOfStream(native, writer: true), "[P04.WriteCleanup] Rollback NRE requires the exact measured Linux primary.");
+                    Assert.Equal("Object reference not set to an instance of an object.", secondary.Message);
+                }
+                else
+                {
+                    Assert.IsType<InvalidOperationException>(secondary);
+                    Assert.Equal("Invalid operation. The connection is closed.", secondary.Message);
+                }
+                Assert.Null(secondary.InnerException);
+                var expectedFrames = new List<string>();
+                if (!rollbackNre) expectedFrames.Add("Microsoft.Data.SqlClient.SqlInternalConnectionTds.ValidateConnectionForExecute(SqlCommand command)");
+                expectedFrames.AddRange(["Microsoft.Data.SqlClient.SqlInternalTransaction.Rollback()",
+                    "Microsoft.Data.SqlClient.SqlInternalTransaction.Dispose(Boolean disposing)",
+                    "Microsoft.Data.SqlClient.SqlInternalTransaction.Dispose()",
+                    "Microsoft.Data.SqlClient.SqlTransaction.Dispose(Boolean disposing)", "System.Data.Common.DbTransaction.DisposeAsync()"]);
+                var actualFrames = Regex.Matches(secondary.StackTrace ?? string.Empty, @"(?m)^\s+at ([^\r\n]+)")
+                    .Select(match => match.Groups[1].Value).ToArray();
+                Assert.Equal(expectedFrames, actualFrames.Take(expectedFrames.Count));
+                Assert.True(actualFrames.Length > expectedFrames.Count &&
+                    actualFrames[expectedFrames.Count].StartsWith("OrcaCore.Providers.SqlServer.Internal.SqlServerWriteLifetime.", StringComparison.Ordinal) &&
+                    actualFrames[expectedFrames.Count].Contains('('), "[P04.WriteCleanup] Missing production lifetime frame.");
+            }
             TestContext.Current.TestOutputHelper!.WriteLine("P04_WRITER_ERRORS=" + string.Join(";", native.Errors.Cast<SqlError>().Select(e => $"{e.Number}/{e.Class}/{e.State}/{e.Message}")));
             Assert.DoesNotContain(native.Errors.Cast<SqlError>(), e => e.Number is -2 or 51004);
             Assert.True(native.Number is 53 or 233 or 10054 or 10061 or 596 || CleanEndOfStream(native, writer: true), "[P04.NativeTransport] The killed writer requires an actual primary native connection/transport failure.");
@@ -234,7 +285,7 @@ public sealed class SqlServerDatabaseRestartTests
                 outageInnerExceptionType = outage.InnerException?.GetType().FullName, writerInnerExceptionType = native.InnerException?.GetType().FullName,
                 outageErrors = outage.Errors.Cast<SqlError>().Select(e => new { e.Number, e.Class, e.State, e.Message }),
                 writerErrors = native.Errors.Cast<SqlError>().Select(e => new { e.Number, e.Class, e.State, e.Message }),
-                writerCommandDiagnostics = writerDiagnostics.Receipt() });
+                writerCommandDiagnostics = writerDiagnostics.Receipt(native), writeCleanup });
             lifetime.Stage = "complete";
         }
         async Task Append() => Assert.True((await originalA.AppendAsync(scenario.Candidate, writerStop.Token)).IsSuccess);
@@ -410,12 +461,15 @@ public sealed class SqlServerDatabaseRestartTests
         }
         public void OnCompleted() { }
         public void OnError(Exception error) => observerErrors.Enqueue(error.GetType().FullName + ": " + error.Message);
-        internal object Receipt() => new
+        internal bool IsSameCommandError(Exception error) => observations.Any(row => row.Stage == "Error" &&
+            row.OperationId != Guid.Empty && row.SameCommand && ReferenceEquals(row.Error, error));
+        internal object Receipt(Exception? primary = null) => new
         {
             diagnosticOnly = true, tag, instance, observerErrors = observerErrors.ToArray(), observations = observations.Select(row => new
             {
                 row.Sequence, row.Stage, row.OperationId, row.ConnectionId, row.TransactionId, row.CommandIdentity, row.Statement, row.PayloadSha256, row.SameCommand,
                 correlated = row.OperationId != Guid.Empty && row.SameCommand,
+                sameWriterError = row.Error is not null && ReferenceEquals(row.Error, primary),
                 errorType = row.Error?.GetType().FullName, error = row.Error?.ToString(),
                 native = row.Error is SqlException sql ? new { sql.ClientConnectionId, errors = sql.Errors.Cast<SqlError>().Select(e => new { e.Number, e.Class, e.State, e.Message }) } : null
             }).ToArray()

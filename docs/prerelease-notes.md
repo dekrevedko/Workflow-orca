@@ -1,3 +1,14 @@
+## Unreleased — SQL Server write failure diagnostics
+
+SQL Server document writes now preserve a native SQL exception from the acquired
+transaction body when transaction or connection cleanup also fails. The original
+exception object and stack remain visible. When the diagnostic slot is available,
+cleanup attempts and secondary errors are attached under
+`OrcaCore.SqlServer.DocumentWriteCleanup.v1` in its `Data`.
+Acquisition failures, cancellation, domain failures and standalone cleanup failures
+retain their existing exception precedence. This affects workflow, pool and
+governance document writes. It adds no automatic retry or commit-outcome guarantee.
+
 ## Unreleased — DAG recovery and durable snapshot origin
 
 DAG reconciliation now retains an integrity fault when an already joined child's
