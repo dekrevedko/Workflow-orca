@@ -117,7 +117,7 @@ internal static class OwnershipSchedules
             "The producer did not keep the terminal instance owned.");
         releaseProducer.SetResult();
         await producer;
-        var completed = await host.StopAsync(schedule == ShutdownSchedule.ConcurrentEviction ? Timeout.InfiniteTimeSpan : TimeSpan.Zero);
+        var completed = await host.StopAsync(holdLane ? TimeSpan.Zero : Timeout.InfiniteTimeSpan);
         for (var attempt = 0; attempt < 100 && completed is EphemeralHostShutdownResult.Incomplete; attempt++)
         {
             await Task.Yield();
