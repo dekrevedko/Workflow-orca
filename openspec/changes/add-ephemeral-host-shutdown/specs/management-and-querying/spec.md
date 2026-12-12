@@ -2,7 +2,13 @@
 
 ### Requirement: Ephemeral host shutdown closes admission atomically
 One host-scoped Open-to-Closed boundary SHALL irreversibly close new business
-admission without cancellation or producer sealing. ApplicationStopping, read from
+admission without cancellation or producer sealing.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+ApplicationStopping, read from
 its token state independently of callback ordering, SHALL establish only Closed.
 Raw abortive disposal SHALL likewise only close, not initiate cancellation/join.
 Only an admitted public StopAsync or the engine's own hosted StopAsync SHALL move
@@ -110,7 +116,13 @@ producer is sealed: admitted registrations/queued starts, commands/queries/waits
 turns; physical root/branch/item attempts and capacity release; retry/resource/yield
 continuations; first cancellation dispatches and their handlers; entered workflow,
 step-timeout and stuck-step timer callbacks and dispatch; retention sweeps and all
-commit/notification/cleanup handoffs. A successor SHALL acquire ownership before
+commit/notification/cleanup handoffs.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+A successor SHALL acquire ownership before
 its predecessor releases it. Pre-existing output waiters SHALL keep their pins until
 their normal detached terminal result or local cancellation. Runtime cancellation
 and provisional abort SHALL preserve existing immutable workflow terminal states.
@@ -166,7 +178,13 @@ engine-owned work; it SHALL NOT imply a live query or service-resolution permiss
 
 ### Requirement: Incomplete ephemeral host shutdown preserves truthful ownership
 DeadlineElapsed, ObservationCancelled and ShutdownFaulted SHALL be explicit incomplete
-reasons in the closed result. Its PendingWorkCount SHALL be a detached nonnegative
+reasons in the closed result.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Its PendingWorkCount SHALL be a detached nonnegative
 count of outstanding host quiescence obligations, not unique physical bodies,
 threads, retained instances or bytes; Incomplete SHALL retain at least one actual
 or faulted proof obligation. An accounting/sealing fault SHALL retain such an
@@ -203,7 +221,13 @@ metric label or dependency, and diagnostic failures SHALL be contained.
 - **THEN** every observation returns Incomplete(ShutdownFaulted) with the retained proof obligation; apparent empty runtime data cannot turn it into Completed
 
 ### Requirement: Repeated ephemeral host shutdown observes one irreversible stop
-All stop observers SHALL join one host-scoped irreversible operation. Validation and
+All stop observers SHALL join one host-scoped irreversible operation.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Validation and
 pre-admission cancellation SHALL follow the surface contract. After admission, local
 cancellation or monotonic timeout SHALL only detach that observer and its timer/
 registration; it SHALL NOT reopen admission, cancel another observer or discard shared

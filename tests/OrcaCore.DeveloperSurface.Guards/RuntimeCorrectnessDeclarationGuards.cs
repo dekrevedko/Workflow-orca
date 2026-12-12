@@ -192,6 +192,6 @@ public sealed class RuntimeCorrectnessDeclarationGuards
     }
 
     private static JsonDocument Read(string root, string path) => JsonDocument.Parse(Text(root, path));
-    private static string Text(string root, string path) => File.ReadAllText(Path.Combine(root, path)).Replace("\r\n", "\n");
+    private static string Text(string root, string path) => OpenSpec24History.ReadAllText(Path.Combine(root, path)).Replace("\r\n", "\n");
     private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }

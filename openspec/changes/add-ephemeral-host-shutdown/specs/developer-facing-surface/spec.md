@@ -1,6 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: Ephemeral host shutdown has one supported observation contract
+The ephemeral engine SHALL own the shutdown observation contract defined below.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** reviewing a public API or consumer against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 `OrcaCore.Engine.Ephemeral` SHALL own exactly the following new public declarations
 in namespace `OrcaCore.Hosting`, with the shown construction restrictions and no
 additional members, record-generated surface, public constructor or extension:
@@ -113,6 +119,11 @@ SHALL be added.
 ### Requirement: Ephemeral host shutdown preserves dependency ownership
 One application-owned session/supervisor SHALL serialize provider/host disposal and
 retain the root, relevant scopes and external step dependencies until Completed.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** reviewing a public API or consumer against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 After Completed, the owner SHALL finish other hosted-service stopping before disposal;
 no engine-owned step, callback, turn, serializer/notification or continuation SHALL
 then access those dependencies. Incomplete SHALL NOT authorize disposal or capacity

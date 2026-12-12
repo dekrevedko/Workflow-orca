@@ -18,7 +18,13 @@ identity.
 
 ### Requirement: Out-of-order events can be buffered and later consumed
 Durable ingress SHALL persist an accepted direct or correlation event even when no matching wait is
-active. Acceptance and wait registration/claim SHALL serialize so either the oldest eligible event
+active.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking event routing and wait ownership against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Acceptance and wait registration/claim SHALL serialize so either the oldest eligible event
 by durable acceptance order is consumed or it remains pending. Timeout, cancellation, host loss,
 or a failed consumption commit SHALL NOT silently delete an unmatched accepted event. V1 SHALL
 apply no automatic pending-event TTL; unresolved or terminal-target records SHALL remain observable
@@ -35,6 +41,11 @@ process-local and SHALL make no durable broker-acknowledgement promise.
 
 ### Requirement: Duplicate event delivery does not resume twice
 Durable event identity SHALL be global `EventId` plus the normalized complete envelope fingerprint.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking event routing and wait ownership against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 Identity comparison SHALL precede current route or target-state evaluation. Redelivery of identical
 normalized bytes SHALL return `Duplicate` even after the target progresses or terminalizes; reuse of
 the same `EventId` with different normalized bytes SHALL return
@@ -54,7 +65,13 @@ including fanout targets, SHALL commit at most one workflow transition.
 `InstanceId`; correlation within one `DefinitionId`; committed-snapshot fanout within one
 `DefinitionId`; or exact-definition start-or-deliver containing `DefinitionId`,
 `DefinitionVersion`, `StartIdempotencyKey`, and fixed-codec workflow input distinct from the event
-payload. `IWorkflowEventIngress.AcceptAsync` SHALL return the closed
+payload.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking event routing and wait ownership against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+`IWorkflowEventIngress.AcceptAsync` SHALL return the closed
 `Accepted`/`Duplicate`/`Rejected(WorkflowEventAcceptanceRejection)` union. Only `Accepted` and
 `Duplicate` SHALL mean OrcaCore durably owns the complete envelope and route intent and an upstream
 broker MAY acknowledge. A rejection SHALL commit no envelope ownership or partial fanout target set.

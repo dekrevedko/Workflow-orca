@@ -20,7 +20,13 @@ result bridge, alias, or tombstone SHALL expose this scheduling decision.
 ## MODIFIED Requirements
 
 ### Requirement: Interpreter executes control flow deterministically
-The runtime SHALL interpret each selected fiber through one linear instruction position. It SHALL
+The runtime SHALL interpret each selected fiber through one linear instruction position.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking state transitions against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+It SHALL
 represent supported nested `If` through explicit conditional continuations and supported root
 `Parallel`/`ForEach` through explicit single-entry/single-exit scopes. Equivalent fixed child
 inputs and results SHALL produce the same post-join state regardless of child completion

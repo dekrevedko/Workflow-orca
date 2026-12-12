@@ -1,7 +1,13 @@
 ## MODIFIED Requirements
 
 ### Requirement: Completion waits are notification-driven and race-free
-Verification SHALL prove `WorkflowInstanceHandle<TOutput>.WaitForOutputAsync`, the `WorkflowStartResult<WorkflowInstanceHandle<TOutput>>` helper of the same name, and `DagRunHandle.WaitForTerminalAsync` observe completion without missing a registration race. Workflow output subscribes before its first authoritative output read. A pending DAG wait attaches to a shared observation at the observed version or subscribes and rechecks. An initial terminal or integrity-fault result requires no subscription. Tests SHALL prove typed saturation after a denied initial registration or renewal and authoritatively recheck terminal and integrity-fault precedence. Ephemeral output and DAG terminal waits SHALL be verified without periodic reads. Durable workflow output verification SHALL prove the one-second refresh bound under a controlled clock after a pending read completes, including remote terminal state and suppressed hints. Terminal state committed before, during, or after notification registration SHALL be observed without a missed wakeup. Caller cancellation SHALL cancel only the local wait and SHALL NOT mutate workflow, DAG-run, or child cancellation state.
+Verification SHALL prove `WorkflowInstanceHandle<TOutput>.WaitForOutputAsync`, the `WorkflowStartResult<WorkflowInstanceHandle<TOutput>>` helper of the same name, and `DagRunHandle.WaitForTerminalAsync` observe completion without missing a registration race.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Workflow output subscribes before its first authoritative output read. A pending DAG wait attaches to a shared observation at the observed version or subscribes and rechecks. An initial terminal or integrity-fault result requires no subscription. Tests SHALL prove typed saturation after a denied initial registration or renewal and authoritatively recheck terminal and integrity-fault precedence. Ephemeral output and DAG terminal waits SHALL be verified without periodic reads. Durable workflow output verification SHALL prove the one-second refresh bound under a controlled clock after a pending read completes, including remote terminal state and suppressed hints. Terminal state committed before, during, or after notification registration SHALL be observed without a missed wakeup. Caller cancellation SHALL cancel only the local wait and SHALL NOT mutate workflow, DAG-run, or child cancellation state.
 
 #### Scenario: Terminal commit races output and DAG wait registration
 - **WHEN** terminal output or a terminal DAG snapshot commits at every register/recheck interleaving
@@ -25,7 +31,13 @@ Verification SHALL prove `WorkflowInstanceHandle<TOutput>.WaitForOutputAsync`, t
 
 Verification SHALL exercise atomic final-slot admission across two independent stores, live
 renewal at the limit, expiry and new admission, isolation between runs, and the existing cursor,
-claim and append races on each retained provider. Hosted tests SHALL prove that simultaneous
+claim and append races on each retained provider.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Hosted tests SHALL prove that simultaneous
 waiters at one host and version share a subscription, that individual cancellation preserves
 other waiters, and that last-caller cleanup cannot remove a new observation. A controlled clock
 SHALL force a shared lease expiry, replacement admission and denied renewal with both caller roles

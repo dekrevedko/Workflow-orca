@@ -50,17 +50,17 @@ public sealed partial class OpenSpecCorpusGuards
 
         var approved = DagFacadeApprovedHistory.TextAt(root, DurableStateQueryProposal, delta);
         approved.Should().StartWith(header);
-        NormalizeLineEndings(File.ReadAllText(Path.Combine(root, delta))).Should().Be(approved);
+        NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, delta))).Should().Be(approved);
         foreach (var (path, expected) in DurableStateQueryDeclarations)
         {
-            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+            var current = NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, path)));
             Sha256(BeforeV1ReleaseStatus(root, path,
                 BeforeDagCoveragePrereleaseNotes(root, path, current, requireCurrent: true)))
                 .Should().Be(expected, "the reviewed durable state-query declaration at {0}", path);
         }
 
         var prior = DagFacadeApprovedHistory.TextAt(root, DurableStateQueryProposal, DurableStateQueryCanonical);
-        NormalizeLineEndings(File.ReadAllText(Path.Combine(root, DurableStateQueryCanonical)))
+        NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, DurableStateQueryCanonical)))
             .Should().Be(prior + "\n" + approved[header.Length..]);
     }
 }

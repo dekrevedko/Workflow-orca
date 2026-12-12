@@ -38,10 +38,12 @@ Semantic approval eligibility remains false. The SQLite [earlier drafts](../../o
 are retained as comparison material. No package, release, implementation or archival action
 is activated by completing the planning artifacts.
 
-## OpenSpec compatibility on 2026-12-12
+## Original OpenSpec compatibility findings
 
-Use 1.6.0 for this baseline. Both the [installed-package workflow](../../.github/workflows/resource-installed.yml)
-and [R08 verification](../../scripts/verification/test_resource_area_closeout.py) check the exact CLI version.
+See the [2.4 migration](openspec-2-4-migration.md) for the subsequent fixes and validation instructions.
+
+At the planning checkpoint, both the [installed-package workflow](../../.github/workflows/resource-installed.yml)
+and [R08 verification](../../scripts/verification/test_resource_area_closeout.py) checked the exact CLI version.
 The 1.6.0 strict check passed 44/44 on master and 48/48 with these proposals.
 
 An isolated 2.4.0 trial failed the same 37 existing items on both trees. All four new

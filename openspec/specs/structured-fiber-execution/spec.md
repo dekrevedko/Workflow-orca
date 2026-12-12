@@ -1,7 +1,7 @@
 # structured-fiber-execution Specification
 
 ## Purpose
-TBD - created by archiving change adopt-structured-fiber-execution. Update Purpose after archive.
+Define how workflows compile into stable plans, how the runtime schedules fibers and joins, and how structured execution preserves ordering and bounded concurrency.
 ## Requirements
 
 ### Requirement: Definitions compile to stable executable plans
@@ -26,7 +26,13 @@ The compiler SHALL emit stable structural continuation instructions for authored
 - **THEN** the plan contains explicit scope join and scope exit positions used for terminal-result collection, cleanup, merge, and parent continuation
 
 ### Requirement: Structured scopes preserve the parent fiber
-Every accepted root fan-out construct SHALL compile to a single-entry/single-exit execution scope. Starting a scope SHALL suspend and preserve the parent fiber, release its execution-path token, and resume the same parent fiber only after the scope reaches its join outcome and the parent reacquires a token. Starting fixed root `Parallel` SHALL create every authored branch fiber with deterministic identity before scheduling any branch; there SHALL be no separate branch or live-fiber admission resource. Starting root `ForEach` SHALL commit its finite item metadata and create item fibers only through its separate bounded admitted-item rule.
+Every accepted root fan-out construct SHALL compile to a single-entry/single-exit execution scope.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating structured execution against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Starting a scope SHALL suspend and preserve the parent fiber, release its execution-path token, and resume the same parent fiber only after the scope reaches its join outcome and the parent reacquires a token. Starting fixed root `Parallel` SHALL create every authored branch fiber with deterministic identity before scheduling any branch; there SHALL be no separate branch or live-fiber admission resource. Starting root `ForEach` SHALL commit its finite item metadata and create item fibers only through its separate bounded admitted-item rule.
 
 #### Scenario: Hand-built nested fan-out reaches compilation
 - **WHEN** a stale or manually constructed graph places `Parallel`, `ForEach`, or `While` inside a nested, branch, item, or leased body
@@ -109,14 +115,26 @@ Ephemeral `ForEach` SHALL compile to a dynamic execution scope whose stable orde
 - **THEN** an authored merge may inspect the complete ordered success/failure outcome list, while a resultless overload leaves parent state unchanged and exposes status through management
 
 ### Requirement: Merge is explicit, deterministic, and side-effect free
-Every `WhenAll` or `WhenAllOutcomes` scope SHALL declare exactly one merge operation. `WhenAll` merge SHALL receive successful branch or item results in stable authored/index order and run only when all children succeed. `WhenAllOutcomes` merge SHALL receive one immutable success-or-failure outcome for every child in the same stable order after all children become terminal. Either merge SHALL execute without asynchronous work or external side effects and SHALL replace the preserved parent state as one logical committed transition.
+Every `WhenAll` or `WhenAllOutcomes` scope SHALL declare exactly one merge operation.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating structured execution against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+`WhenAll` merge SHALL receive successful branch or item results in stable authored/index order and run only when all children succeed. `WhenAllOutcomes` merge SHALL receive one immutable success-or-failure outcome for every child in the same stable order after all children become terminal. Either merge SHALL execute without asynchronous work or external side effects and SHALL replace the preserved parent state as one logical committed transition.
 
 #### Scenario: Host crashes around merge
 - **WHEN** a host crashes before or after the merge commit
 - **THEN** replay either executes the uncommitted merge from persisted ordered inputs or observes the committed merged state without rerunning completed child bodies
 
 ### Requirement: Join policies define one scope outcome
-`WhenAll` SHALL wait for every branch or item to become terminal, SHALL merge once only when all succeed, and otherwise SHALL fail after all finish without automatically cancelling siblings. One failure SHALL be preserved directly; multiple failures SHALL become `SFE-JOIN-FAILED` with causes ordered by authored branch or item index. `WhenAllOutcomes` SHALL wait for every child, merge the complete ordered success/failure outcomes once, and complete the scope successfully. An ancestor cancellation, termination, or workflow deadline SHALL suppress either merge instead of creating a merge-visible cancellation outcome.
+`WhenAll` SHALL wait for every branch or item to become terminal, SHALL merge once only when all succeed, and otherwise SHALL fail after all finish without automatically cancelling siblings.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating structured execution against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+One failure SHALL be preserved directly; multiple failures SHALL become `SFE-JOIN-FAILED` with causes ordered by authored branch or item index. `WhenAllOutcomes` SHALL wait for every child, merge the complete ordered success/failure outcomes once, and complete the scope successfully. An ancestor cancellation, termination, or workflow deadline SHALL suppress either merge instead of creating a merge-visible cancellation outcome.
 
 An ephemeral business failure's original exception SHALL be associated with its
 actual failure/attempt identity before terminal publication, not guessed later
@@ -163,14 +181,26 @@ Every wait, timer, pending resume, child scope, resource ticket, retry record, a
 - **THEN** cleanup and ownership transitions commit before or atomically with the join result and parent continuation
 
 ### Requirement: Local fibers use bounded execution-path scheduling
-The runtime SHALL schedule runnable local workflow fibers under the positive host-owned `MaxConcurrentExecutionPathsPerInstance` ceiling. A runnable root, branch, or item fiber SHALL own one logical execution-path token; parking on a wait, delay, resource request, or join SHALL release it, and progression SHALL reacquire it. The scheduler SHALL use stable authored branch order or item index with persisted next-selection and, for `ForEach`, next-admission positions so every continuously runnable admitted fiber receives a turn within a bounded number of sibling quanta. Each quantum SHALL execute at most one user step and at most the positive configured `MaxInternalInstructionsPerQuantum`, whose default is 1024. No implementation-only live-fiber ceiling SHALL reject, delay, or terminally fail an otherwise accepted workflow.
+The runtime SHALL schedule runnable local workflow fibers under the positive host-owned `MaxConcurrentExecutionPathsPerInstance` ceiling.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating structured execution against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+A runnable root, branch, or item fiber SHALL own one logical execution-path token; parking on a wait, delay, resource request, or join SHALL release it, and progression SHALL reacquire it. The scheduler SHALL use stable authored branch order or item index with persisted next-selection and, for `ForEach`, next-admission positions so every continuously runnable admitted fiber receives a turn within a bounded number of sibling quanta. Each quantum SHALL execute at most one user step and at most the positive configured `MaxInternalInstructionsPerQuantum`, whose default is 1024. No implementation-only live-fiber ceiling SHALL reject, delay, or terminally fail an otherwise accepted workflow.
 
 #### Scenario: Parent fans out under a ceiling of one
 - **WHEN** the parent reaches root `Parallel` or root `ForEach` while the host path ceiling is one
 - **THEN** the parent releases its token before child scheduling and reacquires only for merge or continuation, so path-token capacity alone cannot create a parent-held-token deadlock
 
 ### Requirement: Bounded root ForEach uses dynamic isolated item fibers
-Root-only `ForEach` in both modes SHALL compile to a dynamic execution scope from one finite fixed-codec-detached item snapshot. `ForEachOptions.MaxItems` SHALL be positive, optional `MaxConcurrency` SHALL be positive when present, and the selected snapshot SHALL be rejected before partial admission when it exceeds the authored item or applicable encoded-value bound. Stable zero-based item indexes SHALL determine fiber identity, admission order, result order, and replay identity. Each item SHALL execute with isolated private state projected only from its detached item and index. At most the lower of the host path ceiling and optional node-local limit SHALL be admitted as nonterminal item scopes. Parking SHALL release the item's path token but retain its admitted-item slot until terminal. Eventual admission of every item SHALL be conditional on admitted items not depending on pending items.
+Root-only `ForEach` in both modes SHALL compile to a dynamic execution scope from one finite fixed-codec-detached item snapshot.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating structured execution against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+`ForEachOptions.MaxItems` SHALL be positive, optional `MaxConcurrency` SHALL be positive when present, and the selected snapshot SHALL be rejected before partial admission when it exceeds the authored item or applicable encoded-value bound. Stable zero-based item indexes SHALL determine fiber identity, admission order, result order, and replay identity. Each item SHALL execute with isolated private state projected only from its detached item and index. At most the lower of the host path ceiling and optional node-local limit SHALL be admitted as nonterminal item scopes. Parking SHALL release the item's path token but retain its admitted-item slot until terminal. Eventual admission of every item SHALL be conditional on admitted items not depending on pending items.
 
 #### Scenario: Durable host restarts after snapshot commit
 - **WHEN** a durable host reloads a scope with terminal and unfinished item records
@@ -185,7 +215,13 @@ Root-only `ForEach` in both modes SHALL compile to a dynamic execution scope fro
 - **THEN** the pending item remains unadmitted while the admitted-item limit is full, and v1 does not claim global progress for that authored dependency
 
 ### Requirement: Ephemeral native execution preserves closed typed dispatch
-The supported ephemeral native journey SHALL retain statically reachable closed operations from typed authoring/registration through bootstrap, definition installation/identity, start snapshots, step contexts, callbacks/selectors/merges, typed waits and public event-value boundaries, query/output, retry, branch/item snapshots and failure construction. It SHALL NOT depend on dynamic assembly loading, runtime-only generic instantiation, DynamicInvoke, compiled expression IL, property-name dispatch or nonpublic-constructor discovery. Any retained bounded reflection SHALL have individual metadata and analyzer proof. The approved StepExecutionThrottle.For<TStep> interface check SHALL retain its existing body and validation order, with only DynamicallyAccessedMembers(Interfaces) on its public generic parameter; exact-step identity and physical throttle ownership SHALL remain unchanged. Both reference-type and value-type closures SHALL execute without assuming runtime generic code generation. Replacing dispatch SHALL preserve all existing ordering, commit authority, physical ownership, cancellation, retention and shutdown semantics.
+The supported ephemeral native journey SHALL retain statically reachable closed operations from typed authoring/registration through bootstrap, definition installation/identity, start snapshots, step contexts, callbacks/selectors/merges, typed waits and public event-value boundaries, query/output, retry, branch/item snapshots and failure construction.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating structured execution against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+It SHALL NOT depend on dynamic assembly loading, runtime-only generic instantiation, DynamicInvoke, compiled expression IL, property-name dispatch or nonpublic-constructor discovery. Any retained bounded reflection SHALL have individual metadata and analyzer proof. The approved StepExecutionThrottle.For<TStep> interface check SHALL retain its existing body and validation order, with only DynamicallyAccessedMembers(Interfaces) on its public generic parameter; exact-step identity and physical throttle ownership SHALL remain unchanged. Both reference-type and value-type closures SHALL execute without assuming runtime generic code generation. Replacing dispatch SHALL preserve all existing ordering, commit authority, physical ownership, cancellation, retention and shutdown semantics.
 
 #### Scenario: A typed wait parks a value-state workflow
 - **WHEN** a native public-package consumer registers and starts a closed value-state workflow whose named step returns typed StepResult.WaitForEvent and constructs a detached typed inbound value

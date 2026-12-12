@@ -133,9 +133,9 @@ public sealed partial class OpenSpecCorpusGuards
                 amendment.GetProperty("entryCommit").GetString()!, path));
         }
         var deltaPath = "openspec/changes/" + ContinuationChange + "/specs/ephemeral-continuation-ownership/spec.md";
-        var delta = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, deltaPath)));
+        var delta = NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, deltaPath)));
         delta.Should().Be(DagFacadeApprovedHistory.TextAt(root, "efc2694ceb93e2bf2a9fe56c544301a1ac9a9142", deltaPath));
-        var canonical = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, "openspec/specs/ephemeral-continuation-ownership/spec.md")));
+        var canonical = NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, "openspec/specs/ephemeral-continuation-ownership/spec.md")));
         canonical.Should().Be(DagFacadeApprovedHistory.TextAt(root, "efc2694ceb93e2bf2a9fe56c544301a1ac9a9142",
             "openspec/specs/ephemeral-continuation-ownership/spec.md"));
         var currentApi = NormalizeLineEndings(File.ReadAllText(Path.Combine(root,

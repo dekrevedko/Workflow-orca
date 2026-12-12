@@ -59,7 +59,7 @@ public sealed partial class OpenSpecCorpusGuards
             Sha256(BeforeDurableMetadata(root, path, current)).Should().Be(row.GetProperty("beforeSha256").GetString());
         }
         foreach (var pair in new[] { ("deltaPath", "deltaSha256"), ("canonicalPath", "canonicalSha256"), ("oldWriterCapturePath", "oldWriterCaptureSha256") })
-            Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(root, amendment.GetProperty(pair.Item1).GetString()!))))
+            Sha256(NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, amendment.GetProperty(pair.Item1).GetString()!))))
                 .Should().Be(amendment.GetProperty(pair.Item2).GetString());
         ValidateTaskReference(root, new(MetadataChange, "1.2", CompleteTaskState));
         ValidateTaskReference(root, new(MetadataChange, "1.3", CompleteTaskState));
@@ -117,7 +117,7 @@ public sealed partial class OpenSpecCorpusGuards
             Sha256(current).Should().Be(row.GetProperty("afterSha256").GetString());
             Sha256(BeforeD07Traceability(root, path, current)).Should().Be(row.GetProperty("beforeSha256").GetString());
         }
-        Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(root, amendment.GetProperty("canonicalPath").GetString()!))))
+        Sha256(NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, amendment.GetProperty("canonicalPath").GetString()!))))
             .Should().Be(amendment.GetProperty("canonicalSha256").GetString());
     }
 
@@ -307,7 +307,7 @@ public sealed partial class OpenSpecCorpusGuards
             .SingleOrDefault(item => item.GetProperty("path").GetString() == path);
         if (row.ValueKind == JsonValueKind.Undefined) return current;
         // Check the live successor even when an earlier projection already supplied a parent buffer.
-        var live = BeforeDagObserverSynchronization(root, path, NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))));
+        var live = BeforeDagObserverSynchronization(root, path, NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, path))));
         var prior = RequireR07ReplayOwner(root, row, live);
         return current == live ? prior : current;
     }
@@ -318,7 +318,7 @@ public sealed partial class OpenSpecCorpusGuards
         foreach (var row in value.GetProperty("documents").EnumerateArray())
         {
             var path = row.GetProperty("path").GetString()!;
-            var current = BeforeDagObserverSynchronization(root, path, NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))));
+            var current = BeforeDagObserverSynchronization(root, path, NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, path))));
             var prior = RequireR07ReplayOwner(root, row, current);
             BeforeR07ReplayOwnerSynchronization(root, path, current).Should().Be(prior);
             Action rollback = () => RequireR07ReplayOwner(root, row, prior);

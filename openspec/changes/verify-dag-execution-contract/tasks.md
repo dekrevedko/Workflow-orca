@@ -18,4 +18,4 @@
 
 ## 5. Canonical review
 
-- [ ] 5.1 After review, synchronize `durable-persistence-and-outbox` (1) and refresh the provenance checkpoint.
+- [x] 5.1 After review, synchronize `durable-persistence-and-outbox` (1) and refresh the provenance checkpoint.

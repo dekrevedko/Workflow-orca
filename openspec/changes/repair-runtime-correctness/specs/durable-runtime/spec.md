@@ -1,7 +1,13 @@
 ## ADDED Requirements
 
 ### Requirement: Coherent execution loads bind versioned checkpoint positions
-Every committed change of the durable execution envelope SHALL advance the workflow stream's optimistic concurrency version. Yield and fiber-failure transitions SHALL include a `WorkflowExecutionPositionChangedEvent` in the same atomic batch as their checkpoint, including when no other workflow fact is emitted. The driver SHALL use the same captured checkpoint for its envelope and aggregate reconstruction and SHALL read its ordered complete tail from that checkpoint version. It SHALL NOT update only the expected stream version while retaining an unreconciled execution position.
+Every committed change of the durable execution envelope SHALL advance the workflow stream's optimistic concurrency version.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Yield and fiber-failure transitions SHALL include a `WorkflowExecutionPositionChangedEvent` in the same atomic batch as their checkpoint, including when no other workflow fact is emitted. The driver SHALL use the same captured checkpoint for its envelope and aggregate reconstruction and SHALL read its ordered complete tail from that checkpoint version. It SHALL NOT update only the expected stream version while retaining an unreconciled execution position.
 
 The driver SHALL classify the entire tail before resuming. Facts that change position without sufficient reconstruction information SHALL cause a fresh checkpoint load; terminal, cancellation, park and retry state SHALL govern whether execution proceeds. Changing contention SHALL have bounded retries and preserve retryable continuation ownership. Repeated identical checkpoint bytes/version and ordered immutable tail identities at the same stream version SHALL quarantine unreconciled work with an offending-event diagnostic. A conflicted quarantine append SHALL reload rather than report a successful park. Quarantine SHALL NOT rewrite the checkpoint. No supported checkpoint repair exists; explicit rearm of unchanged bad state SHALL quarantine it again. This SHALL be diagnosed as an engine or provider integrity defect.
 

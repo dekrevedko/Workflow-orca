@@ -37,9 +37,26 @@ public sealed partial class OpenSpecCorpusGuards
             StringComparer.Ordinal);
     }
 
-    internal static string BeforeDagObserverSynchronization(string root, string path, string current)
+    private static string BeforeDagCancellationSynchronization(string root, string path, string current)
     {
         current = BeforeDurableStateQuerySynchronization(root, path, current);
+        if (path != AddressedWakeCanonical || Sha256(current) !=
+            "be467e4d08b910d19cc3186b5fd17998374b3f97b5dab1e0378d42886aec77ea") return current;
+
+        // Historical checks accept only the exact addition reviewed with PR #67.
+        const string revision = "36ac1c661f54930e6cb35d0ac0cb7ed81c0357a3";
+        const string header = "## ADDED Requirements\n\n";
+        var delta = DagFacadeApprovedHistory.TextAt(root, revision,
+            "openspec/changes/verify-dag-execution-contract/specs/durable-persistence-and-outbox/spec.md");
+        delta.Should().StartWith(header);
+        var prior = DagFacadeApprovedHistory.TextAt(root, revision, path);
+        current.Should().Be(prior + "\n" + delta[header.Length..]);
+        return prior;
+    }
+
+    internal static string BeforeDagObserverSynchronization(string root, string path, string current)
+    {
+        current = BeforeDagCancellationSynchronization(root, path, current);
         if (!path.StartsWith("docs/specs/", StringComparison.Ordinal) &&
             !path.StartsWith("openspec/specs/", StringComparison.Ordinal) &&
             path != "docs/implementation/01-solution-architecture.md") return current;
@@ -65,8 +82,8 @@ public sealed partial class OpenSpecCorpusGuards
 
         foreach (var (path, expected) in ReadDagObserverDocuments(root))
         {
-            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
-            Sha256(BeforeDurableStateQuerySynchronization(root, path, current)).Should()
+            var current = NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, path)));
+            Sha256(BeforeDagCancellationSynchronization(root, path, current)).Should()
                 .Be(expected, "the exact synchronized DAG observer declaration at {0}", path);
         }
         var keys = new HashSet<string>(StringComparer.Ordinal);
@@ -75,7 +92,7 @@ public sealed partial class OpenSpecCorpusGuards
             ValidateResolvedPostGateOwnerChain(root, active, capability, heading, [.. predecessors, DagObserverChange]);
             var path = $"openspec/changes/{DagObserverChange}/specs/{capability}/spec.md";
             var proposal = DagFacadeApprovedHistory.TextAt(root, DagObserverProposal, path);
-            NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))).Should().Be(proposal);
+            NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, path))).Should().Be(proposal);
             var approved = ReadRequirementBlocks(proposal.Split('\n'), path, true).Single(block => block.Requirement == heading);
             approved.Operation.Should().Be(predecessors.Length == 0 ? RequirementOperation.Added : RequirementOperation.Modified);
             keys.Add($"{capability}\0{heading}").Should().BeTrue();

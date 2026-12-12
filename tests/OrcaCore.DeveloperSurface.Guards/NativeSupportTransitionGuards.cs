@@ -155,7 +155,7 @@ public sealed class NativeSupportTransitionGuards
         foreach (var delta in BoundaryDeltaHashes)
         {
             S(approval.RootElement.GetProperty("currentDeltaSha256"), delta.Key).Should().Be(delta.Value);
-            Hash(File.ReadAllBytes(PathOf(Prefix + "specs/" + delta.Key + "/spec.md"))).Should().Be(delta.Value);
+            Hash(OpenSpec24History.ReadAllBytes(PathOf(Prefix + "specs/" + delta.Key + "/spec.md"))).Should().Be(delta.Value);
         }
         approval.RootElement.GetProperty("sourceApprovalEvidencePath").ValueKind.Should().Be(JsonValueKind.Null);
         approval.RootElement.GetProperty("nativeQualificationEvidencePath").ValueKind.Should().Be(JsonValueKind.Null);
@@ -171,7 +171,7 @@ public sealed class NativeSupportTransitionGuards
             var approved = Blocks(Git("show", Checkpoint + ":" + deltaPath));
             if (CurrentDeltaHash(capability) is { } amendedHash)
             {
-                Hash(File.ReadAllBytes(PathOf(deltaPath))).Should().Be(amendedHash,
+                Hash(OpenSpec24History.ReadAllBytes(PathOf(deltaPath))).Should().Be(amendedHash,
                     "only the exact explicitly approved catalogue amendment can replace this R1 layer");
                 approved = Blocks(Read(deltaPath));
             }
@@ -417,7 +417,7 @@ public sealed class NativeSupportTransitionGuards
         foreach (var delta in ThrottleDeltaHashes)
         {
             S(approved.RootElement.GetProperty("currentDeltaSha256"), delta.Key).Should().Be(delta.Value);
-            Hash(File.ReadAllBytes(PathOf(Prefix + "specs/" + delta.Key + "/spec.md"))).Should().Be(CurrentDeltaHash(delta.Key));
+            Hash(OpenSpec24History.ReadAllBytes(PathOf(Prefix + "specs/" + delta.Key + "/spec.md"))).Should().Be(CurrentDeltaHash(delta.Key));
         }
         foreach (var key in new[] { "sourceApprovalEvidencePath", "nativeQualificationEvidencePath" })
             approved.RootElement.GetProperty(key).ValueKind.Should().Be(JsonValueKind.Null);
@@ -507,7 +507,7 @@ public sealed class NativeSupportTransitionGuards
     private static string PathOf(string relative) => Path.Combine(FixtureDefinitions.RepositoryRoot(), relative);
     private static string Read(string relative) => relative.StartsWith("openspec/specs/", StringComparison.Ordinal)
         ? EphemeralFailureSettlementReviewHistory.CanonicalBefore(FixtureDefinitions.RepositoryRoot(), relative)
-        : Normalize(File.ReadAllText(PathOf(relative)));
+        : Normalize(OpenSpec24History.ReadAllText(PathOf(relative)));
     private static string Normalize(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
     private static string[] Blocks(string text) => Regex.Matches(Normalize(text), @"(?ms)^### Requirement: .*?(?=^### Requirement: |^## |\z)")
         .Select(x => x.Value.TrimEnd('\n')).ToArray();

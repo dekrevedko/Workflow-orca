@@ -1,7 +1,13 @@
 ## MODIFIED Requirements
 
 ### Requirement: Completion waits are notification-driven and race-free
-Verification SHALL prove `WorkflowInstanceHandle<TOutput>.WaitForOutputAsync`, the `WorkflowStartResult<WorkflowInstanceHandle<TOutput>>` helper of the same name, and `DagRunHandle.WaitForTerminalAsync` observe completion without missing a registration race. Workflow output subscribes before its first authoritative output read. A pending DAG wait subscribes at the observed version and rechecks; an initial terminal or integrity-fault result requires no subscription. Ephemeral output and DAG terminal waits SHALL be verified without periodic reads. Durable workflow output verification SHALL prove the one-second refresh bound under a controlled clock after a pending read completes, including remote terminal state and suppressed hints. Terminal state committed before, during, or after notification registration SHALL be observed without a missed wakeup. Caller cancellation SHALL cancel only the local wait and SHALL NOT mutate workflow, DAG-run, or child cancellation state.
+Verification SHALL prove `WorkflowInstanceHandle<TOutput>.WaitForOutputAsync`, the `WorkflowStartResult<WorkflowInstanceHandle<TOutput>>` helper of the same name, and `DagRunHandle.WaitForTerminalAsync` observe completion without missing a registration race.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Workflow output subscribes before its first authoritative output read. A pending DAG wait subscribes at the observed version and rechecks; an initial terminal or integrity-fault result requires no subscription. Ephemeral output and DAG terminal waits SHALL be verified without periodic reads. Durable workflow output verification SHALL prove the one-second refresh bound under a controlled clock after a pending read completes, including remote terminal state and suppressed hints. Terminal state committed before, during, or after notification registration SHALL be observed without a missed wakeup. Caller cancellation SHALL cancel only the local wait and SHALL NOT mutate workflow, DAG-run, or child cancellation state.
 
 #### Scenario: Terminal commit races output and DAG wait registration
 - **WHEN** terminal output or a terminal DAG snapshot commits at every register/recheck interleaving

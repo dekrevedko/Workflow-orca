@@ -11,6 +11,12 @@ The project SHALL maintain application-interface acceptance scenarios for every 
 - **THEN** its complete developer journey executes through approved public application entry points in every supported mode
 
 ### Requirement: Known workflow-engine failure patterns stay covered
+The regression suite SHALL exercise the workflow failure cases listed below.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 The project SHALL cover duplicate/conflicting events, ambiguous wait-pair rejection, pending-inbox ordered reuse, event/wait/timer races, cold activation, start-or-deliver, committed-snapshot fanout, outbox dispatch ambiguity, branch/item ordering, nonempty root-only `Parallel`, once-only/suppressed merges, selector replay, crash recovery and same-attempt redispatch, competing drivers, structural fingerprint drift plus required opaque-code version bumps, detached attempt state, step-timeout late overlap, workflow deadlines, host/definition compatibility, unknown-pool rejection, lease ambiguity/quarantine, grant/cancel and confirmation precedence, creation-versus-current pool capacity, resource-governance conflicts, and DAG child reattachment.
 
 #### Scenario: Regression-prone behavior changes
@@ -18,7 +24,13 @@ The project SHALL cover duplicate/conflicting events, ambiguous wait-pair reject
 - **THEN** targeted regressions and adjacent schedule/crash cases continue to guard the affected behavior
 
 ### Requirement: Provider invariants are explicit
-The project SHALL verify that each supported storage, projection, and messaging adapter preserves its declared contract, exact ordinal strong-value equality, certified `orcacore-json-v1` payload detachment, structural fingerprints, complete structured envelopes, step-operation coordinates, deadline state, and one expected-version serialized resource-governance aggregate, or explicitly declares unsupported capabilities. Both shipped relational providers SHALL pass the complete shared provider-certification suite plus provider-native restart, competing-host, migration-journal, schema, retention, maintenance, poison, and pressure tests against real storage. Governance certification SHALL verify one consistent latest-record/version/partition view for current-state recovery, empty and damaged heads, defensive payload ownership, same-state recovery on valid histories, and contended append retries. Experimental SQL Server certification SHALL distinguish a legacy absent version from a malformed explicit version and verify that a legacy read performs no write. A coherently shortened legacy history does not establish corruption by itself. It SHALL independently exercise explicit full-history `LoadAsync`, per-record format/checksum/payload-copy validation, whole-stream defensive copy and exact `1..Version` continuity through `ResourceGovernanceStream.Create`, and non-empty `expectedVersion + 1..N` whole-batch append with no partial commit.
+The project SHALL verify that each supported storage, projection, and messaging adapter preserves its declared contract, exact ordinal strong-value equality, certified `orcacore-json-v1` payload detachment, structural fingerprints, complete structured envelopes, step-operation coordinates, deadline state, and one expected-version serialized resource-governance aggregate, or explicitly declares unsupported capabilities.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Both shipped relational providers SHALL pass the complete shared provider-certification suite plus provider-native restart, competing-host, migration-journal, schema, retention, maintenance, poison, and pressure tests against real storage. Governance certification SHALL verify one consistent latest-record/version/partition view for current-state recovery, empty and damaged heads, defensive payload ownership, same-state recovery on valid histories, and contended append retries. Experimental SQL Server certification SHALL distinguish a legacy absent version from a malformed explicit version and verify that a legacy read performs no write. A coherently shortened legacy history does not establish corruption by itself. It SHALL independently exercise explicit full-history `LoadAsync`, per-record format/checksum/payload-copy validation, whole-stream defensive copy and exact `1..Version` continuity through `ResourceGovernanceStream.Create`, and non-empty `expectedVersion + 1..N` whole-batch append with no partial commit.
 
 Public-surface verification SHALL also prove that every caller-created string-backed strong value exposes only its private-constructor/`Create(string)` construction path and that runtime-created identities expose no public constructor or `Create` factory. Reflection, source, and clean-consumer guards SHALL reject the superseded `new EventName(...)`-style construction and any mixed family that offers both constructor and factory aliases.
 
@@ -46,6 +58,12 @@ Requirements, acceptance criteria, architecture notes, and executable tests SHAL
 - **THEN** they can follow the trace from specification to supporting docs and tests without relying on chat history alone
 
 ### Requirement: Developer-surface reconciliation gates implementation
+Implementation SHALL follow the reviewed declaration and reconciliation process below.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 The authoritative selected-mode matrix, exact declaration companion `docs/specs/17-public-authoring-contract.cs`, and this change SHALL agree on every concrete workflow signature, the four exact non-nullable `End` overloads, staged typed workflows, nonempty root-only fixed `Parallel`, bounded root-only `ForEach`, nested fan-out absence, success/failure-only joins, one cold-capable `Wait`, scoped-only leasing, deadlines, `StepOperationId` plus attempt-ordinal replay, complete typed DAG/facade contracts, host compatibility, role-specific hosting, package separation, and deferred/removed absence. Every task 3.1 through 3.12, including 3.11a through 3.11d, SHALL be required and independently approved before task 4.0 or product source work proceeds.
 
 #### Scenario: Guard packet describes a superseded contract
@@ -67,7 +85,13 @@ The project SHALL maintain deterministic reference-model coverage for fixed bran
 - **THEN** every run produces the same ordered results, single merge, parent state, and exact residual obligations
 
 ### Requirement: Crash tests cover every scope commit edge
-Durable verification SHALL inject restart or lost-response conditions after scope creation, item snapshot commit, each branch/item result, final terminal result, before/after merge, before first step dispatch, after external effect with lost response, before attempt transition commit, after step-attempt deadline, after operation identity/attempt-ordinal allocation, lease request commit, grant, quarantine, release, and DAG node child start. Attempt crashes SHALL prove redispatch reuses operation ID, attempt ordinal, and absolute deadline without consuming policy budget. Lease handoff crash coverage SHALL use only the deterministic friend certification seam at the four post-commit barriers `WorkflowPendingObligationCommitted`, `GovernanceReservationCommitted`, `WorkflowActivationCommitted`, and `GovernanceOwnershipConfirmed`; sleep/timing races or provisional command/fact APIs SHALL NOT satisfy task 3.11d.
+Durable verification SHALL inject restart or lost-response conditions after scope creation, item snapshot commit, each branch/item result, final terminal result, before/after merge, before first step dispatch, after external effect with lost response, before attempt transition commit, after step-attempt deadline, after operation identity/attempt-ordinal allocation, lease request commit, grant, quarantine, release, and DAG node child start.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Attempt crashes SHALL prove redispatch reuses operation ID, attempt ordinal, and absolute deadline without consuming policy budget. Lease handoff crash coverage SHALL use only the deterministic friend certification seam at the four post-commit barriers `WorkflowPendingObligationCommitted`, `GovernanceReservationCommitted`, `WorkflowActivationCommitted`, and `GovernanceOwnershipConfirmed`; sleep/timing races or provisional command/fact APIs SHALL NOT satisfy task 3.11d.
 
 #### Scenario: Crash occurs after final result but before merge
 - **WHEN** the final required result commits and the host stops before merge commits
@@ -94,7 +118,13 @@ Acceptance coverage SHALL execute equivalent portable definitions in both modes 
 ### Requirement: Every code and test removal has complete burden-of-proof evidence
 The project SHALL maintain an exhaustive reviewed ledger for every physically deleted,
 project-orphaned, or compile-excluded production file/symbol family and every retired test
-declaration. Each production entry SHALL be classified exactly as removed, replaced/relocated,
+declaration.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Each production entry SHALL be classified exactly as removed, replaced/relocated,
 deferred, or dead/duplicate and SHALL cite its normative requirement, current owner or future task,
 recovery location, and executable evidence. Removing a prohibited application facade SHALL NOT
 remove still-required runtime, provider, host/operator, persistence, observability, retention, or
@@ -121,7 +151,13 @@ requirement.
 ### Requirement: Public surfaces are approved mechanically
 Each of the exact 12 packaged assemblies SHALL have one approved deterministic public baseline
 covering every externally visible type, constructor, method, property, field, event, generic
-arity/constraint, modifier, and signature. Verification SHALL compare the current build and fresh
+arity/constraint, modifier, and signature.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Verification SHALL compare the current build and fresh
 packages, reject missing or extra inventory, and fail on unreviewed additions, removals,
 placeholder symbols, wrong-tier placement, or aliases for superseded APIs. Qualified metadata and
 source guards SHALL additionally reject non-public placeholders for removed concepts.
@@ -146,6 +182,12 @@ Consumer fixtures SHALL prove presence of the complete approved root/nested surf
 - **THEN** acquisition compiles, its dedicated leased builder omits all fan-out, nested acquisition, and continue-as-new, sequential root-loop scopes compile, and hand-built ancestry conflicts report exact `SFE-AUTH-LEASE-001/003` locations
 
 ### Requirement: Typed workflow contract is compile and behavior verified
+Fixtures SHALL check the typed workflow surface at compilation and execution.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 Fixtures SHALL prove staged `Init`/body/`End`, exactly four completion overloads per mode with eager null rejection, all four resultful/resultless definitions and references, fixed outcome metadata, output atomicity, builder stage restrictions, definition fingerprint conflict, mode-specific application-configuration `AddWorkflow`, exact-reference `GetRequiredHandle`, absent/stale-reference failure, atomic staged-batch bootstrap before progression, and the common registry's deterministic mode/static-pool/dispatcher/fingerprint compatibility ordering with no mutation on failure.
 
 #### Scenario: Resultful definition completes
@@ -165,7 +207,13 @@ Fixtures SHALL prove staged `Init`/body/`End`, exactly four completion overloads
 - **THEN** preflight installs the same catalog before any pump starts, exact duplicates are idempotent, and cold exact-reference lookup succeeds
 
 ### Requirement: Diagnostic codes and authored locations are a complete stable contract
-Phase 0 guards SHALL baseline every emitted build/runtime code below, reject an undocumented code or one code assigned to more than one meaning, and prove `Build` exception diagnostics and `TryBuild` diagnostics have identical codes, severity, primary/related locations, and canonical order where both paths are reachable. Message text is explanatory and noncontractual.
+Phase 0 guards SHALL baseline every emitted build/runtime code below, reject an undocumented code or one code assigned to more than one meaning, and prove `Build` exception diagnostics and `TryBuild` diagnostics have identical codes, severity, primary/related locations, and canonical order where both paths are reachable.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Message text is explanatory and noncontractual.
 
 The complete workflow compiler/runtime catalog is:
 
@@ -221,7 +269,13 @@ The complete DAG build catalog is `DAG-AUTH-NODE-001` `DuplicateNodeIdentity`; `
 Verification SHALL prove the `Open`/`JoinPending`/`Frozen` session lifecycle, successor-epoch root
 façades, expired callback handles, one atomic winner for concurrent authoring, unchanged graph for
 each rejected lifecycle operation, root-terminal frozen snapshots, and repeated-build structural
-stability. It SHALL prove the structural fingerprint includes exactly inspectable authored
+stability.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+It SHALL prove the structural fingerprint includes exactly inspectable authored
 structure plus codec format and excludes compiler format, mode, definition identity/version, every
 compiler option, opaque code, and author contributors. It SHALL also prove failure provenance
 attaches at failure creation, root/branch/item occurrence constructors are runtime-only, one-failure
@@ -241,6 +295,12 @@ propagation is unchanged, multiple causes retain ordered individual provenance, 
 - **THEN** its authored location and item index remain intact without a synthesized join aggregate
 
 ### Requirement: Join and bounded fan-out semantics are executable
+Tests SHALL exercise the specified root fan-out, ordering and join behavior.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 Verification SHALL cover a nonempty authored-order root-`Parallel` with `SFE-AUTH-BRANCH-004` `Build`/`TryBuild` parity for an empty scope, every fixed branch fiber existing at scope start, fair authored-order path-token scheduling with no live-fiber admission resource, index-order root-`ForEach` item results, `WhenAll` success/failure gating and ordered `SFE-JOIN-FAILED` causes, `WhenAllOutcomes` success/failure-only aggregation, ancestor terminal merge suppression, no automatic sibling cancellation, one parent-state replacement, valid empty-list merge, item-bound and encoded-value rejection before admission, selector commit/replay, sequential root fan-out stages with barriers, documented tagged-item flattening, and compile/reflection/compiler-defense proof that nested, branch, item, and leased builders expose no `Parallel`. Root `ForEach` guards SHALL prove effective admission is the lower of host and node-local limits; parked items release their runnable path token but retain their admitted-item slot until terminal; restart re-admits unfinished items without persisted host slots; admission follows authored item index; admitted-item dependence on pending work is not claimed to progress; and host ceiling one avoids only parent-held path-token deadlock because the parent releases before child scheduling and reacquires only for merge.
 
 #### Scenario: One branch fails under WhenAllOutcomes
@@ -256,6 +316,12 @@ Verification SHALL cover a nonempty authored-order root-`Parallel` with `SFE-AUT
 - **THEN** it releases its path token but retains its admitted-item slot, later indices wait, and restart re-admits unfinished items in index order; no global-progress claim is made if admitted items depend on pending ones
 
 ### Requirement: Deadline and operation identity semantics are executable
+Verification SHALL cover deadline and operation identity across the execution paths below.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 Verification SHALL cover workflow deadline persistence across waits/retries/restart/continue-as-new; eager duplicate-`CompleteWithin` rejection; exact retry eligibility/exclusions; structural wait event/timeout races, losing-obligation cancellation, `WorkflowWaitTimeoutException`, and absence of timeout callbacks; fixed-codec detached mutable and replacement state; per-attempt timeout fencing and honest physical late overlap outside durable lease scopes; persistence before first dispatch of operation ID, retry-policy ordinal, absolute deadline, and in-flight state; same-coordinate crash/lost-response redispatch without budget consumption; ordinal increment only after committed eligible failure/timeout; `maxAttempts` one and two; expired-deadline replay without redispatch; stable `StepOperationId` across ambiguous policy retry/replay/competing hosts; and distinct IDs for loop, branch, item, and generation occurrences. Inside a durable lease scope, verification SHALL prove that a timed-out in-process body blocks the next policy attempt until it actually returns, whereas host-loss recovery may redispatch the same ordinal with the same operation ID/deadline/token/tickets while the obligation remains `AmbiguousHeld`.
 
 #### Scenario: Late step result races retry
@@ -279,6 +345,12 @@ Verification SHALL cover workflow deadline persistence across waits/retries/rest
 - **THEN** the timeout cancels its event obligation, produces one typed failure outcome, and the ordered all-outcomes merge runs once
 
 ### Requirement: Durable lease guards prove protocol behavior
+The lease suite SHALL verify the scoped acquisition and recovery protocol below.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 Lease verification SHALL use only scoped `AcquireResources(ResourceLeaseRequest, body)` and cover factory invariants, static/dynamic/multi-pool unknown-name rejection through `ResourcePoolNotConfiguredException` before queue/provider mutation, selector commit/replay, atomic grants, park-only-requesting-fiber, sequential loop scopes, sibling independence, ancestry compiler/runtime defense, and the exact lifecycle `Queued -> PendingCommit -> Held -> ReviewMarked -> AmbiguousHeld -> Quarantined -> Released` with cancellation-before-grant and `LeaseLost` side paths. It SHALL prove exact release before parent resume for unambiguous exits; same `StepOperationId`, attempt ordinal, deadline, protection token, tickets, and reserved capacity across host redispatch; no overlapping in-process leased policy retry; no ambiguity erasure from a successful retry alone; and quarantine transfer before progression on ambiguous scope exit, exhaustion, cancellation, deadline, forced termination, or abandonment. It SHALL also cover confirmation precedence `ConfirmationConflict` then `AlreadyConfirmed` then `NotConfirmable` then `Released` then `TokenNotFound`, including bound-ID cross-products; immutable `IDurableResourceLeaseDiagnostics` discovery; mixed-pool per-ticket review deadlines; mark-without-time-reclaim; causal orphan/release-gap recovery; missing-ticket `LeaseLost`; queued-cancel versus reservation/activation races and stale commands; isolated restoration; contended unit conservation; FIFO admission; immutable creation-definition startup agreement after replayed resize; exact four-barrier handoff recovery; governance stream validation and append conflict; tombstone retention; typed unknown `GetAsync`/`ResizeAsync`; nonpositive resize rejection before operation binding; closed resize replay/conflict; and resize debt.
 
 #### Scenario: Review timestamp passes
@@ -326,6 +398,12 @@ Lease verification SHALL use only scoped `AcquireResources(ResourceLeaseRequest,
 - **THEN** the serialized winner yields either zero-ticket `CancelledBeforeGrant`, exact pre-activation compensation, or proven release/quarantine, and every delayed command is an idempotent stale no-op
 
 ### Requirement: Typed DAG execution is acceptance tested
+The DAG fixtures SHALL demonstrate typed execution through the supported public surface.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 `OrcaCore.Dag` and `OrcaCore.Dag.Hosting` fixtures SHALL prove resultless/resultful nodes, typed immutable run input, structural `Build` rejection of missing/duplicate `MapInput`, runtime direct-dependency-only output mapping, `DAG_INPUT_MAPPING_INVALID` before node-input commit/child start for invalid opaque mapper access, node input commit before start, child state privacy, one deterministic child instance per node occurrence, explicit registration/start/reopen/snapshot/output/cancellation results, authored ordinal/status/failure mapping, restart/duplicate-drive reattachment, dependency failure blocking, valid independent-node progression, `MaxConcurrentNodes` counting started nonterminal children including parked children, notification-driven terminal waiting, and the single versioned friend child bridge. Phase 0 SHALL verify the exact friend edge, absence of public `RunChild`/`RunChildren`, stable observable child identity, and reattachment without inventing pre-source internal record/query types. The full unified-outbox and `RootInstanceId`/`ParentInstanceId` implementation acceptance required by canonical AC-613/AC-614 SHALL remain mandatory and SHALL be verified by implementation tasks 8.4, 8.5, and 8.10 after those internal seams exist.
 
 #### Scenario: Node maps an undeclared dependency
@@ -349,7 +427,13 @@ Lease verification SHALL use only scoped `AcquireResources(ResourceLeaseRequest,
 - **THEN** Phase 0 proves the public/friend boundary and observable stable child reattachment, while AC-613/AC-614 remain assigned to tasks 8.4, 8.5, and 8.10 rather than fabricating a signature
 
 ### Requirement: Completion waits are notification-driven and race-free
-Verification SHALL prove `WorkflowInstanceHandle<TOutput>.WaitForOutputAsync`, the `WorkflowStartResult<WorkflowInstanceHandle<TOutput>>` helper of the same name, and `DagRunHandle.WaitForTerminalAsync` observe completion without missing a registration race. Workflow output subscribes before its first authoritative output read. A pending DAG wait attaches to a shared observation at the observed version or subscribes and rechecks. An initial terminal or integrity-fault result requires no subscription. Tests SHALL prove typed saturation after a denied initial registration or renewal and authoritatively recheck terminal and integrity-fault precedence. Ephemeral output and DAG terminal waits SHALL be verified without periodic reads. Durable workflow output verification SHALL prove the one-second refresh bound under a controlled clock after a pending read completes, including remote terminal state and suppressed hints. Terminal state committed before, during, or after notification registration SHALL be observed without a missed wakeup. Caller cancellation SHALL cancel only the local wait and SHALL NOT mutate workflow, DAG-run, or child cancellation state.
+Verification SHALL prove `WorkflowInstanceHandle<TOutput>.WaitForOutputAsync`, the `WorkflowStartResult<WorkflowInstanceHandle<TOutput>>` helper of the same name, and `DagRunHandle.WaitForTerminalAsync` observe completion without missing a registration race.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Workflow output subscribes before its first authoritative output read. A pending DAG wait attaches to a shared observation at the observed version or subscribes and rechecks. An initial terminal or integrity-fault result requires no subscription. Tests SHALL prove typed saturation after a denied initial registration or renewal and authoritatively recheck terminal and integrity-fault precedence. Ephemeral output and DAG terminal waits SHALL be verified without periodic reads. Durable workflow output verification SHALL prove the one-second refresh bound under a controlled clock after a pending read completes, including remote terminal state and suppressed hints. Terminal state committed before, during, or after notification registration SHALL be observed without a missed wakeup. Caller cancellation SHALL cancel only the local wait and SHALL NOT mutate workflow, DAG-run, or child cancellation state.
 
 #### Scenario: Terminal commit races output and DAG wait registration
 - **WHEN** terminal output or a terminal DAG snapshot commits at every register/recheck interleaving
@@ -368,7 +452,13 @@ Verification SHALL prove `WorkflowInstanceHandle<TOutput>.WaitForOutputAsync`, t
 - **THEN** verification checks the corresponding result or error and proves the waiter releases its timer and subscription without changing workflow state
 
 ### Requirement: Attempt diagnostics retain an explicit trusted-adapter boundary
-`AttemptNumber` SHALL remain a public positive durable retry-policy ordinal alongside `StepOperationId`; public-surface guards SHALL retain it and documentation/fixtures SHALL forbid treating it as physical invocation count or external idempotency identity. Provider/companion certification SHALL prove ambiguous crash/replay redispatch uses the same operation ID and ordinal, committed policy retry alone increments the ordinal, and distinct logical occurrences use distinct operation IDs. Because core cannot inspect arbitrary adapter behavior, verification SHALL record operation-ID discipline and trusted stop attestation as certified integration obligations rather than claim runtime prevention of every misuse.
+`AttemptNumber` SHALL remain a public positive durable retry-policy ordinal alongside `StepOperationId`; public-surface guards SHALL retain it and documentation/fixtures SHALL forbid treating it as physical invocation count or external idempotency identity.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Provider/companion certification SHALL prove ambiguous crash/replay redispatch uses the same operation ID and ordinal, committed policy retry alone increments the ordinal, and distinct logical occurrences use distinct operation IDs. Because core cannot inspect arbitrary adapter behavior, verification SHALL record operation-ID discipline and trusted stop attestation as certified integration obligations rather than claim runtime prevention of every misuse.
 
 #### Scenario: External-effect adapter is retried
 - **WHEN** certification invokes one logical operation across timeout, policy retry, crash redispatch, replay, or competing drivers
@@ -390,7 +480,13 @@ Architecture and packed-consumer guards SHALL prove no OrcaCore or `OrcaCore.Dag
 - **THEN** it validates payload, Job UID, operation ID, protection token, and terminality inside the lexical lease before release; invalid or unproven reports preserve ambiguity/quarantine
 
 ### Requirement: Application projections exclude routing internals
-Verification SHALL prove application definitions, instance snapshots, active waits, typed root state, and typed output omit executable plans, fiber/scope identity, raw park reason, wait sequence, provider generation, branch/item-private state, running absolute workflow deadline, and active attempt ordinal/deadline/outcome. Active wait deadlines remain authored application facts; terminal workflow timeout remains visible through status plus failure; quarantine remains a separate advanced diagnostic.
+Verification SHALL prove application definitions, instance snapshots, active waits, typed root state, and typed output omit executable plans, fiber/scope identity, raw park reason, wait sequence, provider generation, branch/item-private state, running absolute workflow deadline, and active attempt ordinal/deadline/outcome.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Active wait deadlines remain authored application facts; terminal workflow timeout remains visible through status plus failure; quarantine remains a separate advanced diagnostic.
 
 #### Scenario: Projection baseline is inspected
 - **WHEN** public signature and behavior tests inspect application models
@@ -404,6 +500,12 @@ Verification SHALL pack and restore clean consumers for minimal ephemeral, Postg
 - **THEN** the golden path compiles/runs without source-project references, advanced leaks, or optional infrastructure dependencies
 
 ### Requirement: Exact facade, event, hosting, and path-token contracts are guarded
+Guards SHALL verify the declared API through compilation, reflection and execution.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 Compile/reflection/behavior guards SHALL prove the exact common registry/definition/instance/event facade; four typed references and exact-reference lookups; mode-specific engine builders and application-configuration `AddWorkflow`; closed host-compatibility results and exceptions including missing dispatcher/not-registered; all seven exact role-specific hosting entry points and split options; absence of catch-all, separate hosted-service toggles, attributes, or assembly scanning; self-routing durable ingress with its exact acceptance/rejection unions; application-shaped `DispatchAsync` with its exact dispatch-result/failure values and no provider leaks; descriptor/correlation matching with ambiguous wait registration rejection; buffered reuse; and the one logical path-token model including parent release before root-only fan-out and physical late-body occupancy.
 
 #### Scenario: Exact application facade baseline changes
@@ -411,6 +513,12 @@ Compile/reflection/behavior guards SHALL prove the exact common registry/definit
 - **THEN** the corresponding exact-signature or behavior guard fails before source approval
 
 ### Requirement: Durable messaging is verified across every ownership boundary
+Tests SHALL verify the durable messaging contract at each of the boundaries below.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 Verification SHALL cover fixed-codec event descriptors, complete self-routing envelopes, the exact closed acceptance/rejection unions, `Accepted`/`Duplicate` broker-ack ownership, identity-before-target-state deduplication, direct-target/start-conflict/fanout-limit rejection without partial ownership, direct and correlation pending inboxes, atomic event/wait races, cold rehydration, callback-only start-intent handoff, exact start-or-deliver idempotency, committed provider-state fanout snapshots, per-target deduplication, durable publish/outbox atomicity, dispatcher retry/poison outcomes, and isolation of internal continuation records. In-memory development, PostgreSQL, and SQL Server providers SHALL pass the same logical certification; both relational providers' restart tests SHALL prove persistence and competing-host ownership. No test SHALL treat a returned `NoActiveWait`, later broker redelivery, polling, or a hot in-memory instance as evidence for the durable contract.
 
 #### Scenario: Event arrives before matching wait
@@ -439,6 +547,11 @@ Canonical specs, the capability matrix, OpenSpec deltas, tasks, status, and revi
 ### Requirement: Ephemeral native publishing assessment uses an exact public consumer matrix
 The project SHALL assess the selected ephemeral application journey with an ordinary
 external executable referencing candidate NuGet packages and public APIs only.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 The consumer SHALL use typed definitions/handles and named DI steps, without project
 references, friend access, private reflection, dynamic DLL loading or durable providers.
 Each source/package identity SHALL be tested on Windows x64 and native Ubuntu
@@ -472,7 +585,13 @@ approval authorizes preparing the consumer/lane/evidence target, not a support c
 ### Requirement: AOT and trimming findings remain explicit and non-promissory
 Every discovery and final build/publish diagnostic SHALL be retained and accounted
 by platform/flavor, diagnostic code, emitting assembly/member/location, message,
-occurrence count and exact package/source identity. Assembly-summary diagnostics
+occurrence count and exact package/source identity.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Assembly-summary diagnostics
 SHALL be expanded with detailed dependency warnings; compiler, trimmer, AOT,
 linker and native-tool errors SHALL remain distinguishable. Static source risks
 SHALL NOT be presented as observed warning IDs or measured compatibility results.
@@ -535,7 +654,13 @@ in assess-ephemeral-native-aot's task-2-consumer-protocol-2026-10-21.md, coverin
 reference and value payloads, named DI construction, detached state/output, local
 output-wait cancellation, workflow cancellation, physical shutdown ownership,
 retry identity/attempts, bounded root Parallel and ForEach behavior, and fixed-codec
-registration/runtime failures. Each platform/flavor SHALL report all scenario IDs;
+registration/runtime failures.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Each platform/flavor SHALL report all scenario IDs;
 unreachable scenarios SHALL record the causal failure and SHALL NOT disappear.
 Both untrimmed-JIT controls SHALL pass every scenario before native comparisons
 are accepted. A missing required native platform prevents a complete assessment.
@@ -565,7 +690,13 @@ only after Completed and the owner's remaining hosted stops.
 For each executable platform/flavor the assessment SHALL record artifact size and
 dependency closure, external process-launch-to-ready elapsed time, total process
 CPU time, peak and quiescent process memory, and explicitly named managed-heap
-observations. Measurements SHALL use identical package/source/input identities and
+observations.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Measurements SHALL use identical package/source/input identities and
 the same machine allocation with isolated processes, a fixed workload, three
 warm-up executions excluded from summaries followed by twenty recorded executions per flavor,
 and interleaved flavor order. Warm-up outcomes SHALL still be retained. Raw samples,
@@ -591,7 +722,13 @@ The protocol SHALL impose no performance or memory ceiling or cross-machine rank
 - **THEN** the report identifies equivalent workloads and every raw sample, separates process memory from managed-heap estimates, and makes no unsupported cold-cache or universal performance claim
 
 ### Requirement: Ephemeral native support requires six successful native cells
-Issue #13 support SHALL require external PackageReference-only candidate consumers executing self-contained untrimmed JIT, full-trim JIT and Native AOT on native Windows Server 2025 win-x64 and Ubuntu 24.04 linux-x64 under .NET 10. Trimmed/AOT artifacts SHALL assert SDK-default disabled JSON reflection. Every AOT-01–16 scenario from the immutable issue #3 task-2 protocol SHALL retain its assertions and succeed, with NS-01–12 metadata/bootstrap/parity/closed-dispatch cases and mandatory F1/P3 subcases from the R1 protocol added. F1 root/nested omitted/present shapes SHALL be expected negative assertions in every Generated-mode cell, with unconfigured legacy JIT as the separate value-fidelity control. The legacy omitted zero SHALL reject at the value boundary and present seven SHALL round-trip. An ordinary settable member with the same omission and initializer SHALL reject unstable zero and retain seven in both modes. All original AOT-01–16 assertions SHALL still pass. P3 SHALL include rejection/retry controls for the baked enum policy and handwritten renamed-property context. Generated JIT and unconfigured legacy JIT SHALL be controls. Candidate source/package/harness hashes, commands, environment and outcomes SHALL bind the evidence. Cross-publication, WSL/containers, a successful publish, a skipped/blocked case or Unsupported result SHALL NOT complete this support issue. Missing native execution SHALL keep the target incomplete. Under the explicitly approved 2026-10-27 bounded public recipe, NS-10 SHALL execute typed inbound construction/materialization, typed StepResult.WaitForEvent parking and physical cancellation/join, timer delay/retry, transient-pool acquisition/grant, root Parallel and bounded ForEach. Live event delivery/resumption and outgoing publishing are not exported by the selected ephemeral packages and SHALL receive no native support credit. Their existing internal engine tests SHALL remain regression evidence and SHALL NOT substitute for public-package native execution; a future public capability and its qualification require a separately reviewed contract. Native NS-07/08/11 SHALL prove public materialization rejection and retained-instance state without claiming a nonexistent public delivery path.
+Issue #13 support SHALL require external PackageReference-only candidate consumers executing self-contained untrimmed JIT, full-trim JIT and Native AOT on native Windows Server 2025 win-x64 and Ubuntu 24.04 linux-x64 under .NET 10.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Trimmed/AOT artifacts SHALL assert SDK-default disabled JSON reflection. Every AOT-01–16 scenario from the immutable issue #3 task-2 protocol SHALL retain its assertions and succeed, with NS-01–12 metadata/bootstrap/parity/closed-dispatch cases and mandatory F1/P3 subcases from the R1 protocol added. F1 root/nested omitted/present shapes SHALL be expected negative assertions in every Generated-mode cell, with unconfigured legacy JIT as the separate value-fidelity control. The legacy omitted zero SHALL reject at the value boundary and present seven SHALL round-trip. An ordinary settable member with the same omission and initializer SHALL reject unstable zero and retain seven in both modes. All original AOT-01–16 assertions SHALL still pass. P3 SHALL include rejection/retry controls for the baked enum policy and handwritten renamed-property context. Generated JIT and unconfigured legacy JIT SHALL be controls. Candidate source/package/harness hashes, commands, environment and outcomes SHALL bind the evidence. Cross-publication, WSL/containers, a successful publish, a skipped/blocked case or Unsupported result SHALL NOT complete this support issue. Missing native execution SHALL keep the target incomplete. Under the explicitly approved 2026-10-27 bounded public recipe, NS-10 SHALL execute typed inbound construction/materialization, typed StepResult.WaitForEvent parking and physical cancellation/join, timer delay/retry, transient-pool acquisition/grant, root Parallel and bounded ForEach. Live event delivery/resumption and outgoing publishing are not exported by the selected ephemeral packages and SHALL receive no native support credit. Their existing internal engine tests SHALL remain regression evidence and SHALL NOT substitute for public-package native execution; a future public capability and its qualification require a separately reviewed contract. Native NS-07/08/11 SHALL prove public materialization rejection and retained-instance state without claiming a nonexistent public delivery path.
 
 #### Scenario: Native publication succeeds but one workflow fails
 - **WHEN** a published artifact cannot execute any required positive journey or expected negative behavior
@@ -610,7 +747,13 @@ Issue #13 support SHALL require external PackageReference-only candidate consume
 - **THEN** the record and any eventual claim explicitly exclude live event delivery/resumption and outgoing publishing, retain every original AOT assertion and NS group, and credit only typed public value/parking, timer/retry/pool and composition operations; no private bridge, durable dependency or unapproved export may fill the excluded boundary
 
 ### Requirement: Native support diagnostics and public transitions remain truthful
-The implementation target SHALL enumerate every generator/trim/AOT diagnostic individually, remediate OrcaCore-attributable warnings on supported paths and reject unexpected or unclassified findings. Third-party/toolchain findings SHALL require exact supported-path safety and independent approval. Blanket suppressions, private or whole-assembly rooting and reflection-enabling switches SHALL NOT establish compatibility. API/compile/package baselines SHALL change together with their source after contract approval. Package-wide IsAotCompatible/IsTrimmable metadata or extra public annotations SHALL require a reviewed whole-exposed-surface assessment and catalogue amendment; selected journey success alone SHALL NOT justify them. The approved method-scoped StepExecutionThrottle.For<TStep> annotation SHALL be proved over its entire capacity/type-validation surface, including inherited IStep contracts and invalid types/capacities, with IL2090 resolved and no broader package badge. Required CI paths SHALL remain green, and ordinary dotnet test evidence SHALL NOT be replaced by direct-runner-only evidence. Owned temporary/cache/build output SHALL be removed after retaining compact validation evidence.
+The implementation target SHALL enumerate every generator/trim/AOT diagnostic individually, remediate OrcaCore-attributable warnings on supported paths and reject unexpected or unclassified findings.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Third-party/toolchain findings SHALL require exact supported-path safety and independent approval. Blanket suppressions, private or whole-assembly rooting and reflection-enabling switches SHALL NOT establish compatibility. API/compile/package baselines SHALL change together with their source after contract approval. Package-wide IsAotCompatible/IsTrimmable metadata or extra public annotations SHALL require a reviewed whole-exposed-surface assessment and catalogue amendment; selected journey success alone SHALL NOT justify them. The approved method-scoped StepExecutionThrottle.For<TStep> annotation SHALL be proved over its entire capacity/type-validation surface, including inherited IStep contracts and invalid types/capacities, with IL2090 resolved and no broader package badge. Required CI paths SHALL remain green, and ordinary dotnet test evidence SHALL NOT be replaced by direct-runner-only evidence. Owned temporary/cache/build output SHALL be removed after retaining compact validation evidence.
 
 #### Scenario: A downstream warning remains after first-error remediation
 - **WHEN** a newly reachable codec, delegate, generic, event or failure path emits a diagnostic
@@ -626,7 +769,13 @@ The implementation target SHALL enumerate every generator/trim/AOT diagnostic in
 
 ### Requirement: Ephemeral original failures and settlement are behavior verified
 The owning tests SHALL exercise the exact public original-exception identity and
-passive settlement contracts with behavior-first controls. They SHALL cover both
+passive settlement contracts with behavior-first controls.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+They SHALL cover both
 retention-off and bounded-count modes, barriers for failure/terminal/physical
 settlement separation, single and multiple observers, local cancellation and
 Closed/Stopping/Completed/owner-disposal races. No polling or sleep-based timing
@@ -667,7 +816,13 @@ demonstrated rather than assumed under trimming or AOT.
 - **THEN** qualification fails and neither a semantic approval nor a new native-support claim is inferred
 
 ### Requirement: Runtime concurrency and identity invariants have adversarial coverage
-Executable tests SHALL force checkpoint/tail interleavings, position-only competing writes, stable unreconciled tails, conflicting quarantine appends and rearm without repair. Real PostgreSQL and retained SQL Server certification SHALL cover position-fact round-trip, checkpoint lineage replacement/null clearing, and two independently constructed stores/runtimes sharing one database/schema. At least both yield and fiber-failure fencing and both checkpoint/tail publication interleavings SHALL be exercised. Same-store unit races SHALL NOT be credited as independent-store or separate-process qualification.
+Executable tests SHALL force checkpoint/tail interleavings, position-only competing writes, stable unreconciled tails, conflicting quarantine appends and rearm without repair.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Real PostgreSQL and retained SQL Server certification SHALL cover position-fact round-trip, checkpoint lineage replacement/null clearing, and two independently constructed stores/runtimes sharing one database/schema. At least both yield and fiber-failure fencing and both checkpoint/tail publication interleavings SHALL be exercised. Same-store unit races SHALL NOT be credited as independent-store or separate-process qualification.
 
 Ephemeral tests SHALL cover result observation before, at and after the absolute deadline; early or delayed timer delivery; winner election before notification publication; wrapper failure before observation; root/branch/item execution; and physical ownership until losing work settles. Identity tests SHALL cover delimiter injection, null/absent/literal outcomes, accepted Unicode code units, culture-independent schema ordering, and equivalent/conflicting normalized host profiles including every behavior-affecting option. Tests SHALL use deterministic coordination or controlled clocks rather than timing sleeps.
 
@@ -682,7 +837,13 @@ Evidence SHALL name the tested commit/tree, compiled test scope, actual outcomes
 - **THEN** the elected winner remains stable and late work retains physical ownership until settlement without publishing state or a replacement failure
 
 ### Requirement: Shared codec fidelity is exercised at application boundaries
-Executable coverage SHALL exercise the shared codec, durable workflow input, ephemeral detached state, DAG run and mapped input, public event construction and compatible and incompatible DAG reopen. Controls SHALL include writable, init-only and constructor-bound values, a nonbinding private setter, constructor-induced changes, ordered nested collections, declared nulls and polymorphic values. Generated and reflection metadata SHALL exercise both admission and rejection. Tests SHALL check failure ownership and observable admission or commit effects, alongside exact bytes for supported values.
+Executable coverage SHALL exercise the shared codec, durable workflow input, ephemeral detached state, DAG run and mapped input, public event construction and compatible and incompatible DAG reopen.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Controls SHALL include writable, init-only and constructor-bound values, a nonbinding private setter, constructor-induced changes, ordered nested collections, declared nulls and polymorphic values. Generated and reflection metadata SHALL exercise both admission and rejection. Tests SHALL check failure ownership and observable admission or commit effects, alongside exact bytes for supported values.
 
 #### Scenario: A previously silent value change crosses an engine boundary
 - **WHEN** a test submits a value representing 17 whose detached representation would contain zero
@@ -692,7 +853,13 @@ Executable coverage SHALL exercise the shared codec, durable workflow input, eph
 
 Verification SHALL exercise atomic final-slot admission across two independent stores, live
 renewal at the limit, expiry and new admission, isolation between runs, and the existing cursor,
-claim and append races on each retained provider. Hosted tests SHALL prove that simultaneous
+claim and append races on each retained provider.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Hosted tests SHALL prove that simultaneous
 waiters at one host and version share a subscription, that individual cancellation preserves
 other waiters, and that last-caller cleanup cannot remove a new observation. A controlled clock
 SHALL force a shared lease expiry, replacement admission and denied renewal with both caller roles

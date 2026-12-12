@@ -39,11 +39,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Node version failed.' }
           npm --version | Tee-Object .codex-run/resource-installed-ci/npm-version.log
           if ($LASTEXITCODE -ne 0) { throw 'npm version failed.' }
-          npm install --global @fission-ai/openspec@1.6.0 2>&1 | Tee-Object .codex-run/resource-installed-ci/openspec-install.log
+          npm install --global @fission-ai/openspec@2.4.0 2>&1 | Tee-Object .codex-run/resource-installed-ci/openspec-install.log
           if ($LASTEXITCODE -ne 0) { throw 'Pinned OpenSpec installation failed.' }
           $version = & openspec --version
           $version | Set-Content .codex-run/resource-installed-ci/openspec-version.log
-          if ($LASTEXITCODE -ne 0 -or $version.Trim() -cne '1.6.0') { throw 'Wrong OpenSpec CLI version.' }
+          if ($LASTEXITCODE -ne 0 -or $version.Trim() -cne '2.4.0') { throw 'Wrong OpenSpec CLI version.' }
       - name: Qualify public installed operator and exact head
         shell: pwsh
         run: |

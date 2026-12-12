@@ -5,7 +5,13 @@ Define the operator-facing query and command surface used to inspect and control
 ## Requirements
 
 ### Requirement: Management API is scope-oriented and fluent
-The ordinary management interface SHALL use the exact typed definition and instance handles approved by the matrix. The common `IWorkflowDefinitionRegistry` SHALL expose all resultless/resultful ephemeral/durable registration overloads and return the matching typed handle through its closed `Registered` result or resolve an already registered exact typed reference through `GetRequiredHandle`; engine-mode mismatch or missing statically inspectable host capabilities SHALL return `HostIncompatible` before mutation. Exact-reference lookup SHALL never register and SHALL throw `WorkflowDefinitionNotRegisteredException` when absent or stale. Each definition handle SHALL remain the sole owner of typed `StartOrGetAsync` and `GetInstanceAsync`; each instance handle SHALL expose only detached snapshot/state queries, cancellation request, and termination, with typed output query added only by `WorkflowInstanceHandle<TOutput>`. State inspection SHALL remain separate from committed workflow output inspection.
+The ordinary management interface SHALL use the exact typed definition and instance handles approved by the matrix.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+The common `IWorkflowDefinitionRegistry` SHALL expose all resultless/resultful ephemeral/durable registration overloads and return the matching typed handle through its closed `Registered` result or resolve an already registered exact typed reference through `GetRequiredHandle`; engine-mode mismatch or missing statically inspectable host capabilities SHALL return `HostIncompatible` before mutation. Exact-reference lookup SHALL never register and SHALL throw `WorkflowDefinitionNotRegisteredException` when absent or stale. Each definition handle SHALL remain the sole owner of typed `StartOrGetAsync` and `GetInstanceAsync`; each instance handle SHALL expose only detached snapshot/state queries, cancellation request, and termination, with typed output query added only by `WorkflowInstanceHandle<TOutput>`. State inspection SHALL remain separate from committed workflow output inspection.
 
 The instance-handle allowlist SHALL additionally include the passive
 WaitForSettlementAsync(CancellationToken) observation on already-issued ephemeral
@@ -45,7 +51,13 @@ The management surface SHALL expose active waits, runtime status, timestamps, gr
 - **THEN** the resulting inspection surface includes wait identity, correlation data, and runtime metadata needed for troubleshooting
 
 ### Requirement: Command availability follows execution-mode capability
-Shared instance handles SHALL expose only cooperative idempotent cancellation request and immediately fenced termination. `Completed`, `Failed`, `TimedOut`, `Cancelled`, and `Terminated` SHALL remain immutable terminal statuses. Public pause/resume, failed-instance/step retry, archive, purge, broad termination, retention/history, and engine-specific lifecycle commands SHALL be deferred and absent. Application commands SHALL obtain time and protocol identifiers from the owning runtime. Advanced resource administration SHALL remain a separate host-management seam rather than a durable workflow instance method.
+Shared instance handles SHALL expose only cooperative idempotent cancellation request and immediately fenced termination.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+`Completed`, `Failed`, `TimedOut`, `Cancelled`, and `Terminated` SHALL remain immutable terminal statuses. Public pause/resume, failed-instance/step retry, archive, purge, broad termination, retention/history, and engine-specific lifecycle commands SHALL be deferred and absent. Application commands SHALL obtain time and protocol identifiers from the owning runtime. Advanced resource administration SHALL remain a separate host-management seam rather than a durable workflow instance method.
 
 #### Scenario: Operator invokes a durable-only command in ephemeral mode
 - **WHEN** a caller uses an ephemeral instance handle
@@ -60,7 +72,13 @@ Shared instance handles SHALL expose only cooperative idempotent cancellation re
 - **THEN** the public member is absent until a separate lifecycle/authorization/retention amendment is approved
 
 ### Requirement: Typed committed root state and output are queryable
-Both engines SHALL provide fixed-codec-detached root business-state inspection. Resultful definitions SHALL additionally expose `WorkflowOutputResult<TOutput>` as pending, available, or unavailable; resultless definitions SHALL have no synthetic output. `GetStateAsync<TState>` SHALL return the last committed root state and fail with `WorkflowStateTypeMismatchException` for another type. `WorkflowInstanceHandle<TOutput>` SHALL expose `ValueTask<TOutput> WaitForOutputAsync(CancellationToken cancellationToken = default)`, and the start-result helper SHALL expose the callable shape `ValueTask<TOutput> WaitForOutputAsync<TOutput>(this WorkflowStartResult<WorkflowInstanceHandle<TOutput>> start, CancellationToken cancellationToken = default)` after projecting the handle through `GetHandleOrThrow()`. Neither mode SHALL return live state, in-flight attempt copies, branch/item-private payloads, or checkpoint/provider DTOs as snapshot/state/output values. The explicitly permitted ephemeral wrapper InnerException is a separate application-exception reference, not a value-inspection API.
+Both engines SHALL provide fixed-codec-detached root business-state inspection.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Resultful definitions SHALL additionally expose `WorkflowOutputResult<TOutput>` as pending, available, or unavailable; resultless definitions SHALL have no synthetic output. `GetStateAsync<TState>` SHALL return the last committed root state and fail with `WorkflowStateTypeMismatchException` for another type. `WorkflowInstanceHandle<TOutput>` SHALL expose `ValueTask<TOutput> WaitForOutputAsync(CancellationToken cancellationToken = default)`, and the start-result helper SHALL expose the callable shape `ValueTask<TOutput> WaitForOutputAsync<TOutput>(this WorkflowStartResult<WorkflowInstanceHandle<TOutput>> start, CancellationToken cancellationToken = default)` after projecting the handle through `GetHandleOrThrow()`. Neither mode SHALL return live state, in-flight attempt copies, branch/item-private payloads, or checkpoint/provider DTOs as snapshot/state/output values. The explicitly permitted ephemeral wrapper InnerException is a separate application-exception reference, not a value-inspection API.
 
 Workflow output waiting SHALL subscribe before its first authoritative read and complete only from committed state. Ephemeral output waiting SHALL rely on notifications without periodic reads. After each authoritative read that returns Pending, a durable workflow output wait SHALL schedule another authoritative read no later than one second after that read completes, subject to provider and scheduler availability. A local commit hint MAY trigger an earlier read. A waiter SHALL serialize its reads and coalesce accumulated hints or elapsed intervals without catch-up bursts. Caller cancellation, host application stopping or disposal of the owning durable service provider SHALL signal cancellation to an outstanding read and SHALL stop scheduling new reads. Completion, cancellation and read failure SHALL release local subscriptions and timers when the outstanding read returns; a provider that does not honor cancellation can delay return. A missing projection SHALL surface as WorkflowInstanceNotFoundException. Other query/provider failures, including a missing checkpoint after a successful projection read, SHALL propagate to the caller, who may start a new wait. A terminal result without output SHALL throw typed `WorkflowOutputUnavailableException` carrying terminal status and optional `WorkflowFailure`. Caller cancellation SHALL cancel only the local wait and SHALL NOT request workflow cancellation or mutate runtime state.
 
@@ -157,14 +175,26 @@ Completion snapshots and typed output handles SHALL carry optional fixed `Workfl
 - **THEN** the fixed authored value uses exact matching with no case folding, trimming, or dynamic runtime selector
 
 ### Requirement: Workflow, wait, and step timeout facts remain distinct
-The exact v1 application snapshot SHALL remain unchanged. It SHALL expose authored active-wait deadlines and SHALL represent terminal workflow timeout through `WorkflowInstanceStatus.TimedOut` plus detached `WorkflowFailure`. Running absolute workflow deadline and active attempt ordinal/deadline/outcome SHALL remain runtime/BCL telemetry or internal durable facts, not v1 application snapshot/history fields. Advanced lease diagnostics SHALL expose quarantine separately. No projection SHALL report any elapsed timeout as proof that protected external work stopped.
+The exact v1 application snapshot SHALL remain unchanged.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+It SHALL expose authored active-wait deadlines and SHALL represent terminal workflow timeout through `WorkflowInstanceStatus.TimedOut` plus detached `WorkflowFailure`. Running absolute workflow deadline and active attempt ordinal/deadline/outcome SHALL remain runtime/BCL telemetry or internal durable facts, not v1 application snapshot/history fields. Advanced lease diagnostics SHALL expose quarantine separately. No projection SHALL report any elapsed timeout as proof that protected external work stopped.
 
 #### Scenario: Workflow exceeds its deadline during protected work
 - **WHEN** the instance terminalizes by `CompleteWithin` while an external obligation remains ambiguous
 - **THEN** the application snapshot shows `TimedOut` plus failure while advanced lease diagnostics separately show the capacity-reserving quarantine obligation, without adding running deadline/attempt fields to the application snapshot
 
 ### Requirement: Durable lease administration exposes reconciliation and trust state
-Advanced host management SHALL expose the following exact pool and lease-discovery contract; these types SHALL remain outside ordinary workflow handles. Status/snapshot/result values belong to `OrcaCore.Runtime.Protocol.ResourceGovernance` in `OrcaCore.Runtime.Protocol`; `IDurableResourcePoolManagement`, `IDurableResourceLeaseRecovery`, and `IDurableResourceLeaseDiagnostics` belong to `OrcaCore.Hosting.ResourceLeases` in `OrcaCore.Durable.Hosting`. The runtime SHALL mint and commit `LeaseProtectionToken` with the queued obligation before capacity admission, while author code receives it only after grant through `StepContext<TState>.ResourceLease`.
+Advanced host management SHALL expose the following exact pool and lease-discovery contract; these types SHALL remain outside ordinary workflow handles.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Status/snapshot/result values belong to `OrcaCore.Runtime.Protocol.ResourceGovernance` in `OrcaCore.Runtime.Protocol`; `IDurableResourcePoolManagement`, `IDurableResourceLeaseRecovery`, and `IDurableResourceLeaseDiagnostics` belong to `OrcaCore.Hosting.ResourceLeases` in `OrcaCore.Durable.Hosting`. The runtime SHALL mint and commit `LeaseProtectionToken` with the queued obligation before capacity admission, while author code receives it only after grant through `StepContext<TState>.ResourceLease`.
 
 ```csharp
 public enum DurableResourceLeaseObligationStatus
@@ -298,7 +328,13 @@ Trusted stop proof SHALL use the separate `IDurableResourceLeaseRecovery` confir
 - **THEN** the typed unknown-pool or range exception occurs before operation-ID binding, aggregate mutation, queue change, or provider append
 
 ### Requirement: DAG terminal waiting is notification-driven
-`DagRunHandle` SHALL expose `ValueTask<DagRunSnapshot> WaitForTerminalAsync(CancellationToken cancellationToken = default)`. The wait SHALL register a terminal notification before rechecking authoritative DAG state, complete immediately or after notification with one terminal snapshot or the typed integrity-fault or observer-capacity outcome defined below, and SHALL NOT poll. An initial authoritative read MAY resolve a terminal or integrity-fault result before a subscription is needed. When pending, attach to a live shared local observation at the observed version or subscribe and recheck. The periodic recheck for durable workflow output SHALL NOT be installed on a DAG terminal observer. Caller cancellation SHALL cancel only the local wait and SHALL NOT request DAG-run or child cancellation.
+`DagRunHandle` SHALL expose `ValueTask<DagRunSnapshot> WaitForTerminalAsync(CancellationToken cancellationToken = default)`.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+The wait SHALL register a terminal notification before rechecking authoritative DAG state, complete immediately or after notification with one terminal snapshot or the typed integrity-fault or observer-capacity outcome defined below, and SHALL NOT poll. An initial authoritative read MAY resolve a terminal or integrity-fault result before a subscription is needed. When pending, attach to a live shared local observation at the observed version or subscribe and recheck. The periodic recheck for durable workflow output SHALL NOT be installed on a DAG terminal observer. Caller cancellation SHALL cancel only the local wait and SHALL NOT request DAG-run or child cancellation.
 
 The internal integrity-fault run state is nonterminal and SHALL be neither a public status value nor a terminal result. `DagRunFaultedException`, with stable code `DAG-RUN-FAULTED` and carrying the run id, SHALL mean that an authoritative recheck observed a committed checkpoint in that state; it SHALL NOT mean that a fault was committed at some point during the wait. `WaitForTerminalAsync` SHALL throw it when its first authoritative recheck, or any recheck that follows a committed-change notification, observes the faulted state. The integrity-fault commit SHALL wake registered waiters through the same committed notification boundary as every other run change, and a waiter SHALL always recheck the latest committed checkpoint rather than the version named by the notification. A fault that was committed and authoritatively reconciled before the waiter rechecked SHALL NOT be reported: the waiter SHALL observe the reconciled nonterminal checkpoint and continue waiting, and SHALL NOT inspect committed transitions between its last observed version and the latest checkpoint. The wait SHALL NOT return a snapshot for a run it observed as faulted and SHALL NOT wait or poll for reconciliation; a wait started after authoritative reconciliation SHALL behave as an ordinary wait. `GetSnapshotAsync` SHALL keep returning a detached nonterminal snapshot of a faulted run with a null completion time and the run status that was committed before the fault, derived from the committed checkpoint alone so that it is identical before and after host restart: `CancellationRequested` when any node is `CancellationRequested` or `Cancelled`, otherwise `Running`. That derivation SHALL be exact because only a committed run-cancellation request produces either node state and every nonterminal run carrying such a request retains at least one such node. `RequestCancellationAsync` on a faulted run SHALL return `AlreadyRequested` when the derived status is `CancellationRequested`, and SHALL otherwise throw `DagRunFaultedException` without committing a cancellation request or any other record.
 
@@ -365,7 +401,13 @@ and SHALL NOT unregister an observation that filled its slot.
 - **THEN** one authoritative recheck determines the current run state, pending public peers receive typed exhaustion, child peers retain bounded child-only rechecks, and the replacement keeps its slot and notice
 
 ### Requirement: Ephemeral terminal retention requires physical settlement
-Automatic ephemeral terminal retention SHALL protect every accepted active, waiting, delayed, or cancellation-requested instance and every terminal instance with runtime-owned physical attempts, callbacks, pending commits, continuations, or cleanup still unsettled. The runtime SHALL register per-instance root/branch/item physical ownership before dispatch and remove it on definitive completion, independently of whether throttles or transient pools are configured. Terminal status alone, elapsed time, or a free logical path token SHALL NOT be settlement proof. Retirement SHALL NOT cancel work, release a physical governance slot early, change immutable terminal status, or claim application-spawned external effects stopped.
+Automatic ephemeral terminal retention SHALL protect every accepted active, waiting, delayed, or cancellation-requested instance and every terminal instance with runtime-owned physical attempts, callbacks, pending commits, continuations, or cleanup still unsettled.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+The runtime SHALL register per-instance root/branch/item physical ownership before dispatch and remove it on definitive completion, independently of whether throttles or transient pools are configured. Terminal status alone, elapsed time, or a free logical path token SHALL NOT be settlement proof. Retirement SHALL NOT cancel work, release a physical governance slot early, change immutable terminal status, or claim application-spawned external effects stopped.
 
 An unaccepted provisional start SHALL remain runtime-owned until either atomic facade acceptance or definitive abort. Caller cancellation of `StartOrGetAsync` observed after runtime creation and before acceptance, or an exception after `Init` before acceptance, SHALL abort that provisional unit. Before surfacing that cancellation/exception, abort handling SHALL fence the unit through its owning mutation lane to `Terminated`, or preserve an already committed immutable terminal status, using cleanup authority independent of the cancelled caller token. The unit SHALL have no published facade binding, start-key binding, or reachable application handle, SHALL remain outside the accepted terminal-retention budget, and SHALL be released eagerly once every owned physical attempt/callback/commit has settled, even with `TerminalRetention` omitted. If acceptance wins the acceptance/abort race, the start SHALL return `Accepted`; subsequent cancellation of that start token SHALL NOT abort the accepted workflow. The caller-visible abort SHALL retain the original cancellation/exception. No cancellation/exception/not-found result SHALL imply that the workflow never ran or that retrying its unbound key is safe for external effects.
 
@@ -382,7 +424,13 @@ An unaccepted provisional start SHALL remain runtime-owned until either atomic f
 - **THEN** the published instance becomes eligible through the same lifetime protocol without a public eviction call or a claim about untracked external work
 
 ### Requirement: Ephemeral terminal retention retires one complete ownership unit
-An enabled policy SHALL retire runtime instance/state/output/failure ownership, facade instance binding, exact start binding, and obsolete instance-owned routing/timer/notification/retention records together, including every entry for the instance in the internal event router's `accepted` event-deduplication map. It SHALL preserve definition registrations and SHALL NOT replace removed records with unbounded retired-ID or key tombstones. The host SHALL stamp monotonic settlement age once after both physical settlement and facade publication, plus a unique increasing settlement ordinal. At publication/settlement, final admitted-operation pin release, and each non-overlapping sweep, it SHALL first retire eligible units at or beyond maximum age, then retire eligible units by oldest settlement ordinal until their host-wide count is at most `MaxRetainedInstances`. The triggering lifetime operation SHALL enforce the count before completion. Reads and key replay SHALL NOT refresh age/order. Age retirement SHALL run during idle hosts on the first sweep at/after expiry, subject to scheduling delay. Active/unsettled and transiently pinned units SHALL be protected in addition to that eligible-terminal budget; after all work and admitted operations settle, owned per-instance payloads and metadata SHALL plateau at the configured retained count. The policy SHALL promise neither a minimum retention duration under count pressure nor a total byte/process-memory ceiling.
+An enabled policy SHALL retire runtime instance/state/output/failure ownership, facade instance binding, exact start binding, and obsolete instance-owned routing/timer/notification/retention records together, including every entry for the instance in the internal event router's `accepted` event-deduplication map.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+It SHALL preserve definition registrations and SHALL NOT replace removed records with unbounded retired-ID or key tombstones. The host SHALL stamp monotonic settlement age once after both physical settlement and facade publication, plus a unique increasing settlement ordinal. At publication/settlement, final admitted-operation pin release, and each non-overlapping sweep, it SHALL first retire eligible units at or beyond maximum age, then retire eligible units by oldest settlement ordinal until their host-wide count is at most `MaxRetainedInstances`. The triggering lifetime operation SHALL enforce the count before completion. Reads and key replay SHALL NOT refresh age/order. Age retirement SHALL run during idle hosts on the first sweep at/after expiry, subject to scheduling delay. Active/unsettled and transiently pinned units SHALL be protected in addition to that eligible-terminal budget; after all work and admitted operations settle, owned per-instance payloads and metadata SHALL plateau at the configured retained count. The policy SHALL promise neither a minimum retention duration under count pressure nor a total byte/process-memory ceiling.
 
 #### Scenario: Count pressure spans definitions
 - **WHEN** more than the configured count of eligible terminal units exists across several registered definitions
@@ -413,7 +461,13 @@ An enabled policy SHALL retire runtime instance/state/output/failure ownership, 
 - **THEN** the caller receives `Accepted`, its instance/key remain published, and the later start-token cancellation cannot substitute for the instance handle's explicit workflow-cancellation operation
 
 ### Requirement: Retired ephemeral handles have deterministic outcomes
-Handles SHALL carry identity without extending retained payload lifetime. Operation admission and retirement SHALL share a linearization boundary. A snapshot/state/output query admitted before retirement SHALL pin a coherent unit until it captures a detached result. A pre-existing `WaitForOutputAsync` SHALL subscribe and authoritatively recheck under that protocol, retain an operation pin until detached successful output or terminal failure is captured, and settle without polling or a missed wakeup even if count/age pressure races notification. Completion/error/local caller cancellation SHALL release that pin exactly once; caller cancellation SHALL NOT cancel the workflow. Obtaining a handle alone SHALL NOT grant a pin to later calls. After retirement, `GetInstanceAsync` and every ordinary runtime query/command on an existing handle SHALL throw existing `WorkflowInstanceNotFoundException`, code `WF-INSTANCE-NOT-FOUND`, carrying that handle's original ID; no replacement instance SHALL be targeted. Previously detached values and completed wait results SHALL remain caller-owned and valid. For a retained instance, existing definition/type mismatch behavior SHALL remain unchanged.
+Handles SHALL carry identity without extending retained payload lifetime.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Operation admission and retirement SHALL share a linearization boundary. A snapshot/state/output query admitted before retirement SHALL pin a coherent unit until it captures a detached result. A pre-existing `WaitForOutputAsync` SHALL subscribe and authoritatively recheck under that protocol, retain an operation pin until detached successful output or terminal failure is captured, and settle without polling or a missed wakeup even if count/age pressure races notification. Completion/error/local caller cancellation SHALL release that pin exactly once; caller cancellation SHALL NOT cancel the workflow. Obtaining a handle alone SHALL NOT grant a pin to later calls. After retirement, `GetInstanceAsync` and every ordinary runtime query/command on an existing handle SHALL throw existing `WorkflowInstanceNotFoundException`, code `WF-INSTANCE-NOT-FOUND`, carrying that handle's original ID; no replacement instance SHALL be targeted. Previously detached values and completed wait results SHALL remain caller-owned and valid. For a retained instance, existing definition/type mismatch behavior SHALL remain unchanged.
 
 WaitForSettlementAsync on an already-issued ephemeral handle SHALL be the one
 passive exception to the post-retirement operation rule. Retirement already
@@ -454,7 +508,13 @@ clear the engine's reference but cannot revoke caller-owned exception objects.
 - **THEN** engine references are released, while the caller's already delivered exception and detached failure remain caller-owned
 
 ### Requirement: Ephemeral start idempotency expires with atomic retirement
-While an ephemeral unit is retained, protected, or pinned, its exact start key SHALL retain the current definition identity/version/fingerprint and fixed-codec input fingerprint binding. Compatible replay SHALL return the same instance with `WasExisting = true`; incompatible replay SHALL return the existing typed conflict and perform no start. Actual retirement SHALL remove the unit and key in the same public visibility transition. Elapsed maximum age alone SHALL NOT unbind a key before retirement. After retirement, the unbound key SHALL accept another valid registered definition/input as a new start with a fresh runtime-minted ID and `WasExisting = false`. Concurrent replay, new start, completion and retirement SHALL serialize at that transition so no bound key points to absent runtime data and no current key admits two new instances. Host-local deduplication after retirement and physical external-effect exactly-once behavior SHALL NOT be promised.
+While an ephemeral unit is retained, protected, or pinned, its exact start key SHALL retain the current definition identity/version/fingerprint and fixed-codec input fingerprint binding.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Compatible replay SHALL return the same instance with `WasExisting = true`; incompatible replay SHALL return the existing typed conflict and perform no start. Actual retirement SHALL remove the unit and key in the same public visibility transition. Elapsed maximum age alone SHALL NOT unbind a key before retirement. After retirement, the unbound key SHALL accept another valid registered definition/input as a new start with a fresh runtime-minted ID and `WasExisting = false`. Concurrent replay, new start, completion and retirement SHALL serialize at that transition so no bound key points to absent runtime data and no current key admits two new instances. Host-local deduplication after retirement and physical external-effect exactly-once behavior SHALL NOT be promised.
 
 #### Scenario: Duplicate arrives within the retained set
 - **WHEN** a retained/protected unit's exact key and input are replayed
@@ -470,7 +530,13 @@ While an ephemeral unit is retained, protected, or pinned, its exact start key S
 
 ### Requirement: Ephemeral host shutdown closes admission atomically
 One host-scoped Open-to-Closed boundary SHALL irreversibly close new business
-admission without cancellation or producer sealing. ApplicationStopping, read from
+admission without cancellation or producer sealing.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+ApplicationStopping, read from
 its token state independently of callback ordering, SHALL establish only Closed.
 Raw abortive disposal SHALL likewise only close, not initiate cancellation/join.
 Only an admitted public StopAsync or the engine's own hosted StopAsync SHALL move
@@ -601,7 +667,13 @@ producer is sealed: admitted registrations/queued starts, commands/queries/waits
 turns; physical root/branch/item attempts and capacity release; retry/resource/yield
 continuations; first cancellation dispatches and their handlers; entered workflow,
 step-timeout and stuck-step timer callbacks and dispatch; retention sweeps and all
-commit/notification/cleanup handoffs. A successor SHALL acquire ownership before
+commit/notification/cleanup handoffs.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+A successor SHALL acquire ownership before
 its predecessor releases it. Pre-existing output waiters SHALL keep their pins until
 their normal detached terminal result or local cancellation. Runtime cancellation
 and provisional abort SHALL preserve existing immutable workflow terminal states.
@@ -670,7 +742,13 @@ client queries, detached child processes or disposal of the root provider.
 
 ### Requirement: Incomplete ephemeral host shutdown preserves truthful ownership
 DeadlineElapsed, ObservationCancelled and ShutdownFaulted SHALL be explicit incomplete
-reasons in the closed result. Its PendingWorkCount SHALL be a detached nonnegative
+reasons in the closed result.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Its PendingWorkCount SHALL be a detached nonnegative
 count of outstanding host quiescence obligations, not unique physical bodies,
 threads, retained instances or bytes; Incomplete SHALL retain at least one actual
 or faulted proof obligation. An accounting/sealing fault SHALL retain such an
@@ -707,7 +785,13 @@ metric label or dependency, and diagnostic failures SHALL be contained.
 - **THEN** every observation returns Incomplete(ShutdownFaulted) with the retained proof obligation; apparent empty runtime data cannot turn it into Completed
 
 ### Requirement: Repeated ephemeral host shutdown observes one irreversible stop
-All stop observers SHALL join one host-scoped irreversible operation. Validation and
+All stop observers SHALL join one host-scoped irreversible operation.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Validation and
 pre-admission cancellation SHALL follow the surface contract. After admission, local
 cancellation or monotonic timeout SHALL only detach that observer and its timer/
 registration; it SHALL NOT reopen admission, cancel another observer or discard shared
@@ -735,7 +819,13 @@ or history/tombstone records.
 A settlement receipt SHALL complete successfully exactly when the accepted
 instance is terminal and every owned physical attempt, cancellation callback,
 pending commit and continuation has definitively finished, including final
-ownership handoffs. This SHALL be a monotonic proof under the same visibility
+ownership handoffs.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+This SHALL be a monotonic proof under the same visibility
 protocol used by terminal retention; transient zero-count or nonterminal idle
 states SHALL not complete it. Existing internal WhenSettled task epochs SHALL
 not be exposed unconditionally because a waiting nonterminal can have no owned
@@ -779,7 +869,13 @@ not joined by the step are outside engine physical-settlement proof.
 - **THEN** no public settlement handle is fabricated; the existing abort fence and host join retain all work until physical settlement in both retention modes
 
 ### Requirement: Durable state reads distinguish checkpoint absence
-For a durable `GetStateAsync<TState>` query using the bound state type, an absent checkpoint followed by an existing instance projection SHALL raise `WorkflowStateUnavailableException` with code `WF-STATE-UNAVAILABLE` and the instance identity. On the absent-checkpoint path, a missing projection SHALL raise `WorkflowInstanceNotFoundException`. The requested type SHALL be validated first. Present checkpoints SHALL retain existing validation and detached decoding. Provider errors, cancellation and invalid checkpoint format or payload SHALL retain their own outcomes.
+For a durable `GetStateAsync<TState>` query using the bound state type, an absent checkpoint followed by an existing instance projection SHALL raise `WorkflowStateUnavailableException` with code `WF-STATE-UNAVAILABLE` and the instance identity.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+On the absent-checkpoint path, a missing projection SHALL raise `WorkflowInstanceNotFoundException`. The requested type SHALL be validated first. Present checkpoints SHALL retain existing validation and detached decoding. Provider errors, cancellation and invalid checkpoint format or payload SHALL retain their own outcomes.
 
 #### Scenario: A durable instance has no committed root state
 - **WHEN** a correct-type query observes no checkpoint for an existing durable instance, including a pending start, a failed initialization, or a deadline before committed state

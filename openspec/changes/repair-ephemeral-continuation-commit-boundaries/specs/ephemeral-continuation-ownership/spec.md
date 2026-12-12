@@ -4,7 +4,13 @@
 The ephemeral runtime SHALL preserve incoming event contract/version, EventId,
 CorrelationId, nullable CausationEventId, occurrence time and fixed-codec payload
 through wait delivery, delay and resource parking until the first admitted business
-step consumes the resumed event. EventEnvelope SHALL expose the cause through a
+step consumes the resumed event.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a continuation boundary against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+EventEnvelope SHALL expose the cause through a
 get-only nullable EventId property, retain no public constructor or setter, and
 preserve its existing five-argument internal constructor through an internal
 cause-carrying overload. A null cause SHALL remain null and SHALL NOT be replaced
@@ -36,7 +42,13 @@ SHALL retain its independently governed lifetime and exact grant authority.
 
 ### Requirement: Timer continuation faults preserve irreversible progress
 The ephemeral runtime SHALL NOT rewind or replay an already committed step attempt,
-child result, merge, event or timeout when a later structural callback fails. An
+child result, merge, event or timeout when a later structural callback fails.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a continuation boundary against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+An
 attempt that acquired physical capacity and consumed resumed-event authority SHALL
 be fenced against automatic timer rewind even if later attempt setup fails. An
 ordinary escaping fault after such progress SHALL publish the current owning boundary

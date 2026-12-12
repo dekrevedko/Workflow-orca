@@ -8,7 +8,13 @@ Define the persistence, outbox, serialization, and retention capabilities requir
 The durable system SHALL persist workflow instances, checkpoints, waits, timers, route-level and
 per-instance inbox records, consumed-event identity, fanout target snapshots, pending start intents,
 internal continuations, external outbox records, poison/dead-letter state, history, and operational
-projections through explicit provider boundaries. One accepted route or workflow transition SHALL
+projections through explicit provider boundaries.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** certifying a provider transaction or recovery path against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+One accepted route or workflow transition SHALL
 commit its complete related record set atomically; no host-local dictionary or residency state may
 be the authority after acknowledgement or restart.
 
@@ -39,7 +45,13 @@ Run ownership SHALL use provider-persisted FIFO acquisition requests with stable
 ### Requirement: Outbox delivery is adapter-driven and at-least-once
 Outbound durable application events SHALL flow through the external outbox pump and the
 application-shaped `IWorkflowEventDispatcher`, never through a provider record callback or broker
-SDK owned by OrcaCore. The dispatcher SHALL receive only `WorkflowOutboundEvent` and return the
+SDK owned by OrcaCore.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** certifying a provider transaction or recovery path against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+The dispatcher SHALL receive only `WorkflowOutboundEvent` and return the
 closed `Succeeded`, `RetryableFailure`, or `PermanentFailure` result. Success marks the record
 dispatched; retryable failure or exception retains retryability; cancellation releases the claim;
 permanent failure commits observable poison. Ambiguous send recovery SHALL reuse the same outbound
@@ -81,7 +93,13 @@ Unaddressed dag-run-ready-v1 hints SHALL acknowledge bounded validated/coalesced
 ### Requirement: Durable payloads cross boundaries through explicit serializers
 Every persisted workflow input, state, output, accepted-event payload, pending start input, and
 outbound-event payload SHALL use the single fixed `orcacore-json-v1` workflow value codec with
-declared-type graph validation before commit. Event contract descriptors SHALL bind payload type and
+declared-type graph validation before commit.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** certifying a provider transaction or recovery path against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Event contract descriptors SHALL bind payload type and
 schema identity explicitly. Provider-native JSON, configurable serializer/converter hooks, CLR or
 assembly type names, and application-selected content types SHALL NOT define persisted workflow
 value identity. Provider record framing MAY use provider-owned protocol serialization but SHALL NOT
@@ -100,7 +118,13 @@ Provider-owned retention, archival, and physical cleanup SHALL be distinct from 
 eviction and SHALL never remove active instances, pending or claimed inbox events, fanout target
 ownership, unresolved start intents, internal continuations, retryable/claimed external outbox
 records, lease obligations, confirmation tombstones, poison evidence required by policy, or audit
-state needed for supported inspection. Public application `Archive` and `Purge` members SHALL remain
+state needed for supported inspection.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** certifying a provider transaction or recovery path against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Public application `Archive` and `Purge` members SHALL remain
 deferred and absent. Cleanup SHALL be reachable through a documented host/provider maintenance
 owner and certified against live references; a test-only provider helper is insufficient.
 Archive timestamps SHALL be provider-owned metadata: an aggregate projection upsert SHALL preserve
@@ -116,7 +140,13 @@ reported as successfully archived.
 - **THEN** no `Archive`, `Purge`, retention-policy, or provider-cleanup member appears on ordinary workflow definitions, references, handles, or snapshots
 
 ### Requirement: First-release provider ownership and schemas are exact
-The first release SHALL ship exactly the InMemory development provider, the PostgreSQL production target and the experimental SQL Server provider named by the package manifest. Provisional RabbitMQ, Redis, shared Relational,
+The first release SHALL ship exactly the InMemory development provider, the PostgreSQL production target and the experimental SQL Server provider named by the package manifest.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** certifying a provider transaction or recovery path against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Provisional RabbitMQ, Redis, shared Relational,
 and ZeroMQ provider projects, inactive tests, SDK dependencies, packages, and orphan source roots
 SHALL be absent. Broker-specific mapping SHALL remain application/companion-owned through
 `IWorkflowEventDispatcher`. PostgreSQL and SQL Server SHALL each implement the complete current split
@@ -154,7 +184,13 @@ SQL Server SHALL continue to implement and certify the full durable role on real
 Provider/host operator projections SHALL expose pending, retryable, claimed, permanent-failure, and
 poison counts separately for internal continuations and external application events, together with
 stream growth, checkpoint count/lag, and active-instance pressure required by the canonical
-management and observability contracts. Corresponding BCL observable gauges SHALL derive from the
+management and observability contracts.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** certifying a provider transaction or recovery path against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Corresponding BCL observable gauges SHALL derive from the
 same authoritative projections within the documented scrape interval without adding public
 application enumeration or `Statistics()` APIs. Durable aggregate projection writes SHALL record
 runtime-owned last activity from committed progress. A host/operator sweep SHALL explicitly refresh
@@ -199,7 +235,13 @@ SHALL NOT establish durable support.
 - **THEN** ingress returns `Rejected(FanoutLimitExceeded)` before committing the envelope or any target ownership
 
 ### Requirement: Position-only workflow commits have an explicit protocol fact
-`OrcaCore.Runtime.Protocol` SHALL declare `public sealed record WorkflowExecutionPositionChangedEvent : WorkflowEvent;` in namespace `OrcaCore.Abstractions.Durable`. The record SHALL add no payload members beyond its inherited workflow-event identity, instance, command, causation, occurrence-time and optional `ParentInstanceId`/`RootInstanceId` lineage members. `WorkflowEventCodec` SHALL serialize and deserialize it using discriminator `WorkflowExecutionPositionChangedEvent` and the fixed `orcacore-json-v1` representation. This SHALL be the separately admitted twenty-second workflow codec entry. The previously admitted 21 workflow mappings and their bytes SHALL remain unchanged, as SHALL separate DAG record/checkpoint framing.
+`OrcaCore.Runtime.Protocol` SHALL declare `public sealed record WorkflowExecutionPositionChangedEvent : WorkflowEvent;` in namespace `OrcaCore.Abstractions.Durable`.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** certifying a provider transaction or recovery path against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+The record SHALL add no payload members beyond its inherited workflow-event identity, instance, command, causation, occurrence-time and optional `ParentInstanceId`/`RootInstanceId` lineage members. `WorkflowEventCodec` SHALL serialize and deserialize it using discriminator `WorkflowExecutionPositionChangedEvent` and the fixed `orcacore-json-v1` representation. This SHALL be the separately admitted twenty-second workflow codec entry. The previously admitted 21 workflow mappings and their bytes SHALL remain unchanged, as SHALL separate DAG record/checkpoint framing.
 
 Providers SHALL atomically append this fact and its checkpoint using the existing expected-version batch. The fact is a concurrency fence, not a replacement envelope or permission to reconstruct a new position from the previous checkpoint. Matched writer/reader protocol and provider binaries are required; unknown discriminators SHALL fail explicitly. No mixed-version rolling upgrade or persisted-development-data migration is promised by this admission.
 
@@ -212,7 +254,13 @@ Providers SHALL atomically append this fact and its checkpoint using the existin
 - **THEN** their existing identities and representations are unchanged by the additive workflow position fact
 
 ### Requirement: Addressed DAG observers retain their first usable wake
-Each provider SHALL maintain at most one live provider-generated addressed ready notice per run, boot recipient and subscription. A successful registration or renewal at the committed head SHALL store its AfterVersion cursor and lease atomically with the version check. A behind-head request SHALL return AlreadyChanged with the current head and preserve the stored cursor and expiry. An ahead-of-head cursor or conflicting owner SHALL be rejected.
+Each provider SHALL maintain at most one live provider-generated addressed ready notice per run, boot recipient and subscription.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** certifying a provider transaction or recovery path against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+A successful registration or renewal at the committed head SHALL store its AfterVersion cursor and lease atomically with the version check. A behind-head request SHALL return AlreadyChanged with the current head and preserve the stored cursor and expiry. An ahead-of-head cursor or conflicting owner SHALL be rejected.
 
 An append crossing a live subscription cursor SHALL atomically preserve its first Pending, Retryable or Claimed generated notice whose version is strictly greater than that cursor. Preservation SHALL retain the ID, payload, state, dispatch attempt and lease. If the live notice version is at or behind the cursor, the append SHALL reuse its ID, replace its version and payload with the committed version, reset it to Pending, clear its lease and preserve its last attempt. The old claim SHALL fail acknowledgement, release and poison both before and after reclaim. In the absence of a live notice the append SHALL create a fresh Pending notice and preserve dispatched and poisoned history.
 
@@ -237,7 +285,13 @@ Only provider-generated addressed notices qualify. Explicit writes, unaddressed 
 ### Requirement: DAG observer admission is bounded per run
 
 Providers SHALL serialize subscription admission, renewal and expiry against the effective clock
-and committed version of one run. A provider SHALL grant at most 64 live subscriptions per run
+and committed version of one run.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** certifying a provider transaction or recovery path against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+A provider SHALL grant at most 64 live subscriptions per run
 across host boots. A live registration with matching coordinates SHALL renew at capacity. An
 expired identity SHALL compete for a new slot. A new registration at the committed head and
 at capacity SHALL return CapacityExceeded without changing any existing registration or notice.
@@ -261,3 +315,23 @@ existing protection. Expired registrations SHALL consume no live slots.
 #### Scenario: A behind-head subscriber arrives at capacity
 - **WHEN** a request at the limit has a cursor behind the committed run head
 - **THEN** AlreadyChanged carries the authoritative head and no new subscription or notice is added
+
+### Requirement: DAG cancellation separates new appends from replay
+
+The provider SHALL accept a fresh cancellation barrier only from Running under the normal version, purpose, fence, closure and payload rules. Identical receipts SHALL retain their original result. Existing V1 histories SHALL remain readable.
+
+#### Scenario: An operation returns after a turn change
+- **WHEN** a previously committed operation is retried with the same identity and fingerprint
+- **THEN** the provider returns its original version without another append or outbox write, and conflicting content under that identity remains an integrity conflict
+
+#### Scenario: A new command observes an existing barrier
+- **WHEN** the host observes CancellationRequested before or during a turn
+- **THEN** it returns AlreadyRequested without advancing the stream, and a terminal run continues to return AlreadyTerminal
+
+#### Scenario: A fenced caller supplies an empty second barrier
+- **WHEN** an otherwise valid new cancellation append targets a cancelling or integrity-faulted run even with no changed nodes
+- **THEN** the provider rejects the operation as DAG_PROTOCOL_INVALID without changing the journal, checkpoint or outbox
+
+#### Scenario: Historical records contain a redundant barrier
+- **WHEN** a previously valid V1 history with a redundant empty barrier is read or replayed
+- **THEN** the history keeps its stored versions and remains readable without migration

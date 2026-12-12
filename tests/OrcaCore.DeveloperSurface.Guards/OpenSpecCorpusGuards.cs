@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "f4d6f5e10eade9bb438f64f27aae92e620e1557502a168bd725ab941261e4e6d";
+        "cae132f415df262eb3c6456bb65eb028fbc666bd22a72d1c254cb24b08681845";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -380,9 +380,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "6f5f5bc5b3d31fbac2918c0ab090aaaa3320a203c24324c4f636e334038d3536";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 63;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 65;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "4f7f81b04e512ba6189a232ca0b9ce5f9efd30c3eafa288c38b6ab34a8a1ac93";
+        "5e5f6205f7d0c3a3b4f6c56ff2c91f8556f2f5bab1a67f48f6d8885473f9380c";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -512,6 +512,10 @@ public sealed partial class OpenSpecCorpusGuards
                 "fc94d0a12c2605ae180bf28d4fd657ccc9679bc1f0b9ad4ec6659ec3ffc9a8a8"),
             ("openspec/changes/verify-dag-production-histories/artifacts/verification-openspec-provenance-2026-12-11.md",
                 "a865824c48e32eb359c72610f623b2ac887a199a55f99f19c49abde893b04e4e"),
+            ("openspec/changes/reconcile-openspec-change-history/artifacts/recovery-openspec-provenance-2026-12-12.md",
+                "f4d6f5e10eade9bb438f64f27aae92e620e1557502a168bd725ab941261e4e6d"),
+            ("openspec/changes/verify-dag-execution-contract/artifacts/sync-openspec-provenance-2026-12-11.md",
+                "9affe077091f7af326bcbb5b6da8358d0bb93cee68d46a4a5e1e812882b2fb87"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -1536,6 +1540,7 @@ public sealed partial class OpenSpecCorpusGuards
     public void CanonicalSynchronizationGate_EnumeratesCapabilitiesDeltasAndRequirementOwners()
     {
         var root = FixtureDefinitions.RepositoryRoot();
+        OpenSpec24History.VerifyMigration();
         ValidateR07ReplayOwnerSynchronization(root);
         Sha256(NormalizeLineEndings(File.ReadAllText(RequireNonEmptyFile(root,
             DurableDagChildContractArtifact, "durable DAG child/progression contract"))))
@@ -2007,7 +2012,7 @@ public sealed partial class OpenSpecCorpusGuards
             .Single(item => item.GetProperty("path").GetString() == path);
         // The live after-state must be the exact merged document. Pre-sync text
         // is accepted only by explicit commit-based historical readers, never here.
-        live.Should().Be(NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))));
+        live.Should().Be(NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, path))));
         current.Should().Be(DagFacadeApprovedHistory.TextAt(root, DagFacadeApprovedHistory.Merge, path));
         var integrated = DagFacadeApprovedHistory.TextAt(root, DagFacadeApprovedHistory.IntegrationTip, path);
         Sha256(integrated).Should().Be(row.GetProperty("afterSha256").GetString());
@@ -2025,7 +2030,7 @@ public sealed partial class OpenSpecCorpusGuards
         {
             var path = document.GetProperty("path").GetString()!;
             _ = BeforeShutdownStartReservationSync(root, path,
-                NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))));
+                NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, path))));
         }
         row.GetProperty("stage").GetString().Should().Be("ContractApprovedCanonicalPrepared");
         var process = row.GetProperty("processApproval").GetString()!;
@@ -2057,7 +2062,7 @@ public sealed partial class OpenSpecCorpusGuards
     {
         const string path = "openspec/specs/" + ShutdownStartReservationCapability + "/spec.md";
         var prior = BeforeShutdownStartReservationSync(root, path,
-            NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))));
+            NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, path))));
         var requirements = new Dictionary<string, CanonicalRequirement>(current[ShutdownStartReservationCapability], StringComparer.Ordinal);
         var historical = ReadRequirementBlocks(prior.Split('\n'), path, false)
             .Single(item => item.Requirement == ShutdownStartReservationRequirement);
@@ -2623,7 +2628,7 @@ public sealed partial class OpenSpecCorpusGuards
         };
         foreach (var capability in new[] { "developer-facing-surface", "repository-foundation" })
         {
-            signatureTexts.Add(NormalizeLineEndings(File.ReadAllText(
+            signatureTexts.Add(NormalizeLineEndings(OpenSpec24History.ReadAllText(
                 RequireNonEmptyFile(root, $"openspec/changes/{RuntimeViewChange}/specs/{capability}/spec.md",
                     "self-contained normative runtime-view signature contract"))));
         }
@@ -3341,7 +3346,7 @@ public sealed partial class OpenSpecCorpusGuards
             .Select(path => new
             {
                 Path = Path.GetRelativePath(root, path).Replace('\\', '/'),
-                Content = NormalizeLineEndings(File.ReadAllText(path))
+                Content = NormalizeLineEndings(OpenSpec24History.ReadAllText(path))
             })
             .Where(document => !IsImmutableDocumentationPath(document.Path))
             .Where(document => document.Content.Contains(RetiredMaxActiveFibersName, StringComparison.Ordinal))
@@ -3641,7 +3646,7 @@ public sealed partial class OpenSpecCorpusGuards
             .Select(path => new
             {
                 Path = path,
-                Content = NormalizeLineEndings(File.ReadAllText(Path.Combine(
+                Content = NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(
                     root,
                     path.Replace('/', Path.DirectorySeparatorChar))))
             })
@@ -4310,7 +4315,7 @@ public sealed partial class OpenSpecCorpusGuards
 
         var documents = sourcePaths.ToDictionary(
             path => path,
-            path => NormalizeLineEndings(File.ReadAllText(Path.Combine(
+            path => NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(
                 root,
                 path.Replace('/', Path.DirectorySeparatorChar)))),
             StringComparer.Ordinal);
@@ -4987,7 +4992,7 @@ public sealed partial class OpenSpecCorpusGuards
     {
         var requirements = beforeR07
             ? ReadRequirementBlocks(BeforeR07LegacyResizeCanonical(root, RelativePath(root, specPath),
-                NormalizeLineEndings(File.ReadAllText(specPath))).Split('\n'), RelativePath(root, specPath), false)
+                NormalizeLineEndings(OpenSpec24History.ReadAllText(specPath))).Split('\n'), RelativePath(root, specPath), false)
             : ReadRequirementBlocks(root, specPath, isDelta: false);
         if (beforeR07)
         {
@@ -4996,6 +5001,8 @@ public sealed partial class OpenSpecCorpusGuards
                 .Select(owner => owner.Heading).ToHashSet(StringComparer.Ordinal);
             if (path == DurableStateQueryCanonical)
                 currentHeadings.Add(DurableStateQueryRequirement);
+            if (path == AddressedWakeCanonical)
+                currentHeadings.Add("DAG cancellation separates new appends from replay");
             if (currentHeadings.Count != 0)
                 requirements = requirements.Where(block => !currentHeadings.Contains(block.Requirement))
                     .Concat(ReadRequirementBlocks(root, specPath, isDelta: false)
@@ -5023,7 +5030,7 @@ public sealed partial class OpenSpecCorpusGuards
     private static string ReadCanonicalPreamble(string root, string specPath)
     {
         const string requirementPrefix = "### Requirement: ";
-        var text = NormalizeLineEndings(File.ReadAllText(specPath));
+        var text = NormalizeLineEndings(OpenSpec24History.ReadAllText(specPath));
         var requirementIndex = text.IndexOf(requirementPrefix, StringComparison.Ordinal);
         if (requirementIndex < 0 ||
             (requirementIndex > 0 && text[requirementIndex - 1] != '\n'))
@@ -5085,7 +5092,7 @@ public sealed partial class OpenSpecCorpusGuards
         bool isDelta)
     {
         return ReadRequirementBlocks(
-            File.ReadAllLines(specPath),
+            OpenSpec24History.ReadAllText(specPath).ReplaceLineEndings("\n").Split('\n'),
             RelativePath(root, specPath),
             isDelta);
     }
@@ -7188,7 +7195,7 @@ public sealed partial class OpenSpecCorpusGuards
             label);
         if (expectedHeading is not null)
         {
-            var target = NormalizeLineEndings(File.ReadAllText(targetPath));
+            var target = NormalizeLineEndings(OpenSpec24History.ReadAllText(targetPath));
             target.Should().Contain(
                 expectedHeading,
                 "the normative companion anchor {0} must resolve to its approved heading",

@@ -37,7 +37,7 @@ public sealed class EphemeralFailureSettlementTransitionGuards
     public void CurrentContract_RequiresDurableBytesNativeNamesAndPassiveOwnership()
     {
         var root = FixtureDefinitions.RepositoryRoot();
-        string Read(string path) => File.ReadAllText(Path.Combine(root, path)).Replace("\r\n", "\n", StringComparison.Ordinal);
+        string Read(string path) => OpenSpec24History.ReadAllText(Path.Combine(root, path)).Replace("\r\n", "\n", StringComparison.Ordinal);
         var structured = Read("openspec/specs/structured-fiber-execution/spec.md");
         structured.Should().Contain("Ephemeral fiber records MAY carry detached type text");
         structured.Should().Contain("Durable engine-produced fiber, checkpoint, outbox, projection");
@@ -112,7 +112,7 @@ internal static class EphemeralFailureSettlementReviewHistory
                      .Where(row => row.GetProperty("capability").GetString() == capability))
         {
             var title = operation.GetProperty("requirement").GetString()!;
-            var block = Block(Normalize(File.ReadAllText(Path.Combine(root, deltaPath))), title);
+            var block = Block(Normalize(OpenSpec24History.ReadAllText(Path.Combine(root, deltaPath))), title);
             Hash(block).Should().Be(operation.GetProperty("blockSha256").GetString());
             if (operation.GetProperty("operation").GetString() == "MODIFIED")
             {

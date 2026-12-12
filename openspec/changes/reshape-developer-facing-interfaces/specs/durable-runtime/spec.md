@@ -8,7 +8,13 @@
 ## MODIFIED Requirements
 
 ### Requirement: Durable instances remain bound to definition version
-The durable runtime SHALL bind each instance to its definition identifier, positive authored version, workflow mode, compiler format version, fixed codec format `orcacore-json-v1`, typed input/output contract, and immutable structural fingerprint. Resume SHALL fail with typed diagnostics when the exact binding is unavailable or incompatible. The fingerprint SHALL cover inspectable authored structure and codec format only and SHALL exclude the other distinct binding values plus compiler acceptance/fairness limits; changing selector/projector/merge/output code, step construction/configuration, DAG mapping, or external-request construction SHALL require a new version and SHALL NOT use an author fingerprint contributor. A host SHALL retain every compiler format referenced by a nonterminal durable instance until the instance terminalizes or is explicitly migrated. Before a released package or durable-data compatibility contract exists, a format bump MAY be a hard cutover when no supported persisted instance exists.
+The durable runtime SHALL bind each instance to its definition identifier, positive authored version, workflow mode, compiler format version, fixed codec format `orcacore-json-v1`, typed input/output contract, and immutable structural fingerprint.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Resume SHALL fail with typed diagnostics when the exact binding is unavailable or incompatible. The fingerprint SHALL cover inspectable authored structure and codec format only and SHALL exclude the other distinct binding values plus compiler acceptance/fairness limits; changing selector/projector/merge/output code, step construction/configuration, DAG mapping, or external-request construction SHALL require a new version and SHALL NOT use an author fingerprint contributor. A host SHALL retain every compiler format referenced by a nonterminal durable instance until the instance terminalizes or is explicitly migrated. Before a released package or durable-data compatibility contract exists, a format bump MAY be a hard cutover when no supported persisted instance exists.
 
 #### Scenario: New definition version is deployed
 - **WHEN** an older durable instance resumes after a newer version has been registered
@@ -30,6 +36,12 @@ When resource governance is enabled, the durable runtime SHALL restore per-insta
 - **THEN** host-local step admission and persisted resource admission each apply according to their distinct lifetime without double-granting or losing the obligation
 
 ### Requirement: Durable envelope records the complete structured execution state
+The versioned envelope SHALL retain the complete structured execution state described below.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 The versioned durable envelope SHALL persist parent/child fibers, the scope hierarchy for accepted root fan-out and lexical resource scopes, scheduling/path-token state, `ForEach` admitted-item and next-admission state, fixed-codec-detached private payloads, branch/item results awaiting merge, normalized bounded `ForEach` snapshots and item identities, workflow and active step deadlines, `StepOperationId` occurrence coordinates, durable retry-policy `AttemptNumber`, in-flight dispatch marker, owned lease obligations, definition identity/version/structural fingerprint, continue-as-new generation, and compiler/envelope/codec format versions. It SHALL NOT persist a branch or live-fiber admission resource.
 
 #### Scenario: Host restarts with nested scopes
@@ -56,7 +68,13 @@ Any transition that creates, blocks, completes, cancels, joins, merges, times ou
 - **THEN** at most one transition commits and the loser reloads the complete envelope before retrying with the same logical occurrence identities
 
 ### Requirement: ContinueAsNew requires a quiescent root scope
-`ContinueAsNew` SHALL be valid only from the durable root builder after every lexical resource scope has exited, when the root fiber is the sole nonterminal fiber and no active descendant scope or outstanding owned obligation exists. Runtime violation SHALL fail with `SFE-RUN-001` without changing generation, replacement state, or ownership. A valid rollover SHALL atomically increment generation, install replacement state, derive new occurrence identities, and inherit the original absolute workflow deadline without resetting it.
+`ContinueAsNew` SHALL be valid only from the durable root builder after every lexical resource scope has exited, when the root fiber is the sole nonterminal fiber and no active descendant scope or outstanding owned obligation exists.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Runtime violation SHALL fail with `SFE-RUN-001` without changing generation, replacement state, or ownership. A valid rollover SHALL atomically increment generation, install replacement state, derive new occurrence identities, and inherit the original absolute workflow deadline without resetting it.
 
 #### Scenario: Root requests rollover with an active scope
 - **WHEN** a stale or hand-built plan evaluates continue-as-new while a descendant scope, wait, timer, child, resource ticket, quarantine, or pending cleanup remains active
@@ -69,7 +87,13 @@ Any transition that creates, blocks, completes, cancels, joins, merges, times ou
 ## ADDED Requirements
 
 ### Requirement: Wait residency is runtime-owned
-Durable `Wait(eventContract, correlation[, timeout])` SHALL persist descriptor/version matching state, pending inbox ownership, and continuation position and MAY evict any parked instance for later rehydration. Hot/cold residency SHALL be a host decision and SHALL NOT require another authored node, broker redelivery, or change workflow semantics. Accepting a matching event SHALL commit a continuation for a cold instance, and a definition-owning pump SHALL restore the exact bound definition/version/fingerprint before applying it.
+Durable `Wait(eventContract, correlation[, timeout])` SHALL persist descriptor/version matching state, pending inbox ownership, and continuation position and MAY evict any parked instance for later rehydration.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Hot/cold residency SHALL be a host decision and SHALL NOT require another authored node, broker redelivery, or change workflow semantics. Accepting a matching event SHALL commit a continuation for a cold instance, and a definition-owning pump SHALL restore the exact bound definition/version/fingerprint before applying it.
 
 #### Scenario: Long-running wait is parked
 - **WHEN** a durable workflow remains at `Wait` across host eviction or restart
@@ -84,7 +108,13 @@ Durable `Wait(eventContract, correlation[, timeout])` SHALL persist descriptor/v
 - **THEN** one committed winner cancels the losing event/timer obligation and timeout fails the current root, branch, or item with `WorkflowWaitTimeoutException`
 
 ### Requirement: Durable structured fan-out reuses committed inputs and results
-Durable root `Parallel` and bounded root `ForEach` SHALL reconstruct scope progress exclusively from committed authored branch definitions, the committed item snapshot, stable branch/item identities, terminal results, and merge state. A `ForEach` selector SHALL commit one finite fixed-codec-detached snapshot before any item admission and SHALL NOT run again after that commit. Every fixed `Parallel` branch fiber SHALL exist at scope start and runnable branches SHALL be selected for tokens in authored order; items SHALL be admitted by index under the lower host/node limit. Host-local execution-path tokens SHALL NOT be persisted as capacity claims; after restart the runtime SHALL restore every unfinished fixed branch and re-admit unfinished items in deterministic order without a live-fiber capacity claim. A merge SHALL commit at most once from the complete persisted ordered inputs.
+Durable root `Parallel` and bounded root `ForEach` SHALL reconstruct scope progress exclusively from committed authored branch definitions, the committed item snapshot, stable branch/item identities, terminal results, and merge state.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+A `ForEach` selector SHALL commit one finite fixed-codec-detached snapshot before any item admission and SHALL NOT run again after that commit. Every fixed `Parallel` branch fiber SHALL exist at scope start and runnable branches SHALL be selected for tokens in authored order; items SHALL be admitted by index under the lower host/node limit. Host-local execution-path tokens SHALL NOT be persisted as capacity claims; after restart the runtime SHALL restore every unfinished fixed branch and re-admit unfinished items in deterministic order without a live-fiber capacity claim. A merge SHALL commit at most once from the complete persisted ordered inputs.
 
 #### Scenario: Host fails after item snapshot commit
 - **WHEN** a durable host restarts before all selected items are terminal
@@ -103,6 +133,12 @@ Durable root `Parallel` and bounded root `ForEach` SHALL reconstruct scope progr
 - **THEN** no item fiber is admitted and the selected merge commits once with an empty ordered collection
 
 ### Requirement: Durable runtime is the complete application facade
+The durable runtime SHALL implement the full application facade defined below.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 The durable runtime SHALL implement the shared ordinary facade of application-configuration definition staging, typed exact-reference handle lookup, explicit low-level registration, idempotent typed start/reopen, self-routing durable event acceptance/continuation, durable outbound event dispatch, detached snapshot/root-state/output queries, cancellation request, and termination without requiring application callers to construct `DurableCommandProcessor`, raw commands, provider timestamps, or serialized provider payloads. It SHALL NOT add bulk selection/list/count/statistics, pause/resume, management retry, archive, purge, or history operations to the v1 application surface.
 
 #### Scenario: Normal durable workflow runs
@@ -114,7 +150,13 @@ The durable runtime SHALL implement the shared ordinary facade of application-co
 - **THEN** it opts into the runtime-protocol package explicitly and the normal application facade remains unchanged
 
 ### Requirement: Definition registration is explicit, host scoped, and typed
-The common `IWorkflowDefinitionRegistry` SHALL expose all four ephemeral/durable resultless/resultful registration overloads, four exact typed `GetRequiredHandle(reference)` overloads, and the corresponding typed handles. Every definition family SHALL expose a state-opaque typed reference. `AddOrcaCoreDurableEngine` SHALL return a durable composition builder whose resultless/resultful `AddWorkflow` overloads stage already-built durable definitions. Before readiness or any continuation, timer, inbox, outbox, or DAG progression, the host SHALL preflight the complete staged batch and install it atomically; an exact duplicate identity/version/fingerprint is idempotent, while any incompatibility/conflict leaves the registry unchanged and starts no loop. A durable host SHALL return `HostIncompatible.EngineModeMismatch` for an ephemeral definition before any other compatibility check or mutation. For a durable definition, registration SHALL validate every statically inspectable lease request against the configured durable pool catalog and require `IWorkflowEventDispatcher` when `Publish` is present before fingerprint conflict or mutation; missing pools SHALL return `HostIncompatible.MissingDurableResourcePools` with all copied distinct ordinal-sorted names and missing dispatch SHALL return `HostIncompatible.MissingWorkflowEventDispatcher`. Selector-produced pool names SHALL be validated at runtime before queue/provider mutation. Start and exact-reference lookup SHALL NOT register as a side effect. An absent or stale exact reference SHALL throw `WorkflowDefinitionNotRegisteredException`. Provider-global `StartIdempotencyKey` SHALL bind definition identity/version/fingerprint and deterministic input bytes.
+The common `IWorkflowDefinitionRegistry` SHALL expose all four ephemeral/durable resultless/resultful registration overloads, four exact typed `GetRequiredHandle(reference)` overloads, and the corresponding typed handles.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Every definition family SHALL expose a state-opaque typed reference. `AddOrcaCoreDurableEngine` SHALL return a durable composition builder whose resultless/resultful `AddWorkflow` overloads stage already-built durable definitions. Before readiness or any continuation, timer, inbox, outbox, or DAG progression, the host SHALL preflight the complete staged batch and install it atomically; an exact duplicate identity/version/fingerprint is idempotent, while any incompatibility/conflict leaves the registry unchanged and starts no loop. A durable host SHALL return `HostIncompatible.EngineModeMismatch` for an ephemeral definition before any other compatibility check or mutation. For a durable definition, registration SHALL validate every statically inspectable lease request against the configured durable pool catalog and require `IWorkflowEventDispatcher` when `Publish` is present before fingerprint conflict or mutation; missing pools SHALL return `HostIncompatible.MissingDurableResourcePools` with all copied distinct ordinal-sorted names and missing dispatch SHALL return `HostIncompatible.MissingWorkflowEventDispatcher`. Selector-produced pool names SHALL be validated at runtime before queue/provider mutation. Start and exact-reference lookup SHALL NOT register as a side effect. An absent or stale exact reference SHALL throw `WorkflowDefinitionNotRegisteredException`. Provider-global `StartIdempotencyKey` SHALL bind definition identity/version/fingerprint and deterministic input bytes.
 
 #### Scenario: Registered resultful definition is started
 - **WHEN** a host registers a resultful durable definition and calls `StartOrGetAsync` with typed input
@@ -141,7 +183,13 @@ The common `IWorkflowDefinitionRegistry` SHALL expose all four ephemeral/durable
 - **THEN** it atomically installs the exact definitions before claiming any continuation, timer, inbox, outbox, or DAG work
 
 ### Requirement: Accepted application events guarantee continuation
-Every `Accepted` durable application event SHALL atomically persist its complete fixed-codec normalized envelope and self-routing intent before return. `WorkflowEventAcceptanceResult` SHALL be the closed `Accepted`/`Duplicate`/`Rejected(WorkflowEventAcceptanceRejection)` union, with exact rejection variants `EventConflict`, `DirectInstanceNotFound`, `DirectInstanceTerminal`, `StartConflict(StartIdempotencyConflict)`, and `FanoutLimitExceeded`. The same globally unique `EventId` with identical normalized bytes SHALL return `Duplicate`; changed normalized bytes SHALL return `Rejected(EventConflict)` and never overwrite the first envelope. Identity comparison SHALL precede current target-state validation. `Accepted` and identical `Duplicate` mean OrcaCore durably owns the event and are safe for broker acknowledgement; rejection or exceptional completion SHALL NOT claim ownership, and fanout rejection SHALL leave no partial target set. A definition-owning host MAY claim and drive matching targets inline; a definition-less ingress host SHALL persist the same route/inbox state and leave execution to a definition-owning pump. `NoActiveWait` SHALL NOT be a durable ingress result, and no accepted unmatched event SHALL be silently expired or deleted.
+Every `Accepted` durable application event SHALL atomically persist its complete fixed-codec normalized envelope and self-routing intent before return.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+`WorkflowEventAcceptanceResult` SHALL be the closed `Accepted`/`Duplicate`/`Rejected(WorkflowEventAcceptanceRejection)` union, with exact rejection variants `EventConflict`, `DirectInstanceNotFound`, `DirectInstanceTerminal`, `StartConflict(StartIdempotencyConflict)`, and `FanoutLimitExceeded`. The same globally unique `EventId` with identical normalized bytes SHALL return `Duplicate`; changed normalized bytes SHALL return `Rejected(EventConflict)` and never overwrite the first envelope. Identity comparison SHALL precede current target-state validation. `Accepted` and identical `Duplicate` mean OrcaCore durably owns the event and are safe for broker acknowledgement; rejection or exceptional completion SHALL NOT claim ownership, and fanout rejection SHALL leave no partial target set. A definition-owning host MAY claim and drive matching targets inline; a definition-less ingress host SHALL persist the same route/inbox state and leave execution to a definition-owning pump. `NoActiveWait` SHALL NOT be a durable ingress result, and no accepted unmatched event SHALL be silently expired or deleted.
 
 #### Scenario: Definition-owning host receives an event
 - **WHEN** a local definition-owning host accepts an event that immediately matches one or more targets
@@ -156,7 +204,13 @@ Every `Accepted` durable application event SHALL atomically persist its complete
 - **THEN** identical normalized bytes return `Duplicate`, changed bytes return `Rejected(EventConflict)`, and no target consumes the identity twice
 
 ### Requirement: Event routing outcomes are typed
-`IWorkflowEventIngress` SHALL expose payloadless and typed `AcceptAsync` overloads over one immutable envelope whose closed route is direct instance, definition/correlation, definition fanout, or exact-definition start-or-deliver. Matching SHALL be exact ordinal and case-sensitive on event contract name/version and correlation. Correlation routing SHALL resolve at most one active wait by `(DefinitionId, event contract, CorrelationId)`; registering a second active wait for that key, including in one instance, SHALL fail with `AmbiguousWaitRegistrationException` before parking. Public input SHALL never contain wait sequence, fiber, scope, provider generation, checkpoint, or raw command identity.
+`IWorkflowEventIngress` SHALL expose payloadless and typed `AcceptAsync` overloads over one immutable envelope whose closed route is direct instance, definition/correlation, definition fanout, or exact-definition start-or-deliver.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Matching SHALL be exact ordinal and case-sensitive on event contract name/version and correlation. Correlation routing SHALL resolve at most one active wait by `(DefinitionId, event contract, CorrelationId)`; registering a second active wait for that key, including in one instance, SHALL fail with `AmbiguousWaitRegistrationException` before parking. Public input SHALL never contain wait sequence, fiber, scope, provider generation, checkpoint, or raw command identity.
 
 #### Scenario: Correlation pair would become ambiguous
 - **WHEN** a workflow attempts to register an active wait whose definition/contract/correlation key is already active
@@ -191,7 +245,13 @@ Every `Accepted` durable application event SHALL atomically persist its complete
 - **THEN** it records observable poison against the durably owned intent/event rather than losing it or changing the earlier acceptance result
 
 ### Requirement: Pending inbox matching is atomic and ordered
-Direct-target inboxes and route-level correlation inboxes SHALL retain accepted unmatched envelopes in durable acceptance order. Wait registration, event acceptance, claim, timer competition, and event consumption SHALL use the same serialized mutation boundary needed to prevent both loss and double consumption. A successful consuming workflow transition SHALL atomically mark the inbox event applied; a failed/conflicted transition or host crash before that commit SHALL leave it re-matchable. Wait cancellation, timeout, scope cleanup, or instance eviction SHALL NOT silently delete an unmatched accepted event. Terminal or semantically unresolvable records SHALL become observable poison/dead-letter state.
+Direct-target inboxes and route-level correlation inboxes SHALL retain accepted unmatched envelopes in durable acceptance order.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Wait registration, event acceptance, claim, timer competition, and event consumption SHALL use the same serialized mutation boundary needed to prevent both loss and double consumption. A successful consuming workflow transition SHALL atomically mark the inbox event applied; a failed/conflicted transition or host crash before that commit SHALL leave it re-matchable. Wait cancellation, timeout, scope cleanup, or instance eviction SHALL NOT silently delete an unmatched accepted event. Terminal or semantically unresolvable records SHALL become observable poison/dead-letter state.
 
 #### Scenario: Event and wait registration race
 - **WHEN** one host accepts an event while another commits the matching wait
@@ -202,7 +262,13 @@ Direct-target inboxes and route-level correlation inboxes SHALL retain accepted 
 - **THEN** recovery can reclaim the same event and apply it once logically using the unchanged event identity
 
 ### Requirement: Durable publish uses the transactional outbox
-Every durable authored `Publish` SHALL create a complete `WorkflowOutboundEvent` with stable event contract name/version, replay-stable `EventId`, correlation, optional inbound causation `EventId`, origin instance/definition/version, deterministic UTC occurrence time, and fixed-codec payload. Workflow progression and the external outbox record SHALL commit atomically. The external outbox pump SHALL invoke only application `IWorkflowEventDispatcher.DispatchAsync(WorkflowOutboundEvent, CancellationToken)`, SHALL never forward internal continuation records or provider `OutboxWrite`, and SHALL preserve the same event identity across at-least-once retries. `WorkflowEventDispatchResult.Succeeded` SHALL mark dispatched, `RetryableFailure(WorkflowEventDispatchFailure)` or exception SHALL retain retryability, cancellation SHALL release the claim, and `PermanentFailure(WorkflowEventDispatchFailure)` SHALL record observable poison state carrying the immutable stable-code/optional-detail failure.
+Every durable authored `Publish` SHALL create a complete `WorkflowOutboundEvent` with stable event contract name/version, replay-stable `EventId`, correlation, optional inbound causation `EventId`, origin instance/definition/version, deterministic UTC occurrence time, and fixed-codec payload.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Workflow progression and the external outbox record SHALL commit atomically. The external outbox pump SHALL invoke only application `IWorkflowEventDispatcher.DispatchAsync(WorkflowOutboundEvent, CancellationToken)`, SHALL never forward internal continuation records or provider `OutboxWrite`, and SHALL preserve the same event identity across at-least-once retries. `WorkflowEventDispatchResult.Succeeded` SHALL mark dispatched, `RetryableFailure(WorkflowEventDispatchFailure)` or exception SHALL retain retryability, cancellation SHALL release the claim, and `PermanentFailure(WorkflowEventDispatchFailure)` SHALL record observable poison state carrying the immutable stable-code/optional-detail failure.
 
 #### Scenario: Host crashes around publish commit
 - **WHEN** a host fails before or after the atomic workflow/outbox commit
@@ -213,7 +279,13 @@ Every durable authored `Publish` SHALL create a complete `WorkflowOutboundEvent`
 - **THEN** a later attempt may resend the same outbound `EventId`, preserving the at-least-once contract for downstream deduplication
 
 ### Requirement: Workflow and step deadlines survive restart
-`CompleteWithin` SHALL persist one positive finite absolute deadline measured from instance start and include admission queueing, retries, delays, event waits, lease queueing, and every continue-as-new generation. When it wins, one commit SHALL terminalize as `TimedOut` with `WorkflowDeadlineExceededException`, prevent admission, cancel wait/timer obligations, signal active attempts, suppress merges, and perform definite cleanup or quarantine. `WithStepTimeout` SHALL persist/fence one business-step attempt deadline. Before first dispatch the runtime SHALL commit the `StepOperationId`, positive retry-policy `AttemptNumber`, optional absolute attempt deadline, and in-flight marker. Every physical dispatch SHALL mutate a fixed-codec-detached copy of the last committed state; only a winning successful transition commits it, while failed/timed-out/late copies are discarded. Host-loss, replay, expected-version conflict, and lost-response redispatch SHALL reuse the same operation ID, attempt ordinal, and deadline and SHALL NOT consume retry budget. Only a committed eligible failure/timeout transition SHALL increment the ordinal and create the next deadline. `maxAttempts = 1` SHALL permit redispatch of ordinal one but no policy retry. If recovery finds that an in-flight ordinal's absolute deadline already elapsed, it SHALL commit timeout without redispatch and either schedule the next ordinal when budget remains or terminalize. Outside a durable lease scope, a token-ignoring timed-out body MAY overlap a policy retry while retaining its physical throttle/transient capacity. Inside a durable lease scope, a later policy retry SHALL NOT start in the same process until the prior body has actually returned; after host loss, recovery MAY redispatch the same ordinal because the prior process body no longer exists, while the lease ambiguity and every durable ticket remain capacity-reserving. Runtime orchestration SHALL NOT delegate these semantics to Polly.
+`CompleteWithin` SHALL persist one positive finite absolute deadline measured from instance start and include admission queueing, retries, delays, event waits, lease queueing, and every continue-as-new generation.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+When it wins, one commit SHALL terminalize as `TimedOut` with `WorkflowDeadlineExceededException`, prevent admission, cancel wait/timer obligations, signal active attempts, suppress merges, and perform definite cleanup or quarantine. `WithStepTimeout` SHALL persist/fence one business-step attempt deadline. Before first dispatch the runtime SHALL commit the `StepOperationId`, positive retry-policy `AttemptNumber`, optional absolute attempt deadline, and in-flight marker. Every physical dispatch SHALL mutate a fixed-codec-detached copy of the last committed state; only a winning successful transition commits it, while failed/timed-out/late copies are discarded. Host-loss, replay, expected-version conflict, and lost-response redispatch SHALL reuse the same operation ID, attempt ordinal, and deadline and SHALL NOT consume retry budget. Only a committed eligible failure/timeout transition SHALL increment the ordinal and create the next deadline. `maxAttempts = 1` SHALL permit redispatch of ordinal one but no policy retry. If recovery finds that an in-flight ordinal's absolute deadline already elapsed, it SHALL commit timeout without redispatch and either schedule the next ordinal when budget remains or terminalize. Outside a durable lease scope, a token-ignoring timed-out body MAY overlap a policy retry while retaining its physical throttle/transient capacity. Inside a durable lease scope, a later policy retry SHALL NOT start in the same process until the prior body has actually returned; after host loss, recovery MAY redispatch the same ordinal because the prior process body no longer exists, while the lease ambiguity and every durable ticket remain capacity-reserving. Runtime orchestration SHALL NOT delegate these semantics to Polly.
 
 #### Scenario: Host restarts during a step attempt
 - **WHEN** a timed step is in flight across host loss
@@ -244,14 +316,26 @@ Every durable authored `Publish` SHALL create a complete `WorkflowOutboundEvent`
 - **THEN** recovery may redispatch the same ordinal with the same `StepOperationId`, deadline, and protection token because the prior process body is gone, while the obligation remains `AmbiguousHeld` until exact scope disposition
 
 ### Requirement: Step operation identity survives replay
-The durable runtime SHALL provide one runtime-created `StepOperationId` for each logical business-step visit and persist or deterministically derive it from committed occurrence coordinates. It SHALL remain stable across policy retries, timeouts, crash redispatch, expected-version conflicts, and competing drivers and SHALL change across loop re-entry, branch/item occurrence, or continue-as-new generation. `AttemptNumber` SHALL identify the committed retry-policy ordinal and SHALL remain unchanged across physical redispatch of that ordinal.
+The durable runtime SHALL provide one runtime-created `StepOperationId` for each logical business-step visit and persist or deterministically derive it from committed occurrence coordinates.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+It SHALL remain stable across policy retries, timeouts, crash redispatch, expected-version conflicts, and competing drivers and SHALL change across loop re-entry, branch/item occurrence, or continue-as-new generation. `AttemptNumber` SHALL identify the committed retry-policy ordinal and SHALL remain unchanged across physical redispatch of that ordinal.
 
 #### Scenario: Create-or-observe call is ambiguous
 - **WHEN** a durable step is redispatched after process loss during an external API call
 - **THEN** the step receives the same operation ID and attempt ordinal so its application adapter can observe or deduplicate the same logical request without consuming retry budget
 
 ### Requirement: Durable leases are lexical occurrence-owned obligations
-A scoped durable acquisition SHALL use one persistent runtime-generated obligation with the normative lifecycle `Queued -> PendingCommit -> Held -> ReviewMarked -> AmbiguousHeld -> Quarantined -> Released`, plus `CancelledBeforeGrant` and `LeaseLost` terminal side paths. The obligation SHALL retain exact instance/generation/fiber/scope occurrence, protection token, tickets, pool/units, and provider-generation identity. `LeaseProtectionToken` SHALL be minted and committed with the queued obligation before capacity admission and delivered to author code only after grant. `Queued` and `CancelledBeforeGrant` reserve zero; `PendingCommit`, `Held`, `ReviewMarked`, `AmbiguousHeld`, and `Quarantined` reserve every exact ticket unit. Its entire non-empty duplicate-free `ResourceLeaseRequest` SHALL grant atomically. A dynamic request delegate SHALL be deterministic and side-effect-free, MAY be re-invoked before commit, and SHALL produce exactly one normalized committed request before provider mutation; replay SHALL reuse that request. Static and dynamic normalized requests SHALL validate all pool names before queue/operation/provider mutation and SHALL throw `ResourcePoolNotConfiguredException` with code `WF-RESOURCE-POOL-NOT-CONFIGURED` carrying every copied, distinct, ordinal-sorted missing name. If capacity is unavailable, only the requesting fiber SHALL park.
+A scoped durable acquisition SHALL use one persistent runtime-generated obligation with the normative lifecycle `Queued -> PendingCommit -> Held -> ReviewMarked -> AmbiguousHeld -> Quarantined -> Released`, plus `CancelledBeforeGrant` and `LeaseLost` terminal side paths.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+The obligation SHALL retain exact instance/generation/fiber/scope occurrence, protection token, tickets, pool/units, and provider-generation identity. `LeaseProtectionToken` SHALL be minted and committed with the queued obligation before capacity admission and delivered to author code only after grant. `Queued` and `CancelledBeforeGrant` reserve zero; `PendingCommit`, `Held`, `ReviewMarked`, `AmbiguousHeld`, and `Quarantined` reserve every exact ticket unit. Its entire non-empty duplicate-free `ResourceLeaseRequest` SHALL grant atomically. A dynamic request delegate SHALL be deterministic and side-effect-free, MAY be re-invoked before commit, and SHALL produce exactly one normalized committed request before provider mutation; replay SHALL reuse that request. Static and dynamic normalized requests SHALL validate all pool names before queue/operation/provider mutation and SHALL throw `ResourcePoolNotConfiguredException` with code `WF-RESOURCE-POOL-NOT-CONFIGURED` carrying every copied, distinct, ordinal-sorted missing name. If capacity is unavailable, only the requesting fiber SHALL park.
 
 Grant and cancellation SHALL be serialized at durable commit boundaries. Cancellation that wins while still `Queued` SHALL commit `CancelledBeforeGrant` with zero tickets and zero reserved units. Once `GovernanceReservationCommitted` wins, cancellation SHALL NOT erase or forget tickets. Cancellation before `WorkflowActivationCommitted` SHALL perform one exact compensating release because author code was never admitted; cancellation after activation SHALL use normal proven lexical release or ambiguity-preserving quarantine. Delayed or duplicated commands after a winner SHALL be idempotent stale no-ops.
 
@@ -322,7 +406,13 @@ Downward resize MAY create `max(0, reserved - configured)` debt, SHALL revoke no
 - **THEN** precedence is `ConfirmationConflict`, `AlreadyConfirmed`, `NotConfirmable`, `Released`, then `TokenNotFound`, and capacity releases at most once
 
 ### Requirement: Durable resource governance is one serialized provider aggregate
-V1 SHALL maintain one resource-governance aggregate per configured `ResourceGovernancePartitionId`. The aggregate SHALL own every immutable pool creation definition, FIFO queued atomic multi-pool request, reservation/ticket, review mark, idempotent resize operation, confirmation binding, and tombstone in that partition. `DurableResourcePoolDefinition.Capacity` SHALL be immutable creation capacity, while `DurableResourcePoolSnapshot.ConfiguredCapacity` SHALL be current capacity after replayed resizes. Startup SHALL atomically create definitions; later hosts SHALL present identical creation name/capacity/review values or fail even when current capacity differs, and startup SHALL NOT reset replayed current capacity or resize debt. `ReviewAfter` SHALL mark for reconciliation only. `GetAsync` and `ResizeAsync` SHALL throw `ResourcePoolNotConfiguredException` for an unknown pool before mutation. `ResizeAsync` SHALL reject capacity less than one with `ArgumentOutOfRangeException` before operation-ID binding or aggregate mutation; otherwise it SHALL be idempotent by `ResourcePoolOperationId`, return the closed `DurableResourcePoolResizeResult.Applied` or `.Conflict` outcome, and expose no force-release path. Exact replay of one operation ID/pool/capacity tuple SHALL return the originally recorded `Applied`; reuse with another pool or capacity SHALL return `Conflict` containing recorded and attempted mutation facts and SHALL perform no mutation.
+V1 SHALL maintain one resource-governance aggregate per configured `ResourceGovernancePartitionId`.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+The aggregate SHALL own every immutable pool creation definition, FIFO queued atomic multi-pool request, reservation/ticket, review mark, idempotent resize operation, confirmation binding, and tombstone in that partition. `DurableResourcePoolDefinition.Capacity` SHALL be immutable creation capacity, while `DurableResourcePoolSnapshot.ConfiguredCapacity` SHALL be current capacity after replayed resizes. Startup SHALL atomically create definitions; later hosts SHALL present identical creation name/capacity/review values or fail even when current capacity differs, and startup SHALL NOT reset replayed current capacity or resize debt. `ReviewAfter` SHALL mark for reconciliation only. `GetAsync` and `ResizeAsync` SHALL throw `ResourcePoolNotConfiguredException` for an unknown pool before mutation. `ResizeAsync` SHALL reject capacity less than one with `ArgumentOutOfRangeException` before operation-ID binding or aggregate mutation; otherwise it SHALL be idempotent by `ResourcePoolOperationId`, return the closed `DurableResourcePoolResizeResult.Applied` or `.Conflict` outcome, and expose no force-release path. Exact replay of one operation ID/pool/capacity tuple SHALL return the originally recorded `Applied`; reuse with another pool or capacity SHALL return `Conflict` containing recorded and attempted mutation facts and SHALL perform no mutation.
 
 Provider load validation SHALL be split across exact seams. `ResourceGovernanceRecord.FromPersisted` SHALL validate one positive sequence, supported protocol format, checksum, and a defensive payload-byte copy. `ResourceGovernanceStream.Create(long version, IReadOnlyList<ResourceGovernanceRecord> records)` SHALL reject a negative version, null collection, null entry, gap, duplicate, reordering, or version mismatch; defensively copy the collection; require version zero exactly when empty; and require the complete v1 loaded sequence `1..Version`. `AppendAsync` SHALL reject/certify an empty or nonconsecutive batch, defensively copy it, require sequence `expectedVersion + 1` through `expectedVersion + count`, and commit the whole ordered batch or return expected-version `Conflict` without a partial append.
 
@@ -361,7 +451,13 @@ The runtime SHALL expose exactly four internal post-commit certification barrier
 - **THEN** startup/certification rejects it as incapable of v1 durable leasing
 
 ### Requirement: Durable DAG progression is runtime owned
-The durable DAG runtime SHALL reconstruct node readiness from committed DAG state, evaluate each opaque `MapInput` only after all declared direct dependencies succeed, commit each fixed-codec node input once from immutable run input plus successful direct dependency outputs, start or reattach one durable child workflow instance per node occurrence, and continue after child outcomes without caller-owned ready/completed sets. `Build` SHALL reject only inspectable structural faults, including a missing or duplicate `MapInput`; it SHALL NOT claim to discover an undeclared/non-direct `OutputOf` call hidden in delegate code. Mapper access to an undeclared, non-direct, resultless, foreign-plan, or otherwise invalid output SHALL fail deterministically as `DAG_INPUT_MAPPING_INVALID` during mapping evaluation before node-input commit or child start. The node becomes failed, its dependants become dependency-blocked as applicable, and independent nodes remain valid and continue. The runtime SHALL support independent nodes whose mapper uses only immutable run input, resultless dependency-only nodes, and resultful output-bearing nodes. Every node/snapshot SHALL use zero-based authored order. `MaxConcurrentNodes` SHALL count every started nonterminal child node, including a child parked in a workflow wait, until that child becomes terminal. Child failed/timed-out/terminated SHALL map to stable `CHILD_FAILED`/`CHILD_TIMED_OUT`/`CHILD_TERMINATED`; child cancellation without a DAG-run cancellation request SHALL map to `CHILD_CANCELLED` failure. Without a run cancellation request, the run SHALL fail on any non-success child and succeed only when all nodes succeed.
+The durable DAG runtime SHALL reconstruct node readiness from committed DAG state, evaluate each opaque `MapInput` only after all declared direct dependencies succeed, commit each fixed-codec node input once from immutable run input plus successful direct dependency outputs, start or reattach one durable child workflow instance per node occurrence, and continue after child outcomes without caller-owned ready/completed sets.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+`Build` SHALL reject only inspectable structural faults, including a missing or duplicate `MapInput`; it SHALL NOT claim to discover an undeclared/non-direct `OutputOf` call hidden in delegate code. Mapper access to an undeclared, non-direct, resultless, foreign-plan, or otherwise invalid output SHALL fail deterministically as `DAG_INPUT_MAPPING_INVALID` during mapping evaluation before node-input commit or child start. The node becomes failed, its dependants become dependency-blocked as applicable, and independent nodes remain valid and continue. The runtime SHALL support independent nodes whose mapper uses only immutable run input, resultless dependency-only nodes, and resultful output-bearing nodes. Every node/snapshot SHALL use zero-based authored order. `MaxConcurrentNodes` SHALL count every started nonterminal child node, including a child parked in a workflow wait, until that child becomes terminal. Child failed/timed-out/terminated SHALL map to stable `CHILD_FAILED`/`CHILD_TIMED_OUT`/`CHILD_TERMINATED`; child cancellation without a DAG-run cancellation request SHALL map to `CHILD_CANCELLED` failure. Without a run cancellation request, the run SHALL fail on any non-success child and succeed only when all nodes succeed.
 
 #### Scenario: Host restarts during a DAG run
 - **WHEN** a DAG resumes after one node child was started before host failure
