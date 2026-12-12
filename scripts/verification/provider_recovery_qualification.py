@@ -37,6 +37,8 @@ class Database(shared.Database):
                 for m in info['Mounts'] if m['Destination']=='/var/lib/postgresql/data'])
         require(self.store['serverVersionNum']//10000==17 and len(self.store['dataMounts'])==1 and
                 self.store['dataMounts'][0]['Type']=='volume' and self.store['dataMounts'][0].get('Name'),'native PostgreSQL17 owned backing volume')
+        require(self.anonymous_volumes==[dict(name=self.store['dataMounts'][0]['Name'],destination=self.store['dataMounts'][0]['Destination'])],
+                'P07 store backing matches recorded cleanup ownership')
         write(self.out/'store-identity.json',self.store)
 
     def fence(self, path):

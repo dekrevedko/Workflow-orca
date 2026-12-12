@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-12-12T06:06:17.578678+00:00",
+  "base": "4d85e9df9d3545f4ebf20b9983be75b428c1aa4e",
+  "productProducer": "4d85e9df9d3545f4ebf20b9983be75b428c1aa4e",
+  "preparedHarness": {
+    "scripts/verification/provider_binding_qualification.py": "e05a1ceef65b3d3c94156adc1adf68f69c240a4c32aaa38d0904214ed3ebdfff",
+    "scripts/verification/provider_recovery_qualification.py": "39e5ec89157ffd0a2c735fc83e2985bcf1b4b707e5c4e431c0fb0212d092aafb"
+  },
+  "finding": "The qualification helper removed containers without -v and left anonymous PostgreSQL data volumes. Prior container-only receipts did not establish volume cleanup.",
+  "fix": "Record owned anonymous PGDATA at creation, verify run ownership, remove with docker rm -f -v, independently verify each recorded volume is absent and persist cleanup errors. P07 cross-binds its backing volume to cleanup ownership.",
+  "scope": "Harness resource cleanup only; no product, API, provider commit protocol or model changes",
+  "reviewModel": "gpt-6.3-astra",
+  "reviewScope": "Same-authoring-session technical review",
+  "runs": {
+    "p06-volume-fix": {
+      "decision": "passed",
+      "qualificationSha256": "bc31b5bb50310a43de6901b5353663a25f7c16b85b98bef4162d6e9047164427",
+      "controls": 14,
+      "scope": "Current-package PostgreSQL continuation missing-binding park and compatible cold typed-output flank; no preview migration or release credit"
+    },
+    "p07-volume-fix": {
+      "decision": "passed",
+      "qualificationSha256": "7c1bb94377ea05a7c7888594e0e31ae7a69a7455afc46f7062929535865c26bc",
+      "controls": 16,
+      "scope": "Installed current-package ordinary A/B plus C publication; independent same-version PostgreSQL cold restore, controller admission interlock"
+    }
+  },
+  "cleanup": [
+    {
+      "path": ".codex-run/provider-fault/resume-2026-12-11/p06-volume-fix/cleanup.json",
+      "sha256": "89766be1d07ccb746e82db6871699f564c5641e72b8715ae9eeab0a640a87ff7",
+      "anonymousVolumes": [
+        {
+          "destination": "/var/lib/postgresql/data",
+          "name": "1494aaca2165747ece06422a746b84e24542ebb71997dc56b1c293f112cea3e0",
+          "removed": true
+        }
+      ],
+      "command": [
+        "docker",
+        "rm",
+        "-f",
+        "-v",
+        "a8ffa4375979c3eb8ca2e736f7badc8b3780cba860c2e03cf3b53083bd5edab5"
+      ],
+      "container": "a8ffa4375979c3eb8ca2e736f7badc8b3780cba860c2e03cf3b53083bd5edab5",
+      "errors": [],
+      "removed": true
+    },
+    {
+      "path": ".codex-run/provider-fault/resume-2026-12-11/p07-volume-fix/source/cleanup.json",
+      "sha256": "60b601bbafa121d67e8af3e48be15e51670c728deacc56df7a010486fb9b371c",
+      "anonymousVolumes": [
+        {
+          "destination": "/var/lib/postgresql/data",
+          "name": "facb16f0e54d45055b4bd409479caaeb5c57b104341b3c7d9d1d9004b21453ad",
+          "removed": true
+        }
+      ],
+      "command": [
+        "docker",
+        "rm",
+        "-f",
+        "-v",
+        "a6224c0a9223e7e97b9efe2a0846d9cea7f8303d89002a46e860b248bfc67db0"
+      ],
+      "container": "a6224c0a9223e7e97b9efe2a0846d9cea7f8303d89002a46e860b248bfc67db0",
+      "errors": [],
+      "removed": true
+    },
+    {
+      "path": ".codex-run/provider-fault/resume-2026-12-11/p07-volume-fix/target/cleanup.json",
+      "sha256": "0712bb4ee0426ac8164deb483febb28de1b1cd9b4300be6073a59b314ae364d2",
+      "anonymousVolumes": [
+        {
+          "destination": "/var/lib/postgresql/data",
+          "name": "1f3e5b782551c459820dc761111ef3ce97a2345bd85433d75e23d1493b4d4f60",
+          "removed": true
+        }
+      ],
+      "command": [
+        "docker",
+        "rm",
+        "-f",
+        "-v",
+        "e82e82766e34f1a60a95114e8d22569166f3a4889c98d4ec9407ffd38089a624"
+      ],
+      "container": "e82e82766e34f1a60a95114e8d22569166f3a4889c98d4ec9407ffd38089a624",
+      "errors": [],
+      "removed": true
+    }
+  ],
+  "priorKnownVolumes": {
+    "head": "4d85e9df9d3545f4ebf20b9983be75b428c1aa4e",
+    "recordedUtc": "2026-12-12T06:01:57.528437+00:00",
+    "finding": "docker rm -f did not remove anonymous PGDATA volumes; observed before cleanup and corrected in helper follow-up",
+    "volumes": [
+      {
+        "store": "sourceStore",
+        "volume": "fcef7a7d3552fbe35cb73f688e8d826b949afec5a31781f4dfc117b6022d7107",
+        "sourceContainer": "e89a2cb0f73e497b5d3529d81e8c61b6c7cfcc219c25439ca1dfd9a39d5e09e8",
+        "anonymous": true,
+        "attachedContainersBefore": [],
+        "removed": true,
+        "removeExit": 0,
+        "retainedArchiveSha256": "9ba5a45f79ff9e5f7c05f5325e2110fc739624b57dc9f4a5181f891cb9b86eed"
+      },
+      {
+        "store": "targetStore",
+        "volume": "7733eefe85a09e8aaf951592c28560bc86b3a946fcf783388e8f5399843f23ff",
+        "sourceContainer": "0aca575a18574835b6d68b6cb75dd73739dd155bfa73da52d9acdc1cd249a436",
+        "anonymous": true,
+        "attachedContainersBefore": [],
+        "removed": true,
+        "removeExit": 0,
+        "retainedArchiveSha256": "9ba5a45f79ff9e5f7c05f5325e2110fc739624b57dc9f4a5181f891cb9b86eed"
+      }
+    ]
+  },
+  "evidence": {
+    "path": ".codex-run/provider-fault/resume-2026-12-11/P08-volume-cleanup-prepared-evidence.zip",
+    "sha256": "9f5250950ad15a3bac6b57b4b3c45ef3e3475e27c0cb988b6187e3777bb36b68",
+    "bytes": 7275626,
+    "members": 285
+  },
+  "finalGate": "Prepared fix evidence only; previous4d85 final gate is superseded. Repeat P08 on the newly committed source."
+}

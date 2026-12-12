@@ -222,6 +222,16 @@ class Database:
         self.out = out; self.container = None; self.password = uuid.uuid4().hex; self.admin_password = uuid.uuid4().hex; self.port = None
         self.run = uuid.uuid4().hex; self.cidfile = out/'owned-container.cid'
         self.label = label; self.image = image
+        self.anonymous_volumes = []
+
+    @staticmethod
+    def volume_mounts(inspect):
+        return sorted([dict(name=m.get('Name',''),destination=m['Destination']) for m in inspect['Mounts'] if m['Type']=='volume'],key=lambda m:m['name'])
+
+    @staticmethod
+    def validate_volume_mounts(volumes):
+        require(len([m for m in volumes if m['destination']=='/var/lib/postgresql/data'])==1 and
+                all(len(m['name'])==64 and all(c in '0123456789abcdef' for c in m['name']) for m in volumes),'owned anonymous PGDATA mount identity')
 
     def command(self, args, input=None, env=None):
         result = subprocess.run(args, input=input, env=env, text=True, encoding='utf-8', stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=45)
@@ -237,7 +247,9 @@ class Database:
         require(len(self.container) == 64 and all(c in '0123456789abcdef' for c in self.container), 'owned full container ID')
         inspect = json.loads(self.command(['docker','inspect', self.container]))[0]
         self.port = int(inspect['NetworkSettings']['Ports']['5432/tcp'][0]['HostPort'])
-        write(self.out/'container.json', dict(id=self.container, image=inspect['Image'], label=inspect['Config']['Labels'], port=self.port))
+        self.anonymous_volumes = self.volume_mounts(inspect)
+        write(self.out/'container.json', dict(id=self.container, image=inspect['Image'], label=inspect['Config']['Labels'], port=self.port,anonymousVolumes=self.anonymous_volumes))
+        self.validate_volume_mounts(self.anonymous_volumes)
         for _ in range(120):
             ready = subprocess.run(['docker','exec', self.container,'pg_isready','-h','127.0.0.1','-U','postgres'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
             if ready.returncode == 0: break
@@ -288,11 +300,34 @@ commit;
             require(len(self.container) == 64 and all(c in '0123456789abcdef' for c in self.container), 'owned cleanup identifier')
             inspect = json.loads(self.command(['docker','inspect',self.container]))[0]
             require(inspect['Config']['Labels'].get('orcacore.qualification.run') == self.run, 'owned cleanup label')
-            result = self.command(['docker','rm','-f',self.container])
-            require(result == self.container, 'owned container removed')
-            remaining = self.command(['docker','ps','-aq','--no-trunc','--filter','id='+self.container])
-            require(not remaining, 'owned container absent after join')
-            write(self.out/'cleanup.json', dict(container=self.container, removed=True))
+            volumes = self.volume_mounts(inspect); errors = []; removed = False; volume_receipts = []
+            try:
+                self.validate_volume_mounts(volumes)
+                require(not self.anonymous_volumes or volumes==self.anonymous_volumes,'owned volume identities unchanged since creation')
+            except BaseException as error: errors.append(error)
+            # A metadata check after ownership must not bypass disposal. Docker -v
+            # removes this container's anonymous volumes; named/bind data is not pruned.
+            command = ['docker','rm','-f','-v',self.container]
+            try:
+                result = self.command(command)
+                require(result == self.container, 'owned container removed')
+                remaining = self.command(['docker','ps','-aq','--no-trunc','--filter','id='+self.container])
+                require(not remaining, 'owned container absent after join'); removed = True
+            except BaseException as error: errors.append(error)
+            for volume in volumes:
+                receipt = dict(volume,removed=False)
+                try:
+                    require(len(volume['name'])==64 and all(c in '0123456789abcdef' for c in volume['name']),'owned volume query identifier')
+                    for attempt in range(5):
+                        names = self.command(['docker','volume','ls','-q','--filter','name='+volume['name']]).splitlines()
+                        if volume['name'] not in names: receipt['removed'] = True; break
+                        time.sleep(.1)
+                    require(receipt['removed'],'owned anonymous volume absent after removal')
+                except BaseException as error: errors.append(error)
+                volume_receipts.append(receipt)
+            write(self.out/'cleanup.json',dict(container=self.container,removed=removed,command=command,
+                anonymousVolumes=volume_receipts,errors=[str(error) for error in errors]))
+            if errors: raise BaseExceptionGroup('owned database cleanup failed',errors)
 
 
 def wait_frame(database, schema, path, predicate, timeout=45):
