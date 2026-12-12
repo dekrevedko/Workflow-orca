@@ -15,3 +15,7 @@
 - [x] 4.1 Implement the TLA+ model, run TLC and demonstrate a negative control.
 - [x] 4.2 Generate deterministic DAGs and runtime histories, minimize discrepancies and test the failure path.
 - [x] 4.3 Wire both into CI and document coverage, bounds and reproduction commands.
+
+## 5. Canonical review
+
+- [ ] 5.1 After review, synchronize `durable-persistence-and-outbox` (1) and refresh the provenance checkpoint.
