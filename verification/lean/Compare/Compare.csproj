@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <ProjectReference Include="../../../src/OrcaCore.Providers.InMemory/OrcaCore.Providers.InMemory.csproj" />
+    <ProjectReference Include="../../../src/OrcaCore.Dag.Hosting/OrcaCore.Dag.Hosting.csproj" />
+    <ProjectReference Include="../../../src/OrcaCore.Runtime.Protocol/OrcaCore.Runtime.Protocol.csproj" />
+    <ProjectReference Include="../../../src/OrcaCore.Durable.Hosting/OrcaCore.Durable.Hosting.csproj" />
+    <ProjectReference Include="../../../src/OrcaCore.Provider.Abstractions/OrcaCore.Provider.Abstractions.csproj" />
+    <Compile Include="../../../src/OrcaCore.Runtime.Protocol/Durable/Dag/DagRunStateReducer.cs" Link="Internal/DagRunStateReducer.cs" />
+    <Compile Include="../../../src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunStoreRules.cs" Link="Internal/DagRunStoreRules.cs" />
+  </ItemGroup>
+</Project>

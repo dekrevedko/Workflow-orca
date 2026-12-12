@@ -46,7 +46,7 @@ if($Lane -ceq 'Models'){
  $records+=[ordered]@{id='R02';profiles=21;configsSha256=$cfgHash;profilesSha256=(Get-FileHash "$dir/profiles.json").Hash;nativeExit=$code;resultsSha256=(Get-FileHash "$target/results.json").Hash}
 }else{
  $inventoryPath='verification/tla/resource-coverage/R02-runtime-inventory.json'
- if((Get-FileHash $inventoryPath).Hash -ine '03a7b6e7f942363a66fc1cc6380cce7b9047d61960614cedced534644988dbee'){throw 'Reviewed runtime registry changed.'}
+ if((Get-FileHash $inventoryPath).Hash -ine '6c420e9651c0f15096ff32216b3cb6f81025769d7db3f9ed80666ccf466867fb'){throw 'Reviewed runtime registry changed.'}
  $registry=Get-Content $inventoryPath -Raw|ConvertFrom-Json
  if($registry.schemaVersion -ne 1 -or $registry.case -cne 'R02' -or @($registry.providers).Count -ne 3){throw 'Wrong runtime inventory.'}
  $ids=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
