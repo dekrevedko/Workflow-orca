@@ -326,6 +326,16 @@ def fixture_lifetime_profile():
     return prefix, {prefix + '(mode: "' + mode + '")' for mode in ['Success', 'Primary', 'Cleanup', 'Dual', 'Cancellation']}
 
 
+def write_lifetime_profile():
+    owner = 'OrcaCore.Providers.SqlServer.Tests.SqlServerWriteLifetimeTests.'
+    prefix = owner + 'WriteLifetime_PreservesBodySqlAndExistingFallback'
+    expected = {prefix + f'(body: "{body}", cleanup: {cleanup}, asynchronous: {asynchronous})'
+                for body in ['Success', 'Sql', 'Domain', 'Cancellation', 'AcquireSql', 'AcquireDomain']
+                for cleanup in range(4) for asynchronous in ['False', 'True']}
+    expected.add(owner + 'ExistingDiagnosticSlot_IsRetainedWithoutMaskingPrimaryOrSkippingDisposal')
+    return owner, expected
+
+
 def validate_results(trx_path, provider, prefix, expected, binary_dir, project_name, case='P01'):
     tree = ET.parse(trx_path)
     counters = tree.find(".//t:Counters", NS).attrib
@@ -348,9 +358,11 @@ def validate_results(trx_path, provider, prefix, expected, binary_dir, project_n
                 method.attrib['codeBase'].replace('\\', '/').lower() == dll and
                 method.attrib['className'] == result.attrib['testName'].split('(')[0].rsplit('.', 1)[0] and
                 method.attrib['name'] == result.attrib['testName'].split('(')[0].rsplit('.', 1)[1], 'TRX compiled owner binding mismatch')
-        text = result.find("t:Output/t:StdOut", NS).text or ""
-        if case == 'P04FixtureLifetime':
-            require(provider == 'SqlServer' and (prefix, expected) == fixture_lifetime_profile(), 'Wrong fixture-lifetime selection')
+        text = result.findtext("t:Output/t:StdOut", default="", namespaces=NS)
+        if case in {'P04FixtureLifetime', 'P04WriteLifetime'}:
+            profile = fixture_lifetime_profile if case == 'P04FixtureLifetime' else write_lifetime_profile
+            require(provider == 'SqlServer' and (prefix, expected) == profile(), 'Wrong lifetime selection')
+            if case == 'P04WriteLifetime': require('WRITE_LIFETIME' in text, 'Missing write-lifetime observation')
             rows.append({'name': result.attrib['testName'], 'outcome': 'Passed',
                          'outputSha256': hashlib.sha256(text.encode()).hexdigest(), 'controls': []})
         elif case == 'P01':
@@ -413,6 +425,7 @@ def qualify(args):
     discovered = [line.strip() for line in listing.splitlines() if line.strip().startswith(prefix)]
     require(len(discovered) == len(expected) and set(discovered) == expected, args.case + " exact discovery set mismatch")
     fixture_lifetime = None
+    write_lifetime = None
     if args.case == 'P04' and args.provider == 'SqlServer':
         fixture_prefix, fixture_expected = fixture_lifetime_profile()
         fixture_discovered = [line.strip() for line in listing.splitlines() if line.strip().startswith(fixture_prefix)]
@@ -423,6 +436,15 @@ def qualify(args):
         fixture_counts, fixture_rows = validate_results(fixture_output / 'results.trx', args.provider, fixture_prefix,
                                                        fixture_expected, binary_dir, project_name, 'P04FixtureLifetime')
         fixture_lifetime = {'counters': fixture_counts, 'rows': fixture_rows, 'trxSha256': sha(fixture_output / 'results.trx')}
+        write_prefix, write_expected = write_lifetime_profile()
+        write_discovered = [line.strip() for line in listing.splitlines() if line.strip().startswith(write_prefix)]
+        require(len(write_discovered) == len(write_expected) and set(write_discovered) == write_expected, 'Write-lifetime discovery mismatch')
+        write_output = output / 'write-lifetime'; write_output.mkdir()
+        launch([args.dotnet, 'test', project, '-c', 'Release', '--no-build', '--filter', 'FullyQualifiedName~' + write_prefix,
+                '--logger', 'trx;LogFileName=results.trx', '--results-directory', write_output], 'write-lifetime', output, commands)
+        write_counts, write_rows = validate_results(write_output / 'results.trx', args.provider, write_prefix,
+                                                   write_expected, binary_dir, project_name, 'P04WriteLifetime')
+        write_lifetime = {'counters': write_counts, 'rows': write_rows, 'trxSha256': sha(write_output / 'results.trx')}
     launch([args.dotnet, "test", project, "-c", "Release", "--no-build", "--filter", "FullyQualifiedName~" + prefix,
             "--logger", "trx;LogFileName=results.trx", "--results-directory", output], "native", output, commands)
     counters, rows = validate_results(output / "results.trx", args.provider, prefix, expected, binary_dir, project_name, args.case)
@@ -443,6 +465,7 @@ def qualify(args):
                           ("Native initialization barriers, complete schema conformance and fail-closed real-host readiness with original admitted-work recovery; no concurrent-first-start success guarantee." if args.case == 'P03' else
                            "Actual owned database-process crash on retained volume, native pre-initialization frame equality, live-client attempt fencing and same-key cold public recovery; explicit request-time lease boundaries, not wall-clock expiry or installed hosted failover."))}
     if fixture_lifetime is not None: receipt['fixtureLifetime'] = fixture_lifetime
+    if write_lifetime is not None: receipt['writeLifetime'] = write_lifetime
     (output / "qualification.json").write_bytes((json.dumps(receipt, indent=2) + "\n").encode())
     print(json.dumps({"case": args.case, "provider": args.provider, "rows": len(rows), "controls": sum(len(r['controls']) for r in rows), "status": "Passed"}))
 

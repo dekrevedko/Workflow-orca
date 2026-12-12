@@ -6,6 +6,62 @@ import datetime as dt
 NS = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
 
 
+def challenge_sql_secondary_classifier(text, trx_sha256, require):
+    """Constructed classifier vectors only; never additional native execution credit."""
+    from provider_restart_validation import validate_sql_write_cleanup_output, validate_sql_write_cleanup, SQL_ZERO_MESSAGES
+    observed = validate_sql_write_cleanup_output(text, require)
+    base = copy.deepcopy(observed)
+    base['primary'] = {'innerType': None, 'errors': [dict(number=0, **{'class': 20}, state=0,
+                                                       message=SQL_ZERO_MESSAGES['writerErrors'])]}
+    base['failures'] = []
+    frames = ['Microsoft.Data.SqlClient.SqlInternalTransaction.Rollback()',
+              'Microsoft.Data.SqlClient.SqlInternalTransaction.Dispose(Boolean disposing)',
+              'Microsoft.Data.SqlClient.SqlInternalTransaction.Dispose()',
+              'Microsoft.Data.SqlClient.SqlTransaction.Dispose(Boolean disposing)', 'System.Data.Common.DbTransaction.DisposeAsync()']
+    modeled = 'OrcaCore.Providers.SqlServer.Internal.SqlServerWriteLifetime.ModeledArtifactOnly() in constructed.cs:line 1'
+
+    def secondary(nre):
+        prefix = [] if nre else ['Microsoft.Data.SqlClient.SqlInternalConnectionTds.ValidateConnectionForExecute(SqlCommand command)']
+        return dict(phase='transaction', type='System.NullReferenceException' if nre else 'System.InvalidOperationException',
+                    message='Object reference not set to an instance of an object.' if nre else 'Invalid operation. The connection is closed.',
+                    innerType=None, stack='\n'.join('   at ' + frame for frame in prefix + frames + [modeled]))
+
+    records = []
+    for kind in ['clean', 'invalid-operation', 'rollback-nre']:
+        value = copy.deepcopy(base)
+        if kind != 'clean': value['failures'] = [secondary(kind == 'rollback-nre')]
+        validate_sql_write_cleanup(value, require)
+        records.append({'name': kind, 'outcome': 'Passed', 'metadata': value})
+    rollback = copy.deepcopy(base); rollback['failures'] = [secondary(True)]
+    negatives = [
+        ('arbitrary-first-frame', lambda d: d['failures'][0].update(stack='   at Arbitrary.Throw()\n' + d['failures'][0]['stack']), 'P04 SQL unexpected write cleanup stack'),
+        ('mixed-native-prefix', lambda d: d['failures'][0].update(stack='   at Microsoft.Data.SqlClient.SqlInternalConnectionTds.ValidateConnectionForExecute(SqlCommand command)\n' + d['failures'][0]['stack']), 'P04 SQL unexpected write cleanup stack'),
+        ('barewords', lambda d: d['failures'][0].update(stack=' '.join(frames)), 'P04 SQL unexpected write cleanup stack'),
+        ('lookalike', lambda d: d['failures'][0].update(stack=d['failures'][0]['stack'].replace('Microsoft.Data.SqlClient.', 'Lookalike.Microsoft.Data.SqlClient.')), 'P04 SQL unexpected write cleanup stack'),
+        ('missing-bool-dispose', lambda d: d['failures'][0].update(stack=d['failures'][0]['stack'].replace('   at ' + frames[1] + '\n', '')), 'P04 SQL unexpected write cleanup stack'),
+        ('wrong-primary-number', lambda d: d['primary']['errors'][0].update(number=10054), 'P04 SQL unexpected write cleanup error'),
+        ('boolean-primary-class', lambda d: d['primary']['errors'][0].update(**{'class': True}), 'P04 SQL write cleanup primary malformed'),
+        ('primary-inner', lambda d: d['primary'].update(innerType='System.IO.IOException'), 'P04 SQL unexpected write cleanup error'),
+        ('inner-secondary', lambda d: d['failures'][0].update(innerType='System.IO.IOException'), 'P04 SQL unexpected write cleanup error'),
+        ('connection-secondary', lambda d: d['failures'][0].update(phase='connection'), 'P04 SQL unexpected write cleanup error'),
+        ('unknown-secondary', lambda d: d['failures'][0].update(type='System.Exception'), 'P04 SQL unexpected write cleanup error'),
+        ('wrong-helper-type', lambda d: d['failures'][0].update(stack=d['failures'][0]['stack'].replace('OrcaCore.Providers.SqlServer.Internal.SqlServerWriteLifetime.', 'Lookalike.SqlServerWriteLifetime.')), 'P04 SQL unexpected write cleanup stack'),
+    ]
+    for name, alter, named in negatives:
+        candidate = copy.deepcopy(rollback); alter(candidate)
+        try: validate_sql_write_cleanup(candidate, require)
+        except RuntimeError as error: require(named in str(error), 'Wrong constructed classifier rejection: ' + name)
+        else: raise RuntimeError('Unkilled constructed classifier control: ' + name)
+        validate_sql_write_cleanup(rollback, require)
+        records.append({'name': name, 'outcome': 'ExpectedRed', 'namedFailure': named, 'restoredRollbackNrePositive': True})
+    return {'kind': 'Constructed metadata classifier fixtures', 'nativeQualificationCredit': False,
+            'currentNativeArtifact': {'trxSha256': trx_sha256, 'tag': observed['tag'], 'clientConnectionId': observed['clientConnectionId']},
+            'historicalLinuxBasis': {'revision': 'cf6de5a436f0ecf72c25ddd6ea37de60bd456022',
+                'run': 48921533374, 'trxSha256': 'b619feebb2f0a16613a29a00ffedb092d0b1235a9495cb71ce5aa5abfde37d1a',
+                'scope': 'Measured Linux primary and driver frame prefix; helper frame explicitly modeled.'},
+            'modeledHelperFrame': modeled, 'records': records}
+
+
 def challenge_restart(original, provider, reject):
     sql = provider == 'SqlServer'
     def edit(tree, alter):
@@ -175,6 +231,57 @@ def challenge_restart(original, provider, reject):
         case('empty native document retains logical slices', empty_doc, 'P04 native document member set mismatch')
     def skipped(tree): tree.find('.//t:Counters', NS).set('notExecuted', '1')
     if sql:
+        def write_cleanup_record(tree, alter=None, mode=None):
+            node = tree.find('.//t:UnitTestResult/t:Output/t:StdOut', NS); lines = node.text.splitlines()
+            index = next(i for i, line in enumerate(lines) if line.startswith('P04_SQL_WRITE_CLEANUP='))
+            if mode == 'missing': lines.pop(index)
+            elif mode == 'duplicate': lines.insert(index, lines[index])
+            else:
+                value = json.loads(lines[index].split('=', 1)[1]); alter(value)
+                lines[index] = 'P04_SQL_WRITE_CLEANUP=' + json.dumps(value)
+                result = next(i for i, line in enumerate(lines) if line.startswith('P04_RESULT='))
+                data = json.loads(lines[result].split('=', 1)[1]); data['writeCleanup'] = copy.deepcopy(value)
+                lines[result] = 'P04_RESULT=' + json.dumps(data)
+            node.text = '\n'.join(lines)
+        for mode in ['missing', 'duplicate']:
+            reject('SQL write cleanup ' + mode, lambda t, m=mode: write_cleanup_record(t, mode=m),
+                   'P04 SQL write cleanup missing/duplicate receipt')
+        for key, value in [('schemaVersion', True), ('transactionAttempted', False), ('connectionAttempted', False),
+                           ('reportingFailure', 'diagnostic slot collision'), ('failures', None)]:
+            reject('SQL write cleanup incomplete ' + key,
+                   lambda t, k=key, v=value: write_cleanup_record(t, lambda d: d.update({k: v})),
+                   'P04 SQL write cleanup incomplete')
+        stack = '\n'.join(['ValidateConnectionForExecute', 'SqlInternalTransaction.Rollback', 'SqlInternalTransaction.Dispose',
+                           'SqlTransaction.Dispose', 'DbTransaction.DisposeAsync', 'SqlServerWriteLifetime'])
+        secondary = dict(phase='transaction', type='System.InvalidOperationException',
+                         message='Invalid operation. The connection is closed.', innerType=None, stack=stack)
+        for key, value in [('phase', 'connection'), ('type', 'System.NullReferenceException'), ('message', 'different'),
+                           ('innerType', 'System.OperationCanceledException'), ('stack', None)]:
+            def bad_secondary(data, k=key, v=value):
+                error = copy.deepcopy(secondary); error[k] = v; data['failures'] = [error]
+            reject('SQL unexpected secondary ' + key,
+                   lambda t, edit=bad_secondary: write_cleanup_record(t, edit), 'P04 SQL unexpected write cleanup error')
+        reject('SQL secondary stack missing frame',
+               lambda t: write_cleanup_record(t, lambda d: d.update(failures=[dict(secondary, stack='SqlServerWriteLifetime')])),
+               'P04 SQL unexpected write cleanup stack')
+        reject('SQL bare words substituted for a stack',
+               lambda t: write_cleanup_record(t, lambda d: d.update(failures=[secondary])),
+               'P04 SQL unexpected write cleanup stack')
+        lookalike = '\n'.join('   at Lookalike.' + frame + '()' for frame in stack.splitlines())
+        reject('SQL lookalike declaring types substituted',
+               lambda t: write_cleanup_record(t, lambda d: d.update(failures=[dict(secondary, stack=lookalike)])),
+               'P04 SQL unexpected write cleanup stack')
+        reject('SQL multiple secondary failures',
+               lambda t: write_cleanup_record(t, lambda d: d.update(failures=[secondary, secondary])),
+               'P04 SQL write cleanup incomplete')
+        case('SQL secondary omitted from result', lambda d: d.pop('writeCleanup'), 'P04 SQL write cleanup output mismatch')
+        for key, value in [('schemaVersion', True), ('transactionAttempted', 1), ('connectionAttempted', 1)]:
+            case('SQL nested cleanup uses boolean/integer alias ' + key,
+                 lambda d, k=key, v=value: d['writeCleanup'].update({k: v}), 'P04 SQL write cleanup incomplete')
+        for key, value in [('tag', 'p04-writer-' + '0' * 32), ('clientConnectionId', '00000000-0000-0000-0000-000000000001')]:
+            reject('SQL write cleanup belongs to another ' + key,
+                   lambda t, k=key, v=value: write_cleanup_record(t, lambda d: d.update({k: v})),
+                   'P04 SQL write cleanup writer mismatch')
         def cleanup_record(tree, alter=None, mode=None):
             node = tree.find('.//t:UnitTestResult/t:Output/t:StdOut', NS); lines = node.text.splitlines()
             index = next(i for i, line in enumerate(lines) if line.startswith('P04_SQL_FINAL_CLEANUP='))

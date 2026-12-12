@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "path": "docs/prerelease-notes.md",
+  "baseRevision": "cf6de5a436f0ecf72c25ddd6ea37de60bd456022",
+  "beforeSha256": "2fbcb24e34d0c897d8e96a2ed9fd6027b1569252bd9dd4039239c330bdfeee06",
+  "afterSha256": "f5c0a9d6df48d7e6a310d4edbf8abfff037f07aa5cb39bdb016bc24d71e843db",
+  "prepend": "## Unreleased — SQL Server write failure diagnostics\n\nSQL Server document writes now preserve a native SQL exception from the acquired\ntransaction body when transaction or connection cleanup also fails. The original\nexception object and stack remain visible. When the diagnostic slot is available,\ncleanup attempts and secondary errors are attached under\n`OrcaCore.SqlServer.DocumentWriteCleanup.v1` in its `Data`.\nAcquisition failures, cancellation, domain failures and standalone cleanup failures\nretain their existing exception precedence. This affects workflow, pool and\ngovernance document writes. It adds no automatic retry or commit-outcome guarantee.\n\n"
+}

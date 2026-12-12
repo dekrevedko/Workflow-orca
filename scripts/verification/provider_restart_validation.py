@@ -28,7 +28,57 @@ SQL_ZERO_MESSAGES = {
 PG_DURABLE_COMMAND = ['-c', 'fsync=on', '-c', 'full_page_writes=on', '-c', 'synchronous_commit=on']
 
 
+def validate_sql_write_cleanup(value, require):
+    require(isinstance(value, dict), 'P04 SQL write cleanup output mismatch')
+    require(set(value) == {'tag', 'clientConnectionId', 'primary', 'schemaVersion', 'transactionAttempted', 'connectionAttempted', 'reportingFailure', 'failures'} and
+            type(value['schemaVersion']) is int and value['schemaVersion'] == 1 and
+            value['transactionAttempted'] is True and value['connectionAttempted'] is True and
+            value['reportingFailure'] is None and isinstance(value['failures'], list) and len(value['failures']) <= 1,
+            'P04 SQL write cleanup incomplete')
+    require(isinstance(value['tag'], str) and re.fullmatch(r'p04-writer-[a-f0-9]{32}', value['tag']) is not None and
+            isinstance(value['clientConnectionId'], str) and
+            re.fullmatch(r'[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}', value['clientConnectionId']) is not None and
+            uuid.UUID(value['clientConnectionId']).int != 0, 'P04 SQL write cleanup writer mismatch')
+    primary = value['primary']
+    require(isinstance(primary, dict) and set(primary) == {'innerType', 'errors'} and
+            (primary['innerType'] is None or isinstance(primary['innerType'], str)) and
+            isinstance(primary['errors'], list) and len(primary['errors']) > 0 and
+            all(isinstance(e, dict) and set(e) == {'number', 'class', 'state', 'message'} and
+                all(type(e[k]) is int for k in ['number', 'class', 'state']) and
+                isinstance(e['message'], str) and e['message'] for e in primary['errors']),
+            'P04 SQL write cleanup primary malformed')
+    for failure in value['failures']:
+        require(isinstance(failure, dict) and set(failure) == {'phase', 'type', 'message', 'innerType', 'stack'} and
+                failure['phase'] == 'transaction' and failure['innerType'] is None and isinstance(failure['stack'], str),
+                'P04 SQL unexpected write cleanup error')
+        nre = failure['type'] == 'System.NullReferenceException'
+        if nre:
+            require(failure['message'] == 'Object reference not set to an instance of an object.' and
+                    primary == {'innerType': None, 'errors': [{'number': 0, 'class': 20, 'state': 0,
+                        'message': SQL_ZERO_MESSAGES['writerErrors']}]}, 'P04 SQL unexpected write cleanup error')
+        else:
+            require(failure['type'] == 'System.InvalidOperationException' and
+                    failure['message'] == 'Invalid operation. The connection is closed.', 'P04 SQL unexpected write cleanup error')
+        expected = [] if nre else ['Microsoft.Data.SqlClient.SqlInternalConnectionTds.ValidateConnectionForExecute(SqlCommand command)']
+        expected += ['Microsoft.Data.SqlClient.SqlInternalTransaction.Rollback()',
+                     'Microsoft.Data.SqlClient.SqlInternalTransaction.Dispose(Boolean disposing)',
+                     'Microsoft.Data.SqlClient.SqlInternalTransaction.Dispose()',
+                     'Microsoft.Data.SqlClient.SqlTransaction.Dispose(Boolean disposing)', 'System.Data.Common.DbTransaction.DisposeAsync()']
+        frames = re.findall(r'^\s+at ([^\r\n]+)', failure['stack'], re.M)
+        require(frames[:len(expected)] == expected and len(frames) > len(expected) and
+                frames[len(expected)].startswith('OrcaCore.Providers.SqlServer.Internal.SqlServerWriteLifetime.') and
+                '(' in frames[len(expected)], 'P04 SQL unexpected write cleanup stack')
+    return value
+
+
+def validate_sql_write_cleanup_output(text, require):
+    lines = [line.split('=', 1)[1] for line in text.splitlines() if line.startswith('P04_SQL_WRITE_CLEANUP=')]
+    require(len(lines) == 1, 'P04 SQL write cleanup missing/duplicate receipt')
+    return validate_sql_write_cleanup(json.loads(lines[0]), require)
+
+
 def validate_sql_cleanup_output(text, require, expected_tag=None, expected_stage=None, expected_primary_type=None):
+    write = validate_sql_write_cleanup_output(text, require)
     lines = [line.split('=', 1)[1] for line in text.splitlines() if line.startswith('P04_SQL_FINAL_CLEANUP=')]
     require(len(lines) == 1, 'P04 SQL cleanup missing/duplicate receipt')
     value = json.loads(lines[0])
@@ -58,6 +108,19 @@ def validate_sql_cleanup_output(text, require, expected_tag=None, expected_stage
     diagnostics = [line.split('=', 1)[1] for line in text.splitlines() if line.startswith('P04_WRITER_COMMAND_DIAGNOSTICS=')]
     require(len(diagnostics) == 1 and json.loads(diagnostics[0]).get('tag') == value['tag'] and
             json.loads(diagnostics[0]).get('diagnosticOnly') is True, 'P04 SQL cleanup identity mismatch')
+    command = json.loads(diagnostics[0])
+    errors = [row for row in command.get('observations', []) if row.get('Stage') == 'Error' and
+              row.get('sameWriterError') is True and row.get('SameCommand') is True and
+              row.get('correlated') is True and isinstance(row.get('native'), dict) and
+              row['native'].get('ClientConnectionId') == write['clientConnectionId']]
+    require(write['tag'] == value['tag'] and len(errors) == 1, 'P04 SQL write cleanup writer mismatch')
+    observed = errors[0]['native'].get('errors')
+    require(isinstance(observed, list) and all(isinstance(e, dict) for e in observed) and [dict(number=e.get('Number'), **{'class': e.get('Class')},
+                state=e.get('State'), message=e.get('Message')) for e in observed] == write['primary']['errors'],
+            'P04 SQL write cleanup primary differs')
+    printed = [line.split('=', 1)[1] for line in text.splitlines() if line.startswith('P04_WRITER_ERRORS=')]
+    require(printed == [';'.join(f"{e['number']}/{e['class']}/{e['state']}/{e['message']}" for e in write['primary']['errors'])],
+            'P04 SQL write cleanup primary differs')
     return value
 
 
@@ -65,6 +128,9 @@ def validate_restart_output(text, provider, require):
     lines = [l.split('=', 1)[1] for l in text.splitlines() if l.startswith('P04_RESULT=')]
     require(len(lines) == 1, 'P04 missing/duplicate result')
     d = json.loads(lines[0]); sql = provider == 'SqlServer'
+    if sql:
+        require(validate_sql_write_cleanup(d.get('writeCleanup'), require) == validate_sql_write_cleanup_output(text, require),
+                'P04 SQL write cleanup output mismatch')
     require(d['provider'] == provider and d['schedule'] == 'DatabaseCrash' and d['clientMode'] == 'InProcessProviderObject', 'P04 schedule/client mode mismatch')
     before_id, repeat, wrong, after_id = (d[k] for k in ['originalIdentity', 'reconnected', 'wrong', 'afterIdentity'])
     for identity in [before_id, repeat, wrong, after_id]:
@@ -322,4 +388,7 @@ def validate_restart_output(text, provider, require):
     content = b'P04 retained provider governance journal'
     require(len(records) == 1 and records[0]['sequence'] == 1 and base64.b64decode(records[0]['payload']) == content and
             records[0]['checksum'] == hashlib.sha256(content).hexdigest(), 'P04 governance record mismatch')
+    if sql:
+        require(d['writeCleanup']['primary']['errors'] == d['writerErrors'] and
+                d['writeCleanup']['primary']['innerType'] == d['writerInnerExceptionType'], 'P04 SQL write cleanup primary differs')
     return d

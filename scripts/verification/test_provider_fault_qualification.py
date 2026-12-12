@@ -27,6 +27,7 @@ def run_controls(evidence, output):
     output.mkdir(parents=True, exist_ok=False)
     records = []
     inputs = []
+    constructed_secondary = []
     for directory in evidence:
         receipt = json.loads((directory / 'qualification.json').read_bytes())
         require(gate.sha(directory / 'results.trx') == receipt['trxSha256'], 'Native TRX receipt hash mismatch')
@@ -80,6 +81,54 @@ def run_controls(evidence, output):
                 reject_fixture('skipped fixture-lifetime row', lambda t: t.find('.//t:Counters', gate.NS).set('notExecuted', '1'), 'Empty/skipped/failed/non-completed native selection')
                 reject_fixture('wrong fixture-lifetime identity', lambda t: t.find('.//t:UnitTestResult', gate.NS).set('testName', 'unrelated'), 'TRX exact result set mismatch')
                 reject_fixture('failed fixture-lifetime row', lambda t: t.find('.//t:UnitTestResult', gate.NS).set('outcome', 'Failed'), 'Nonpassing row')
+                write_path = directory / 'write-lifetime' / 'results.trx'
+                write_prefix, write_expected = gate.write_lifetime_profile()
+                def check_write(candidate=None, record=None, actual_path=None):
+                    record = receipt if record is None else record
+                    value = record.get('writeLifetime'); raw_path = actual_path or write_path
+                    require(isinstance(value, dict) and raw_path.is_file() and
+                            gate.sha(raw_path) == value.get('trxSha256'), 'Write-lifetime receipt hash mismatch')
+                    candidate_path = raw_path
+                    if candidate is not None:
+                        candidate_path = folder / 'candidate-write-lifetime.trx'
+                        candidate.write(candidate_path, encoding='utf-8', xml_declaration=True)
+                    counts, rows = gate.validate_results(candidate_path, provider, write_prefix, write_expected,
+                        gate.ROOT / 'tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0',
+                        'OrcaCore.Providers.SqlServer.Tests', 'P04WriteLifetime')
+                    require(candidate is not None or (counts == value.get('counters') and rows == value.get('rows')),
+                            'Write-lifetime rows differ from receipt')
+                    return counts, rows
+                check_write()
+                records.append({'provider': provider, 'control': 'restored write-lifetime positive', 'outcome': 'Passed'})
+                write_tree = ET.parse(write_path)
+                def reject_write(name, alter, expected_failure):
+                    candidate = copy.deepcopy(write_tree); alter(candidate)
+                    try: check_write(candidate)
+                    except RuntimeError as failure: require(expected_failure in str(failure), name + ': wrong rejection ' + str(failure))
+                    else: raise RuntimeError('Unkilled write-lifetime gate control: ' + name)
+                    check_write()
+                    records.append({'provider': provider, 'control': name, 'outcome': 'ExpectedRed', 'namedFailure': expected_failure, 'restoredPositive': True})
+                reject_write('skipped write-lifetime row', lambda t: t.find('.//t:Counters', gate.NS).set('notExecuted', '1'), 'Empty/skipped/failed/non-completed native selection')
+                reject_write('wrong write-lifetime identity', lambda t: t.find('.//t:UnitTestResult', gate.NS).set('testName', 'unrelated'), 'TRX exact result set mismatch')
+                reject_write('wrong write-lifetime owner', lambda t: t.find('.//t:TestMethod', gate.NS).set('className', 'Unrelated'), 'TRX compiled owner binding mismatch')
+                reject_write('failed write-lifetime row', lambda t: t.find('.//t:UnitTestResult', gate.NS).set('outcome', 'Failed'), 'Nonpassing row')
+                reject_write('missing write-lifetime observation', lambda t: setattr(t.find('.//t:UnitTestResult/t:Output/t:StdOut', gate.NS), 'text', ''), 'Missing write-lifetime observation')
+                for mode in ['missing', 'hash', 'swap', 'rows']:
+                    changed = copy.deepcopy(receipt)
+                    if mode == 'missing': changed.pop('writeLifetime')
+                    elif mode == 'hash': changed['writeLifetime']['trxSha256'] = '0' * 64
+                    elif mode == 'rows': changed['writeLifetime']['rows'] = []
+                    try: check_write(record=changed, actual_path=path if mode == 'swap' else None)
+                    except RuntimeError as failure:
+                        expected = 'Write-lifetime rows differ from receipt' if mode == 'rows' else 'Write-lifetime receipt hash mismatch'
+                        require(expected in str(failure), mode + ': wrong write receipt rejection')
+                    else: raise RuntimeError('Unkilled write receipt control: ' + mode)
+                    check_write()
+                    records.append({'provider': provider, 'control': 'write-lifetime receipt ' + mode,
+                                    'outcome': 'ExpectedRed', 'namedFailure': expected, 'restoredPositive': True})
+                from provider_restart_gate_controls import challenge_sql_secondary_classifier
+                text = tree.findtext('.//t:UnitTestResult/t:Output/t:StdOut', default='', namespaces=gate.NS)
+                constructed_secondary.append(challenge_sql_secondary_classifier(text, receipt['trxSha256'], require))
             from provider_restart_gate_controls import challenge_restart
             challenge_restart(tree, provider, reject)
             check_record(tree, folder, provider, case)
@@ -270,6 +319,7 @@ def run_controls(evidence, output):
     optimized = subprocess.run([sys.executable, '-B', '-O', str(Path(gate.__file__)), '--help'], capture_output=True, timeout=10)
     require(optimized.returncode != 0 and b'Optimized Python is forbidden' in optimized.stderr, 'Optimized assertions accepted')
     result = {'status': 'Passed', 'inputs': inputs, 'nativeArtifactControls': records, 'launcherCommands': commands,
+              'constructedSecondaryClassifiers': constructed_secondary,
               'changedSameTreeHeadRejected': True, 'headDriftRestoredPositive': True,
               'optimizedInterpreterRejected': True, 'limits': 'Altered native artifacts exercise gate rejection, not additional provider faults.'}
     (output / 'controls.json').write_bytes((json.dumps(result, indent=2) + '\n').encode())

@@ -72,33 +72,40 @@ internal sealed class SqlServerStateDocumentStore
         ArgumentNullException.ThrowIfNull(capture);
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        await using var connection = new SqlConnection(ConnectionString);
-        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = (SqlTransaction)await connection
-            .BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
-            .ConfigureAwait(false);
-        await SqlServerSchema.AcquireTransactionLockAsync(
+        var connection = new SqlConnection(ConnectionString);
+        return await SqlServerWriteLifetime.ExecuteAsync(
             connection,
-            transaction,
-            StateLockPrefix + Schema + ":" + stateKey,
-            cancellationToken).ConfigureAwait(false);
+            async () =>
+            {
+                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+                return (SqlTransaction)await connection
+                    .BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken).ConfigureAwait(false);
+            },
+            async transaction =>
+            {
+                await SqlServerSchema.AcquireTransactionLockAsync(
+                    connection,
+                    transaction,
+                    StateLockPrefix + Schema + ":" + stateKey,
+                    cancellationToken).ConfigureAwait(false);
 
-        if (validate is not null) await validate(connection, transaction).ConfigureAwait(false);
-        var payload = await LoadPayloadAsync(
-            connection,
-            transaction,
-            stateKey,
-            cancellationToken).ConfigureAwait(false);
-        var state = restore(payload);
-        var result = await operation(state).ConfigureAwait(false);
-        await SavePayloadAsync(
-            connection,
-            transaction,
-            stateKey,
-            capture(state),
-            cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return result;
+                if (validate is not null) await validate(connection, transaction).ConfigureAwait(false);
+                var payload = await LoadPayloadAsync(
+                    connection,
+                    transaction,
+                    stateKey,
+                    cancellationToken).ConfigureAwait(false);
+                var state = restore(payload);
+                var result = await operation(state).ConfigureAwait(false);
+                await SavePayloadAsync(
+                    connection,
+                    transaction,
+                    stateKey,
+                    capture(state),
+                    cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return result;
+            }).ConfigureAwait(false);
     }
 
     internal async Task<TResult> ReadAsync<TState, TResult>(
