@@ -34,9 +34,10 @@ each exit.
   restore with the recorded packages and workflow and DAG definitions. Preview
   state migration, mixed-version writers and cross-version restore require
   separate qualification.
-- [ ] Qualify the cold cutover with named preview and 1.0 package builds.
-  Record the fence, binding diagnostics, restore and rollback evidence in
-  [P06](implementation/tla-provider-fault-deployment-plan-2026-12-06.md).
+- [x] Rehearse the PostgreSQL cold cutover from published preview.4 to private
+  candidate 1.0.0-rc.p06. The receipt records writer fencing, incompatible
+  bindings, pre-admission rollback and drained same-version restore.
+  [P06 qualification](../verification/tla/provider-fault-coverage/P06-qualification.json)
 
 ### Initial PostgreSQL cutover policy
 

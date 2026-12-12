@@ -53,6 +53,53 @@ jobs:
           if-no-files-found: error
           path: .codex-run/provider-fault
 
+  postgresql-cutover:
+    name: P06 PostgreSQL package cutover
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Preserve source bytes
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: 2bb5e46ce964c5ad7247fdd9de79038a7040ef0b
+          path: .codex-run/p06-source
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Pack the private 1.0 candidate
+        shell: pwsh
+        working-directory: .codex-run/p06-source
+        run: |
+          dotnet build OrcaCore.slnx -c Release -m:2 -warnaserror --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./eng/Pack-Packages.ps1 -Version 1.0.0-rc.p06 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'p06-feed') -NoBuild
+      - name: Rehearse the fresh PostgreSQL cutover
+        shell: pwsh
+        env:
+          P06_FEED: ${{ runner.temp }}/p06-feed
+          P06_EVIDENCE: ${{ runner.temp }}/p06-evidence
+        run: ./eng/qualification/PostgreSqlCutover/Invoke-Cutover.ps1 -PackageDirectory $env:P06_FEED -OutputDirectory $env:P06_EVIDENCE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: provider-fault-P06-PostgreSql-${{ github.run_attempt }}
+          include-hidden-files: true
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/p06-feed/SHA256SUMS
+            ${{ runner.temp }}/p06-evidence/*.json
+            ${{ runner.temp }}/p06-evidence/*.jsonl
+            ${{ runner.temp }}/p06-evidence/*.log
+            ${{ runner.temp }}/p06-evidence/*/packages.json
+            ${{ runner.temp }}/p06-evidence/*/restore.log
+            ${{ runner.temp }}/p06-evidence/*/build.log
+
+
   response-classifier-controls:
     runs-on: ubuntu-latest
     timeout-minutes: 30
