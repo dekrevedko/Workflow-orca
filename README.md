@@ -77,7 +77,7 @@ governance and DAGs, including inventory and review.
 | Check | What we ask | Evidence |
 | :--- | :--- | :--- |
 | 🧪 **FsCheck** | Can a generated sequence of claims, retries or rollbacks break ownership? | [6,200 in-memory cases across two seeds](verification/engines/README.md) with smaller reproductions on failure |
-| 🔀 **Coyote** | Who wins when a timeout races an event or shutdown races a continuation? | [525 controlled paths](verification/engines/CoyoteProbe/README.md) plus native shutdown checks |
+| 🔀 **Coyote** | Who wins when a timeout races an event or shutdown races a continuation? | 525 controlled paths across [ephemeral races](verification/engines/CoyoteProbe/README.md) and [durable claims](verification/engines/AppendProperties/README.md) plus native shutdown checks |
 | 🔭 **TLA+** | Can a finite protocol model lose a wake or grant capacity twice? | [26 focused TLC profiles](verification/engines/Invoke-ProtocolChecks.ps1) with nine completed searches and 17 expected counterexamples |
 | 📐 **Lean** | Which DAG decisions follow from the model's assumptions? | [Proofs mapped to C#](verification/lean/TRACEABILITY.md) and [production history comparisons](verification/lean/PRODUCTION.md) for scheduling, joins and replay |
 

@@ -5855,7 +5855,7 @@ public sealed partial class OpenSpecCorpusGuards
     }
 
     private const string Rc1ReadmeSha256 =
-        "f2c1eba18c2c157b00658438bce7526c96aa95fe4af1d7a2d01e26b9aa2f4a33";
+        "ae6f8d8941f2f6771fd1fdc8566c77e35c8ca95daa3acc1bd7fc8115a200e969";
 
     private static string BeforeV1ReleaseStatus(string root, string path, string current)
     {
