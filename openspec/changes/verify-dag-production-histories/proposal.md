@@ -13,7 +13,7 @@ The existing Lean proofs establish properties of modeled transitions. Synthetic 
 
 ### New Capabilities
 
-- `dag-production-verification` covers trace refinement, generated commands, restart and concurrency evidence, and mutation sensitivity.
+- `dag-production-verification`: trace refinement, generated commands, restart and concurrency evidence, and mutation sensitivity.
 
 ### Modified Capabilities
 

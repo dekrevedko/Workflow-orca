@@ -12,11 +12,11 @@ The DAG reducer can read a second empty cancellation barrier even when the host 
 
 ### New Capabilities
 
-- `dag-execution-verification` covers composition of execution rules and traceability of verification evidence.
+- `dag-execution-verification`: composition of execution rules and traceability of verification evidence.
 
 ### Modified Capabilities
 
-- `durable-persistence-and-outbox` gains a write-time DAG cancellation constraint and an explicit compatibility rule.
+- `durable-persistence-and-outbox`: a write-time DAG cancellation constraint and an explicit compatibility rule.
 
 ## Impact
 
