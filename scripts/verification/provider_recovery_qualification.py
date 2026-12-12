@@ -254,6 +254,55 @@ def verify_ready(cut,ready):
     shared.rows_equal(ready,expected,'P07.WorkersBeforeIngressExactFrame')
 
 
+def b_quiescent(frame,ids,entry_frame):
+    a,b,c=[ids[k] for k in ['A','B','C']]
+    projections={r['instance_id']:r for r in frame['orcacore_instance_projections']}
+    require(not any(r['status'] in {'Failed','TimedOut','Cancelled','Terminated'} for r in projections.values()),'P07.UnexpectedTerminalBeforeBWait')
+    require(projections[b]['status']!='Completed','P07.PrematureBCompletionBeforeIngress')
+    if not (projections[a]['status']==projections[c]['status']=='Completed' and projections[b]['status']=='Waiting'):return False
+    waits=[r for r in frame['orcacore_active_wait_projections'] if r['instance_id']==b]
+    if len(waits)!=1 or waits[0]['event_name']!='p07.release' or waits[0]['event_contract_version']!=1 or waits[0]['correlation_id']!='p07-42':return False
+    row,envelope=checkpoint(frame,b)
+    if row['runtime_state']['pendingResumes'] or any(f['attemptInFlight'] for f in envelope['fibers']):return False
+    wait_obligations=[v for v in envelope['ownedObligations'] if v['kind']==0 and v['obligationId']==waits[0]['wait_id']]
+    require(len(wait_obligations)==1 and any(f['blocked'] and f['blocked']['obligationId']==waits[0]['wait_id'] for f in envelope['fibers']),'P07.HandoverOriginalBusinessWait')
+    lease=only([v for v in envelope['ownedObligations'] if v['kind']==3],'handover resource lease')
+    require(lease['leasePhase']=='Held' and lease['obligationId']!=waits[0]['wait_id'],'P07.HandoverHeldLease')
+    g=governance(frame)
+    require(len(g['Tickets'])==1 and g['Tickets'][0]['InstanceId']==b and not g['Waiters'] and
+            len(g['ReleaseEvidence'])==1 and g['ReleaseEvidence'][0]['InstanceId']==a,'P07.HandoverCapacityAuthority')
+    entry_row,entry_envelope=checkpoint(entry_frame,b);entry_g=governance(entry_frame)
+    entry_lease=only([v for v in entry_envelope['ownedObligations'] if v['kind']==3],'B physical-entry resource lease')
+    require(lease==entry_lease and row['runtime_state']['activeResourceTickets']==entry_row['runtime_state']['activeResourceTickets'] and
+            g['Tickets']==entry_g['Tickets'] and g['OwnershipConfirmations']==entry_g['OwnershipConfirmations'] and
+            g['ReleaseEvidence']==entry_g['ReleaseEvidence'],'P07.HandoverExactEntryAuthority')
+    return all(r['state']=='Dispatched' and r['claimed_until'] is None for r in frame['orcacore_outbox'])
+
+
+def verify_handover(proof):
+    h=proof['handover'];w1,w2=h['worker1'],h['worker2']
+    require(w1['pid']!=w2['pid'] and w1['pid']==proof['physical'][1]['pid']==proof['physical'][2]['pid'] and
+            w2['pid']==proof['physical'][3]['pid'],'P07.HandoverActors')
+    require(h['fence']['canLogin'] is False and h['fence']['sessions']==0 and h['fence']['deniedExit']!=0 and
+            'not permitted to log in' in h['fence']['deniedDiagnostic'],'P07.HandoverNativeFence')
+    require(b_quiescent(h['beforeStop'],proof['identities'],proof['physical'][2]['frame']),'P07.HandoverQuiescent')
+    for frame in ['afterStop','afterFence','worker2Ready']:
+        shared.rows_equal(h[frame],h['beforeStop'],'P07.HandoverFrameEquality '+frame)
+    require(h['sinkBefore']==h['sinkAfter'],'P07.HandoverSinkUnchanged')
+    events=h['events'];expected=['worker1-ready','quiescent-before-stop','worker1-joined','role-fenced','fenced-frame-equal',
+        'credential-rotated','worker2-launched','worker2-ready','b-ingress-accepted']
+    require([e['phase'] for e in events]==expected and [e['sequence'] for e in events]==list(range(len(expected))) and
+            all(left['monotonicNs']<right['monotonicNs'] for left,right in zip(events,events[1:])),'P07.HandoverControllerOrder')
+    require(events[2]['pid']==w1['pid'] and events[2]['nativeExit']==0 and events[6]['pid']==events[7]['pid']==w2['pid'] and
+            events[5]['rotated'] is True,'P07.HandoverObservedProcessBoundaries')
+    roles={r['receipt']['Pid']:r for r in proof['roles']}
+    require(all(roles[w['pid']]['receipt']['Nonce']==w['nonce'] and roles[w['pid']]['launch']['joined'] and
+            roles[w['pid']]['launch']['nativeExit']==0 and not roles[w['pid']]['launch']['killedOnFailure'] for w in [w1,w2]),'P07.HandoverJoinedRoles')
+    for instance in [proof['identities']['A'],proof['identities']['B']]:
+        require(deadline(h['beforeStop'],instance)==deadline(proof['sourceCut'],instance),'P07.HandoverPreservedDeadline')
+    prefix(proof['sourceCut'],h['beforeStop'],'orcacore_resource_governance_records',lambda r:(r['partition_id'],r['sequence']),'P07.HandoverImmutableGPrefix')
+
+
 def verify(proof):
     cut=proof['sourceCut'];restored=proof['restored'];ready=proof['beforeIngress'];final=proof['final'];ids=proof['identities'];a,b,c=[ids[k] for k in ['A','B','C']]
     require(all(set(frame)==shared.RELATIONS for frame in [cut,restored,ready,final]),'P07.AllNativeRelations')
@@ -271,6 +320,7 @@ def verify(proof):
             queued['fiberId']==waiter_b['FiberOccurrence'] and (queued['scopeId'] or 'root')==(waiter_b['ScopeOccurrence'] or 'root') and
             queued['leaseRequirements']==[dict(poolName='p07-capacity-one',count=1)] and not b_row['runtime_state']['activeResourceTickets'],'P07.OriginalQueuedRegistration')
     physical=proof['physical'];require([p['phase'] for p in physical]==['source-A-enter','target-A-resume','target-B-enter','target-B-resume'],'P07.FourPhysicalEntries')
+    verify_handover(proof)
     tickets=[physical_proof(entry) for entry in physical]
     require(tickets[0]==tickets[1]==ticket_a and tickets[2]==tickets[3] and tickets[2]['TicketId']!=ticket_a['TicketId'] and
             tickets[2]['InstanceId']==b and tickets[2]['ProtectionToken']==waiter_b['ProtectionToken'] and tickets[2]['ProviderGeneration']==ticket_a['ProviderGeneration']+1,'P07.OriginalTicketAndNewBGrant')
@@ -388,6 +438,10 @@ def evidence_controls(proof):
     rejected('duplicate-physical-entry',lambda p:next(iter(p['ledgers'].values())).append(dict(Phase='enter',Number=42,Pid=0,Nonce='foreign',Details={})),'P07.NoDuplicatePhysicalInvocation')
     rejected('duplicate-logical-effect',lambda p:p['sinkFinal']['effects'].append(dict(p['sinkFinal']['effects'][0],event_id='foreign')),'P07.SingleRetainedLogicalEffect')
     rejected('lost-original-history',lambda p:p['final'].update(orcacore_events=[r for r in p['final']['orcacore_events'] if not (r['stream_id']==p['identities']['C'] and r['event_type']=='WorkflowStartedEvent')]),'P07.ImmutableOriginalHistory')
+    rejected('handover-wrong-actor',lambda p:p['handover']['worker2'].update(pid=p['handover']['worker1']['pid']),'P07.HandoverActors')
+    rejected('handover-missing-fence',lambda p:p['handover']['fence'].update(canLogin=True),'P07.HandoverNativeFence')
+    rejected('handover-pending-work',lambda p:p['handover']['beforeStop']['orcacore_outbox'][0].update(state='Pending'),'P07.HandoverQuiescent')
+    rejected('handover-changed-fenced-frame',lambda p:p['handover']['afterFence']['orcacore_checkpoints'][0].update(stream_version=-1),'P07.HandoverFrameEquality afterFence')
     return controls
 
 
@@ -496,9 +550,13 @@ def execute(dll,packages,consumer,out,image):
         admit(manifest,expected_manifest);write(out/'target-admission.json',manifest)
         source.sink_sql('update ack_gate set allow_ack=true;')
         target.unfence()
-        target_gates=gates('target-gates')
-        workers=[role('target-worker-'+str(index),target,'compatible',GateFolder=str(target_gates)) for index in [1,2]]
-        for worker in workers:worker.until('ready')
+        handover_events=[]
+        def handover_event(phase,**details):
+            handover_events.append(dict(sequence=len(handover_events),phase=phase,monotonicNs=time.monotonic_ns(),
+                utc=dt.datetime.now(dt.timezone.utc).isoformat(),**details))
+        worker1_gates=gates('target-worker1-gates')
+        worker1=role('target-worker-1',target,'compatible',GateFolder=str(worker1_gates));worker1.until('ready')
+        workers=[worker1];handover_event('worker1-ready',pid=worker1.child.pid)
         shared.wait_frame(target,SCHEMA,out/'target-before-ingress.json',lambda f:all(r['state']=='Dispatched' for r in f['orcacore_outbox']),timeout=60)
         before_ingress=target.frame(SCHEMA,out/'target-ready-held-queued.json')
         verify_ready(cut,before_ingress)
@@ -508,22 +566,49 @@ def execute(dll,packages,consumer,out,image):
         replay=role('target-a-ingress',target,'ingress',Sends=2,**envelope)
         require(replay.until('accepted')==['Accepted','Duplicate'],'target exact A accepted and duplicate');join(replay)
         a_worker,a_resume=wait_any(workers,'resume-41');capture(a_worker,a_resume,'target-A-resume',target)
-        (target_gates/'resume-41.release').write_text('release',encoding='ascii')
+        (worker1_gates/'resume-41.release').write_text('release',encoding='ascii')
         b_worker,b_enter=wait_any(workers,'enter-42');capture(b_worker,b_enter,'target-B-enter',target)
-        (target_gates/'enter-42.release').write_text('release',encoding='ascii')
-        shared.wait_frame(target,SCHEMA,out/'target-b-wait.json',lambda f:any(r['instance_id']==b and r['event_name']=='p07.release' and
-            r['event_contract_version']==1 and r['correlation_id']=='p07-42' for r in f['orcacore_active_wait_projections']))
+        (worker1_gates/'enter-42.release').write_text('release',encoding='ascii')
+        def drained_business_wait(frame):
+            require(worker1.child.poll() is None,'P07.WorkerExitedBeforeHandover')
+            calls=[]
+            for actor in roles:
+                raw=Path(actor.settings['Ledger']).read_bytes()
+                for line in raw.splitlines(keepends=True):
+                    if line.endswith(b'\n'):
+                        value=json.loads(line)
+                        if value['Phase'] in {'enter','resume'}:calls.append((value['Phase'],value['Number']))
+            require(sorted(calls)==[('enter',41),('enter',42),('resume',41)],'P07.DuplicateOrUnexpectedPhysicalEntryBeforeHandover')
+            return b_quiescent(frame,identities,physical[2]['frame'])
+        before_stop=shared.wait_frame(target,SCHEMA,out/'target-b-wait.json',drained_business_wait,timeout=60)
+        time.sleep(.1)
+        stable=target.frame(SCHEMA,out/'target-before-worker1-stop.json')
+        require(drained_business_wait(stable),'P07.HandoverQuiescent');shared.rows_equal(stable,before_stop,'P07.StableHandoverCut')
+        before_stop=stable;sink_handover_before=source.sink_frame(out/'sink-before-worker1-stop.json')
+        handover_event('quiescent-before-stop')
+        join(worker1,stop=True);handover_event('worker1-joined',pid=worker1.child.pid,nativeExit=worker1.child.returncode)
+        after_stop=target.frame(SCHEMA,out/'target-after-worker1-stop.json');shared.rows_equal(after_stop,before_stop,'P07.DrainedStopUnchanged')
+        target_fence=target.fence(out/'target-handover-fence.json');handover_event('role-fenced')
+        after_fence=target.frame(SCHEMA,out/'target-after-handover-fence.json');shared.rows_equal(after_fence,before_stop,'P07.FencedHandoverUnchanged')
+        handover_event('fenced-frame-equal')
+        target.unfence(rotate=True);handover_event('credential-rotated',rotated=True)
+        worker2_gates=gates('target-worker2-gates')
+        worker2=role('target-worker-2',target,'compatible',GateFolder=str(worker2_gates));handover_event('worker2-launched',pid=worker2.child.pid)
+        worker2.until('ready');handover_event('worker2-ready',pid=worker2.child.pid);workers.append(worker2)
+        worker2_ready=target.frame(SCHEMA,out/'target-worker2-before-b-ingress.json');shared.rows_equal(worker2_ready,before_stop,'P07.Worker2ReadyUnchanged')
+        sink_handover_after=source.sink_frame(out/'sink-after-worker2-ready.json');require(sink_handover_after==sink_handover_before,'P07.HandoverSinkUnchanged')
         b_envelope=dict(Input=42,InstanceId=b,EventId='p07-b-'+uuid.uuid4().hex,OccurredAt=dt.datetime.now(dt.timezone.utc).isoformat())
         write(out/'original-b-event.json',b_envelope)
         b_ingress=role('target-b-ingress',target,'ingress',Sends=2,**b_envelope)
         require(b_ingress.until('accepted')==['Accepted','Duplicate'],'target exact B accepted and duplicate');join(b_ingress)
-        b_resume_worker,b_resume=wait_any(workers,'resume-42');capture(b_resume_worker,b_resume,'target-B-resume',target)
-        (target_gates/'resume-42.release').write_text('release',encoding='ascii')
+        handover_event('b-ingress-accepted')
+        b_resume_worker,b_resume=wait_any([worker2],'resume-42');capture(b_resume_worker,b_resume,'target-B-resume',target)
+        (worker2_gates/'resume-42.release').write_text('release',encoding='ascii')
         outputs={}
         for number,instance in [(41,a),(42,b),(43,c)]:
-            workers[0].send('output '+str(number)+':'+instance);outputs[str(number)]=workers[0].until('output-'+str(number))
+            worker2.send('output '+str(number)+':'+instance);outputs[str(number)]=worker2.until('output-'+str(number))
         shared.wait_frame(target,SCHEMA,out/'target-settling.json',lambda f:all(r['state']=='Dispatched' for r in f['orcacore_outbox']) and all(r['status']=='Completed' for r in f['orcacore_instance_projections']))
-        for worker in workers:join(worker,stop=True)
+        join(worker2,stop=True)
         final=target.frame(SCHEMA,out/'target-final.json')
         final_observed_at=dt.datetime.now(dt.timezone.utc).isoformat()
         for number,instance in [(41,a),(42,b),(43,c)]:
@@ -534,7 +619,10 @@ def execute(dll,packages,consumer,out,image):
         source.fence(out/'source-final-fence.json')
         sink_final=source.sink_frame(out/'sink-final.json')
         ledgers={r.settings['Nonce']:[json.loads(v) for v in Path(r.settings['Ledger']).read_text(encoding='utf-8').splitlines()] for r in roles}
-        proof=dict(identities=identities,sourceCut=cut,sourceSuffix=suffix,restored=restored,beforeIngress=before_ingress,final=final,
+        handover=dict(worker1=dict(pid=worker1.child.pid,nonce=worker1.settings['Nonce']),worker2=dict(pid=worker2.child.pid,nonce=worker2.settings['Nonce']),
+            events=handover_events,beforeStop=before_stop,afterStop=after_stop,afterFence=after_fence,worker2Ready=worker2_ready,
+            fence=target_fence,sinkBefore=sink_handover_before,sinkAfter=sink_handover_after)
+        proof=dict(identities=identities,sourceCut=cut,sourceSuffix=suffix,restored=restored,beforeIngress=before_ingress,final=final,handover=handover,
             sourceFence=fence,manifest=manifest,physical=physical,sourceSeed=seed_receipt,outputs=outputs,envelopes=[envelope,b_envelope],
             sinkCut=sink_cut,sinkProbe=sink_probe,sinkReady=sink_ready,sinkFinal=sink_final,roles=receipts,ledgers=ledgers,finalObservedAt=final_observed_at)
         write(out/'proof.json',proof)
@@ -554,7 +642,7 @@ def execute(dll,packages,consumer,out,image):
             try:database.close()
             except BaseException as error:failures.append(error)
         if failures:raise BaseExceptionGroup('P07 cleanup failures',([primary] if primary else [])+failures)
-    write(out/'qualification.json',dict(decision='passed',controls=controls,roles=len(roles),physicalEntries=len(physical),scope='Installed current-package ordinary A/B plus C publication; independent same-version PostgreSQL cold restore, controller admission interlock'))
+    write(out/'qualification.json',dict(decision='passed',controls=controls,roles=len(roles),physicalEntries=len(physical),scope='Installed current-package ordinary A/B plus C publication; independent same-version cold restore and fenced sequential target-worker handover'))
 
 
 def main():

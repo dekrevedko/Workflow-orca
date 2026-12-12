@@ -39,21 +39,29 @@ the identified A input. Unknown input/effect or an unverified fence must reject
 admission without starting any target worker or ingress and leave state unchanged.
 This is the rehearsal controller's admission interlock, not a new product feature.
 
-After reconciliation, admit two new target worker processes before ingress. Require
-C's actual redelivery and content-checked dedup to acknowledge durably. Before any
+After reconciliation, admit target worker 1 before ingress. Require C's actual
+redelivery and content-checked dedup to acknowledge durably. Before any
 A replay, preserve A's original ticket, ownership, wait, checkpoint deadline/timer,
-B's queue/registration and the immutable G history prefix. Ready PIDs alone earn
-no claim of a native race or loser. Replay the exact A event as Accepted then
+B's queue/registration and the immutable G history prefix. Replay the exact A event as Accepted then
 Duplicate, consume its original wait once and release its original ticket through
 normal lexical completion. B must receive a fresh grant before its first physical
-entry. Only after its business wait is durable send B's exact Accepted/Duplicate.
+entry. Require A/C terminal, B's exact business wait, no in-flight B attempt or
+pending resume, and every outbox row Dispatched/unleased. Fail immediately on
+duplicate physical calls, unexpected terminal state or worker exit. Capture two
+stable complete frames and the sink, stop and join worker 1, then enforce target
+NOLOGIN, zero sessions and a real denied reconnect. Compare all 30 relations
+before stop, after stop/fence and after the next worker's readiness. Rotate the
+credential, then start worker 2 with a distinct gate directory. Only then send B's
+exact Accepted/Duplicate. The controller records the actual monotone stop/join,
+fence, equality, rotation and new-process order; no worker 2 launches on failure.
 
 At every protected Enter/Resume, append the physical invocation before asynchronous
 checks. Bind PID/nonce, instance, step operation/attempt and protection token to
 public diagnostics plus independent native W/G at a bounded application step
 barrier. The native owner, registration, requirement, grant time and ticket must
 corroborate the snapshot. A retains its source Enter and gets one target Resume;
-B gets target Enter/Resume on one new ticket. Check final typed outputs cold,
+B gets worker 1 Enter and worker 2 Resume on one new ticket. Worker 2 reads all
+three warm outputs. Check final typed outputs cold,
 unchanged original history, deadlines, empty active obligations, released capacity
 and unchanged fenced source. Never fabricate management release or stop evidence.
 The two original future workflow-deadline scheduler rows may remain as passive
@@ -61,9 +69,18 @@ handoffs after early completion. Require exact preserved identities/deadlines,
 unclaimed rows, no active runtime timers and no timer-fired/timeout fact. This
 rehearsal does not execute their eventual due-time or retention cleanup.
 
+The amendment follows the reviewed drain/cold policy. Hosted `d02a38f0` with two
+simultaneous target workers failed: B entered twice with one operation/token and
+attempt, then the fixture's Held diagnostic assertion failed and B quarantined.
+Physical overlap and the cause of the intervening position change were not proven.
+DR-014 permits at-least-once business effects. The failed trace remains in
+`P07-live-worker-boundary.json`; this sequential schedule does not repair or qualify
+simultaneous-worker ambiguity, and does not assert global exactly-once execution.
+
 Meaningful controls must reject missing fences, foreign stores/archives, altered
 pre-provider frames, unknown reconciliation entries, route/payload mismatch,
-deadline/ticket drift, duplicate physical entries and duplicate logical effects.
+deadline/ticket drift, duplicate physical entries and duplicate logical effects,
+plus wrong handover actor, missing fence, pending work and changed fenced state.
 Captured-artifact controls are labeled as verifier checks, fail their named
 property, and restore passing flanks. Exercise a conflicting effect payload against
 the actual sink when practical. Timeouts and infrastructure errors are not kills.

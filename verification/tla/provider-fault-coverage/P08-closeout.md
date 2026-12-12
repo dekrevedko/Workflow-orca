@@ -49,8 +49,11 @@ Inspect every final-source provider-fault workflow job and raw artifact:
   ten joined roles and 14 artifact controls.
 - P07 uses final-head packages, a genuine retained dump of admitted work, independent
   pre-provider full restore equality, native fences, reconciled admission, ordinary
-  A/B plus C publication, four physical proofs, eleven joined roles and 16 controls.
-  Report per-worker participation and the preserved passive future scheduler rows.
+  A/B plus C publication, four physical proofs, eleven joined roles and 20 controls.
+  Require actual quiescence, stopped/joined worker 1, target session/credential fence
+  and exact state before worker 2. Report sequential worker participation and the
+  preserved passive future scheduler rows. Retain the failed simultaneous-worker
+  settlement as an unqualified boundary, without an inferred exactly-once defect.
 
 ## Formal reuse and execution
 
