@@ -390,6 +390,13 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
     public Task DagCancellationAndIntegrity_PreserveAdmissionsAndDeriveCancelledTerminal() =>
         DagRunCertification.CancellationAndIntegrityAsync(certificationStore!, TestContext.Current.CancellationToken);
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public Task DagCancellation_RejectsFreshBarrierOutsideRunning(int scenario) =>
+        DagRunCertification.CancellationBarrierRejectsFreshWritesAsync(certificationStore!, scenario, TestContext.Current.CancellationToken);
+
     [Fact]
     public Task DagAndWorkflowIdentities_CannotOwnTheSameGuid() =>
         DagRunCertification.CrossAggregateIdentityAsync(certificationStore!, certificationStore!, TestContext.Current.CancellationToken);

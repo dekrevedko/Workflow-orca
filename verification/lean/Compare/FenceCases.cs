@@ -52,7 +52,7 @@ internal static class FenceCases
         return batch;
     }
 
-    private static int[] Observe(int[] trace)
+    internal static int[] Observe(int[] trace)
     {
         var state = Initial();
         long sequence = 0;
@@ -121,6 +121,9 @@ internal static class FenceCases
     // Triples are action (acquire, renew, release, append, replay), caller, sampled seconds.
     private static IEnumerable<int[]> Traces()
     {
+        // Retrying a live grant returns it unchanged. A consumed request cannot be granted again.
+        yield return [0, 1, 0, 3, 1, 1, 0, 2, 15, 2, 1, 2, 0, 2, 18];
+        yield return [0, 1, 0, 0, 2, 5, 0, 2, 10];
         // Replay the original operation after the second owner committed a newer version.
         yield return [0, 1, 0, 3, 1, 1, 0, 2, 5, 3, 2, 5, 4, 1, 9];
         foreach (var time in new[] { 0, 1, 4, 5, 6, 14, 15, 16 })

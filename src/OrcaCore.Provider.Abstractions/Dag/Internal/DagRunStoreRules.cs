@@ -166,6 +166,10 @@ internal static class DagRunStoreRules
                 return Failure("DAG_TURN_ALREADY_COMMITTED", "turn already committed another operation");
             if (append.Records.Any(record => !PurposePermits(request.Purpose, record.Kind)))
                 return Failure("DAG_PROTOCOL_INVALID", "turn purpose does not permit these records");
+            // Apply this to fresh writes only: receipt replay and historical records remain readable.
+            if (state.Snapshot.State != DagRunStateV1.Running &&
+                append.Records.Any(record => record.Kind == DagRunRecordKindV1.CancellationRequested))
+                return Failure("DAG_PROTOCOL_INVALID", "cancellation requires the Running state");
         }
 
         try

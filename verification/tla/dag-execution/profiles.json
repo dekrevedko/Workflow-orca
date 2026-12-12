@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Safety",
+    "kind": "normal",
+    "config": "Safety.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Progress",
+    "kind": "normal",
+    "config": "Progress.cfg",
+    "expected": ""
+  },
+  {
+    "name": "NoFence",
+    "kind": "mutation",
+    "config": "NoFence.cfg",
+    "expected": "FreshOnly"
+  },
+  {
+    "name": "Reappend",
+    "kind": "mutation",
+    "config": "Reappend.cfg",
+    "expected": "OneCommit"
+  },
+  {
+    "name": "NoFairness",
+    "kind": "assumption",
+    "config": "NoFairness.cfg",
+    "expected": "Progress"
+  },
+  {
+    "name": "OldHead",
+    "kind": "mutation",
+    "config": "OldHead.cfg",
+    "expected": "CurrentHead"
+  }
+]

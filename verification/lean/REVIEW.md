@@ -27,8 +27,8 @@ same version still fails. A matching operation receipt is handled separately.
 The [host](../../src/OrcaCore.Durable.Hosting/Dag/DurableDagRunCancellation.cs)
 observes an existing barrier before attempting to append. This example exercises
 the reducer directly. It does not show duplicate writes by the normal host API.
-Whether to tighten the provider's accepted record language remains a separate
-protocol decision, especially for historical streams.
+Phase 6 subsequently restricted fresh provider appends to Running and retained
+historical V1 replay. See the [verification guide](README.md).
 
 ## Mutation experiments
 
@@ -80,3 +80,21 @@ the theorem statements and proofs. Lean failed in proof bodies for all five chan
 The normal CI job runs the proofs, comparisons and host checks. The mutation
 experiments were a one-time review. The results do not certify arbitrary C# edits,
 database concurrency, checkpoint corruption handling or fairness.
+
+## Follow-up on the write policy
+
+The new certification test ran against the in-memory provider built with
+`DagRunStoreRules.cs` from `ea8ac62c` and with the updated rule. All three
+cases supply a fresh operation ID and an otherwise valid cancellation turn.
+The old rule accepted two invalid appends. The new rule rejected all three.
+The unchanged historical reducer still reads the repeated-barrier example above.
+
+| State before the fresh cancellation | Earlier provider | Updated provider |
+| --- | --- | --- |
+| Barrier already committed | Accepted | Rejected |
+| Barrier followed by an integrity fault | Accepted | Rejected |
+| Integrity fault without an earlier barrier | Rejected | Rejected |
+
+The first two cases also replay the original receipt under a later turn and
+reuse its identity with changed content. The tests require the original result
+version for the exact retry and an integrity conflict for changed content.

@@ -5,6 +5,14 @@ on:
   pull_request:
     paths:
       - 'verification/lean/**'
+      - 'verification/tla/dag-execution/**'
+      - 'verification/tla/toolchain.json'
+      - 'scripts/verification/*.ps1'
+      - 'openspec/changes/verify-dag-execution-contract/**'
+      - 'openspec/specs/durable-runtime/spec.md'
+      - 'docs/specs/08-requirements-composition.md'
+      - 'tests/OrcaCore.ProviderCertification/**'
+      - 'tests/OrcaCore.Hosting.Tests/Dag*.cs'
       - '.github/workflows/lean-dag.yml'
       - 'src/OrcaCore.Runtime.Protocol/**'
       - 'src/OrcaCore.Abstractions/**'
@@ -12,15 +20,20 @@ on:
       - 'src/OrcaCore.Dag.Hosting/**'
       - 'src/OrcaCore.Engine.Durable/**'
       - 'src/OrcaCore.Provider.Abstractions/**'
-      - 'tests/OrcaCore.Hosting.Tests/DagRunCreationTests.cs'
-      - 'tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.JoinRace.cs'
-      - 'tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.Reconciliation.cs'
       - 'Directory.*'
       - 'global.json'
   push:
     branches: [master]
     paths:
       - 'verification/lean/**'
+      - 'verification/tla/dag-execution/**'
+      - 'verification/tla/toolchain.json'
+      - 'scripts/verification/*.ps1'
+      - 'openspec/changes/verify-dag-execution-contract/**'
+      - 'openspec/specs/durable-runtime/spec.md'
+      - 'docs/specs/08-requirements-composition.md'
+      - 'tests/OrcaCore.ProviderCertification/**'
+      - 'tests/OrcaCore.Hosting.Tests/Dag*.cs'
       - '.github/workflows/lean-dag.yml'
       - 'src/OrcaCore.Runtime.Protocol/**'
       - 'src/OrcaCore.Abstractions/**'
@@ -28,9 +41,6 @@ on:
       - 'src/OrcaCore.Dag.Hosting/**'
       - 'src/OrcaCore.Engine.Durable/**'
       - 'src/OrcaCore.Provider.Abstractions/**'
-      - 'tests/OrcaCore.Hosting.Tests/DagRunCreationTests.cs'
-      - 'tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.JoinRace.cs'
-      - 'tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.Reconciliation.cs'
       - 'Directory.*'
       - 'global.json'
 
@@ -50,6 +60,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      - name: Verify requirement and proof references
+        run: ./Test-Traceability.ps1
       - name: Install the pinned Lean release
         run: |
           $version = (Get-Content lean-toolchain -Raw).Trim().Replace('leanprover/lean4:v', '')
@@ -67,9 +79,38 @@ jobs:
         run: lake build
       - name: Compare graph and runtime models with production rules
         run: dotnet run --project Compare -c Release -- .lake/build/bin/dagcheck.exe
+      - name: Compare generated graphs, histories and lease traces
+        run: |
+          foreach ($seed in 123, ([int]$env:GITHUB_RUN_NUMBER + 10000)) {
+            dotnet run --no-build --project Compare -c Release -- .lake/build/bin/dagcheck.exe --seed $seed --cases 512
+            if ($LASTEXITCODE) { throw "Seed $seed failed" }
+          }
+          dotnet run --no-build --project Compare -c Release -- .lake/build/bin/dagcheck.exe --seed 7 --cases 8 --negative-control
       - name: Exercise admission and replay through the host
         run: |
-          dotnet test ../../tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj -c Release --filter "FullyQualifiedName~Admission_RejectsCopiedReceiptAndRetainsTheOriginalAcrossOrdinalDeferral|FullyQualifiedName~JoinRace_LostAckThenParentCancellation_ReplaysTheCommittedJoin|FullyQualifiedName~Reconciliation_RejectsContradictoryJoinedOutput_ThenReplaysRestoredOperation" --logger "trx;LogFileName=host.trx" --results-directory "$env:RUNNER_TEMP/lean-host"
+          dotnet test ../../tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj -c Release --filter "FullyQualifiedName~Admission_RejectsCopiedReceiptAndRetainsTheOriginalAcrossOrdinalDeferral|FullyQualifiedName~JoinRace_LostAckThenParentCancellation_ReplaysTheCommittedJoin|FullyQualifiedName~Reconciliation_RejectsContradictoryJoinedOutput_ThenReplaysRestoredOperation|FullyQualifiedName~FaultedRun_ThrowsFromWaitAndCancel_KeepsPreFaultStatus_ThenRecovers" --logger "trx;LogFileName=host.trx" --results-directory "$env:RUNNER_TEMP/lean-host"
           if ($LASTEXITCODE) { throw 'Host tests failed' }
           [xml]$report = Get-Content -Raw "$env:RUNNER_TEMP/lean-host/host.trx"
-          if ($report.TestRun.ResultSummary.Counters.passed -ne 3) { throw 'Expected three passing host tests' }
+          if ($report.TestRun.ResultSummary.Counters.passed -ne 4) { throw 'Expected four passing host tests' }
+      - name: Check fresh cancellation writes and exact retries
+        run: |
+          dotnet test ../../tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj -c Release --filter "FullyQualifiedName~DagCancellation_RejectsFreshBarrierOutsideRunning" --logger "trx;LogFileName=provider.trx" --results-directory "$env:RUNNER_TEMP/lean-provider"
+          if ($LASTEXITCODE) { throw 'Provider tests failed' }
+          [xml]$report = Get-Content -Raw "$env:RUNNER_TEMP/lean-provider/provider.trx"
+          if ($report.TestRun.ResultSummary.Counters.passed -ne 3) { throw 'Expected three passing provider cases' }
+
+  distributed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Explore two-owner safety, progress and controls
+        shell: pwsh
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/dag-execution -ModuleName DagExecution -OutputDirectory .codex-run/dag-execution -CheckLivenessAtEnd
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dag-execution-tlc
+          path: |
+            .codex-run/dag-execution/*.json
+            .codex-run/dag-execution/*/tlc.log

@@ -91,7 +91,7 @@ internal static class SchedulerRecovery
         }
     }
 
-    private static (int[], int[]) Make(int[][] deps, int[][] records)
+    internal static (int[], int[]) Make(int[][] deps, int[][] records)
     {
         var input = new List<int> { 4, deps.Length };
         foreach (var row in deps) { input.Add(row.Length); input.AddRange(row); }

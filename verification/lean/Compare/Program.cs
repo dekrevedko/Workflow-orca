@@ -2,14 +2,16 @@ using System.Diagnostics;
 using System.Text.Json;
 using OrcaCore.Abstractions.Durable.Dag;
 
-if (args.Length != 1)
+if (args.Length is not (1 or 5 or 6))
 {
-    Console.Error.WriteLine("Usage: dotnet run --project verification/lean/Compare -- <Lean CLI executable>");
+    Console.Error.WriteLine("Usage: dotnet run --project verification/lean/Compare -- <Lean CLI executable> [--seed N --cases N [--negative-control]]");
     return 2;
 }
 
 try
 {
+    if (args.Length > 1)
+        return await RandomCompare.Run(args, ProductionAccepts, Run);
     var cases = Cases().ToArray();
     var stdout = await Run(args[0], cases, false);
     var accepted = 0;
@@ -31,7 +33,7 @@ try
         .DistinctBy(c => JsonSerializer.Serialize(c.Input))
         .Concat(JoinCases.Cases()).Concat(FenceCases.Cases()).ToArray();
     // Keep each phase non-vacuous if a fixture generator changes.
-    foreach (var (phase, count) in new[] { (2, 54), (3, 290), (4, 544), (5, 129) })
+    foreach (var (phase, count) in new[] { (2, 54), (3, 290), (4, 544), (5, 131) })
         if (runtime.Count(c => c.Input[0] == phase) != count)
             throw new InvalidDataException($"Unexpected corpus size for phase {phase}.");
     var results = await Run(args[0], runtime.Select(c => c.Input), true);

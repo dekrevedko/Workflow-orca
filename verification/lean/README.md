@@ -12,12 +12,13 @@ From this directory, use Lean and Lake matching [lean-toolchain](lean-toolchain)
 .NET SDK compatible with [global.json](../../global.json).
 
 ```powershell
+./Test-Traceability.ps1
 lake build
 dotnet run --project Compare -c Release -- .lake/build/bin/dagcheck.exe
 ```
 
 On Linux and macOS omit the executable suffix. The [Windows CI job](../../.github/workflows/lean-dag.yml)
-runs both commands. When upgrading Lean, update the release checksum in that workflow too.
+runs these commands. When upgrading Lean, update the release checksum in that workflow too.
 
 ## Phase 1 · Graph validation
 
@@ -55,7 +56,7 @@ Node metadata is held fixed.
 
 ## Runtime verification
 
-The same commands run all five phases. See the [adversarial review](REVIEW.md)
+The fixed comparisons cover phases 1 through 5. See the [adversarial review](REVIEW.md)
 for the mutation results, a reducer discrepancy and the separate host checks. The runner starts the executable with
 `--runtime` for the second pass. Each JSON line is an integer array beginning with
 a phase number. The remaining fields encode the model input. Each reply is a single
@@ -120,7 +121,7 @@ can write at a given state. After a write or replacement, that ticket cannot wri
 again under any modeled sequence of actions. An exact operation receipt is a read-only
 replay and may still be returned to an old owner.
 
-[FenceCases.cs](Compare/FenceCases.cs) runs 129 two-owner traces through the linked
+[FenceCases.cs](Compare/FenceCases.cs) runs 131 two-owner traces through the linked
 [store rules](../../src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunStoreRules.cs).
 It compares the token, active owner, stream version, clamped time, expiry and reply
 after each operation. The harness checks lease coordinates, queue sequence and
@@ -128,6 +129,82 @@ deadlines against the request and provider state. Lean predicts the outcome code
 and append version, including replay of the first receipt after a newer commit. Cases cover contention, renewal, expiry boundaries, clock rollback,
 forged ownership, delayed release and receipt replay. This projection omits queue
 fairness, provider transaction isolation, physical concurrency and eventual progress.
+
+### Phase 6 · Fresh cancellation and receipt replay
+
+[Cancellation.lean](Orca/Cancellation.lean) specifies the shared provider write
+gate. An exact operation retry returns its original version, even after turnover.
+A changed fingerprint conflicts. A new barrier requires a valid turn and Running
+state. This closes the empty-change loophole described in the earlier review.
+The V1 reducer still accepts previously readable histories. Writers should upgrade
+together because an older writer can still commit the extra barrier.
+
+The cancellation certification tests cover a prior barrier, a barrier followed
+by a fault and a fault with no barrier. From the repository root, run the
+in-memory case and both Testcontainers suites with Docker available.
+
+```powershell
+foreach ($name in 'OrcaCore.ProviderCertification','OrcaCore.Providers.PostgreSql.Tests','OrcaCore.Providers.SqlServer.Tests') {
+    dotnet test "tests/$name/$name.csproj" -c Release --filter "FullyQualifiedName~DagCancellation_RejectsFreshBarrierOutsideRunning"
+    if ($LASTEXITCODE) { throw "$name failed" }
+}
+```
+
+### Phase 7 · Traceability
+
+[TRACEABILITY.md](TRACEABILITY.md) maps requirements to theorem declarations,
+production methods and test evidence. Run `./Test-Traceability.ps1` from this
+directory. It checks names and the axiom audit list. Review the meaning of each
+link when semantics change. When archiving the OpenSpec change, move the affected
+references to the canonical specifications.
+
+### Phase 8 · Integrated histories
+
+[Execution.lean](Orca/Execution.lean) composes creation, turns, scheduling,
+cancellation, child joins, atomic terminal closure and checkpoint recovery.
+[ExecutionSafety.lean](Orca/ExecutionSafety.lean) proves properties by induction
+over reachable states and arbitrary finite action lists. Replay agrees with the
+snapshot, recovery is read-only, and consumed or replaced turns cannot write.
+Admissions respect ordinal priority, dependencies and capacity. Each logical
+child joins at most once. Its saved outcome survives cancellation and recovery.
+Terminal states persist and a successful run requires all nodes to succeed.
+
+[Examples](Orca/ExecutionExamples.lean) exercise takeover at expiry, successful
+and failed runs, duplicate and conflicting facts, and checkpoint cuts. The model
+assumes a fixed positive capacity, fresh requests at the head of the queue, valid
+child binding, serialized decisions and a faithful journal. Operation fingerprint
+checks and poison reconciliation are treated separately in phases 6 and 4.
+Logical commit counts do not limit physical invocations.
+
+### Phase 9 · Distributed checks
+
+The [TLA+ model and commands](../tla/dag-execution/README.md) cover packet
+delivery, expiry, lost acknowledgements, crash and restart with two owners.
+The Linux job checks safety, progress under explicit fairness assumptions
+and four expected counterexamples. It uploads the TLC reports and traces.
+
+### Phase 10 · Reproducible differential testing
+
+After the fixed comparison build, run from this directory.
+
+```powershell
+dotnet run --no-build --project Compare -c Release -- .lake/build/bin/dagcheck.exe --seed 123 --cases 1024
+dotnet run --no-build --project Compare -c Release -- .lake/build/bin/dagcheck.exe --seed 7 --cases 8 --negative-control
+```
+
+Each case generates a graph, a journal history and a two-owner lease trace.
+[RandomCompare.cs](Compare/RandomCompare.cs) uses up to six nodes, structured
+histories with version mutations, and lease actions with non-monotone time.
+CI runs 512 triples each for seed 123 and the workflow run number plus 10,000.
+Keep the revision and SDK with a failing seed. The generator can change.
+
+A disagreement fails the run and prints the seed, original input, reduced input,
+observations and replay command. The greedy reducer removes edges, nodes or
+complete actions while preserving the first differing field or decision.
+The negative control deliberately inverts graph expectations and succeeds only
+if the discrepancy reproduces on the empty graph. Early generated runs exposed
+a lease model error. Retrying a live request returns the same grant without
+extending it. Retrying at expiry is stale. Both are now fixed regression traces.
 
 ## Scope
 

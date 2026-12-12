@@ -161,11 +161,31 @@ private def decode (kind who : Nat) : Action :=
   | 3 => .append t
   | _ => .replay
 
+-- The proof-level acquire action denotes a fresh request. In this two-request
+-- adapter the token order also identifies previously granted requests.
+-- A retry consults the stored grant and never creates another turn.
+def traceStep (s : State) (n : Nat) (a : Action) : State :=
+  match a with
+  | .acquire _ request =>
+    if request ≤ s.current.token then
+      let u := { s with clock := max s.clock n }
+      { u with active := live u u.current }
+    else step s n a
+  | _ => step s n a
+
+theorem retry_preserves_grant (s : State) (n owner request : Nat)
+    (issued : request ≤ s.current.token) :
+    let u := traceStep s n (.acquire owner request)
+    u.current = s.current ∧ u.used = s.used ∧ u.version = s.version ∧ u.expiry = s.expiry := by
+  simp [traceStep, issued]
+
 -- Lease replies use the provider enum. Appends return the committed version,
 -- or negative codes for stale (-1) and spent (-2). Replay names the first receipt.
 private def response (s u : State) (a : Action) (receipt : Nat) : Int :=
   match a with
-  | .acquire .. => if u.current.token = s.current.token then 1 else 0
+  | .acquire _ request =>
+    if u.current.request = request ∧ u.active then 0
+    else if request ≤ s.current.token then 3 else 1
   | .renew t => if live {s with clock := u.clock} t then 0 else 3
   | .release t =>
     if t.token ≤ s.current.token ∧ t.owner = t.token ∧ t.request = t.token then 6 else 3
@@ -179,7 +199,7 @@ private def response (s u : State) (a : Action) (receipt : Nat) : Int :=
 private def trace (s : State) (receipt : Nat) : List Int → List Int
   | k :: who :: n :: rest =>
     let a := decode k.toNat who.toNat
-    let u := step s n.toNat a
+    let u := traceStep s n.toNat a
     let saved := if receipt = 0 ∧ u.version > s.version then u.version else receipt
     [Int.ofNat u.current.token, if u.active then Int.ofNat u.current.owner else 0,
       Int.ofNat u.version, Int.ofNat u.clock, if u.active then Int.ofNat u.expiry else 0,
@@ -191,4 +211,6 @@ def check := trace {} 0
 #guard (check [0,1,0, 0,2,5, 3,1,5]).drop 12 == [2,2,1,5,10,-1]
 #guard (check [0,1,0, 3,1,1, 3,1,2]).drop 12 == [1,1,2,2,5,-2]
 #guard (check [0,1,0, 3,1,1, 0,2,5, 3,2,5, 4,1,9]).drop 24 == [2,2,3,5,10,2]
+#guard (check [0,1,0, 3,1,1, 0,2,15, 2,1,2, 0,2,18]).drop 24 == [2,2,2,18,20,0]
+#guard (check [0,1,0, 0,2,5, 0,2,10]).drop 12 == [2,0,1,10,0,3]
 end Orca.Fence
