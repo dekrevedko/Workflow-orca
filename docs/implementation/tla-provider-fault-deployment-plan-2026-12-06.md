@@ -4,7 +4,9 @@ Resumable branch: `codex/provider-fault-deployment-coverage`.
 Worktree: `C:/codex_scratch/Workflow-orca/provider-fault-deployment`. Entry master/source:
 `3980eaf793716f92a956f9c1651d0cd71dc4200f` (2026-12-06 local date).
 The owner authorizes automatic sequential completion with saved case records,
-periodic master synchronization and Astra 6.2 reviews.
+periodic master synchronization and Astra 6.3 reviews. The owner changed the
+review model from Astra 6.2 to Astra 6.3 on 2026-12-11; historical reviews retain
+their actual model attribution.
 
 All four areas of the preceding 36-case E/D/R/G roadmap were on master by
 PR #62; its post-merge source
@@ -35,6 +37,15 @@ P08 source qualification remain required. P05's three
 unqualified development files are preserved outside compilation while this
 coherent P04 follow-up is reviewed and qualified. The primary checkout's fifteen
 unrelated changes remain intact.
+
+On 2026-12-11, Astra 6.3 approved the durability/writer-diagnostic follow-up at
+full prepared source `4b544644`: ten native positives, four named source mutants,
+five lifetime rows, and 155 artifact rejections with three restored positives.
+All SQL paths require a joined writer and clean final disposal receipt. The
+PostgreSQL profile measures durable settings in the actual staged writer.
+The historical SQL disposal NRE and exact old PG frame-loss cause remain
+unresolved. See `P04-durability-writer-review-and-evidence.json`; publication
+census/evidence metadata and clean committed Linux execution are separate gates.
 
 The new master includes the PostgreSQL V1 pilot from PR #66. Prospective Astra
 review identifies reusable old/current package and restore machinery for P06/P07;
@@ -144,7 +155,7 @@ running qualification's inputs. Stage only reviewed owned files.
 New compact records belong under `verification/tla/provider-fault-coverage/`;
 raw logs, source indices and artifacts belong under ignored
 `.codex-run/provider-fault/`. Reviews are commissioned same-authoring-session
-Astra 6.2 technical reviews, not outside-author acceptance. Final completion
+Astra 6.3 technical reviews, not outside-author acceptance. Final completion
 requires the actual final source's hosted matrix and inspected artifacts; keep
 its final read-only attestation outside its own commit to avoid self-reference.
 Opening/pushing this campaign's PR is authorized; merging it is a separate action.

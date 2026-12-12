@@ -174,7 +174,72 @@ def challenge_restart(original, provider, reject):
                 frame['orcacore_provider_state'] = [json.dumps(r) for r in docs]
         case('empty native document retains logical slices', empty_doc, 'P04 native document member set mismatch')
     def skipped(tree): tree.find('.//t:Counters', NS).set('notExecuted', '1')
+    if sql:
+        def cleanup_record(tree, alter=None, mode=None):
+            node = tree.find('.//t:UnitTestResult/t:Output/t:StdOut', NS); lines = node.text.splitlines()
+            index = next(i for i, line in enumerate(lines) if line.startswith('P04_SQL_FINAL_CLEANUP='))
+            if mode == 'missing': lines.pop(index)
+            elif mode == 'duplicate': lines.insert(index, lines[index])
+            else:
+                value = json.loads(lines[index].split('=', 1)[1]); alter(value)
+                lines[index] = 'P04_SQL_FINAL_CLEANUP=' + json.dumps(value)
+            node.text = '\n'.join(lines)
+        for mode in ['missing', 'duplicate']:
+            reject('SQL final cleanup ' + mode, lambda t, m=mode: cleanup_record(t, mode=m), 'P04 SQL cleanup missing/duplicate receipt')
+        for key, value in [('writerStarted', False), ('writerJoined', False), ('writerOutcome', 'Succeeded'),
+                           ('writerErrorType', 'System.NullReferenceException'), ('diagnosticsThroughJoin', False), ('writerCancellationRequested', True),
+                           ('failures', [{'phase': 'dispose:database', 'error': 'observed cleanup failure'}])]:
+            reject('SQL dirty cleanup ' + key, lambda t, k=key, v=value: cleanup_record(t, lambda d: d.update({k: v})), 'P04 SQL cleanup not complete')
+        reject('SQL cleanup disposal omitted', lambda t: cleanup_record(t, lambda d: d['resources'].pop()), 'P04 SQL cleanup not complete')
+        reject('SQL cleanup disposal failed', lambda t: cleanup_record(t, lambda d: d['resources'][0].update(succeeded=False)), 'P04 SQL cleanup not complete')
+        reject('SQL cleanup belongs to another writer', lambda t: cleanup_record(t, lambda d: d.update(tag='p04-writer-other')), 'P04 SQL cleanup identity mismatch')
+        reject('SQL contradictory failed action', lambda t: cleanup_record(t, lambda d: d['actions'][0].update(succeeded=False)), 'P04 SQL cleanup not complete')
+        reject('SQL numeric successful action', lambda t: cleanup_record(t, lambda d: d['actions'][0].update(succeeded=1)), 'P04 SQL cleanup not complete')
+        reject('SQL cleanup action omitted', lambda t: cleanup_record(t, lambda d: d['actions'].pop()), 'P04 SQL cleanup not complete')
+        reject('SQL primary exception concealed', lambda t: cleanup_record(t, lambda d: d.update(primaryErrorType='System.NullReferenceException')), 'P04 SQL cleanup primary mismatch')
+        reject('SQL primary record absent', lambda t: cleanup_record(t, lambda d: d.pop('primaryErrorType')), 'P04 SQL cleanup primary mismatch')
+        def extra_cleanup_marker(tree, marker):
+            node = tree.find('.//t:UnitTestResult/t:Output/t:StdOut', NS); node.text += '\n' + marker
+        for marker in ['P04_CLEANUP_FAILURE={}', 'P04_WRITER_FALLBACK_OBSERVATION={}']:
+            reject('SQL concealed raw ' + marker.split('=')[0], lambda t, m=marker: extra_cleanup_marker(t, m), 'P04 SQL cleanup not complete')
     if not sql:
+        def raw_observation(tree, prefix, mode):
+            node = tree.find('.//t:UnitTestResult/t:Output/t:StdOut', NS); lines = node.text.splitlines()
+            index = next(i for i, line in enumerate(lines) if line.startswith(prefix))
+            if mode == 'missing': lines.pop(index)
+            elif mode == 'duplicate': lines.insert(index, lines[index])
+            else: lines[index] = lines[index].replace('"on"', '"off"')
+            node.text = '\n'.join(lines)
+        for prefix in ['P04_DURABILITY_BEFORE=', 'P04_WRITER_DURABILITY_OBSERVED=']:
+            for mode in ['contradictory', 'missing', 'duplicate']:
+                reject(prefix + ' standalone record ' + mode, lambda tree, p=prefix, m=mode: raw_observation(tree, p, m), 'P04 PG durability raw observation mismatch')
+        for field in ['durabilityBefore', 'durabilityAfter']:
+            for setting in ['fsync', 'fullPageWrites', 'synchronousCommit']:
+                case(field + ' actual ' + setting + ' disabled', lambda d, f=field, s=setting: d[f].update({s: 'off'}), 'P04 PG durable configuration not observed')
+        for key, value in [('boot', '1970-01-01 00:00:00+00'), ('database', 'p04_wrong')]:
+            case('post-restart durability belongs to another ' + key, lambda d, k=key, v=value: d['durabilityAfter'].update({k: v}), 'P04 PG durable configuration not observed')
+        case('actual pre-crash durability not measured', lambda d: d.pop('durabilityBefore'), 'P04 PG durable configuration not observed')
+        def writer_proof(d, key, value):
+            proof = d['stage']['writerDurability']; proof['values'][key] = value
+            pid = proof['values']['pid']
+            proof['rawLine'] = f"2026-12-10 12:00:00 UTC [{pid}] LOG:  P04_WRITER_DURABILITY=" + json.dumps(proof['values'])
+        for setting in ['fsync', 'fullPageWrites', 'synchronousCommit']:
+            case('actual writer ' + setting + ' disabled', lambda d, s=setting: writer_proof(d, s, 'off'), 'P04 PG durable configuration not observed')
+        for key, value in [('pid', 99999999), ('xid', '99999999'), ('tag', 'p04-writer-other'),
+                ('instance', '00000000-0000-0000-0000-000000000001'), ('timer', '00000000-0000-0000-0000-000000000002')]:
+            case('native setting record belongs to another ' + key, lambda d, k=key, v=value: writer_proof(d, k, v), 'P04 PG writer durability attribution mismatch')
+        case('native setting record belongs to another container', lambda d: d['stage']['writerDurability'].update(containerId='0' * 64), 'P04 PG writer durability attribution mismatch')
+        def wrong_prefix(d):
+            proof = d['stage']['writerDurability']; pid = proof['values']['pid']
+            proof['rawLine'] = proof['rawLine'].replace(f'[{pid}]', '[99999999]', 1)
+        case('native log prefix PID differs from structured PID', wrong_prefix, 'P04 PG writer durability attribution mismatch')
+        def contradictory_setting(d): d['stage']['writerDurability']['rawLine'] = d['stage']['writerDurability']['rawLine'].replace('"on"', '"off"')
+        case('raw native setting differs from structured value', contradictory_setting, 'P04 PG writer durability attribution mismatch')
+        def appended_profile(d):
+            for field, command in [('inspectedBefore', 0), ('stopped', 3), ('inspectedAfter', 5)]:
+                d[field]['command'] = ['-c', 'fsync=off', '-c', 'full_page_writes=off', '-c', 'synchronous_commit=off'] + d[field]['command']
+                d['commands'][command]['stdout'] = json.dumps(d[field])
+        case('old disabled profile retained under asserted settings', appended_profile, 'P04 PG durable configuration not observed')
         def server_writer(d, key, value):
             message = 'terminating connection due to unexpected postmaster exit'
             server = {'sqlState': '57P01', 'severity': 'FATAL', 'invariantSeverity': 'FATAL', 'messageText': message, 'innerExceptionType': None}

@@ -321,6 +321,11 @@ def launch(argv, stem, output, commands, timeout=600, expected_exit=0):
     return (output / (stem + ".stdout")).read_text(encoding="utf-8-sig")
 
 
+def fixture_lifetime_profile():
+    prefix = 'OrcaCore.Providers.SqlServer.Tests.SqlServerDatabaseRestartTests.FixtureLifetime_PreservesFailureAndAttemptsEveryDisposal'
+    return prefix, {prefix + '(mode: "' + mode + '")' for mode in ['Success', 'Primary', 'Cleanup', 'Dual', 'Cancellation']}
+
+
 def validate_results(trx_path, provider, prefix, expected, binary_dir, project_name, case='P01'):
     tree = ET.parse(trx_path)
     counters = tree.find(".//t:Counters", NS).attrib
@@ -344,7 +349,11 @@ def validate_results(trx_path, provider, prefix, expected, binary_dir, project_n
                 method.attrib['className'] == result.attrib['testName'].split('(')[0].rsplit('.', 1)[0] and
                 method.attrib['name'] == result.attrib['testName'].split('(')[0].rsplit('.', 1)[1], 'TRX compiled owner binding mismatch')
         text = result.find("t:Output/t:StdOut", NS).text or ""
-        if case == 'P01':
+        if case == 'P04FixtureLifetime':
+            require(provider == 'SqlServer' and (prefix, expected) == fixture_lifetime_profile(), 'Wrong fixture-lifetime selection')
+            rows.append({'name': result.attrib['testName'], 'outcome': 'Passed',
+                         'outputSha256': hashlib.sha256(text.encode()).hexdigest(), 'controls': []})
+        elif case == 'P01':
             domain = next(d for d in DOMAINS if f'domain: "{d}"' in result.attrib["testName"])
             controls = validate_output(text.replace('\r\n', '\n'), domain, provider)
             rows.append({"name": result.attrib["testName"], "outcome": "Passed", "domain": domain,
@@ -403,6 +412,17 @@ def qualify(args):
     listing = launch([args.dotnet, "test", project, "-c", "Release", "--no-build", "--list-tests"], "discovery", output, commands)
     discovered = [line.strip() for line in listing.splitlines() if line.strip().startswith(prefix)]
     require(len(discovered) == len(expected) and set(discovered) == expected, args.case + " exact discovery set mismatch")
+    fixture_lifetime = None
+    if args.case == 'P04' and args.provider == 'SqlServer':
+        fixture_prefix, fixture_expected = fixture_lifetime_profile()
+        fixture_discovered = [line.strip() for line in listing.splitlines() if line.strip().startswith(fixture_prefix)]
+        require(len(fixture_discovered) == len(fixture_expected) and set(fixture_discovered) == fixture_expected, 'Fixture-lifetime discovery mismatch')
+        fixture_output = output / 'fixture-lifetime'; fixture_output.mkdir()
+        launch([args.dotnet, 'test', project, '-c', 'Release', '--no-build', '--filter', 'FullyQualifiedName=' + fixture_prefix,
+                '--logger', 'trx;LogFileName=results.trx', '--results-directory', fixture_output], 'fixture-lifetime', output, commands)
+        fixture_counts, fixture_rows = validate_results(fixture_output / 'results.trx', args.provider, fixture_prefix,
+                                                       fixture_expected, binary_dir, project_name, 'P04FixtureLifetime')
+        fixture_lifetime = {'counters': fixture_counts, 'rows': fixture_rows, 'trxSha256': sha(fixture_output / 'results.trx')}
     launch([args.dotnet, "test", project, "-c", "Release", "--no-build", "--filter", "FullyQualifiedName~" + prefix,
             "--logger", "trx;LogFileName=results.trx", "--results-directory", output], "native", output, commands)
     counters, rows = validate_results(output / "results.trx", args.provider, prefix, expected, binary_dir, project_name, args.case)
@@ -422,6 +442,7 @@ def qualify(args):
                          ("Native commit plus injected response loss at the actual start/inbox API boundary, cold persisted intent reconciliation; no wire COMMIT-ack or generic exactly-once claim." if args.case == 'P02' else
                           ("Native initialization barriers, complete schema conformance and fail-closed real-host readiness with original admitted-work recovery; no concurrent-first-start success guarantee." if args.case == 'P03' else
                            "Actual owned database-process crash on retained volume, native pre-initialization frame equality, live-client attempt fencing and same-key cold public recovery; explicit request-time lease boundaries, not wall-clock expiry or installed hosted failover."))}
+    if fixture_lifetime is not None: receipt['fixtureLifetime'] = fixture_lifetime
     (output / "qualification.json").write_bytes((json.dumps(receipt, indent=2) + "\n").encode())
     print(json.dumps({"case": args.case, "provider": args.provider, "rows": len(rows), "controls": sum(len(r['controls']) for r in rows), "status": "Passed"}))
 

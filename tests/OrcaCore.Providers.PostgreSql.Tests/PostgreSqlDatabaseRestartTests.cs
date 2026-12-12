@@ -1,5 +1,7 @@
 using System.Net.Sockets;
+using System.Text.Json;
 using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Configurations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using OrcaCore.Abstractions.Providers;
@@ -25,6 +27,7 @@ public sealed class PostgreSqlDatabaseRestartTests
         await network.CreateAsync(token);
         await using var database = new PostgreSqlBuilder("postgres:17-alpine").WithDatabase("p04_durable")
             .WithUsername("orcacore").WithPassword("orcacore").WithNetwork(network).WithNetworkAliases("p04-db")
+            .WithCommand(new OverwriteEnumerable<string>(["-c", "fsync=on", "-c", "full_page_writes=on", "-c", "synchronous_commit=on"]))
             .WithVolumeMount(volume, "/var/lib/postgresql/data").Build();
         await database.StartAsync(token);
         await using var route = new ContainerBuilder("alpine/socat:1.8.1.3").WithNetwork(network).WithPortBinding(5432, true)
@@ -32,6 +35,9 @@ public sealed class PostgreSqlDatabaseRestartTests
             .WithWaitStrategy(Wait.ForUnixContainer().UntilInternalTcpPortIsAvailable(5432)).Build();
         await route.StartAsync(token); var port = route.GetMappedPublicPort(5432);
         var connectionString = new NpgsqlConnectionStringBuilder(database.GetConnectionString()) { Host = route.Hostname, Port = port, Pooling = false }.ConnectionString;
+        var durabilityBefore = await Durability(connectionString, token);
+        TestContext.Current.TestOutputHelper!.WriteLine("P04_DURABILITY_BEFORE=" + durabilityBefore.GetRawText());
+        RequireDurability(durabilityBefore);
         var tag = "p04-writer-" + Guid.NewGuid().ToString("N");
         var writerConnection = new NpgsqlConnectionStringBuilder(connectionString) { ApplicationName = tag }.ConnectionString;
         var marker = Guid.NewGuid();
@@ -64,6 +70,8 @@ public sealed class PostgreSqlDatabaseRestartTests
         await using var originalA = new PostgreSqlWorkflowStore(writerConnection, options: options); await originalA.InitializeAsync(token);
         await using var source = NpgsqlDataSource.Create(connectionString);
         var governance = new PostgreSqlResourceGovernanceStore(source); await governance.InitializeAsync(token);
+        // DDL precedes the committed workflow/governance seed; it cannot flush the seed to hide an asynchronous commit.
+        await TraceWriterDurability(connectionString, tag, token);
         using var scenario = new Scenario(() => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(connectionString, "public")));
         await scenario.SeedAsync(originalA, governance, token);
         selected = scenario.Candidate;
@@ -94,7 +102,8 @@ public sealed class PostgreSqlDatabaseRestartTests
                 var pid = reader.GetInt32(0); var xid = reader.GetString(1); var state = reader.GetString(2); var statement = reader.GetString(3);
                 Assert.True(pid > 0 && long.Parse(xid, System.Globalization.CultureInfo.InvariantCulture) > 0);
                 Assert.False(await reader.ReadAsync(token));
-                stage = new { tag, pid, xid, state, statement, intended = scenario.Candidate };
+                var writerDurability = await WriterDurability(database, scenario.Candidate, tag, pid, xid, token);
+                stage = new { tag, pid, xid, state, statement, writerDurability, intended = scenario.Candidate };
             }
             commands.Add(await DockerAsync(["kill", "--signal=KILL", database.Id], token));
             var stopped = await InspectAsync(database.Id, commands, token);
@@ -123,7 +132,14 @@ public sealed class PostgreSqlDatabaseRestartTests
             DatabaseAlias(inspectedAfter, network.Name, networkId, "p04-db");
             var retainedMount = Assert.Single(inspectedAfter.GetProperty("mounts").EnumerateArray(), m => m.GetProperty("Destination").GetString() == "/var/lib/postgresql/data");
             Assert.Equal(mount.GetRawText(), retainedMount.GetRawText());
-            var after = await Frame(); ProviderNativeFaultCertification.EqualFrame(before, after);
+            var after = await Frame(); AssertCrashFrame(before, after);
+            var durabilityAfter = await Durability(connectionString, token); RequireDurability(durabilityAfter);
+            await using (var connection = new NpgsqlConnection(connectionString))
+            {
+                await connection.OpenAsync(token);
+                await using var drop = new NpgsqlCommand("drop trigger p04_durability on orcacore_timers; drop function p04_durability()", connection);
+                await drop.ExecuteNonQueryAsync(token);
+            }
             await using var coldB = new PostgreSqlWorkflowStore(connectionString); // after the raw crash-only comparison
             var recovered = await scenario.RecoverAsync(originalA, coldB, Frame, false, token);
             Emit(new { provider = "PostgreSql", schedule = "DatabaseCrash", originalIdentity, reconnected, wrong, afterIdentity,
@@ -131,7 +147,8 @@ public sealed class PostgreSqlDatabaseRestartTests
                 routeBefore, routeDuring, routeAfter, routeEndpoint = new { host = route.Hostname, port, internalPort = 5432, networkId = networkId, networkName = network.Name, targetAlias = "p04-db" },
                 diagnosticMode = new { ssl = diagnosticOptions.SslMode.ToString(), gss = diagnosticOptions.GssEncryptionMode.ToString(), diagnosticOptions.Pooling, diagnosticOptions.Timeout, diagnosticOptions.CommandTimeout },
                 outageType = outage.GetType().FullName, outageCause = socket.GetType().FullName, outageDiagnostic = outage.ToString(), nativeFailure = native.ToString(), writerCause = writerCause.GetType().FullName,
-                writerType = native.GetType().FullName, writerServerDiagnostic = native is PostgresException server ? new { server.SqlState, server.Severity, server.InvariantSeverity, server.MessageText, innerExceptionType = server.InnerException?.GetType().FullName } : null, recovered,
+                writerType = native.GetType().FullName, writerServerDiagnostic = native is PostgresException server ? new { server.SqlState, server.Severity, server.InvariantSeverity, server.MessageText, innerExceptionType = server.InnerException?.GetType().FullName } : null,
+                durabilityBefore, durabilityAfter, recovered,
                 stableEndpoint = connectionString.Replace("Password=orcacore", "Password=<fixture>", StringComparison.Ordinal), port });
         }
         finally
@@ -169,6 +186,61 @@ public sealed class PostgreSqlDatabaseRestartTests
         Assert.Equal("57P01", server.SqlState); Assert.Equal("FATAL", server.Severity); Assert.Equal("FATAL", server.InvariantSeverity);
         Assert.Equal("terminating connection due to unexpected postmaster exit", server.MessageText); Assert.Null(server.InnerException);
         return server;
+    }
+    private static async Task<JsonElement> Durability(string connectionString, CancellationToken token)
+    {
+        await using var connection = new NpgsqlConnection(connectionString); await connection.OpenAsync(token);
+        await using var command = new NpgsqlCommand("select json_build_object('session',pg_backend_pid(),'boot',pg_postmaster_start_time()::text,'database',current_database(),'fsync',current_setting('fsync'),'fullPageWrites',current_setting('full_page_writes'),'synchronousCommit',current_setting('synchronous_commit'))::text", connection);
+        using var document = JsonDocument.Parse((string)(await command.ExecuteScalarAsync(token))!);
+        return document.RootElement.Clone();
+    }
+    private static void RequireDurability(JsonElement sample) => Assert.True(
+        sample.GetProperty("fsync").GetString() == "on" && sample.GetProperty("fullPageWrites").GetString() == "on" && sample.GetProperty("synchronousCommit").GetString() == "on",
+        "[P04.DurabilitySettings] The actual server/session must acknowledge durable WAL writes: " + sample.GetRawText());
+    private static async Task TraceWriterDurability(string connectionString, string tag, CancellationToken token)
+    {
+        await using var connection = new NpgsqlConnection(connectionString); await connection.OpenAsync(token);
+        await using var command = new NpgsqlCommand($"""
+            create function p04_durability() returns trigger language plpgsql as $$ begin
+              if current_setting('application_name')='{tag}' then
+                raise log 'P04_WRITER_DURABILITY=%', json_build_object(
+                  'tag',current_setting('application_name'),'pid',pg_backend_pid(),'xid',pg_current_xact_id()::text,
+                  'instance',new.instance_id,'timer',new.timer_id,
+                  'fsync',current_setting('fsync'),'fullPageWrites',current_setting('full_page_writes'),'synchronousCommit',current_setting('synchronous_commit'));
+              end if; return new; end $$;
+            create trigger p04_durability after insert on orcacore_timers for each row execute function p04_durability();
+            """, connection);
+        await command.ExecuteNonQueryAsync(token);
+    }
+    private static async Task<object> WriterDurability(Testcontainers.PostgreSql.PostgreSqlContainer database, ProviderCommitBatch candidate,
+        string tag, int pid, string xid, CancellationToken token)
+    {
+        const string marker = "P04_WRITER_DURABILITY=";
+        while (true)
+        {
+            var logs = await database.GetLogsAsync(ct: token);
+            var samples = new List<(string Line, JsonElement Values)>();
+            foreach (var line in logs.Stderr.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var index = line.IndexOf(marker, StringComparison.Ordinal);
+                if (index < 0 || index + marker.Length >= line.Length || line[index + marker.Length] != '{') continue;
+                using var document = JsonDocument.Parse(line[(index + marker.Length)..]);
+                var values = document.RootElement;
+                if (values.GetProperty("instance").GetString() == candidate.StreamId.InstanceId.ToString()) samples.Add((line, values.Clone()));
+            }
+            Assert.True(samples.Count <= 1, "[P04.WriterDurability] Multiple native writer setting records for the staged candidate.");
+            if (samples.Count == 1)
+            {
+                var sample = samples[0]; RequireDurability(sample.Values);
+                Assert.Equal(tag, sample.Values.GetProperty("tag").GetString()); Assert.Equal(pid, sample.Values.GetProperty("pid").GetInt32());
+                Assert.Equal(xid, sample.Values.GetProperty("xid").GetString());
+                Assert.Equal(Assert.Single(candidate.TimerSchedules).TimerId.ToString(), sample.Values.GetProperty("timer").GetString());
+                Assert.Contains("[" + pid + "]", sample.Line, StringComparison.Ordinal);
+                TestContext.Current.TestOutputHelper!.WriteLine("P04_WRITER_DURABILITY_OBSERVED=" + sample.Line);
+                return new { containerId = database.Id, rawLine = sample.Line, values = sample.Values };
+            }
+            await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, token);
+        }
     }
     private static async Task Marker(string connectionString, Guid marker, CancellationToken token)
     {

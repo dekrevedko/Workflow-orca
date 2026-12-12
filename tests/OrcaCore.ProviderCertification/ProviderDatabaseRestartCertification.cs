@@ -276,6 +276,18 @@ public static class ProviderDatabaseRestartCertification
         Assert.Equal(networkId, network.GetProperty("NetworkID").GetString());
         Assert.Contains(alias, network.GetProperty("Aliases").EnumerateArray().Select(v => v.GetString()));
     }
+    public static void AssertCrashFrame(SortedDictionary<string, string[]> before, SortedDictionary<string, string[]> after)
+    {
+        var changed = before.Keys.Union(after.Keys).Where(key => !before.TryGetValue(key, out var prior) ||
+            !after.TryGetValue(key, out var current) || !prior.SequenceEqual(current, StringComparer.Ordinal)).ToArray();
+        if (changed.Length != 0)
+            TestContext.Current.TestOutputHelper!.WriteLine("P04_FRAME_DIFFERENCE=" + JsonSerializer.Serialize(new
+            {
+                beforeDigest = ProviderNativeFaultCertification.Digest(before), afterDigest = ProviderNativeFaultCertification.Digest(after),
+                components = changed.Select(key => new { key, before = before.GetValueOrDefault(key), after = after.GetValueOrDefault(key) })
+            }, Json));
+        ProviderNativeFaultCertification.EqualFrame(before, after);
+    }
     public static Exception Transport(Exception error)
     {
         var pending = new Stack<Exception>(); pending.Push(error); Exception? found = null;
