@@ -1,0 +1,55 @@
+name: Lean DAG verification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'verification/lean/**'
+      - '.github/workflows/lean-dag.yml'
+      - 'src/OrcaCore.Runtime.Protocol/**'
+      - 'src/OrcaCore.Abstractions/**'
+      - 'Directory.*'
+      - 'global.json'
+  push:
+    branches: [master]
+    paths:
+      - 'verification/lean/**'
+      - '.github/workflows/lean-dag.yml'
+      - 'src/OrcaCore.Runtime.Protocol/**'
+      - 'src/OrcaCore.Abstractions/**'
+      - 'Directory.*'
+      - 'global.json'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: verification/lean
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Install the pinned Lean release
+        run: |
+          $version = (Get-Content lean-toolchain -Raw).Trim().Replace('leanprover/lean4:v', '')
+          $name = "lean-$version-windows"
+          $archive = Join-Path $env:RUNNER_TEMP "$name.zip"
+          curl.exe -fsSL --retry 3 -o $archive "https://github.com/leanprover/lean4/releases/download/v$version/$name.zip"
+          if ($LASTEXITCODE) { throw 'Lean download failed' }
+          if ((Get-FileHash $archive).Hash -ne '5af5f955df6cfe37082d71c56c7d47fe620faa9f59e14b917b43976c08dc676b') {
+            throw 'Unexpected Lean archive checksum'
+          }
+          tar.exe -xf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { throw 'Lean extraction failed' }
+          Join-Path $env:RUNNER_TEMP "$name/bin" | Out-File $env:GITHUB_PATH -Append
+      - name: Check proofs and examples and build the validator
+        run: lake build
+      - name: Compare with DagRunGraphV1
+        run: dotnet run --project Compare -c Release -- .lake/build/bin/dagcheck.exe
