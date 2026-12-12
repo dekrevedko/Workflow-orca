@@ -81,6 +81,26 @@ def run(args):
                 gate.require(discriminator in message and 'ProviderDatabaseRestartCertification.Scenario.RecoverAsync' in stack and
                              'TimeoutException' not in message and 'OperationCanceledException' not in message,
                              'Wrong intentional failure: ' + message)
+                if provider == 'SqlServer':
+                    from provider_restart_validation import validate_sql_cleanup_output
+                    stdout = rows[0].find('t:Output/t:StdOut', gate.NS)
+                    gate.require(stdout is not None and stdout.text, 'Missing SQL mutant cleanup output')
+                    validate_sql_cleanup_output(stdout.text, gate.require, expected_stage='cold-recovery', expected_primary_type='Xunit.Sdk.FalseException')
+                    original_text = stdout.text
+                    for wrong_type in [None, 'System.NullReferenceException', 'System.OperationCanceledException']:
+                        altered = []
+                        for line in original_text.splitlines():
+                            if line.startswith('P04_SQL_FINAL_CLEANUP='):
+                                record = json.loads(line.split('=', 1)[1]); record['primaryErrorType'] = wrong_type
+                                line = 'P04_SQL_FINAL_CLEANUP=' + json.dumps(record)
+                            altered.append(line)
+                        try: validate_sql_cleanup_output('\n'.join(altered), gate.require, expected_stage='cold-recovery', expected_primary_type='Xunit.Sdk.FalseException')
+                        except RuntimeError as failure: gate.require('P04 SQL cleanup primary mismatch' in str(failure), 'Wrong SQL ExpectedRed cleanup rejection')
+                        else: raise RuntimeError('SQL mutant accepted a substituted primary exception')
+                    validate_sql_cleanup_output(original_text, gate.require, expected_stage='cold-recovery', expected_primary_type='Xunit.Sdk.FalseException')
+            else:
+                binary_dir = root / f'tests/{project}/bin/Release/net10.0'
+                gate.validate_results(cell / 'results.trx', provider, prefix, {expected_name}, binary_dir, project, 'P04')
             return {'phase': phase, 'name': expected_name, 'counters': counters, 'trxSha256': gate.sha(cell / 'results.trx')}
         before = execute('before')
         try:

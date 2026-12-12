@@ -55,6 +55,31 @@ def run_controls(evidence, output):
             node = result.find('t:Output/t:StdOut', gate.NS)
             node.text = edit(node.text.replace('\r\n', '\n'))
         if case == 'P04':
+            if provider == 'SqlServer':
+                fixture = receipt.get('fixtureLifetime'); path = directory / 'fixture-lifetime' / 'results.trx'
+                require(isinstance(fixture, dict) and path.is_file() and gate.sha(path) == fixture['trxSha256'], 'Fixture-lifetime receipt hash mismatch')
+                fixture_tree = ET.parse(path); fixture_prefix, fixture_expected = gate.fixture_lifetime_profile()
+                def check_fixture(candidate=None):
+                    candidate_path = path
+                    if candidate is not None:
+                        candidate_path = folder / 'candidate-lifetime.trx'
+                        candidate.write(candidate_path, encoding='utf-8', xml_declaration=True)
+                    return gate.validate_results(candidate_path, provider, fixture_prefix, fixture_expected,
+                        gate.ROOT / 'tests/OrcaCore.Providers.SqlServer.Tests/bin/Release/net10.0',
+                        'OrcaCore.Providers.SqlServer.Tests', 'P04FixtureLifetime')
+                counts, fixture_rows = check_fixture()
+                require(counts == fixture['counters'] and fixture_rows == fixture['rows'], 'Fixture-lifetime rows differ from receipt')
+                records.append({'provider': provider, 'control': 'restored fixture-lifetime positive', 'outcome': 'Passed'})
+                def reject_fixture(name, alter, expected_failure):
+                    candidate = copy.deepcopy(fixture_tree); alter(candidate)
+                    try: check_fixture(candidate)
+                    except RuntimeError as failure: require(expected_failure in str(failure), name + ': wrong rejection ' + str(failure))
+                    else: raise RuntimeError('Unkilled fixture-lifetime gate control: ' + name)
+                    check_fixture()
+                    records.append({'provider': provider, 'control': name, 'outcome': 'ExpectedRed', 'namedFailure': expected_failure, 'restoredPositive': True})
+                reject_fixture('skipped fixture-lifetime row', lambda t: t.find('.//t:Counters', gate.NS).set('notExecuted', '1'), 'Empty/skipped/failed/non-completed native selection')
+                reject_fixture('wrong fixture-lifetime identity', lambda t: t.find('.//t:UnitTestResult', gate.NS).set('testName', 'unrelated'), 'TRX exact result set mismatch')
+                reject_fixture('failed fixture-lifetime row', lambda t: t.find('.//t:UnitTestResult', gate.NS).set('outcome', 'Failed'), 'Nonpassing row')
             from provider_restart_gate_controls import challenge_restart
             challenge_restart(tree, provider, reject)
             check_record(tree, folder, provider, case)

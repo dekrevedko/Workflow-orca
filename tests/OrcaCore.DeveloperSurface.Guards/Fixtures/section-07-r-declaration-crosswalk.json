@@ -4,9 +4,9 @@
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
     "physicalFiles": 613,
-    "physicalDeclarations": 2062,
+    "physicalDeclarations": 2063,
     "activeFiles": 457,
-    "activeDeclarations": 1374,
+    "activeDeclarations": 1375,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -3531,7 +3531,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDatabaseRestartTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 2
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerGovernanceRetryTests.cs",

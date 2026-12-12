@@ -25,6 +25,40 @@ SQL_ZERO_MESSAGES = {
     'outageErrors': 'A connection was successfully established with the server, but then an error occurred during the pre-login handshake. (provider: TCP Provider, error: 0 - Success)',
     'writerErrors': 'A transport-level error has occurred when receiving results from the server. (provider: TCP Provider, error: 2 - Connection was terminated)',
 }
+PG_DURABLE_COMMAND = ['-c', 'fsync=on', '-c', 'full_page_writes=on', '-c', 'synchronous_commit=on']
+
+
+def validate_sql_cleanup_output(text, require, expected_tag=None, expected_stage=None, expected_primary_type=None):
+    lines = [line.split('=', 1)[1] for line in text.splitlines() if line.startswith('P04_SQL_FINAL_CLEANUP=')]
+    require(len(lines) == 1, 'P04 SQL cleanup missing/duplicate receipt')
+    value = json.loads(lines[0])
+    require(type(value.get('schemaVersion')) is int and value['schemaVersion'] == 1 and
+            isinstance(value.get('tag'), str) and value['tag'].startswith('p04-writer-') and
+            (expected_tag is None or value['tag'] == expected_tag) and
+            (expected_stage is None or value.get('stage') == expected_stage), 'P04 SQL cleanup identity mismatch')
+    require(value.get('writerStarted') is True and value.get('writerJoined') is True and
+            value.get('writerOutcome') == 'Failed' and value.get('writerErrorType') == 'Microsoft.Data.SqlClient.SqlException' and
+            value.get('diagnosticsThroughJoin') is True and value.get('writerCancellationRequested') is False and
+            value.get('failures') == [], 'P04 SQL cleanup not complete')
+    require('primaryErrorType' in value and value['primaryErrorType'] == expected_primary_type, 'P04 SQL cleanup primary mismatch')
+    phases = ['cancel-unproved-writer', 'join-original-writer', 'release-live-controller-lock', 'drop-cut-trigger',
+              'native-controller-cleanup'] + ['dispose:' + name for name in ['controller', 'scenario', 'route', 'database', 'network', 'volume']] + [
+              'writer-final-observation', 'dispose:writer-diagnostics', 'dispose:writer-cancellation']
+    actions = value.get('actions')
+    require(isinstance(actions, list) and len(actions) == len(phases) and
+            all(set(action) == {'phase', 'succeeded'} and action['phase'] == phase and action['succeeded'] is True
+                for action, phase in zip(actions, phases)) and
+            not any(line.startswith(('P04_CLEANUP_FAILURE=', 'P04_WRITER_FALLBACK_OBSERVATION=')) for line in text.splitlines()),
+            'P04 SQL cleanup not complete')
+    resources = value.get('resources')
+    names = {'volume', 'network', 'database', 'route', 'scenario', 'controller', 'writer-cancellation', 'writer-diagnostics'}
+    require(isinstance(resources, list) and len(resources) == len(names) and
+            {r.get('name') for r in resources} == names and
+            all(set(r) == {'name', 'attempted', 'succeeded'} and r.get('attempted') is True and r.get('succeeded') is True for r in resources), 'P04 SQL cleanup not complete')
+    diagnostics = [line.split('=', 1)[1] for line in text.splitlines() if line.startswith('P04_WRITER_COMMAND_DIAGNOSTICS=')]
+    require(len(diagnostics) == 1 and json.loads(diagnostics[0]).get('tag') == value['tag'] and
+            json.loads(diagnostics[0]).get('diagnosticOnly') is True, 'P04 SQL cleanup identity mismatch')
+    return value
 
 
 def validate_restart_output(text, provider, require):
@@ -77,6 +111,8 @@ def validate_restart_output(text, provider, require):
     stage = d['stage']; require(stage['tag'].startswith('p04-writer-') and type(stage['spid'] if sql else stage['pid']) is int and (stage['spid'] if sql else stage['pid']) > 0 and
             int(stage['transaction'] if sql else stage['xid']) > 0, 'P04 native staged writer missing')
     if sql:
+        cleanup = validate_sql_cleanup_output(text, require, stage['tag'], 'complete')
+        require(cleanup.get('primaryErrorType') is None, 'P04 SQL cleanup not complete')
         require(d['diagnosticMode'] == {'connectTimeout': 30, 'connectRetryCount': 0, 'pooling': False}, 'P04 diagnostic login mode mismatch')
         workflow_docs = [json.loads(r) for r in d['before']['orcacore_provider_state'] if json.loads(r)['state_key'] == 'workflow']
         require(len(workflow_docs) == 1 and stage['priorRevision'] == workflow_docs[0]['state_revision'] and
@@ -101,6 +137,28 @@ def validate_restart_output(text, provider, require):
                         errors[0]['message'] in raw, 'P04 SQL native error attribution mismatch')
     else:
         require(d['diagnosticMode'] == {'ssl': 'Disable', 'gss': 'Disable', 'pooling': False, 'timeout': 30, 'commandTimeout': 30}, 'P04 diagnostic login mode mismatch')
+        require(all(x['command'] == PG_DURABLE_COMMAND for x in inspected), 'P04 PG durable configuration not observed')
+        for key, identity in [('durabilityBefore', before_id), ('durabilityAfter', after_id)]:
+            sample = d.get(key)
+            require(isinstance(sample, dict) and type(sample.get('session')) is int and sample['session'] > 0 and
+                    sample.get('boot') == identity['boot'] and sample.get('database') == identity['database'] and
+                    all(sample.get(setting) == 'on' for setting in ['fsync', 'fullPageWrites', 'synchronousCommit']), 'P04 PG durable configuration not observed')
+        proof = stage.get('writerDurability')
+        require(isinstance(proof, dict) and proof.get('containerId') == inspected[0]['id'] and isinstance(proof.get('values'), dict) and
+                isinstance(proof.get('rawLine'), str), 'P04 PG writer durability attribution mismatch')
+        observed = proof['values']
+        raw = re.search(r'\[(\d+)\]\s+LOG:\s+P04_WRITER_DURABILITY=(\{.*\})$', proof['rawLine'])
+        timers = stage['intended']['timerSchedules']
+        require(raw is not None and json.loads(raw[2]) == observed and len(timers) == 1 and
+                type(observed.get('pid')) is int and observed['pid'] == stage['pid'] == int(raw[1]) and
+                observed.get('tag') == stage['tag'] and observed.get('xid') == stage['xid'] and
+                observed.get('instance') == stage['intended']['streamId']['instanceId'] and observed.get('timer') == timers[0]['timerId'],
+                'P04 PG writer durability attribution mismatch')
+        require(all(observed.get(setting) == 'on' for setting in ['fsync', 'fullPageWrites', 'synchronousCommit']), 'P04 PG durable configuration not observed')
+        before_lines = [line.removeprefix('P04_DURABILITY_BEFORE=') for line in text.splitlines() if line.startswith('P04_DURABILITY_BEFORE=')]
+        writer_lines = [line.removeprefix('P04_WRITER_DURABILITY_OBSERVED=') for line in text.splitlines() if line.startswith('P04_WRITER_DURABILITY_OBSERVED=')]
+        require(len(before_lines) == len(writer_lines) == 1 and json.loads(before_lines[0]) == d['durabilityBefore'] and
+                writer_lines[0] == proof['rawLine'], 'P04 PG durability raw observation mismatch')
         require(stage['state'] == 'idle in transaction' and 'orcacore_timers' in stage['statement'] and
                 d['outageType'] == 'Npgsql.NpgsqlException' and d['outageCause'] in ['System.IO.EndOfStreamException', 'System.IO.IOException', 'System.Net.Sockets.SocketException'] and
                 d['outageCause'] in d['outageDiagnostic'] and not any(term in d['nativeFailure'] + d['outageDiagnostic'] for term in
