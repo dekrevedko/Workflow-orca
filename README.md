@@ -10,6 +10,11 @@
 
 </div>
 
+> [!NOTE]
+> **Road to RC1** · [Verification results](#road-to-rc1) · [Developer guide](docs/developers/README.md) · [Runnable examples](docs/developers/examples.md) · [GitHub wiki](https://github.com/dekrevedko/Workflow-orca/wiki) · [Offline wiki](docs/wiki/Home.md)
+>
+> Preview.4 is the latest published build. RC1 is in preparation.
+
 Build workflow logic in C#, keep execution inside your application, and choose the lifetime
 your workload needs: **ephemeral** for process-local coordination, or **durable** with
 PostgreSQL for the v1 production storage target or experimental SQL Server for persisted execution and recovery.
@@ -60,6 +65,33 @@ flowchart LR
 
 Choose one engine role per service container. The two modes share authoring concepts;
 their persistence and supported step shapes remain explicit.
+
+## Road to RC1
+
+What happens if a timer fires just as an event arrives, or a worker retries a write
+after losing its lease? We check these races in models, in the engines and against
+real databases. The [verification roadmap](docs/implementation/tla-coverage-progress-2026-12-06.md)
+covers **36 completed cases** across ephemeral execution, durable messaging, resource
+governance and DAGs, including inventory and review.
+
+| Check | What we ask | Evidence |
+| :--- | :--- | :--- |
+| 🧪 **FsCheck** | Can a generated sequence of claims, retries or rollbacks break ownership? | [6,200 in-memory cases across two seeds](verification/engines/README.md) with smaller reproductions on failure |
+| 🔀 **Coyote** | Who wins when a timeout races an event or shutdown races a continuation? | [525 controlled paths](verification/engines/CoyoteProbe/README.md) plus native shutdown checks |
+| 🔭 **TLA+** | Can a finite protocol model lose a wake or grant capacity twice? | [26 focused TLC profiles](verification/engines/Invoke-ProtocolChecks.ps1) with nine completed searches and 17 expected counterexamples |
+| 📐 **Lean** | Which DAG decisions follow from the model's assumptions? | [Proofs mapped to C#](verification/lean/TRACEABILITY.md) and [production history comparisons](verification/lean/PRODUCTION.md) for scheduling, joins and replay |
+
+**Would the tests catch a regression?** The [mutation run](verification/engines/check_mutations.py)
+detected all 13 selected faults injected into disposable copies of the engine and provider
+sources. The [coverage map](verification/engines/Coverage.md) explains the bounds of each
+check. For example, native tests cover lane turnover during shutdown because Coyote
+cannot fully control that cancellation path.
+
+**Before RC1** · Review the [support matrix and API freeze](docs/v1-acceptance-checklist.md),
+then qualify the candidate packages on the target hosts. PostgreSQL 17 is the durable
+target. SQL Server remains experimental. The release results below apply to Preview.4.
+
+[Run the checks](verification/engines/README.md) · [Build a durable worker](docs/developers/durable.md) · [Track release readiness](docs/v1-acceptance-checklist.md)
 
 ## A workflow in C#
 

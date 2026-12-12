@@ -5854,8 +5854,15 @@ public sealed partial class OpenSpecCorpusGuards
         return document.RootElement.Clone();
     }
 
+    private const string Rc1ReadmeSha256 =
+        "f2c1eba18c2c157b00658438bce7526c96aa95fe4af1d7a2d01e26b9aa2f4a33";
+
     private static string BeforeV1ReleaseStatus(string root, string path, string current)
     {
+        // Earlier projections can already have removed this update.
+        if (path == "README.md" && Sha256(current) == Rc1ReadmeSha256)
+            current = DagFacadeApprovedHistory.TextAt(root, "461d5ed2902c2424968c2b3864326f9f5244d669", path);
+
         if (path is not ("README.md" or "docs/README.md" or
             "docs/active-implementation-index.md" or "docs/end-to-end-plan.md" or
             "docs/implementation/developer-facing-interface-refactor-phased-plan-2026-07-14.md" or "docs/packages.md" or
@@ -5886,6 +5893,8 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static void ValidateV1ReleaseStatus(string root)
     {
+        Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(root, "README.md"))))
+            .Should().Be(Rc1ReadmeSha256, "the RC1 guide must match the reviewed update");
         foreach (var row in ReadPreview4ReleaseStatusEdits(root).EnumerateObject())
         {
             var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, row.Name)));
