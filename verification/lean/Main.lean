@@ -1,16 +1,33 @@
 import Lean.Data.Json
 import Orca.Dag
+import Orca.Fence
+import Orca.Scheduler
+import Orca.Join
+import Orca.Recovery
 
 open Lean
 
-/-- One graph per line. Invalid input is a protocol error, distinct from a rejected graph. -/
-def main : IO Unit := do
+private def runtime (input : List Int) : Except String (List Int) :=
+  match input with
+  | 2 :: xs => .ok (Orca.Scheduler.check xs)
+  | 3 :: xs => .ok (Orca.Join.check xs)
+  | 4 :: xs => .ok (Orca.Recovery.check xs)
+  | 5 :: xs => .ok (Orca.Fence.check xs)
+  | _ => .error "Expected a known runtime phase"
+
+def main (args : List String) : IO Unit := do
+  unless args == [] || args == ["--runtime"] do
+    throw (IO.userError "usage: dagcheck [--runtime]")
   let input ← IO.getStdin
   let output ← IO.getStdout
   repeat
     let line ← input.getLine
     if line.isEmpty then break
     let json ← IO.ofExcept (Json.parse line)
-    let deps ← IO.ofExcept (fromJson? (α := List (List Nat)) json)
-    output.putStrLn (toString (Orca.Dag.validate deps))
+    if args.isEmpty then
+      let deps ← IO.ofExcept (fromJson? (α := List (List Nat)) json)
+      output.putStrLn (toString (Orca.Dag.validate deps))
+    else
+      let result ← IO.ofExcept ((fromJson? json).bind runtime)
+      output.putStrLn (toJson result).compress
     output.flush

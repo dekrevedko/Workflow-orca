@@ -11,36 +11,7 @@ if (args.Length != 1)
 try
 {
     var cases = Cases().ToArray();
-    var start = new ProcessStartInfo(args[0])
-    {
-        UseShellExecute = false,
-        RedirectStandardInput = true,
-        RedirectStandardOutput = true,
-        RedirectStandardError = true,
-        CreateNoWindow = true
-    };
-    using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start Lean CLI.");
-    var stderrTask = process.StandardError.ReadToEndAsync();
-    // Read concurrently with writes so a CLI that produces unexpected output cannot block on a full pipe.
-    var stdoutTask = process.StandardOutput.ReadToEndAsync();
-    try
-    {
-        using var input = process.StandardInput;
-        foreach (var graph in cases)
-            await input.WriteLineAsync(JsonSerializer.Serialize(graph));
-    }
-    catch (IOException ex)
-    {
-        // An early exit can break the pipe before the parent sees the diagnostic.
-        await process.WaitForExitAsync();
-        throw new IOException($"Failed writing to Lean CLI (exit {process.ExitCode}): {await stderrTask} {ex.Message}", ex);
-    }
-    await process.WaitForExitAsync();
-    var stdout = await stdoutTask;
-    var stderr = await stderrTask;
-    if (process.ExitCode != 0)
-        throw new InvalidOperationException($"Lean CLI exited {process.ExitCode}: {stderr}");
-
+    var stdout = await Run(args[0], cases, false);
     var accepted = 0;
     using var reader = new StringReader(stdout);
     for (var i = 0; i < cases.Length; i++)
@@ -56,11 +27,36 @@ try
     if (reader.ReadLine() is { } extra)
         throw new InvalidDataException($"Unexpected extra Lean output: {extra}");
     Console.WriteLine($"Compared {cases.Length} graphs successfully ({accepted} accepted, {cases.Length - accepted} rejected).");
+    var runtime = SchedulerRecovery.Cases()
+        .DistinctBy(c => JsonSerializer.Serialize(c.Input))
+        .Concat(JoinCases.Cases()).Concat(FenceCases.Cases()).ToArray();
+    // Keep each phase non-vacuous if a fixture generator changes.
+    foreach (var (phase, count) in new[] { (2, 54), (3, 290), (4, 361), (5, 96) })
+        if (runtime.Count(c => c.Input[0] == phase) != count)
+            throw new InvalidDataException($"Unexpected corpus size for phase {phase}.");
+    var results = await Run(args[0], runtime.Select(c => c.Input), true);
+    using var lines = new StringReader(results);
+    foreach (var (input, expected) in runtime)
+    {
+        var line = lines.ReadLine() ?? throw new InvalidDataException("Missing runtime result");
+        var actual = JsonSerializer.Deserialize<int[]>(line);
+        if (actual is null || !actual.SequenceEqual(expected))
+            throw new InvalidDataException($"Runtime mismatch for {JsonSerializer.Serialize(input)}. " +
+                $"C# expected {JsonSerializer.Serialize(expected)}, Lean returned {line}.");
+    }
+    if (lines.ReadLine() is not null) throw new InvalidDataException("Unexpected runtime output");
+    foreach (var group in runtime.GroupBy(c => c.Input[0]).OrderBy(g => g.Key))
+        Console.WriteLine($"Phase {group.Key} matched on {group.Count()} cases.");
+    var histories = runtime.Where(c => c.Input[0] == 4).ToArray();
+    var rejected = histories.Count(c => c.Expected is [-1]);
+    if (rejected == 0 || rejected == histories.Length)
+        throw new InvalidDataException("Recovery needs both valid and invalid histories.");
+    Console.WriteLine($"Recovery included {histories.Length - rejected} accepted and {rejected} rejected histories.");
     return 0;
 }
 catch (Exception ex)
 {
-    Console.Error.WriteLine(ex.Message);
+    Console.Error.WriteLine(ex);
     return 1;
 }
 
@@ -107,4 +103,40 @@ static IEnumerable<int[][]> Cases()
     yield return [[], [0, 0], [], [], []];
     yield return [[], [5], [], [], []];
     yield return [[], [], [], [], [4]];
+}
+
+static async Task<string> Run(string executable, IEnumerable<object> inputs, bool runtime)
+{
+    var start = new ProcessStartInfo(executable)
+    {
+        UseShellExecute = false,
+        RedirectStandardInput = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        CreateNoWindow = true
+    };
+    if (runtime) start.ArgumentList.Add("--runtime");
+    using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start Lean CLI.");
+    var stderrTask = process.StandardError.ReadToEndAsync();
+    // Read concurrently with writes so a CLI that produces unexpected output cannot block on a full pipe.
+    var stdoutTask = process.StandardOutput.ReadToEndAsync();
+    try
+    {
+        using var input = process.StandardInput;
+        foreach (var graph in inputs)
+            await input.WriteLineAsync(JsonSerializer.Serialize(graph));
+    }
+    catch (IOException ex)
+    {
+        // An early exit can break the pipe before the parent sees the diagnostic.
+        await process.WaitForExitAsync();
+        throw new IOException($"Failed writing to Lean CLI (exit {process.ExitCode}): {await stderrTask} {ex.Message}", ex);
+    }
+    await process.WaitForExitAsync();
+    var stdout = await stdoutTask;
+    var stderr = await stderrTask;
+    if (process.ExitCode != 0)
+        throw new InvalidOperationException($"Lean CLI exited {process.ExitCode}: {stderr}");
+
+    return stdout;
 }

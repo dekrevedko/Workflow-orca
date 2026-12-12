@@ -4,5 +4,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../src/OrcaCore.Runtime.Protocol/OrcaCore.Runtime.Protocol.csproj" />
+    <ProjectReference Include="../../../src/OrcaCore.Durable.Hosting/OrcaCore.Durable.Hosting.csproj" />
+    <ProjectReference Include="../../../src/OrcaCore.Provider.Abstractions/OrcaCore.Provider.Abstractions.csproj" />
+    <Compile Include="../../../src/OrcaCore.Runtime.Protocol/Durable/Dag/DagRunStateReducer.cs" Link="Internal/DagRunStateReducer.cs" />
+    <Compile Include="../../../src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunStoreRules.cs" Link="Internal/DagRunStoreRules.cs" />
   </ItemGroup>
 </Project>

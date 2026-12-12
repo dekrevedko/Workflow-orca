@@ -1,6 +1,7 @@
 # DAG validation in Lean
 
-This pilot checks the dependency rules in
+The models cover graph validation, scheduling, child joins, replay and lease fencing.
+Graph validation follows
 [DagRunValidation.GraphNodes](../../src/OrcaCore.Runtime.Protocol/Durable/Dag/DagRunValidation.cs).
 It adds no production dependency. Lean uses repeated ready-node removal. The C# validator uses
 indegrees and a queue. Only the accept/reject decision is compared.
@@ -18,7 +19,7 @@ dotnet run --project Compare -c Release -- .lake/build/bin/dagcheck.exe
 On Linux and macOS omit the executable suffix. The [Windows CI job](../../.github/workflows/lean-dag.yml)
 runs both commands. When upgrading Lean, update the release checksum in that workflow too.
 
-## What Lean proves
+## Phase 1 · Graph validation
 
 Row i lists the direct dependencies of node i. For example, `[[1], []]` means node 1 must
 precede node 0. An edge points from a dependency to its dependent. A cycle is a nonempty
@@ -39,7 +40,7 @@ count is ready, so the algorithm can always remove a node until none remain.
 against propositional extensionality, quotient soundness and classical choice.
 The ancestor count is used only in the proof.
 
-## What the C# comparison tests
+### Graph comparison
 
 [Compare](Compare/Program.cs) sends one JSON graph per line to the Lean executable and
 constructs a production DagRunGraphV1 with the same rows and valid metadata.
@@ -50,4 +51,82 @@ Expected result for this corpus is 66,076 agreements with 577 accepted and 65,49
 
 The comparison is bounded evidence for C# conformance. The proof covers the Lean function.
 Negative ordinals fall outside the natural-number input format and cause a CLI input error.
-Node metadata, persistence, scheduling, cancellation and replay are outside this pilot.
+Node metadata is held fixed.
+
+## Runtime verification
+
+The same commands run all five phases. The runner starts the executable with
+`--runtime` for the second pass. Each JSON line is an integer array beginning with
+a phase number. The remaining fields encode the model input. Each reply is a single
+array of results. [Compare](Compare/Program.cs) fails on missing, malformed, extra or
+different results and checks the corpus sizes.
+
+### Phase 2 · Scheduler
+
+[Scheduler.lean](Orca/Scheduler.lean) models admission after the run, plan, version,
+and mapping receipt have been validated. Only a running DAG with a positive limit
+can select a node. The lowest Ready ordinal must have successful dependencies.
+Authorizing a valid input occupies exactly one additional slot within the limit.
+Both StartAuthorized and CancellationRequested occupy slots. A previously prepared
+mapping failure can be recorded at capacity without starting a child.
+
+[SchedulerRecovery.cs](Compare/SchedulerRecovery.cs) tries every Ready candidate in
+54 three-root snapshots against the production reducer. The cases test ordinal priority
+and run state with available capacity. Some cancellation snapshots deliberately retain
+Ready nodes to challenge the barrier. Dependency and capacity rules are proved in Lean
+and illustrated by examples. The comparison does not invoke the asynchronous mapper
+or admission service. See [DurableDagAdmission](../../src/OrcaCore.Durable.Hosting/Dag/DurableDagAdmission.cs)
+and [DagCoordinator](../../src/OrcaCore.Dag.Hosting/DagCoordinator.cs).
+
+### Phase 3 · Child joins and cancellation
+
+[Join.lean](Orca/Join.lean) takes an authoritative child fact after binding and origin
+validation. It models one admitted occurrence, including independent, owning-DAG and
+legacy cancellation evidence. A matching duplicate after cancellation observes the
+existing result and leaves the journal unchanged. Conflicting output is rejected.
+The legacy rule permits either of two previously persisted cancellation classifications.
+
+[JoinCases.cs](Compare/JoinCases.cs) uses reflection to call the hosting assembly's
+private Join and ValidateJoined methods. It checks 20 first joins and 270 replay cases,
+including cancellation between commit and replay. First joins and barriers use the
+production reducer. This tests classification and validation. It does not execute
+the coordinator's delivery, fault handling, acknowledgement or outbox paths.
+
+### Phase 4 · Durable transitions and checkpoint recovery
+
+[Recovery.lean](Orca/Recovery.lean) projects the eight record kinds onto run identity,
+version, time, dependency rows and node states. It constructs canonical changes and
+proves that replay from a prefix gives the same result as replaying the whole stream.
+Other proofs cover version continuity, terminal state preservation, cancellation and
+admission. In particular, a newly Ready lower ordinal blocks a higher prepared admission.
+
+The runner links the same [reducer source](../../src/OrcaCore.Runtime.Protocol/Durable/Dag/DagRunStateReducer.cs)
+as the providers. It compares 361 distinct histories, including 70 accepted and 291
+rejected. On accepted histories it serializes and restores every nonempty prefix
+using the provider checkpoint codec, replays the suffix and compares final checkpoint
+bytes. Lean assumes a faithful checkpoint. Payload encoding, arbitrary malformed
+wire records and database crash consistency are outside the proof.
+
+### Phase 5 · Concurrent owners and fences
+
+[Fence.lean](Orca/Fence.lean) models serialized decisions on one run with fresh
+requests at the head of the queue. Time is measured in seconds. The model uses
+five-second leases and a fifteen-second hard deadline. A fresh append assumes a
+valid mutation with the correct purpose, run and expected version. Only one ticket
+can write at a given state. After a write or replacement, that ticket cannot write
+again under any modeled sequence of actions. An exact operation receipt is a read-only
+replay and may still be returned to an old owner.
+
+[FenceCases.cs](Compare/FenceCases.cs) runs 96 two-owner traces through the linked
+[store rules](../../src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunStoreRules.cs).
+It compares the token, active owner, stream version, clamped time and expiry after
+each operation. Cases cover contention, renewal, expiry boundaries, clock rollback,
+forged ownership, delayed release and receipt replay. This projection omits queue
+fairness, provider transaction isolation, physical concurrency and eventual progress.
+
+## Scope
+
+Lean checks the model theorems. The finite comparisons test how closely production
+behavior agrees on those inputs. Neither establishes full C# equivalence. The runner
+compiles private provider sources directly and references the hosting assembly.
+Production projects have no dependency on Lean or this runner.

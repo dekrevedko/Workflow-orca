@@ -8,6 +8,10 @@ on:
       - '.github/workflows/lean-dag.yml'
       - 'src/OrcaCore.Runtime.Protocol/**'
       - 'src/OrcaCore.Abstractions/**'
+      - 'src/OrcaCore.Durable.Hosting/**'
+      - 'src/OrcaCore.Dag.Hosting/**'
+      - 'src/OrcaCore.Engine.Durable/**'
+      - 'src/OrcaCore.Provider.Abstractions/**'
       - 'Directory.*'
       - 'global.json'
   push:
@@ -17,6 +21,10 @@ on:
       - '.github/workflows/lean-dag.yml'
       - 'src/OrcaCore.Runtime.Protocol/**'
       - 'src/OrcaCore.Abstractions/**'
+      - 'src/OrcaCore.Durable.Hosting/**'
+      - 'src/OrcaCore.Dag.Hosting/**'
+      - 'src/OrcaCore.Engine.Durable/**'
+      - 'src/OrcaCore.Provider.Abstractions/**'
       - 'Directory.*'
       - 'global.json'
 
@@ -51,5 +59,5 @@ jobs:
           Join-Path $env:RUNNER_TEMP "$name/bin" | Out-File $env:GITHUB_PATH -Append
       - name: Check proofs and examples and build the validator
         run: lake build
-      - name: Compare with DagRunGraphV1
+      - name: Compare graph and runtime models with production rules
         run: dotnet run --project Compare -c Release -- .lake/build/bin/dagcheck.exe
