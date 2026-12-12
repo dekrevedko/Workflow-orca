@@ -50,3 +50,9 @@ Local Windows qualification with SDK 10.0.403 on engine sources from 3e86f3ea ex
 | Providers, two seeds with disposable containers | 204 s | Nightly and optional manual |
 
 The times are from a Windows workstation with cached images. The suites ran separately and some overlapped. They are indicative costs, not hosted performance guarantees.
+
+## Production mutation check
+
+From the repository root run `python verification/engines/check_mutations.py C:\codex_scratch\Workflow-orca\engine-verification` with Python 3.12+, Git and the same .NET prerequisites. The runner takes committed HEAD, builds a disposable archive under the scratch directory and checks a clean baseline before each single mutation. Inspect the run's `results.json` and logs. A build failure or an unrelated exception does not count as detection.
+
+At `28a1fe49` the checks detected all 13 selected mutations. They covered duplicate waits, deduplication, rollback, wait identity, retention pinning, stream version, stale mark and release, lost and premature timers, lane ownership, capacity and terminal state. Baseline and mutation pairs took about 5 to 10 seconds each locally. Run this separately when changing the oracles or production mutation sites. It is outside the routine PR budget and measures sensitivity only to these faults.

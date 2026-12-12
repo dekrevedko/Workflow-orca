@@ -12,7 +12,7 @@ The existing TLA+ models cover wait ownership and durable continuation fencing. 
 
 ### New Capabilities
 
-- `engine-verification-pilots` defines reproducible verification experiments.
+- `engine-verification-pilots`: reproducible verification experiments.
 
 ### Modified Capabilities
 
@@ -20,4 +20,4 @@ None.
 
 ## Impact
 
-Only local verification projects, documentation and this proposal change. No runtime, provider, public API, DAG, workflow or release gate changes.
+Standalone test projects, a dedicated CI workflow and OpenSpec provenance records change. The shipping solution, runtime, providers, public API, DAG implementation and release gates remain unchanged.
