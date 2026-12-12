@@ -1,34 +1,55 @@
 # P05 promotion recovery qualification
 
-The scoped schedules run against an isolated schema on PostgreSQL 17 and
-SQL Server 2022. Test roots start the real provider initializer and the named
-hosted service at the schedule boundary. Independent native reads capture
-the committed workflow wait, governance reservation and logical outbox.
+The refined schedules exercise isolated PostgreSQL 17 and SQL Server 2022 schemas
+using real provider initialization, hosted promotion/sweep services and native
+workflow, governance and outbox reads. The prepared source is
+`78f68c06c1f1282f776428455e77442809735e61023f204d71055d5fc277e8c7`
+on `9607e041033db1dfe6d7bfb5cfa51859fb47f05d`.
 
-| Schedule | Evidence |
-| --- | --- |
-| Cold recovery | Public resize reserves the original ticket and emits its local hint. The producer is disposed with the hint still in its queue. A cold root with a distinct empty queue recovers from the operational sweep. A separate hosted continuation claims the exact committed Continue and runs the protected step after ownership confirmation. |
-| Stale and competing delivery | A real earlier owner tuple is replayed after the next occurrence has a reservation. The replay changes neither committed history, governance nor logical outbox state. The current hint and a sweep independently propose adoption at the same workflow position. The first native append wins and the other returns the exact version conflict. Replaying the winning hint leaves one activation and one continuation for that occurrence. The protected body enters and returns once per iteration, with the original tickets recorded in release history. |
+Cold recovery disposes the producer with its promotion hint still queued. A cold
+root with a distinct empty queue adopts the native reservation through its hosted
+sweep; a separate hosted dispatcher claims the exact committed continuation.
+Before adoption, native B rows are all dispatched and unleased, with matching
+observed claims and successful marks. Their bytes remain unchanged across resize.
 
-The prepared checkout passed four native schedule rows, six native flank
-rows and all three normal InMemory release, resize and confirmed-stop rows.
-Each provider also passed four source controls with before and restored
-positives. The controls omit the producer enqueue, the sweep adoption, or the
-hosted hint drain, or accept an obsolete hint as authority for the current
-owner. Each fails its named assertion after the corresponding observed
-boundary. The harness preserves the applied patches, test discovery,
-compiled assembly hashes, TRX, native snapshots and source-input receipts.
+The race holds B's first physical protected body while C queues. After B's first
+release commits, a test gate holds its actor at C's native reservation. An
+independent actor drives C to the exact `c-0` business wait while B's workflow
+position remains fixed and its second queue entry does not yet exist. B then
+queues its second occurrence behind unchanged A and C tickets. The saved stale
+hint cannot activate that occurrence. The current hint and a sweep propose at the
+same W; exactly one native append wins and the other returns the exact version
+conflict. Replaying the current hint before dispatch makes no further adoption.
 
-The fixture loses a service provider's queue by disposal and joins the
-selected hosted services. P04 owns database-process crash evidence and P08
-retains final campaign qualification.
+At the adoption-before-claim boundary, H is the sole new nonsettled B Continue;
+prior dispatched B rows are unchanged. H is claimed and marked with attempt 1.
+After its driver runs, it is dispatched and unleased. The driver creates three
+additional B continuations in these observations; the singleton assertion does
+not extend to those later records and does not claim total outbox quiescence.
 
-Astra 6.3 independently reran the four native schedule rows and verified
-the outbox comparisons and claim chronology. The Release build passed
-with warnings as errors, all 329 Infrastructure guards passed, the 12-package
-feed packed, and strict OpenSpec validation passed.
+Every physical protected-step invocation records the actor, operation, attempt,
+lease owner, registration sequence and immutable ticket group. Raw W and G prove
+an in-flight matching operation and held ownership, with the same actor's B4
+sequence before entry. The body returns and reaches its named business wait.
+The fixture records unexpected physical entries before asynchronous proof reads
+and propagates proof failures to the controller with the original stack.
 
-Hosted qualification runs the same selections and controls against the
-exact PR head. P06's package and cutover validation remains a separate gate.
+The qualification runs passed 29 positive rows and eight exact mutation failures:
+four new schedules, six inherited provider flanks, three normal InMemory paths,
+and sixteen source-control passing flanks. Controls omit enqueue, omit only the
+sweep's adoption call, omit hosted hint drain, or treat the stale occurrence as
+current authority. The sweep control retains the original eligibility guard.
+Every negative reaches its named observed boundary with balanced service joins.
+All sixteen TRX counters, discovery sets, compiled owner identities and source
+restoration checks are required; timeouts and different failures earn no credit.
 
-[Prepared evidence archive](P05-prepared-evidence.zip) · SHA-256 b36c03d206571e44103512385547760e3ab50187c489a1ab9585b28dce8b90e3.
+Astra 6.3 reviewed the source and raw evidence in the same authoring session.
+These reviews are technical peer reviews, not outside-author acceptance or
+independent test execution. The original prepared archive remains historical.
+New raw evidence stays in ignored run output. The compact refinement receipt
+records its digest and qualification limits. Final committed-source hosted
+qualification remains P08; P04 separately owns database-process crash evidence.
+
+[Refinement receipt](P05-refinement-qualification.json) and
+[historical prepared archive](P05-prepared-evidence.zip), SHA-256
+`b36c03d206571e44103512385547760e3ab50187c489a1ab9585b28dce8b90e3`.

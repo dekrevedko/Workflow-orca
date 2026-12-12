@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "case": "P05",
+  "kind": "Prepared refined promotion-recovery qualification; committed-source hosted gate remains P08",
+  "recordedAtUtc": "2026-12-12T04:28:39.707151+00:00",
+  "baseRevision": "9607e041033db1dfe6d7bfb5cfa51859fb47f05d",
+  "integratedMaster": "3e86f3ea424501b562e29d61f5772031687b3b82",
+  "preparedSourceInputsSha256": "78f68c06c1f1282f776428455e77442809735e61023f204d71055d5fc277e8c7",
+  "sourceFiles": 4672,
+  "implementationFiles": [
+    "tests/OrcaCore.ProviderCertification/PromotionRecoveryCertification.cs",
+    "tests/OrcaCore.ProviderCertification/PromotionRecoveryCertification.Ports.cs",
+    "tests/OrcaCore.ProviderCertification/PromotionRecoveryCertification.Race.cs",
+    "scripts/verification/provider_promotion_qualification.py"
+  ],
+  "shippingChanges": false,
+  "newTestDeclarations": 0,
+  "modelChange": "None. Existing grant-wake/ownership families remain P08 reuse candidates; these rows qualify provider/hosting refinement boundaries.",
+  "schedules": [
+    "Cold producer queue loss with native persisted promotion and independent sweep/dispatch roots",
+    "Two occurrences with C parked before B2 queues; stale/duplicate hint rejection and current hint versus sweep native conflict"
+  ],
+  "proofs": {
+    "physicalEntry": "Actor, operation, attempt1, lease owner/registration/requirements, sole original immutable ticket, raw W/G and matching earlier same-root B4",
+    "adoptionBeforeClaim": "H is the sole new nonsettled B Continue; prior dispatched/unleased B rows and exact claim/mark observations remain unchanged",
+    "postDriver": "H dispatched with attempt1 and no lease; three later B continuations per observed schedule are allowed and first appear after driver execution. No total outbox-quiescence claim.",
+    "winningConflict": "Same W independently proposed, one exact native append succeeds, loser returns exact expected-version conflict and leaves no losing outbox row"
+  },
+  "evidence": {
+    "initialPositiveRows": 13,
+    "sourceControlPassingFlanks": 16,
+    "totalPositiveRows": 29,
+    "namedExpectedRed": 8,
+    "sourceControlsPerProvider": 4,
+    "trxFiles": 27,
+    "joinedCommands": 54,
+    "balancedServicePairs": 188,
+    "nativeWgChecksums": 418,
+    "nativeOutboxChecksums": 172,
+    "rawCandidatesChecked": 34,
+    "physicalEntryProofs": 76,
+    "cBeforeB2Cuts": 14,
+    "winningDispatches": 20,
+    "fullSourceHeadAndNulStatusRestored": true,
+    "all16CountersChecked": true
+  },
+  "controlBoundaries": {
+    "queue": "Durable promotion completed but exact local owner hint missing",
+    "sweep": "Eligibility guard retained; only adoption call omitted, target checkpoint read and completed1801 sweep, no acquisition proposal",
+    "drain": "Current-hint discovery completed without its required acquisition proposal",
+    "stale": "Obsolete saved owner caused a prohibited current acquisition proposal before completed replay"
+  },
+  "reviews": {
+    "model": "gpt-6.3-astra",
+    "scope": "Same-authoring-session technical source and artifact reviews; no outside-author acceptance or independent test execution claim",
+    "designSha256": "0321283bc73a55cbd3bdd8f0ca3c7a04a4c2c9c176f5bdd71c2cd5602c27760e",
+    "implementationSha256": "de07d956f8a95363f0099d1a81f319fcad3866078071c03206a617a15c2f51ed",
+    "combinedPreparedEvidenceSha256": "d39968bb407f6e0c63274fa6db712acb83b22e6f0394531cf79e217db4e552b2"
+  },
+  "localRawPacket": {
+    "path": ".codex-run/provider-fault/resume-2026-12-11/P05-refinement-local-evidence.zip",
+    "sha256": "2f2adc52f86a87fb206a2fe8a4d3eaa77aebcf3f879950f986dbefd3b3f16873",
+    "bytes": 4026251,
+    "members": 184,
+    "trxFiles": 27,
+    "allMemberHashesVerified": true,
+    "versioned": false
+  },
+  "priorEvidence": "Original P05-prepared-evidence.zip remains unchanged historical evidence. Hosted run48928125596 at9607 passed all13jobs but predates these refinements.",
+  "limits": [
+    "No process death or database outage credit from service-provider queue disposal",
+    "No saturation, production deployment, global exactly-once or exhaustive proof claim",
+    "Final exact committed-source hosted matrix and artifact review remain P08"
+  ]
+}

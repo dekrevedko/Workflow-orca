@@ -32,11 +32,12 @@ public static partial class PromotionRecoveryCertification
             [typeof(int), typeof(CancellationToken), typeof(CancellationToken)])!;
         private readonly List<IHostedService> running = [];
         private ChannelReader<DurableResourceLeaseOwner>? reader;
+        private OutboxProbe? outbox;
         private bool disposed;
         internal ServiceProvider Services => services;
         internal RootLog Log => log;
         internal EventProbe Probe => (EventProbe)services.GetRequiredService<IWorkflowEventStore>();
-        internal OutboxProbe Outbox => (OutboxProbe)services.GetRequiredService<IWorkflowOutboxStore>();
+        internal OutboxProbe Outbox => outbox ??= (OutboxProbe)services.GetRequiredService<IWorkflowOutboxStore>();
         internal DurableWorkflowRuntime Runtime => services.GetRequiredService<DurableWorkflowRuntime>();
         internal ChannelReader<DurableResourceLeaseOwner> Reader => reader ??=
             (ChannelReader<DurableResourceLeaseOwner>)ReaderProperty.GetValue(services.GetRequiredService(QueueType))!;
@@ -74,27 +75,38 @@ public static partial class PromotionRecoveryCertification
 
         internal async Task StopAsync()
         {
-            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var failures = new List<Exception>();
             for (var i = running.Count - 1; i >= 0; i--)
             {
+                using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15));
                 var service = running[i];
-                await service.StopAsync(stop.Token);
-                if (service is BackgroundService { ExecuteTask: { } execution })
+                try
                 {
-                    Assert.True(execution.IsCompleted, $"The {service.GetType().Name} did not join.");
-                    if (execution.IsFaulted) await execution;
+                    await service.StopAsync(stop.Token);
+                    if (service is BackgroundService { ExecuteTask: { } execution })
+                    {
+                        Assert.True(execution.IsCompleted, $"The {service.GetType().Name} did not join.");
+                        if (execution.IsFaulted) await execution;
+                    }
+                    running.RemoveAt(i);
+                    log.Write("service-stop", new { service = service.GetType().FullName });
                 }
-                running.RemoveAt(i);
-                log.Write("service-stop", new { service = service.GetType().FullName });
+                catch (Exception error) { failures.Add(error); }
             }
+            if (failures.Count != 0) throw new AggregateException("P05 root service stops failed.", failures);
         }
 
-        internal void Release() { if (!disposed) Probe.ReleaseGates(); }
+        internal void Release()
+        {
+            if (disposed) return;
+            Probe.ReleaseGates();
+            Log.ReleasePostCommit?.Invoke();
+        }
 
         public async ValueTask DisposeAsync()
         {
             if (disposed) return;
-            Probe.ReleaseGates();
+            Release();
             try { await StopAsync(); }
             finally
             {
@@ -143,7 +155,13 @@ public static partial class PromotionRecoveryCertification
                 if (Proposed.TrySetResult(batch) && holdBefore) await Forward.Task.WaitAsync(token);
             }
 
-            var result = await inner.AppendAsync(batch, token);
+            Result<AppendEventsResult> result;
+            try { result = await inner.AppendAsync(batch, token); }
+            catch (Exception error)
+            {
+                if (acquired is not null) Returned.TrySetException(error);
+                throw;
+            }
             if (acquired is not null)
             {
                 log.Write("native-append-result", result.IsSuccess
@@ -209,16 +227,18 @@ public static partial class PromotionRecoveryCertification
         internal TaskCompletionSource InboxDiscovered { get; } = Signal();
         internal ConcurrentQueue<Exception?> HintFailures { get; } = new();
         internal ConcurrentQueue<(long Sequence, DurableResourceLeaseCommitBarrierFact Fact)> Confirmed { get; } = new();
+        internal Func<DurableResourceLeaseCommitBarrierFact, CancellationToken, ValueTask>? AfterPostCommit { get; set; }
+        internal Action? ReleasePostCommit { get; set; }
 
         internal void Write(string phase, object data) =>
             PromotionRecoveryCertification.Write(phase, new { root = name, data });
 
-        public ValueTask OnPostCommitAsync(DurableResourceLeaseCommitBarrierFact fact, CancellationToken cancellationToken)
+        public async ValueTask OnPostCommitAsync(DurableResourceLeaseCommitBarrierFact fact, CancellationToken cancellationToken)
         {
             var seq = NextSequence();
             if (fact.Barrier == DurableResourceLeaseCommitBarrier.GovernanceOwnershipConfirmed) Confirmed.Enqueue((seq, fact));
             Write(fact.Barrier.ToString(), new { seq, fact });
-            return ValueTask.CompletedTask;
+            if (AfterPostCommit is not null) await AfterPostCommit(fact, cancellationToken);
         }
 
         public ILogger CreateLogger(string categoryName) => new Logger(this, categoryName);
@@ -250,6 +270,7 @@ public static partial class PromotionRecoveryCertification
         internal IWorkflowOutboxStore Inner => inner;
         internal ConcurrentQueue<OutboxWrite> Claims { get; } = new();
         internal ConcurrentDictionary<OutboxRecordId, long> ClaimSequences { get; } = new();
+        internal ConcurrentQueue<(OutboxRecordId Id, int Attempt, OutboxRecordState State, bool Ok)> Marks { get; } = new();
 
         internal Task Dispatched(OutboxRecordId id) => dispatched.GetOrAdd(id, _ => Signal()).Task;
         public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(int max, CancellationToken token) => ClaimAsync(Claim() with { MaxCount = max }, token);
@@ -269,6 +290,7 @@ public static partial class PromotionRecoveryCertification
         public async Task<bool> MarkAsync(OutboxRecordId id, int attempt, OutboxRecordState state, CancellationToken token)
         {
             var ok = await inner.MarkAsync(id, attempt, state, token);
+            Marks.Enqueue((id, attempt, state, ok));
             log.Write("continue-mark", new { id, attempt, state, ok });
             if (ok && state == OutboxRecordState.Dispatched) dispatched.GetOrAdd(id, _ => Signal()).TrySetResult();
             return ok;
