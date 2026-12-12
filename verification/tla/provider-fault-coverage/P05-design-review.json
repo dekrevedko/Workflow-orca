@@ -1,0 +1,27 @@
+{
+  "case": "P05",
+  "status": "Prospective design approved; implementation and qualification pending",
+  "checkpoint": "bf8ec2086e699091a54a66cb754651de79b80fc8",
+  "designSha256": "89f41c10552b28cb1d00f12154c1997f7549a27be73a7bfdae647e8151b87abf",
+  "inventorySha256": "0ce2f2524da6bcde61c049b716742cdfbed6331fa0c2e1a7189d0a3218d958f0",
+  "reviewKind": "Same-authoring-session Astra 6.2 technical peer; not outside-author approval",
+  "reviews": {
+    "astra_resource_formal": "APPROVE exact amended design and schedule inventory",
+    "astra_resource_providers": "APPROVE four native rows with parked blockers, independently gated native appends and completed real drain observations; these constraints are incorporated in the exact amended design"
+  },
+  "selection": {
+    "newRows": 4,
+    "inheritedRows": 9,
+    "sourceControls": 4,
+    "passingSourceControlFlanks": 8,
+    "currentExecutionCredit": 0
+  },
+  "boundaries": [
+    "Fresh DI roots and actual hosted services; root-local hint loss is not an OS process crash or queue saturation.",
+    "The same workflow's real second loop occurrence has distinct holder/token/obligation; no invented ContinueAsNew generation.",
+    "Native expected-version race uses independent per-root command processors, each paused before any database append.",
+    "Each candidate creates its own Continue ID. Only the winning candidate may persist.",
+    "Stale and literal duplicate observations await the actual production promotion component's completed drain; elapsed silence is insufficient.",
+    "Preserve provider capabilities and guarded governance ownership; no new runtime hook, public API, friend assembly or model is required."
+  ]
+}

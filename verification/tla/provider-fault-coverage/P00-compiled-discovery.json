@@ -1,0 +1,143 @@
+{
+  "status": "compiled-discovery-only",
+  "sourceRevision": "3980eaf793716f92a956f9c1651d0cd71dc4200f",
+  "sourceTree": "2be563c3e722deb31cb2197de4c4101ed471d0d6",
+  "recordedAtUtc": "2026-12-07T03:58:07.371595+00:00",
+  "scope": "No test body, native fault or container execution credit is inferred from discovery.",
+  "commands": [
+    {
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "kind": "compile",
+      "pid": 140892,
+      "nativeExit": 0,
+      "stdoutSha256": "eae65c69295c31b5823cd2a955f1c048d0f79446f79c020dc3781e6dde41b465",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "count": 105
+    },
+    {
+      "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "kind": "discovery",
+      "pid": 133012,
+      "nativeExit": 0,
+      "stdoutSha256": "367b0b42374308b55a42f14e9163a3a11ba29959041108608d45d93971426577",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "count": 327
+    },
+    {
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "kind": "compile",
+      "pid": 138292,
+      "nativeExit": 0,
+      "stdoutSha256": "e6c92e702857c6257589744ba5862d6c8312215f1cf6dbd61657e63a085a9676",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "count": 30
+    },
+    {
+      "project": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "kind": "discovery",
+      "pid": 138056,
+      "nativeExit": 0,
+      "stdoutSha256": "ad203ff1935317f7c88f59edac67b17dfca0a283f1f6b3f68928c80b3fc853bd",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "count": 348
+    },
+    {
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "kind": "compile",
+      "pid": 136432,
+      "nativeExit": 0,
+      "stdoutSha256": "0dee8a7381cbf47a5a1d271f0d45b6d0fe34c0aceb3492855a410e4b5657199b",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "count": 28
+    },
+    {
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "kind": "discovery",
+      "pid": 128168,
+      "nativeExit": 0,
+      "stdoutSha256": "48c52da78bbfa2f40499e4bf725d234125389f7edc6565bcd45df6f7ea543de0",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "count": 314
+    },
+    {
+      "project": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "kind": "compile",
+      "pid": 135040,
+      "nativeExit": 0,
+      "stdoutSha256": "cc22928b3b6cdfd7b6fe540582fd48537f0ded6e3c43594730eb10880d3da622",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "count": 44
+    },
+    {
+      "project": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "kind": "discovery",
+      "pid": 61520,
+      "nativeExit": 0,
+      "stdoutSha256": "bb055c0b0819022d295bc003a7061db6110d9cb32f4b37ab29cc00e01f07a580",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "count": 235
+    },
+    {
+      "project": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
+      "kind": "compile",
+      "pid": 54428,
+      "nativeExit": 0,
+      "stdoutSha256": "6cc238150ff5e737a77eccfdebcf8744f2599bfd00c8b16491d8a12f349552e8",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "count": 36
+    },
+    {
+      "project": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
+      "kind": "discovery",
+      "pid": 137964,
+      "nativeExit": 0,
+      "stdoutSha256": "5956a91d67e14f6d78688bcc4364cf193d1ef8a0ec174d292446d72d76396108",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "count": 319
+    },
+    {
+      "project": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "kind": "compile",
+      "pid": 140400,
+      "nativeExit": 0,
+      "stdoutSha256": "2bb14881b9944882c0048c78f5cb89327a196c942b2bb092aba9a500a3d0f649",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "count": 6
+    },
+    {
+      "project": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "kind": "discovery",
+      "pid": 136988,
+      "nativeExit": 0,
+      "stdoutSha256": "684f45db631b3917e867068c60ae23570d6a14696a63ed011004289e019fbcf9",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "count": 11
+    }
+  ],
+  "excludedLegacyFaultMethodDiscovered": false,
+  "selectedExistingBoundaries": [
+    "OrcaCore.ProviderCertification.FakeEventStoreCertificationTests.CommitFailure_BeforeApply_LeavesWaitAndInboxEventAvailable",
+    "OrcaCore.ProviderCertification.FakeEventStoreCertificationTests.OutboxRecords_AreNotVisibleWhenCommitFails",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: False)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: True)",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.CommitFailure_BeforeApply_LeavesWaitAndInboxEventAvailable",
+    "OrcaCore.ProviderCertification.InMemoryProviderCertificationTests.OutboxRecords_AreNotVisibleWhenCommitFails",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlEventStoreTests.PostgreSql_CrashRestoresCommittedStateOnly",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.PromotedReservation_WakesDrainedSuccessor(resize: False, cancelBeforeAdoption: False)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.PromotedReservation_WakesDrainedSuccessor(resize: True, cancelBeforeAdoption: False)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.PromotedReservation_WakesDrainedSuccessor(resize: False, cancelBeforeAdoption: True)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: False)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: True)",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.CommitFailure_BeforeApply_LeavesWaitAndInboxEventAvailable",
+    "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.OutboxRecords_AreNotVisibleWhenCommitFails",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.PromotedReservation_WakesDrainedSuccessor(resize: False, cancelBeforeAdoption: False)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.PromotedReservation_WakesDrainedSuccessor(resize: True, cancelBeforeAdoption: False)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.PromotedReservation_WakesDrainedSuccessor(resize: False, cancelBeforeAdoption: True)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: False)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.DagFirstUsableWake_CollidingCandidateRollsBack(previouslyStored: True)",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.CommitFailure_BeforeApply_LeavesWaitAndInboxEventAvailable",
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.OutboxRecords_AreNotVisibleWhenCommitFails"
+  ],
+  "rawReceiptSha256": "58c26f8fa54efd8d03e0c02b5e47bbc9cfde4070881dce942ad83af668e456a2",
+  "releaseBuildLogSha256": "7527cb39c4ec675537ef61cc8f286b0bf00ee70457ee116a338793cbbd66124c"
+}

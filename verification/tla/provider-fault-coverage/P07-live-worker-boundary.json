@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "status": "Failed simultaneous-worker qualification; unresolved outside the amended fenced handover schedule",
+  "source": "d02a38f0bb26c82f5383479ba08f309ffad3f253",
+  "workflowRun": 48940055250,
+  "job": 150522644191,
+  "artifact": 16602288030,
+  "artifactSha256": "1bd5724a355634255d0576994ed000795885fe1360e859aad05a6a87c6013577",
+  "observations": [
+    "Worker 6685 recorded two physical B Enter(42) calls with the same operation, protection token and attempt 1.",
+    "The first call was recorded at 06:22:56.9202151 UTC and the second at 06:22:57.2216929 UTC.",
+    "B's W9 checkpoint was Held/in-flight. W10 changed position, W11 recorded the fixture's exact-held-public-diagnostic failure, and W12 was Failed with a Quarantined lease.",
+    "Worker 6683 was ready and joined but recorded no author callbacks.",
+    "Source cut, complete pre-provider restore equality, C committed/rejected/redelivered effect accounting and the reached physical proofs were retained.",
+    "Both owned containers and their recorded anonymous volumes were removed and verified absent."
+  ],
+  "notEstablished": [
+    "There was no first-return timestamp, so physical overlap was not proven.",
+    "The cause of W10 was not directly captured.",
+    "Two physical calls alone do not prove a violation of DR-014, which permits at-least-once business effects.",
+    "No engine repair, safe live-host contention, quarantine recovery or global exactly-once behavior is qualified by this result."
+  ],
+  "amendment": "P07 now qualifies the selected drain/cold policy with one active target worker at a time, verified quiescence, real stop/join and target role/session fence, credential rotation and a distinct second worker. The original failed settlement is not relabeled as passing.",
+  "review": "Astra 6.3 same-authoring-session source and artifact review",
+  "designReviewSha256": "50b52c01a5ee53beabab6588c0933f4d5f8d5426a14b1ae62bbf94155b8fd0c2",
+  "contractAnchors": [
+    "docs/specs/16-requirements-durable-driver.md DR-014",
+    "openspec/specs/durable-runtime/spec.md",
+    "docs/specs/09-requirements-management-operations.md lease ambiguity and retry boundaries"
+  ]
+}

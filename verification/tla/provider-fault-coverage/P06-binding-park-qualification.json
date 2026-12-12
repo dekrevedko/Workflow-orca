@@ -1,0 +1,373 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-12-12T05:05:42.272207+00:00",
+  "productProducer": "82262ecc659461c40f3f4d68cf2b2b72c3bd6068",
+  "packageVersion": "0.0.0-phase0",
+  "preparedHarness": {
+    "eng/qualification/PostgreSqlBindingPark/BindingPark.csproj": "1b5582e578adb1dd68baeacfaf882db4b23a916ce3c01aba8b777dd608ed7649",
+    "eng/qualification/PostgreSqlBindingPark/Program.cs": "2cb7e3f122c8b263e4598e4e744d711e7f467f2e5dadea27038b203590020ea9",
+    "scripts/verification/provider_binding_qualification.py": "c7531dc83537d7baad2ad185bb0524a205eef55a3888c6341083a1eb90478880",
+    "verification/tla/provider-fault-coverage/P06-binding-park-design.md": "127a2573a038330b5c91f6279965b6084ea1b66a76dd6fd6f8e0b9653c653898",
+    ".github/workflows/provider-fault-deployment.yml": "2eff7c3b82725fea89de0c4e88bf214d4fdbf376c7e181e936e496a0ed8a3971"
+  },
+  "reviewModel": "gpt-6.3-astra",
+  "reviewScope": "Same-authoring-session technical design, implementation and artifact review; not outside-author approval",
+  "qualification": {
+    "arms": [
+      "missing",
+      "compatible"
+    ],
+    "controls": [
+      {
+        "decision": "ExpectedRed",
+        "name": "missing-claim",
+        "property": "actual committed claim evidence"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "wrong-park-reason",
+        "property": "exact VersionBinding park and original descriptor/checkpoint"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "wrong-binding",
+        "property": "exact VersionBinding park and original descriptor/checkpoint"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "missing-route-revision",
+        "property": "park exact frame orcacore_inbox_routes"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "unpoisoned-inbox",
+        "property": "park exact frame orcacore_inbox"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "checkpoint-write",
+        "property": "park exact frame orcacore_checkpoints"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "duplicate-author-entry",
+        "property": "missing binding executes no author callback"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "compatible-lost-continue",
+        "property": "compatible preserves and settles original outbox continue"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "compatible-substituted-inbox",
+        "property": "compatible exact original Applied inbox"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "compatible-lost-history-prefix",
+        "property": "compatible preserves original immutable event prefix"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "compatible-wrong-target-revision",
+        "property": "compatible exact terminal target route revision"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "foreign-loaded-provenance",
+        "property": "independently bound loaded provenance OrcaCore"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "foreign-consumer-sha256",
+        "property": "independently bound original consumer provenance"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "foreign-consumer-mvid",
+        "property": "independently bound original consumer provenance"
+      }
+    ],
+    "decision": "passed",
+    "schemaVersion": 1,
+    "scope": "Current-package PostgreSQL continuation missing-binding park and compatible cold typed-output flank; no preview migration or release credit"
+  },
+  "database": {
+    "appRole": {
+      "createDatabase": false,
+      "createRole": false,
+      "login": true,
+      "replication": false,
+      "superuser": false
+    },
+    "fsync": "on",
+    "fullPageWrites": "on",
+    "synchronousCommit": "on",
+    "system": "7718279140292714534",
+    "version": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit"
+  },
+  "containerCleanup": {
+    "container": "f5d04549ecc8f41e3af599e546d3dabcf870dc2c68dbb8b6822db2f7e9bc665e",
+    "removed": true
+  },
+  "roles": [
+    {
+      "path": "compatible/cold/launch.json",
+      "pid": 68252,
+      "role": "cold",
+      "nativeExit": 0,
+      "joined": true,
+      "killedOnFailure": false,
+      "launchSha256": "25aee8ea4ea7e04cab2311cedb65628a0fb8b73490591ef5f58c1a9eea54a231",
+      "receiptSha256": "1ade23664be11adc7f01d4f368b2b13a3eb648ae7afa2237269b1323ce648b9d"
+    },
+    {
+      "path": "compatible/drain/launch.json",
+      "pid": 66512,
+      "role": "drain",
+      "nativeExit": 0,
+      "joined": true,
+      "killedOnFailure": false,
+      "launchSha256": "98b74a306b391180e7c929d477ef5ab763d3e7f794bed26b3f13a5a49321795a",
+      "receiptSha256": "6aca8885ed8092dc98987078aa064bf2d1d630079c8beb0a5c6787c055865cfb"
+    },
+    {
+      "path": "compatible/ingress/launch.json",
+      "pid": 68604,
+      "role": "ingress",
+      "nativeExit": 0,
+      "joined": true,
+      "killedOnFailure": false,
+      "launchSha256": "8ce71be384a40e781359ddbf131fb64fea12ee2c11752ed729368291c3e27558",
+      "receiptSha256": "de810d06029828bec2afca5342a9450d71ce836d32f0e380b672c8c2c4cf18cb"
+    },
+    {
+      "path": "compatible/preflight/launch.json",
+      "pid": 61676,
+      "role": "preflight",
+      "nativeExit": 0,
+      "joined": true,
+      "killedOnFailure": false,
+      "launchSha256": "a613c1a48a0b9d3d0d37cdbd2f20395fd90e5737026fd2db0b24cc905a475599",
+      "receiptSha256": "5dadae0ce0cf9784da8a1205df4c1be7a9dc8f1b82a6099d00823900c304ea76"
+    },
+    {
+      "path": "compatible/seed/launch.json",
+      "pid": 5728,
+      "role": "seed",
+      "nativeExit": 0,
+      "joined": true,
+      "killedOnFailure": false,
+      "launchSha256": "9349ec90d3e82a83645c63902605e1d4e382f42d63ff99f05170fd89133a565a",
+      "receiptSha256": "54a34bce6ffe1877ccd0c14cb0ab7fa828a643def43f161c92eabf513c1f4f07"
+    },
+    {
+      "path": "compatible/worker/launch.json",
+      "pid": 39784,
+      "role": "compatible",
+      "nativeExit": 0,
+      "joined": true,
+      "killedOnFailure": false,
+      "launchSha256": "f41b9f1ac9e6b1b40dcf9dd604993ac0055e56c904a8ed9c472af6a5e19b3bcf",
+      "receiptSha256": "bdc8b3b1c3335366cfce744992fef36cee3b8298867914e207a9ca60bf606ae8"
+    },
+    {
+      "path": "missing/ingress/launch.json",
+      "pid": 33940,
+      "role": "ingress",
+      "nativeExit": 0,
+      "joined": true,
+      "killedOnFailure": false,
+      "launchSha256": "68daff724fa395de64d05dd3738e6f4ec8cd72fc5da8c0c76b74c0b140cbd2e3",
+      "receiptSha256": "8bbc5ac65f5262272c221a49050998c99795abf31c00d6c7ce980ba616988617"
+    },
+    {
+      "path": "missing/preflight/launch.json",
+      "pid": 64432,
+      "role": "preflight",
+      "nativeExit": 0,
+      "joined": true,
+      "killedOnFailure": false,
+      "launchSha256": "3856b24e64b308123075ffe4f56171dd681ed9fcdacfe28d06004404b8f4a2b4",
+      "receiptSha256": "df371f611946e6c0f93bdd862786830706f400c108de02f46a32505513b5010e"
+    },
+    {
+      "path": "missing/seed/launch.json",
+      "pid": 61920,
+      "role": "seed",
+      "nativeExit": 0,
+      "joined": true,
+      "killedOnFailure": false,
+      "launchSha256": "0103754de34c2d58655686edbd6b91cfee5b35d50f9e4276fd3ea91e82ec82ef",
+      "receiptSha256": "3aa3d0ebbc9211857e553252a6d4f67cee5c4617b448046a9d28f861c3dd9d0f"
+    },
+    {
+      "path": "missing/worker/launch.json",
+      "pid": 30520,
+      "role": "missing",
+      "nativeExit": 0,
+      "joined": true,
+      "killedOnFailure": false,
+      "launchSha256": "0fe7758ae06d1ca0619370fe4e44e88b6597d744e8ddc4a68a5e04af38aff851",
+      "receiptSha256": "665221e7b7abdc54c6ccb2a49b6835330f2d7cb5f003f62ef36b311c0856543b"
+    }
+  ],
+  "archiveIdentities": {
+    "OrcaCore": {
+      "assemblyMvid": "da03212f-125c-499e-a66b-23056b7a82d1",
+      "assemblySha256": "0ce25b4c28b600d85368e16798502a8cf045fe8c254b917d49ab791b3bf34cef",
+      "file": "OrcaCore.0.0.0-phase0.nupkg",
+      "id": "OrcaCore",
+      "lib": "lib/net10.0/OrcaCore.dll",
+      "packageSha256": "4036981a1d4792e89f9edd6fcdd8973433eb42f5e03672a32ae278fd9c612314",
+      "sha512": "/MwHYgZ+JsXjhviqU29E2KUCYGl1j8/tbhNy0GeuHjxk4xBGRPl8A0Plqo+EUIo5TYHRl+6dkbfbRBOYT3iE1g==",
+      "sourceRevision": "82262ecc659461c40f3f4d68cf2b2b72c3bd6068",
+      "version": "0.0.0-phase0"
+    },
+    "OrcaCore.Core": {
+      "assemblyMvid": "584ce0a1-d143-4a5f-9bce-637290a7a601",
+      "assemblySha256": "bc12406409444fa224d09375e91c79b02bd739b5a38d8d645e20e7c5b4501de7",
+      "file": "OrcaCore.Core.0.0.0-phase0.nupkg",
+      "id": "OrcaCore.Core",
+      "lib": "lib/net10.0/OrcaCore.Core.dll",
+      "packageSha256": "75bf1866670b582f3ddace433ba82bdce04d7e8f968d7b303250c4ce3b228557",
+      "sha512": "7nlNqZzt/FQd06xxn7B5+KPcucIxobl1NK/zl3nVWZqJdoRUk+gOvunjPDDs2Uv0favDnstEBUlewLAFsQ1ygg==",
+      "sourceRevision": "82262ecc659461c40f3f4d68cf2b2b72c3bd6068",
+      "version": "0.0.0-phase0"
+    },
+    "OrcaCore.Dag": {
+      "assemblyMvid": "f8eec64b-f779-4fdf-8f5a-4f1331b8ca79",
+      "assemblySha256": "21c24ba5ac057b4eba592f55c6922750397645019eefdf6fce132004517815ef",
+      "file": "OrcaCore.Dag.0.0.0-phase0.nupkg",
+      "id": "OrcaCore.Dag",
+      "lib": "lib/net10.0/OrcaCore.Dag.dll",
+      "packageSha256": "a3489d7dc5d545672fa3097974e547fdfded78b60e1993d2777a0166adb74591",
+      "sha512": "X35peU8MnpgbIW2Fh8GqyS0uFj9MYM8SyG1OXkVhIjCJV6hh3FecCt/+x3PLdeY/lBezTMCY1oI9L23ISfWRiw==",
+      "sourceRevision": "82262ecc659461c40f3f4d68cf2b2b72c3bd6068",
+      "version": "0.0.0-phase0"
+    },
+    "OrcaCore.Dag.Hosting": {
+      "assemblyMvid": "f7820a94-1fa7-493b-b8f8-2fc5492f9d90",
+      "assemblySha256": "7a890918edf60684476329ad1a2309e53a9c1063a6310cc71d37fe1055af14a2",
+      "file": "OrcaCore.Dag.Hosting.0.0.0-phase0.nupkg",
+      "id": "OrcaCore.Dag.Hosting",
+      "lib": "lib/net10.0/OrcaCore.Dag.Hosting.dll",
+      "packageSha256": "00f3c20889edf720f2a250300508cb3047e9f2f43217e2b436d20b6ea06c67b8",
+      "sha512": "V9EPDCReFS1N/t3vcCPagf68n4U+J9Lz+gUfcVFI98MI5kJ3eD5gvhXpJ+DcOHtTkvgdi9SZt9/3F1bNY1cHgg==",
+      "sourceRevision": "82262ecc659461c40f3f4d68cf2b2b72c3bd6068",
+      "version": "0.0.0-phase0"
+    },
+    "OrcaCore.Durable.Hosting": {
+      "assemblyMvid": "d9cf8575-d3be-429c-a2b7-e7430360d4a4",
+      "assemblySha256": "524479a535dcd82260a18e9370fcf59ae9aeb2758f51afe1390183ad647e15c4",
+      "file": "OrcaCore.Durable.Hosting.0.0.0-phase0.nupkg",
+      "id": "OrcaCore.Durable.Hosting",
+      "lib": "lib/net10.0/OrcaCore.Durable.Hosting.dll",
+      "packageSha256": "adfad65a93753c6501ccda158db146b1a4060fe041c679254b96131dc2719306",
+      "sha512": "GL3eef1whlrf29r4/jp//La9oS09BnrRj2Jl19QnZK5DDMWIuK3zdZCsgjDlVuKTpDbRiuYKUMTdGqaAO7Ya8Q==",
+      "sourceRevision": "82262ecc659461c40f3f4d68cf2b2b72c3bd6068",
+      "version": "0.0.0-phase0"
+    },
+    "OrcaCore.Engine.Durable": {
+      "assemblyMvid": "1ff5bd1c-35e5-42f8-9211-45ac5b6ac831",
+      "assemblySha256": "1c8e698f19c87338e8697d4bf9bb7db48b1fdcd450e8589eb1b5cfeeb55cca8c",
+      "file": "OrcaCore.Engine.Durable.0.0.0-phase0.nupkg",
+      "id": "OrcaCore.Engine.Durable",
+      "lib": "lib/net10.0/OrcaCore.Engine.Durable.dll",
+      "packageSha256": "e3695b4e0131e2d9887ba024bf025b06dddb5021f5a3d629700ae2c2e651eff4",
+      "sha512": "H8qPEOC0dT2uivT/77d26ax9QcObUaVhk384m8rJTnW9m5dNZuPtHI5kUpo/rONsrZvnkCEf+uUTUsEPv5PjSA==",
+      "sourceRevision": "82262ecc659461c40f3f4d68cf2b2b72c3bd6068",
+      "version": "0.0.0-phase0"
+    },
+    "OrcaCore.Engine.Ephemeral": {
+      "assemblyMvid": "9a9299cf-41a3-4c49-b4e3-a7838e69f0c0",
+      "assemblySha256": "cb084133eda62ebcd19dc31e2ba4cb676407786f6878f57b85d874e9abb4066b",
+      "file": "OrcaCore.Engine.Ephemeral.0.0.0-phase0.nupkg",
+      "id": "OrcaCore.Engine.Ephemeral",
+      "lib": "lib/net10.0/OrcaCore.Engine.Ephemeral.dll",
+      "packageSha256": "dd20e6901dc7abe050688c3f7d189e5529a3af8629a1ff228ac25ca43cf76f73",
+      "sha512": "Ec+pANzeIna2zo8qBdNAv6IGkz9/vESWK1XscFGABuRR51pj+AXacK3y4egNgvbmnKsPYUiFvJFu9ly0nibgsw==",
+      "sourceRevision": "82262ecc659461c40f3f4d68cf2b2b72c3bd6068",
+      "version": "0.0.0-phase0"
+    },
+    "OrcaCore.Provider.Abstractions": {
+      "assemblyMvid": "fd5f998b-c560-4b62-b23b-afd8b86709b1",
+      "assemblySha256": "5402a5255bf6cb612b7c018e2ca71c47163c1d4a13bd83c53392d4c57384c60d",
+      "file": "OrcaCore.Provider.Abstractions.0.0.0-phase0.nupkg",
+      "id": "OrcaCore.Provider.Abstractions",
+      "lib": "lib/net10.0/OrcaCore.Provider.Abstractions.dll",
+      "packageSha256": "d03def96abfbc69ecc89a57247e223a73a2f3c72332677b470496e9482f7bf67",
+      "sha512": "tHjJhWG8x1NFiuSfKTpMSWiYjLSOPGlL/qfuEVEvnqKFDSS5ra7qwO+dx/61qQnnlhobohM+7sS4ez6TlMPsNA==",
+      "sourceRevision": "82262ecc659461c40f3f4d68cf2b2b72c3bd6068",
+      "version": "0.0.0-phase0"
+    },
+    "OrcaCore.Providers.InMemory": {
+      "assemblyMvid": "758e6a31-7b63-4747-b139-f4cf1ecc7df6",
+      "assemblySha256": "404d6bad1e11ac1fbd3e4f612ebf053d09b66fd30ed1c39e3d52522e0b6e3c18",
+      "file": "OrcaCore.Providers.InMemory.0.0.0-phase0.nupkg",
+      "id": "OrcaCore.Providers.InMemory",
+      "lib": "lib/net10.0/OrcaCore.Providers.InMemory.dll",
+      "packageSha256": "d9cb33cbd771b3b323c35d01e5ef3a361b37814c03565de94e7caeaa3ca398c1",
+      "sha512": "kLKtqT3wJGCu6QWkeJnZK4SUmgSUf9ancvCZbreUXWW7GXlOcKMUW6Lg1kbQulM84p8MI6mDN2JguI+GApG7KQ==",
+      "sourceRevision": "82262ecc659461c40f3f4d68cf2b2b72c3bd6068",
+      "version": "0.0.0-phase0"
+    },
+    "OrcaCore.Providers.PostgreSql": {
+      "assemblyMvid": "69a25691-6e97-458e-8812-ed90c64b4709",
+      "assemblySha256": "d2f506cea3c2f07341a06d20eea6572a0c4fb874c3ad76f738b06ab87e7daba2",
+      "file": "OrcaCore.Providers.PostgreSql.0.0.0-phase0.nupkg",
+      "id": "OrcaCore.Providers.PostgreSql",
+      "lib": "lib/net10.0/OrcaCore.Providers.PostgreSql.dll",
+      "packageSha256": "00c8ed4349a1332bf03ecda091a6e1219b647d71aef833fdf3f7171c890cb05e",
+      "sha512": "hEE6YBmqbs8Q3V7cUe1ssyLPMpivw83LcN5irlWFmxo3NS7GuRmO79rhyincCzJY0oT9SWtH59KTNwB7VALocw==",
+      "sourceRevision": "82262ecc659461c40f3f4d68cf2b2b72c3bd6068",
+      "version": "0.0.0-phase0"
+    },
+    "OrcaCore.Providers.SqlServer": {
+      "assemblyMvid": "61cf04f2-c51a-495d-90fc-82dbeb2e2f72",
+      "assemblySha256": "c47baed3ed25c64387ca2a96f1964f7959709d0d4c486597442fe864bf3987d2",
+      "file": "OrcaCore.Providers.SqlServer.0.0.0-phase0.nupkg",
+      "id": "OrcaCore.Providers.SqlServer",
+      "lib": "lib/net10.0/OrcaCore.Providers.SqlServer.dll",
+      "packageSha256": "83ac0176a24f88faf1783c1d768b33d48c3559b9188dfda93925a189c471cb14",
+      "sha512": "ILmYMieucKkSmT6PB4lOlhAE9OKUmAiw2PZgyyIIk9ZgPi5831dzzppmcNN87d7TjMlS03zdSyC9DBN6uL+h0g==",
+      "sourceRevision": "82262ecc659461c40f3f4d68cf2b2b72c3bd6068",
+      "version": "0.0.0-phase0"
+    },
+    "OrcaCore.Runtime.Protocol": {
+      "assemblyMvid": "766ad130-0af5-44a4-928a-7608657a4eb4",
+      "assemblySha256": "316892a4b723b5c3ea72b74650acb6804ff8b35289105d16a0b6914a066eeddb",
+      "file": "OrcaCore.Runtime.Protocol.0.0.0-phase0.nupkg",
+      "id": "OrcaCore.Runtime.Protocol",
+      "lib": "lib/net10.0/OrcaCore.Runtime.Protocol.dll",
+      "packageSha256": "1aa13d46351002f3747a5fbea891fef98af859b7eb1012393852e22901e8626d",
+      "sha512": "wzvRsxcF1umMOdzaSVLIW5MX/ibqVv96EO+W+k9jlIKTljjrfe829JnX8WiuPi3btSMDF7lBY/r7OGSQZqJ39w==",
+      "sourceRevision": "82262ecc659461c40f3f4d68cf2b2b72c3bd6068",
+      "version": "0.0.0-phase0"
+    }
+  },
+  "evidence": {
+    "path": ".codex-run/provider-fault/resume-2026-12-11/P06-binding-local-evidence.zip",
+    "sha256": "2d9b73100d876e2bd7e64f2d5f5158f430877c244888e30e1bb5f5246d2838d0",
+    "bytes": 3482902,
+    "members": 118
+  },
+  "limits": [
+    "Current PostgreSQL package continuation fixture only; preview cutover is a separate named package pair",
+    "Fourteen controls mutate captured evidence, not product source; no native fourteen-fault claim",
+    "Product closure explicitly loaded for identity; natural assembly set separately recorded",
+    "No internal pump count, migration, rolling mixed-version host, downgrade, PITR or production deployment qualification",
+    "Hosted new binding job remains a P08 gate"
+  ],
+  "build": {
+    "configuration": "Release -warnaserror",
+    "warnings": 0,
+    "errors": 0
+  },
+  "reviewEvidence": {
+    "path": "C:\\codex_scratch\\Workflow-orca\\provider-fault-2026-12-11\\astra63-p06-p07\\prepared-review.json",
+    "sha256": "990257225cf2a66f96841367e5858ff10d3fa3044b08b8b7f9a8ed0819656520",
+    "decision": "Approved exact prepared implementation and local evidence"
+  }
+}

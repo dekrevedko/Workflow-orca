@@ -1,0 +1,112 @@
+{
+  "case": "P01",
+  "status": "Local implementation and prepared-source evidence approved; clean hosted qualification remains a P08 gate",
+  "sourceKind": "prepared_working_tree",
+  "baseRevision": "038148c5b3c3bc348080aea4aabf4702823fa9ef",
+  "sourceInputsSha256": "7c041997aa7cf34fdcac38bf9c956842da2efe051ae2f4c76b2cb817bdc2a2c5",
+  "sourcePaths": 4606,
+  "reviews": {
+    "kind": "same-authoring-session Astra 6.2 technical peer; no outside-author approval",
+    "astra_resource_providers": "APPROVE exact final2 C# implementation and prepared native evidence",
+    "astra_resource_inventory": "APPROVE exact qualifier, controls, bookkeeping and final2 prepared evidence"
+  },
+  "native": [
+    {
+      "provider": "PostgreSql",
+      "qualificationSha256": "2a968213a803b5e087a9c062781ca4e7caf5f3f215d4ac4e29d9cae6363872ef",
+      "trxSha256": "ab801aea8312626fe2e79b93c327b56e84b0b1e0328824410fe047f100c000cc",
+      "counters": {
+        "total": "3",
+        "executed": "3",
+        "passed": "3",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      }
+    },
+    {
+      "provider": "SqlServer",
+      "qualificationSha256": "34e78df4daace7986f8cbc58af6eec1a16251af87957b0d7ce62f5cd8533c3cc",
+      "trxSha256": "a4696e5f23289e0d0c5050e2422511d2281cf5f741d45328a8297df3a8f73e75",
+      "counters": {
+        "total": "3",
+        "executed": "3",
+        "passed": "3",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      }
+    }
+  ],
+  "controls": {
+    "committedData": 8,
+    "gateArtifactExpectedRed": 36,
+    "gateArtifactRestoredPositive": 36,
+    "originalArtifactPositive": 2,
+    "joinedNativeLauncherChildren": 3,
+    "receiptSha256": "dcad3da3590ec1df6121802a49e27c12f14912ce0dc36ca16b37ec72472bfe01"
+  },
+  "logicalFlanks": {
+    "rows": 8,
+    "receiptSha256": "e8e63b1a2b83d5783a61c3591a7637a2c58a2681a46c13e28fb07b79782e5941",
+    "meaning": "Early stale-CAS controls plus the two stored-ID/unstored-ID DAG collision schedules per provider; do not relabel all as late or native cuts."
+  },
+  "infrastructure": {
+    "initial": {
+      "total": 329,
+      "passed": 327,
+      "failed": 2,
+      "reason": "Missing exact local packed feed"
+    },
+    "packedFeedRerun": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "exactPackages": 12
+    },
+    "limitation": "Not 329 passing in one invocation. Actual final-head CI must run the full suite."
+  },
+  "bookkeeping": {
+    "physicalSources": 599,
+    "physicalDeclarations": 2050,
+    "activeSources": 443,
+    "activeDeclarations": 1362,
+    "retiredRowsUnchanged": 866,
+    "resourcePins": 482,
+    "durablePins": 176,
+    "livePinOutputs": 12
+  },
+  "archive": {
+    "path": "verification/tla/provider-fault-coverage/P01-prepared-evidence.zip",
+    "bytes": 449405,
+    "sha256": "0e3b01d63ce1f25d7e5daaaeae30d0f3398aa1ee03d647cf87e905ed2786c0bc"
+  },
+  "limits": [
+    "No runtime, public API or provider format change.",
+    "Six independent native session interruptions; no cross-port atomicity or wire COMMIT-ack claim.",
+    "Prepared bytes are not attributed to their base commit. New report/archive files are later bookkeeping, not executed input.",
+    "Output DLL hashes identify compiled files, not every assembly actually loaded.",
+    "No new finite model: native database transaction semantics are tested at their real boundary.",
+    "Historical receipts are unchanged. P02\u2013P08 remain pending."
+  ]
+}
