@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "a865824c48e32eb359c72610f623b2ac887a199a55f99f19c49abde893b04e4e";
+        "9affe077091f7af326bcbb5b6da8358d0bb93cee68d46a4a5e1e812882b2fb87";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -380,9 +380,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "6f5f5bc5b3d31fbac2918c0ab090aaaa3320a203c24324c4f636e334038d3536";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 62;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 63;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "d9cb8d764230746530bf4dfeddc99a83d6204e3672bdceb0dea00c0d45ed85a9";
+        "4f7f81b04e512ba6189a232ca0b9ce5f9efd30c3eafa288c38b6ab34a8a1ac93";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -510,6 +510,8 @@ public sealed partial class OpenSpecCorpusGuards
                 "8b1434d78f7506248328f24491dd00910f2f543dc76de1a54780a32c613616f1"),
             ("openspec/changes/define-durable-state-unavailability/artifacts/sync-openspec-provenance-2026-12-03.md",
                 "fc94d0a12c2605ae180bf28d4fd657ccc9679bc1f0b9ad4ec6659ec3ffc9a8a8"),
+            ("openspec/changes/verify-dag-production-histories/artifacts/verification-openspec-provenance-2026-12-11.md",
+                "a865824c48e32eb359c72610f623b2ac887a199a55f99f19c49abde893b04e4e"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -4992,6 +4994,8 @@ public sealed partial class OpenSpecCorpusGuards
             var path = RelativePath(root, specPath);
             var currentHeadings = DagObserverOwners.Where(owner => path == $"openspec/specs/{owner.Capability}/spec.md")
                 .Select(owner => owner.Heading).ToHashSet(StringComparer.Ordinal);
+            if (path == AddressedWakeCanonical)
+                currentHeadings.Add("DAG cancellation separates new appends from replay");
             if (path == DurableStateQueryCanonical)
                 currentHeadings.Add(DurableStateQueryRequirement);
             if (currentHeadings.Count != 0)
