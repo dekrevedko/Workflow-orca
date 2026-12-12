@@ -1,0 +1,62 @@
+{
+  "case": "P04",
+  "status": "Prepared local durability and writer-diagnostic refinement qualified; clean committed Linux and final campaign P08 pending",
+  "recordedAtUtc": "2026-12-12T02:16:33.993737+00:00",
+  "baseRevision": "8b1e7968496752c6ade78e8ee7543c9eec8ee452",
+  "integratedMaster": "3e86f3ea424501b562e29d61f5772031687b3b82",
+  "preparedSourceInputsSha256": "4b544644b537b754643dfa0a3caf7d4b505fea6c6498009e8f9fb5f6c51e8482",
+  "sourceScope": "All 4656 tracked and unignored working files, byte-exact before and after execution; census/receipt publication metadata follows this executed source",
+  "packet": {
+    "path": "verification/tla/provider-fault-coverage/P04-durability-writer-prepared-evidence.zip",
+    "sha256": "0a9ead4f5617e7a0ffb9c9478417348e988b98c8d445287c871e0615f4ada375",
+    "bytes": 1589476,
+    "members": 127,
+    "verified": true
+  },
+  "evidence": {
+    "nativePassed": 10,
+    "nativeExpectedRed": 4,
+    "fixtureLifetimePassed": 5,
+    "artifactExpectedRed": 155,
+    "artifactRestoredPositives": 3,
+    "launcherControls": 3,
+    "sourceControls": 4,
+    "restoredNativeFlanks": 8,
+    "allNativeTrxCounters": "All 16 counters checked; no skipped or empty row earns credit",
+    "sqlExpectedRedPrimaryType": "Xunit.Sdk.FalseException",
+    "sqlCleanup": "Each of seven native SQL executions joined the writer, disposed eight resources and completed fourteen cleanup phases without a cleanup fault",
+    "pgDurability": "Five passing PG rows retain raw pre/post settings plus the candidate-writer sample. Two named PG mutants retain preflight/writer samples and reach RecoverAsync only after the post-restart setting guard.",
+    "observedTransport": {
+      "PostgreSql": {
+        "outage": "NpgsqlException/EndOfStreamException",
+        "writer": "NpgsqlException/IOException"
+      },
+      "SqlServer": {
+        "outage": "SqlException 10054/20/0",
+        "writer": "SqlException 10054/20/0"
+      }
+    }
+  },
+  "review": {
+    "model": "gpt-6.3-astra",
+    "kind": "Same-authoring-session technical peer; no outside-author approval",
+    "implementationSha256": "9dc2e9358804af9a4b46215d0db8251992ed902175e3a9f8df4c195b46ab6d15",
+    "evidenceSha256": "15b9825962f55dad705a40a330e3aca6d22474a0e5d26af86ab3dda94682f8c9",
+    "verdict": "Approved for the exact prepared source only"
+  },
+  "census": {
+    "physicalFiles": 608,
+    "physicalDeclarations": 2059,
+    "activeFiles": 452,
+    "activeDeclarations": 1371,
+    "newDeclarations": 1,
+    "meaning": "One Theory with five executed rows; retired declarations unchanged"
+  },
+  "limits": [
+    "No provider/runtime/API/storage-format change.",
+    "Historical hosted8b1e SQL transaction-dispose NRE remains unresolved and receives no passing credit.",
+    "The historical PG frame mismatch did not record settings or frame components; exact loss/causation remain unproved. Separate default-profile off measurements justify stronger current fixture.",
+    "Current local runs do not exercise Linux zero-error or PG server57P01 branches and do not earn clean published/head or P08 credit.",
+    "Final source qualification must include the subsequently published census and evidence records."
+  ]
+}

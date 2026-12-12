@@ -1,0 +1,183 @@
+"""Independent artifact checks for the five P03 native initialization schedules."""
+import base64
+import hashlib
+import json
+import re
+import uuid
+
+DIGESTS = {'PostgreSql': '09b689c3886cfebc4be682c404f27104721eda4a893e0bb65e64146e61f8f000',
+           'SqlServer': '530f917a54e378bc4826fddbfb4f732f4c2e07f7301ed59d4d6d3902882e69bc'}
+DIAGNOSTICS = {'PostgreSql': "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id.",
+               'SqlServer': "Applied SQL Server migration '001_initial' has a different content digest."}
+# Independently reviewed native catalog semantics for the separately pinned 001 sources.
+# Generated SQL constraint names, namespace and unstable OIDs were normalized by the native
+# fixture; columns, constraints, ordered index membership and sequence ownership remain.
+CATALOGS = {'PostgreSql': '76ecd9ffb4ba9524a48c5ffdc1fbf2adc2a39ede9c93a51fcf064acfe905fbc2',
+            'SqlServer': '874fd631ca51e97de6b1dcdec938be686dac13e8ec22e72ec6ef75c6711184cf'}
+
+
+def validate_work_frame(frame, sql, origin, binding, completed, require):
+    instance = origin['instanceId']
+    def rows(key): return [json.loads(r) for r in frame[key]]
+    if sql:
+        # Logical slices are emitted from this very native document; bind both representations.
+        documents = [r for r in rows('orcacore_provider_state') if r['state_key'] == 'workflow']
+        require(len(documents) == 1, 'P03 native workflow document missing')
+        payload = json.loads(documents[0]['payload_json'])
+        require(isinstance(payload, dict) and set(payload) == {k[len('doc:workflow:'):] for k in frame if k.startswith('doc:workflow:')} and
+                {'streams', 'startIdempotency', 'checkpoints', 'outbox'} <= set(payload), 'P03 native document member set mismatch')
+        canonical = lambda value: json.dumps(value, sort_keys=True, separators=(',', ':'))
+        for key, value in payload.items():
+            logical = rows('doc:workflow:' + key)
+            expected = value if isinstance(value, list) else [value]
+            require(sorted(map(canonical, logical)) == sorted(map(canonical, expected)), 'P03 native document/slice mismatch')
+        streams = rows('doc:workflow:streams')
+        require(len(streams) == 1 and streams[0]['instanceId'] == instance, 'P03 native START stream missing')
+        facts = streams[0]['events']
+        types = [r['eventType'] for r in facts]
+        starts = [json.loads(r['payload']) for r in facts if r['eventType'] == 'WorkflowStartedEvent']
+        bindings = rows('doc:workflow:startIdempotency'); checkpoints = rows('doc:workflow:checkpoints')
+        require(bindings == [binding], 'P03 native start binding mismatch')
+    else:
+        facts = sorted(rows('orcacore_events'), key=lambda r: r['version'])
+        types = [r['event_type'] for r in facts]
+        require(all(r['stream_id'] == instance for r in facts) and [r['version'] for r in facts] == list(range(1, len(facts) + 1)), 'P03 native START stream missing')
+        starts = [json.loads(r['payload']) for r in facts if r['event_type'] == 'WorkflowStartedEvent']
+        require(rows('orcacore_stream_heads') == [{'instance_id': instance, 'stream_version': 3 if completed else 1}], 'P03 native W mismatch')
+        fields = {'idempotencyKey': 'idempotency_key', 'instanceId': 'instance_id', 'definitionId': 'definition_id',
+                  'definitionVersion': 'definition_version', 'definitionFingerprint': 'definition_fingerprint', 'inputFingerprint': 'input_fingerprint'}
+        require(rows('orcacore_start_idempotency') == [{native: binding[field] for field, native in fields.items()}], 'P03 native start binding mismatch')
+        checkpoints = rows('orcacore_checkpoints')
+    expected_types = ['WorkflowStartedEvent', 'WorkflowCompletedEvent', 'WorkflowTerminalEvent'] if completed else ['WorkflowStartedEvent']
+    require(types == expected_types and len(starts) == 1 and all(starts[0][key] == origin[key] for key in
+        ['instanceId', 'eventId', 'commandId', 'causationId', 'definitionId', 'definitionVersion', 'definitionFingerprint',
+         'idempotencyKey', 'inputPayload', 'inputContentType', 'inputFingerprint']), 'P03 native origin/facts mismatch')
+    if completed:
+        require(len(checkpoints) == 1 and checkpoints[0]['instanceId' if sql else 'instance_id'] == instance and
+                checkpoints[0]['streamVersion' if sql else 'stream_version'] == 3 and checkpoints[0]['status'] == (4 if sql else 'Completed'), 'P03 native terminal checkpoint mismatch')
+        envelope = json.loads(base64.b64decode(checkpoints[0]['payload']))
+        require(envelope['instanceId'] == instance and envelope['planBinding']['definitionId'] == binding['definitionId'] and
+                envelope['planBinding']['planFingerprint'] == binding['definitionFingerprint'] and
+                base64.b64decode(envelope['output']['payload']) == b'42', 'P03 native terminal output mismatch')
+    else: require(not checkpoints, 'P03 unexpected seed checkpoint')
+
+
+def validate_initialization_output(text, provider, name, require):
+    lines = [l.split('=', 1)[1] for l in text.splitlines() if l.startswith('P03_RESULT=')]
+    require(len(lines) == 1, 'P03 missing/duplicate result')
+    data = json.loads(lines[0]); sql = provider == 'SqlServer'
+    schedule = ('AlteredDigest' if '.AlteredMigrationDigest_' in name else 'MigrationLock' if sql else
+                'JournalCreation' if 'JournalCreation' in name else 'UnappliedMigration')
+    require(data['provider'] == provider and data['schedule'] == schedule, 'P03 schedule identity mismatch')
+    if schedule == 'AlteredDigest':
+        require(data['expectedDigest'] == DIGESTS[provider] and re.fullmatch('[0-9a-f]{64}', data['badDigest']) and
+                data['badDigest'] != data['expectedDigest'], 'P03 digest identity mismatch')
+        require(data['diagnostic'] == DIAGNOSTICS[provider] and data['rejectedReady'] is False and
+                data['effectsBeforeHealthy'] == 0 and data['recoveredReady'] is True and data['effects'] == 1,
+                'P03 fail-closed readiness/recovery mismatch')
+        seed, rejected, recovered = data['seed'], data['rejected'], data['recovered']
+        require(len(seed) >= 8 and set(seed) == set(rejected) == set(recovered), 'P03 incomplete work frame')
+        journal = 'orcacore_migrations' if sql else 'orcacore_schema_migrations'
+        digest_field = 'content_digest' if sql else 'content_hash'
+        before_j = [json.loads(r) for r in seed[journal]]
+        bad_j = [json.loads(r) for r in rejected[journal]]
+        after_j = [json.loads(r) for r in recovered[journal]]
+        require(len(before_j) == 1 and before_j[0]['migration_id'] == '001_initial' and before_j[0][digest_field] == DIGESTS[provider], 'P03 original journal mismatch')
+        expected_bad = dict(before_j[0], **{digest_field: data['badDigest']})
+        require(bad_j == [expected_bad] and after_j == before_j and all(seed[k] == rejected[k] for k in seed if k != journal),
+                'P03 failed initializer changed admitted work')
+        origin, binding, seed_binding = data['seedOrigin'], data['binding'], data['seedBinding']
+        instance = str(uuid.UUID(data['instance'])); start = str(uuid.UUID(data['startEvent']))
+        require(origin['instanceId'] == binding['instanceId'] == seed_binding['instanceId'] == instance and origin['eventId'] == start and
+                origin['idempotencyKey'] == binding['idempotencyKey'] == seed_binding['idempotencyKey'] == data['key'], 'P03 original start owner mismatch')
+        for field in ['definitionId', 'definitionVersion', 'definitionFingerprint', 'inputFingerprint']:
+            require(origin[field] == binding[field] == seed_binding[field], 'P03 original start binding mismatch')
+        require(origin['inputPayload'] == base64.b64encode(b'41').decode() and origin['inputFingerprint'] == hashlib.sha256(b'41').hexdigest().upper(), 'P03 original input mismatch')
+        validate_work_frame(seed, sql, origin, seed_binding, False, require)
+        validate_work_frame(recovered, sql, origin, binding, True, require)
+        write, final = data['outbox'], data['finalContinuation']
+        payload = base64.b64decode(write['payload']); signal = json.loads(payload)
+        require(write['kind'] == 'continue' and write['dispatchAttempt'] == 0 and signal['instanceId'] == instance and signal.get('notBefore') is None,
+                'P03 eligible continuation mismatch')
+        key = 'doc:workflow:outbox' if sql else 'orcacore_outbox'
+        def selected(frame):
+            found = [r for r in map(json.loads, frame[key]) if (r['write']['outboxRecordId'] if sql else r['outbox_record_id']) == write['outboxRecordId']]
+            require(len(found) == 1, 'P03 original continuation missing/duplicate')
+            return found[0]
+        pending = selected(seed)
+        require(pending['state'] == (0 if sql else 'Pending') and pending['claimedUntil' if sql else 'claimed_until'] is None and
+                (pending['write']['dispatchAttempt'] if sql else pending['dispatch_attempt']) == 0 and
+                (pending['write']['payload'] if sql else pending['payload']) == write['payload'], 'P03 native pending work mismatch')
+        require(final == selected(recovered) and final['state'] == (1 if sql else 'Dispatched') and
+                (final['write']['dispatchAttempt'] if sql else final['dispatch_attempt']) == 1 and
+                (final['write']['payload'] if sql else final['payload']) == write['payload'] and
+                (final['instanceId'] if sql else final['instance_id']) == instance, 'P03 original continuation recovery mismatch')
+        require(data['finalFacts'].count('WorkflowStartedEvent') == data['finalFacts'].count('WorkflowCompletedEvent') == 1 and
+                data['finalFacts'].count('WorkflowTerminalEvent') == 1 and
+                data['seedControl'] == 'native eligible continuation absent rejected, exact rollback restored', 'P03 completion/seed control mismatch')
+    else:
+        schema, reference = data['schema'], data['reference']
+        require(schema == reference and all(isinstance(v, list) for v in schema.values()), 'P03 native schema/reference mismatch')
+        required = {'tables', 'columns', 'indexes', 'index_columns', 'identity', 'checks', 'foreign_keys'} if sql else {'tables', 'columns', 'constraints', 'indexes', 'sequences'}
+        require(set(schema) == required and len(schema['tables']) == (8 if sql else 27) and len(schema['columns']) > 40 and
+                len(schema['indexes']) >= (7 if sql else 28), 'P03 incomplete native schema')
+        require(hashlib.sha256(json.dumps(schema, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == CATALOGS[provider],
+                'P03 reviewed native catalog differs')
+        journal = [json.loads(r) for r in data['journal']]
+        require(journal == [{'migration_id': '001_initial', 'content_digest' if sql else 'content_hash': DIGESTS[provider]}], 'P03 migration journal mismatch')
+        require(data['startsJoined'] is True and data['schemaControl'] == 'required index absent rejected, restored accepted', 'P03 cleanup/schema control mismatch')
+        samples = [json.loads(r) for r in data['samples']]
+        id_key, tag_key = ('session_id', 'program_name') if sql else ('pid', 'application_name')
+        require(data['holder'] > 0 and len(samples) == 2 and len({s[id_key] for s in samples}) == 2 and all(s[id_key] > 0 and s[id_key] != data['holder'] for s in samples) and
+                len({s[tag_key] for s in samples}) == 2 and sorted(s[tag_key][:6] for s in samples) == ['p03-a-', 'p03-b-'], 'P03 native waiter identity mismatch')
+        if sql:
+            require(data['firstReady'] is True and data['secondReady'] is True and len({s['transaction_id'] for s in samples}) == 2 and
+                    all(s['transaction_id'] > 0 and s['request_owner_type'] == 'TRANSACTION' and s['request_mode'] == 'X' and
+                        s['request_status'] == 'WAIT' and s['resource_type'] == 'APPLICATION' and s['statement'] == 'xp_userlock' and
+                        'sys.sp_getapplock' in s['caller_statement'] and 'orcacore:migrations:' in s['resource_description'] for s in samples), 'P03 native SQL migration barrier mismatch')
+            require(len({s['resource_database_id'] for s in samples}) == 1 and samples[0]['resource_database_id'] > 0 and
+                    len({s['resource_description'] for s in samples}) == 1, 'P03 native SQL resource mismatch')
+            blockers = {s['session_id']: s['blocking_session_id'] for s in samples}
+            require(all(b == data['holder'] or blockers.get(b) == data['holder'] for b in blockers.values()), 'P03 native SQL blocker chain mismatch')
+        else:
+            target = 'orcacore_schema_migrations' if schedule == 'JournalCreation' else 'orcacore_events'
+            require(len({s['virtualtransaction'] for s in samples}) == 2 and all(s['virtualtransaction'] and s['xact_start'] and
+                    s['wait_event'] == 'advisory' and 'create table if not exists ' + target in s['query'] and
+                    data['holder'] in [int(v) for v in re.findall(r'\d+', s['blockers'])] for s in samples), 'P03 native PG barrier mismatch')
+            outcomes = data['nativeErrors']
+            require(len(outcomes) == 2 and {e['tag'] for e in outcomes} == {s[tag_key] for s in samples} and any(e['outcome'] == 'Ready' for e in outcomes), 'P03 first-start outcomes mismatch')
+            for e in outcomes:
+                require(e['ready'] is (e['outcome'] == 'Ready'), 'P03 first-start readiness mismatch')
+                if e['outcome'] != 'Ready':
+                    failure = e['failure']; stmt = failure['statement']
+                    require(e['outcome'] == 'NativeFailure' and e['sqlState'] == '23505' and failure['pid'] > 0 and
+                            e['tag'] + ' ' + str(failure['pid']) + ' STATEMENT:  ' + stmt in failure['lines'] and
+                            e['tag'] + ' ' + str(failure['pid']) + ' ERROR:  ' + e['sqlState'] + ': ' + e['messageText'] in failure['lines'] and
+                            e['tag'] + ' ' + str(failure['pid']) + ' DETAIL:  ' + e['detail'] in failure['lines'], 'P03 native PG error attribution mismatch')
+                    if e['constraintName'] == 'orcacore_schema_migrations_pkey':
+                        require(e['schemaName'] == 'p03_target' and e['tableName'] == 'orcacore_schema_migrations' and
+                                e['detail'] == 'Key (migration_id)=(001_initial) already exists.' and stmt.lower().startswith('insert into orcacore_schema_migrations '), 'P03 native PG journal loser mismatch')
+                    else:
+                        require(e['constraintName'] in ['pg_type_typname_nsp_index', 'pg_class_relname_nsp_index'], 'P03 unclassified native PG loser')
+                        obj = re.match(r'^create table if not exists (orcacore_schema_migrations|orcacore_events) \(', stmt, re.I)
+                        columns, table = ('typname, typnamespace', 'pg_type') if e['constraintName'] == 'pg_type_typname_nsp_index' else ('relname, relnamespace', 'pg_class')
+                        require(obj is not None and e['schemaName'] == 'pg_catalog' and e['tableName'] == table and
+                                e['detail'] == f"Key ({columns})=({obj[1]}, {data['namespaceId']}) already exists.", 'P03 native PG catalog loser mismatch')
+        cold = data['cold']
+        require(all(type(cold[key]) is int for key in ['effects', 'evaluationsAfterTerminalRetry', 'version']) and
+                cold['ready'] is True and cold['coldReaderReady'] is True and cold['input'] == 41 and cold['output'] == 42 and
+                cold['effects'] == cold['evaluationsAfterTerminalRetry'] == 2 and cold['retryWasExisting'] is True and
+                cold['status'] == 'Completed' and cold['version'] == len(cold['finalFacts']) and
+                cold['finalFacts'].count('WorkflowStartedEvent') == cold['finalFacts'].count('WorkflowCompletedEvent') == 1 and
+                cold['finalFacts'].count('WorkflowTerminalEvent') == 1 and
+                cold['origin']['instanceId'] == cold['instance'] and cold['origin']['idempotencyKey'] == cold['key'] and
+                cold['origin']['inputPayload'] == base64.b64encode(b'41').decode() and
+                cold['origin']['inputFingerprint'] == hashlib.sha256(b'41').hexdigest().upper(), 'P03 cold usable persistence mismatch')
+        speculative = cold['initSpeculation']
+        require(type(speculative['evaluationsBeforeCommit']) is int and type(speculative['preCommitW']) is int and
+                speculative['evaluationsBeforeCommit'] == 2 and speculative['actors'] == ['Hosted', 'Public'] and speculative['preCommitW'] == 1 and
+                speculative['checkpointAbsent'] is True and speculative['originBefore'] == cold['origin'] and
+                speculative['binding']['instanceId'] == cold['instance'] and speculative['binding']['idempotencyKey'] == cold['key'] and
+                all(speculative['binding'][key] == cold['origin'][key] for key in ['definitionId', 'definitionVersion', 'definitionFingerprint', 'inputFingerprint']),
+                'P03 speculative Init boundary mismatch')
+    return data

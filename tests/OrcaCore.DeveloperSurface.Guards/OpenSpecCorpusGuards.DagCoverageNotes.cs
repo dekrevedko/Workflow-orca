@@ -8,6 +8,7 @@ public sealed partial class OpenSpecCorpusGuards
     private static string BeforeDagCoveragePrereleaseNotes(string root, string path, string current, bool requireCurrent = false)
     {
         if (path != "docs/prerelease-notes.md") return current;
+        current = BeforeProviderWriteLifetimePrereleaseNotes(root, path, current, requireCurrent);
         current = BeforeDagCreationTimePrereleaseNotes(root, path, current, requireCurrent);
         const string manifest = "verification/tla/dag-coverage/G06-prerelease-note-successor.json";
         var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, manifest)));
@@ -47,4 +48,27 @@ public sealed partial class OpenSpecCorpusGuards
             "only the exact reviewed creation-time note may extend the G06 notes");
         return prior;
     }
+    private static string BeforeProviderWriteLifetimePrereleaseNotes(string root, string path, string current, bool requireCurrent)
+    {
+        const string manifest = "verification/tla/provider-fault-coverage/P04-prerelease-note-successor.json";
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, manifest)));
+        Sha256(text).Should().Be("df80a378c9ca2679a6442ae334d4f5c8919a95273ff7c7dc1a5c9d7761a4f835");
+        using var document = JsonDocument.Parse(text);
+        var row = document.RootElement;
+        row.GetProperty("schemaVersion").GetInt32().Should().Be(1);
+        row.GetProperty("path").GetString().Should().Be(path);
+        row.GetProperty("baseRevision").GetString().Should().Be("cf6de5a436f0ecf72c25ddd6ea37de60bd456022");
+        row.GetProperty("beforeSha256").GetString().Should().Be("2fbcb24e34d0c897d8e96a2ed9fd6027b1569252bd9dd4039239c330bdfeee06");
+        var after = row.GetProperty("afterSha256").GetString();
+        if (requireCurrent) Sha256(current).Should().Be(after,
+            "the live SQL failure note must retain its separately reviewed exact prefix");
+        if (Sha256(current) != after) return current;
+        var prepend = row.GetProperty("prepend").GetString();
+        prepend.Should().NotBeNullOrEmpty();
+        current.StartsWith(prepend!, StringComparison.Ordinal).Should().BeTrue();
+        var prior = current[prepend!.Length..];
+        Sha256(prior).Should().Be(row.GetProperty("beforeSha256").GetString());
+        return prior;
+    }
+
 }

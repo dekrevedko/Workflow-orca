@@ -1,0 +1,264 @@
+{
+  "case": "P03",
+  "status": "Local implementation and full prepared-source qualification approved; committed hosted/final campaign head remains P08",
+  "sourceKind": "prepared_working_tree",
+  "baseRevision": "93ae7eb5749cee7950435725747ccbd617bdd38c",
+  "sourceRevision": null,
+  "sourceInputsSha256": "fac2e13aea39c8792feb9d4692f3dae7b81d4eac1f3beec8a368fc021cd0679c",
+  "sourcePaths": 4623,
+  "reviewKind": "Same-authoring-session Astra 6.2 technical peer; not outside-author approval",
+  "design": {
+    "initialCheckpoint": "d4aeb23996508d8659ea774ebb8da1e0c52e2ced",
+    "initialDesignSha256": "37374023b9a228e6818d52a97d5874123e730d4d11ae0f460ccb199570ea8b9a",
+    "refinedDesignSha256": "adec146dbabfd77268b9d99f32912e22de0a3438d95cea82cddaf5a472f8b66e",
+    "refinement": "SQL wait queue ancestry is observed directly; two PG native catalog collision statements are precisely classified."
+  },
+  "reviews": {
+    "astra_resource_providers": "APPROVE native design refinement, implementation, five primary rows and two real digest-comparator removals/restored flanks",
+    "astra_resource_inventory": "APPROVE corrected source/compiled-owner/artifact gates, bookkeeping, prepared primary/source-control evidence and all eleven inherited regression rows"
+  },
+  "native": [
+    {
+      "provider": "PostgreSql",
+      "qualificationSha256": "c99575ef4d1f4928a0484d72ae9771c664a761435d4f7044a11068bb473170f2",
+      "trxSha256": "df527a974c9c2472f57fc87f7a83e03a2c8745854dbea5407c7461ff227ee7ca",
+      "counters": {
+        "total": "3",
+        "executed": "3",
+        "passed": "3",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "exactRows": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlInitializationFaultTests.CompetingFreshHosts_LeaveCompleteSchemaAndSupportColdRetry(schedule: \"UnappliedMigration\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlInitializationFaultTests.AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlInitializationFaultTests.CompetingFreshHosts_LeaveCompleteSchemaAndSupportColdRetry(schedule: \"JournalCreation\")"
+      ],
+      "commands": 5,
+      "outputDllHashes": 107
+    },
+    {
+      "provider": "SqlServer",
+      "qualificationSha256": "1369708eb0f412c28509166dbe19679bbdb3e37ffa0b311ca7a00bcc13ea96c7",
+      "trxSha256": "f0ab5f6d30bbd86f9ed0b17b6f1c1a4e0c195f20da60a171f1e04f475ca7efea",
+      "counters": {
+        "total": "2",
+        "executed": "2",
+        "passed": "2",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "exactRows": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerInitializationFaultTests.CompetingFreshHosts_WaitForNativeMigrationLock_ThenSupportColdRetry",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerInitializationFaultTests.AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork"
+      ],
+      "commands": 5,
+      "outputDllHashes": 107
+    }
+  ],
+  "artifactControls": {
+    "receiptSha256": "274c36d8636a92520e38e22442afb682185cd09f97594130a1bdd3a6fd4038ec",
+    "expectedNamedRejections": 48,
+    "restoredPositives": 48,
+    "originalPositives": 2,
+    "joinedLauncherProbes": 3,
+    "optimizedPythonRejected": true,
+    "ordinaryPythonNativeRanWithoutBytecodeDrift": true
+  },
+  "sourceControls": {
+    "receiptSha256": "027b117f1cd6f0cba2ba728c2b7349d8f18941d6654098040c04b26a8e84ad5e",
+    "sourceInputsSha256": "fac2e13aea39c8792feb9d4692f3dae7b81d4eac1f3beec8a368fc021cd0679c",
+    "actualComparatorRemovals": 2,
+    "namedFailure": "[P03.DigestRejection]",
+    "passingNativeFlanks": 4,
+    "reversePatchChecks": 2,
+    "sourceRestored": true
+  },
+  "inheritedRegressions": {
+    "receiptSha256": "8e1740c68c7d45765c17f3eb80709047386dcf050b7506e62885a65a879e8c3c",
+    "sourceInputsSha256": "fac2e13aea39c8792feb9d4692f3dae7b81d4eac1f3beec8a368fc021cd0679c",
+    "rows": 11,
+    "projects": [
+      {
+        "project": "OrcaCore.Providers.PostgreSql.Tests",
+        "names": [
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.InitialMigration_DefinesTheCompleteSchemaWithoutCompatibilityAlterTables",
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.InitializeAsync_AppliesRelationalSqlMigrations",
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.InitializeAsync_RejectsARewrittenAppliedMigration",
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.InitializeAsync_UsesTimeProviderForMigrationJournalTimestamps",
+          "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourcePoolStoreCertificationTests.InitializeAsync_CreatesOwnershipColumnsFromFirstCreate"
+        ],
+        "counters": {
+          "total": "5",
+          "executed": "5",
+          "passed": "5",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "trxSha256": "cf28b828feb198ee2ad7fa5259ef918e3f470c53e1609896556f58200a24a59c"
+      },
+      {
+        "project": "OrcaCore.Providers.SqlServer.Tests",
+        "names": [
+          "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderInfrastructureTests.MigrationJournal_IsIdempotentAndRejectsAnAppliedIdentifierWithDifferentContent"
+        ],
+        "counters": {
+          "total": "1",
+          "executed": "1",
+          "passed": "1",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "trxSha256": "8d816b8c27a7d1bd5c4f7f6c9afa20ac08dd016f39957c53b6e65e486a750798"
+      },
+      {
+        "project": "OrcaCore.Engine.Durable.Tests",
+        "names": [
+          "OrcaCore.Engine.Durable.Tests.Facade.DurableWorkflowCatalogTests.StagedBatch_PreflightsEveryDefinitionBeforeInstallingAny",
+          "OrcaCore.Engine.Durable.Tests.Facade.DurableWorkflowCatalogTests.StagedBatch_RejectsFingerprintConflictWithoutInstallingAnyDefinition"
+        ],
+        "counters": {
+          "total": "2",
+          "executed": "2",
+          "passed": "2",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "trxSha256": "a27efb64f4b3c0ed4544d709c48d182210930c3735a8bab2d7f8b4579197051c"
+      },
+      {
+        "project": "OrcaCore.Hosting.Tests",
+        "names": [
+          "OrcaCore.Hosting.Tests.WorkflowCatalogReadinessTests.DurableHost_RejectsAConflictingStagedBatchAtReadiness"
+        ],
+        "counters": {
+          "total": "1",
+          "executed": "1",
+          "passed": "1",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "trxSha256": "33c6c730b7d663e496d9cdef0f7470af9a3b6ff32980c8983d2461c4aaaad971"
+      },
+      {
+        "project": "OrcaCore.DeveloperSurface.Guards",
+        "names": [
+          "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.GuardDocumentationInputs_ExcludeHistoricalArchiveAndRecursiveDocsScans",
+          "OrcaCore.DeveloperSurface.Guards.RecoveryCrosswalkInfrastructureGuards.TestSourceInventory_AndEveryRetiredDeclarationHaveExactNonCreditedDispositions"
+        ],
+        "counters": {
+          "total": "2",
+          "executed": "2",
+          "passed": "2",
+          "failed": "0",
+          "error": "0",
+          "timeout": "0",
+          "aborted": "0",
+          "inconclusive": "0",
+          "passedButRunAborted": "0",
+          "notRunnable": "0",
+          "notExecuted": "0",
+          "disconnected": "0",
+          "warning": "0",
+          "completed": "0",
+          "inProgress": "0",
+          "pending": "0"
+        },
+        "trxSha256": "d5e8897180bd60792eb9bf5dda04900026448c97352a2279e225dd54e1d4ac78"
+      }
+    ]
+  },
+  "bookkeeping": {
+    "physicalFiles": 605,
+    "physicalDeclarations": 2056,
+    "activeFiles": 449,
+    "activeDeclarations": 1368,
+    "retiredRows": 866,
+    "retiredRowsUnchanged": true,
+    "digestOnlyLiveOutputs": 12,
+    "verifiedPins": {
+      "resource": 482,
+      "durable": 176
+    }
+  },
+  "archive": {
+    "path": "verification/tla/provider-fault-coverage/P03-prepared-evidence.zip",
+    "bytes": 577689,
+    "sha256": "8436ada6c233f919c61074f185d55d5f04d534bbd984d1f7ff805b0ddc3a6992",
+    "members": 114,
+    "indexedPayloads": 113
+  },
+  "limits": [
+    "Prepared bytes are fac2e13a, not source execution at parent 93ae7eb5 or the later report/commit. New report/plan/archive entries follow execution; final source qualification remains P08.",
+    "No provider/hosting runtime, public API or storage format change; no new model is needed for existing initialization/readiness conformance.",
+    "No universal both-hosts-first-start success guarantee. PG actual 23505 collision failures remain visible and attributable; complete schema and cold retry qualify the existing contract.",
+    "Catalog comparison pins reviewed normalized native semantics; generated names/namespace/native OIDs are normalized, data-bearing defaults/constraints/index membership and sequence ownership are retained.",
+    "Output DLL hashes identify built outputs, not all loaded binaries. P03 does not establish DB reboot, backup, mixed-fleet compatibility or production deployment."
+  ]
+}

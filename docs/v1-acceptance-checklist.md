@@ -30,11 +30,34 @@ each exit.
   a new workflow or DAG definition version and how 1.x deprecations will be
   handled. Compare the candidate's compiled public surface and package graph
   against the approved declarations.
-- [ ] Decide which persisted checkpoints, events, governance records, and schemas
-  carry forward. A fresh 1.0 store is the proposed greenfield starting point.
-  If preview data must survive, identify the exact supported versions and
-  rehearse a migration with live durable state. Document old-writer fencing,
-  unsupported format diagnostics, restore, and rollback steps.
+- [x] Select a fresh PostgreSQL schema for 1.0. Use same-version backup and
+  restore with the recorded packages and workflow and DAG definitions. Preview
+  state migration, mixed-version writers and cross-version restore require
+  separate qualification.
+- [x] Rehearse the PostgreSQL cold cutover from published preview.4 to private
+  candidate 1.0.0-rc.p06. The receipt records writer fencing, incompatible
+  bindings, pre-admission rollback and drained same-version restore.
+  [P06 qualification](../verification/tla/provider-fault-coverage/P06-qualification.json)
+
+### Initial PostgreSQL cutover policy
+
+1. Stop preview ingress, drain and reconcile admitted work, and stop and fence
+   every preview writer, including background workers and operator tooling.
+   Retain a backup of the fenced preview store with its package and definition
+   identities. Provision a separate empty PostgreSQL schema with credentials
+   scoped to the 1.0 deployment.
+2. Preflight the new deployment against its empty schema before opening 1.0
+   ingress. Reject incompatible catalog, schema and definition bindings
+   before running workflow instructions or changing committed work.
+   The new 1.0 schema starts with its own checkpoints, journals, queued work
+   and governance records.
+3. Before admitting 1.0 work, rollback may resume the fenced preview deployment
+   with its original store and binaries after fencing the 1.0 side. Once 1.0
+   admits work, recovery uses the matching 1.0 packages and definitions with a
+   fenced same-version backup restored into an empty schema. Fence the source
+   writers and keep restored workers and ingress stopped until admissions
+   and external effects after the backup boundary have been reconciled.
+   Keep the deployment stopped if the lost interval cannot be reconciled.
 
 ## PostgreSQL deployment and recovery
 

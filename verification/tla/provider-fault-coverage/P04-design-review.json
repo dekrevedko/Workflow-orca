@@ -1,0 +1,22 @@
+{
+  "case": "P04",
+  "status": "Prospective exact design approved; implementation/native execution pending",
+  "source": "8b6f7aafdcb7f549cca087f96e5aebab7bbd2eb2",
+  "designSha256": "5b8092ac9e95ef3bfc130dfb3253895a806e65d715a36df9ee1371d26ea8393b",
+  "reviewKind": "Same-authoring-session Astra 6.2 technical peer; not outside-author approval",
+  "reviews": {
+    "astra_resource_formal": "APPROVE exact two-controller schedule and reuse of continuation-lease model",
+    "astra_resource_providers": "APPROVE native feasibility and explicit client/DB/claim authority boundaries"
+  },
+  "implementationConstraints": [
+    "Preserve original live A provider object, original connection string and verified identical mapped host endpoint across native restart. Use an owned stable published port; disable diagnostic pooling/connect retries.",
+    "Use dedicated owned named volumes and user databases; never stop the shared SQL fixture or developer containers. Inspect exact container/image/mount and actual native engine boot.",
+    "Bind actual public START/Continue ID; restrict claims exactly to Continue to exclude lifecycle/canary outbox entries. Use representable whole-second T0 and actual native stored expiry.",
+    "Cold public retry must return WasExisting=true, original InstanceId and output42 with exactly one independent author entry and native completion/terminal facts.",
+    "Wrong-store negative reads a real independent database/marker on the engine and the restored original positive; boot negative uses a real reconnect while engine is still unchanged.",
+    "After SIGKILL require native transport failure rather than session-KILL-specific 596/57P01; disarm persisted trigger only after the raw restart-only comparison through a fresh connection.",
+    "Keep stale release and mark named assertions separate for all four comparator mutations, while B owns the nonterminal row.",
+    "Use fresh bounded cleanup and join pending writers before removing only owned resources."
+  ],
+  "next": "Implement P04 controllers and independently qualify native crash and stale-attempt controls"
+}

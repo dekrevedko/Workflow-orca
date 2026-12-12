@@ -1,0 +1,432 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-12-12T05:37:17.236934+00:00",
+  "productProducer": "381b7dcac360eac3e55cab5f86c27b2419cceec9",
+  "packageVersion": "0.0.0-phase0",
+  "preparedHarness": {
+    "eng/qualification/PostgreSqlRecovery/Recovery.csproj": "1b5582e578adb1dd68baeacfaf882db4b23a916ce3c01aba8b777dd608ed7649",
+    "eng/qualification/PostgreSqlRecovery/Program.cs": "6aa512bb4f788eef989ebc8ada80921e96b545a65151e74f9b0d911def114330",
+    "scripts/verification/provider_recovery_qualification.py": "bef7acd60c17282c8f42e8566e3f650e48c3c1cbc85142476457f2c2716f4e50",
+    "scripts/verification/provider_binding_qualification.py": "d558096026bdfda05b2617e42bc0f882ecff106cc7269de0f443da48e7f07086",
+    "verification/tla/provider-fault-coverage/P07-test-design.md": "b7e04b5a87c962eab1c4df96ba470bfc33a94ac3fa043d734cef5c7c0e634581",
+    ".github/workflows/provider-fault-deployment.yml": "80aeef864e5648eef99ce89f87c1070a53572bd8a2795ef9ce0ea1ddac8ba168"
+  },
+  "qualification": {
+    "controls": [
+      {
+        "decision": "ExpectedRed",
+        "name": "conflicting-effect-content",
+        "property": "P07_EFFECT_MISMATCH",
+        "scope": "actual SQL sink method used by the public dispatcher"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "missing-fence",
+        "property": "P07.FencedSource",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "foreign-store",
+        "property": "P07.ExactIndependentArchive",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "foreign-archive",
+        "property": "P07.ExactIndependentArchive",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "altered-restore-frame",
+        "property": "P07.PreProviderExactRestore",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "unknown-admission",
+        "property": "P07.KnownLostInterval",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "unknown-external-effect",
+        "property": "P07.KnownLostInterval",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "omitted-actual-A-loss",
+        "property": "P07.KnownLostInterval",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "omitted-actual-C-effect",
+        "property": "P07.KnownLostInterval",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "changed-A-route-payload",
+        "property": "P07.KnownLostInterval",
+        "scope": "controller admission interlock"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "changed-pre-provider-checkpoint",
+        "property": "P07.PreProviderRestoreEquality orcacore_checkpoints",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "reset-absolute-deadline",
+        "property": "P07.PhysicalOriginalDeadline",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "wrong-held-ticket",
+        "property": "P07.PublicDiagnosticNativeBinding",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "duplicate-physical-entry",
+        "property": "P07.NoDuplicatePhysicalInvocation",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "duplicate-logical-effect",
+        "property": "P07.SingleRetainedLogicalEffect",
+        "scope": "captured-evidence sensitivity"
+      },
+      {
+        "decision": "ExpectedRed",
+        "name": "lost-original-history",
+        "property": "P07.ImmutableOriginalHistory orcacore_events",
+        "scope": "captured-evidence sensitivity"
+      }
+    ],
+    "decision": "passed",
+    "physicalEntries": 4,
+    "roles": 11,
+    "scope": "Installed current-package ordinary A/B plus C publication; independent same-version PostgreSQL cold restore, controller admission interlock"
+  },
+  "reviewModel": "gpt-6.3-astra",
+  "reviewScope": "Same-authoring-session technical reviews; no outside-author approval or independent operator decision",
+  "build": {
+    "configuration": "Release -warnaserror",
+    "warnings": 0,
+    "errors": 0
+  },
+  "sourceStore": {
+    "container": "e89a2cb0f73e497b5d3529d81e8c61b6c7cfcc219c25439ca1dfd9a39d5e09e8",
+    "dataMounts": [
+      {
+        "Destination": "/var/lib/postgresql/data",
+        "Name": "fcef7a7d3552fbe35cb73f688e8d826b949afec5a31781f4dfc117b6022d7107",
+        "Source": "/var/lib/docker/volumes/fcef7a7d3552fbe35cb73f688e8d826b949afec5a31781f4dfc117b6022d7107/_data",
+        "Type": "volume"
+      }
+    ],
+    "database": "postgres",
+    "databaseOid": 5,
+    "image": "sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317",
+    "schema": "p07_workflows",
+    "serverVersionNum": 170010,
+    "system": "7718286881409667110",
+    "writerRole": "binding_app"
+  },
+  "targetStore": {
+    "container": "0aca575a18574835b6d68b6cb75dd73739dd155bfa73da52d9acdc1cd249a436",
+    "dataMounts": [
+      {
+        "Destination": "/var/lib/postgresql/data",
+        "Name": "7733eefe85a09e8aaf951592c28560bc86b3a946fcf783388e8f5399843f23ff",
+        "Source": "/var/lib/docker/volumes/7733eefe85a09e8aaf951592c28560bc86b3a946fcf783388e8f5399843f23ff/_data",
+        "Type": "volume"
+      }
+    ],
+    "database": "postgres",
+    "databaseOid": 5,
+    "image": "sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317",
+    "schema": "p07_workflows",
+    "serverVersionNum": 170010,
+    "system": "7718286925880160295",
+    "writerRole": "binding_app"
+  },
+  "archive": {
+    "bytes": 76571,
+    "command": [
+      "docker",
+      "exec",
+      "e89a2cb0f73e497b5d3529d81e8c61b6c7cfcc219c25439ca1dfd9a39d5e09e8",
+      "pg_dump",
+      "-U",
+      "postgres",
+      "-d",
+      "postgres",
+      "--schema",
+      "p07_workflows",
+      "--format=custom",
+      "--no-owner",
+      "--no-privileges",
+      "-f",
+      "/codex_scratch/Workflow-orca/p07/admitted.dump"
+    ],
+    "nativeExit": 0,
+    "nativeSha256": "9ba5a45f79ff9e5f7c05f5325e2110fc739624b57dc9f4a5181f891cb9b86eed",
+    "sha256": "9ba5a45f79ff9e5f7c05f5325e2110fc739624b57dc9f4a5181f891cb9b86eed"
+  },
+  "identities": {
+    "A": "01a268bf-70c4-7546-a0cd-90b31bdfab2d",
+    "B": "01a268bf-7541-7ffb-8f03-8e6c7fef04ca",
+    "C": "01a268bf-7623-7e4a-898f-3b1bd8c25153",
+    "PublicationDefinition": "4ca670a2-fb1b-4d7c-900a-011199207002",
+    "PublicationFingerprint": {
+      "Value": "D9A671C0570C7718F32BD61D98A8FC0F008E649EBC66884E18C78C37E5AF12C4"
+    },
+    "ResourceDefinition": "4ca670a2-fb1b-4d7c-900a-011199207001",
+    "ResourceFingerprint": {
+      "Value": "1246F710E7FF0153E60E9E655A7793AC9669F16FE19266DC874D0193C49A04A7"
+    }
+  },
+  "workers": [
+    {
+      "pid": 40668,
+      "ready": true,
+      "joined": true,
+      "nativeExit": 0,
+      "physicalEntries": [
+        "target-A-resume",
+        "target-B-enter",
+        "target-B-resume"
+      ],
+      "acceptedEffectDeliveries": 1,
+      "warmOutputReads": [
+        "output-41",
+        "output-42",
+        "output-43"
+      ]
+    },
+    {
+      "pid": 68368,
+      "ready": true,
+      "joined": true,
+      "nativeExit": 0,
+      "physicalEntries": [],
+      "acceptedEffectDeliveries": 0,
+      "warmOutputReads": []
+    }
+  ],
+  "roles": [
+    {
+      "role": "preflight",
+      "pid": 34548,
+      "nonce": "496ae27a768a4d4b8dcfa9aae2fb9a6f",
+      "joined": true,
+      "nativeExit": 0,
+      "killedOnFailure": false
+    },
+    {
+      "role": "seed",
+      "pid": 64116,
+      "nonce": "4ae75aede6874f66812fc4201eb962fc",
+      "joined": true,
+      "nativeExit": 0,
+      "killedOnFailure": false
+    },
+    {
+      "role": "ingress",
+      "pid": 9000,
+      "nonce": "59b29ccedf034763bed805db27fae828",
+      "joined": true,
+      "nativeExit": 0,
+      "killedOnFailure": false
+    },
+    {
+      "role": "probe",
+      "pid": 25420,
+      "nonce": "532f837408094becbeec60517a6c85d3",
+      "joined": true,
+      "nativeExit": 0,
+      "killedOnFailure": false
+    },
+    {
+      "role": "ingress",
+      "pid": 61616,
+      "nonce": "3bf3dc1a16cd43fe8c68b186c0a8e99b",
+      "joined": true,
+      "nativeExit": 0,
+      "killedOnFailure": false
+    },
+    {
+      "role": "ingress",
+      "pid": 29072,
+      "nonce": "dbe9fd9f5b7049e88ae8f3e6ad7526c1",
+      "joined": true,
+      "nativeExit": 0,
+      "killedOnFailure": false
+    },
+    {
+      "role": "compatible",
+      "pid": 40668,
+      "nonce": "b5ce5aacf25945bbad0b2684e36c13b4",
+      "joined": true,
+      "nativeExit": 0,
+      "killedOnFailure": false
+    },
+    {
+      "role": "compatible",
+      "pid": 68368,
+      "nonce": "faea3aa7e7ed40c996d7bf866e358190",
+      "joined": true,
+      "nativeExit": 0,
+      "killedOnFailure": false
+    },
+    {
+      "role": "cold",
+      "pid": 72560,
+      "nonce": "97a6c4a827e0433ab8bf7f9916dafcc7",
+      "joined": true,
+      "nativeExit": 0,
+      "killedOnFailure": false
+    },
+    {
+      "role": "cold",
+      "pid": 68152,
+      "nonce": "05fe7cce303f4552895f07e3819191b9",
+      "joined": true,
+      "nativeExit": 0,
+      "killedOnFailure": false
+    },
+    {
+      "role": "cold",
+      "pid": 8984,
+      "nonce": "f297a025bb6c448dbbd70e1e5585aad4",
+      "joined": true,
+      "nativeExit": 0,
+      "killedOnFailure": false
+    }
+  ],
+  "packages": {
+    "OrcaCore": {
+      "sourceRevision": "381b7dcac360eac3e55cab5f86c27b2419cceec9",
+      "packageSha256": "f64bcbd814ddce2e5083ab25b625f2f7661fde9375bc35d1098ff5f584160649",
+      "assemblySha256": "b2c68c113ea81ba2c9db8a7b4098a7cd3f91644a6d4e2004b9950c3ac64ed1fd",
+      "assemblyMvid": "9f9c5aa2-c257-4559-acd0-fc88a74923a7"
+    },
+    "OrcaCore.Core": {
+      "sourceRevision": "381b7dcac360eac3e55cab5f86c27b2419cceec9",
+      "packageSha256": "6566cff258f75b59ba1685d76d58bfe82b61d37d254641f3f91ec0d7cae0aac1",
+      "assemblySha256": "6eee8de35e8bba213873e7975439d4774d043b36b4e34f551992d736269e9f00",
+      "assemblyMvid": "e7680f50-e519-4a93-8295-2da4eb454218"
+    },
+    "OrcaCore.Dag": {
+      "sourceRevision": "381b7dcac360eac3e55cab5f86c27b2419cceec9",
+      "packageSha256": "f2ab23739fb0f7e0b2a8a76c2f3d6e33489683ccf6bccec29fe420d3d400f5f9",
+      "assemblySha256": "f1f82573d96ee93ee4f12dfe28370c5a71238a80908bb855cfb9a7d3698df7be",
+      "assemblyMvid": "53ad9fef-757c-4d2d-8c99-523f9e7dea18"
+    },
+    "OrcaCore.Dag.Hosting": {
+      "sourceRevision": "381b7dcac360eac3e55cab5f86c27b2419cceec9",
+      "packageSha256": "f994f8c45e2569d69c32d56b26140321a8061d182aaf2a8b4f121135f5836049",
+      "assemblySha256": "e1b3fb025d7562f52c76fe1ce0c50ef083b4827de260fd891019a1bf3132db0b",
+      "assemblyMvid": "f2f7b751-3010-4bd7-b241-ffc0bb9f151e"
+    },
+    "OrcaCore.Durable.Hosting": {
+      "sourceRevision": "381b7dcac360eac3e55cab5f86c27b2419cceec9",
+      "packageSha256": "15cb8de55091f8c6c8bea45f08101bf940203670e2583c33a7adabbff6acc9fb",
+      "assemblySha256": "642be38280357f9c816beec176ca11895b83c7be867bac5671e7ec90ceeb8d3f",
+      "assemblyMvid": "c39ec61e-4198-4d9a-83d9-de1ea623e976"
+    },
+    "OrcaCore.Engine.Durable": {
+      "sourceRevision": "381b7dcac360eac3e55cab5f86c27b2419cceec9",
+      "packageSha256": "d1bb40303618fb3a130d85532af516f3c10ca121d0c2de093a6fa0da962d92de",
+      "assemblySha256": "1b3a81c33d939b5655abe6b91c1413a2e5172b83a22490df4bce0c91cb924cd4",
+      "assemblyMvid": "e3a10016-b863-4bae-a835-4e6d33c126e9"
+    },
+    "OrcaCore.Engine.Ephemeral": {
+      "sourceRevision": "381b7dcac360eac3e55cab5f86c27b2419cceec9",
+      "packageSha256": "ce80535dc910ed2174a170c97c895503bf92d8e65ec2b191175816957159b711",
+      "assemblySha256": "f6ac7b58cb620a0ec460a900e6102542a1c441d548261509f2d4b481cda781f7",
+      "assemblyMvid": "a500eb93-cd55-4cd3-9fbe-94bf9cce10b9"
+    },
+    "OrcaCore.Provider.Abstractions": {
+      "sourceRevision": "381b7dcac360eac3e55cab5f86c27b2419cceec9",
+      "packageSha256": "b36900a0cd3c3757ccad5161e114569498a0977b0a7538fe75f9df191dfd27de",
+      "assemblySha256": "ee72a92fc504c4ef8e38efd2ec0d3d25cacfdbbbdb99b222f4a62925f2a04372",
+      "assemblyMvid": "da57b0ac-c30f-405b-9d69-3975f315be0d"
+    },
+    "OrcaCore.Providers.InMemory": {
+      "sourceRevision": "381b7dcac360eac3e55cab5f86c27b2419cceec9",
+      "packageSha256": "cefdb0567fe4a8032675ca6c4bd310284a1b7fa9d511bb802b9142fdd1368485",
+      "assemblySha256": "78085dd4229d7f3aaaa576ed78d24e6c401378586934efdb54fd77ec4478c289",
+      "assemblyMvid": "01583388-3d68-4b19-b5ba-80ae863bb100"
+    },
+    "OrcaCore.Providers.PostgreSql": {
+      "sourceRevision": "381b7dcac360eac3e55cab5f86c27b2419cceec9",
+      "packageSha256": "64185928df6d837d174dd552b2ddcb52ded710e8d413fd0adf2c24b068f17b6b",
+      "assemblySha256": "b66858eed9718fc1c6992dc1607bc0f99e20e6bcf428f542694faccb122d69a4",
+      "assemblyMvid": "9d5075da-32cf-4a72-92be-e3ab8bcb2f13"
+    },
+    "OrcaCore.Providers.SqlServer": {
+      "sourceRevision": "381b7dcac360eac3e55cab5f86c27b2419cceec9",
+      "packageSha256": "1812bcd60721a69a9839917e841f2124bcf3b948f18206672ced4e10f937583d",
+      "assemblySha256": "977250bb36300c9a4bab326aa5ae522a7bc2b860d65eaf19a3b71498e8b78470",
+      "assemblyMvid": "6b71ba47-33e5-4040-894b-954f14df92c3"
+    },
+    "OrcaCore.Runtime.Protocol": {
+      "sourceRevision": "381b7dcac360eac3e55cab5f86c27b2419cceec9",
+      "packageSha256": "8c5734637ad1e6a44d7bfd72a56c90b4800785e548d643f349f5affcd7952763",
+      "assemblySha256": "4a2640d9470815ffac0eacc15453a3b843ba20eeceb36eaa01e17cd46b7c7f17",
+      "assemblyMvid": "767c9e89-751f-421c-b235-76e678a49f16"
+    }
+  },
+  "cleanup": [
+    {
+      "container": "e89a2cb0f73e497b5d3529d81e8c61b6c7cfcc219c25439ca1dfd9a39d5e09e8",
+      "removed": true
+    },
+    {
+      "container": "0aca575a18574835b6d68b6cb75dd73739dd155bfa73da52d9acdc1cd249a436",
+      "removed": true
+    }
+  ],
+  "timerScope": {
+    "passiveFutureRows": 2,
+    "activeRuntimeTimers": 0,
+    "eventualCleanupExecuted": false
+  },
+  "evidence": {
+    "path": ".codex-run/provider-fault/resume-2026-12-11/P07-admitted-recovery-local-evidence.zip",
+    "sha256": "0a4f5bf4a0ad9406e4336952c9d2de0515a031ee55f3a376711e4d8ae2ca5d5a",
+    "bytes": 3790563,
+    "members": 167
+  },
+  "limits": [
+    "The scripted reconciliation decision is not independently authored operator approval",
+    "Nine manifest sensitivities, six captured-evidence controls and one actual sink mismatch are distinct from native NOLOGIN refusals and restore equality",
+    "Two target processes were ready and joined; actual physical/delivery/read participation is listed per PID without a native race claim",
+    "Retains two passive future scheduler handoffs; eventual due-time cleanup was not executed",
+    "Ordinary A/B plus C publication complements historical DAG/load qualification; no repeat of historical timings or runs",
+    "No production, PITR, RPO/RTO, mixed version, cross-version restore, quarantine or post-admission downgrade credit",
+    "Hosted final-source P07 remains P08"
+  ],
+  "preparedReview": {
+    "path": "C:\\codex_scratch\\Workflow-orca\\provider-fault-2026-12-11\\astra63-p06-p07\\P07-prepared-review.json",
+    "sha256": "1361b891e76c05d7883b298d6ec806ea573e1961fbc63d9356fc9bede712c9e9",
+    "decision": "Approved exact prepared implementation and evidence"
+  },
+  "sharedP06Regression": {
+    "receipt": ".codex-run/provider-fault/resume-2026-12-11/p06-shared-regression/qualification.json",
+    "sha256": "bc31b5bb50310a43de6901b5353663a25f7c16b85b98bef4162d6e9047164427",
+    "decision": "passed",
+    "arms": 2,
+    "artifactControls": 14,
+    "roles": 10
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "case": "P04",
+  "status": "Prospective native-route refinement approved; revised implementation/execution pending",
+  "source": "56c20951c5ce685e8e01f445ef42e7892bc673c5",
+  "designSha256": "798c0288d56698de10408eccb62f1a9ddc0f4ee0a5dfe238cadeeced458d0947",
+  "reviewKind": "Same-authoring-session Astra 6.2 technical peer; not outside-author approval",
+  "reviews": {
+    "astra_resource_formal": "APPROVE stable Docker-assigned frontend while independently proving actual DB crash/recovery",
+    "astra_resource_providers": "APPROVE forwarding alias/native endpoint APIs on both installed Testcontainers versions"
+  },
+  "conditions": [
+    "Forwarder ID/image/running/actual host-port must stay fixed; additionally require identical State.StartedAt and RestartCount at all three samples.",
+    "Retain actual network ID, native DB alias and inspected forwarder command. Do not bind an old database IP or compare stopped endpoint IPs.",
+    "Failed login through the live route proves client observation; identify database cause independently through DB exit137, actual writer failure and changed native boot on original volume/database marker.",
+    "Only original clients finish before the owned route/database/network/volume are disposed. Prior failed port attempts remain unqualified setup records."
+  ]
+}

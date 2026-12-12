@@ -1,0 +1,364 @@
+{
+  "case": "P04 Linux transport refinement",
+  "status": "Reviewed local checkpoint; clean hosted Linux branch observations pending",
+  "baseRevision": "9687df8d66679a8f8d2b316f9afc1c26b1fa9ba5",
+  "executedSourceKind": "prepared_working_tree",
+  "sourceInputsSha256": "01a9a8868d9fcbb4ee25a8fd400f524f022968cfd65bfeee716dcbb38b18faa5",
+  "sourceFiles": 4653,
+  "preparedPacket": {
+    "path": "verification/tla/provider-fault-coverage/P04-linux-refinement-prepared-evidence.zip",
+    "sha256": "ab551afe5f2215f1a883cc506b2d9c331e2415c905b85c191f75bd9df8084043",
+    "bytes": 837081,
+    "members": 115,
+    "verified": true
+  },
+  "primaryCounters": {
+    "pg": {
+      "total": "1",
+      "executed": "1",
+      "passed": "1",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "sql": {
+      "total": "1",
+      "executed": "1",
+      "passed": "1",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    }
+  },
+  "nativeAttemptMutants": 4,
+  "passingNativeFlanks": 8,
+  "artifactControlRecords": 108,
+  "launcherControls": 3,
+  "evidenceReview": {
+    "verdict": "APPROVED for local prepared-source P04 refinement checkpoint. Clean committed Linux qualification and P08 remain open.",
+    "baseRevision": "9687df8d66679a8f8d2b316f9afc1c26b1fa9ba5",
+    "sourceKind": "prepared_working_tree",
+    "sourceRevision": null,
+    "sourceInputsSha256": "01a9a8868d9fcbb4ee25a8fd400f524f022968cfd65bfeee716dcbb38b18faa5",
+    "sourceFilesInManifest": 4653,
+    "reviewedFiles": {
+      "scripts/verification/provider_restart_validation.py": "340302341fe804f6f449bdcb2d343595fbe9534dbb7be8312cfc0704be1a4857",
+      "scripts/verification/provider_restart_gate_controls.py": "4a56d70e44774a2a1c962f6c0ad115c92137bbcf87d1bb8990efa48467f95b80",
+      "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDatabaseRestartTests.cs": "d1b8b66fb6e0bd19d7d81ea51952de8409860007aa58a25eeb2bff91ea2c746f",
+      "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDatabaseRestartTests.cs": "61393144da645690a5c1a14313a6f5478a0b50bcd76d4aec8a2b5bf45c7e58e3",
+      "docs/implementation/tla-provider-fault-deployment-plan-2026-12-06.md": "d55155990dac74c030d6bcdf20b4ce3d545ca9ecd0e0fc90d5d29a57c105894c",
+      "verification/tla/provider-fault-coverage/P04-linux-transport-refinement.md": "8d057d63bfadf89393d64848b80a601c9bbc41c263a770f98286720d3f7c9632"
+    },
+    "correctedPlan": "Corrected UTF-8 punctuation. Delta from HEAD is solely the worktree-path replacement and resume paragraphs.",
+    "native": {
+      "PostgreSql": {
+        "trxSha256": "527d1b264cef02c0125748af25c566a0ec66f20a09241e070906d6826b0402c7",
+        "writer": {
+          "writerType": "Npgsql.NpgsqlException",
+          "writerCause": "System.IO.IOException",
+          "writerServerDiagnostic": null
+        },
+        "outage": {
+          "outageType": "Npgsql.NpgsqlException",
+          "outageCause": "System.IO.EndOfStreamException"
+        },
+        "crashExit": 137,
+        "bootChanged": true,
+        "retainedFrameEqual": true,
+        "qualificationSha256": "4a88d8f816795a6122633b5ba47c75426e22f34195681b6734dffbc325b5bdd1"
+      },
+      "SqlServer": {
+        "trxSha256": "bad5f82438d42f1a52af3c7a000360605607b2100086f7c1ce7d9d01aa6076f2",
+        "writer": {
+          "writerInnerExceptionType": "System.ComponentModel.Win32Exception",
+          "writerErrors": [
+            {
+              "number": 10054,
+              "class": 20,
+              "state": 0,
+              "message": "A transport-level error has occurred when receiving results from the server. (provider: TCP Provider, error: 0 - An existing connection was forcibly closed by the remote host.)"
+            }
+          ]
+        },
+        "outage": {
+          "outageType": "Microsoft.Data.SqlClient.SqlException",
+          "outageInnerExceptionType": "System.ComponentModel.Win32Exception",
+          "outageErrors": [
+            {
+              "number": 10054,
+              "class": 20,
+              "state": 0,
+              "message": "A connection was successfully established with the server, but then an error occurred during the pre-login handshake. (provider: TCP Provider, error: 0 - An existing connection was forcibly closed by the remote host.)"
+            }
+          ]
+        },
+        "crashExit": 137,
+        "bootChanged": true,
+        "retainedFrameEqual": true,
+        "qualificationSha256": "40e87e08d803c3163b62c928cad907ea98c87861e528ca12e34a9dc84db2031f"
+      }
+    },
+    "artifactControls": {
+      "receiptSha256": "984b4bb01e685ba7957214d609d481571dc0b4137ad603d9d1231aa5a8481396",
+      "expectedRejections": 106,
+      "restoredPositives": 2,
+      "breakdown": {
+        "PostgreSql": 49,
+        "SqlServer": 57
+      },
+      "launcherExitTimeoutJoined": [
+        [
+          0,
+          false,
+          true
+        ],
+        [
+          7,
+          false,
+          true
+        ],
+        [
+          1,
+          true,
+          true
+        ]
+      ]
+    },
+    "attemptControlsReceiptSha256": "a0b1bc9c5194a3aa73a395f7d99ef00876c5b538e1cc0496217468bf6654c4b3",
+    "sourceControlTriples": {
+      "PostgreSqlReleaseAttemptIgnored": {
+        "before": {
+          "trxSha256": "883d6f95143fa4432d4fd77f8780936bb273eb2b9526b9875d623b01e150b982",
+          "writer": {
+            "writerType": "Npgsql.NpgsqlException",
+            "writerCause": "System.IO.IOException",
+            "writerServerDiagnostic": null
+          },
+          "outage": {
+            "outageType": "Npgsql.NpgsqlException",
+            "outageCause": "System.IO.EndOfStreamException"
+          },
+          "crashExit": 137,
+          "bootChanged": true,
+          "retainedFrameEqual": true
+        },
+        "mutant": {
+          "trxSha256": "265471a97310171ec07996e016eb38198096fe88667a5e9021b711ef1b538c99",
+          "failure": "[P04.StaleRelease] Old A cannot release the live B claim."
+        },
+        "after": {
+          "trxSha256": "f9cb894877a2c71aa2190437a30a0126d7d363d54188c67372cdd03fbecf8c5d",
+          "writer": {
+            "writerType": "Npgsql.NpgsqlException",
+            "writerCause": "System.IO.IOException",
+            "writerServerDiagnostic": null
+          },
+          "outage": {
+            "outageType": "Npgsql.NpgsqlException",
+            "outageCause": "System.IO.EndOfStreamException"
+          },
+          "crashExit": 137,
+          "bootChanged": true,
+          "retainedFrameEqual": true
+        }
+      },
+      "PostgreSqlMarkAttemptIgnored": {
+        "before": {
+          "trxSha256": "c21e7181d15e65d80beb5572b7f50cfc374068c1cc4734ba9dd8b8c390e111c5",
+          "writer": {
+            "writerType": "Npgsql.NpgsqlException",
+            "writerCause": "System.IO.IOException",
+            "writerServerDiagnostic": null
+          },
+          "outage": {
+            "outageType": "Npgsql.NpgsqlException",
+            "outageCause": "System.IO.EndOfStreamException"
+          },
+          "crashExit": 137,
+          "bootChanged": true,
+          "retainedFrameEqual": true
+        },
+        "mutant": {
+          "trxSha256": "2767835add5c4b4d66489fdd5a8bdd1fb0fd16cea32e38c331845eb6adaa466d",
+          "failure": "[P04.StaleMark] Old A cannot mark the live B claim."
+        },
+        "after": {
+          "trxSha256": "6bd2974d71be167c27f1936502447d010deb12ad3e7ad09b072206e38e338ff4",
+          "writer": {
+            "writerType": "Npgsql.NpgsqlException",
+            "writerCause": "System.IO.IOException",
+            "writerServerDiagnostic": null
+          },
+          "outage": {
+            "outageType": "Npgsql.NpgsqlException",
+            "outageCause": "System.IO.EndOfStreamException"
+          },
+          "crashExit": 137,
+          "bootChanged": true,
+          "retainedFrameEqual": true
+        }
+      },
+      "SqlServerReleaseAttemptIgnored": {
+        "before": {
+          "trxSha256": "f26e9b7e4101c6e7c3f5e6d22f553da0a7edea7714d7d276844f6d901e3a4fb5",
+          "writer": {
+            "writerInnerExceptionType": "System.ComponentModel.Win32Exception",
+            "writerErrors": [
+              {
+                "number": 10054,
+                "class": 20,
+                "state": 0,
+                "message": "A transport-level error has occurred when receiving results from the server. (provider: TCP Provider, error: 0 - An existing connection was forcibly closed by the remote host.)"
+              }
+            ]
+          },
+          "outage": {
+            "outageType": "Microsoft.Data.SqlClient.SqlException",
+            "outageInnerExceptionType": "System.ComponentModel.Win32Exception",
+            "outageErrors": [
+              {
+                "number": 10054,
+                "class": 20,
+                "state": 0,
+                "message": "A connection was successfully established with the server, but then an error occurred during the pre-login handshake. (provider: TCP Provider, error: 0 - An existing connection was forcibly closed by the remote host.)"
+              }
+            ]
+          },
+          "crashExit": 137,
+          "bootChanged": true,
+          "retainedFrameEqual": true
+        },
+        "mutant": {
+          "trxSha256": "9ddcf97c5229d2edf00e37936077f34a54f2c8e9c3798833e1899f5790ea2cdf",
+          "failure": "[P04.StaleRelease] Old A cannot release the live B claim."
+        },
+        "after": {
+          "trxSha256": "56d513cb9ec1ae82419026ee76c969dac965801d06b8467e5e41b38dea823ce2",
+          "writer": {
+            "writerInnerExceptionType": "System.ComponentModel.Win32Exception",
+            "writerErrors": [
+              {
+                "number": 10054,
+                "class": 20,
+                "state": 0,
+                "message": "A transport-level error has occurred when receiving results from the server. (provider: TCP Provider, error: 0 - An existing connection was forcibly closed by the remote host.)"
+              }
+            ]
+          },
+          "outage": {
+            "outageType": "Microsoft.Data.SqlClient.SqlException",
+            "outageInnerExceptionType": "System.ComponentModel.Win32Exception",
+            "outageErrors": [
+              {
+                "number": 10054,
+                "class": 20,
+                "state": 0,
+                "message": "A connection was successfully established with the server, but then an error occurred during the pre-login handshake. (provider: TCP Provider, error: 0 - An existing connection was forcibly closed by the remote host.)"
+              }
+            ]
+          },
+          "crashExit": 137,
+          "bootChanged": true,
+          "retainedFrameEqual": true
+        }
+      },
+      "SqlServerMarkAttemptIgnored": {
+        "before": {
+          "trxSha256": "41d64edbe0abc6b24b19a6c11d60f1ef098c84c21741f298c972805b4674a0c0",
+          "writer": {
+            "writerInnerExceptionType": "System.ComponentModel.Win32Exception",
+            "writerErrors": [
+              {
+                "number": 10054,
+                "class": 20,
+                "state": 0,
+                "message": "A transport-level error has occurred when receiving results from the server. (provider: TCP Provider, error: 0 - An existing connection was forcibly closed by the remote host.)"
+              }
+            ]
+          },
+          "outage": {
+            "outageType": "Microsoft.Data.SqlClient.SqlException",
+            "outageInnerExceptionType": "System.ComponentModel.Win32Exception",
+            "outageErrors": [
+              {
+                "number": 10054,
+                "class": 20,
+                "state": 0,
+                "message": "A connection was successfully established with the server, but then an error occurred during the pre-login handshake. (provider: TCP Provider, error: 0 - An existing connection was forcibly closed by the remote host.)"
+              }
+            ]
+          },
+          "crashExit": 137,
+          "bootChanged": true,
+          "retainedFrameEqual": true
+        },
+        "mutant": {
+          "trxSha256": "b97776e81f0d347976a311d69a86ad7f1037205a7cb3598a092412a490b36176",
+          "failure": "[P04.StaleMark] Old A cannot mark the live B claim."
+        },
+        "after": {
+          "trxSha256": "a70a993ed49ca85611aa88af5f61d02923585757ca37d829d8ab718b9f7790bf",
+          "writer": {
+            "writerInnerExceptionType": "System.ComponentModel.Win32Exception",
+            "writerErrors": [
+              {
+                "number": 10054,
+                "class": 20,
+                "state": 0,
+                "message": "A transport-level error has occurred when receiving results from the server. (provider: TCP Provider, error: 0 - An existing connection was forcibly closed by the remote host.)"
+              }
+            ]
+          },
+          "outage": {
+            "outageType": "Microsoft.Data.SqlClient.SqlException",
+            "outageInnerExceptionType": "System.ComponentModel.Win32Exception",
+            "outageErrors": [
+              {
+                "number": 10054,
+                "class": 20,
+                "state": 0,
+                "message": "A connection was successfully established with the server, but then an error occurred during the pre-login handshake. (provider: TCP Provider, error: 0 - An existing connection was forcibly closed by the remote host.)"
+              }
+            ]
+          },
+          "crashExit": 137,
+          "bootChanged": true,
+          "retainedFrameEqual": true
+        }
+      }
+    },
+    "linuxBranchCountsInLocalPassingRows": {
+      "typedPgWriter": 0,
+      "sqlZeroWriter": 0,
+      "denominator": "five passing rows per provider"
+    },
+    "limits": "Local prepared Windows client using owned database containers. Older hosted results are historical and have no independent invariant-severity/inner measurement. Synthetic checker controls are not native branch observations. Re-run the clean committed Linux P04 jobs and inspect primary/flank artifacts for structured 57P01 writer fields including FATAL for both severity fields and null inner, plus exact SQL zero pairs with measured null inner. Retain P08 final campaign-source gate. No P05, installed-deployment, public behavior or publication approval."
+  },
+  "sourceRecords": "The compact receipt and packet were assembled after execution; they do not retroactively qualify their own committed tree. P08 requires actual final-head hosted qualification.",
+  "reviews": "Commissioned same-authoring-session Astra 6.2 technical review, not external owner acceptance.",
+  "limits": [
+    "Windows native observations cover existing IO/nonzero transport branches. Fresh committed Linux PG57P01 and SQL0 role observations are still required.",
+    "No product runtime, public API, storage format or formal model changed.",
+    "P05 remains pending; its unqualified development source is preserved outside compilation."
+  ]
+}

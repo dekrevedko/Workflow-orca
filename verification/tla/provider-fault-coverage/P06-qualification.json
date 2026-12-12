@@ -1,0 +1,525 @@
+{
+  "phase": "P06",
+  "candidateSource": "2bb5e46ce964c5ad7247fdd9de79038a7040ef0b",
+  "candidateVersion": "1.0.0-rc.p06",
+  "previewVersion": "0.1.0-preview.4",
+  "previewSource": "97dcd79ef070f47d37ee8697458a3f59a7706772",
+  "sourceInputs": {
+    "Child.cs": "5889d122a5337a053421738db26a602f30df5926e83f01ebdd4d859e402a7d9d",
+    "Cutover.csproj": "89180156acd907546dae3bcef91ffd020d626944189ebbb7c38c22f64ff3435f",
+    "Invoke-Cutover.ps1": "89b52479037844f8841d03a917b49edbd1efc8a4ec32d9be8b6c5f3d19434757",
+    "Native.cs": "258c76bac70f35cb6c66f3e5227c4fd4c183420e9f65cf2a356e78f21dac8bb0",
+    "Program.cs": "34140ccc4dea0ad3b0ebb07f86e0ab07469405ded3cf0155bdc7f12fdfe1911c",
+    "Rehearsal.cs": "be851d68f47f12d6b5137e834572fa0bd903b1bbe3b47209d2f858e69749019a",
+    "Worker.cs": "53290e6ea3141dc676af179c2a4b51a0458ceeff8a2d82d9c0eced972e4a80da"
+  },
+  "environment": {
+    "sdk": "10.0.403",
+    "image": "sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4",
+    "platform": "Microsoft Windows 10.0.26300",
+    "candidateVersion": "1.0.0-rc.p06",
+    "candidateCommit": "2bb5e46ce964c5ad7247fdd9de79038a7040ef0b",
+    "previewVersion": "0.1.0-preview.4",
+    "previewCommit": "97dcd79ef070f47d37ee8697458a3f59a7706772",
+    "serverVersion": "17.10"
+  },
+  "packages": {
+    "preview": [
+      {
+        "id": "OrcaCore",
+        "version": "0.1.0-preview.4",
+        "source": "https://api.nuget.org/v3/index.json",
+        "commit": "97dcd79ef070f47d37ee8697458a3f59a7706772",
+        "archiveSha256": "4dd599400959b0d8fab06322085283823fb93b392463f3395604feaa644091b8",
+        "dllSha256": "78228c61a725d42ad6cede7460669b119a3cf8cdecccf7ef9a6c8c3c178184e7"
+      },
+      {
+        "id": "OrcaCore.Core",
+        "version": "0.1.0-preview.4",
+        "source": "https://api.nuget.org/v3/index.json",
+        "commit": "97dcd79ef070f47d37ee8697458a3f59a7706772",
+        "archiveSha256": "7872032edf541f098ef0a4d08c19849c7ce51bc8f811aa3f7c341922c00db6af",
+        "dllSha256": "7052c2c5084855e8c8fc12aa5de7080dc5e6199a5f036a2e2e8f1896015679f6"
+      },
+      {
+        "id": "OrcaCore.Dag",
+        "version": "0.1.0-preview.4",
+        "source": "https://api.nuget.org/v3/index.json",
+        "commit": "97dcd79ef070f47d37ee8697458a3f59a7706772",
+        "archiveSha256": "fe3d526e37b8fb77c6f44bec0ca1c2fa63280449ea36485add049268ee5bc161",
+        "dllSha256": "466f25ebb376acaa911515d71c1edff16954379fe4ae5126af1a6608b627b826"
+      },
+      {
+        "id": "OrcaCore.Dag.Hosting",
+        "version": "0.1.0-preview.4",
+        "source": "https://api.nuget.org/v3/index.json",
+        "commit": "97dcd79ef070f47d37ee8697458a3f59a7706772",
+        "archiveSha256": "199d8b5c3b3c6f9ce878bb563f62d131e9f5d2a9097d4261dd4e79bacbc73e49",
+        "dllSha256": "ef54bf18ad198c227acf43240bd0c5892e78fecfb3d0ca3ceb5be6b9dc6a63ff"
+      },
+      {
+        "id": "OrcaCore.Durable.Hosting",
+        "version": "0.1.0-preview.4",
+        "source": "https://api.nuget.org/v3/index.json",
+        "commit": "97dcd79ef070f47d37ee8697458a3f59a7706772",
+        "archiveSha256": "5e5cc163c522f91e4b9cd5f6b5955a1e24608afa93757f8732bd4984bfcfc2cc",
+        "dllSha256": "a40a8f2e93dc4319f3fa6fede2d2b5114d9e6deb0275dfdc647cf6bfe4ec6d43"
+      },
+      {
+        "id": "OrcaCore.Engine.Durable",
+        "version": "0.1.0-preview.4",
+        "source": "https://api.nuget.org/v3/index.json",
+        "commit": "97dcd79ef070f47d37ee8697458a3f59a7706772",
+        "archiveSha256": "a1fd39c05bcc4793b53615aecd0940c4ae5db275571d74d6f4773d518d915c49",
+        "dllSha256": "b596e3d229fcd584a09324e451f479d8f359f7437de57bde1baa75999eead2bd"
+      },
+      {
+        "id": "OrcaCore.Provider.Abstractions",
+        "version": "0.1.0-preview.4",
+        "source": "https://api.nuget.org/v3/index.json",
+        "commit": "97dcd79ef070f47d37ee8697458a3f59a7706772",
+        "archiveSha256": "2fafda816c523dbf7ec14e1bf4431775d3c9b25c56fa499c5fd542635650e29a",
+        "dllSha256": "df59542935a7f3d4905c5bfa1558df8f1b9b5238d88c9307b7fd8fccd46be180"
+      },
+      {
+        "id": "OrcaCore.Providers.PostgreSql",
+        "version": "0.1.0-preview.4",
+        "source": "https://api.nuget.org/v3/index.json",
+        "commit": "97dcd79ef070f47d37ee8697458a3f59a7706772",
+        "archiveSha256": "5a8587bc866bdebdf8f1bb9912247652173b41c87636e2a8eea3d4cda8f6ec9a",
+        "dllSha256": "7b7c41145c14c8b0904900bb56b6e8cc7613b8363f45f18152218fadf883a464"
+      },
+      {
+        "id": "OrcaCore.Runtime.Protocol",
+        "version": "0.1.0-preview.4",
+        "source": "https://api.nuget.org/v3/index.json",
+        "commit": "97dcd79ef070f47d37ee8697458a3f59a7706772",
+        "archiveSha256": "a7a1a84659b2bd2d1b1d127e459a86a28a2e5bdb3629e282036f74d5d2e6b5ee",
+        "dllSha256": "656429531200e781c8d5ebedba9d0274aed1456c783ef52551b1f5321b5c7266"
+      }
+    ],
+    "candidate": [
+      {
+        "id": "OrcaCore",
+        "version": "1.0.0-rc.p06",
+        "source": "private exact-source feed",
+        "commit": "2bb5e46ce964c5ad7247fdd9de79038a7040ef0b",
+        "archiveSha256": "bda9332a26606647d14950f97142cd0434994721232fc6d9a6dc50b2b818863f",
+        "dllSha256": "167300d68d3658d443fd90d1d34fc459a12106ab5f72b5286132387170c657e3"
+      },
+      {
+        "id": "OrcaCore.Core",
+        "version": "1.0.0-rc.p06",
+        "source": "private exact-source feed",
+        "commit": "2bb5e46ce964c5ad7247fdd9de79038a7040ef0b",
+        "archiveSha256": "7dd86f107da11bb0cf4aa4cea28d8af5086ddde7036de787c1440777281402e3",
+        "dllSha256": "52bee14f44af8a9d2f1efe919e94b8a94b53c719e1e4b9d8302bce2dab293356"
+      },
+      {
+        "id": "OrcaCore.Dag",
+        "version": "1.0.0-rc.p06",
+        "source": "private exact-source feed",
+        "commit": "2bb5e46ce964c5ad7247fdd9de79038a7040ef0b",
+        "archiveSha256": "d4a72053d617e791c3030f85f7b7ab1ada18c47c3b39a4149eea99b75fbe698f",
+        "dllSha256": "3048ec68278dd89de8580b3980a054923863244c9750ae8b88b0939ffe3dc5b4"
+      },
+      {
+        "id": "OrcaCore.Dag.Hosting",
+        "version": "1.0.0-rc.p06",
+        "source": "private exact-source feed",
+        "commit": "2bb5e46ce964c5ad7247fdd9de79038a7040ef0b",
+        "archiveSha256": "0cab8cc1d486aeba4e1dcc4eca5b7d8ce0b689ade636e510fd012f37804c8d66",
+        "dllSha256": "c8b64a09ffbfa38ee1d8df8745b0833710be89b5dffcef56dadf2a61d5da74a7"
+      },
+      {
+        "id": "OrcaCore.Durable.Hosting",
+        "version": "1.0.0-rc.p06",
+        "source": "private exact-source feed",
+        "commit": "2bb5e46ce964c5ad7247fdd9de79038a7040ef0b",
+        "archiveSha256": "e126c2c02bfe164748b3e5f97bf50df356460c0f33de63c7abe35cac9981c849",
+        "dllSha256": "ea12d4eda2157a4bebe42ff060ae2fb6fd5b0d5243bfd09c1d50837d7827c5cd"
+      },
+      {
+        "id": "OrcaCore.Engine.Durable",
+        "version": "1.0.0-rc.p06",
+        "source": "private exact-source feed",
+        "commit": "2bb5e46ce964c5ad7247fdd9de79038a7040ef0b",
+        "archiveSha256": "cba07a3f1368dcc1a63721129840263994d083b53a9071300ebb0a23d92fd1a1",
+        "dllSha256": "db3914155526609915ad33f2439ca7c506976237b110da12b4e74af456e6ad24"
+      },
+      {
+        "id": "OrcaCore.Provider.Abstractions",
+        "version": "1.0.0-rc.p06",
+        "source": "private exact-source feed",
+        "commit": "2bb5e46ce964c5ad7247fdd9de79038a7040ef0b",
+        "archiveSha256": "9d04df3733e1b934573d9e8bf07a539d6d2cd75b615bd21cf193f442eb78db50",
+        "dllSha256": "a696e564c889d44381853ad0fd2e31dbdbf2540634d77a4c271ed3873e27bfd3"
+      },
+      {
+        "id": "OrcaCore.Providers.PostgreSql",
+        "version": "1.0.0-rc.p06",
+        "source": "private exact-source feed",
+        "commit": "2bb5e46ce964c5ad7247fdd9de79038a7040ef0b",
+        "archiveSha256": "bbd333a705285d272f80408189664411288c70a00796cacad6ed4b08ba9a3bc0",
+        "dllSha256": "ba008fb80e42f21d3cb5817ce8baf4240345caa210f4a381d0a06573607185e5"
+      },
+      {
+        "id": "OrcaCore.Runtime.Protocol",
+        "version": "1.0.0-rc.p06",
+        "source": "private exact-source feed",
+        "commit": "2bb5e46ce964c5ad7247fdd9de79038a7040ef0b",
+        "archiveSha256": "78e6cdf76d1d2f70a6a2cd218769f337e1299ed0e7cfcc54ff003946bf184582",
+        "dllSha256": "cd3d6f420c76544a7b3e531d4f1dbe7f2c9cc3b27168e8338b9663059cb90252"
+      }
+    ]
+  },
+  "runs": {
+    "author": {
+      "result": "Passed",
+      "rawReceiptSha256": "132c90aa4a4eee2cd6e9fe604620daaf7d5009adc35fb524b310db8a95a5d231",
+      "loadedPackageReceipts": 26,
+      "databaseFences": [
+        {
+          "Database": "p06_old",
+          "Role": "p06_preview_writer",
+          "sessions": 0,
+          "preparedTransactions": 0
+        },
+        {
+          "Database": "p06_new",
+          "Role": "p06_candidate_writer",
+          "sessions": 0,
+          "preparedTransactions": 0
+        },
+        {
+          "Database": "p06_old",
+          "Role": "p06_preview_writer",
+          "sessions": 0,
+          "preparedTransactions": 0
+        },
+        {
+          "Database": "p06_new",
+          "Role": "p06_candidate_writer",
+          "sessions": 0,
+          "preparedTransactions": 0
+        },
+        {
+          "Database": "p06_restore",
+          "Role": "p06_restore_writer",
+          "sessions": 0,
+          "preparedTransactions": 0
+        }
+      ],
+      "negativeControls": {
+        "omit-termination-rejected": {
+          "pid": 357,
+          "sessions": 1,
+          "Message": "P06.ActiveWriter: 1 old deployment sessions remain."
+        },
+        "writer-commit-rejected": {
+          "SqlState": "57P01"
+        },
+        "catalog-rejected": {
+          "Code": "WF-DEFINITION-REGISTRATION-CONFLICT",
+          "Conflict": {
+            "DefinitionId": "af48300c-fd4b-4d46-8ac6-58c481795001",
+            "DefinitionVersion": 1,
+            "ExistingFingerprint": {
+              "Value": "4FA87EAC8E310D3140C0D95D11FDC41429A85C0E6AC41E43B953AF2495C57646"
+            },
+            "AttemptedFingerprint": {
+              "Value": "AF1F731F41C18F05790B558907A60AE6BB60BBAD0D253C9A2C28D034814F7922"
+            }
+          }
+        },
+        "migration-rejected": {
+          "Message": "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id."
+        },
+        "workflow-binding-rejected": {
+          "Code": "WF-START-IDEMPOTENCY-CONFLICT",
+          "conflict": {
+            "Key": "p06-workflow",
+            "ExistingDefinitionId": "af48300c-fd4b-4d46-8ac6-58c481795001",
+            "ExistingDefinitionVersion": 1,
+            "ExistingDefinitionFingerprint": {
+              "Value": "4FA87EAC8E310D3140C0D95D11FDC41429A85C0E6AC41E43B953AF2495C57646"
+            },
+            "ExistingInputFingerprint": {
+              "Value": "4523540F1504CD17100C4835E85B7EEFD49911580F8EFFF0599A8F283BE6B9E3"
+            },
+            "AttemptedDefinitionId": "af48300c-fd4b-4d46-8ac6-58c481795001",
+            "AttemptedDefinitionVersion": 1,
+            "AttemptedDefinitionFingerprint": {
+              "Value": "AF1F731F41C18F05790B558907A60AE6BB60BBAD0D253C9A2C28D034814F7922"
+            },
+            "AttemptedInputFingerprint": {
+              "Value": "4523540F1504CD17100C4835E85B7EEFD49911580F8EFFF0599A8F283BE6B9E3"
+            }
+          }
+        },
+        "dag-binding-rejected": {
+          "Code": "DAG-RUN-DEFINITION-MISMATCH",
+          "run": "01a2688b-ba58-7ea5-9de0-37ed108f73ca",
+          "ActualDefinitionFingerprint": {
+            "Value": "1265F8855B2FD4FF828F1E20A11B4B414D4724CF3091F04BCBA501675F5087D4"
+          },
+          "ExpectedDefinitionFingerprint": {
+            "Value": "EB3ABB54150AE5926F06D631DF66CC5D04FCC70342D80F7357F28ED944B4D5C6"
+          }
+        }
+      },
+      "authorCallsObservedOnCompatibleAdmission": {
+        "initCalls": 3,
+        "stepCalls": 3,
+        "outputCalls": 3,
+        "mapCalls": 2
+      },
+      "acknowledgedLifecycleDeliveries": [
+        {
+          "schema": "p06_preview",
+          "unfinished": 0,
+          "lifecycleDeliveries": 9
+        },
+        {
+          "schema": "p06_candidate",
+          "unfinished": 0,
+          "lifecycleDeliveries": 9
+        }
+      ],
+      "frameDigests": {
+        "preview-drained": "11081a55bad6e91cb15f472969e29116668ece79f7795f241d2617a7b212100a",
+        "preview-fenced": "11081a55bad6e91cb15f472969e29116668ece79f7795f241d2617a7b212100a",
+        "candidate-empty": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate-catalog-rejected": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "matching-migration": "195c8ec561ab50f07a03aa95f31d3f02cf7258aea692541e8e0c73bd78423658",
+        "incompatible-migration": "2e0e6a337d964661fa5b307bcb77e28748d40eec333b5cf1087d798dcc7416f2",
+        "rejected-migration": "2e0e6a337d964661fa5b307bcb77e28748d40eec333b5cf1087d798dcc7416f2",
+        "restored-migration": "195c8ec561ab50f07a03aa95f31d3f02cf7258aea692541e8e0c73bd78423658",
+        "candidate-ready-without-admission": "195c8ec561ab50f07a03aa95f31d3f02cf7258aea692541e8e0c73bd78423658",
+        "preview-rollback": "11081a55bad6e91cb15f472969e29116668ece79f7795f241d2617a7b212100a",
+        "candidate-ready-after-rollback": "195c8ec561ab50f07a03aa95f31d3f02cf7258aea692541e8e0c73bd78423658",
+        "candidate-drained": "76bc9c20d552fe03018cc7f6bc7d3f2ba8e17ba91bc5816d25b2815152130086",
+        "candidate-after-incompatible-binding": "76bc9c20d552fe03018cc7f6bc7d3f2ba8e17ba91bc5816d25b2815152130086",
+        "candidate-fenced": "76bc9c20d552fe03018cc7f6bc7d3f2ba8e17ba91bc5816d25b2815152130086",
+        "candidate-restored": "76bc9c20d552fe03018cc7f6bc7d3f2ba8e17ba91bc5816d25b2815152130086",
+        "candidate-source-no-suffix": "76bc9c20d552fe03018cc7f6bc7d3f2ba8e17ba91bc5816d25b2815152130086",
+        "preview-retained": "11081a55bad6e91cb15f472969e29116668ece79f7795f241d2617a7b212100a",
+        "candidate-restored-and-reopened": "76bc9c20d552fe03018cc7f6bc7d3f2ba8e17ba91bc5816d25b2815152130086"
+      },
+      "backupDigests": [
+        {
+          "Database": "p06_old",
+          "Schema": "p06_preview",
+          "digest": "f8801d0da98b88ebb1cb6b55e538075ff07b2df9fa7e5dc6e2a54dec37434624"
+        },
+        {
+          "Database": "p06_new",
+          "Schema": "p06_candidate",
+          "digest": "80a0b4c8b1d08115ce673aec5d4c3297a73d403fb19b8373b57325eb68f6b234"
+        }
+      ],
+      "identities": {
+        "preview": {
+          "Workflow": "01a2688b-82be-7d6c-9675-4eabaff2fd6d",
+          "Dag": "01a2688b-8491-7819-a67b-e634e4ca3505",
+          "Children": [
+            "79c6ec14-e80d-3c54-b4e3-3167d284b0b3",
+            "b32851dd-ac4f-be81-0e98-47caf64f4727"
+          ],
+          "WorkflowFingerprint": "4FA87EAC8E310D3140C0D95D11FDC41429A85C0E6AC41E43B953AF2495C57646",
+          "DagFingerprint": "1265F8855B2FD4FF828F1E20A11B4B414D4724CF3091F04BCBA501675F5087D4",
+          "WorkflowOutput": 18,
+          "DagOutput": 31
+        },
+        "candidate": {
+          "Workflow": "01a2688b-b7d3-77b9-8f8a-a7399bd28805",
+          "Dag": "01a2688b-ba58-7ea5-9de0-37ed108f73ca",
+          "Children": [
+            "125cb230-193d-f20b-65ea-20f190772485",
+            "bd23db28-00fd-5382-9d33-5e4aa40b63f9"
+          ],
+          "WorkflowFingerprint": "4FA87EAC8E310D3140C0D95D11FDC41429A85C0E6AC41E43B953AF2495C57646",
+          "DagFingerprint": "1265F8855B2FD4FF828F1E20A11B4B414D4724CF3091F04BCBA501675F5087D4",
+          "WorkflowOutput": 18,
+          "DagOutput": 31
+        },
+        "original": "11081a55bad6e91cb15f472969e29116668ece79f7795f241d2617a7b212100a",
+        "restored": "76bc9c20d552fe03018cc7f6bc7d3f2ba8e17ba91bc5816d25b2815152130086"
+      }
+    },
+    "astra6.3Independent": {
+      "result": "Passed",
+      "rawReceiptSha256": "085abc032aec21e21591952252111fc01d0597ab4d81bd6202da965dd3fbe4bf",
+      "loadedPackageReceipts": 26,
+      "databaseFences": [
+        {
+          "Database": "p06_old",
+          "Role": "p06_preview_writer",
+          "sessions": 0,
+          "preparedTransactions": 0
+        },
+        {
+          "Database": "p06_new",
+          "Role": "p06_candidate_writer",
+          "sessions": 0,
+          "preparedTransactions": 0
+        },
+        {
+          "Database": "p06_old",
+          "Role": "p06_preview_writer",
+          "sessions": 0,
+          "preparedTransactions": 0
+        },
+        {
+          "Database": "p06_new",
+          "Role": "p06_candidate_writer",
+          "sessions": 0,
+          "preparedTransactions": 0
+        },
+        {
+          "Database": "p06_restore",
+          "Role": "p06_restore_writer",
+          "sessions": 0,
+          "preparedTransactions": 0
+        }
+      ],
+      "negativeControls": {
+        "omit-termination-rejected": {
+          "pid": 344,
+          "sessions": 1,
+          "Message": "P06.ActiveWriter: 1 old deployment sessions remain."
+        },
+        "writer-commit-rejected": {
+          "SqlState": "57P01"
+        },
+        "catalog-rejected": {
+          "Code": "WF-DEFINITION-REGISTRATION-CONFLICT",
+          "Conflict": {
+            "DefinitionId": "af48300c-fd4b-4d46-8ac6-58c481795001",
+            "DefinitionVersion": 1,
+            "ExistingFingerprint": {
+              "Value": "4FA87EAC8E310D3140C0D95D11FDC41429A85C0E6AC41E43B953AF2495C57646"
+            },
+            "AttemptedFingerprint": {
+              "Value": "AF1F731F41C18F05790B558907A60AE6BB60BBAD0D253C9A2C28D034814F7922"
+            }
+          }
+        },
+        "migration-rejected": {
+          "Message": "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id."
+        },
+        "workflow-binding-rejected": {
+          "Code": "WF-START-IDEMPOTENCY-CONFLICT",
+          "conflict": {
+            "Key": "p06-workflow",
+            "ExistingDefinitionId": "af48300c-fd4b-4d46-8ac6-58c481795001",
+            "ExistingDefinitionVersion": 1,
+            "ExistingDefinitionFingerprint": {
+              "Value": "4FA87EAC8E310D3140C0D95D11FDC41429A85C0E6AC41E43B953AF2495C57646"
+            },
+            "ExistingInputFingerprint": {
+              "Value": "4523540F1504CD17100C4835E85B7EEFD49911580F8EFFF0599A8F283BE6B9E3"
+            },
+            "AttemptedDefinitionId": "af48300c-fd4b-4d46-8ac6-58c481795001",
+            "AttemptedDefinitionVersion": 1,
+            "AttemptedDefinitionFingerprint": {
+              "Value": "AF1F731F41C18F05790B558907A60AE6BB60BBAD0D253C9A2C28D034814F7922"
+            },
+            "AttemptedInputFingerprint": {
+              "Value": "4523540F1504CD17100C4835E85B7EEFD49911580F8EFFF0599A8F283BE6B9E3"
+            }
+          }
+        },
+        "dag-binding-rejected": {
+          "Code": "DAG-RUN-DEFINITION-MISMATCH",
+          "run": "01a2688b-a451-7302-a7ad-8bbb542c3855",
+          "ActualDefinitionFingerprint": {
+            "Value": "1265F8855B2FD4FF828F1E20A11B4B414D4724CF3091F04BCBA501675F5087D4"
+          },
+          "ExpectedDefinitionFingerprint": {
+            "Value": "EB3ABB54150AE5926F06D631DF66CC5D04FCC70342D80F7357F28ED944B4D5C6"
+          }
+        }
+      },
+      "authorCallsObservedOnCompatibleAdmission": {
+        "initCalls": 3,
+        "stepCalls": 3,
+        "outputCalls": 3,
+        "mapCalls": 2
+      },
+      "acknowledgedLifecycleDeliveries": [
+        {
+          "schema": "p06_preview",
+          "unfinished": 0,
+          "lifecycleDeliveries": 9
+        },
+        {
+          "schema": "p06_candidate",
+          "unfinished": 0,
+          "lifecycleDeliveries": 9
+        }
+      ],
+      "frameDigests": {
+        "preview-drained": "05d432299aed80271ceb8bafc6d49456e3a4dd77ed53a42660863de89865736d",
+        "preview-fenced": "05d432299aed80271ceb8bafc6d49456e3a4dd77ed53a42660863de89865736d",
+        "candidate-empty": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "candidate-catalog-rejected": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "matching-migration": "228f59b557fc0a12498973adacdc0262f881657e6dde63a5704ee84f5ea57b64",
+        "incompatible-migration": "57fc149e40954c3c613df5785c13de61791315031ced9a1a0c1512b141ab802b",
+        "rejected-migration": "57fc149e40954c3c613df5785c13de61791315031ced9a1a0c1512b141ab802b",
+        "restored-migration": "228f59b557fc0a12498973adacdc0262f881657e6dde63a5704ee84f5ea57b64",
+        "candidate-ready-without-admission": "228f59b557fc0a12498973adacdc0262f881657e6dde63a5704ee84f5ea57b64",
+        "preview-rollback": "05d432299aed80271ceb8bafc6d49456e3a4dd77ed53a42660863de89865736d",
+        "candidate-ready-after-rollback": "228f59b557fc0a12498973adacdc0262f881657e6dde63a5704ee84f5ea57b64",
+        "candidate-drained": "e4688ff551206bef86aced00370555b38873ed61d06b44c1266744d59ec50d04",
+        "candidate-after-incompatible-binding": "e4688ff551206bef86aced00370555b38873ed61d06b44c1266744d59ec50d04",
+        "candidate-fenced": "e4688ff551206bef86aced00370555b38873ed61d06b44c1266744d59ec50d04",
+        "candidate-restored": "e4688ff551206bef86aced00370555b38873ed61d06b44c1266744d59ec50d04",
+        "candidate-source-no-suffix": "e4688ff551206bef86aced00370555b38873ed61d06b44c1266744d59ec50d04",
+        "preview-retained": "05d432299aed80271ceb8bafc6d49456e3a4dd77ed53a42660863de89865736d",
+        "candidate-restored-and-reopened": "e4688ff551206bef86aced00370555b38873ed61d06b44c1266744d59ec50d04"
+      },
+      "backupDigests": [
+        {
+          "Database": "p06_old",
+          "Schema": "p06_preview",
+          "digest": "3a4a56bcc213b3924feaa7cbc529769989ab67c9d6c32bb8d20c137655d0b30f"
+        },
+        {
+          "Database": "p06_new",
+          "Schema": "p06_candidate",
+          "digest": "80618192076160283c58241f2f36b12e93bd23c563386f753970c994888e6454"
+        }
+      ],
+      "identities": {
+        "preview": {
+          "Workflow": "01a2688b-6d0b-77dd-a3ae-b599cc0c5bdc",
+          "Dag": "01a2688b-6edb-7acf-9191-a73cb0f43544",
+          "Children": [
+            "20d821c0-e4d1-6150-4fef-3d8ba9882631",
+            "11599ff4-8369-e8c3-c0a8-fe6fb6df0aad"
+          ],
+          "WorkflowFingerprint": "4FA87EAC8E310D3140C0D95D11FDC41429A85C0E6AC41E43B953AF2495C57646",
+          "DagFingerprint": "1265F8855B2FD4FF828F1E20A11B4B414D4724CF3091F04BCBA501675F5087D4",
+          "WorkflowOutput": 18,
+          "DagOutput": 31
+        },
+        "candidate": {
+          "Workflow": "01a2688b-a1b9-7061-b27c-d1e1a19b2bb5",
+          "Dag": "01a2688b-a451-7302-a7ad-8bbb542c3855",
+          "Children": [
+            "b91a411d-6e5e-e7ec-08ef-2cb43a004a12",
+            "21744c43-7132-0384-c0c1-4268fee42b54"
+          ],
+          "WorkflowFingerprint": "4FA87EAC8E310D3140C0D95D11FDC41429A85C0E6AC41E43B953AF2495C57646",
+          "DagFingerprint": "1265F8855B2FD4FF828F1E20A11B4B414D4724CF3091F04BCBA501675F5087D4",
+          "WorkflowOutput": 18,
+          "DagOutput": 31
+        },
+        "original": "05d432299aed80271ceb8bafc6d49456e3a4dd77ed53a42660863de89865736d",
+        "restored": "e4688ff551206bef86aced00370555b38873ed61d06b44c1266744d59ec50d04"
+      }
+    }
+  },
+  "scope": "Named package pair, isolated PostgreSQL 17 roles and fresh schemas, pre-admission rollback and drained same-version restore. P07 covers admitted work. P08 retains final committed-source qualification."
+}

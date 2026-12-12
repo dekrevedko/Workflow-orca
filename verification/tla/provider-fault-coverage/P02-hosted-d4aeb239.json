@@ -1,0 +1,749 @@
+{
+  "verdict": "APPROVE hosted P01 and P02 lanes, scoped to five jobs",
+  "head": "d4aeb23996508d8659ea774ebb8da1e0c52e2ced",
+  "tree": "85661cdf73185aab485b7335e25b7beab3b11860",
+  "runId": 47758567942,
+  "attempt": 1,
+  "pr": 65,
+  "base": "3980eaf793716f92a956f9c1651d0cd71dc4200f",
+  "uniqueSourcePaths": 4615,
+  "distinctBlobs": 4415,
+  "jobs": [
+    {
+      "job": "response-classifier-controls",
+      "jobId": 146427458896,
+      "checkId": 146427458896,
+      "checkout": "d4aeb23996508d8659ea774ebb8da1e0c52e2ced",
+      "artifact": "provider-fault-P02-classifier-controls-1",
+      "artifactId": 16033870174,
+      "serviceDigest": "sha256:3daf953500ae23a48e1a5eb371536965f67190cedf9b2199d75d452a9a152e3f",
+      "bytes": 271140,
+      "members": {
+        "P02-source-controls/EnvelopeIntentIgnored/EnvelopeIntentIgnored-reverse-check.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/after/EnvelopeIntentIgnored-after.stdout": {
+          "sha256": "993e53b826d194296b1e595eaafe9f6497c5d24302eb02af67de216ab8f70e02",
+          "bytes": 3119
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/EnvelopeIntentIgnored-reverse-check.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/after/EnvelopeIntentIgnored-after.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/after/commands.json": {
+          "sha256": "e5115691c4fc1e1e15563239de9b7853972513a6168911617b50ff24116bc217",
+          "bytes": 7217
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/after/results.trx": {
+          "sha256": "55b3a56e906cc0bf72d7daba57a59833c78d77409ef2e0aea2747036d166d97a",
+          "bytes": 8283
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/before/EnvelopeIntentIgnored-before.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/before/EnvelopeIntentIgnored-before.stdout": {
+          "sha256": "954480db19dd6ecf2e1a4a281e9a8df5b6a5aa7112578498bbc2887dbad6e00e",
+          "bytes": 3120
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/before/commands.json": {
+          "sha256": "6cb04e3ef985435972580ea60faae1fcd2eda03a99c8b4422811fa884c867ce9",
+          "bytes": 4604
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/before/results.trx": {
+          "sha256": "28197bcfe4d9ecd247df5a3e5fdecbf32d5e1e5059d1fa0409b2362e204d9f2a",
+          "bytes": 8283
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/commands.json": {
+          "sha256": "cc4f08593faa361557377fc8cafa4b2b2517daec47d917261f541d4f058b8778",
+          "bytes": 5212
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/mutant/EnvelopeIntentIgnored-mutant.stderr": {
+          "sha256": "ee7a489787cc1fd221cc87d72a762d396f866566d93ab19e5bde9efa4dfd0314",
+          "bytes": 196
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/mutant/EnvelopeIntentIgnored-mutant.stdout": {
+          "sha256": "bba5aa292426316300e68bc0402e72920faaf6b84dcc2fd57b568e72142d539c",
+          "bytes": 5170
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/mutant/commands.json": {
+          "sha256": "d09a68d41b03552dc3bff8e9b440594b4409d56baf58857229fe74305271ed19",
+          "bytes": 6215
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/source.patch": {
+          "sha256": "4220e3d7b0c666efadedf5192393abc6790fb90fdadf98a106fa613969418344",
+          "bytes": 912
+        },
+        "P02-source-controls/EnvelopeIntentIgnored/mutant/results.trx": {
+          "sha256": "7dd1359fc7619fe6c00059c7af97e6e298ea05e644eafdac2ac151a2b1ecc9c0",
+          "bytes": 7754
+        },
+        "P02-source-controls/StartInputIgnored/StartInputIgnored-reverse-check.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-source-controls/StartInputIgnored/StartInputIgnored-reverse-check.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-source-controls/StartInputIgnored/after/StartInputIgnored-after.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-source-controls/StartInputIgnored/after/StartInputIgnored-after.stdout": {
+          "sha256": "4fb5c4ffb2a49fadf415ab4509c95ba30a108bf59698a453a83d56668a1d476b",
+          "bytes": 3115
+        },
+        "P02-source-controls/StartInputIgnored/after/commands.json": {
+          "sha256": "8ea04a06d397740a165962fefef7fd734b75f664239b4690436f68ed24b5f89a",
+          "bytes": 3602
+        },
+        "P02-source-controls/StartInputIgnored/after/results.trx": {
+          "sha256": "11d56782b944dd4eac65aadac9e9ca89f3c3ad2ceaf02c28f172c4e2d2c7d1b6",
+          "bytes": 7387
+        },
+        "P02-source-controls/StartInputIgnored/before/StartInputIgnored-before.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-source-controls/StartInputIgnored/before/StartInputIgnored-before.stdout": {
+          "sha256": "030cc118e7b7120dd00498d28672f4c8b71f4384983df43234f1397a37ba2422",
+          "bytes": 5194
+        },
+        "P02-source-controls/StartInputIgnored/before/commands.json": {
+          "sha256": "1d4f1237cfbd10ee0e3a0476ef478d11c76b135c94e04423dbc3298ed372af16",
+          "bytes": 1001
+        },
+        "P02-source-controls/StartInputIgnored/before/results.trx": {
+          "sha256": "2af8e6497c27208e9250db1039ef569c5b38c705dccce566759c908efb6fbd24",
+          "bytes": 7387
+        },
+        "P02-source-controls/StartInputIgnored/commands.json": {
+          "sha256": "3f2220198f0bef22be2439e141d561e7eb8e7dfa193823fc300eea2ec8b01048",
+          "bytes": 1605
+        },
+        "P02-source-controls/StartInputIgnored/mutant/StartInputIgnored-mutant.stderr": {
+          "sha256": "d509e332f0b98a0967f53f3e188dddc74d642435b34ce85b553b9d4568d41229",
+          "bytes": 196
+        },
+        "P02-source-controls/StartInputIgnored/mutant/StartInputIgnored-mutant.stdout": {
+          "sha256": "26eca82ea573693964d3fd983cf7b85e83c17ad08fa0243fd825a36a939e24f6",
+          "bytes": 4900
+        },
+        "P02-source-controls/StartInputIgnored/mutant/commands.json": {
+          "sha256": "8350331b86c4cb49c1620eed6d65ff8ab8fe2058fa2f365c74daccf104f9ed03",
+          "bytes": 2604
+        },
+        "P02-source-controls/StartInputIgnored/mutant/results.trx": {
+          "sha256": "dc019f18411974d0adf473ba9b65febebd5e667fe6dc6d5571c3c52d9a8bdc71",
+          "bytes": 7197
+        },
+        "P02-source-controls/StartInputIgnored/source.patch": {
+          "sha256": "f2f10eeb0af1a1b2f8a668c4de02e0f1efcee717579a65a0f4c83338b550a0a0",
+          "bytes": 849
+        },
+        "P02-source-controls/controls.json": {
+          "sha256": "a7a35968d336e444aa43e248e41387bb83dcc28ec63d18101a192cfc34c71c56",
+          "bytes": 13820
+        },
+        "P02-source-controls/source-inputs.json": {
+          "sha256": "cb70ef3d7819a7330389a294b65fa46afa9252e231434777d38b2f61e3f4876e",
+          "bytes": 940791
+        }
+      },
+      "sourceInputsSha256": "cb70ef3d7819a7330389a294b65fa46afa9252e231434777d38b2f61e3f4876e",
+      "qualificationSha256": "a7a35968d336e444aa43e248e41387bb83dcc28ec63d18101a192cfc34c71c56",
+      "mutations": [
+        {
+          "case": "StartInputIgnored",
+          "discriminator": "[P02.StartIntentOwner]",
+          "originalSha256": "b66b4946a6442a0e894e6116a8ccff73cffe48c748b5200e372b3f5ae436781b",
+          "mutatedSha256": "a711d6a254c9bd033163bb1f9bb377d2a0d7db464f6d12520ae53966f1aa7ea1",
+          "patchSha256": "f2f10eeb0af1a1b2f8a668c4de02e0f1efcee717579a65a0f4c83338b550a0a0"
+        },
+        {
+          "case": "EnvelopeIntentIgnored",
+          "discriminator": "[P02.EventIntentOwner]",
+          "originalSha256": "38bc6b4a4997459107692d5c5ed480419fa276671c13d811a8b238c17fab1dd7",
+          "mutatedSha256": "df93104d4821daa6030f9bd00e3b07efd0a344312d4fed89a2cf5b5be07aa996",
+          "patchSha256": "4220e3d7b0c666efadedf5192393abc6790fb90fdadf98a106fa613969418344"
+        }
+      ],
+      "restoredNativeFlanks": 4,
+      "nativeExpectedReds": 2,
+      "reverseChecks": 2
+    },
+    {
+      "job": "P02 native (SqlServer)",
+      "jobId": 146427459218,
+      "checkId": 146427459218,
+      "checkout": "d4aeb23996508d8659ea774ebb8da1e0c52e2ced",
+      "artifact": "provider-fault-P02-SqlServer-1",
+      "artifactId": 16033646888,
+      "serviceDigest": "sha256:fe26727ea5c0d004efcd8e815cac2d97505c4bce6da9574bd0ae95c173945199",
+      "bytes": 273053,
+      "members": {
+        "P02/build.stdout": {
+          "sha256": "201567efd281088984fbcd85705e9e68451603d87039e1c6208477c9be4be292",
+          "bytes": 4741
+        },
+        "P02/commands.json": {
+          "sha256": "3656c7d0c701deea727e3ee2b9ae881801372450c5d80bcc065f47b503b4af29",
+          "bytes": 3260
+        },
+        "P02/build.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02/compile.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02/compile.stdout": {
+          "sha256": "7f5fcd27d92a7726892967c228e0b8226c3ee4bd279d54fb6459372156f708df",
+          "bytes": 27835
+        },
+        "P02/discovery.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02/discovery.stdout": {
+          "sha256": "c0179fb4b8c79eab7b5721b4e76314d0e5c5b5ccbfb5065e73bab312e116aca3",
+          "bytes": 43913
+        },
+        "P02/native.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02/native.stdout": {
+          "sha256": "0556193e7a62ef8fa74e668b897e291314ec9a045bf0390e33c0ceaf5b8d0a94",
+          "bytes": 481
+        },
+        "P02/qualification.json": {
+          "sha256": "fb86f0224b07caa6065dfc1f7e03e3d08fcae2ba222e36f5cd1650e981f9b77a",
+          "bytes": 62833
+        },
+        "P02/results.trx": {
+          "sha256": "154a1b6a945c956dd552fee607829d8cee26bcac314e045f476a32f7f98702c9",
+          "bytes": 36377
+        },
+        "P02/shared-compile.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02/shared-compile.stdout": {
+          "sha256": "daf922c3d9543f57549378ce1f66c67a5e64d6c1665433feadd1192c856cf097",
+          "bytes": 101401
+        },
+        "P02/source-inputs.json": {
+          "sha256": "cb70ef3d7819a7330389a294b65fa46afa9252e231434777d38b2f61e3f4876e",
+          "bytes": 940791
+        },
+        "P02-gate-controls/P02-SqlServer/candidate.trx": {
+          "sha256": "a7b2ec54a609048c430f7c7cf45d1adc0ffa301b577a3d5b2581ba4baf6887be",
+          "bytes": 36734
+        },
+        "P02-gate-controls/child-nonzero.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-gate-controls/child-nonzero.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-gate-controls/child-positive.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-gate-controls/child-positive.stdout": {
+          "sha256": "356407fad14de3b6f496ee32dfbb12e756cfaa2f8e6af37552bf061219ffc505",
+          "bytes": 16
+        },
+        "P02-gate-controls/child-timeout-fallback.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-gate-controls/child-timeout-fallback.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-gate-controls/commands.json": {
+          "sha256": "3b1a7cd673607cb97132f9e51c70e6c57ece7ccd2a517b50a43de9bb91d86e9d",
+          "bytes": 1632
+        },
+        "P02-gate-controls/controls.json": {
+          "sha256": "a5470418abfe35a622ec86acbffcfa728815abce04951b270807f7f4aff5be9e",
+          "bytes": 7040
+        }
+      },
+      "sourceInputsSha256": "cb70ef3d7819a7330389a294b65fa46afa9252e231434777d38b2f61e3f4876e",
+      "qualificationSha256": "fb86f0224b07caa6065dfc1f7e03e3d08fcae2ba222e36f5cd1650e981f9b77a",
+      "names": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderResponseFaultTests.LostProviderReply_ColdOwnerReconcilesExactIntent(protocol: Inbox, schedule: Committed)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderResponseFaultTests.LostProviderReply_ColdOwnerReconcilesExactIntent(protocol: Inbox, schedule: Competitor)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderResponseFaultTests.LostProviderReply_ColdOwnerReconcilesExactIntent(protocol: Inbox, schedule: NoCommit)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderResponseFaultTests.LostProviderReply_ColdOwnerReconcilesExactIntent(protocol: Start, schedule: Committed)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderResponseFaultTests.LostProviderReply_ColdOwnerReconcilesExactIntent(protocol: Start, schedule: Competitor)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderResponseFaultTests.LostProviderReply_ColdOwnerReconcilesExactIntent(protocol: Start, schedule: NoCommit)"
+      ],
+      "counters": {
+        "total": "6",
+        "executed": "6",
+        "passed": "6",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "trxSha256": "154a1b6a945c956dd552fee607829d8cee26bcac314e045f476a32f7f98702c9",
+      "nativeCommittedControls": 0,
+      "artifactExpectedReds": 21,
+      "restoredPositives": 21,
+      "launcherChecks": 3,
+      "nativeCommands": 5,
+      "outputDlls": 107
+    },
+    {
+      "job": "P01 native (SqlServer)",
+      "jobId": 146427459260,
+      "checkId": 146427459260,
+      "checkout": "d4aeb23996508d8659ea774ebb8da1e0c52e2ced",
+      "artifact": "provider-fault-P01-SqlServer-1",
+      "artifactId": 16033277218,
+      "serviceDigest": "sha256:25e92da1040ba9abfeff66e5260ebcb2cd79c684b9e76443516b5a156c15b6ad",
+      "bytes": 327335,
+      "members": {
+        "P01/build.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01/build.stdout": {
+          "sha256": "d54fed944d090d9c1f828c0093bf4b59666b5b3feb1a6ca66b4e1e4a5095db79",
+          "bytes": 4745
+        },
+        "P01/commands.json": {
+          "sha256": "ef3ecaa54eff72fb5d50c46b49aa1e1b29e00b70fdcd7a1233fe63d02ee6cde5",
+          "bytes": 3258
+        },
+        "P01/compile.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01/compile.stdout": {
+          "sha256": "7f5fcd27d92a7726892967c228e0b8226c3ee4bd279d54fb6459372156f708df",
+          "bytes": 27835
+        },
+        "P01/discovery.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01/discovery.stdout": {
+          "sha256": "c0179fb4b8c79eab7b5721b4e76314d0e5c5b5ccbfb5065e73bab312e116aca3",
+          "bytes": 43913
+        },
+        "P01/native.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01/native.stdout": {
+          "sha256": "3ef645373ca1ffa9deba4e14a7a8db6da053914deadd986c5c1622461402cc30",
+          "bytes": 481
+        },
+        "P01/qualification.json": {
+          "sha256": "e2430a1cfd9067a91d5eaa926deffea54030c721f435bf7740cb01f3a616f47f",
+          "bytes": 29490
+        },
+        "P01/results.trx": {
+          "sha256": "ae257e69c2d7a4665d7d839621005f19452e16867298b1658198a3687c5d2dfe",
+          "bytes": 325930
+        },
+        "P01/shared-compile.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01/shared-compile.stdout": {
+          "sha256": "daf922c3d9543f57549378ce1f66c67a5e64d6c1665433feadd1192c856cf097",
+          "bytes": 101401
+        },
+        "P01/source-inputs.json": {
+          "sha256": "cb70ef3d7819a7330389a294b65fa46afa9252e231434777d38b2f61e3f4876e",
+          "bytes": 940791
+        },
+        "P01-gate-controls/P01-SqlServer/candidate.trx": {
+          "sha256": "d0b5e923dbc2195c041f8cfae9b7badc7b25d574bbab96e68294e1bba043c840",
+          "bytes": 326155
+        },
+        "P01-gate-controls/child-nonzero.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01-gate-controls/child-nonzero.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01-gate-controls/child-positive.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01-gate-controls/child-positive.stdout": {
+          "sha256": "356407fad14de3b6f496ee32dfbb12e756cfaa2f8e6af37552bf061219ffc505",
+          "bytes": 16
+        },
+        "P01-gate-controls/child-timeout-fallback.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01-gate-controls/child-timeout-fallback.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01-gate-controls/commands.json": {
+          "sha256": "f18b7dc8497a668a23abf78d3dced2f6a8cafa8c75756e8d24a15c49561ecc6b",
+          "bytes": 1631
+        },
+        "P01-gate-controls/controls.json": {
+          "sha256": "89a7f85de7c566101ee9877c1a0983d859ae139b99bae541a9367ba1e4387460",
+          "bytes": 6395
+        }
+      },
+      "sourceInputsSha256": "cb70ef3d7819a7330389a294b65fa46afa9252e231434777d38b2f61e3f4876e",
+      "qualificationSha256": "e2430a1cfd9067a91d5eaa926deffea54030c721f435bf7740cb01f3a616f47f",
+      "names": [
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerNativeFaultTests.NativeAbortAfterStaging_PreservesFullFrame_ThenRetries(domain: \"dag\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerNativeFaultTests.NativeAbortAfterStaging_PreservesFullFrame_ThenRetries(domain: \"governance\")",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerNativeFaultTests.NativeAbortAfterStaging_PreservesFullFrame_ThenRetries(domain: \"workflow\")"
+      ],
+      "counters": {
+        "total": "3",
+        "executed": "3",
+        "passed": "3",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "trxSha256": "ae257e69c2d7a4665d7d839621005f19452e16867298b1658198a3687c5d2dfe",
+      "nativeCommittedControls": 4,
+      "artifactExpectedReds": 18,
+      "restoredPositives": 18,
+      "launcherChecks": 3,
+      "nativeCommands": 5,
+      "outputDlls": 107
+    },
+    {
+      "job": "P02 native (PostgreSql)",
+      "jobId": 146427459265,
+      "checkId": 146427459265,
+      "checkout": "d4aeb23996508d8659ea774ebb8da1e0c52e2ced",
+      "artifact": "provider-fault-P02-PostgreSql-1",
+      "artifactId": 16032679732,
+      "serviceDigest": "sha256:a1cd43a849a856237584dce4c956627a919acc4dd3cd5ff87dd382453c8d04e3",
+      "bytes": 273817,
+      "members": {
+        "P02/build.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02/commands.json": {
+          "sha256": "0737bf9b97f118e7e2cab2bb3859a60ba2a15072e613b3826f452d0b99b02488",
+          "bytes": 3263
+        },
+        "P02/build.stdout": {
+          "sha256": "5a6a4f9247e8c94769efa0ce80c578b7934271bc41b162ff1e4cb4c1b7348985",
+          "bytes": 4753
+        },
+        "P02/compile.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02/compile.stdout": {
+          "sha256": "d4748eb55ef2ef18b5363dfa7661bdcf508003fa5ef5d69f3658826a282c7533",
+          "bytes": 29797
+        },
+        "P02/discovery.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02/discovery.stdout": {
+          "sha256": "c4c27cc6587a7a73419c8ead8326f313d4286973b04d3503b581e1306a29dc33",
+          "bytes": 49140
+        },
+        "P02/native.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02/native.stdout": {
+          "sha256": "d43a71a3d9949280c04143e88f95756de387ff872372d83de5080b18fbfe143f",
+          "bytes": 485
+        },
+        "P02/qualification.json": {
+          "sha256": "f92c64c25cde6c426060dd2fc0b4c9b456179b4e6578cc87974d0f8ad5580c6f",
+          "bytes": 62922
+        },
+        "P02/results.trx": {
+          "sha256": "4afd03321c6b18b881046da0eee9c2900c3ec903d8ce07d0e33ba02731142001",
+          "bytes": 36399
+        },
+        "P02/shared-compile.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02/shared-compile.stdout": {
+          "sha256": "daf922c3d9543f57549378ce1f66c67a5e64d6c1665433feadd1192c856cf097",
+          "bytes": 101401
+        },
+        "P02/source-inputs.json": {
+          "sha256": "cb70ef3d7819a7330389a294b65fa46afa9252e231434777d38b2f61e3f4876e",
+          "bytes": 940791
+        },
+        "P02-gate-controls/P02-PostgreSql/candidate.trx": {
+          "sha256": "452f980d75556e9d17abbfbc53beb7425435187c5aed7e4c3a7a13a4b651bb75",
+          "bytes": 36756
+        },
+        "P02-gate-controls/child-nonzero.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-gate-controls/child-nonzero.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-gate-controls/child-positive.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-gate-controls/child-positive.stdout": {
+          "sha256": "356407fad14de3b6f496ee32dfbb12e756cfaa2f8e6af37552bf061219ffc505",
+          "bytes": 16
+        },
+        "P02-gate-controls/child-timeout-fallback.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-gate-controls/child-timeout-fallback.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P02-gate-controls/commands.json": {
+          "sha256": "ead5c6013eccd0e86cc5f9887555d4a591c33ea74db4ea2b2bf7bbcd5adc150f",
+          "bytes": 1632
+        },
+        "P02-gate-controls/controls.json": {
+          "sha256": "523abc71999c67b9eec5df743a674d6f0da8b1d8f5333c946cf82a265aa821a3",
+          "bytes": 7063
+        }
+      },
+      "sourceInputsSha256": "cb70ef3d7819a7330389a294b65fa46afa9252e231434777d38b2f61e3f4876e",
+      "qualificationSha256": "f92c64c25cde6c426060dd2fc0b4c9b456179b4e6578cc87974d0f8ad5580c6f",
+      "names": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderResponseFaultTests.LostProviderReply_ColdOwnerReconcilesExactIntent(protocol: Inbox, schedule: Committed)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderResponseFaultTests.LostProviderReply_ColdOwnerReconcilesExactIntent(protocol: Inbox, schedule: Competitor)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderResponseFaultTests.LostProviderReply_ColdOwnerReconcilesExactIntent(protocol: Inbox, schedule: NoCommit)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderResponseFaultTests.LostProviderReply_ColdOwnerReconcilesExactIntent(protocol: Start, schedule: Committed)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderResponseFaultTests.LostProviderReply_ColdOwnerReconcilesExactIntent(protocol: Start, schedule: Competitor)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderResponseFaultTests.LostProviderReply_ColdOwnerReconcilesExactIntent(protocol: Start, schedule: NoCommit)"
+      ],
+      "counters": {
+        "total": "6",
+        "executed": "6",
+        "passed": "6",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "trxSha256": "4afd03321c6b18b881046da0eee9c2900c3ec903d8ce07d0e33ba02731142001",
+      "nativeCommittedControls": 0,
+      "artifactExpectedReds": 21,
+      "restoredPositives": 21,
+      "launcherChecks": 3,
+      "nativeCommands": 5,
+      "outputDlls": 107
+    },
+    {
+      "job": "P01 native (PostgreSql)",
+      "jobId": 146427459266,
+      "checkId": 146427459266,
+      "checkout": "d4aeb23996508d8659ea774ebb8da1e0c52e2ced",
+      "artifact": "provider-fault-P01-PostgreSql-1",
+      "artifactId": 16033312178,
+      "serviceDigest": "sha256:401d3624946bdad914451e919d6ce88a2f21e927d1e4cbfbc5a36a0eca7263ad",
+      "bytes": 292816,
+      "members": {
+        "P01/build.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01/build.stdout": {
+          "sha256": "fda941a97e54e39a1b1becb886a791755c422d3fff77e3a6fc18667f846606d3",
+          "bytes": 4753
+        },
+        "P01/commands.json": {
+          "sha256": "d9ef7e538ef509ebaf6e2f72dced87b02120107804c915a553ed4a4e9e2fe378",
+          "bytes": 3268
+        },
+        "P01/compile.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01/compile.stdout": {
+          "sha256": "d4748eb55ef2ef18b5363dfa7661bdcf508003fa5ef5d69f3658826a282c7533",
+          "bytes": 29797
+        },
+        "P01/discovery.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01/discovery.stdout": {
+          "sha256": "c4c27cc6587a7a73419c8ead8326f313d4286973b04d3503b581e1306a29dc33",
+          "bytes": 49140
+        },
+        "P01/native.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01/native.stdout": {
+          "sha256": "69ebaecf7632eaef0a8cbff0184eff9e22ec3cf5092f81dd8cb658e7d293eaa1",
+          "bytes": 485
+        },
+        "P01/qualification.json": {
+          "sha256": "d591ea1e2cbd68be4fa1fe5c940dd91b7ce27b177a32df63e514333b22e317f7",
+          "bytes": 29638
+        },
+        "P01/results.trx": {
+          "sha256": "4b1419829b000a07db5f9cd6928bc92a96f3ec444ebd23af0bfa303313cb1c42",
+          "bytes": 179729
+        },
+        "P01/shared-compile.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01/shared-compile.stdout": {
+          "sha256": "daf922c3d9543f57549378ce1f66c67a5e64d6c1665433feadd1192c856cf097",
+          "bytes": 101401
+        },
+        "P01/source-inputs.json": {
+          "sha256": "cb70ef3d7819a7330389a294b65fa46afa9252e231434777d38b2f61e3f4876e",
+          "bytes": 940791
+        },
+        "P01-gate-controls/P01-PostgreSql/candidate.trx": {
+          "sha256": "3e745b59552d0cccbe3447f5c5b2cda41985b0934842a61b7263e9d44a4fd8c6",
+          "bytes": 179954
+        },
+        "P01-gate-controls/child-nonzero.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01-gate-controls/child-nonzero.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01-gate-controls/child-positive.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01-gate-controls/child-positive.stdout": {
+          "sha256": "356407fad14de3b6f496ee32dfbb12e756cfaa2f8e6af37552bf061219ffc505",
+          "bytes": 16
+        },
+        "P01-gate-controls/child-timeout-fallback.stderr": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01-gate-controls/child-timeout-fallback.stdout": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "P01-gate-controls/commands.json": {
+          "sha256": "7b8581abc0e69a6b28c0e794bab701ca36317b32c158350953062c3d68f0a3a2",
+          "bytes": 1632
+        },
+        "P01-gate-controls/controls.json": {
+          "sha256": "b1e841700083e6c3ab3e41e20f91022780b5c5fc769f59b09d69d7fe2c21de4d",
+          "bytes": 6416
+        }
+      },
+      "sourceInputsSha256": "cb70ef3d7819a7330389a294b65fa46afa9252e231434777d38b2f61e3f4876e",
+      "qualificationSha256": "d591ea1e2cbd68be4fa1fe5c940dd91b7ce27b177a32df63e514333b22e317f7",
+      "names": [
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlNativeFaultTests.NativeAbortAfterStaging_PreservesFullFrame_ThenRetries(domain: \"dag\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlNativeFaultTests.NativeAbortAfterStaging_PreservesFullFrame_ThenRetries(domain: \"governance\")",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlNativeFaultTests.NativeAbortAfterStaging_PreservesFullFrame_ThenRetries(domain: \"workflow\")"
+      ],
+      "counters": {
+        "total": "3",
+        "executed": "3",
+        "passed": "3",
+        "failed": "0",
+        "error": "0",
+        "timeout": "0",
+        "aborted": "0",
+        "inconclusive": "0",
+        "passedButRunAborted": "0",
+        "notRunnable": "0",
+        "notExecuted": "0",
+        "disconnected": "0",
+        "warning": "0",
+        "completed": "0",
+        "inProgress": "0",
+        "pending": "0"
+      },
+      "trxSha256": "4b1419829b000a07db5f9cd6928bc92a96f3ec444ebd23af0bfa303313cb1c42",
+      "nativeCommittedControls": 4,
+      "artifactExpectedReds": 18,
+      "restoredPositives": 18,
+      "launcherChecks": 3,
+      "nativeCommands": 5,
+      "outputDlls": 107
+    }
+  ],
+  "rawApiLogs": {
+    "146427458896-check.json": "8fa6637786ae461ad1a001c4eb98fd6754194a354479e894c329930026d52977",
+    "146427458896.log": "535e244979a277372813d1496a4e138e67b4e7d4480cdbc895e27eff84e0c512",
+    "146427459218-check.json": "d8d4187f97396a81a24b721c891afb7e70ca17c73f233123dde98f9b3bbd7479",
+    "146427459218.log": "46ea79f9934da69459bbd19e1177580039c3af1c23a70c185399b529ef2deb31",
+    "146427459260-check.json": "617dbe06fce7140e4492d0b3399d32fe974dd942f243f4f31eee010717a83214",
+    "146427459260.log": "41376a9d0f5d25688a36c33e4e34766b71aa6ac2af4ccfaa32fd7560474acffe",
+    "146427459265-check.json": "b8234de03a1ac3aa353749d7cbb10fcff8158eebcd533f381370dadfea3d818d",
+    "146427459265.log": "7695a9e281ab3565f65b4af5833331671598939756809b539d4884fa14f3f8e8",
+    "146427459266-check.json": "4f392734a6d6efc6eeb5e593b845e2ec96aa44d36e3c349351e979d077085e5d",
+    "146427459266.log": "9c960c20f4b45e0e65617522886e295c448ee64faa29b9205cd5defcd56042f3",
+    "artifacts.json": "5d6f5c7e29de4575e046f572a01198ddb21522e5ddd31aaf084146430fe9e730",
+    "jobs.json": "7c20b37e3c0031050c5a6fcb83d449eed7c8a113355f995d0a7424d221c23e68",
+    "pr.json": "ba7ed6dcfd3ddfb47fc6e6a125b8e63d3ef22cd79a9507233c6f1b2cf650792e",
+    "run.json": "699765af25df48383a0526f904ef8d1de416f890a48a53bf80a6a83f1a563bef"
+  },
+  "limits": "All source and parser comparisons use frozen d4aeb239 Git objects. Recorded DLL hashes bind output directories before and after execution; no DLL archive or per-assembly load claim. P08 final source remains pending."
+}

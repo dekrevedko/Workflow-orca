@@ -12,7 +12,7 @@
     },
     {
       "path": "docs/prerelease-notes.md",
-      "sha256": "2fbcb24e34d0c897d8e96a2ed9fd6027b1569252bd9dd4039239c330bdfeee06"
+      "sha256": "f5c0a9d6df48d7e6a310d4edbf8abfff037f07aa5cb39bdb016bc24d71e843db"
     },
     {
       "path": "scripts/verification/Invoke-TlaModelCheck.ps1",
@@ -24,11 +24,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "d39907a207e0e4235d7c09b6eaaa12de4aba4fa59ac12468397c9495dbba056a"
+      "sha256": "d1eff43185be961e010ad2e424c8c46892843e27c1c13bc3303a931cf51ca7f9"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "5839c508336d7c0dbc5b801fbc7645211022679766de0db893b4f8f9539fc7a0"
+      "sha256": "d88e4743c9145b5681dbddf04ab04d801ed4f6c9aa89ad2e8eecf6961f092b78"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
@@ -172,7 +172,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "7c57f5fe7bf78321af3cd8ca2fb2d5b2ab99641f3c0874a46d2f4a91e72957e1"
+      "sha256": "8c57fac98b9f24d5b0ba903a307115d8658b2e0d84c20e21fb2d0637bf82647f"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -450,15 +450,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "9b3ff9cb9a3fc4b1a76d4ac98107c22805a425fe12c68bbbd50a42d387f4d71a"
+      "sha256": "b88a0c5a117d29d2ab018fd884ccae2b578825282992a90ca817121f72d7e924"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "c059c1c20caad5f83e14fc85a8524a08d154df1ca3e9345961dcc498622f67e7"
+      "sha256": "f929e8e2b2ef2e54761f80699f10479547922160e4d8cfbf93183dad1312783c"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "77208298b8f4a3a123865c8ed2b56b683375ba3c5ff9521b7499e732cbd611a8"
+      "sha256": "e25236ff4ea7430ddaede55fd83bd28195bc1863ccde58aa8e3ca784df3833bd"
     }
   ],
   "groups": [
