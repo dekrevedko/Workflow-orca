@@ -65,10 +65,6 @@ else
             ExploreBoth("shutdown-free", async () => (await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.ConcurrentEviction)).ContinuationFirst,
                 "Shutdown handoff with lane eviction", "Continuation first", "shutdown first");
             break;
-        case ["shutdown-evicted"]:
-            RunStrictProbe("shutdown-evicted", 25, async () =>
-                await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.EvictedBeforeStop));
-            break;
         case ["cancellation"]:
             ExploreBoth("cancellation", OwnershipSchedules.CancellationAsync, "Cancellation race", "Cancellation wins", "completion wins");
             break;
@@ -76,7 +72,7 @@ else
             ExploreBoth("capacity", OwnershipSchedules.CapacityAsync, "Capacity release", "Logical disposal first", "physical settlement first");
             break;
         default:
-            throw new ArgumentException("Expected control, lane, arbitration, shutdown, cancellation, capacity, shutdown-free, or shutdown-evicted.");
+            throw new ArgumentException("Expected control, lane, arbitration, shutdown, cancellation, capacity, or the shutdown-free diagnostic.");
     }
 }
 

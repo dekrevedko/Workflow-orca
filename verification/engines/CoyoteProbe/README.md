@@ -8,24 +8,24 @@ New-Item -ItemType Directory -Path $scratch -Force | Out-Null
 ./verification/engines/Invoke-CoyoteProbe.ps1 -ScratchRoot $scratch
 ~~~
 
-Before rewriting, the runner also executes 100 ordinary CLR iterations with lane eviction allowed and a ten-second bound per iteration. Reproduce this check with `dotnet run -c Release --project verification/engines/CoyoteProbe -- native-shutdown`. This complements the controlled resident-lane case.
+Before rewriting, the runner executes 100 ordinary CLR iterations with lane eviction allowed and a ten-second bound per iteration. It counts observed lane turnovers and both ordering outcomes. It also runs a separate witness that starts shutdown after the prior lane has evicted while the continuation producer still owns work. The witness must settle both lane lifetimes. Reproduce with `dotnet run -c Release --project verification/engines/CoyoteProbe -- native-shutdown`.
 
 The runner installs Coyote CLI 1.7.11 privately and rewrites the probe and ephemeral engine copies in a per-run scratch directory. The synthetic lost increment must be detected and replayed before any controlled engine checks. The lane probe checks that two same-instance callers execute serially and both finish.
 
 The arbitration probe first registers one real wait and checks that it holds the routing reservation. Coyote schedules two independent submissions to the same production `InstanceExecutionLane`. One calls `WorkflowInstance.RaiseEventAsync` and the other calls `WorkflowInstance.FireWaitTimeoutAsync`, representing an already-dispatched timeout callback. Both callbacks use the same logical deadline and yield inside the respective continuation. Each explored path must invoke exactly one continuation and commit only that path. The reservation must survive the yield, then be released. After both submissions finish, the instance must have no active wait or buffered loser. An event win must signal timeout cancellation once.
 
-The shutdown probe uses the real engine stop worker, host ledger, instance lifetime and continuation scheduler. The harness admits one prepared instance and parks its lane until both the shutdown cancellation and the continuation have queued. The lane either commits the continuation once before the terminal fence or skips it after the fence. The producer holds its lifetime lease after the handoff and after terminal commit. A zero-duration observation must still report pending work at that point. Releasing the producer must allow a bounded series of zero-duration observations to see stable zero, with the instance settled, its lane removed, and callback admission closed.
+The shutdown probe uses the real engine stop worker, host ledger, instance lifetime and continuation scheduler. The harness admits one prepared instance and parks its lane until both the shutdown cancellation and the continuation have queued. Both callbacks require a nonterminal instance. The scheduler must return a running snapshot when the continuation commits and a cancelled snapshot when the terminal fence causes it to skip. The producer holds its lifetime lease after the handoff and after terminal commit. A zero-duration observation must still report pending work at that point. Releasing the producer must allow a bounded series of zero-duration observations to see stable zero, with the instance settled, its lane removed, and callback admission closed.
 
 The cancellation probe races the real cancellation command against a scheduled call to the instance's completion method. A winning cancellation must return `Requested` and publish `Cancelled`. Winning completion must publish `Completed` and make the request return `AlreadyTerminal`. Either order must leave exactly one terminal lifecycle event and a settled instance. The harness submits completion directly through the lane and supplies the accepted instance.
 
 The capacity probe uses the real governance coordinator and a one-slot transient pool. It races logical lease disposal against completion of the task that retains the lease. A pending physical attempt must still hold the slot. After settlement a successor can acquire the slot, repeated predecessor disposal leaves the successor's grant intact, and successor disposal restores capacity. The harness supplies the physical task and does not run the compiled resource-grant executor or contend for admission through the availability channel.
 
-Both Windows runs with SDK 10.0.403 and seed 17 detected and replayed the synthetic race. The lane check completed 25 fair paths. Each of the following checks completed 100 fair paths, with no reported bugs, internal errors or uncontrolled invocations.
+On Windows with SDK 10.0.403 and seed 17 the synthetic race was detected and replayed. The lane check completed 25 fair paths. Each of the following checks completed 100 fair paths, with no reported bugs, internal errors or uncontrolled invocations.
 
-| Check | Outcomes in each run | Unique paths |
+| Check | Outcomes | Unique paths |
 |---|---|---:|
 | Wait arbitration | 65 event wins, 35 timeout wins | 99 |
-| Shutdown handoff | 89 continuation commits before the fence, 11 fences first | 100 |
+| Shutdown handoff | 88 continuation commits before the fence, 12 fences first | 100 |
 | Cancellation race | 71 cancellation wins, 29 completion wins | 100 |
 | Capacity release | 63 logical disposals first, 37 physical completions first | 55 |
 
@@ -43,4 +43,4 @@ From the rewritten `probe` subdirectory of the scratch run, invoke the diagnosti
 dotnet OrcaCore.Engine.Ephemeral.Tests.dll shutdown-free
 ~~~
 
-At path 37 with seed 17, Coyote rejected the task returned by `CancellationTokenSource.CancelAsync` in `EphemeralInstanceLifetime.DispatchCancellation` during the engine stop worker. The diagnostic exited nonzero and wrote `shutdown-free.trace` and `shutdown-free.log`. This run leaves shutdown with concurrent lane eviction unqualified under strict Coyote control. The default runner checks the two orders on a shared resident lane.
+Coyote 1.7.11 has rejected the task returned by `CancellationTokenSource.CancelAsync` in `EphemeralInstanceLifetime.DispatchCancellation` during the real stop worker. The diagnostic exits nonzero and preserves the Coyote trace and readable report when supplied. Other runs have reported a deadlock rather than an unsupported invocation. In a separate ordered experiment, the prior lane was known to have evicted before shutdown. Bounded observation saw a cancelled and settled instance with no active lane and one host obligation still pending. These observations do not establish a common cause or a CLR deadlock. The ordinary CLR runs completed with observed lane turnovers and both ordering outcomes. Concurrent lane eviction remains unqualified under strict Coyote control.

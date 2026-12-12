@@ -23,10 +23,10 @@ CASES = [
     ("dedup", W, [("if (HasSeen(envelope.EventId))", "if (HasSeen(envelope.EventId) && Lifetime.IsTerminal)")],
      "WaitProperties", "", "continuation deliveries differ"),
     ("rollback", W, [("if (removedPendingEvent &&", "if (!removedPendingEvent &&")],
-     "WaitProperties", "--rollback", "did not deliver the original buffered event exactly once"),
+     "WaitProperties", "--rollback", "Successful retry did not consume the original buffered event exactly once"),
     ("wait-identity", E+"RuntimeWaitRecord.cs", [("Guid.CreateVersion7().ToString()",
       'Guid.Parse("0190f57c-6e62-7a10-8234-220ad176aaaf").ToString()')],
-     "WaitProperties", "", "reused"),
+     "WaitProperties", "", "reused a wait ID for a new occurrence"),
     ("pin", E+"EphemeralInstanceLifetime.cs",
      [("IsPhysicallySettled && pins == 0", "IsPhysicallySettled"),
       ("!terminal || owned != 0 || pins != 0", "!terminal || owned != 0")],
@@ -54,7 +54,7 @@ CASES = [
      "CoyoteProbe", "capacity", "Logical disposal released capacity before physical completion"),
     ("terminal", E+"YieldContinuationScheduler.cs",
      [("if (instance.Lifetime.IsTerminal) return instance.ToSnapshot();", "")],
-     "CoyoteProbe", "shutdown", "terminal"),
+     "CoyoteProbe", "shutdown", "A continuation ran after the terminal fence"),
 ]
 
 

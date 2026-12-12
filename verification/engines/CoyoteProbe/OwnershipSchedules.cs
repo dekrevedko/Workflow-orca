@@ -117,7 +117,7 @@ internal static class OwnershipSchedules
             "The producer did not keep the terminal instance owned.");
         releaseProducer.SetResult();
         await producer;
-        var completed = await host.StopAsync(holdLane ? TimeSpan.Zero : Timeout.InfiniteTimeSpan);
+        var completed = await host.StopAsync(schedule == ShutdownSchedule.ConcurrentEviction ? Timeout.InfiniteTimeSpan : TimeSpan.Zero);
         for (var attempt = 0; attempt < 100 && completed is EphemeralHostShutdownResult.Incomplete; attempt++)
         {
             await Task.Yield();
@@ -132,6 +132,7 @@ internal static class OwnershipSchedules
         Specification.Assert(instance.Lifetime.FinalSettlement.IsCompleted && lane.ActiveLaneCount == 0,
             "Shutdown left instance or lane ownership.");
         Specification.Assert(!host.TryEnterCallback(out _), "Shutdown admitted a late callback.");
+        Specification.Assert(evictions is 1 or 2, "Shutdown did not retire the expected lane lifetimes.");
         if (schedule == ShutdownSchedule.EvictedBeforeStop)
             Specification.Assert(commits == 1 && evictions == 2,
                 "Expected a committed continuation and distinct lane lifetimes before and during shutdown.");
