@@ -49,7 +49,10 @@ public sealed class PostgreSqlDagDatabaseCrashTests
                 for (var attempt = 0; ; attempt++)
                 {
                     try { await using var connection = new NpgsqlConnection(connectionString); await connection.OpenAsync(ct); break; }
-                    catch (NpgsqlException) when (attempt < 60 && !ct.IsCancellationRequested) { await Task.Delay(1000, ct); }
+                    catch (NpgsqlException) when (attempt < 60 && !ct.IsCancellationRequested)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(1), TimeProvider.System, ct);
+                    }
                 }
                 reopened = new PostgreSqlWorkflowStore(connectionString, TimeProvider.System);
                 await reopened.InitializeAsync(ct);

@@ -37,7 +37,10 @@ public sealed class SqlServerDagDatabaseCrashTests
             for (var attempt = 0; ; attempt++)
             {
                 try { await using var connection = new SqlConnection(connectionString); await connection.OpenAsync(ct); break; }
-                catch (SqlException) when (attempt < 60 && !ct.IsCancellationRequested) { await Task.Delay(1000, ct); }
+                catch (SqlException) when (attempt < 60 && !ct.IsCancellationRequested)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(1), TimeProvider.System, ct);
+                }
             }
             var reopened = new SqlServerStateDocumentStore(connectionString, schema);
             await reopened.InitializeAsync(ct);

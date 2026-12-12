@@ -541,7 +541,7 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagFacadeTests.cs",
-      "sha256": "ae586da354112af229b5ca928495219d41bf486625265f8c6d699ff2e7a37d8c"
+      "sha256": "b6057e37f67ac6a67648fde2e4e1c9ffbfbb3f75e07df4dc4e7f4ec1fe94adb3"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagObserverAdmissionTests.cs",

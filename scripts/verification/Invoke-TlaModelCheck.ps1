@@ -66,9 +66,6 @@ if ($ModuleName -eq 'ResourceGrant') {
 if ($ModuleName -in @('DagChildJoin', 'DagChildStartCancellation')) {
     $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- src/OrcaCore.Runtime.Protocol src/OrcaCore.Durable.Hosting src/OrcaCore.Providers.PostgreSql src/OrcaCore.Providers.SqlServer tests/OrcaCore.Hosting.Tests docs/specs/08-requirements-composition.md .github/workflows/dag-child-join.yml)
 }
-if ($ModuleName -eq 'DagExecution') {
-    $sourceFiles += @(& git -C $repo ls-files --cached --others --exclude-standard -- src/OrcaCore.Runtime.Protocol/Durable/Dag src/OrcaCore.Durable.Hosting/Dag verification/lean .github/workflows/lean-dag.yml openspec/changes/verify-dag-execution-contract)
-}
 if ($ModuleName -eq 'DagChildStartCancellation') {
     $sourceFiles += @('.github/workflows/dag-child-start-cancellation.yml', 'openspec/specs/durable-persistence-and-outbox/spec.md')
 }

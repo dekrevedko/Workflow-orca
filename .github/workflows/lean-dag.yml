@@ -142,7 +142,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Explore two-owner safety, progress and controls
         shell: pwsh
-        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/dag-execution -ModuleName DagExecution -OutputDirectory .codex-run/dag-execution -CheckLivenessAtEnd
+        run: ./verification/tla/dag-execution/Invoke-DagExecution.ps1 -OutputDirectory .codex-run/dag-execution
       - uses: actions/upload-artifact@v4
         if: always()
         with:

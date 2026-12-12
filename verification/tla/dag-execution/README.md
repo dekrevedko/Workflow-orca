@@ -2,10 +2,12 @@
 
 Run from the repository root with PowerShell 7. The runner initializes the pinned
 TLA+ tools, checks the profiles in [profiles.json](profiles.json) and records
-results, source hashes and TLC logs under `.codex-run/DagExecution`.
+results, source hashes and TLC logs under `.codex-run/dag-execution`.
+Use a fresh output directory for each run. The supplementary `dag-inputs.json`
+captures DAG and Lean sources alongside the shared source manifest.
 
 ```powershell
-./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/dag-execution -ModuleName DagExecution -CheckLivenessAtEnd
+./verification/tla/dag-execution/Invoke-DagExecution.ps1 -OutputDirectory .codex-run/dag-execution
 ```
 
 [DagExecution.tla](DagExecution.tla) models one root and two owners. Each grant
