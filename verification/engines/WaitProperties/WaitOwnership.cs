@@ -25,6 +25,7 @@ internal static class WaitOwnership
 
         int? expectedOwner = null;
         WaitId? expectedWait = null;
+        var acceptedWaitIds = new HashSet<WaitId>[] { [], [] };
         var expectedDeliveries = new List<EventId>[] { [], [] };
         var observedDeliveries = new List<EventId>[] { [], [] };
         for (var step = 0; step < trace.Commands.Length; step++)
@@ -57,6 +58,9 @@ internal static class WaitOwnership
 
                 if (registration is not null)
                 {
+                    if (!acceptedWaitIds[target].Add(registration.WaitId))
+                        return Failure($"instance {target} reused a wait ID for a new occurrence");
+
                     expectedWait = registration.WaitId;
                     expectedOwner = target;
                 }
@@ -87,7 +91,7 @@ internal static class WaitOwnership
                 var waits = instances[instance].ToSnapshot().ActiveWaits;
                 if (instance == expectedOwner)
                 {
-                    if (waits.Count != 1 || waits[0].WaitId != expectedWait)
+                    if (waits.Count != 1 || !waits[0].WaitId.Equals(expectedWait))
                         return Failure($"instance {instance} did not retain the expected active wait occurrence");
                 }
                 else if (waits.Count != 0)

@@ -7,14 +7,22 @@ using OrcaCore.Hosting;
 
 namespace OrcaCore.Verification.CoyoteProbe;
 
+internal enum ShutdownSchedule
+{
+    ResidentLane,
+    ConcurrentEviction,
+    EvictedBeforeStop
+}
+
 internal static class OwnershipSchedules
 {
     private static readonly InstanceId Id = InstanceId.Parse("0190f57c-6e62-7a10-8234-220ad176aaaf");
     private static readonly DefinitionId Definition = DefinitionId.Parse("0190f57c-6e62-7a10-8234-220ad176aaae");
     private static readonly DateTimeOffset Now = DateTimeOffset.UnixEpoch;
 
-    internal static async Task<bool> ShutdownAsync(bool holdLane)
+    internal static async Task<(bool ContinuationFirst, int LaneEvictions)> ShutdownAsync(ShutdownSchedule schedule)
     {
+        var holdLane = schedule == ShutdownSchedule.ResidentLane;
         var laneEntered = Signal();
         var releaseLane = Signal();
         var bothQueued = Signal();
@@ -23,12 +31,18 @@ internal static class OwnershipSchedules
         var continuationFinished = Signal();
         var releaseProducer = Signal();
         int enqueued = 0;
+        int evictions = 0;
+        var firstEviction = Signal();
         var terminalCommitted = Signal();
         var lane = new InstanceExecutionLane(onWorkItemEnqueued: _ =>
         {
             // One blocking turn followed by the two competing submissions.
             if (Interlocked.Increment(ref enqueued) == 3)
                 bothQueued.SetResult();
+        }, onLaneEvicted: _ =>
+        {
+            if (Interlocked.Increment(ref evictions) == 1)
+                firstEviction.SetResult();
         });
         var registry = new InMemoryInstanceRegistry();
         using var engine = new EphemeralWorkflowEngine(TimeProvider.System, registry, lane);
@@ -49,16 +63,30 @@ internal static class OwnershipSchedules
             await Task.Yield();
             var continuation = scheduler.ResumeAsync(instance, Id, _ =>
             {
+                Specification.Assert(!instance.Lifetime.IsTerminal, "A continuation ran after the terminal fence.");
                 resumes++;
                 return Task.CompletedTask;
-            }, _ => commits++, CancellationToken.None);
+            }, snapshot =>
+            {
+                Specification.Assert(!instance.Lifetime.IsTerminal && snapshot.Status == WorkflowInstanceStatus.Running,
+                    "The continuation committed a terminal snapshot.");
+                commits++;
+            }, CancellationToken.None);
             continuationSubmitted.SetResult();
-            try { await continuation; }
+            try
+            {
+                var snapshot = await continuation;
+                var expected = commits == 1 ? WorkflowInstanceStatus.Running : WorkflowInstanceStatus.Cancelled;
+                Specification.Assert(snapshot.Status == expected,
+                    "The scheduler returned a snapshot inconsistent with continuation execution.");
+            }
             finally { continuationFinished.SetResult(); }
             await releaseProducer.Task;
         });
         var stopping = Task.Run(async () =>
         {
+            if (schedule == ShutdownSchedule.EvictedBeforeStop)
+                await firstEviction.Task;
             var observation = host.StopAsync(TimeSpan.Zero);
             shutdownStarted.SetResult();
             return await observation;
@@ -72,7 +100,8 @@ internal static class OwnershipSchedules
         else
         {
             await continuationSubmitted.Task;
-            await shutdownStarted.Task;
+            if (schedule == ShutdownSchedule.ConcurrentEviction)
+                await shutdownStarted.Task;
         }
         releaseLane.SetResult();
         await blocker;
@@ -103,7 +132,10 @@ internal static class OwnershipSchedules
         Specification.Assert(instance.Lifetime.FinalSettlement.IsCompleted && lane.ActiveLaneCount == 0,
             "Shutdown left instance or lane ownership.");
         Specification.Assert(!host.TryEnterCallback(out _), "Shutdown admitted a late callback.");
-        return commits == 1;
+        if (schedule == ShutdownSchedule.EvictedBeforeStop)
+            Specification.Assert(commits == 1 && evictions == 2,
+                "Expected a committed continuation and distinct lane lifetimes before and during shutdown.");
+        return (commits == 1, evictions);
     }
 
     internal static async Task<bool> CancellationAsync()

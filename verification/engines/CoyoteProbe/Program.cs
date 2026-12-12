@@ -11,9 +11,18 @@ if (args is ["native-shutdown"])
     if (RewritingEngine.IsAssemblyRewritten(typeof(Program).Assembly) ||
         RewritingEngine.IsAssemblyRewritten(typeof(InstanceExecutionLane).Assembly))
         throw new InvalidOperationException("Native shutdown requires both original assemblies.");
+    int evicted = 0, continuationFirst = 0;
     for (var i = 0; i < 100; i++)
-        OwnershipSchedules.ShutdownAsync(holdLane: false).WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
-    Console.WriteLine("Native shutdown with lane eviction allowed: 100 completed.");
+    {
+        var outcome = await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.ConcurrentEviction)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+        if (outcome.LaneEvictions == 2) evicted++;
+        if (outcome.ContinuationFirst) continuationFirst++;
+    }
+    Console.WriteLine($"Native shutdown with lane eviction allowed: 100 completed, {evicted} crossed lane lifetimes, " +
+        $"{continuationFirst} continuation first, {100 - continuationFirst} shutdown first.");
+    await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.EvictedBeforeStop).WaitAsync(TimeSpan.FromSeconds(10));
+    Console.WriteLine("Native shutdown after observed eviction: both lane lifetimes settled.");
     return;
 }
 
@@ -50,11 +59,15 @@ else
             ExploreBoth("arbitration", WaitArbitration.RunAsync, "Wait arbitration", "Event wins", "timeout wins");
             break;
         case ["shutdown"]:
-            ExploreBoth("shutdown", () => OwnershipSchedules.ShutdownAsync(holdLane: true), "Shutdown handoff", "Continuation first", "shutdown first");
+            ExploreBoth("shutdown", async () => (await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.ResidentLane)).ContinuationFirst, "Shutdown handoff", "Continuation first", "shutdown first");
             break;
         case ["shutdown-free"]:
-            ExploreBoth("shutdown-free", () => OwnershipSchedules.ShutdownAsync(holdLane: false),
+            ExploreBoth("shutdown-free", async () => (await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.ConcurrentEviction)).ContinuationFirst,
                 "Shutdown handoff with lane eviction", "Continuation first", "shutdown first");
+            break;
+        case ["shutdown-evicted"]:
+            RunStrictProbe("shutdown-evicted", 25, async () =>
+                await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.EvictedBeforeStop));
             break;
         case ["cancellation"]:
             ExploreBoth("cancellation", OwnershipSchedules.CancellationAsync, "Cancellation race", "Cancellation wins", "completion wins");
@@ -63,7 +76,7 @@ else
             ExploreBoth("capacity", OwnershipSchedules.CapacityAsync, "Capacity release", "Logical disposal first", "physical settlement first");
             break;
         default:
-            throw new ArgumentException("Expected control, lane, arbitration, shutdown, cancellation, capacity, or the shutdown-free diagnostic.");
+            throw new ArgumentException("Expected control, lane, arbitration, shutdown, cancellation, capacity, shutdown-free, or shutdown-evicted.");
     }
 }
 

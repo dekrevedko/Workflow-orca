@@ -107,18 +107,26 @@ internal static class DurableRecovery
                 "first ingress replay was not classified as duplicate");
         }
 
+        var expectedFireAt = clock.Now.AddSeconds(trace.RetrySeconds);
         await current.Engine.DriveAsync(instanceId, CancellationToken.None).ConfigureAwait(false);
         var beforeRetry = await store.LoadTailAsync(stream, StreamVersion.Empty, CancellationToken.None).ConfigureAwait(false);
         var scheduled = beforeRetry.OfType<WorkflowTimerScheduledEvent>().ToArray();
         var consumed = beforeRetry.OfType<WorkflowResumeConsumedEvent>().ToArray();
         Expect(scheduled.Length == 1 && consumed.Length == 1 &&
-            scheduled[0].CommandId == consumed[0].CommandId && consumed[0].WaitId == firstWait,
+            scheduled[0].CommandId == consumed[0].CommandId && consumed[0].WaitId.Equals(firstWait),
             "attempt 1 did not schedule one retry and consume its wait in the same commit");
+        Expect(scheduled[0].FireAt == expectedFireAt, "retry timer was scheduled at the wrong fixed delay");
         Expect(first.Attempts.Concat(replacement?.Attempts ?? []).Select(item => item.ResumedEvent)
             .SequenceEqual([FirstEvent]), "attempt 1 did not recover the original resume envelope");
         await RestartAsync(RestartPoint.AfterRetryScheduled).ConfigureAwait(false);
 
-        clock.Now += TimeSpan.FromSeconds(trace.RetrySeconds);
+        clock.Now = expectedFireAt.AddTicks(-1);
+        var early = await timerStore.ClaimDueAsync(
+            new TimerClaimRequest(clock.Now, 2, clock.Now, TimeSpan.FromMinutes(1)), CancellationToken.None)
+            .ConfigureAwait(false);
+        Expect(early.Count == 0, "retry timer was claimable before its due time");
+
+        clock.Now = expectedFireAt;
         if (!omitTimer)
         {
             var due = await timerStore.ClaimDueAsync(
@@ -126,6 +134,7 @@ internal static class DurableRecovery
                 .ConfigureAwait(false);
             Expect(due.Count == 1, "the persisted retry timer was not claimable at its due time");
             var fired = due.Single();
+            Expect(fired.TimerId.Equals(scheduled[0].TimerId), "claimed retry timer did not match the scheduled timer ID");
             Expect((await current.Processor.ProcessAsync(fired, CancellationToken.None).ConfigureAwait(false)).Outcome
                 == DurableCommandOutcome.Committed, "retry timer firing did not commit");
             await timerStore.CompleteAsync(fired.TimerId, CancellationToken.None).ConfigureAwait(false);
@@ -133,7 +142,7 @@ internal static class DurableRecovery
         await current.Engine.DriveAsync(instanceId, CancellationToken.None).ConfigureAwait(false);
         var afterRetry = await instance.GetSnapshotAsync().ConfigureAwait(false);
         Expect(afterRetry.Status == WorkflowInstanceStatus.Waiting && afterRetry.ActiveWaits.Count == 1 &&
-            afterRetry.ActiveWaits[0].WaitId != firstWait, "retry did not reach the second wait");
+            !afterRetry.ActiveWaits[0].WaitId.Equals(firstWait), "retry did not reach the second wait");
 
         var attempts = first.Attempts.Concat(replacement?.Attempts ?? []).ToArray();
         Expect(attempts.Select(item => item.Number).SequenceEqual([1, 2]) &&
@@ -142,8 +151,10 @@ internal static class DurableRecovery
             "the retry changed attempt order, resume ownership, or operation identity");
         Expect(await current.Events.AcceptAsync(input).ConfigureAwait(false) is WorkflowEventAcceptanceResult.Duplicate,
             "duplicate first ingress was not retained after retry");
-        Expect((await instance.GetSnapshotAsync().ConfigureAwait(false)).ActiveWaits.Single().WaitId ==
-            afterRetry.ActiveWaits[0].WaitId, "duplicate first ingress advanced the second wait");
+        var afterDuplicate = await instance.GetSnapshotAsync().ConfigureAwait(false);
+        Expect(afterDuplicate.ActiveWaits.Count == 1 &&
+            afterDuplicate.ActiveWaits[0].WaitId.Equals(afterRetry.ActiveWaits[0].WaitId),
+            "duplicate first ingress advanced the second wait");
 
         if (trace.Cancel)
         {
@@ -178,8 +189,10 @@ internal static class DurableRecovery
             history.OfType<WorkflowResumeConsumedEvent>().Select(item => item.WaitId)
                 .SequenceEqual(matches.Select(item => item.WaitId)), "committed waits and resume consumptions disagree with the trace");
         Expect(history.OfType<WorkflowCancellationRequestedEvent>().Count() == (trace.Cancel ? 1 : 0) &&
-            history.OfType<WorkflowCompletedEvent>().Count() == (trace.Cancel ? 0 : 1) &&
-            history.OfType<WorkflowTimerFiredEvent>().Count() == 1, "terminal or retry facts were omitted or duplicated");
+            history.OfType<WorkflowCompletedEvent>().Count() == (trace.Cancel ? 0 : 1),
+            "terminal facts were omitted or duplicated");
+        Expect(history.OfType<WorkflowTimerFiredEvent>().Select(fact => fact.TimerId).SequenceEqual([scheduled[0].TimerId]),
+            "committed retry firing did not match the scheduled timer ID exactly once");
         foreach (var eventId in expectedMatches)
         {
             var applied = await inbox.GetByEventIdAsync(eventId, CancellationToken.None).ConfigureAwait(false);

@@ -81,7 +81,7 @@ internal static class WaitRollback
 
             var snapshot = owner.ToSnapshot();
             if (snapshot.Status != WorkflowInstanceStatus.Waiting || snapshot.ActiveWaits.Count != 1 ||
-                snapshot.ActiveWaits[0].WaitId != originalWait.WaitId || snapshot.ActiveWaits[0].Status != "Active")
+                !snapshot.ActiveWaits[0].WaitId.Equals(originalWait.WaitId) || snapshot.ActiveWaits[0].Status != "Active")
                 return $"Failed attempt {attempt} did not restore the original active wait";
 
             if (index.FindUniqueOwner(definition, Contract, Key) != owner.InstanceId)
@@ -113,6 +113,8 @@ internal static class WaitRollback
             successorDeliveries++;
             return Task.CompletedTask;
         });
+        if (successor.WaitId.Equals(originalWait.WaitId))
+            return "Successor registration reused the original wait ID";
 
         // A new occurrence makes missing deduplication or a lingering mailbox entry observable.
         await owner.MatchPendingEventAsync(successor, Now.AddSeconds(trace.Failures + 2), CancellationToken.None)
@@ -125,7 +127,7 @@ internal static class WaitRollback
                 .ConfigureAwait(false);
 
         var active = owner.ToSnapshot().ActiveWaits;
-        if (successorDeliveries != 0 || active.Count != 1 || active[0].WaitId != successor.WaitId ||
+        if (successorDeliveries != 0 || active.Count != 1 || !active[0].WaitId.Equals(successor.WaitId) ||
             index.FindUniqueOwner(definition, Contract, Key) != owner.InstanceId)
             return "Redelivery after the successful retry disturbed the successor";
 
