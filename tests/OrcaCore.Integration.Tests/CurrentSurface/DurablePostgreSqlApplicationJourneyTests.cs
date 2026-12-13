@@ -1,5 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using OrcaCore.Hosting;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
@@ -33,8 +35,24 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
     public async Task ConcurrentStartWithRehydratedInstanceIdKeepsTheCommittedWait()
     {
         var token = TestContext.Current.CancellationToken;
-        await using var first = await DurableTestHosts.StartPostgreSqlAsync(container.GetConnectionString(), token);
-        await using var second = await DurableTestHosts.StartPostgreSqlAsync(container.GetConnectionString(), token);
+        // Only the two foreground drivers may enter the correlation callback.
+        // Start provider initialization without starting the continuation pumps.
+        IHost BuildHost()
+        {
+            var builder = Host.CreateApplicationBuilder();
+            builder.Services.AddOrcaCorePostgreSqlDurableProvider(
+                new PostgreSqlDurableProviderOptions(container.GetConnectionString(), "public"));
+            builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions());
+            return builder.Build();
+        }
+
+        using var first = BuildHost();
+        using var second = BuildHost();
+        foreach (var host in new[] { first, second })
+        {
+            await host.Services.GetServices<IHostedService>().Single(service =>
+                service.GetType().Assembly == typeof(PostgreSqlDurableProviderOptions).Assembly).StartAsync(token);
+        }
         await DurableInMemoryApplicationJourneyTests.CheckConcurrentStartAsync(first.Services, second.Services);
     }
 
