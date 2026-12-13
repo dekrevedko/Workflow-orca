@@ -4,6 +4,12 @@ using System.Text.Json;
 internal sealed class Worker(Process process) : IDisposable
 {
     internal int Pid => process.Id;
+    internal object Memory()
+    {
+        process.Refresh();
+        return new { pid = Pid, workingSet = process.WorkingSet64, privateBytes = process.PrivateMemorySize64 };
+    }
+
     internal bool Alive => !process.HasExited;
 
     internal static async Task<Worker> StartAsync(string connection, CancellationToken token)

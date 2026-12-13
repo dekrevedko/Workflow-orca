@@ -1,0 +1,77 @@
+name: RC1 durable host qualification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/rc1-operations]
+    paths:
+      - '.github/workflows/rc1-operations.yml'
+      - 'eng/qualification/PostgreSqlV1/**'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 95
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Fetch exact RC1 archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "$env:RUNNER_TEMP/packages.zip"
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/16661056691/zip" > $zip
+          if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne '61fb4ebaacf013187332d5777ef52c3fcc34136b26341f941678ab7636abef5c') {
+              throw 'Expected the RC1 artifact from workflow run 49075528032.'
+          }
+          Expand-Archive $zip "$env:RUNNER_TEMP/feed"
+          if (Compare-Object (Get-Content docs/releases/1.0.0-rc.1/SHA256SUMS) (Get-Content "$env:RUNNER_TEMP/feed/SHA256SUMS") -CaseSensitive) {
+              throw 'Candidate checksums changed.'
+          }
+      - name: Install pinned PostgreSQL 17.10 on Windows
+        if: runner.os == 'Windows'
+        run: |
+          $zip = "$env:RUNNER_TEMP/postgres.zip"
+          curl.exe -fsSL --retry 3 https://get.enterprisedb.com/postgresql/postgresql-17.10-1-windows-x64-binaries.zip -o $zip
+          if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne 'f9aafca58e7026a1ef2caeee711acf761671e57904d430adc85f468374f5a821') {
+              throw 'Unexpected PostgreSQL distribution.'
+          }
+          tar -xf $zip -C $env:RUNNER_TEMP pgsql/bin pgsql/share pgsql/lib
+      - name: Two independent reference runs and a continuous hour under load
+        run: |
+          $pilot = @{
+              PackageDirectory = "$env:RUNNER_TEMP/feed"
+              EvidenceRoot = "$env:RUNNER_TEMP/results"
+              Version = '1.0.0-rc.1'
+              SourceCommit = '98036f1c81338b7f85e3dc75ba39b5059e559a67'
+              PostgreSqlImage = 'postgres@sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4'
+          }
+          if ($IsWindows) { $pilot.WindowsPgBin = "$env:RUNNER_TEMP/pgsql/bin" }
+          ./eng/qualification/PostgreSqlV1/Invoke-Pilot.ps1 @pilot -Repetitions 2
+          ./eng/qualification/PostgreSqlV1/Invoke-Pilot.ps1 @pilot -Repetitions 1 -SoakMinutes 60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rc1-ops-${{ matrix.os }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/results/*/receipt.txt
+            ${{ runner.temp }}/results/*/run-*.log
+            ${{ runner.temp }}/results/*/build.log
+            ${{ runner.temp }}/results/*/restore.log

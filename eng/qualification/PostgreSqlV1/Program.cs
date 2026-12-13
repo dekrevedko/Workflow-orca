@@ -9,7 +9,9 @@ using OrcaCore.Hosting;
 using OrcaCore.Providers.PostgreSql;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
-using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(8));
+var minutes = int.Parse(Environment.GetEnvironmentVariable("ORCA_V1_SOAK_MINUTES") ?? "0");
+Pilot.Require(minutes is >= 0 and <= 240, "Invalid soak duration.");
+using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(minutes + 8));
 try
 {
     var database = new PilotDatabase(RequiredEnvironment("ORCA_V1_POSTGRES"), RequiredEnvironment("ORCA_V1_CONTAINER"));
@@ -22,7 +24,7 @@ try
     }
 
     Pilot.Require(args.Length == 0, "Unexpected pilot arguments.");
-    await new Pilot(database, sink, deadline.Token).RunAsync();
+    await new Pilot(database, sink, deadline.Token).RunAsync(TimeSpan.FromMinutes(minutes));
     Console.WriteLine("PILOT PASS");
     return 0;
 }
@@ -50,7 +52,7 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
     private int accepted;
     private int duplicates;
 
-    internal async Task RunAsync()
+    internal async Task RunAsync(TimeSpan minimumLoad)
     {
         Record("runtime", new { dotnet = Environment.Version.ToString(), stopwatchFrequency = Stopwatch.Frequency });
         await database.InitializeAsync(token);
@@ -71,6 +73,21 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
         Record("retained", new { events = retained.StreamEventCount, dagEvents = retained.DagRunStreamEventCount,
             checkpoints = retained.CheckpointCount, dagCheckpoints = retained.DagRunCheckpointCount, effects = expectedEffects.Count });
 
+        var started = Stopwatch.GetTimestamp();
+        var windows = 0;
+        do
+        {
+            await MeasureWindowAsync(live, ingress, first, second, livePids);
+            windows++;
+            Record("window", new { windows, elapsed = Stopwatch.GetElapsedTime(started).TotalSeconds,
+                first = first.Memory(), second = second.Memory(), controller = Environment.WorkingSet });
+        } while (Stopwatch.GetElapsedTime(started) < minimumLoad);
+
+        await RehearseRestoreAsync(live, ingress, first, second, livePids);
+    }
+
+    private async Task MeasureWindowAsync(PilotRuntime live, IWorkflowEventIngress ingress, Worker first, Worker second, int[] livePids)
+    {
         maximumOutboxBacklog = maximumObservers = maximumReserved = 0;
         accepted = duplicates = 0;
         var wall = Stopwatch.GetTimestamp();
@@ -89,8 +106,6 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
         Require(dag.Length == 24 && ordinary.Length == 24 && accepted == 48 && duplicates == 48,
             "Expected 48 measured outputs, admissions and duplicate deliveries.");
         Require(throughput >= 0.5 && dagP95 <= 25 && ordinaryP95 <= 25, "Reference load missed its throughput or p95 target.");
-
-        await RehearseRestoreAsync(live, ingress, first, second, livePids);
     }
 
     private async Task<Latency[]> RunWaveAsync(PilotRuntime runtime, IWorkflowEventIngress ingress,
@@ -405,7 +420,8 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
 
     private static void VerifyEffects(IReadOnlyList<Effect> effects, IReadOnlyList<Observation> expected) =>
         Require(effects.Count == expected.Count && effects.Select(e => e.Output.Number).Distinct().Count() == expected.Count &&
-            effects.All(e => e.Attempts > 0 && expected.Any(o => o.Output == e.Output && o.Origin == e.Origin)),
+            effects.All(e => e.Attempts > 0) && effects.Select(e => (e.Output, e.Origin)).ToHashSet()
+                .SetEquals(expected.Select(o => (o.Output, o.Origin))),
             "Missing, duplicated or unexpected committed sink effect.");
 
     internal static void Require(bool condition, string message)

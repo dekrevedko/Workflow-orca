@@ -9,14 +9,18 @@ param(
     [string] $SourceCommit,
     [ValidateRange(1, 10)]
     [int] $Repetitions = 2,
-    [string] $PostgreSqlImage = 'postgres:17-alpine'
+    [string] $PostgreSqlImage = 'postgres:17-alpine',
+    [string] $WindowsPgBin,
+    [string] $EvidenceRoot = [IO.Path]::GetTempPath(),
+    [ValidateRange(0, 240)]
+    [int] $SoakMinutes = 0
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 $feed = (Resolve-Path -LiteralPath $PackageDirectory).Path
 & (Join-Path $repo 'eng/Test-ReleasePackages.ps1') -Version $Version -SourceCommit $SourceCommit -PackageDirectory $feed
-$evidence = Join-Path ([IO.Path]::GetTempPath()) "orcacore-v1-pilot-$([guid]::NewGuid().ToString('N'))"
+$evidence = Join-Path $EvidenceRoot "orcacore-v1-pilot-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $evidence | Out-Null
 Write-Host "Pilot evidence $evidence"
 $receipt = Join-Path $evidence 'receipt.txt'
@@ -95,35 +99,72 @@ try {
     $oldPassword = $env:POSTGRES_PASSWORD
     $oldContainer = $env:ORCA_V1_CONTAINER
     $oldServer = $env:ORCA_V1_POSTGRES
+    $oldBin = $env:ORCA_V1_PG_BIN
+    if ($WindowsPgBin) {
+        if (!$IsWindows) { throw 'Native mode requires Windows.' }
+        $WindowsPgBin = (Resolve-Path -LiteralPath $WindowsPgBin).Path
+        foreach ($file in Get-ChildItem "$PSScriptRoot/windows" -File) {
+            Write-Receipt "Harness $($file.Name) sha256=$((Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant())"
+        }
+    }
+    $oldSoak = $env:ORCA_V1_SOAK_MINUTES
+    Write-Receipt "Minimum sustained load minutes $SoakMinutes"
     for ($run = 1; $run -le $Repetitions; $run++) {
         $clock = [Diagnostics.Stopwatch]::StartNew()
         $container = $null
+        $data = $null
         $log = Join-Path $evidence "run-$run.log"
         try {
             $env:POSTGRES_PASSWORD = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
-            $created = @(& docker create --pull missing --label 'orcacore.v1-pilot=true' -p '127.0.0.1::5432' --cpus 4 --memory 2g `
-                -e POSTGRES_PASSWORD $PostgreSqlImage 2> (Join-Path $evidence "run-$run-create.log"))
-            if ($LASTEXITCODE -ne 0 -or $created.Count -ne 1 -or $created[0] -cnotmatch '^[0-9a-f]{64}$') {
-                throw 'Could not create the dedicated PostgreSQL container.'
+            if ($WindowsPgBin) {
+                $data = Join-Path $evidence "pg-$run"
+                $pw = Join-Path $evidence "init-$run.pw"
+                $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+                $listener.Start()
+                $port = $listener.LocalEndpoint.Port
+                $listener.Stop()
+                try {
+                    [IO.File]::WriteAllText($pw, $env:POSTGRES_PASSWORD)
+                    Invoke-Logged "run-$run-init.log" "$WindowsPgBin/initdb.exe" @('-D', $data, '-U', 'postgres',
+                        '--auth=scram-sha-256', "--pwfile=$pw", '--locale=C', '--encoding=UTF8')
+                } finally { [IO.File]::Delete($pw) }
+                # Wait for the launcher only. Descendant server processes can hold a redirected pipe open.
+                $start = [Diagnostics.ProcessStartInfo]::new('pwsh')
+                foreach ($arg in @('-NoProfile', '-File', "$PSScriptRoot/windows/Start-Database.ps1",
+                    '-Bin', $WindowsPgBin, '-Data', $data, '-Port', $port)) { $start.ArgumentList.Add($arg) }
+                $launcher = [Diagnostics.Process]::Start($start)
+                $launcher.WaitForExit()
+                if ($launcher.ExitCode) { throw 'Native PostgreSQL launcher failed.' }
+                $env:ORCA_V1_POSTGRES = "Host=127.0.0.1;Port=$port;Database=postgres;Username=postgres;Password=$env:POSTGRES_PASSWORD"
+                $env:ORCA_V1_PG_BIN = $WindowsPgBin
+                $env:ORCA_V1_CONTAINER = 'windows-local'
+                Write-Receipt "Run $run native Windows PostgreSQL with four logical CPUs and 2 GiB job limit. postgres.exe sha256=$((Get-FileHash "$WindowsPgBin/postgres.exe").Hash)"
+            } else {
+                $created = @(& docker create --pull missing --label 'orcacore.v1-pilot=true' -p '127.0.0.1::5432' --cpus 4 --memory 2g `
+                    -e POSTGRES_PASSWORD $PostgreSqlImage 2> (Join-Path $evidence "run-$run-create.log"))
+                if ($LASTEXITCODE -ne 0 -or $created.Count -ne 1 -or $created[0] -cnotmatch '^[0-9a-f]{64}$') {
+                    throw 'Could not create the dedicated PostgreSQL container.'
+                }
+                $container = $created[0]
+                Invoke-Logged (Join-Path $evidence "run-$run-start.log") 'docker' @('start', $container)
+                $image = & docker inspect --format '{{.Image}}' $container
+                if ($LASTEXITCODE -ne 0 -or $image -cnotmatch '^sha256:[0-9a-f]{64}$') { throw 'Missing image digest.' }
+                $ready = $false
+                for ($attempt = 0; $attempt -lt 60; $attempt++) {
+                    & docker exec $container pg_isready -h 127.0.0.1 -U postgres *> $null
+                    if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+                    Start-Sleep -Seconds 1
+                }
+                if (-not $ready) { throw 'PostgreSQL did not become ready.' }
+                $binding = @(& docker port $container 5432/tcp)
+                if ($LASTEXITCODE -ne 0 -or $binding.Count -ne 1 -or $binding[0] -notmatch '^127\.0\.0\.1:(\d+)$') {
+                    throw 'Expected one loopback port.'
+                }
+                $env:ORCA_V1_POSTGRES = "Host=127.0.0.1;Port=$($Matches[1]);Database=postgres;Username=postgres;Password=$env:POSTGRES_PASSWORD"
+                $env:ORCA_V1_CONTAINER = $container
+                Write-Receipt "Run $run PostgreSQL image $image with four CPUs and 2 GiB memory"
             }
-            $container = $created[0]
-            Invoke-Logged (Join-Path $evidence "run-$run-start.log") 'docker' @('start', $container)
-            $image = & docker inspect --format '{{.Image}}' $container
-            if ($LASTEXITCODE -ne 0 -or $image -cnotmatch '^sha256:[0-9a-f]{64}$') { throw 'Missing image digest.' }
-            $ready = $false
-            for ($attempt = 0; $attempt -lt 60; $attempt++) {
-                & docker exec $container pg_isready -h 127.0.0.1 -U postgres *> $null
-                if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-                Start-Sleep -Seconds 1
-            }
-            if (-not $ready) { throw 'PostgreSQL did not become ready.' }
-            $binding = @(& docker port $container 5432/tcp)
-            if ($LASTEXITCODE -ne 0 -or $binding.Count -ne 1 -or $binding[0] -notmatch '^127\.0\.0\.1:(\d+)$') {
-                throw 'Expected one loopback port.'
-            }
-            $env:ORCA_V1_POSTGRES = "Host=127.0.0.1;Port=$($Matches[1]);Database=postgres;Username=postgres;Password=$env:POSTGRES_PASSWORD"
-            $env:ORCA_V1_CONTAINER = $container
-            Write-Receipt "Run $run PostgreSQL image $image with four CPUs and 2 GiB memory"
+            $env:ORCA_V1_SOAK_MINUTES = $SoakMinutes
             Invoke-Logged $log $app @()
             $output = Get-Content -LiteralPath $log
             if (@($output | Where-Object { $_ -ceq 'PILOT PASS' }).Count -ne 1 -or $output -cmatch 'PILOT GOVERNANCE RETRY EXHAUSTED') {
@@ -137,6 +178,11 @@ try {
             $env:POSTGRES_PASSWORD = $oldPassword
             $env:ORCA_V1_CONTAINER = $oldContainer
             $env:ORCA_V1_POSTGRES = $oldServer
+            $env:ORCA_V1_SOAK_MINUTES = $oldSoak
+            $env:ORCA_V1_PG_BIN = $oldBin
+            if ($data -and (Test-Path "$data/postmaster.pid")) {
+                Invoke-Logged "run-$run-stop.log" "$WindowsPgBin/pg_ctl.exe" @('-D', $data, '-m', 'fast', '-w', 'stop')
+            }
             if ($container) {
                 & docker rm -f -v $container *> (Join-Path $evidence "run-$run-remove.log")
                 if ($LASTEXITCODE -ne 0) { throw "Could not remove owned pilot container $container." }

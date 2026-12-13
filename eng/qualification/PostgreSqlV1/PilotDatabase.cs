@@ -7,14 +7,17 @@ using OrcaCore.Durable.Hosting;
 internal sealed class PilotDatabase(string server, string container)
 {
     internal const string Schema = "orca_pilot";
-    private const string Archive = "/tmp/orca-v1-pilot.dump";
+    private bool Native => container == "windows-local" && OperatingSystem.IsWindows();
+    private readonly string archive = container == "windows-local"
+        ? Path.GetFullPath($"backup-{Guid.NewGuid():N}.dump")
+        : "/tmp/orca-v1-pilot.dump";
     internal string Live => Connection("orca_live");
     internal string Restored => Connection("orca_restored");
     internal string Sink => Connection("orca_sink");
 
     internal async Task InitializeAsync(CancellationToken token)
     {
-        Pilot.Require(container.Length == 64 && container.All(char.IsAsciiHexDigit), "Expected an owned container ID.");
+        Pilot.Require(Native || (container.Length == 64 && container.All(char.IsAsciiHexDigit)), "Expected an owned pilot server.");
         foreach (var database in new[] { "orca_live", "orca_restored", "orca_sink" })
             await PgAsync(token, "createdb", "-U", "postgres", database);
         await using var live = NpgsqlDataSource.Create(Live);
@@ -35,10 +38,12 @@ internal sealed class PilotDatabase(string server, string container)
     {
         var start = Stopwatch.GetTimestamp();
         await PgAsync(token, "pg_dump", "-U", "postgres", "-d", "orca_live", "--schema", Schema,
-            "--format=custom", "-f", Archive);
+            "--format=custom", "-f", archive);
         var milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        var hash = (await PgAsync(token, "sha256sum", Archive)).Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
-        var bytes = long.Parse(await PgAsync(token, "stat", "-c", "%s", Archive), CultureInfo.InvariantCulture);
+        var hash = Native ? Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(archive, token)))
+            : (await PgAsync(token, "sha256sum", archive)).Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+        var bytes = Native ? new FileInfo(archive).Length
+            : long.Parse(await PgAsync(token, "stat", "-c", "%s", archive), CultureInfo.InvariantCulture);
         Pilot.Require(hash.Length == 64 && hash.All(char.IsAsciiHexDigit) && bytes > 0, "Invalid archive receipt.");
         Pilot.Record("backup", new { milliseconds, bytes, sha256 = hash });
     }
@@ -48,15 +53,28 @@ internal sealed class PilotDatabase(string server, string container)
         await using var target = NpgsqlDataSource.Create(Restored);
         await using var probe = target.CreateCommand("select to_regnamespace('orca_pilot') is null");
         Pilot.Require((bool)(await probe.ExecuteScalarAsync(token))!, "Restore target already has an OrcaCore schema.");
-        await PgAsync(token, "pg_restore", "-U", "postgres", "-d", "orca_restored", "--single-transaction", "--exit-on-error", Archive);
+        await PgAsync(token, "pg_restore", "-U", "postgres", "-d", "orca_restored", "--single-transaction", "--exit-on-error", archive);
     }
 
     private string Connection(string database) => new NpgsqlConnectionStringBuilder(server) { Database = database }.ConnectionString;
 
     private async Task<string> PgAsync(CancellationToken token, params string[] arguments)
     {
-        var start = new ProcessStartInfo("docker") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var arg in new[] { "exec", container }.Concat(arguments)) start.ArgumentList.Add(arg);
+        var command = Native ? Path.Combine(Environment.GetEnvironmentVariable("ORCA_V1_PG_BIN")!, arguments[0] + ".exe") : "docker";
+        var start = new ProcessStartInfo(command) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        if (Native)
+        {
+            var settings = new NpgsqlConnectionStringBuilder(server);
+            Pilot.Require(settings.Host == "127.0.0.1", "Native database must use loopback.");
+            start.Environment["PGHOST"] = settings.Host;
+            start.Environment["PGPORT"] = settings.Port.ToString(CultureInfo.InvariantCulture);
+            start.Environment["PGPASSWORD"] = settings.Password;
+            foreach (var arg in arguments.Skip(1)) start.ArgumentList.Add(arg);
+        }
+        else
+        {
+            foreach (var arg in new[] { "exec", container }.Concat(arguments)) start.ArgumentList.Add(arg);
+        }
         using var pg = Process.Start(start) ?? throw new InvalidOperationException("Could not run PostgreSQL administration command.");
         var output = pg.StandardOutput.ReadToEndAsync(token);
         var error = pg.StandardError.ReadToEndAsync(token);
@@ -76,7 +94,7 @@ internal sealed class PilotDatabase(string server, string container)
 
 internal sealed class EffectSink(string connection) : IWorkflowEventDispatcher, IAsyncDisposable
 {
-    internal const int ReplayNumber = 1000;
+    internal const int ReplayNumber = 1_000_000;
     private readonly NpgsqlDataSource data = NpgsqlDataSource.Create(connection);
 
     internal async Task InitializeAsync(CancellationToken token)
