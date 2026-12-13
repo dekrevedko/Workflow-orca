@@ -12,6 +12,7 @@ on:
     paths:
       - '.github/workflows/rc1-operations.yml'
       - 'eng/qualification/PostgreSqlV1/**'
+      - 'src/OrcaCore.Engine.Durable/**'
 
 permissions:
   contents: read
@@ -101,12 +102,17 @@ jobs:
           if ($IsWindows) { $pilot.WindowsPgBin = "$env:RUNNER_TEMP/pgsql/bin" }
           ./eng/qualification/PostgreSqlV1/Invoke-Pilot.ps1 @pilot -Repetitions 2
           ./eng/qualification/PostgreSqlV1/Invoke-Pilot.ps1 @pilot -Repetitions 1 -SoakMinutes 60
+      - name: Recompute load, continuity, drain and restore checks from logs
+        if: always()
+        run: |
+          python -B eng/qualification/check_rc1_load.py "$env:RUNNER_TEMP/results" --version $env:PILOT_VERSION --source $env:PILOT_SOURCE --checksums "$env:RUNNER_TEMP/feed/SHA256SUMS" > "$env:RUNNER_TEMP/campaign.jsonl"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: rc1-ops-${{ matrix.os }}-${{ github.run_attempt }}
           if-no-files-found: error
           path: |
+            ${{ runner.temp }}/campaign.jsonl
             ${{ runner.temp }}/results/*/receipt.txt
             ${{ runner.temp }}/results/*/run-*.log
             ${{ runner.temp }}/results/*/fence.log
