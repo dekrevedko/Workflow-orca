@@ -32,7 +32,7 @@
     },
     {
       "path": "openspec/specs/management-and-querying/spec.md",
-      "sha256": "fe6e4e89c1d45b4f7c13ceaccd61ba731d84874c056ed3970cab765e125c5500"
+      "sha256": "e623d51b7868db95d8d9e065e119474ac848ae881ac186ee1964ad55ce99e438"
     },
     {
       "path": "scripts/verification/Invoke-TlaModelCheck.ps1",
@@ -56,11 +56,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "662a11685de07e39cdfdcdb7a981c966fc1205f6d95bb139908d4ec929e63762"
+      "sha256": "cdca5ebd039745e61ed5c33f3e513e25305eb8b26cbcfcf5bda571e7096e864c"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "850f0c81423fd46758c21aa23dbf357e53a4a2616f357c5073566ce1c5c291c8"
+      "sha256": "c27ef8fc604d637da538cbf36888208a52db0d59adaeaa2c15a827908b037988"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
@@ -220,7 +220,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/DagStreamIdentitySliceGuards.cs",
-      "sha256": "f86a1cccbafd2aef041483bdba04fac368ea05bba5e5b04f820042ba37895882"
+      "sha256": "db98022269f8bbccc2f4a40d48956da7e86f3e08e31a478fc9984079b49857bd"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
@@ -228,11 +228,11 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
-      "sha256": "fb4ac0bb4e3c00892a7e449283423d0f295865f2e737bd0a82c14cae4edaa208"
+      "sha256": "7150c875f88004e9d67b2cbca889d47dea45a30573f22163471c55674cdbdb1a"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.cs",
-      "sha256": "8fe974513b63f6654d1b106645f8f4f2dfd0e8f9d64940f4834332ec3c41906c"
+      "sha256": "be547a96ccbef9e9e731cea2c521030cc323c4c3b3272e27a72deee5c75037b7"
     },
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/Aggregates/DurableResourcePoolStateTests.cs",
