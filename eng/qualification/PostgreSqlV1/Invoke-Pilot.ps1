@@ -95,6 +95,9 @@ try {
     Invoke-Logged (Join-Path $evidence 'build.log') 'dotnet' @('build', 'Pilot.csproj', '-c', 'Release', '--no-restore', '--nologo', '-warnaserror', $setting)
     $appName = if ($IsWindows) { 'Pilot.exe' } else { 'Pilot' }
     $app = Join-Path $evidence "bin/Release/net10.0/$appName"
+    Invoke-Logged 'fence.log' $app @('--check-fence')
+    if ((Get-Content 'fence.log' -Raw).Trim() -cne 'FENCE PASS') { throw 'Fence controls failed.' }
+    Write-Receipt 'Fence controls passed for normal return, owner loss and fenced redispatch.'
     $failed = 0
     $oldPassword = $env:POSTGRES_PASSWORD
     $oldContainer = $env:ORCA_V1_CONTAINER

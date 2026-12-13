@@ -81,6 +81,7 @@ internal sealed class PilotRuntime : IAsyncDisposable
     internal DurableDefinitionHandle<int, Output> Guarded { get; }
     internal DurableDefinitionHandle<int, Output> Ordinary { get; }
     internal IDurableResourcePoolManagement Pools => services.GetRequiredService<IDurableResourcePoolManagement>();
+    internal IDurableResourceLeaseRecovery Recovery => services.GetRequiredService<IDurableResourceLeaseRecovery>();
     internal IDurableResourceLeaseDiagnostics Leases => services.GetRequiredService<IDurableResourceLeaseDiagnostics>();
     internal IWorkflowOperationalStore Operations => services.GetRequiredService<IWorkflowOperationalStore>();
 
@@ -175,8 +176,12 @@ internal sealed class Enter : IStep<State>
     public ValueTask<StepResult> ExecuteAsync(StepContext<State> context, CancellationToken token)
     {
         Pilot.Require(context.State.EnteredPid == 0 && context.ResourceLease is not null, "Protected step re-entered or lost its lease.");
-        context.ReplaceState(context.State with { EnteredPid = Environment.ProcessId, Token = context.ResourceLease!.ProtectionToken.Value });
-        return ValueTask.FromResult<StepResult>(new StepResult.Completed());
+        var key = context.ResourceLease!.ProtectionToken.Value;
+        return ValueTask.FromResult(PilotFence.Execute(key, () =>
+        {
+            context.ReplaceState(context.State with { EnteredPid = Environment.ProcessId, Token = key });
+            return new StepResult.Completed();
+        }));
     }
 }
 
@@ -188,8 +193,12 @@ internal sealed class Resume : IStep<State>
         Pilot.Require(current.ResumedPid == 0 && context.ResumedEvent?.GetPayload(PilotRuntime.Release) == current.Number &&
             (current.EnteredPid == 0 ? context.ResourceLease is null : context.ResourceLease?.ProtectionToken.Value == current.Token),
             "Resume did not observe the exact typed input and lease.");
-        context.ReplaceState(current with { ResumedPid = Environment.ProcessId });
-        return ValueTask.FromResult<StepResult>(new StepResult.Completed());
+        StepResult Complete()
+        {
+            context.ReplaceState(current with { ResumedPid = Environment.ProcessId });
+            return new StepResult.Completed();
+        }
+        return ValueTask.FromResult(current.EnteredPid == 0 ? Complete() : PilotFence.Execute(current.Token, Complete));
     }
 }
 

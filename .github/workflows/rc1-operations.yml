@@ -2,6 +2,11 @@ name: RC1 durable host qualification
 
 on:
   workflow_dispatch:
+    inputs:
+      original:
+        description: Use the archived RC1 build from 98036f1c instead of a fresh diagnostic build
+        type: boolean
+        default: false
   push:
     branches: [codex/rc1-operations]
     paths:
@@ -12,8 +17,48 @@ permissions:
   contents: read
   actions: read
 
+env:
+  PILOT_VERSION: ${{ inputs.original && '1.0.0-rc.1' || format('1.0.0-ops.{0}', github.run_id) }}
+  PILOT_SOURCE: ${{ inputs.original && '98036f1c81338b7f85e3dc75ba39b5059e559a67' || github.sha }}
+
 jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Fetch exact RC1 archives
+        if: inputs.original
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "$env:RUNNER_TEMP/packages.zip"
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/16661056691/zip" > $zip
+          if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne '61fb4ebaacf013187332d5777ef52c3fcc34136b26341f941678ab7636abef5c') {
+              throw 'Expected the RC1 artifact from workflow run 49075528032.'
+          }
+          Expand-Archive $zip "$env:RUNNER_TEMP/feed"
+          if (Compare-Object (Get-Content docs/releases/1.0.0-rc.1/SHA256SUMS) (Get-Content "$env:RUNNER_TEMP/feed/SHA256SUMS") -CaseSensitive) {
+              throw 'Candidate checksums changed.'
+          }
+      - name: Build diagnostic packages once for both hosts
+        if: ${{ !inputs.original }}
+        run: ./eng/Pack-Packages.ps1 -Version $env:PILOT_VERSION -OutputDirectory "$env:RUNNER_TEMP/feed"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: durable-pilot-feed
+          if-no-files-found: error
+          path: ${{ runner.temp }}/feed
   qualify:
+    needs: packages
     strategy:
       fail-fast: false
       matrix:
@@ -31,19 +76,10 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
-      - name: Fetch exact RC1 archives
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $zip = "$env:RUNNER_TEMP/packages.zip"
-          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/16661056691/zip" > $zip
-          if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne '61fb4ebaacf013187332d5777ef52c3fcc34136b26341f941678ab7636abef5c') {
-              throw 'Expected the RC1 artifact from workflow run 49075528032.'
-          }
-          Expand-Archive $zip "$env:RUNNER_TEMP/feed"
-          if (Compare-Object (Get-Content docs/releases/1.0.0-rc.1/SHA256SUMS) (Get-Content "$env:RUNNER_TEMP/feed/SHA256SUMS") -CaseSensitive) {
-              throw 'Candidate checksums changed.'
-          }
+      - uses: actions/download-artifact@v4
+        with:
+          name: durable-pilot-feed
+          path: ${{ runner.temp }}/feed
       - name: Install pinned PostgreSQL 17.10 on Windows
         if: runner.os == 'Windows'
         run: |
@@ -58,8 +94,8 @@ jobs:
           $pilot = @{
               PackageDirectory = "$env:RUNNER_TEMP/feed"
               EvidenceRoot = "$env:RUNNER_TEMP/results"
-              Version = '1.0.0-rc.1'
-              SourceCommit = '98036f1c81338b7f85e3dc75ba39b5059e559a67'
+              Version = $env:PILOT_VERSION
+              SourceCommit = $env:PILOT_SOURCE
               PostgreSqlImage = 'postgres@sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4'
           }
           if ($IsWindows) { $pilot.WindowsPgBin = "$env:RUNNER_TEMP/pgsql/bin" }
@@ -73,5 +109,6 @@ jobs:
           path: |
             ${{ runner.temp }}/results/*/receipt.txt
             ${{ runner.temp }}/results/*/run-*.log
+            ${{ runner.temp }}/results/*/fence.log
             ${{ runner.temp }}/results/*/build.log
             ${{ runner.temp }}/results/*/restore.log
