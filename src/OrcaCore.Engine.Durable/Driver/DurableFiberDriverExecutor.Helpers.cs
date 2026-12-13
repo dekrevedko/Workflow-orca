@@ -1126,7 +1126,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             correlationId,
             cancellationToken).ConfigureAwait(false);
         var existingConflict = candidates.Any(snapshot =>
-            snapshot.InstanceId != context.InstanceId ||
+            !snapshot.InstanceId.Equals(context.InstanceId) ||
             snapshot.ActiveWaits.Any(wait =>
                 string.Equals(wait.EventName, eventContract.EventName.Value, StringComparison.Ordinal) &&
                 wait.EventContractVersion == eventContract.Version.Value &&
@@ -1139,7 +1139,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
         // Another driver can commit this same wait between our load and the projection
         // query. Only an advanced owner stream justifies reloading the execution.
-        if (candidates.All(snapshot => snapshot.InstanceId == context.InstanceId))
+        if (candidates.All(snapshot => snapshot.InstanceId.Equals(context.InstanceId)))
         {
             var latest = await ReloadAggregateAsync(context, cancellationToken).ConfigureAwait(false);
             if (latest.StreamVersion.Value > currentVersion.Value)

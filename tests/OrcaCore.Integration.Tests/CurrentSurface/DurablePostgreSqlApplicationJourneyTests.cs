@@ -30,6 +30,15 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ConcurrentStartWithRehydratedInstanceIdKeepsTheCommittedWait()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var first = await DurableTestHosts.StartPostgreSqlAsync(container.GetConnectionString(), token);
+        await using var second = await DurableTestHosts.StartPostgreSqlAsync(container.GetConnectionString(), token);
+        await DurableInMemoryApplicationJourneyTests.CheckConcurrentStartAsync(first.Services, second.Services);
+    }
+
+    [Fact]
     public async Task CorrelationEventAcceptedBeforeStart_IsAppliedWhenPostgreSqlWaitRegisters()
     {
         await using var host = await DurableTestHosts.StartPostgreSqlAsync(

@@ -14,6 +14,11 @@ public sealed class DurableInMemoryApplicationJourneyTests
         using var stores = DurableTestHosts.CreateSharedInMemoryStores();
         using var first = DurableTestHosts.BuildInMemory(stores);
         using var second = DurableTestHosts.BuildInMemory(stores);
+        await CheckConcurrentStartAsync(first, second);
+    }
+
+    internal static async Task CheckConcurrentStartAsync(IServiceProvider first, IServiceProvider second)
+    {
         var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var resume = new ManualResetEventSlim();
         var token = TestContext.Current.CancellationToken;

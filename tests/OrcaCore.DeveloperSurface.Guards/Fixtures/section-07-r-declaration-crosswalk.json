@@ -4,9 +4,9 @@
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
     "physicalFiles": 621,
-    "physicalDeclarations": 2074,
+    "physicalDeclarations": 2075,
     "activeFiles": 465,
-    "activeDeclarations": 1386,
+    "activeDeclarations": 1387,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -2433,7 +2433,7 @@
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/DurablePostgreSqlApplicationJourneyTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/DurableTestHosts.cs",
