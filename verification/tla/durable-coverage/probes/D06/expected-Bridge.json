@@ -74,7 +74,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/FixtureDefinitions.cs",
-      "sha256": "1cb396dd436cd0c3fd5525ab44f7b48b3bb5c833f5916e948f9a86d44a43d716"
+      "sha256": "e4f163b00397169a7e96b46ba9253301c72f4b07e455a486e5b33a37ae28f9f0"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/application-journey-scenarios.json",

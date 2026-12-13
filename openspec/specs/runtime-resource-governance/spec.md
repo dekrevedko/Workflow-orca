@@ -9,7 +9,13 @@ separate from persisted cross-host durable resource leasing.
 ### Requirement: Hosts may cap concurrent step body execution
 The runtime SHALL apply each configured `StepExecutionThrottle.For<TStep>(N)` as one host-local
 concurrency limit keyed solely by the exact named step type `TStep` authored through `Then<TStep>()`
-across all workflow instances. An ephemeral lambda has no inferred exact-type throttle target. A
+across all workflow instances.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** verifying resource ownership against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+An ephemeral lambda has no inferred exact-type throttle target. A
 granted slot SHALL bracket only the actual guarded body and SHALL remain counted until that body
 returns. V1 SHALL NOT expose assignable/base-type matching, an untyped global, per-definition, or
 step-category throttle scope.
@@ -25,7 +31,13 @@ step-category throttle scope.
 ### Requirement: Named resource pools enforce shared limits
 The ephemeral runtime SHALL support named host-local transient pools, each identified by
 `TransientPoolName` and carrying its own concurrency budget, so unrelated workflow instances
-on one host can share a limit on a common external resource. A transient grant is not persisted
+on one host can share a limit on a common external resource.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** verifying resource ownership against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+A transient grant is not persisted
 as cross-host ownership and resets on host restart. Persisted cross-host capacity is a distinct
 durable lease over `ResourcePoolName`; it is not an alias or a stronger configuration of this
 requirement.
@@ -74,7 +86,13 @@ with business steps.
 ### Requirement: Saturation parks the exact owner
 When an approved per-instance path, exact-step-type throttle, or ephemeral named-pool limit is
 saturated, the runtime SHALL asynchronously park the exact requesting owner until grant or
-governing cancellation. Saturation SHALL NOT fail the workflow, and v1 SHALL NOT expose a
+governing cancellation.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** verifying resource ownership against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Saturation SHALL NOT fail the workflow, and v1 SHALL NOT expose a
 fail-fast switch, capacity-wait timeout, or provider-defined admission policy. Driver segment
 budgets remain separate fairness mechanics and SHALL NOT end a capacity wait. An in-instance fiber
 SHALL record its exact owned blocked obligation, end its quantum, and release the instance
@@ -115,7 +133,13 @@ host configuration fails startup separately.
 
 ### Requirement: Resource ownership follows fibers and scopes
 Every pending host-local admission SHALL record the owning workflow instance and exact fiber
-occurrence in mode-appropriate execution state. Ephemeral named-pool admission is recorded in
+occurrence in mode-appropriate execution state.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** verifying resource ownership against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Ephemeral named-pool admission is recorded in
 memory. Durable path/step admission may commit the blocked/re-admission obligation but SHALL
 NOT persist a host-local slot as a restart-surviving ticket. Pending admission is cancelled
 before logical fiber removal.
@@ -159,7 +183,13 @@ after the mode's grant or cancellation transition.
 
 ### Requirement: Execution-path concurrency is host-owned
 The host SHALL own `MaxConcurrentExecutionPathsPerInstance` as the upper bound on countable
-structured execution-path tokens for one workflow instance. A runnable root, branch, or item
+structured execution-path tokens for one workflow instance.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** verifying resource ownership against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+A runnable root, branch, or item
 SHALL own one token. It SHALL release the token when it parks on a wait, delay, resource request,
 or join and SHALL reacquire a token before progressing. A parent SHALL release its token before
 scheduling fixed branches or admitting items and SHALL reacquire one only for merge/continuation.
@@ -242,7 +272,13 @@ pending items.
 - **THEN** the ready node remains unadmitted until a started child becomes terminal, even though the parked child may own no workflow execution-path token
 
 ### Requirement: Transient governance is distinct from durable leasing
-Per-step execution throttles and named cross-instance transient pools SHALL NOT be named, documented, or serialized as durable resource leases. Named transient authoring/configuration SHALL use `TransientPoolName`. Durable resource leases SHALL use distinct `ResourcePoolName` plus a separate persisted exact lexical fiber/scope-occurrence contract with atomic request, `AmbiguousHeld` retry retention, quarantine transfer, deterministic release, and review-mark/owner-state reconciliation. Their authoring placements SHALL be the durable root, root-nested `If`/`While` bodies, and independent durable root-`Parallel` branch/root-`ForEach` item bodies only when no live ancestor lease exists; dedicated leased builders SHALL expose no fan-out, nested acquisition, or `ContinueAsNew`. A review deadline SHALL NOT imply reclaim, and this transient-governance capability SHALL NOT implement leasing, introduce holder renewal, or expose force release.
+Per-step execution throttles and named cross-instance transient pools SHALL NOT be named, documented, or serialized as durable resource leases.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** verifying resource ownership against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Named transient authoring/configuration SHALL use `TransientPoolName`. Durable resource leases SHALL use distinct `ResourcePoolName` plus a separate persisted exact lexical fiber/scope-occurrence contract with atomic request, `AmbiguousHeld` retry retention, quarantine transfer, deterministic release, and review-mark/owner-state reconciliation. Their authoring placements SHALL be the durable root, root-nested `If`/`While` bodies, and independent durable root-`Parallel` branch/root-`ForEach` item bodies only when no live ancestor lease exists; dedicated leased builders SHALL expose no fan-out, nested acquisition, or `ContinueAsNew`. A review deadline SHALL NOT imply reclaim, and this transient-governance capability SHALL NOT implement leasing, introduce holder renewal, or expose force release.
 
 #### Scenario: Developer compares pool capabilities
 - **WHEN** public authoring and operator documentation describe a transient pool and a durable lease

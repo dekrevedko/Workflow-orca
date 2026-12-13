@@ -1,7 +1,13 @@
 ## ADDED Requirements
 
 ### Requirement: Durable state reads distinguish checkpoint absence
-For a durable `GetStateAsync<TState>` query using the bound state type, an absent checkpoint followed by an existing instance projection SHALL raise `WorkflowStateUnavailableException` with code `WF-STATE-UNAVAILABLE` and the instance identity. On the absent-checkpoint path, a missing projection SHALL raise `WorkflowInstanceNotFoundException`. The requested type SHALL be validated first. Present checkpoints SHALL retain existing validation and detached decoding. Provider errors, cancellation and invalid checkpoint format or payload SHALL retain their own outcomes.
+For a durable `GetStateAsync<TState>` query using the bound state type, an absent checkpoint followed by an existing instance projection SHALL raise `WorkflowStateUnavailableException` with code `WF-STATE-UNAVAILABLE` and the instance identity.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+On the absent-checkpoint path, a missing projection SHALL raise `WorkflowInstanceNotFoundException`. The requested type SHALL be validated first. Present checkpoints SHALL retain existing validation and detached decoding. Provider errors, cancellation and invalid checkpoint format or payload SHALL retain their own outcomes.
 
 #### Scenario: A durable instance has no committed root state
 - **WHEN** a correct-type query observes no checkpoint for an existing durable instance, including a pending start, a failed initialization, or a deadline before committed state

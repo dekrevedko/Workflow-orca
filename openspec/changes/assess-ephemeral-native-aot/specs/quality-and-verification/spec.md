@@ -3,6 +3,11 @@
 ### Requirement: Ephemeral native publishing assessment uses an exact public consumer matrix
 The project SHALL assess the selected ephemeral application journey with an ordinary
 external executable referencing candidate NuGet packages and public APIs only.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 The consumer SHALL use typed definitions/handles and named DI steps, without project
 references, friend access, private reflection, dynamic DLL loading or durable providers.
 Each source/package identity SHALL be tested on Windows x64 and native Ubuntu
@@ -36,7 +41,13 @@ approval authorizes preparing the consumer/lane/evidence target, not a support c
 ### Requirement: AOT and trimming findings remain explicit and non-promissory
 Every discovery and final build/publish diagnostic SHALL be retained and accounted
 by platform/flavor, diagnostic code, emitting assembly/member/location, message,
-occurrence count and exact package/source identity. Assembly-summary diagnostics
+occurrence count and exact package/source identity.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Assembly-summary diagnostics
 SHALL be expanded with detailed dependency warnings; compiler, trimmer, AOT,
 linker and native-tool errors SHALL remain distinguishable. Static source risks
 SHALL NOT be presented as observed warning IDs or measured compatibility results.
@@ -99,7 +110,13 @@ in assess-ephemeral-native-aot's task-2-consumer-protocol-2026-10-21.md, coverin
 reference and value payloads, named DI construction, detached state/output, local
 output-wait cancellation, workflow cancellation, physical shutdown ownership,
 retry identity/attempts, bounded root Parallel and ForEach behavior, and fixed-codec
-registration/runtime failures. Each platform/flavor SHALL report all scenario IDs;
+registration/runtime failures.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Each platform/flavor SHALL report all scenario IDs;
 unreachable scenarios SHALL record the causal failure and SHALL NOT disappear.
 Both untrimmed-JIT controls SHALL pass every scenario before native comparisons
 are accepted. A missing required native platform prevents a complete assessment.
@@ -129,7 +146,13 @@ only after Completed and the owner's remaining hosted stops.
 For each executable platform/flavor the assessment SHALL record artifact size and
 dependency closure, external process-launch-to-ready elapsed time, total process
 CPU time, peak and quiescent process memory, and explicitly named managed-heap
-observations. Measurements SHALL use identical package/source/input identities and
+observations.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Measurements SHALL use identical package/source/input identities and
 the same machine allocation with isolated processes, a fixed workload, three
 warm-up executions excluded from summaries followed by twenty recorded executions per flavor,
 and interleaved flavor order. Warm-up outcomes SHALL still be retained. Raw samples,

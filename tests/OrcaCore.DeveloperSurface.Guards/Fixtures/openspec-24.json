@@ -1,0 +1,2643 @@
+{
+  "openspec/changes/add-ephemeral-host-shutdown/specs/developer-facing-surface/spec.md": {
+    "Original": "e7753dec953f6fcc867a96b6b5a8f3463fe1e0713c46176f1d18b77aa4b28e08",
+    "Current": "34602abd2d3125fe46b48976b69b164557a8e0521dc50a1e7f25678027b5d133",
+    "Edits": [
+      {
+        "Heading": "Ephemeral host shutdown has one supported observation contract",
+        "Join": ""
+      },
+      {
+        "Heading": "Ephemeral host shutdown preserves dependency ownership",
+        "Join": "\n"
+      }
+    ]
+  },
+  "openspec/changes/add-ephemeral-host-shutdown/specs/management-and-querying/spec.md": {
+    "Original": "db7dfb3ff84acb01af0e002ba558d5f738d99e185109cd1869d7dd15a1f3810a",
+    "Current": "1532a26d21a2160816f8f107f7144db09a55ef95683631e79d42e1c4ae07ac6c",
+    "Edits": [
+      {
+        "Heading": "Ephemeral host shutdown closes admission atomically",
+        "Join": " "
+      },
+      {
+        "Heading": "Completed ephemeral host shutdown proves host-wide quiescence",
+        "Join": " "
+      },
+      {
+        "Heading": "Incomplete ephemeral host shutdown preserves truthful ownership",
+        "Join": " "
+      },
+      {
+        "Heading": "Repeated ephemeral host shutdown observes one irreversible stop",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/add-ephemeral-terminal-retention/specs/developer-facing-surface/spec.md": {
+    "Original": "451c04dc7ef9304354c0fdd7608bc62b3ee655dd73bb366d1dd7bdf79e7bae3b",
+    "Current": "674c65f42309ab6c26612e7da5e023b4f47d4806da1368a6dd1fd6f1fecea836",
+    "Edits": [
+      {
+        "Heading": "Ephemeral terminal retention policy is explicit and host-owned",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/add-ephemeral-terminal-retention/specs/management-and-querying/spec.md": {
+    "Original": "d73f851a522f9801d0de414fce4ff0dce8326c189ae5906819cc84251f610eb3",
+    "Current": "761dc96fd15219370ce643fba8526fec38bbb190d7120730c3475fcb33e1f750",
+    "Edits": [
+      {
+        "Heading": "Ephemeral terminal retention requires physical settlement",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral terminal retention retires one complete ownership unit",
+        "Join": " "
+      },
+      {
+        "Heading": "Retired ephemeral handles have deterministic outcomes",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral start idempotency expires with atomic retirement",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/add-runtime-concurrency-limits/specs/runtime-resource-governance/spec.md": {
+    "Original": "d39285967113d4d5fb92f12f924338326fb3f2a69fd028fc2ccf57489abc070e",
+    "Current": "be662d728c88d43c75b62f0ecf9f46ec437cb334b8eb77088ac8782a07375108",
+    "Edits": [
+      {
+        "Heading": "Named resource pools enforce shared limits",
+        "Join": " "
+      },
+      {
+        "Heading": "Hosts may cap concurrent step body execution",
+        "Join": " "
+      },
+      {
+        "Heading": "Resource ownership follows fibers and scopes",
+        "Join": " "
+      },
+      {
+        "Heading": "Saturation parks the exact owner",
+        "Join": " "
+      },
+      {
+        "Heading": "Execution-path concurrency is host-owned",
+        "Join": " "
+      },
+      {
+        "Heading": "Transient governance is distinct from durable leasing",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/admit-dag-authoring-friend-boundary/specs/developer-facing-surface/spec.md": {
+    "Original": "5034d4f53e84d4f9cde78110c0ca547e1e67961b43a9c38294b0a545aa52bd0a",
+    "Current": "8240bf37d6abebdb323f58c81139506d83be61344ba3abc923c98b807c548b21",
+    "Edits": [
+      {
+        "Heading": "Implementation package boundaries use exact internal friends",
+        "Predecessor": [
+          "### Requirement: Implementation package boundaries use exact internal friends",
+          "Compiler, execution-kernel, concrete engine, provider, and hosted-loop implementation types SHALL remain internal even when another first-release implementation package consumes them. Cross-assembly implementation access SHALL use only the exact reviewed product friends `OrcaCore` to `OrcaCore.Core`, `OrcaCore.Engine.Ephemeral`, `OrcaCore.Engine.Durable`, and `OrcaCore.Dag` for application-owned internal authoring/runtime contracts; `OrcaCore.Core` to `OrcaCore.Engine.Ephemeral` and `OrcaCore.Engine.Durable`; `OrcaCore.Engine.Durable` to `OrcaCore.Durable.Hosting`; and `OrcaCore.Durable.Hosting` to `OrcaCore.Dag.Hosting`. The `OrcaCore -> OrcaCore.Dag` grant SHALL be used only for the internal constructors of `Validation<T>`, `WorkflowDiagnostic`, `AuthoredLocation`, `DefinitionFingerprint`, and `WorkflowDefinitionException`, plus one internal canonical-structure hash operation owned by `DefinitionFingerprint`; the exact signatures SHALL be pinned. A compiled-metadata guard SHALL reject every other non-public `OrcaCore` type or member referenced by `OrcaCore.Dag.dll`, including runtime, child-start, engine, hosting, and protocol internals. DAG diagnostics SHALL use the existing `WorkflowDiagnosticCatalog` and `Validation<T>` ordering, and DAG fingerprints SHALL use the same internal UTF-8/SHA-256 operation as workflow compilation without changing existing workflow hashes. The new grant SHALL NOT add a package reference or give `OrcaCore.Dag` durable child-start access; `OrcaCore.Durable.Hosting -> OrcaCore.Dag.Hosting` remains the sole DAG-to-durable runtime bridge. Exact owning white-box test friends and the durable provider-certification barrier friend MAY inspect internals; acceptance, behavior-scenario, compile-fixture, and integration assemblies SHALL NOT. No other friend, public reflection bridge, or exported test helper SHALL exist. Friend grants SHALL NOT create reverse package references.",
+          "",
+          "#### Scenario: Engine consumes the shared execution kernel",
+          "- **WHEN** either engine compiles against `OrcaCore.Core`",
+          "- **THEN** it receives type-safe friend access to internal kernel types without making those types externally visible",
+          "",
+          "#### Scenario: Internal application contracts cross implementation packages",
+          "- **WHEN** Core or an engine constructs or reads an application-owned internal authoring/runtime contract",
+          "- **THEN** it uses compile-checked `OrcaCore` friend access and no reflection, CLR-name lookup, or public compatibility bridge",
+          "",
+          "#### Scenario: Consumer inspects an implementation package",
+          "- **WHEN** a fresh-package consumer or exported-API baseline inspects Core, an engine, hosting, or a provider package",
+          "- **THEN** only the documented role-specific surface is exported and no compiler IR, concrete loop/store, observer hook, test helper, or reflection bridge is visible",
+          "",
+          "#### Scenario: New friend assembly is proposed",
+          "- **WHEN** compiled metadata contains a friend outside the exact product, owning-test, and provider-certification allowlist",
+          "- **THEN** the guard fails until a reviewed contract amendment authorizes that boundary",
+          "",
+          "#### Scenario: DAG author constructs compiler-owned values",
+          "- **WHEN** `OrcaCore.Dag` builds a typed plan or returns ordered build diagnostics",
+          "- **THEN** it constructs only the six allowlisted internal member signatures on the five named authoring value families, reuses the shared catalog, sorter, and canonical hash, and exposes no new public construction path",
+          "",
+          "#### Scenario: DAG references another application internal",
+          "- **WHEN** compiled `OrcaCore.Dag.dll` references any other non-public `OrcaCore` type, member, or overload",
+          "- **THEN** the compiled-metadata guard fails even though the CLR friend grant would permit the reference"
+        ]
+      }
+    ]
+  },
+  "openspec/changes/admit-dag-authoring-friend-boundary/specs/repository-foundation/spec.md": {
+    "Original": "0eaf800161f9e1c1f989b3fa2bdb10385bc293999d4570e8d76aa3fdafaeddf1",
+    "Current": "bfa783da7e48a8c04a6e255893b205171bf8970b914e9692b73c97dc57882577",
+    "Edits": [
+      {
+        "Heading": "Dependency direction remains one-way",
+        "Predecessor": [
+          "### Requirement: Dependency direction remains one-way",
+          "The allowed direct OrcaCore package references SHALL be exhaustive: `OrcaCore.Core -> OrcaCore`; `OrcaCore.Engine.Ephemeral -> OrcaCore + OrcaCore.Core`; `OrcaCore.Runtime.Protocol -> OrcaCore`; `OrcaCore.Provider.Abstractions -> OrcaCore + OrcaCore.Runtime.Protocol`; `OrcaCore.Engine.Durable -> OrcaCore + OrcaCore.Core + OrcaCore.Runtime.Protocol + OrcaCore.Provider.Abstractions`; `OrcaCore.Durable.Hosting -> OrcaCore + OrcaCore.Engine.Durable + OrcaCore.Provider.Abstractions`; each provider adapter -> `OrcaCore + OrcaCore.Runtime.Protocol + OrcaCore.Provider.Abstractions`; `OrcaCore.Dag -> OrcaCore`; and `OrcaCore.Dag.Hosting -> OrcaCore.Dag + OrcaCore.Durable.Hosting`. Product friends SHALL be exactly `OrcaCore -> OrcaCore.Core`, `OrcaCore -> OrcaCore.Engine.Ephemeral`, `OrcaCore -> OrcaCore.Engine.Durable`, `OrcaCore -> OrcaCore.Dag`, `OrcaCore.Core -> OrcaCore.Engine.Ephemeral`, `OrcaCore.Core -> OrcaCore.Engine.Durable`, `OrcaCore.Engine.Durable -> OrcaCore.Durable.Hosting`, and `OrcaCore.Durable.Hosting -> OrcaCore.Dag.Hosting`. The four application-owned grants provide compile-checked internal authoring/runtime contracts without creating reverse package references; the DAG grant is limited by compiled-metadata evidence to the exact authoring constructors and canonical hash operation named in the `developer-facing-surface` requirement. Owning white-box test friends SHALL be exactly `OrcaCore.Core -> OrcaCore.Core.Tests`, `OrcaCore.Engine.Ephemeral -> OrcaCore.Engine.Ephemeral.Tests`, `OrcaCore.Engine.Durable -> OrcaCore.Engine.Durable.Tests`, `OrcaCore.Durable.Hosting -> OrcaCore.Hosting.Tests`, `OrcaCore.Providers.PostgreSql -> OrcaCore.Providers.PostgreSql.Tests`, and `OrcaCore.Providers.SqlServer -> OrcaCore.Providers.SqlServer.Tests`; the sole cross-package test friend SHALL remain `OrcaCore.Engine.Durable -> OrcaCore.ProviderCertification` for deterministic resource-governance barrier certification. `OrcaCore.Dag.Hosting` SHALL be the only DAG-to-durable product bridge and SHALL consume one named versioned internal child-start/join contract through its exact friend edge, never a public child API. No package SHALL reference an engine implementation except the owning hosting package, no OrcaCore package SHALL reference a companion integration, and acceptance, behavior-scenario, compile-fixture, integration, provider-certification (apart from the named barrier edge), and other test assemblies SHALL receive no friend access. Architecture checks SHALL reject every other edge or friend assembly.",
+          "",
+          "#### Scenario: New project reference is added",
+          "- **WHEN** a contributor wires a new project dependency",
+          "- **THEN** verification rejects any direct edge absent from the exhaustive manifest, including reverse application, protocol-to-provider, provider-to-engine, core-to-advanced, DAG reverse, and companion-integration edges",
+          "",
+          "#### Scenario: Provider author persists protocol facts",
+          "- **WHEN** a provider fixture references provider abstractions and their declared runtime-protocol dependency",
+          "- **THEN** it implements persistence ports without referencing either engine implementation",
+          "",
+          "#### Scenario: Companion scheduler is in the solution",
+          "- **WHEN** scheduler code references Kubernetes or AWS SDK packages",
+          "- **THEN** those dependencies remain entirely in outward-dependent companion projects and are absent from OrcaCore package closures",
+          "",
+          "#### Scenario: DAG host starts durable children",
+          "- **WHEN** `OrcaCore.Dag.Hosting` coordinates a DAG node child",
+          "- **THEN** it uses the single versioned friend bridge from `OrcaCore.Durable.Hosting` and no application, provider, or additional friend package gains child-management access",
+          "",
+          "#### Scenario: DAG package graph and friend metadata are inspected",
+          "- **WHEN** compiled product metadata and packed dependencies are compared with the exact package/friend manifest",
+          "- **THEN** `OrcaCore.Dag -> OrcaCore` remains the sole DAG authoring dependency, exactly one new `OrcaCore -> OrcaCore.Dag` friend is present, and the DAG authoring assembly references no unapproved internal application or child-runtime member"
+        ]
+      }
+    ]
+  },
+  "openspec/changes/admit-dag-hosting-runtime-view/specs/developer-facing-surface/spec.md": {
+    "Original": "c5fe4b22ff14c5aa732ea9af24463b83f19c6e5675e1fa981ef723c382cb0794",
+    "Current": "8240bf37d6abebdb323f58c81139506d83be61344ba3abc923c98b807c548b21",
+    "Edits": [
+      {
+        "Heading": "Implementation package boundaries use exact internal friends",
+        "Predecessor": [
+          "### Requirement: Implementation package boundaries use exact internal friends",
+          "Compiler, execution-kernel, concrete engine, provider, and hosted-loop implementation types SHALL remain internal even when another first-release implementation package consumes them. Cross-assembly implementation access SHALL use only the exact reviewed product friends `OrcaCore` to `OrcaCore.Core`, `OrcaCore.Engine.Ephemeral`, `OrcaCore.Engine.Durable`, and `OrcaCore.Dag` for application-owned internal authoring/runtime contracts; `OrcaCore.Core` to `OrcaCore.Engine.Ephemeral` and `OrcaCore.Engine.Durable`; `OrcaCore.Engine.Durable` to `OrcaCore.Durable.Hosting`; `OrcaCore.Durable.Hosting` to `OrcaCore.Dag.Hosting`; and `OrcaCore.Dag` to `OrcaCore.Dag.Hosting` for the internal runtime view. The `OrcaCore -> OrcaCore.Dag` grant SHALL be used only for the internal constructors of `Validation<T>`, `WorkflowDiagnostic`, `AuthoredLocation`, `DefinitionFingerprint`, and `WorkflowDefinitionException`, plus one internal canonical-structure hash operation owned by `DefinitionFingerprint`; the exact signatures SHALL be pinned. A compiled-metadata guard SHALL reject every other non-public `OrcaCore` type or member referenced by `OrcaCore.Dag.dll`, including runtime, child-start, engine, hosting, and protocol internals. DAG diagnostics SHALL use the existing `WorkflowDiagnosticCatalog` and `Validation<T>` ordering, and DAG fingerprints SHALL use the same internal UTF-8/SHA-256 operation as workflow compilation without changing existing workflow hashes. The `OrcaCore -> OrcaCore.Dag` authoring grant SHALL NOT add a package reference or give `OrcaCore.Dag` durable child-start access; `OrcaCore.Durable.Hosting -> OrcaCore.Dag.Hosting` remains the sole DAG-to-durable runtime bridge. Exact owning white-box test friends and the durable provider-certification barrier friend MAY inspect internals; acceptance, behavior-scenario, compile-fixture, and integration assemblies SHALL NOT. No other friend, public reflection bridge, or exported test helper SHALL exist. Friend grants SHALL NOT create reverse package references.",
+          "",
+          "The `OrcaCore.Dag -> OrcaCore.Dag.Hosting` runtime-view grant SHALL expose only `WorkflowDagPlan<TRunInput>.GetRuntimeView()`, `DagRuntimeView<TRunInput>.Nodes`, `DagRuntimeView<TRunInput>.EvaluateMapping(DagNodeRef, TRunInput, IReadOnlyDictionary<DagNodeRef, object?>)`, and only the twelve descriptor/result getters enumerated below. Its only non-public DAG type references SHALL be `DagRuntimeView<TRunInput>`, `DagRuntimeNodeDescriptor`, and `DagMappedInputResult`; constructors, setters, draft types, raw node plans, mapper delegates, and every other non-public DAG type/member/overload SHALL be forbidden. The durable bridge SHALL decode successful committed dependency outputs using their declared output types before the evaluator receives them; Dag SHALL NOT decode bytes. The evaluator SHALL accept runtime-supplied immutable run input and successful direct-dependency outputs, enforce the existing `OutputOf` access rules, and return the typed mapped input with its declared type or the stable `DAG_INPUT_MAPPING_INVALID` failure before input commit or child start. A successful null output SHALL be distinguished from a missing output by presence in the successful-output map and SHALL be valid only for a reference or nullable-value declared type; successful null mapped input SHALL follow the same type rule. C# nullable-reference annotations SHALL NOT be treated as a runtime discriminator. The adapter SHALL NOT receive mapping delegates or mutable authoring drafts. A compiled-metadata guard SHALL inspect `OrcaCore.Dag.Hosting.dll` and reject every non-public `OrcaCore.Dag` type or member reference outside the exact runtime-view signatures, including type references in signatures, base types, implemented interfaces, generic arguments, and attributes. Runtime-view behavior SHALL be exercised through Dag.Hosting-level behavior without a new test friend. Fixed-codec normalization, dependency-output materialization, committed-byte fingerprinting, persistence, and child-start/join SHALL remain owned by the durable runtime and its existing hosting bridge; the six-signature `OrcaCore -> OrcaCore.Dag` authoring allowlist SHALL NOT gain codec or runtime access. The runtime view SHALL add no public surface, package edge, reflection bridge, or additional friend beyond the named `OrcaCore.Dag -> OrcaCore.Dag.Hosting` proposal.",
+          "",
+          "The exhaustive proposed signature contract SHALL be exactly the following, with no additional type or member access:",
+          "",
+          "```csharp",
+          "// On the existing public WorkflowDagPlan<TRunInput>:",
+          "internal DagRuntimeView<TRunInput> GetRuntimeView();",
+          "",
+          "internal sealed class DagRuntimeView<TRunInput>",
+          "{",
+          "    internal IReadOnlyList<DagRuntimeNodeDescriptor> Nodes { get; }",
+          "    internal DagMappedInputResult EvaluateMapping(",
+          "        DagNodeRef node,",
+          "        TRunInput immutableRunInput,",
+          "        IReadOnlyDictionary<DagNodeRef, object?> successfulDirectDependencyOutputs);",
+          "}",
+          "",
+          "internal sealed class DagRuntimeNodeDescriptor",
+          "{",
+          "    internal DagNodeRef Reference { get; }",
+          "    internal int AuthoredOrdinal { get; }",
+          "    internal DefinitionId ChildDefinitionId { get; }",
+          "    internal DefinitionVersion ChildDefinitionVersion { get; }",
+          "    internal DefinitionFingerprint ChildFingerprint { get; }",
+          "    internal Type InputType { get; }",
+          "    internal Type? OutputType { get; }",
+          "    internal IReadOnlyList<DagNodeRef> Dependencies { get; }",
+          "}",
+          "",
+          "internal sealed class DagMappedInputResult",
+          "{",
+          "    internal bool IsValid { get; }",
+          "    internal object? Input { get; }",
+          "    internal Type? InputType { get; }",
+          "    internal string? FailureCode { get; }",
+          "}",
+          "```",
+          "",
+          "Mapper exceptions derived from `Exception`, including mapper-thrown `OperationCanceledException`, SHALL become `DAG_INPUT_MAPPING_INVALID`, except `OutOfMemoryException`, `StackOverflowException`, and `AccessViolationException`, which SHALL NOT be converted. Host/run cancellation observed outside mapper evaluation SHALL retain the runtime cancellation outcome. Before invoking the evaluator, an ordinary declared-type output decode/materialization failure SHALL fail the node as `DAG_INPUT_MAPPING_INVALID`, without invoking its mapper, committing input, or starting a child; protocol-integrity or storage failures SHALL remain runtime failures and SHALL NOT be disguised as mapper failures.",
+          "",
+          "#### Scenario: Engine consumes the shared execution kernel",
+          "- **WHEN** either engine compiles against `OrcaCore.Core`",
+          "- **THEN** it receives type-safe friend access to internal kernel types without making those types externally visible",
+          "",
+          "#### Scenario: Internal application contracts cross implementation packages",
+          "- **WHEN** Core or an engine constructs or reads an application-owned internal authoring/runtime contract",
+          "- **THEN** it uses compile-checked `OrcaCore` friend access and no reflection, CLR-name lookup, or public compatibility bridge",
+          "",
+          "#### Scenario: Consumer inspects an implementation package",
+          "- **WHEN** a fresh-package consumer or exported-API baseline inspects Core, an engine, hosting, or a provider package",
+          "- **THEN** only the documented role-specific surface is exported and no compiler IR, concrete loop/store, observer hook, test helper, or reflection bridge is visible",
+          "",
+          "#### Scenario: New friend assembly is proposed",
+          "- **WHEN** compiled metadata contains a friend outside the exact product, owning-test, and provider-certification allowlist",
+          "- **THEN** the guard fails until a reviewed contract amendment authorizes that boundary",
+          "",
+          "#### Scenario: DAG author constructs compiler-owned values",
+          "- **WHEN** `OrcaCore.Dag` builds a typed plan or returns ordered build diagnostics",
+          "- **THEN** it constructs only the six allowlisted internal member signatures on the five named authoring value families, reuses the shared catalog, sorter, and canonical hash, and exposes no new public construction path",
+          "",
+          "#### Scenario: DAG references another application internal",
+          "- **WHEN** compiled `OrcaCore.Dag.dll` references any other non-public `OrcaCore` type, member, or overload",
+          "- **THEN** the compiled-metadata guard fails even though the CLR friend grant would permit the reference",
+          "",
+          "#### Scenario: DAG runtime evaluates one ready node",
+          "- **WHEN** the hosting adapter receives a validated plan and all declared direct dependencies have succeeded",
+          "- **THEN** its allowlisted runtime-view evaluator returns typed mapped input and its declared type, or DAG_INPUT_MAPPING_INVALID, without exposing delegates or committing bytes or starting a child",
+          "",
+          "#### Scenario: DAG host references an unrelated authoring internal",
+          "- **WHEN** compiled OrcaCore.Dag.Hosting.dll refers to any non-public DAG type or member outside the exact runtime-view allowlist",
+          "- **THEN** metadata verification fails even when the CLR friend grant permits that reference",
+          "",
+          "#### Scenario: Runtime normalizes node input",
+          "- **WHEN** Dag.Hosting submits valid typed mapped input to the existing durable bridge",
+          "- **THEN** the durable runtime alone normalizes fixed-codec bytes, fingerprints and commits them once before child start, and Dag gains no codec or runtime-protocol access",
+          "",
+          "#### Scenario: Successful dependency output is null",
+          "- **WHEN** a successful committed direct resultful dependency has a null output of a reference or nullable-value declared type",
+          "- **THEN** the durable bridge supplies a present null entry, OutputOf returns that successful null, and a missing entry or nonnullable-value null still fails mapping before commit or child start"
+        ]
+      }
+    ]
+  },
+  "openspec/changes/admit-dag-hosting-runtime-view/specs/repository-foundation/spec.md": {
+    "Original": "762c4d9a1a0352791d8739d8a499f89196aecaced5f4bce8574a880e0d998907",
+    "Current": "bfa783da7e48a8c04a6e255893b205171bf8970b914e9692b73c97dc57882577",
+    "Edits": [
+      {
+        "Heading": "Dependency direction remains one-way",
+        "Predecessor": [
+          "### Requirement: Dependency direction remains one-way",
+          "The allowed direct OrcaCore package references SHALL be exhaustive: `OrcaCore.Core -> OrcaCore`; `OrcaCore.Engine.Ephemeral -> OrcaCore + OrcaCore.Core`; `OrcaCore.Runtime.Protocol -> OrcaCore`; `OrcaCore.Provider.Abstractions -> OrcaCore + OrcaCore.Runtime.Protocol`; `OrcaCore.Engine.Durable -> OrcaCore + OrcaCore.Core + OrcaCore.Runtime.Protocol + OrcaCore.Provider.Abstractions`; `OrcaCore.Durable.Hosting -> OrcaCore + OrcaCore.Engine.Durable + OrcaCore.Provider.Abstractions`; each provider adapter -> `OrcaCore + OrcaCore.Runtime.Protocol + OrcaCore.Provider.Abstractions`; `OrcaCore.Dag -> OrcaCore`; and `OrcaCore.Dag.Hosting -> OrcaCore.Dag + OrcaCore.Durable.Hosting`. Product friends SHALL be exactly `OrcaCore -> OrcaCore.Core`, `OrcaCore -> OrcaCore.Engine.Ephemeral`, `OrcaCore -> OrcaCore.Engine.Durable`, `OrcaCore -> OrcaCore.Dag`, `OrcaCore.Core -> OrcaCore.Engine.Ephemeral`, `OrcaCore.Core -> OrcaCore.Engine.Durable`, `OrcaCore.Engine.Durable -> OrcaCore.Durable.Hosting`, `OrcaCore.Durable.Hosting -> OrcaCore.Dag.Hosting`, and `OrcaCore.Dag -> OrcaCore.Dag.Hosting`. The four application-owned grants provide compile-checked internal authoring/runtime contracts without creating reverse package references; the `OrcaCore -> OrcaCore.Dag` authoring grant is limited by compiled-metadata evidence to the exact authoring constructors and canonical hash operation named in the `developer-facing-surface` requirement. Owning white-box test friends SHALL be exactly `OrcaCore.Core -> OrcaCore.Core.Tests`, `OrcaCore.Engine.Ephemeral -> OrcaCore.Engine.Ephemeral.Tests`, `OrcaCore.Engine.Durable -> OrcaCore.Engine.Durable.Tests`, `OrcaCore.Durable.Hosting -> OrcaCore.Hosting.Tests`, `OrcaCore.Providers.PostgreSql -> OrcaCore.Providers.PostgreSql.Tests`, and `OrcaCore.Providers.SqlServer -> OrcaCore.Providers.SqlServer.Tests`; the sole cross-package test friend SHALL remain `OrcaCore.Engine.Durable -> OrcaCore.ProviderCertification` for deterministic resource-governance barrier certification. `OrcaCore.Dag.Hosting` SHALL be the only DAG-to-durable product bridge and SHALL consume one named versioned internal child-start/join contract through its exact friend edge, never a public child API. No package SHALL reference an engine implementation except the owning hosting package, no OrcaCore package SHALL reference a companion integration, and acceptance, behavior-scenario, compile-fixture, integration, provider-certification (apart from the named barrier edge), and other test assemblies SHALL receive no friend access. Architecture checks SHALL reject every other edge or friend assembly.",
+          "",
+          "The `OrcaCore.Dag -> OrcaCore.Dag.Hosting` runtime-view product friend SHALL be limited by exact type-and-member metadata evidence to `DagRuntimeView<TRunInput>`, `DagRuntimeNodeDescriptor`, `DagMappedInputResult`, and only the fifteen internal method/getter signatures enumerated below. It SHALL NOT authorize their constructors, raw delegates, mutable drafts, or any additional internal type/member/overload. It SHALL NOT add a direct package reference, a test friend, a Core-to-DAG edge, or codec access to Dag. `OrcaCore.Dag.Hosting -> OrcaCore.Dag + OrcaCore.Durable.Hosting` SHALL remain its complete direct OrcaCore dependency set. The existing `OrcaCore.Durable.Hosting -> OrcaCore.Dag.Hosting` durable bridge SHALL decode committed dependency outputs before evaluation and own fixed-codec normalization, committed bytes and child-start/join; no child-start access SHALL cross the `OrcaCore -> OrcaCore.Dag` authoring friend. Dag.Hosting-level behavior SHALL verify the runtime view without additional assembly friendship.",
+          "",
+          "The exhaustive proposed signature contract SHALL be exactly the following, with no additional type or member access:",
+          "",
+          "```csharp",
+          "// On the existing public WorkflowDagPlan<TRunInput>:",
+          "internal DagRuntimeView<TRunInput> GetRuntimeView();",
+          "",
+          "internal sealed class DagRuntimeView<TRunInput>",
+          "{",
+          "    internal IReadOnlyList<DagRuntimeNodeDescriptor> Nodes { get; }",
+          "    internal DagMappedInputResult EvaluateMapping(",
+          "        DagNodeRef node,",
+          "        TRunInput immutableRunInput,",
+          "        IReadOnlyDictionary<DagNodeRef, object?> successfulDirectDependencyOutputs);",
+          "}",
+          "",
+          "internal sealed class DagRuntimeNodeDescriptor",
+          "{",
+          "    internal DagNodeRef Reference { get; }",
+          "    internal int AuthoredOrdinal { get; }",
+          "    internal DefinitionId ChildDefinitionId { get; }",
+          "    internal DefinitionVersion ChildDefinitionVersion { get; }",
+          "    internal DefinitionFingerprint ChildFingerprint { get; }",
+          "    internal Type InputType { get; }",
+          "    internal Type? OutputType { get; }",
+          "    internal IReadOnlyList<DagNodeRef> Dependencies { get; }",
+          "}",
+          "",
+          "internal sealed class DagMappedInputResult",
+          "{",
+          "    internal bool IsValid { get; }",
+          "    internal object? Input { get; }",
+          "    internal Type? InputType { get; }",
+          "    internal string? FailureCode { get; }",
+          "}",
+          "```",
+          "",
+          "Mapper exceptions derived from `Exception`, including mapper-thrown `OperationCanceledException`, SHALL become `DAG_INPUT_MAPPING_INVALID`, except `OutOfMemoryException`, `StackOverflowException`, and `AccessViolationException`, which SHALL NOT be converted. Host/run cancellation observed outside mapper evaluation SHALL retain the runtime cancellation outcome. Before invoking the evaluator, an ordinary declared-type output decode/materialization failure SHALL fail the node as `DAG_INPUT_MAPPING_INVALID`, without invoking its mapper, committing input, or starting a child; protocol-integrity or storage failures SHALL remain runtime failures and SHALL NOT be disguised as mapper failures.",
+          "",
+          "#### Scenario: New project reference is added",
+          "- **WHEN** a contributor wires a new project dependency",
+          "- **THEN** verification rejects any direct edge absent from the exhaustive manifest, including reverse application, protocol-to-provider, provider-to-engine, core-to-advanced, DAG reverse, and companion-integration edges",
+          "",
+          "#### Scenario: Provider author persists protocol facts",
+          "- **WHEN** a provider fixture references provider abstractions and their declared runtime-protocol dependency",
+          "- **THEN** it implements persistence ports without referencing either engine implementation",
+          "",
+          "#### Scenario: Companion scheduler is in the solution",
+          "- **WHEN** scheduler code references Kubernetes or AWS SDK packages",
+          "- **THEN** those dependencies remain entirely in outward-dependent companion projects and are absent from OrcaCore package closures",
+          "",
+          "#### Scenario: DAG host starts durable children",
+          "- **WHEN** `OrcaCore.Dag.Hosting` coordinates a DAG node child",
+          "- **THEN** it uses the single versioned friend bridge from `OrcaCore.Durable.Hosting` and no application, provider, or additional friend package gains child-management access",
+          "",
+          "#### Scenario: DAG package graph and friend metadata are inspected",
+          "- **WHEN** compiled product metadata and packed dependencies are compared with the exact package/friend manifest",
+          "- **THEN** `OrcaCore.Dag -> OrcaCore` remains the sole DAG authoring dependency, the existing `OrcaCore -> OrcaCore.Dag` authoring friend retains its six-signature allowlist, the separately named `OrcaCore.Dag -> OrcaCore.Dag.Hosting` runtime-view friend is the only additional proposed product grant, and the DAG authoring assembly references no unapproved internal application or child-runtime member",
+          "",
+          "#### Scenario: Host consumes internal DAG runtime structure",
+          "- **WHEN** the runtime adapter evaluates a ready node from a validated DAG plan",
+          "- **THEN** only the exact Dag-to-Dag.Hosting runtime-view types and members are referenced, all existing direct package edges stay unchanged, and the existing durable bridge owns codec and child-start work"
+        ]
+      }
+    ]
+  },
+  "openspec/changes/admit-dag-public-handle-seam/specs/developer-facing-surface/spec.md": {
+    "Original": "139a834822a1ee65fcf1c6317404997b3b81228255f861e539e04b021b7ec9b6",
+    "Current": "7cc46aa87c7f76a383934f64954b1429db7f80f27807f1d8d0a7d7e35a03d336",
+    "Edits": [
+      {
+        "Heading": "Implementation package boundaries use exact internal friends",
+        "Join": " "
+      },
+      {
+        "Heading": "Closed registration and start results retain a cast-free success path",
+        "Join": " "
+      },
+      {
+        "Heading": "Completion waits are notification-driven and race-free",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/admit-dag-public-handle-seam/specs/management-and-querying/spec.md": {
+    "Original": "d293d3a45d7d899ee7e5630a9e970a19bda9418daf025fcbf5cb2a7f6654f142",
+    "Current": "9bcca3a06f62b5a3f1e36f94e6bfe799009f179fbf9c2a53c9e04739666cd26e",
+    "Edits": [
+      {
+        "Heading": "DAG terminal waiting is notification-driven",
+        "Predecessor": [
+          "### Requirement: DAG terminal waiting is notification-driven",
+          "`DagRunHandle` SHALL expose `ValueTask<DagRunSnapshot> WaitForTerminalAsync(CancellationToken cancellationToken = default)`. The wait SHALL register a terminal notification before rechecking authoritative DAG state, complete immediately or after notification with one terminal snapshot or with the typed integrity-fault outcome defined below, and SHALL NOT poll. Caller cancellation SHALL cancel only the local wait and SHALL NOT request DAG-run or child cancellation.",
+          "",
+          "The internal integrity-fault run state is nonterminal and SHALL be neither a public status value nor a terminal result. `DagRunFaultedException`, with stable code `DAG-RUN-FAULTED` and carrying the run id, SHALL mean that an authoritative recheck observed a committed checkpoint in that state; it SHALL NOT mean that a fault was committed at some point during the wait. `WaitForTerminalAsync` SHALL throw it when its first authoritative recheck, or any recheck that follows a committed-change notification, observes the faulted state. The integrity-fault commit SHALL wake registered waiters through the same committed notification boundary as every other run change, and a waiter SHALL always recheck the latest committed checkpoint rather than the version named by the notification. A fault that was committed and authoritatively reconciled before the waiter rechecked SHALL NOT be reported: the waiter SHALL observe the reconciled nonterminal checkpoint and continue waiting, and SHALL NOT inspect committed transitions between its last observed version and the latest checkpoint. The wait SHALL NOT return a snapshot for a run it observed as faulted and SHALL NOT wait or poll for reconciliation; a wait started after authoritative reconciliation SHALL behave as an ordinary wait. `GetSnapshotAsync` SHALL keep returning a detached nonterminal snapshot of a faulted run with a null completion time and the run status that was committed before the fault, derived from the committed checkpoint alone so that it is identical before and after host restart: `CancellationRequested` when any node is `CancellationRequested` or `Cancelled`, otherwise `Running`. That derivation SHALL be exact because only a committed run-cancellation request produces either node state and every nonterminal run carrying such a request retains at least one such node. `RequestCancellationAsync` on a faulted run SHALL return `AlreadyRequested` when the derived status is `CancellationRequested`, and SHALL otherwise throw `DagRunFaultedException` without committing a cancellation request or any other record.",
+          "",
+          "#### Scenario: DAG terminal commit races waiter registration",
+          "- **WHEN** the DAG run terminalizes before, during, or immediately after `WaitForTerminalAsync` registers its notification",
+          "- **THEN** subscribe-then-recheck returns the committed terminal snapshot without a missed wakeup or polling",
+          "",
+          "#### Scenario: DAG terminal wait is locally cancelled",
+          "- **WHEN** the caller cancellation token wins while the DAG remains nonterminal",
+          "- **THEN** only that waiting call is cancelled, while DAG admission, running children, and run cancellation state remain unchanged",
+          "",
+          "#### Scenario: DAG run was faulted before the wait began",
+          "- **WHEN** `WaitForTerminalAsync` is called for a run whose integrity fault is already committed",
+          "- **THEN** it throws `DagRunFaultedException` after the first authoritative recheck, and `GetSnapshotAsync` still returns the nonterminal snapshot with the pre-fault run status",
+          "",
+          "#### Scenario: Integrity fault commits after waiter registration",
+          "- **WHEN** an integrity fault commits while a registered waiter is pending and is still the committed state when that waiter rechecks",
+          "- **THEN** the committed notification wakes that waiter and it throws `DagRunFaultedException` without a missed wakeup or polling",
+          "",
+          "#### Scenario: Fault and reconciliation both commit before the waiter rechecks",
+          "- **WHEN** a registered waiter is held until an integrity fault and its authoritative reconciliation have both committed",
+          "- **THEN** its recheck observes the reconciled nonterminal checkpoint, no `DagRunFaultedException` is thrown for the earlier fault, and the wait continues to the eventual terminal snapshot",
+          "",
+          "#### Scenario: Run is faulted before any cancellation request",
+          "- **WHEN** a run with no committed cancellation request is faulted and the host restarts",
+          "- **THEN** its snapshot reports `Running`, and `RequestCancellationAsync` throws `DagRunFaultedException` and commits nothing",
+          "",
+          "#### Scenario: Run is faulted after a cancellation request",
+          "- **WHEN** a run with a committed cancellation request is faulted and the host restarts",
+          "- **THEN** its snapshot reports `CancellationRequested`, and `RequestCancellationAsync` returns `AlreadyRequested`",
+          "",
+          "#### Scenario: Faulted run is reconciled",
+          "- **WHEN** authoritative reconciliation restores a faulted run and a caller waits again",
+          "- **THEN** the new wait behaves as an ordinary notification-driven wait and returns the eventual terminal snapshot"
+        ]
+      }
+    ]
+  },
+  "openspec/changes/admit-dag-public-handle-seam/specs/repository-foundation/spec.md": {
+    "Original": "a354809bb42d68b2a9c485d230ec42c7364a10fe1410a1e80af23a0997e3e39e",
+    "Current": "bfa783da7e48a8c04a6e255893b205171bf8970b914e9692b73c97dc57882577",
+    "Edits": [
+      {
+        "Heading": "Dependency direction remains one-way",
+        "Join": ""
+      }
+    ]
+  },
+  "openspec/changes/admit-durable-dag-run-progression/specs/durable-persistence-and-outbox/spec.md": {
+    "Original": "9d72d0a1e231ce4e070af72de4d45a63873230cc55d262b08a7a1f1e89e3cc43",
+    "Current": "a406202fb1b5a20b6c827d6fba82e33784c1664ec72a7c529bf241f692f1a1ac",
+    "Edits": [
+      {
+        "Heading": "Workflow store persists first-class durable records",
+        "Join": " "
+      },
+      {
+        "Heading": "Outbox delivery is adapter-driven and at-least-once",
+        "Join": " "
+      },
+      {
+        "Heading": "First-release provider ownership and schemas are exact",
+        "Predecessor": [
+          "### Requirement: First-release provider ownership and schemas are exact",
+          "The first release SHALL ship exactly the InMemory development provider plus PostgreSQL and SQL Server",
+          "production providers named by the package manifest. Provisional RabbitMQ, Redis, shared Relational,",
+          "and ZeroMQ provider projects, inactive tests, SDK dependencies, packages, and orphan source roots",
+          "SHALL be absent. Broker-specific mapping SHALL remain application/companion-owned through",
+          "`IWorkflowEventDispatcher`. PostgreSQL and SQL Server SHALL each implement the complete current split",
+          "provider ports, including operational and maintenance ownership, without depending on one another or",
+          "reviving the deleted provisional SQL Server shape. Each production provider's first-create schema",
+          "SHALL contain its complete current table/index/sequence shape, its migration journal SHALL bind an",
+          "applied id to a canonical content digest, and its migrations SHALL contain no compatibility",
+          "`ALTER TABLE` upgrade DDL or renamed equivalent.",
+          "",
+          "InMemory, PostgreSQL and SQL Server SHALL implement identical typed DAG stream/record/checkpoint, fenced lease/version append, discovery, caller-key binding, node/admission index and subscriptions. Production FIRST-CREATE scripts SHALL include complete dag_runs, dag_run_events, dag_run_operations, dag_run_nodes and dag_run_subscriptions tables, shared-outbox DAG owner/recipient columns, exact ordinal keys, state/version/fence constraints and discovery/claim/subscription indexes. No compatibility ALTER/upgrade or DAG-private transport SHALL be introduced. One transaction SHALL serialize ownership checks and all related records/notifications. Real-storage certification SHALL cover restart, competing owners/limits, append crash points, disjoint selectors, eager decode/null, separate-stream child reconciliation, cancellation/failure closure and notification races; in-memory success SHALL NOT establish durable support.",
+          "",
+          "The complete first-create schema SHALL additionally contain dag_run_lease_requests with stable FIFO sequence, exact boot-owner/request/purpose, live-waiter expiry, absolute grant deadline, consumed receipt retention and one live request per owner/run. All providers SHALL enforce no same-owner bypass and no renewal beyond the absolute deadline. Real-storage DG-P14/DG-P15 SHALL prove remote child joins/cancellation progress behind a continuously renewing owner, with cancellation triggered by another DAG-role host and child cancellation consumed on a role-free host; DG-P16/DG-P17/DG-P18 SHALL prove release-before-idle, orphan-observer cleanup and compact-event/checkpoint parity.",
+          "",
+          "The runtime SHALL evaluate mapping outside turn ownership, retain prepared immutable results and use short fenced recheck-and-append only. Provider transaction time SHALL use the explicit production DB-clock/internal certification-clock seam. Same-host requests SHALL use local arrival FIFO, with OwnerBusy for a second distinct live provider request. Real-storage DG-P19–24 SHALL certify slow valid mapper admission, distinct isolated run evaluation bounds, zero look-ahead and authored-order admission, exact pressure, local/provider arbitration, cross-run slow/stuck isolation and acknowledged/lost/poisoned ready-hint recovery. MaxConcurrentNodes SHALL NOT become a host-global mapper bound.",
+          "",
+          "#### Scenario: Repository provider set is inspected",
+          "- **WHEN** project, package, source-root, SDK-version, migration, and future-registry guards run",
+          "- **THEN** only the three approved v1 providers remain, PostgreSQL and SQL Server initialize complete provider-native schemas from their first migrations, and every removed provider family has an explicit recoverable disposition",
+          "",
+          "#### Scenario: FIFO fairness survives a continuously renewing owner",
+          "- **WHEN** host A keeps renewing and host B has an earlier waiting join or cancellation request",
+          "- **THEN** the 15-second hard deadline and stable FIFO order give B the next eligible turn on PostgreSQL and SQL Server",
+          "",
+          "#### Scenario: Consumed waiter cannot retake its old position",
+          "- **WHEN** a released request ID is retried after another host obtains a turn",
+          "- **THEN** the provider returns StaleFence without resurrecting the old sequence or lease"
+        ]
+      }
+    ]
+  },
+  "openspec/changes/admit-durable-dag-run-progression/specs/durable-runtime/spec.md": {
+    "Original": "6d84ae91eafebacc0d57ecc10680bc1839604aeab0124e165547b2f89d7a64d9",
+    "Current": "4d211f5619ffa4856d80a16101941b97155deb94bbbf2cc6175476f83c908dea",
+    "Edits": [
+      {
+        "Heading": "Durable DAG progression is runtime owned",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/assess-ephemeral-native-aot/specs/quality-and-verification/spec.md": {
+    "Original": "511f5fd29943dae1286595e4c88b0cea92edc5e11f44204f8b692535efae5cc1",
+    "Current": "aa921081223618314f520cf78feaad13ce4b24683450a3ac64024291f1332b2c",
+    "Edits": [
+      {
+        "Heading": "Ephemeral native publishing assessment uses an exact public consumer matrix",
+        "Join": "\n"
+      },
+      {
+        "Heading": "AOT and trimming findings remain explicit and non-promissory",
+        "Join": " "
+      },
+      {
+        "Heading": "Published compatibility evidence executes the selected ephemeral scenarios",
+        "Join": " "
+      },
+      {
+        "Heading": "Native publishing measurements preserve comparable runtime and ownership conditions",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/bound-dag-observer-admission/specs/developer-facing-surface/spec.md": {
+    "Original": "86b065e5c06febc9d748218126296c91da1a97b10dfb040242284fd186c110fc",
+    "Current": "87c8c9054d9ef41ea05729f42675597908cb7f5e4569600c794efe58172b5b4f",
+    "Edits": [
+      {
+        "Heading": "Completion waits are notification-driven and race-free",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/bound-dag-observer-admission/specs/durable-persistence-and-outbox/spec.md": {
+    "Original": "b3c3ae8148eecf425fa4a4c953cd68a699368b19e9ffbf86b081809a1fe22441",
+    "Current": "7c009335ed22c65470bc58512ecc4c02548ed526f0d0ade1f5e83186cbd08e1d",
+    "Edits": [
+      {
+        "Heading": "DAG observer admission is bounded per run",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/bound-dag-observer-admission/specs/durable-runtime/spec.md": {
+    "Original": "7dd0dcf5866abdfb840446197aaf2b1d66ebb17371f3a9bd3a584ae1f0df6635",
+    "Current": "5db39d174c74bb6626d5774d7a2325a1fe47603130d30f7b628419342ad9ab36",
+    "Edits": [
+      {
+        "Heading": "Durable DAG progression is runtime owned",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/bound-dag-observer-admission/specs/management-and-querying/spec.md": {
+    "Original": "821d287bfd85d610293603fd374838e6029a8db655e2f470c92220c27542b5e6",
+    "Current": "9bcca3a06f62b5a3f1e36f94e6bfe799009f179fbf9c2a53c9e04739666cd26e",
+    "Edits": [
+      {
+        "Heading": "DAG terminal waiting is notification-driven",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/bound-dag-observer-admission/specs/quality-and-verification/spec.md": {
+    "Original": "e01a9e4458f6d6f77c26f3a5e41e7aa69f569e3bb89bb361df5277302ec8a5a5",
+    "Current": "04bd5519ef4da5dd350dd137b5b1601897275ff9298bd82152ddca5d171a94d9",
+    "Edits": [
+      {
+        "Heading": "Completion waits are notification-driven and race-free",
+        "Join": " "
+      },
+      {
+        "Heading": "DAG observer bounds have executable qualification",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/bound-runtime-observation/specs/developer-facing-surface/spec.md": {
+    "Original": "27285e844cc88a14acd60ffd27c79c7200a08f32637d162be44326029fbc7762",
+    "Current": "cc96b12eadf96e582afb33a4d443d17c57cdb90a2e6462152a78abfd95536023",
+    "Edits": [
+      {
+        "Heading": "Completion waits are notification-driven and race-free",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/bound-runtime-observation/specs/management-and-querying/spec.md": {
+    "Original": "abba6b060c716e3f142443ca4c3d2aebc6ebbfeb95d9ea953f2aeaea21a859bc",
+    "Current": "e3d58d538e8626dd4bc0a66532f6d9b039e49fdf3383ae51c9e9afb66fb1f3af",
+    "Edits": [
+      {
+        "Heading": "Typed committed root state and output are queryable",
+        "Join": " "
+      },
+      {
+        "Heading": "DAG terminal waiting is notification-driven",
+        "Predecessor": [
+          "### Requirement: DAG terminal waiting is notification-driven",
+          "`DagRunHandle` SHALL expose `ValueTask<DagRunSnapshot> WaitForTerminalAsync(CancellationToken cancellationToken = default)`. The wait SHALL register a terminal notification before rechecking authoritative DAG state, complete immediately or after notification with one terminal snapshot or with the typed integrity-fault outcome defined below, and SHALL NOT poll. An initial authoritative read MAY resolve a terminal or integrity-fault result before a subscription is needed. When pending, subscribe at the observed version and recheck. The periodic recheck for durable workflow output SHALL NOT be installed on a DAG terminal observer. Caller cancellation SHALL cancel only the local wait and SHALL NOT request DAG-run or child cancellation.",
+          "",
+          "The internal integrity-fault run state is nonterminal and SHALL be neither a public status value nor a terminal result. `DagRunFaultedException`, with stable code `DAG-RUN-FAULTED` and carrying the run id, SHALL mean that an authoritative recheck observed a committed checkpoint in that state; it SHALL NOT mean that a fault was committed at some point during the wait. `WaitForTerminalAsync` SHALL throw it when its first authoritative recheck, or any recheck that follows a committed-change notification, observes the faulted state. The integrity-fault commit SHALL wake registered waiters through the same committed notification boundary as every other run change, and a waiter SHALL always recheck the latest committed checkpoint rather than the version named by the notification. A fault that was committed and authoritatively reconciled before the waiter rechecked SHALL NOT be reported: the waiter SHALL observe the reconciled nonterminal checkpoint and continue waiting, and SHALL NOT inspect committed transitions between its last observed version and the latest checkpoint. The wait SHALL NOT return a snapshot for a run it observed as faulted and SHALL NOT wait or poll for reconciliation; a wait started after authoritative reconciliation SHALL behave as an ordinary wait. `GetSnapshotAsync` SHALL keep returning a detached nonterminal snapshot of a faulted run with a null completion time and the run status that was committed before the fault, derived from the committed checkpoint alone so that it is identical before and after host restart: `CancellationRequested` when any node is `CancellationRequested` or `Cancelled`, otherwise `Running`. That derivation SHALL be exact because only a committed run-cancellation request produces either node state and every nonterminal run carrying such a request retains at least one such node. `RequestCancellationAsync` on a faulted run SHALL return `AlreadyRequested` when the derived status is `CancellationRequested`, and SHALL otherwise throw `DagRunFaultedException` without committing a cancellation request or any other record.",
+          "",
+          "#### Scenario: DAG terminal commit races waiter registration",
+          "- **WHEN** the DAG run terminalizes before, during, or immediately after `WaitForTerminalAsync` registers its notification",
+          "- **THEN** subscribe-then-recheck returns the committed terminal snapshot without a missed wakeup or polling",
+          "",
+          "#### Scenario: DAG terminal wait is locally cancelled",
+          "- **WHEN** the caller cancellation token wins while the DAG remains nonterminal",
+          "- **THEN** only that waiting call is cancelled, while DAG admission, running children, and run cancellation state remain unchanged",
+          "",
+          "#### Scenario: DAG run was faulted before the wait began",
+          "- **WHEN** `WaitForTerminalAsync` is called for a run whose integrity fault is already committed",
+          "- **THEN** it throws `DagRunFaultedException` after the first authoritative recheck, and `GetSnapshotAsync` still returns the nonterminal snapshot with the pre-fault run status",
+          "",
+          "#### Scenario: Integrity fault commits after waiter registration",
+          "- **WHEN** an integrity fault commits while a registered waiter is pending and is still the committed state when that waiter rechecks",
+          "- **THEN** the committed notification wakes that waiter and it throws `DagRunFaultedException` without a missed wakeup or polling",
+          "",
+          "#### Scenario: Fault and reconciliation both commit before the waiter rechecks",
+          "- **WHEN** a registered waiter is held until an integrity fault and its authoritative reconciliation have both committed",
+          "- **THEN** its recheck observes the reconciled nonterminal checkpoint, no `DagRunFaultedException` is thrown for the earlier fault, and the wait continues to the eventual terminal snapshot",
+          "",
+          "#### Scenario: Run is faulted before any cancellation request",
+          "- **WHEN** a run with no committed cancellation request is faulted and the host restarts",
+          "- **THEN** its snapshot reports `Running`, and `RequestCancellationAsync` throws `DagRunFaultedException` and commits nothing",
+          "",
+          "#### Scenario: Run is faulted after a cancellation request",
+          "- **WHEN** a run with a committed cancellation request is faulted and the host restarts",
+          "- **THEN** its snapshot reports `CancellationRequested`, and `RequestCancellationAsync` returns `AlreadyRequested`",
+          "",
+          "#### Scenario: Faulted run is reconciled",
+          "- **WHEN** authoritative reconciliation restores a faulted run and a caller waits again",
+          "- **THEN** the new wait behaves as an ordinary notification-driven wait and returns the eventual terminal snapshot"
+        ]
+      }
+    ]
+  },
+  "openspec/changes/bound-runtime-observation/specs/quality-and-verification/spec.md": {
+    "Original": "e7c5fdb1ac8658caf0ea7724d215a0fbbd8dcd77244de5f94b3a4fb27795bcfc",
+    "Current": "3b6ffc764d4aafcdefa256e0d0c9f2113173655ffad6275d91f62682f525c5a1",
+    "Edits": [
+      {
+        "Heading": "Completion waits are notification-driven and race-free",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/bound-runtime-observation/specs/workflow-contracts/spec.md": {
+    "Original": "eecff9c4a18b3a20fc4042a288ff0c06b90d53194cdf70c304b5a4a6a8724abb",
+    "Current": "af1f2e5a125a927f9d55800ae91b67bd14f20717e0f135765cc22d75a517efda",
+    "Edits": [
+      {
+        "Heading": "Workflow success projections and output waits are typed",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/clarify-ephemeral-start-shutdown/specs/management-and-querying/spec.md": {
+    "Original": "23c767fff0924b951dd085c9cb276a04d0fec88175c75e46edeb84e2256adb58",
+    "Current": "187a9fc182ef10504b1240a8ab041031a5ad7f537755e7d2fc80666295b156af",
+    "Edits": [
+      {
+        "Heading": "Ephemeral host shutdown closes admission atomically",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/define-durable-state-unavailability/specs/management-and-querying/spec.md": {
+    "Original": "d5824b336d8e52a69aee20c02e784d8457c816c87e64dca2cdd344fb9485a064",
+    "Current": "0ca913dcfe0f445a648380d2d51dd2f88dac03825d3b31d0fa08aa2b02b9929e",
+    "Edits": [
+      {
+        "Heading": "Durable state reads distinguish checkpoint absence",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/enforce-lossless-workflow-values/specs/developer-facing-surface/spec.md": {
+    "Original": "ee846dfc5803dc686ddded3286479e4748d3296171cf233ac387e0b0da4300a7",
+    "Current": "8240bf37d6abebdb323f58c81139506d83be61344ba3abc923c98b807c548b21",
+    "Edits": [
+      {
+        "Heading": "Implementation package boundaries use exact internal friends",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/enforce-lossless-workflow-values/specs/quality-and-verification/spec.md": {
+    "Original": "7f2bb37ba6d4efc895320048224e7c48d38c87c619c4a2172acdbca64c04fc34",
+    "Current": "5a967e3130b85cf0f0568f19f0038ff286187401171784054223cf58c5b1fcbc",
+    "Edits": [
+      {
+        "Heading": "Ephemeral native support requires six successful native cells",
+        "Join": " "
+      },
+      {
+        "Heading": "Shared codec fidelity is exercised at application boundaries",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/enforce-lossless-workflow-values/specs/workflow-contracts/spec.md": {
+    "Original": "b5bf65868618c64eced6dc1f1bb57cc25bed20ab9e10902bb40d840ba496af48",
+    "Current": "2d7160232e13453e9bed6f0ae449736b0bebb2b84e782b8a4a2a55ad767ba476",
+    "Edits": [
+      {
+        "Heading": "Generated workflow metadata preserves the fixed codec",
+        "Join": " "
+      },
+      {
+        "Heading": "Workflow values preserve their fixed-codec representation",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/expose-ephemeral-failures-and-settlement/specs/developer-facing-surface/spec.md": {
+    "Original": "b52b441f36c7fd4348c9e55be6425ccaeb2c7150117ff3f40cda778d6262393a",
+    "Current": "c35c66c6803fa18c5f61482470206a96d1fa4fd958c9b188b97322b8cbbf50de",
+    "Edits": [
+      {
+        "Heading": "Completion waits are notification-driven and race-free",
+        "Predecessor": [
+          "### Requirement: Completion waits are notification-driven and race-free",
+          "`WorkflowInstanceHandle<TOutput>.WaitForOutputAsync(CancellationToken cancellationToken = default)` SHALL return `ValueTask<TOutput>` containing the fixed-codec-detached output after successful completion or throw `WorkflowOutputUnavailableException` carrying terminal status and failure when the instance terminalizes without output. A same-named `ValueTask<TOutput>` convenience extension on `WorkflowStartResult<WorkflowInstanceHandle<TOutput>>` SHALL project through `GetHandleOrThrow()`. `DagRunHandle.WaitForTerminalAsync(CancellationToken cancellationToken = default)` SHALL return `ValueTask<DagRunSnapshot>` containing the detached terminal snapshot. Durable implementations SHALL use subscribe-then-recheck around the committed notification boundary so completion cannot be lost; these operations SHALL NOT poll. Caller cancellation SHALL cancel only the local wait and SHALL NOT cancel the workflow instance or DAG run.",
+          "",
+          "Logical output/terminal completion SHALL remain separate from physical settlement.",
+          "The new WorkflowInstanceHandle.WaitForSettlementAsync(CancellationToken) SHALL be",
+          "available on resultless and inherited resultful handles and SHALL NOT change any",
+          "existing output wait, DAG wait, timeout or cancellation contract. Ephemeral output",
+          "waits SHALL expose an eligible original step exception only through the existing",
+          "wrapper's InnerException; WorkflowFailure.ExceptionType SHALL remain detached text.",
+          "Only the two exact members in this change's approved catalogue SHALL be added.",
+          "The normative declaration companion SHALL change in the reviewed canonical and",
+          "numbered-document transition. Executable public-API/compile/package baselines",
+          "SHALL change with actual source, never during a contract or canonical-only target.",
+          "",
+          "#### Scenario: Completion races wait subscription",
+          "- **WHEN** output or DAG terminal state commits immediately before, during, or after wait subscription",
+          "- **THEN** the wait observes the committed result exactly once without a polling interval or lost-notification window",
+          "",
+          "#### Scenario: Caller abandons a local wait",
+          "- **WHEN** the wait cancellation token is cancelled",
+          "- **THEN** only that caller's wait ends and runtime execution remains governed by its separate cancellation API",
+          "",
+          "#### Scenario: A timed-out physical step keeps running",
+          "- **WHEN** output waiting reports TimedOut before the noncooperative body and its ownership handoffs finish",
+          "- **THEN** the independent settlement wait remains pending and existing output waiting does not silently become a physical join"
+        ]
+      },
+      {
+        "Heading": "Ephemeral settlement observation is a passive handle operation",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/expose-ephemeral-failures-and-settlement/specs/management-and-querying/spec.md": {
+    "Original": "dacfeed83ee97e03a6feb1393e91e9c2bd5e20a17948445020123e445f7d4bda",
+    "Current": "bd485998f4852161d370d879cca1239dc13c78306144522761c58093622bf062",
+    "Edits": [
+      {
+        "Heading": "Management API is scope-oriented and fluent",
+        "Join": " "
+      },
+      {
+        "Heading": "Typed committed root state and output are queryable",
+        "Predecessor": [
+          "### Requirement: Typed committed root state and output are queryable",
+          "Both engines SHALL provide fixed-codec-detached root business-state inspection. Resultful definitions SHALL additionally expose `WorkflowOutputResult<TOutput>` as pending, available, or unavailable; resultless definitions SHALL have no synthetic output. `GetStateAsync<TState>` SHALL return the last committed root state and fail with `WorkflowStateTypeMismatchException` for another type. `WorkflowInstanceHandle<TOutput>` SHALL expose `ValueTask<TOutput> WaitForOutputAsync(CancellationToken cancellationToken = default)`, and the start-result helper SHALL expose the callable shape `ValueTask<TOutput> WaitForOutputAsync<TOutput>(this WorkflowStartResult<WorkflowInstanceHandle<TOutput>> start, CancellationToken cancellationToken = default)` after projecting the handle through `GetHandleOrThrow()`. Neither mode SHALL return live state, in-flight attempt copies, branch/item-private payloads, or checkpoint/provider DTOs as snapshot/state/output values. The explicitly permitted ephemeral wrapper InnerException is a separate application-exception reference, not a value-inspection API.",
+          "",
+          "Workflow output waiting SHALL be notification-driven and race-free: register the terminal/output notification before an authoritative state recheck, complete from the committed output if terminality raced registration, and never poll. A terminal result without output SHALL throw typed `WorkflowOutputUnavailableException` carrying terminal status and optional `WorkflowFailure`. Caller cancellation SHALL cancel only the local wait and SHALL NOT request workflow cancellation or mutate runtime state.",
+          "",
+          "Only an ephemeral output-unavailable wrapper for one elected business-step",
+          "failure MAY carry the original live exception graph in InnerException. That",
+          "application-provided graph can itself retain mutable application objects; it is",
+          "not a detached query result or a safe disposal/settlement proof. The engine SHALL",
+          "not inject live engine state, provider DTOs or DI services into that graph.",
+          "WorkflowFailure, including nullable ExceptionType text, SHALL remain detached and",
+          "authoritative. Snapshots, state/output values and typed branch/item failure data",
+          "SHALL never contain the live exception slot. Durable output-unavailable wrappers",
+          "SHALL not expose an original live exception.",
+          "",
+          "#### Scenario: Durable business state is inspected",
+          "- **WHEN** a caller requests the registered root state type for a retained instance",
+          "- **THEN** management returns a detached value representing the last committed root business state",
+          "",
+          "#### Scenario: Resultful workflow completed",
+          "- **WHEN** a caller queries a successful resultful instance through its typed handle",
+          "- **THEN** it receives the atomically committed `TOutput` and fixed outcome metadata separately",
+          "",
+          "#### Scenario: Output commits while a caller starts waiting",
+          "- **WHEN** successful output commits before, during, or immediately after `WaitForOutputAsync` registers its notification",
+          "- **THEN** subscribe-then-recheck observes the committed output exactly once without polling or a missed wakeup",
+          "",
+          "#### Scenario: Output wait is cancelled by its caller",
+          "- **WHEN** the caller cancellation token wins while output is still pending",
+          "- **THEN** only that local wait is cancelled, while the workflow receives no cancellation request and remains eligible to complete",
+          "",
+          "#### Scenario: Workflow terminates without output",
+          "- **WHEN** a resultful workflow reaches a terminal status that has no successful output",
+          "- **THEN** `WaitForOutputAsync` throws `WorkflowOutputUnavailableException` with that terminal status and optional committed failure",
+          "",
+          "#### Scenario: Structured branches contain private state",
+          "- **WHEN** active branch or item fibers hold payloads of the same or another CLR type",
+          "- **THEN** root-state and output queries never select those private payloads",
+          "",
+          "#### Scenario: A snapshot is taken beside an original-exception output wait",
+          "- **WHEN** a failed ephemeral instance is inspected and its eligible output wait throws",
+          "- **THEN** the snapshot/failure values remain detached and only that wrapper's InnerException holds the original application exception; inspecting it does not prove settlement"
+        ]
+      },
+      {
+        "Heading": "Retired ephemeral handles have deterministic outcomes",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral host shutdown closes admission atomically",
+        "Predecessor": [
+          "### Requirement: Ephemeral host shutdown closes admission atomically",
+          "One host-scoped Open-to-Closed boundary SHALL irreversibly close new business",
+          "admission without cancellation or producer sealing. ApplicationStopping, read from",
+          "its token state independently of callback ordering, SHALL establish only Closed.",
+          "Raw abortive disposal SHALL likewise only close, not initiate cancellation/join.",
+          "Only an admitted public StopAsync or the engine's own hosted StopAsync SHALL move",
+          "Closed to Stopping, closing first if still Open, and start the one cooperative-",
+          "cancellation/sealing/join operation. Close SHALL NOT acquire the facade start",
+          "semaphore, wait for a lane, enumerate/cancel users or run serialization/user code",
+          "under the visibility gate.",
+          "",
+          "A start SHALL acquire host ownership before input fingerprinting and startGate",
+          "queuing, including pre-Init time. Queued starts SHALL recheck initialization and",
+          "run no Init if Closed won. A start whose initialization admission won before Closed",
+          "SHALL proceed normally through Init/attempts and MAY publish Accepted while Closed;",
+          "closing SHALL NOT abort it or convert successful pending-start completion to a",
+          "host-stopping error. The acceptance/abort election SHALL instead share the Stopping",
+          "visibility gate. Acceptance winning Stopping SHALL publish Accepted once; Stopping",
+          "then cancels remaining active workflow work separately. Only starts still unaccepted",
+          "when Stopping wins SHALL be unpublished and caller-independently fenced through",
+          "their owning lane, preserving immutable terminal status and authoritative original",
+          "error/caller cancellation, otherwise returning host-stopping. They SHALL release",
+          "physical capacity only after actual settlement in both retention modes. Closed",
+          "alone SHALL neither abort these initialized starts nor dispatch cancellation. An",
+          "initialization/attempt admission winning its applicable gate MAY begin/return later",
+          "outside the lock and SHALL remain owned.",
+          "",
+          "After ordinary argument/token checks, new/replayed/conflicting StartOrGetAsync in",
+          "Closed or later SHALL fail as host-stopping before input serialization. Registration",
+          "SHALL preserve metadata-only mode/static-capability HostIncompatible precedence;",
+          "otherwise compatible registration, including idempotent replay, SHALL fail as",
+          "stopping before mutation or fingerprint-conflict/success. Existing registered-",
+          "definition handle lookup on an already-resolved registry SHALL remain a passive",
+          "identity lookup, with no registration, user callback, DI use or owned work.",
+          "",
+          "In Closed before Stopping, accepted instances SHALL retain ordinary live instance-",
+          "handle acquisition (GetInstanceAsync), snapshot,",
+          "state and output queries, new output waits/pins, cancellation/termination commands,",
+          "event ingress, delays/timers, retries/resource grants/yield continuations and",
+          "retention behavior. They MAY execute new accepted-instance attempts, notify and",
+          "commit normally. Closed itself SHALL NOT cancel anything or seal these producers.",
+          "Existing retention/not-found races and explicit per-instance commands/token",
+          "cancellation SHALL retain their normal semantics; no unbounded drain is guaranteed.",
+          "",
+          "From Stopping, original-ID absence/retirement and identity/state-type mismatch",
+          "checks SHALL preserve precedence using metadata only. Otherwise the following new",
+          "live operations SHALL fail as host-stopping before work, pins or mutation:",
+          "",
+          "- GetInstanceAsync/live instance-handle acquisition: acquiring a runtime handle/pin can create work.",
+          "- Snapshot query: mapping/inspection can invoke runtime or codec work.",
+          "- State query: extraction can use codecs/dependencies.",
+          "- Output query, including terminal output: decoding can run user/dependency work.",
+          "- Output wait: it creates a pin, waiter or decoding work.",
+          "- Cancellation/termination: it can dispatch callbacks, enter a lane or commit.",
+          "- Event ingress: it can invoke handlers, resume work or commit.",
+          "",
+          "Already-admitted operations, including those admitted during Closed, SHALL finish",
+          "with their normal result/error and remain joined. No new accepted-instance attempt",
+          "SHALL enter after Stopping; only already-admitted work and required fences/cleanup",
+          "SHALL continue. Shutdown SHALL NOT expire a key, replace an ID, prove an accepted",
+          "start never ran or grant effect-safe replay. Open/Closed accepted-instance retention",
+          "behavior and detached caller values SHALL remain unchanged. These six additions",
+          "SHALL add the host lifecycle precondition without rewriting ordinary open-host rules.",
+          "",
+          "A settlement wait on an already-issued ephemeral handle SHALL remain a passive,",
+          "observer-local operation during Closed and Stopping. It SHALL not enter a runtime",
+          "lane, use DI, produce work, acquire a payload pin or count as a host join obligation.",
+          "It SHALL not cancel the workflow or stop coordinator, nor wait on itself as an",
+          "obligation. The ordinary new-live-operation rejection rules still apply to output",
+          "waits and queries; this settlement exception SHALL not reopen those operations.",
+          "",
+          "#### Scenario: ApplicationStopping precedes every hosted stop",
+          "- **WHEN** the stopping token is cancelled but no engine hosted/public StopAsync has run",
+          "- **THEN** only starts/replays/compatible registrations are closed, no shutdown cancellation is queued, and accepted work continues with ordinary operations and producers",
+          "",
+          "#### Scenario: Accepted work finishes naturally while Closed",
+          "- **WHEN** an accepted physical attempt finishes between admission closure and Stopping",
+          "- **THEN** it can commit and deliver its normal result without a host-requested cancellation",
+          "",
+          "#### Scenario: An event reaches a waiting accepted instance while Closed",
+          "- **WHEN** ingress supplies a valid event after ApplicationStopping but before engine stop",
+          "- **THEN** normal dispatch can satisfy the wait, resume the accepted workflow and commit completion",
+          "",
+          "#### Scenario: A retry or delay resumes while Closed",
+          "- **WHEN** an accepted instance's retry backoff or delay timer becomes ready in Closed",
+          "- **THEN** its continuation can admit the next accepted-instance attempt and complete normally; the host stopping token alone does not cancel or seal it",
+          "",
+          "#### Scenario: A new output waiter arrives during drain",
+          "- **WHEN** a caller starts an output wait on a retained accepted instance while Closed",
+          "- **THEN** the normal waiter/pin is admitted, observes normal completion or local cancellation and remains owned if Stopping later begins",
+          "",
+          "#### Scenario: A noncooperative first step holds the start semaphore",
+          "- **WHEN** close races a pre-handle start running its first physical step",
+          "- **THEN** admission closes without that semaphore, the initialized start remains owned and can return Accepted while Closed after its first step finishes; only a later Stopping phase cancels remaining work or aborts a still-unaccepted start",
+          "",
+          "#### Scenario: A queued start has not initialized",
+          "- **WHEN** a start admitted before close reaches initialization after Closed",
+          "- **THEN** no Init/business step runs and the queued start releases its admission with the authoritative original cancellation/error or host-stopping result",
+          "",
+          "#### Scenario: An initialized pending start completes during Closed",
+          "- **WHEN** initialization admission won before close and its first step finishes during Closed",
+          "- **THEN** the pending start proceeds normally and returns Accepted once; awaiting pending starts during drain does not produce host-stopping merely because close occurred",
+          "",
+          "#### Scenario: Acceptance races Stopping",
+          "- **WHEN** accepted publication and entry to Stopping contend at the same visibility boundary",
+          "- **THEN** acceptance either wins once and the workflow is separately cancelled if still active, or Stopping wins while unaccepted and owning-lane abort preserves authoritative original errors/cancellation and physical ownership",
+          "",
+          "#### Scenario: A retired handle is queried on a stopping host",
+          "- **WHEN** the old handle's original ID has retired before a query in Stopping or Completed",
+          "- **THEN** its typed not-found still names that ID; an otherwise valid retained handle reports host-stopping before any decoding, and no replacement ID is addressed",
+          "",
+          "#### Scenario: A new settlement observer enters during Stopping",
+          "- **WHEN** an accepted instance's physical work is still pending and its existing handle receives a settlement call after Stopping",
+          "- **THEN** only the local observer waits for that receipt; it introduces no host obligation and cannot prevent StopAsync from reporting Completed once real work settles"
+        ]
+      },
+      {
+        "Heading": "Completed ephemeral host shutdown proves host-wide quiescence",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral physical settlement is independently observable",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/expose-ephemeral-failures-and-settlement/specs/quality-and-verification/spec.md": {
+    "Original": "c739e8638b578ace3a8d4ddbf6c74a729f59e03889e7cf267a91e6303a3761cc",
+    "Current": "b001350cc393b803dc4989d1ecdb2d2f695b0a07b08ab49e0825da015cdac7d2",
+    "Edits": [
+      {
+        "Heading": "Ephemeral original failures and settlement are behavior verified",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/expose-ephemeral-failures-and-settlement/specs/structured-fiber-execution/spec.md": {
+    "Original": "e102032983e0318fe49eec0a77ed753731a271400c4b048c07c677a40d2af3c2",
+    "Current": "e847c4e4cc1fb917e645111c3896f23e2899ac2374eead8e690e2b13550b7a41",
+    "Edits": [
+      {
+        "Heading": "Join policies define one scope outcome",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/expose-ephemeral-failures-and-settlement/specs/workflow-contracts/spec.md": {
+    "Original": "558df192dec6b20f4ff579bbd0f14d505489a85b214b3585b6a9413f54a3c217",
+    "Current": "015d928192896a3578f0091338f1e157a1a9e7d21497c70e751b77fe0da4e3a1",
+    "Edits": [
+      {
+        "Heading": "Workflow success projections and output waits are typed",
+        "Join": " "
+      },
+      {
+        "Heading": "Workflow failures carry authored and occurrence provenance",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/grant-fifo-waiters-on-pool-upsize/specs/durable-runtime/spec.md": {
+    "Original": "9d484dd653395be65e293a7214f9ef916923a4849fa4adfd94da7a9b1dcd11ed",
+    "Current": "285f57e0b4a7526718657b278ad33f1ec0c6725b4d16d7f5316930ec7689133c",
+    "Edits": [
+      {
+        "Heading": "Capacity increases grant the eligible partition FIFO prefix",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/recover-latest-governance-state/specs/durable-runtime/spec.md": {
+    "Original": "5c459c5d3169ce4f527213e41f17c8edc979d1e7e529d63c0e90a0661e8af497",
+    "Current": "f25cb3c7a8d1235bbae1e7c1fb2579385994a8e1dc0cc39b782a60f69a4db0d3",
+    "Edits": [
+      {
+        "Heading": "Durable resource governance is one serialized provider aggregate",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/recover-latest-governance-state/specs/management-and-querying/spec.md": {
+    "Original": "b0c5afd8bd59b5a711e639c38cf780ec232a21bd942efad0675a9e26ba624bc6",
+    "Current": "ddc6a042d12759e60ce83dc7f4d454c45513e6a5b858081cfb5d98d4a17fe0a8",
+    "Edits": [
+      {
+        "Heading": "Durable lease administration exposes reconciliation and trust state",
+        "Predecessor": [
+          "### Requirement: Durable lease administration exposes reconciliation and trust state",
+          "Advanced host management SHALL expose the following exact pool and lease-discovery contract; these types SHALL remain outside ordinary workflow handles. Status/snapshot/result values belong to `OrcaCore.Runtime.Protocol.ResourceGovernance` in `OrcaCore.Runtime.Protocol`; `IDurableResourcePoolManagement`, `IDurableResourceLeaseRecovery`, and `IDurableResourceLeaseDiagnostics` belong to `OrcaCore.Hosting.ResourceLeases` in `OrcaCore.Durable.Hosting`. The runtime SHALL mint and commit `LeaseProtectionToken` with the queued obligation before capacity admission, while author code receives it only after grant through `StepContext<TState>.ResourceLease`.",
+          "",
+          "```csharp",
+          "public enum DurableResourceLeaseObligationStatus",
+          "{",
+          "    Queued,",
+          "    PendingCommit,",
+          "    Held,",
+          "    ReviewMarked,",
+          "    AmbiguousHeld,",
+          "    Quarantined,",
+          "    Released,",
+          "    LeaseLost",
+          "}",
+          "",
+          "public sealed record DurableResourceLeaseTicketSnapshot(",
+          "    string TicketId,",
+          "    ResourcePoolName Pool,",
+          "    int Units,",
+          "    long ProviderGeneration,",
+          "    DateTimeOffset ReviewDeadline,",
+          "    bool ReviewMarked);",
+          "",
+          "public sealed class DurableResourceLeaseObligationSnapshot",
+          "{",
+          "    internal DurableResourceLeaseObligationSnapshot();",
+          "    public string ObligationId { get; }",
+          "    public InstanceId InstanceId { get; }",
+          "    public DefinitionId DefinitionId { get; }",
+          "    public DefinitionVersion DefinitionVersion { get; }",
+          "    public int Generation { get; }",
+          "    public string FiberOccurrence { get; }",
+          "    public string ScopeOccurrence { get; }",
+          "    public AuthoredLocation AuthoredLocation { get; }",
+          "    public LeaseProtectionToken ProtectionToken { get; }",
+          "    public DurableResourceLeaseObligationStatus Status { get; }",
+          "    public IReadOnlyList<DurableResourceLeaseTicketSnapshot> Tickets { get; }",
+          "    public DateTimeOffset? QuarantinedAt { get; }",
+          "    public StopConfirmationId? AcceptedConfirmationId { get; }",
+          "}",
+          "",
+          "public abstract record DurableResourcePoolResizeResult",
+          "{",
+          "    private protected DurableResourcePoolResizeResult();",
+          "",
+          "    public sealed record Applied(",
+          "        ResourcePoolOperationId OperationId,",
+          "        ResourcePoolName Pool,",
+          "        int Capacity,",
+          "        DurableResourcePoolSnapshot Snapshot)",
+          "        : DurableResourcePoolResizeResult;",
+          "",
+          "    public sealed record Conflict(",
+          "        ResourcePoolOperationId OperationId,",
+          "        ResourcePoolName RecordedPool,",
+          "        int RecordedCapacity,",
+          "        ResourcePoolName AttemptedPool,",
+          "        int AttemptedCapacity)",
+          "        : DurableResourcePoolResizeResult;",
+          "}",
+          "",
+          "public interface IDurableResourcePoolManagement",
+          "{",
+          "    ValueTask<IReadOnlyList<DurableResourcePoolSnapshot>> ListAsync(",
+          "        CancellationToken cancellationToken = default);",
+          "",
+          "    ValueTask<DurableResourcePoolSnapshot> GetAsync(",
+          "        ResourcePoolName pool,",
+          "        CancellationToken cancellationToken = default);",
+          "",
+          "    ValueTask<DurableResourcePoolResizeResult> ResizeAsync(",
+          "        ResourcePoolName pool,",
+          "        int capacity,",
+          "        ResourcePoolOperationId operationId,",
+          "        CancellationToken cancellationToken = default);",
+          "}",
+          "",
+          "public interface IDurableResourceLeaseDiagnostics",
+          "{",
+          "    IAsyncEnumerable<DurableResourceLeaseObligationSnapshot> EnumerateOutstandingAsync(",
+          "        CancellationToken cancellationToken = default);",
+          "",
+          "    ValueTask<DurableResourceLeaseObligationSnapshot?> GetAsync(",
+          "        LeaseProtectionToken protectionToken,",
+          "        CancellationToken cancellationToken = default);",
+          "}",
+          "```",
+          "",
+          "`ListAsync` and `GetAsync` SHALL return `DurableResourcePoolSnapshot` values whose `ConfiguredCapacity` is the current capacity in the latest committed full state, including all accepted resizes, plus total reserved units, resize debt, queued request count, and oldest review deadline. `DurableResourcePoolDefinition.Capacity` remains immutable creation capacity used for later-host startup agreement and SHALL NOT be compared to or reset from current capacity. `GetAsync` and `ResizeAsync` SHALL throw `ResourcePoolNotConfiguredException` with code `WF-RESOURCE-POOL-NOT-CONFIGURED` for an unknown pool before mutation. `ResizeAsync` SHALL throw `ArgumentOutOfRangeException` for capacity less than one before operation-ID binding or mutation. First valid application of a resize operation SHALL persist and return `DurableResourcePoolResizeResult.Applied`; exact replay of the same operation ID, pool, and capacity SHALL return the originally recorded `Applied`; reuse of that operation ID with another pool or capacity SHALL return `Conflict` containing both recorded and attempted facts and SHALL perform no mutation.",
+          "",
+          "`EnumerateOutstandingAsync` SHALL discover every queued, capacity-reserving, reconciliation-required, or `LeaseLost` obligation, including crash-before-external-label/create cases; it SHALL exclude ordinary released/cancelled history. `GetAsync` SHALL correlate by exact `LeaseProtectionToken` and MAY return a retained confirmed-release tombstone as `Released` with the accepted confirmation ID. Owner occurrence, ticket, and obligation facts SHALL be runtime-created and immutable; ticket collections SHALL reject null entries and be defensively copied. `LeaseProtectionToken` is the public correlation identity, while obligation ID, fiber/scope occurrence, ticket ID, and provider generation preserve the fuller exact identity required by certification. This public advanced interface has no caller-identity or per-call authorization parameter and is a trusted in-process host-management diagnostic seam, not ordinary workflow bulk management. V1 exposes no remote diagnostics endpoint; any host adapter that adds one SHALL separately authorize access, redact protection/ownership facts, and return no partial snapshot on denial.",
+          "",
+          "Trusted stop proof SHALL use the separate `IDurableResourceLeaseRecovery` confirmation interface and its exhaustive typed statuses. Evaluation SHALL use total precedence: an ID bound to another token is `ConfirmationConflict`; the same ID already accepted for this token or a token released by accepted confirmation is `AlreadyConfirmed`; a live `PendingCommit`, `Held`, `ReviewMarked`, or `AmbiguousHeld` owner is `NotConfirmable`; a quarantined token with an unused ID is `Released`; and a normally released, unknown, or purged token is `TokenNotFound`. No ordinary workflow handle, author renewal, force-release API, or deletion/time/terminality shortcut SHALL exist.",
+          "",
+          "#### Scenario: Operator inspects a marked ambiguous obligation",
+          "- **WHEN** owner reconciliation cannot prove release safe after a review timestamp",
+          "- **THEN** the pool snapshot still includes its reserved units and review deadline while `IDurableResourceLeaseDiagnostics` returns an immutable token-correlated owner/ticket projection outside the ordinary application facade",
+          "",
+          "#### Scenario: Operator discovers an orphan without an external label",
+          "- **WHEN** a crash leaves a pending, ambiguous, quarantined, or `LeaseLost` obligation before an integration persisted its external label",
+          "- **THEN** `EnumerateOutstandingAsync` still exposes its exact protection token, workflow owner, status, pool/unit tickets, review state, and confirmation state for trusted reconciliation",
+          "",
+          "#### Scenario: Operator requests release without stop proof",
+          "- **WHEN** owner resume is fenced but protected work is not causally stopped or end-to-end fenced",
+          "- **THEN** the obligation remains capacity-reserving quarantine and no waiter is granted",
+          "",
+          "#### Scenario: Trusted integration confirms stop",
+          "- **WHEN** a trusted reconciler calls `IDurableResourceLeaseRecovery.ConfirmProtectedWorkStoppedAsync` with the exact `LeaseProtectionToken` and a fresh idempotent `StopConfirmationId` after proving protected work terminal, absent, or fenced",
+          "- **THEN** compare-and-act returns `Released`, `AlreadyConfirmed`, `NotConfirmable`, `TokenNotFound`, or `ConfirmationConflict` according to the exhaustive confirmation matrix and releases at most once",
+          "",
+          "#### Scenario: Confirmation ID is already bound elsewhere",
+          "- **WHEN** a confirmation ID bound to another token is presented for a live, confirmed, normally released, unknown, or quarantined target token",
+          "- **THEN** `ConfirmationConflict` wins before target-token state evaluation and no capacity changes",
+          "",
+          "#### Scenario: Downward resize creates debt",
+          "- **WHEN** configured capacity falls below reserved units",
+          "- **THEN** management reports `max(0, reserved - configured)`, revokes nothing, and reports no new grant until debt is zero and the next request fits",
+          "",
+          "#### Scenario: Resize operation is replayed or conflicts",
+          "- **WHEN** one `ResourcePoolOperationId` is repeated with the same pool/capacity or reused with different intent",
+          "- **THEN** exact replay returns the originally persisted `Applied`, while changed intent returns `Conflict` with recorded/attempted facts and performs no mutation",
+          "",
+          "#### Scenario: Pool is missing or resize capacity is nonpositive",
+          "- **WHEN** management names an unconfigured pool or requests zero/negative capacity",
+          "- **THEN** the typed unknown-pool or range exception occurs before operation-ID binding, aggregate mutation, queue change, or provider append"
+        ]
+      }
+    ]
+  },
+  "openspec/changes/recover-latest-governance-state/specs/quality-and-verification/spec.md": {
+    "Original": "bc8e02523398ab1f98e102fbeec7f72d4fde2dede186b78135fd73797209a7da",
+    "Current": "227d5c51671517914cb987fa002bc7547fa6841784dffdd3bfc991e5ccf07308",
+    "Edits": [
+      {
+        "Heading": "Provider invariants are explicit",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/repair-durable-resume-metadata/specs/durable-resume-metadata/spec.md": {
+    "Original": "3dc603ff71ca790181e296d425a7dbfe645eb74e82549c1234bd64116c2e77ef",
+    "Current": "2f92115aa488c0597f98dffb32813a4156b923ceb1dac180455c4a1bc031039a",
+    "Edits": [
+      {
+        "Heading": "Durable resumes preserve original inbound metadata",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable typed materialization uses the awaited nominal binding",
+        "Join": " "
+      },
+      {
+        "Heading": "Retry parking commits exact resume consumption",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable metadata qualification states compatibility and review scope",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/repair-ephemeral-continuation-commit-boundaries/specs/ephemeral-continuation-ownership/spec.md": {
+    "Original": "88c682e68a7ba6ee50f97a486d4d382a0fc528e7c2dee1c046bde2cbb8335308",
+    "Current": "75424844859d63cd754c43b6feb1b11528f6d3f01612632d2eb666745d791953",
+    "Edits": [
+      {
+        "Heading": "Ephemeral resumed events preserve optional causation",
+        "Join": " "
+      },
+      {
+        "Heading": "Timer continuation faults preserve irreversible progress",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/repair-runtime-correctness/specs/durable-persistence-and-outbox/spec.md": {
+    "Original": "a1f97b166d55fd6e6bbbc47bc5a05f591166c0bd3cfeff5f29b666206b8e9a74",
+    "Current": "56c75a03449f67d341c289646a5f7edccde003613262e56e9df6532a3db34a21",
+    "Edits": [
+      {
+        "Heading": "Position-only workflow commits have an explicit protocol fact",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/repair-runtime-correctness/specs/durable-runtime/spec.md": {
+    "Original": "49f4de85a64fdf8dadaba2115e5ab2c4efb7de1f51b440876cb643d8626de71e",
+    "Current": "80d8162c2693a6e87e447909ec2a560b99df3947155e314d6f022d9876a5ab0d",
+    "Edits": [
+      {
+        "Heading": "Coherent execution loads bind versioned checkpoint positions",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/repair-runtime-correctness/specs/quality-and-verification/spec.md": {
+    "Original": "7735ca7c2f5c2042c9427281c4b6a0fef39fb0092a3ea66141df2a838a69ac59",
+    "Current": "305d866dca6bef827649439c568c2205a03a211a0a91e1b4b351f85b0aa81884",
+    "Edits": [
+      {
+        "Heading": "Runtime concurrency and identity invariants have adversarial coverage",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/repair-runtime-correctness/specs/workflow-contracts/spec.md": {
+    "Original": "5559a3ea843c44ee1ab11d98da93a1cb5464553e4e434dc48f4bb1d0d944098a",
+    "Current": "1276064af8cef154c56e499647b7802dfd29a275bbb869bc9f7b5f40c6125b10",
+    "Edits": [
+      {
+        "Heading": "Structural fingerprint fields have unambiguous encoding",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/reshape-developer-facing-interfaces/specs/developer-facing-surface/spec.md": {
+    "Original": "daab9f61aa5ba2c1a2a6e5daaf608491f2248c2dea2df48b7dc1286b0a5c6942",
+    "Current": "6b137979d0d3379c3c8bb56d630aff8f791ad7bace6c25dcf2744b43633aa2b1",
+    "Edits": [
+      {
+        "Heading": "Implementation package boundaries use exact internal friends",
+        "Join": " "
+      },
+      {
+        "Heading": "Deferred capabilities are documented without public placeholders",
+        "Join": ""
+      },
+      {
+        "Heading": "Durable application use is protocol-free",
+        "Join": ""
+      },
+      {
+        "Heading": "Durable event acceptance has one closed acknowledgement boundary",
+        "Join": " "
+      },
+      {
+        "Heading": "Closed registration and start results retain a cast-free success path",
+        "Join": " "
+      },
+      {
+        "Heading": "Completion waits are notification-driven and race-free",
+        "Join": " "
+      },
+      {
+        "Heading": "Hosting registration selects execution mode explicitly",
+        "Join": ""
+      },
+      {
+        "Heading": "Event integration is transport neutral",
+        "Join": " "
+      },
+      {
+        "Heading": "Provider registration names the adapter role",
+        "Join": " "
+      },
+      {
+        "Heading": "Strong identity and matching contracts remain distinct",
+        "Join": " "
+      },
+      {
+        "Heading": "Package distribution preserves tier boundaries",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/reshape-developer-facing-interfaces/specs/durable-persistence-and-outbox/spec.md": {
+    "Original": "22b522f863265b753f101dd220b1b5c10ca93c90dd7097ec0e8a316347415f9f",
+    "Current": "d945bf32d2b11fd71526dfed6bdcc4412020adef8c3093ac73da042616cff9c7",
+    "Edits": [
+      {
+        "Heading": "Workflow store persists first-class durable records",
+        "Predecessor": [
+          "### Requirement: Workflow store persists first-class durable records",
+          "The durable system SHALL persist workflow instances, checkpoints, waits, timers, route-level and",
+          "per-instance inbox records, consumed-event identity, fanout target snapshots, pending start intents,",
+          "internal continuations, external outbox records, poison/dead-letter state, history, and operational",
+          "projections through explicit provider boundaries. One accepted route or workflow transition SHALL",
+          "commit its complete related record set atomically; no host-local dictionary or residency state may",
+          "be the authority after acknowledgement or restart.",
+          "",
+          "#### Scenario: Durable state is committed",
+          "- **WHEN** a workflow transition creates state, wait/timer ownership, a continuation, and an outbound event",
+          "- **THEN** the provider commits the instance/checkpoint and every related ownership/outbox record as one atomic batch or commits none",
+          "",
+          "#### Scenario: Definition fanout is accepted",
+          "- **WHEN** ingress accepts a definition-scoped fanout route",
+          "- **THEN** the provider atomically persists the complete current nonterminal target snapshot plus independently deduplicated target inbox ownership or rejects before partial ownership",
+          "",
+          "#### Scenario: Start-or-deliver is accepted before a definition host exists",
+          "- **WHEN** callback-only ingress accepts an exact-definition route",
+          "- **THEN** the provider persists the input-bound pending start intent, event, and handoff without requiring a local definition or inferring workflow input from event payload"
+        ]
+      },
+      {
+        "Heading": "Outbox delivery is adapter-driven and at-least-once",
+        "Predecessor": [
+          "### Requirement: Outbox delivery is adapter-driven and at-least-once",
+          "Outbound durable application events SHALL flow through the external outbox pump and the",
+          "application-shaped `IWorkflowEventDispatcher`, never through a provider record callback or broker",
+          "SDK owned by OrcaCore. The dispatcher SHALL receive only `WorkflowOutboundEvent` and return the",
+          "closed `Succeeded`, `RetryableFailure`, or `PermanentFailure` result. Success marks the record",
+          "dispatched; retryable failure or exception retains retryability; cancellation releases the claim;",
+          "permanent failure commits observable poison. Ambiguous send recovery SHALL reuse the same outbound",
+          "`EventId`. Internal continuation records SHALL use their own runtime pump and SHALL never reach the",
+          "application dispatcher.",
+          "",
+          "#### Scenario: Local commit succeeds before external delivery",
+          "- **WHEN** workflow progression and one outbound application event commit before the broker send",
+          "- **THEN** dispatcher retry proceeds independently with the same complete event identity and cannot roll back the committed workflow transition",
+          "",
+          "#### Scenario: Host fails after broker send",
+          "- **WHEN** external dispatch succeeds but the host fails before committing its acknowledgement",
+          "- **THEN** the next claim may resend the same `EventId` and the system makes no exactly-once transport claim",
+          "",
+          "#### Scenario: Internal continuation is claimed",
+          "- **WHEN** the continuation pump claims runtime-owned work",
+          "- **THEN** no `IWorkflowEventDispatcher` invocation or external broker mapping occurs"
+        ]
+      },
+      {
+        "Heading": "Durable payloads cross boundaries through explicit serializers",
+        "Join": " "
+      },
+      {
+        "Heading": "Retention and purge preserve runtime correctness",
+        "Join": " "
+      },
+      {
+        "Heading": "First-release provider ownership and schemas are exact",
+        "Join": " "
+      },
+      {
+        "Heading": "Operational projections expose durable messaging pressure",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/reshape-developer-facing-interfaces/specs/durable-runtime/spec.md": {
+    "Original": "0db8feecc1238ce47b61b90ca2fb9ca885f8a1016c78e1459b73cee5bd8047b0",
+    "Current": "3919176534fcfd5df87c57e69e2380825191ec5497f08d54356af711c356f18a",
+    "Edits": [
+      {
+        "Heading": "Durable instances remain bound to definition version",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable envelope records the complete structured execution state",
+        "Join": ""
+      },
+      {
+        "Heading": "ContinueAsNew requires a quiescent root scope",
+        "Join": " "
+      },
+      {
+        "Heading": "Wait residency is runtime-owned",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable structured fan-out reuses committed inputs and results",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable runtime is the complete application facade",
+        "Join": ""
+      },
+      {
+        "Heading": "Definition registration is explicit, host scoped, and typed",
+        "Join": " "
+      },
+      {
+        "Heading": "Accepted application events guarantee continuation",
+        "Join": " "
+      },
+      {
+        "Heading": "Event routing outcomes are typed",
+        "Join": " "
+      },
+      {
+        "Heading": "Pending inbox matching is atomic and ordered",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable publish uses the transactional outbox",
+        "Join": " "
+      },
+      {
+        "Heading": "Workflow and step deadlines survive restart",
+        "Join": " "
+      },
+      {
+        "Heading": "Step operation identity survives replay",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable leases are lexical occurrence-owned obligations",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable resource governance is one serialized provider aggregate",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable DAG progression is runtime owned",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/reshape-developer-facing-interfaces/specs/event-routing-and-waits/spec.md": {
+    "Original": "b56a88a05217437acadaf04e1f6404aac8225e9140053c2e94520be7d10bba2f",
+    "Current": "136f7b7a3fba15c0ea291da9209afbccae98622d9fa3c168efef559f5dc41351",
+    "Edits": [
+      {
+        "Heading": "Out-of-order events can be buffered and later consumed",
+        "Join": " "
+      },
+      {
+        "Heading": "Duplicate event delivery does not resume twice",
+        "Join": "\n"
+      },
+      {
+        "Heading": "Event routing supports direct, correlation, and fanout targeting",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/reshape-developer-facing-interfaces/specs/management-and-querying/spec.md": {
+    "Original": "a8948b9b3f43093a57f6b8f967b6570cd88836f44457fcaccd08ccde21ebf6f5",
+    "Current": "d9444d13937108c5459dcd5f1948c68f2ccb3758a1cb89c38b7fc630261ddbaf",
+    "Edits": [
+      {
+        "Heading": "Management API is scope-oriented and fluent",
+        "Predecessor": [
+          "### Requirement: Management API is scope-oriented and fluent",
+          "The ordinary management interface SHALL use the exact typed definition and instance handles approved by the matrix. The common `IWorkflowDefinitionRegistry` SHALL expose all resultless/resultful ephemeral/durable registration overloads and return the matching typed handle through its closed `Registered` result or resolve an already registered exact typed reference through `GetRequiredHandle`; engine-mode mismatch or missing statically inspectable host capabilities SHALL return `HostIncompatible` before mutation. Exact-reference lookup SHALL never register and SHALL throw `WorkflowDefinitionNotRegisteredException` when absent or stale. Each definition handle SHALL remain the sole owner of typed `StartOrGetAsync` and `GetInstanceAsync`; each instance handle SHALL expose only detached snapshot/state queries, cancellation request, and termination, with typed output query added only by `WorkflowInstanceHandle<TOutput>`. State inspection SHALL remain separate from committed workflow output inspection.",
+          "",
+          "#### Scenario: Operator targets one workflow instance",
+          "- **WHEN** an operator selects a known instance in either execution mode",
+          "- **THEN** `GetSnapshotAsync`, `GetStateAsync<TState>`, optional typed `GetOutputAsync`, `RequestCancellationAsync`, and `TerminateAsync` provide the exact typed results and errors",
+          "",
+          "#### Scenario: Application resolves a configured workflow",
+          "- **WHEN** runtime code supplies an exact typed reference installed by the host's staged definition batch",
+          "- **THEN** `GetRequiredHandle` returns the typed definition handle without registration, a cast, keyed DI, or another workflow client abstraction",
+          "",
+          "#### Scenario: Operator looks for bulk querying",
+          "- **WHEN** an operator inspects ordinary v1 handles",
+          "- **THEN** engine-wide/definition selections, `Where`, list/count/statistics, and bulk mutation members are absent"
+        ]
+      },
+      {
+        "Heading": "Command availability follows execution-mode capability",
+        "Join": " "
+      },
+      {
+        "Heading": "Typed committed root state and output are queryable",
+        "Join": " "
+      },
+      {
+        "Heading": "Workflow, wait, and step timeout facts remain distinct",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable lease administration exposes reconciliation and trust state",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/reshape-developer-facing-interfaces/specs/quality-and-verification/spec.md": {
+    "Original": "58e7a75e118f0dd5b4e99fb3a292960562139c7571ef43d88b931e18e653bb6f",
+    "Current": "d767c943f25690b96a4bb3e1dc8245b27322926c009f64a3bd0c47262e71a557",
+    "Edits": [
+      {
+        "Heading": "Known workflow-engine failure patterns stay covered",
+        "Join": ""
+      },
+      {
+        "Heading": "Provider invariants are explicit",
+        "Predecessor": [
+          "### Requirement: Provider invariants are explicit",
+          "The project SHALL verify that each supported storage, projection, and messaging adapter preserves its declared contract, exact ordinal strong-value equality, certified `orcacore-json-v1` payload detachment, structural fingerprints, complete structured envelopes, step-operation coordinates, deadline state, and one expected-version serialized resource-governance aggregate, or explicitly declares unsupported capabilities. Every shipped production durable provider SHALL pass the complete shared provider-certification suite plus provider-native restart, competing-host, migration-journal, schema, retention, maintenance, poison, and pressure tests against real storage. Governance certification SHALL exercise per-record format/checksum/payload-copy validation, whole-stream defensive copy and exact `1..Version` continuity through `ResourceGovernanceStream.Create`, and non-empty `expectedVersion + 1..N` whole-batch append with no partial commit.",
+          "",
+          "Public-surface verification SHALL also prove that every caller-created string-backed strong value exposes only its private-constructor/`Create(string)` construction path and that runtime-created identities expose no public constructor or `Create` factory. Reflection, source, and clean-consumer guards SHALL reject the superseded `new EventName(...)`-style construction and any mixed family that offers both constructor and factory aliases.",
+          "",
+          "#### Scenario: New provider adapter is introduced",
+          "- **WHEN** a new durable store, projection, or dispatcher is added",
+          "- **THEN** role-specific certification proves behavioral parity and documented capability limits without relying on provider-default collation or truncation",
+          "",
+          "#### Scenario: Governance provider returns a malformed stream",
+          "- **WHEN** certification injects a negative/mismatched version, null entry, gap, duplicate, reordering, unsupported format, bad checksum, or mutation of the source list/payload after construction",
+          "- **THEN** load fails before replay or the accepted immutable value remains unchanged, and no aggregate transition is applied"
+        ]
+      },
+      {
+        "Heading": "Developer-surface reconciliation gates implementation",
+        "Join": ""
+      },
+      {
+        "Heading": "Crash tests cover every scope commit edge",
+        "Join": " "
+      },
+      {
+        "Heading": "Every code and test removal has complete burden-of-proof evidence",
+        "Join": " "
+      },
+      {
+        "Heading": "Public surfaces are approved mechanically",
+        "Join": " "
+      },
+      {
+        "Heading": "Typed workflow contract is compile and behavior verified",
+        "Join": ""
+      },
+      {
+        "Heading": "Diagnostic codes and authored locations are a complete stable contract",
+        "Join": " "
+      },
+      {
+        "Heading": "Authoring lifecycle, fingerprint coverage, and failure provenance are executable",
+        "Join": " "
+      },
+      {
+        "Heading": "Join and bounded fan-out semantics are executable",
+        "Join": ""
+      },
+      {
+        "Heading": "Deadline and operation identity semantics are executable",
+        "Join": ""
+      },
+      {
+        "Heading": "Durable lease guards prove protocol behavior",
+        "Join": ""
+      },
+      {
+        "Heading": "Typed DAG execution is acceptance tested",
+        "Join": ""
+      },
+      {
+        "Heading": "Completion waits are notification-driven and race-free",
+        "Join": " "
+      },
+      {
+        "Heading": "Attempt diagnostics retain an explicit trusted-adapter boundary",
+        "Join": " "
+      },
+      {
+        "Heading": "Application projections exclude routing internals",
+        "Join": " "
+      },
+      {
+        "Heading": "Exact facade, event, hosting, and path-token contracts are guarded",
+        "Join": ""
+      },
+      {
+        "Heading": "Durable messaging is verified across every ownership boundary",
+        "Join": ""
+      }
+    ]
+  },
+  "openspec/changes/reshape-developer-facing-interfaces/specs/repository-foundation/spec.md": {
+    "Original": "90da9369d4d9fa29850e5223b891dd2bc79d3f877ce2fb037b979fc5ce1c33ed",
+    "Current": "3da899dfc8242055c0c4f0a06563273e4166fe3dd4212b463bf24f191b8717c8",
+    "Edits": [
+      {
+        "Heading": "Repository has explicit solution topology",
+        "Join": ""
+      },
+      {
+        "Heading": "Dependency direction remains one-way",
+        "Predecessor": [
+          "### Requirement: Dependency direction remains one-way",
+          "The allowed direct OrcaCore package references SHALL be exhaustive: `OrcaCore.Core -> OrcaCore`; `OrcaCore.Engine.Ephemeral -> OrcaCore + OrcaCore.Core`; `OrcaCore.Runtime.Protocol -> OrcaCore`; `OrcaCore.Provider.Abstractions -> OrcaCore + OrcaCore.Runtime.Protocol`; `OrcaCore.Engine.Durable -> OrcaCore + OrcaCore.Core + OrcaCore.Runtime.Protocol + OrcaCore.Provider.Abstractions`; `OrcaCore.Durable.Hosting -> OrcaCore + OrcaCore.Engine.Durable + OrcaCore.Provider.Abstractions`; each provider adapter -> `OrcaCore + OrcaCore.Runtime.Protocol + OrcaCore.Provider.Abstractions`; `OrcaCore.Dag -> OrcaCore`; and `OrcaCore.Dag.Hosting -> OrcaCore.Dag + OrcaCore.Durable.Hosting`. Product friends SHALL be exactly `OrcaCore -> OrcaCore.Core`, `OrcaCore -> OrcaCore.Engine.Ephemeral`, `OrcaCore -> OrcaCore.Engine.Durable`, `OrcaCore.Core -> OrcaCore.Engine.Ephemeral`, `OrcaCore.Core -> OrcaCore.Engine.Durable`, `OrcaCore.Engine.Durable -> OrcaCore.Durable.Hosting`, and `OrcaCore.Durable.Hosting -> OrcaCore.Dag.Hosting`. The three application-owned grants provide compile-checked internal authoring/runtime contracts without creating reverse package references. Owning white-box test friends SHALL be exactly `OrcaCore.Core -> OrcaCore.Core.Tests`, `OrcaCore.Engine.Ephemeral -> OrcaCore.Engine.Ephemeral.Tests`, `OrcaCore.Engine.Durable -> OrcaCore.Engine.Durable.Tests`, `OrcaCore.Durable.Hosting -> OrcaCore.Hosting.Tests`, `OrcaCore.Providers.PostgreSql -> OrcaCore.Providers.PostgreSql.Tests`, and `OrcaCore.Providers.SqlServer -> OrcaCore.Providers.SqlServer.Tests`; the sole cross-package test friend SHALL remain `OrcaCore.Engine.Durable -> OrcaCore.ProviderCertification` for deterministic resource-governance barrier certification. `OrcaCore.Dag.Hosting` SHALL be the only DAG-to-durable product bridge and SHALL consume one named versioned internal child-start/join contract through its exact friend edge, never a public child API. No package SHALL reference an engine implementation except the owning hosting package, no OrcaCore package SHALL reference a companion integration, and acceptance, behavior-scenario, compile-fixture, integration, provider-certification (apart from the named barrier edge), and other test assemblies SHALL receive no friend access. Architecture checks SHALL reject every other edge or friend assembly.",
+          "",
+          "#### Scenario: New project reference is added",
+          "- **WHEN** a contributor wires a new project dependency",
+          "- **THEN** verification rejects any direct edge absent from the exhaustive manifest, including reverse application, protocol-to-provider, provider-to-engine, core-to-advanced, DAG reverse, and companion-integration edges",
+          "",
+          "#### Scenario: Provider author persists protocol facts",
+          "- **WHEN** a provider fixture references provider abstractions and their declared runtime-protocol dependency",
+          "- **THEN** it implements persistence ports without referencing either engine implementation",
+          "",
+          "#### Scenario: Companion scheduler is in the solution",
+          "- **WHEN** scheduler code references Kubernetes or AWS SDK packages",
+          "- **THEN** those dependencies remain entirely in outward-dependent companion projects and are absent from OrcaCore package closures",
+          "",
+          "#### Scenario: DAG host starts durable children",
+          "- **WHEN** `OrcaCore.Dag.Hosting` coordinates a DAG node child",
+          "- **THEN** it uses the single versioned friend bridge from `OrcaCore.Durable.Hosting` and no application, provider, or additional friend package gains child-management access"
+        ]
+      },
+      {
+        "Heading": "Documented application packages are sufficient",
+        "Join": " "
+      },
+      {
+        "Heading": "Package topology and ownership are exact",
+        "Join": " "
+      },
+      {
+        "Heading": "Optional integrations are isolated",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/reshape-developer-facing-interfaces/specs/saga-orchestration/spec.md": {
+    "Original": "99c177499cb0ea5a5a6fe9ad482307006003599a4344008507fb43a87dc3df21",
+    "Current": "3a12554a32463ee03b3566676848c3aa54e7bcfa74e3cbaba456b05b132cd083",
+    "Edits": [
+      {
+        "Heading": "Saga remains an explicit deferred capability",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/reshape-developer-facing-interfaces/specs/state-driven-runtime/spec.md": {
+    "Original": "0f7ab040fc7d81c0baa4bbbd3cab189040bcfa1fdb9710e91db4ea9b20eb9658",
+    "Current": "95a09672e794584a9ae65f2ee991ece5d93aaae81bdfdc778d4178d04759ef91",
+    "Edits": [
+      {
+        "Heading": "Interpreter executes control flow deterministically",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/reshape-developer-facing-interfaces/specs/structured-fiber-execution/spec.md": {
+    "Original": "43bacac0cc067366df67feb3da15ffc3b72febe7e3e56bc09cc6ac92a8492bef",
+    "Current": "4e606676ab7f9c2bd99d0327f9ab84c5d11925d88891276d0ef469aafb4a8b3e",
+    "Edits": [
+      {
+        "Heading": "Structured scopes preserve the parent fiber",
+        "Join": " "
+      },
+      {
+        "Heading": "Local fibers use bounded execution-path scheduling",
+        "Join": " "
+      },
+      {
+        "Heading": "Bounded root ForEach uses dynamic isolated item fibers",
+        "Join": " "
+      },
+      {
+        "Heading": "Merge is explicit, deterministic, and side-effect free",
+        "Join": " "
+      },
+      {
+        "Heading": "Join policies define one scope outcome",
+        "Predecessor": [
+          "### Requirement: Join policies define one scope outcome",
+          "`WhenAll` SHALL wait for every branch or item to become terminal, SHALL merge once only when all succeed, and otherwise SHALL fail after all finish without automatically cancelling siblings. One failure SHALL be preserved directly; multiple failures SHALL become `SFE-JOIN-FAILED` with causes ordered by authored branch or item index. `WhenAllOutcomes` SHALL wait for every child, merge the complete ordered success/failure outcomes once, and complete the scope successfully. An ancestor cancellation, termination, or workflow deadline SHALL suppress either merge instead of creating a merge-visible cancellation outcome.",
+          "",
+          "#### Scenario: A WhenAll branch fails",
+          "- **WHEN** any `WhenAll` branch commits failure before the scope joins",
+          "- **THEN** remaining branch work is allowed to reach terminal, merge does not execute, and the scope fails with the ordered failure result",
+          "",
+          "#### Scenario: A WhenAllOutcomes branch fails",
+          "- **WHEN** fixed branches reach a mixture of success and failure in any completion order",
+          "- **THEN** the merge executes once with authored-order success/failure outcomes and the parent resumes from its replacement state",
+          "",
+          "#### Scenario: Ancestor terminal transition wins",
+          "- **WHEN** workflow cancellation, termination, or workflow deadline commits while the scope is active",
+          "- **THEN** child work is signalled or fenced, merge is suppressed, and no branch or item cancellation outcome is fabricated"
+        ]
+      }
+    ]
+  },
+  "openspec/changes/reshape-developer-facing-interfaces/specs/workflow-authoring/spec.md": {
+    "Original": "e453d809cffa1d82fb186efec7f90f02a70e124b234e70ea861508470df829c8",
+    "Current": "1b3a6dff954f867b613f4a128dd4d812733397104d3d73b60d2f64a4a8354368",
+    "Edits": [
+      {
+        "Heading": "Regular workflows are authored fluently",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable workflows have a separate authoring surface",
+        "Join": " "
+      },
+      {
+        "Heading": "Built definitions are immutable",
+        "Join": " "
+      },
+      {
+        "Heading": "Parallel authoring defines deterministic join structure",
+        "Join": " "
+      },
+      {
+        "Heading": "ContinueAsNew is authored structurally",
+        "Join": " "
+      },
+      {
+        "Heading": "Successful workflow flow has one root entry and exit",
+        "Join": " "
+      },
+      {
+        "Heading": "Validation covers complete structured reachability",
+        "Join": ""
+      },
+      {
+        "Heading": "ForEach authoring uses the structured scope contract",
+        "Join": " "
+      },
+      {
+        "Heading": "Authoring handles are phase-bound and definitions are frozen",
+        "Join": " "
+      },
+      {
+        "Heading": "Selected mode is preserved through nested authoring",
+        "Join": " "
+      },
+      {
+        "Heading": "Event operations use explicit contracts and durable publish",
+        "Join": " "
+      },
+      {
+        "Heading": "Lambda business steps are ephemeral only",
+        "Join": " "
+      },
+      {
+        "Heading": "Workflow, wait, and step timeouts have distinct authoring scopes",
+        "Join": " "
+      },
+      {
+        "Heading": "Concurrency authoring uses distinct lifetimes",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/reshape-developer-facing-interfaces/specs/workflow-contracts/spec.md": {
+    "Original": "808d46406f8c8a0d436ca0d08d270f247dfa842e51de367e7ce7cdee12b03884",
+    "Current": "f1a824a3e01e0994f654d702e436498eb0c9bc7e2a709370abc142821156fc9e",
+    "Edits": [
+      {
+        "Heading": "Steps execute against typed business state",
+        "Join": " "
+      },
+      {
+        "Heading": "Host-facing execution hints remain optional and declarative",
+        "Join": " "
+      },
+      {
+        "Heading": "Branch and merge contracts are type checked",
+        "Join": " "
+      },
+      {
+        "Heading": "Dynamic item outcomes are ordered contracts",
+        "Join": " "
+      },
+      {
+        "Heading": "Executable plan identity is explicit",
+        "Join": " "
+      },
+      {
+        "Heading": "Event contracts have stable explicit wire identity",
+        "Join": " "
+      },
+      {
+        "Heading": "Inbound and outbound envelopes carry complete routing and causal metadata",
+        "Join": " "
+      },
+      {
+        "Heading": "Event acceptance results are closed and transport-neutral",
+        "Join": " "
+      },
+      {
+        "Heading": "Outbound dispatch results are closed and application-shaped",
+        "Join": " "
+      },
+      {
+        "Heading": "Workflow success projections and output waits are typed",
+        "Join": " "
+      },
+      {
+        "Heading": "Typed completion is atomic",
+        "Join": " "
+      },
+      {
+        "Heading": "Public failure exceptions carry stable codes",
+        "Join": " "
+      },
+      {
+        "Heading": "Workflow failures carry authored and occurrence provenance",
+        "Join": " "
+      },
+      {
+        "Heading": "Step operation identity is stable and opaque",
+        "Join": " "
+      },
+      {
+        "Heading": "Strong values reject invalid and interchangeable primitives",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable lease requirements and requests enforce invariants",
+        "Join": " "
+      },
+      {
+        "Heading": "Lease protection confirmation is generic and trusted",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable values use one fixed detached codec",
+        "Join": " "
+      },
+      {
+        "Heading": "Execution-path tokens have one countable model",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/retain-first-usable-dag-wake/specs/durable-persistence-and-outbox/spec.md": {
+    "Original": "986ada623f2c8542d66ada9c5931275f0b98bf277836733c4d713350edb83dcb",
+    "Current": "1796afafc92d626ddc8ff0dd3ada4c4e4a7f3b46aa6cbba32b2695fd758f819a",
+    "Edits": [
+      {
+        "Heading": "Addressed DAG observers retain their first usable wake",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/scope-sqlserver-provider-support/specs/developer-facing-surface/spec.md": {
+    "Original": "9ac099cd3bfcbdc1f868b39f2a24a57dccd1af511d13f1436f91f351a6bb5871",
+    "Current": "e96bf3c0cb357d7bca787af49dd9aa118056421702fdc28ddf730c5d17423130",
+    "Edits": [
+      {
+        "Heading": "Hosting registration selects execution mode explicitly",
+        "Join": ""
+      },
+      {
+        "Heading": "Provider registration names the adapter role",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/scope-sqlserver-provider-support/specs/durable-persistence-and-outbox/spec.md": {
+    "Original": "ba2cac5bce47e020389176d0e4434929c53e9022a974e528353b1b5f59da8237",
+    "Current": "9e43eab2cd6068c852c61501352dc3f46580bfd76dbe1340b6e041fbd0e389f2",
+    "Edits": [
+      {
+        "Heading": "First-release provider ownership and schemas are exact",
+        "Join": " "
+      },
+      {
+        "Heading": "Operational projections expose durable messaging pressure",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/scope-sqlserver-provider-support/specs/quality-and-verification/spec.md": {
+    "Original": "89c6b2779b51612ffd69f01aee020ad51a2c8d18065069a76f0092e1a9632c90",
+    "Current": "979221975b51d9434647eb82feb384112d87c2d199a3da86624f49df026d44c3",
+    "Edits": [
+      {
+        "Heading": "Provider invariants are explicit",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable messaging is verified across every ownership boundary",
+        "Join": ""
+      }
+    ]
+  },
+  "openspec/changes/scope-sqlserver-provider-support/specs/repository-foundation/spec.md": {
+    "Original": "9eed28a40fa592764892f91d9d5e48811606f062c910b1912efab418d49fc2b7",
+    "Current": "c5f90f9f4244e01aadcc018b513e9663977c41de7006f46c0ab76e75150ed948",
+    "Edits": [
+      {
+        "Heading": "Documented application packages are sufficient",
+        "Join": ""
+      },
+      {
+        "Heading": "Package topology and ownership are exact",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/support-ephemeral-native-aot/specs/developer-facing-surface/spec.md": {
+    "Original": "a448d9b9489c2bf0bb952c3ed04670a6eb44712ff6f5d1526b05329f7ce23d03",
+    "Current": "f7c7a58f085a6a7e3b57b7dec64fe70eef0df25cf634abc41da876a42d846142",
+    "Edits": [
+      {
+        "Heading": "Workflow JSON metadata registration is exact and process scoped",
+        "Join": " "
+      },
+      {
+        "Heading": "Native authoring bootstrap has a static ownership recipe",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/support-ephemeral-native-aot/specs/quality-and-verification/spec.md": {
+    "Original": "82089bd834be4348ed7aab632cde1e37cdff67e9967e9e0d0217e56de88ca4bc",
+    "Current": "4f50e915896110f55a0ac82cbbb3ac7ebb5acc48e82412bd77561a68583a097b",
+    "Edits": [
+      {
+        "Heading": "Ephemeral native support requires six successful native cells",
+        "Join": " "
+      },
+      {
+        "Heading": "Native support diagnostics and public transitions remain truthful",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/support-ephemeral-native-aot/specs/structured-fiber-execution/spec.md": {
+    "Original": "0c5ef301edd14633c98204031026b1175bf997bee0fbbc93e4b55881a7d0dca3",
+    "Current": "1d5d109884b1ab6093917a6f02796b6ba3fe489208eba76477cc43d463fcab5f",
+    "Edits": [
+      {
+        "Heading": "Ephemeral native execution preserves closed typed dispatch",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/changes/support-ephemeral-native-aot/specs/workflow-contracts/spec.md": {
+    "Original": "e0d4f9322935d73b645384eb04f25514feed9ca8300a90388bac92e4882f225a",
+    "Current": "a26802ae7d31517d5ff66307a47840cc5c36e2200b32fa69edbbca8c6e3c0d6e",
+    "Edits": [
+      {
+        "Heading": "Generated workflow metadata preserves the fixed codec",
+        "Join": " "
+      },
+      {
+        "Heading": "Missing generated metadata is diagnosed before effects",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/developer-facing-surface/spec.md": {
+    "Original": "56db040ae8fa2c7bdf45795ce0dce1ec330ab1c8047d084465b6632d5d5b2621",
+    "Current": "adf6a12be0c9c8f537bc4929637ae0715267431b20555b30313f29acee7d2d05",
+    "Edits": [
+      {
+        "Heading": "Deferred capabilities are documented without public placeholders",
+        "Join": ""
+      },
+      {
+        "Heading": "Durable application use is protocol-free",
+        "Join": ""
+      },
+      {
+        "Heading": "Closed registration and start results retain a cast-free success path",
+        "Join": " "
+      },
+      {
+        "Heading": "Completion waits are notification-driven and race-free",
+        "Join": " "
+      },
+      {
+        "Heading": "Hosting registration selects execution mode explicitly",
+        "Join": ""
+      },
+      {
+        "Heading": "Provider registration names the adapter role",
+        "Join": " "
+      },
+      {
+        "Heading": "Strong identity and matching contracts remain distinct",
+        "Join": " "
+      },
+      {
+        "Heading": "Package distribution preserves tier boundaries",
+        "Join": " "
+      },
+      {
+        "Heading": "Implementation package boundaries use exact internal friends",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable event acceptance has one closed acknowledgement boundary",
+        "Join": " "
+      },
+      {
+        "Heading": "Event integration is transport neutral",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral terminal retention policy is explicit and host-owned",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral host shutdown has one supported observation contract",
+        "Join": ""
+      },
+      {
+        "Heading": "Ephemeral host shutdown preserves dependency ownership",
+        "Join": "\n"
+      },
+      {
+        "Heading": "Workflow JSON metadata registration is exact and process scoped",
+        "Join": " "
+      },
+      {
+        "Heading": "Native authoring bootstrap has a static ownership recipe",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral settlement observation is a passive handle operation",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Original": "be467e4d08b910d19cc3186b5fd17998374b3f97b5dab1e0378d42886aec77ea",
+    "Current": "a5adf964a91dd5041c94143a078ce4be06c4d23f58e849b4af5476f1b2a32769",
+    "Edits": [
+      {
+        "Heading": "Workflow store persists first-class durable records",
+        "Join": " "
+      },
+      {
+        "Heading": "Outbox delivery is adapter-driven and at-least-once",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable payloads cross boundaries through explicit serializers",
+        "Join": " "
+      },
+      {
+        "Heading": "Retention and purge preserve runtime correctness",
+        "Join": " "
+      },
+      {
+        "Heading": "First-release provider ownership and schemas are exact",
+        "Join": " "
+      },
+      {
+        "Heading": "Operational projections expose durable messaging pressure",
+        "Join": " "
+      },
+      {
+        "Heading": "Position-only workflow commits have an explicit protocol fact",
+        "Join": " "
+      },
+      {
+        "Heading": "Addressed DAG observers retain their first usable wake",
+        "Join": " "
+      },
+      {
+        "Heading": "DAG observer admission is bounded per run",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/durable-resume-metadata/spec.md": {
+    "Original": "860b9641033e9a960428520293db45087249352bf5bd0ea4a34f0f1cef1cbc72",
+    "Current": "13114b019269f1da7775a8011dcb24dc09ed2b1d75e7e5531cd1077151c5452b",
+    "Edits": [
+      {
+        "Heading": "Durable resumes preserve original inbound metadata",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable typed materialization uses the awaited nominal binding",
+        "Join": " "
+      },
+      {
+        "Heading": "Retry parking commits exact resume consumption",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable metadata qualification states compatibility and review scope",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/durable-runtime/spec.md": {
+    "Original": "70ae018ae14ac10e13e51defd8d87b697ed4decaad7e79121ce610427bd563cd",
+    "Current": "d8084638d87ec08264b813c5329bb17fde27875ad0752b94b34cab242e880d81",
+    "Edits": [
+      {
+        "Heading": "Durable instances remain bound to definition version",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable envelope records the complete structured execution state",
+        "Join": ""
+      },
+      {
+        "Heading": "ContinueAsNew requires a quiescent root scope",
+        "Join": " "
+      },
+      {
+        "Heading": "Wait residency is runtime-owned",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable structured fan-out reuses committed inputs and results",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable runtime is the complete application facade",
+        "Join": ""
+      },
+      {
+        "Heading": "Definition registration is explicit, host scoped, and typed",
+        "Join": " "
+      },
+      {
+        "Heading": "Accepted application events guarantee continuation",
+        "Join": " "
+      },
+      {
+        "Heading": "Event routing outcomes are typed",
+        "Join": " "
+      },
+      {
+        "Heading": "Workflow and step deadlines survive restart",
+        "Join": " "
+      },
+      {
+        "Heading": "Step operation identity survives replay",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable leases are lexical occurrence-owned obligations",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable resource governance is one serialized provider aggregate",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable DAG progression is runtime owned",
+        "Join": " "
+      },
+      {
+        "Heading": "Pending inbox matching is atomic and ordered",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable publish uses the transactional outbox",
+        "Join": " "
+      },
+      {
+        "Heading": "Coherent execution loads bind versioned checkpoint positions",
+        "Join": " "
+      },
+      {
+        "Heading": "Scoped grant admission is conditional on the owning workflow checkpoint",
+        "Join": " "
+      },
+      {
+        "Heading": "Capacity increases grant the eligible partition FIFO prefix",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/ephemeral-continuation-ownership/spec.md": {
+    "Original": "57a1c8aad0060e2a32f30b90d31998eb186d984d39f6c99f901e3d99baeba6ec",
+    "Current": "881584eb8d82fb859b5d3a5d173f574021e043a4b8da5c66305e23013b7a232d",
+    "Edits": [
+      {
+        "Heading": "Ephemeral resumed events preserve optional causation",
+        "Join": " "
+      },
+      {
+        "Heading": "Timer continuation faults preserve irreversible progress",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/event-routing-and-waits/spec.md": {
+    "Original": "e51e4deb0941936d000192a19cd8eeca779a378249b4d8aecb597e289c2ab296",
+    "Current": "57b34fe5b19e8e4fc364dfa4bcb61fac503cecf7e18537388461d244d69f394e",
+    "Edits": [
+      {
+        "Heading": "Out-of-order events can be buffered and later consumed",
+        "Join": " "
+      },
+      {
+        "Heading": "Duplicate event delivery does not resume twice",
+        "Join": "\n"
+      },
+      {
+        "Heading": "Event routing supports direct, correlation, and fanout targeting",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/management-and-querying/spec.md": {
+    "Original": "fe6e4e89c1d45b4f7c13ceaccd61ba731d84874c056ed3970cab765e125c5500",
+    "Current": "e623d51b7868db95d8d9e065e119474ac848ae881ac186ee1964ad55ce99e438",
+    "Edits": [
+      {
+        "Heading": "Management API is scope-oriented and fluent",
+        "Join": " "
+      },
+      {
+        "Heading": "Command availability follows execution-mode capability",
+        "Join": " "
+      },
+      {
+        "Heading": "Typed committed root state and output are queryable",
+        "Join": " "
+      },
+      {
+        "Heading": "Workflow, wait, and step timeout facts remain distinct",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable lease administration exposes reconciliation and trust state",
+        "Join": " "
+      },
+      {
+        "Heading": "DAG terminal waiting is notification-driven",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral terminal retention requires physical settlement",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral terminal retention retires one complete ownership unit",
+        "Join": " "
+      },
+      {
+        "Heading": "Retired ephemeral handles have deterministic outcomes",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral start idempotency expires with atomic retirement",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral host shutdown closes admission atomically",
+        "Join": " "
+      },
+      {
+        "Heading": "Completed ephemeral host shutdown proves host-wide quiescence",
+        "Join": " "
+      },
+      {
+        "Heading": "Incomplete ephemeral host shutdown preserves truthful ownership",
+        "Join": " "
+      },
+      {
+        "Heading": "Repeated ephemeral host shutdown observes one irreversible stop",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral physical settlement is independently observable",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable state reads distinguish checkpoint absence",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/quality-and-verification/spec.md": {
+    "Original": "ff2499f60c61b7bb14e1bb39eadd75ccca0c4357fc974c21d7e053b3a7b420a8",
+    "Current": "e61b1c00cbe63ba08488ad8f163695ca82e608791786f9ae148e68b3d2d83bae",
+    "Edits": [
+      {
+        "Heading": "Known workflow-engine failure patterns stay covered",
+        "Join": ""
+      },
+      {
+        "Heading": "Provider invariants are explicit",
+        "Join": " "
+      },
+      {
+        "Heading": "Developer-surface reconciliation gates implementation",
+        "Join": ""
+      },
+      {
+        "Heading": "Crash tests cover every scope commit edge",
+        "Join": " "
+      },
+      {
+        "Heading": "Every code and test removal has complete burden-of-proof evidence",
+        "Join": " "
+      },
+      {
+        "Heading": "Public surfaces are approved mechanically",
+        "Join": " "
+      },
+      {
+        "Heading": "Typed workflow contract is compile and behavior verified",
+        "Join": ""
+      },
+      {
+        "Heading": "Diagnostic codes and authored locations are a complete stable contract",
+        "Join": " "
+      },
+      {
+        "Heading": "Authoring lifecycle, fingerprint coverage, and failure provenance are executable",
+        "Join": " "
+      },
+      {
+        "Heading": "Join and bounded fan-out semantics are executable",
+        "Join": ""
+      },
+      {
+        "Heading": "Deadline and operation identity semantics are executable",
+        "Join": ""
+      },
+      {
+        "Heading": "Durable lease guards prove protocol behavior",
+        "Join": ""
+      },
+      {
+        "Heading": "Typed DAG execution is acceptance tested",
+        "Join": ""
+      },
+      {
+        "Heading": "Completion waits are notification-driven and race-free",
+        "Join": " "
+      },
+      {
+        "Heading": "Attempt diagnostics retain an explicit trusted-adapter boundary",
+        "Join": " "
+      },
+      {
+        "Heading": "Application projections exclude routing internals",
+        "Join": " "
+      },
+      {
+        "Heading": "Exact facade, event, hosting, and path-token contracts are guarded",
+        "Join": ""
+      },
+      {
+        "Heading": "Durable messaging is verified across every ownership boundary",
+        "Join": ""
+      },
+      {
+        "Heading": "Ephemeral native publishing assessment uses an exact public consumer matrix",
+        "Join": "\n"
+      },
+      {
+        "Heading": "AOT and trimming findings remain explicit and non-promissory",
+        "Join": " "
+      },
+      {
+        "Heading": "Published compatibility evidence executes the selected ephemeral scenarios",
+        "Join": " "
+      },
+      {
+        "Heading": "Native publishing measurements preserve comparable runtime and ownership conditions",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral native support requires six successful native cells",
+        "Join": " "
+      },
+      {
+        "Heading": "Native support diagnostics and public transitions remain truthful",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral original failures and settlement are behavior verified",
+        "Join": " "
+      },
+      {
+        "Heading": "Runtime concurrency and identity invariants have adversarial coverage",
+        "Join": " "
+      },
+      {
+        "Heading": "Shared codec fidelity is exercised at application boundaries",
+        "Join": " "
+      },
+      {
+        "Heading": "DAG observer bounds have executable qualification",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/repository-foundation/spec.md": {
+    "Original": "00963786cacb10e0e6b8c59396b842b328c2fba58e75904ba5acd047245ca93f",
+    "Current": "ac4d30d8df96a108fb7b7e928d3edfcd6465f39b611aa2a4d62042efb342e6dc",
+    "Edits": [
+      {
+        "Heading": "Repository has explicit solution topology",
+        "Join": ""
+      },
+      {
+        "Heading": "Dependency direction remains one-way",
+        "Join": ""
+      },
+      {
+        "Heading": "Documented application packages are sufficient",
+        "Join": ""
+      },
+      {
+        "Heading": "Package topology and ownership are exact",
+        "Join": " "
+      },
+      {
+        "Heading": "Optional integrations are isolated",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/runtime-resource-governance/spec.md": {
+    "Original": "b6599a9c9b2a60c78640aa8682f000230897e5ec6abf08359dba85c675d3b924",
+    "Current": "fbc6644cb0ed07371baa8e751a988165833d64458e4113db41098a7583c96e68",
+    "Edits": [
+      {
+        "Heading": "Hosts may cap concurrent step body execution",
+        "Join": " "
+      },
+      {
+        "Heading": "Named resource pools enforce shared limits",
+        "Join": " "
+      },
+      {
+        "Heading": "Saturation parks the exact owner",
+        "Join": " "
+      },
+      {
+        "Heading": "Resource ownership follows fibers and scopes",
+        "Join": " "
+      },
+      {
+        "Heading": "Execution-path concurrency is host-owned",
+        "Join": " "
+      },
+      {
+        "Heading": "Transient governance is distinct from durable leasing",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/saga-orchestration/spec.md": {
+    "Original": "01e1664c8a78cd6c00c35f2e6aade8b9cbaa1de039da52dc13f7376b7781b418",
+    "Current": "dd62466c1ebfd7fc09e93941f1d9289bcc4de04c2417cb19f06ce1b3a0a5644a",
+    "Edits": [
+      {
+        "Heading": "Saga remains an explicit deferred capability",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/state-driven-runtime/spec.md": {
+    "Original": "d9ea3cbc2dcf52f891250c71698c16ffa9ca11f9a6101af99bbf86364aa9305d",
+    "Current": "64ec119003ce6be9bb7fe923879dd4a3be9981faa82292ff9d90a10cfbb41d85",
+    "Edits": [
+      {
+        "Heading": "Interpreter executes control flow deterministically",
+        "Join": " "
+      },
+      {
+        "Heading": "Runtime modes share execution semantics",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/structured-fiber-execution/spec.md": {
+    "Original": "5061343198e9f29c0595199b01ef5ca430cccc194b6a82d54a5759c44689a687",
+    "Current": "7612859a6eba647098efb27e2624255e787a57ebc8a644d9c7f7316580facdae",
+    "Edits": [
+      {
+        "Heading": "Structured scopes preserve the parent fiber",
+        "Join": " "
+      },
+      {
+        "Heading": "Merge is explicit, deterministic, and side-effect free",
+        "Join": " "
+      },
+      {
+        "Heading": "Join policies define one scope outcome",
+        "Join": " "
+      },
+      {
+        "Heading": "Local fibers use bounded execution-path scheduling",
+        "Join": " "
+      },
+      {
+        "Heading": "Bounded root ForEach uses dynamic isolated item fibers",
+        "Join": " "
+      },
+      {
+        "Heading": "Ephemeral native execution preserves closed typed dispatch",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/wait-ownership-model-verification/spec.md": {
+    "Original": "5cc7632777957c5602fedd4f208cdd6aefb67f956d7f7f71688e0ae936fa5e25",
+    "Current": "edba5346164f1456c9f748a56010924341831661a9f31723439639d5e6e23f14",
+    "Edits": [
+      {
+        "Heading": "The pilot models a bounded ephemeral ownership protocol",
+        "Join": " "
+      },
+      {
+        "Heading": "Safety properties cover ownership and competing outcomes",
+        "Join": " "
+      },
+      {
+        "Heading": "Progress claims state their environmental assumptions",
+        "Join": " "
+      },
+      {
+        "Heading": "Model qualification detects intended faults and reaches required scenarios",
+        "Join": " "
+      },
+      {
+        "Heading": "Verification is linked to actual source and executable tests",
+        "Join": " "
+      },
+      {
+        "Heading": "Runs are reproducible and verdicts preserve their limits",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/workflow-authoring/spec.md": {
+    "Original": "c42b3bc9ce7115427d9ffb0f38fc3dc5727df02fa5d10ab0e8b71e5ce064d7c3",
+    "Current": "9cd7f7015f5f60a247316c68717fd4b9d5f3e83f5b7740a0d6abb0c8d374eec1",
+    "Edits": [
+      {
+        "Heading": "Regular workflows are authored fluently",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable workflows have a separate authoring surface",
+        "Join": " "
+      },
+      {
+        "Heading": "Built definitions are immutable",
+        "Join": " "
+      },
+      {
+        "Heading": "Parallel authoring defines deterministic join structure",
+        "Join": " "
+      },
+      {
+        "Heading": "ContinueAsNew is authored structurally",
+        "Join": " "
+      },
+      {
+        "Heading": "Successful workflow flow has one root entry and exit",
+        "Join": " "
+      },
+      {
+        "Heading": "Validation covers complete structured reachability",
+        "Join": ""
+      },
+      {
+        "Heading": "ForEach authoring uses the structured scope contract",
+        "Join": " "
+      },
+      {
+        "Heading": "Authoring handles are phase-bound and definitions are frozen",
+        "Join": " "
+      },
+      {
+        "Heading": "Selected mode is preserved through nested authoring",
+        "Join": " "
+      },
+      {
+        "Heading": "Lambda business steps are ephemeral only",
+        "Join": " "
+      },
+      {
+        "Heading": "Workflow, wait, and step timeouts have distinct authoring scopes",
+        "Join": " "
+      },
+      {
+        "Heading": "Concurrency authoring uses distinct lifetimes",
+        "Join": " "
+      },
+      {
+        "Heading": "Event operations use explicit contracts and durable publish",
+        "Join": " "
+      }
+    ]
+  },
+  "openspec/specs/workflow-contracts/spec.md": {
+    "Original": "84cd0c0880f0090cbdb43a7f9b504a0d2d63a836c8da3aa3231594d612ba22fa",
+    "Current": "debec78818e74b222ee97f6853a53355d9909454ca28f2c43ba9340f3c5a3fc4",
+    "Edits": [
+      {
+        "Heading": "Steps execute against typed business state",
+        "Join": " "
+      },
+      {
+        "Heading": "Host-facing execution hints remain optional and declarative",
+        "Join": " "
+      },
+      {
+        "Heading": "Branch and merge contracts are type checked",
+        "Join": " "
+      },
+      {
+        "Heading": "Dynamic item outcomes are ordered contracts",
+        "Join": " "
+      },
+      {
+        "Heading": "Executable plan identity is explicit",
+        "Join": " "
+      },
+      {
+        "Heading": "Workflow success projections and output waits are typed",
+        "Join": " "
+      },
+      {
+        "Heading": "Typed completion is atomic",
+        "Join": " "
+      },
+      {
+        "Heading": "Public failure exceptions carry stable codes",
+        "Join": " "
+      },
+      {
+        "Heading": "Workflow failures carry authored and occurrence provenance",
+        "Join": " "
+      },
+      {
+        "Heading": "Step operation identity is stable and opaque",
+        "Join": " "
+      },
+      {
+        "Heading": "Strong values reject invalid and interchangeable primitives",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable lease requirements and requests enforce invariants",
+        "Join": " "
+      },
+      {
+        "Heading": "Lease protection confirmation is generic and trusted",
+        "Join": " "
+      },
+      {
+        "Heading": "Durable values use one fixed detached codec",
+        "Join": " "
+      },
+      {
+        "Heading": "Execution-path tokens have one countable model",
+        "Join": " "
+      },
+      {
+        "Heading": "Event contracts have stable explicit wire identity",
+        "Join": " "
+      },
+      {
+        "Heading": "Inbound and outbound envelopes carry complete routing and causal metadata",
+        "Join": " "
+      },
+      {
+        "Heading": "Event acceptance results are closed and transport-neutral",
+        "Join": " "
+      },
+      {
+        "Heading": "Outbound dispatch results are closed and application-shaped",
+        "Join": " "
+      },
+      {
+        "Heading": "Generated workflow metadata preserves the fixed codec",
+        "Join": " "
+      },
+      {
+        "Heading": "Missing generated metadata is diagnosed before effects",
+        "Join": " "
+      },
+      {
+        "Heading": "Structural fingerprint fields have unambiguous encoding",
+        "Join": " "
+      },
+      {
+        "Heading": "Workflow values preserve their fixed-codec representation",
+        "Join": " "
+      }
+    ]
+  }
+}

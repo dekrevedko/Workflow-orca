@@ -1,7 +1,20 @@
 ## MODIFIED Requirements
 
 ### Requirement: Management API is scope-oriented and fluent
-The ordinary management interface SHALL use the exact typed definition and instance handles approved by the matrix. The common `IWorkflowDefinitionRegistry` SHALL expose all resultless/resultful ephemeral/durable registration overloads and return the matching typed handle through its closed `Registered` result or resolve an already registered exact typed reference through `GetRequiredHandle`; engine-mode mismatch or missing statically inspectable host capabilities SHALL return `HostIncompatible` before mutation. Exact-reference lookup SHALL never register and SHALL throw `WorkflowDefinitionNotRegisteredException` when absent or stale. Each definition handle SHALL remain the sole owner of typed `StartOrGetAsync` and `GetInstanceAsync`; each instance handle SHALL expose only detached snapshot/state queries, cancellation request, and termination, with typed output query added only by `WorkflowInstanceHandle<TOutput>`. State inspection SHALL remain separate from committed workflow output inspection.
+The ordinary management interface SHALL use the exact typed definition and instance handles approved by the matrix.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+The common `IWorkflowDefinitionRegistry` SHALL expose all resultless/resultful ephemeral/durable registration overloads and return the matching typed handle through its closed `Registered` result or resolve an already registered exact typed reference through `GetRequiredHandle`; engine-mode mismatch or missing statically inspectable host capabilities SHALL return `HostIncompatible` before mutation. Exact-reference lookup SHALL never register and SHALL throw `WorkflowDefinitionNotRegisteredException` when absent or stale. Each definition handle SHALL remain the sole owner of typed `StartOrGetAsync` and `GetInstanceAsync`; each instance handle SHALL expose only detached snapshot/state queries, cancellation request, and termination, with typed output query added only by `WorkflowInstanceHandle<TOutput>`. State inspection SHALL remain separate from committed workflow output inspection.
+
+The instance-handle allowlist SHALL additionally include the passive
+WaitForSettlementAsync(CancellationToken) observation on already-issued ephemeral
+handles. It SHALL grant no instance lookup, mutation, replay, payload retention or
+provider authority. It SHALL not add a definition/global settlement method or
+start-result settlement helper. Durable inherited calls SHALL reject as unsupported
+without a provider request.
 
 #### Scenario: Operator targets one workflow instance
 - **WHEN** an operator selects a known instance in either execution mode
@@ -15,8 +28,18 @@ The ordinary management interface SHALL use the exact typed definition and insta
 - **WHEN** an operator inspects ordinary v1 handles
 - **THEN** engine-wide/definition selections, `Where`, list/count/statistics, and bulk mutation members are absent
 
+#### Scenario: Settlement authority belongs to an issued handle
+- **WHEN** a caller retains an accepted ephemeral handle after its start key later expires
+- **THEN** settlement observation addresses only that original receipt; no new start, key lookup or replacement-instance access occurs
+
 ### Requirement: Command availability follows execution-mode capability
-Shared instance handles SHALL expose only cooperative idempotent cancellation request and immediately fenced termination. `Completed`, `Failed`, `TimedOut`, `Cancelled`, and `Terminated` SHALL remain immutable terminal statuses. Public pause/resume, failed-instance/step retry, archive, purge, broad termination, retention/history, and engine-specific lifecycle commands SHALL be deferred and absent. Application commands SHALL obtain time and protocol identifiers from the owning runtime. Advanced resource administration SHALL remain a separate host-management seam rather than a durable workflow instance method.
+Shared instance handles SHALL expose only cooperative idempotent cancellation request and immediately fenced termination.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+`Completed`, `Failed`, `TimedOut`, `Cancelled`, and `Terminated` SHALL remain immutable terminal statuses. Public pause/resume, failed-instance/step retry, archive, purge, broad termination, retention/history, and engine-specific lifecycle commands SHALL be deferred and absent. Application commands SHALL obtain time and protocol identifiers from the owning runtime. Advanced resource administration SHALL remain a separate host-management seam rather than a durable workflow instance method.
 
 #### Scenario: Operator invokes a durable-only command in ephemeral mode
 - **WHEN** a caller uses an ephemeral instance handle
@@ -33,7 +56,13 @@ Shared instance handles SHALL expose only cooperative idempotent cancellation re
 ## ADDED Requirements
 
 ### Requirement: Typed committed root state and output are queryable
-Both engines SHALL provide fixed-codec-detached root business-state inspection. Resultful definitions SHALL additionally expose `WorkflowOutputResult<TOutput>` as pending, available, or unavailable; resultless definitions SHALL have no synthetic output. `GetStateAsync<TState>` SHALL return the last committed root state and fail with `WorkflowStateTypeMismatchException` for another type. `WorkflowInstanceHandle<TOutput>` SHALL expose `ValueTask<TOutput> WaitForOutputAsync(CancellationToken cancellationToken = default)`, and the start-result helper SHALL expose the callable shape `ValueTask<TOutput> WaitForOutputAsync<TOutput>(this WorkflowStartResult<WorkflowInstanceHandle<TOutput>> start, CancellationToken cancellationToken = default)` after projecting the handle through `GetHandleOrThrow()`. Neither mode SHALL return live state, in-flight attempt copies, branch/item-private payloads, or checkpoint/provider DTOs.
+Both engines SHALL provide fixed-codec-detached root business-state inspection.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Resultful definitions SHALL additionally expose `WorkflowOutputResult<TOutput>` as pending, available, or unavailable; resultless definitions SHALL have no synthetic output. `GetStateAsync<TState>` SHALL return the last committed root state and fail with `WorkflowStateTypeMismatchException` for another type. `WorkflowInstanceHandle<TOutput>` SHALL expose `ValueTask<TOutput> WaitForOutputAsync(CancellationToken cancellationToken = default)`, and the start-result helper SHALL expose the callable shape `ValueTask<TOutput> WaitForOutputAsync<TOutput>(this WorkflowStartResult<WorkflowInstanceHandle<TOutput>> start, CancellationToken cancellationToken = default)` after projecting the handle through `GetHandleOrThrow()`. Neither mode SHALL return live state, in-flight attempt copies, branch/item-private payloads, or checkpoint/provider DTOs.
 
 Workflow output waiting SHALL be notification-driven and race-free: register the terminal/output notification before an authoritative state recheck, complete from the committed output if terminality raced registration, and never poll. A terminal result without output SHALL throw typed `WorkflowOutputUnavailableException` carrying terminal status and optional `WorkflowFailure`. Caller cancellation SHALL cancel only the local wait and SHALL NOT request workflow cancellation or mutate runtime state.
 
@@ -104,14 +133,26 @@ Completion snapshots and typed output handles SHALL carry optional fixed `Workfl
 - **THEN** the fixed authored value uses exact matching with no case folding, trimming, or dynamic runtime selector
 
 ### Requirement: Workflow, wait, and step timeout facts remain distinct
-The exact v1 application snapshot SHALL remain unchanged. It SHALL expose authored active-wait deadlines and SHALL represent terminal workflow timeout through `WorkflowInstanceStatus.TimedOut` plus detached `WorkflowFailure`. Running absolute workflow deadline and active attempt ordinal/deadline/outcome SHALL remain runtime/BCL telemetry or internal durable facts, not v1 application snapshot/history fields. Advanced lease diagnostics SHALL expose quarantine separately. No projection SHALL report any elapsed timeout as proof that protected external work stopped.
+The exact v1 application snapshot SHALL remain unchanged.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+It SHALL expose authored active-wait deadlines and SHALL represent terminal workflow timeout through `WorkflowInstanceStatus.TimedOut` plus detached `WorkflowFailure`. Running absolute workflow deadline and active attempt ordinal/deadline/outcome SHALL remain runtime/BCL telemetry or internal durable facts, not v1 application snapshot/history fields. Advanced lease diagnostics SHALL expose quarantine separately. No projection SHALL report any elapsed timeout as proof that protected external work stopped.
 
 #### Scenario: Workflow exceeds its deadline during protected work
 - **WHEN** the instance terminalizes by `CompleteWithin` while an external obligation remains ambiguous
 - **THEN** the application snapshot shows `TimedOut` plus failure while advanced lease diagnostics separately show the capacity-reserving quarantine obligation, without adding running deadline/attempt fields to the application snapshot
 
 ### Requirement: Durable lease administration exposes reconciliation and trust state
-Advanced host management SHALL expose the following exact pool and lease-discovery contract; these types SHALL remain outside ordinary workflow handles. Status/snapshot/result values belong to `OrcaCore.Runtime.Protocol.ResourceGovernance` in `OrcaCore.Runtime.Protocol`; `IDurableResourcePoolManagement`, `IDurableResourceLeaseRecovery`, and `IDurableResourceLeaseDiagnostics` belong to `OrcaCore.Hosting.ResourceLeases` in `OrcaCore.Durable.Hosting`. The runtime SHALL mint and commit `LeaseProtectionToken` with the queued obligation before capacity admission, while author code receives it only after grant through `StepContext<TState>.ResourceLease`.
+Advanced host management SHALL expose the following exact pool and lease-discovery contract; these types SHALL remain outside ordinary workflow handles.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Status/snapshot/result values belong to `OrcaCore.Runtime.Protocol.ResourceGovernance` in `OrcaCore.Runtime.Protocol`; `IDurableResourcePoolManagement`, `IDurableResourceLeaseRecovery`, and `IDurableResourceLeaseDiagnostics` belong to `OrcaCore.Hosting.ResourceLeases` in `OrcaCore.Durable.Hosting`. The runtime SHALL mint and commit `LeaseProtectionToken` with the queued obligation before capacity admission, while author code receives it only after grant through `StepContext<TState>.ResourceLease`.
 
 ```csharp
 public enum DurableResourceLeaseObligationStatus

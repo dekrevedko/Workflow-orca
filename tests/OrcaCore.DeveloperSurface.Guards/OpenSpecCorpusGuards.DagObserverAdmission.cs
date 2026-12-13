@@ -82,7 +82,7 @@ public sealed partial class OpenSpecCorpusGuards
 
         foreach (var (path, expected) in ReadDagObserverDocuments(root))
         {
-            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+            var current = NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, path)));
             Sha256(BeforeDagCancellationSynchronization(root, path, current)).Should()
                 .Be(expected, "the exact synchronized DAG observer declaration at {0}", path);
         }
@@ -92,7 +92,7 @@ public sealed partial class OpenSpecCorpusGuards
             ValidateResolvedPostGateOwnerChain(root, active, capability, heading, [.. predecessors, DagObserverChange]);
             var path = $"openspec/changes/{DagObserverChange}/specs/{capability}/spec.md";
             var proposal = DagFacadeApprovedHistory.TextAt(root, DagObserverProposal, path);
-            NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))).Should().Be(proposal);
+            NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, path))).Should().Be(proposal);
             var approved = ReadRequirementBlocks(proposal.Split('\n'), path, true).Single(block => block.Requirement == heading);
             approved.Operation.Should().Be(predecessors.Length == 0 ? RequirementOperation.Added : RequirementOperation.Modified);
             keys.Add($"{capability}\0{heading}").Should().BeTrue();

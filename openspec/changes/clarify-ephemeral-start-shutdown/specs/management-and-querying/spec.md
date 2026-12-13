@@ -2,7 +2,13 @@
 
 ### Requirement: Ephemeral host shutdown closes admission atomically
 One host-scoped Open-to-Closed boundary SHALL irreversibly close new business
-admission without cancellation or producer sealing. ApplicationStopping, read from
+admission without cancellation or producer sealing.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+ApplicationStopping, read from
 its token state independently of callback ordering, SHALL establish only Closed.
 Raw abortive disposal SHALL likewise only close, not initiate cancellation/join.
 Only an admitted public StopAsync or the engine's own hosted StopAsync SHALL move

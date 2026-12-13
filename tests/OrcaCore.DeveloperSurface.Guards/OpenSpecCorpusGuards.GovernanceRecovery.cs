@@ -103,7 +103,7 @@ public sealed partial class OpenSpecCorpusGuards
         const string header = "## ADDED Requirements\n\n";
         var delta = DagFacadeApprovedHistory.TextAt(root, merge, deltaPath);
         delta.Should().StartWith(header);
-        NormalizeLineEndings(File.ReadAllText(Path.Combine(root, deltaPath))).Should().Be(delta);
+        NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, deltaPath))).Should().Be(delta);
         ValidateTaskReference(root, new(change, "1.1", CompleteTaskState));
         var predecessor = DagFacadeApprovedHistory.TextAt(root, merge, "openspec/specs/durable-runtime/spec.md");
         current.Should().Be(predecessor + "\n" + delta[header.Length..],
