@@ -992,8 +992,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         WaitId? consumedWaitId,
         CancellationToken cancellationToken)
     {
-        await EnsureWaitRegistrationIsUnambiguousAsync(
+        var conflict = await CheckWaitRegistrationAsync(
             context,
+            currentVersion,
             execution,
             fiber,
             state,
@@ -1001,6 +1002,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             correlationId,
             consumedWaitId,
             cancellationToken).ConfigureAwait(false);
+
+        if (conflict is not null)
+        {
+            return new OwnedWaitRegistration(execution, conflict, MatchedPendingEvent: false);
+        }
 
         var waitId = WaitId.Parse(Guid.CreateVersion7().ToString());
         var definitionId = context.Aggregate.DefinitionId ??
@@ -1075,8 +1081,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         return new OwnedWaitRegistration(execution, registered, inboxMatch?.PendingEvent is not null);
     }
 
-    private async Task EnsureWaitRegistrationIsUnambiguousAsync(
+    private async Task<DurableCommandResult?> CheckWaitRegistrationAsync(
         DurableDriverContext context,
+        StreamVersion currentVersion,
         StructuredExecutionState execution,
         FiberRecord fiber,
         TState state,
@@ -1109,7 +1116,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
         if (context.Processor.EventStore is not IWorkflowProjectionStore projectionStore)
         {
-            return;
+            return null;
         }
 
         var candidates = await projectionStore.FindActiveWaitsAsync(
@@ -1125,13 +1132,29 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 wait.EventContractVersion == eventContract.Version.Value &&
                 wait.CorrelationId.Equals(correlationId) &&
                 (consumedWaitId is null || !wait.WaitId.Equals(consumedWaitId.Value))));
-        if (existingConflict)
+        if (!existingConflict)
         {
-            throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.AmbiguousWait(
-                definitionId,
-                eventContract,
-                correlationId);
+            return null;
         }
+
+        // Another driver can commit this same wait between our load and the projection
+        // query. Only an advanced owner stream justifies reloading the execution.
+        if (candidates.All(snapshot => snapshot.InstanceId == context.InstanceId))
+        {
+            var latest = await ReloadAggregateAsync(context, cancellationToken).ConfigureAwait(false);
+            if (latest.StreamVersion.Value > currentVersion.Value)
+            {
+                return new DurableCommandResult(
+                    DurableCommandOutcome.Conflict,
+                    "The instance advanced while registering its wait.",
+                    latest.StreamVersion);
+            }
+        }
+
+        throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.AmbiguousWait(
+            definitionId,
+            eventContract,
+            correlationId);
     }
 
     private static StructuredExecutionState ReconcilePendingResumes(
