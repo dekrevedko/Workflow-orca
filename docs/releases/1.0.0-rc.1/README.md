@@ -2,6 +2,8 @@
 
 **Qualification build** · [Candidate source](https://github.com/dekrevedko/Workflow-orca/commit/98036f1c81338b7f85e3dc75ba39b5059e559a67) · [Twelve package hashes](SHA256SUMS) · [Support scope and API freeze](compatibility.md)
 
+**Publication on hold.** The [sustained runs](operations.md#sustained-load) stopped on ambiguous leases and an unexpected duplicate wait. The original qualification below covers the shorter tests. Retain these checksums for comparison with any replacement build.
+
 Preview.4 remains the published baseline. These results cover a specific RC build. The candidate has no public package release or release tag. GitHub Actions artifacts are subject to retention limits.
 
 ## Identify the build
@@ -41,7 +43,7 @@ A separate review fetched the hosted archive again, verified its digest and chec
 
 ## Independent qualification decision
 
-**Pass within the tested boundaries.** A separate reviewer checked the candidate tree, the three hosted runs and the raw local results. The review verified the six native reports against 413 source files, 23 harness files, twelve packages and three selected DLLs. It recomputed the throughput and latency of both 48-run trials, checked lease identity and deduplication through restore, and verified all 20 worker-loss logs and their final drains.
+**Initial review passed within its original boundaries.** A separate reviewer checked the candidate tree, the three hosted runs and the raw local results. The review verified the six native reports against 413 source files, 23 harness files, twelve packages and three selected DLLs. It recomputed the throughput and latency of both 48-run trials, checked lease identity and deduplication through restore, and verified all 20 worker-loss logs and their final drains.
 
 The local database runs used Windows 11 Pro with a Linux PostgreSQL container. They do not establish sustained throughput on Windows Server 2025 or Ubuntu 24.04, multi-day service behavior or operational readiness for a specific deployment. Production credentials, privileges, alert delivery and live failover require validation by the deployment owner. No release publication is authorized by this record.
 

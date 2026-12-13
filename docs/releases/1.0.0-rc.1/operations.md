@@ -1,5 +1,40 @@
 # PostgreSQL operations for OrcaCore 1.0.0-rc.1
 
+## Sustained load
+
+**Hold the original RC1 build.** We tested the twelve packages from `98036f1c` on Windows Server 2025 Datacenter and Ubuntu 24.04.5 LTS, both x64 with four logical CPUs and .NET 10.0.16 JIT. Each job ran two independent reference repetitions, then started fresh workers and a fresh database for a one-hour attempt. The workers and database stayed in place across the timed windows in each attempt. We applied the [reference thresholds](../../v1-acceptance-checklist.md#reference-postgresql-workload-and-exit-thresholds) to each window of 48 workflows. The hour is a qualification target for this campaign.
+
+| Host | Short runs passed | Lowest runs/s | Highest DAG p95 | Highest ordinary p95 | Slowest restore to drain |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ubuntu 24.04 | 4/4 | 1.548 | 7.964 s | 3.388 s | 6.589 s |
+| Windows Server 2025 | 4/4 | 1.500 | 7.967 s | 3.331 s | 7.642 s |
+
+PostgreSQL 17.10 used loopback, 100 connections, 128 MB shared buffers, `fsync` and synchronous commit. Ubuntu used a Linux container. Windows used a native cluster in a job limited to four logical CPUs and 2 GiB of committed memory. The job limit and Docker memory limit use different accounting. The short runs completed 384 timed workflows in total and all eight restores. None of the original sustained attempts reached the final backup cut.
+
+| Campaign | Host | Completed measured workflows | Last observation |
+| --- | --- | ---: | --- |
+| [Initial](https://github.com/dekrevedko/Workflow-orca/actions/runs/49169893228) | Ubuntu | 300 | A parked child failed a combined lease and wait assertion. |
+| Initial | Windows Server | 1,524 | Same assertion. The log does not identify which condition failed. |
+| [Instrumented](https://github.com/dekrevedko/Workflow-orca/actions/runs/49170721060) | Ubuntu | 648 | Child 678 retained its ticket under `AmbiguousHeld` on both reads. |
+| Instrumented | Windows Server | 0 | Child 4 entered the same state during warm-up. |
+| Local | Windows 11, Linux container | 960 | An ordinary start raised `AmbiguousWaitRegistrationException` for `v1-996` after 20 complete windows. |
+
+The [campaign records](host-campaigns.jsonl) include host details, raw log hashes, worker memory samples and per-window results. The [auditor](../../../eng/qualification/check_rc1_load.py) recomputes throughput and nearest-rank p95 and returns a failing exit code for an incomplete campaign. The archived results include all failures. The [two-host regression](../../../tests/OrcaCore.Integration.Tests/CurrentSurface/DurableInMemoryApplicationJourneyTests.cs) reproduced a stale start observing the same instance's newly committed wait. The original local log does not prove the schedule that produced its exception.
+
+The [durable contract](../../../openspec/specs/durable-runtime/spec.md) retains capacity during ambiguous ownership. A valid ticket alone cannot establish that the previous attempt has stopped. The initial harness accepted only `Held`. The revised pilot waits for quarantine, checks the same token, child, pool, generation and ticket, fences the synchronous body on the single pilot machine, then requires release and an idempotent confirmation replay. This proof is specific to the pilot. A distributed executor must independently establish settlement for its own external identity.
+
+## Reference deployment drills
+
+[Two isolated drills](operator-drills.jsonl) exercised the original packages with the [operator harness](../../../eng/qualification/Rc1Operator/Program.cs). Each used six PostgreSQL login roles. The worker owns the pilot schema for migrations. The direct ingress identity can read projection and inbox data, insert inbox rows, update routing state and use the delivery sequence. A first attempt granting only instance ID and status failed projection loading. The final grants include instance and active-wait projection reads. The test changed the ingress password before opening the application connection and verified accepted and duplicate ingress. It did not revoke live sessions.
+
+The host authorized one termination and denied an observer, a missing confirmation and a wrong target. Four decisions were audited. A simulated external task stayed live through termination. Its exact stop allowed release, confirmation replay and a successor with a different ticket. A deliberately rejected delivery produced one poison record and no sink effect. An observer received redacted quarantine and poison notices through PostgreSQL LISTEN/NOTIFY. After the writers stopped, separate backup and restore roles used the container's local socket and recovered the same poisoned record in a separate database.
+
+This fixture tests host authorization and local notification delivery. Staging credentials, role mapping, external stop proof and the real alert route require a separate drill. Run only against the isolated container created by the harness.
+
+```powershell
+./eng/qualification/Invoke-Rc1WorkerLoss.ps1 -OperatorDrill -PackageDirectory $feed -EvidenceDirectory $results -Image $image
+```
+
 ## Reference load and fenced restore
 
 Two independently initialized repetitions passed using the private RC1 archives from source
@@ -77,4 +112,4 @@ containers. The SQL Server results retain the experimental support tier.
 6. **Restore at a fenced cut.** Stop admission, stop and fence source writers, and retain a logical backup along with its cut time and package, schema, and definition identities. Restore into an empty destination and validate retained keys, waits, run and child IDs, tickets, and pending dispatches before starting the destination workers. Reconcile any admissions and effects after the backup boundary before reopening ingress. Keep the destination stopped if the interval cannot be reconciled. An idempotent surviving sink should record one effect when the same publication is redelivered after restore. [Fenced restore contract and workload](../../../eng/qualification/PostgreSqlV1/README.md)
 7. **Authorize destructive changes explicitly.** Verify the target deployment, requested scope, and expected effect before passing the API's explicit destructive confirmation for termination. The host must authenticate and authorize the operator and retain an audit record. Termination fences workflow progression. Use the protected-work stop procedure when physical work might still hold capacity. Run retention or purge through authorized provider maintenance, which protects active instances and live inbox and outbox references. [Management contract](../../specs/09-requirements-management-operations.md) · [Provider maintenance boundaries](../../observability/resource-governance-dashboard.md)
 
-The RC1 pilot exercises loss of the source workers at a fenced backup cut, replacement workers, retained leases, queued capacity, ingress deduplication, and outbox redelivery. The poison, quarantine, stop-proof, access, telemetry-export, and destructive-action procedures above are a source walkthrough. The previously recorded Kubernetes probe supplies separate local evidence for quarantine and stop-proof behavior. Deployment-specific authentication, database grants, secret rotation, and alert delivery require qualification in the intended host environment.
+The RC1 pilot exercises loss of the source workers at a fenced backup cut, replacement workers, retained leases, queued capacity, ingress deduplication, and outbox redelivery. The [reference drills](#reference-deployment-drills) exercise selected procedures in an isolated host. The previously recorded Kubernetes probe supplies separate local evidence for quarantine and stop-proof behavior. Deployment-specific authentication, database grants, secret rotation, and alert delivery require qualification in the intended host environment.

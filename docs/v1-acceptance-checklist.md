@@ -85,9 +85,9 @@ distinguishes source tests from package checks. Follow the
   pooled capacity conservation. Restore a PostgreSQL backup with admitted work and
   restart workers to reconcile its held and queued leases.
   [Mixed-load and fenced restore results](../eng/qualification/PostgreSqlV1/README.md#results-from-3980eaf7)
-- [ ] Walk the operator procedures for lost workers, poison, resource quarantine,
+- [x] Walk the [reference environment procedures](releases/1.0.0-rc.1/operations.md#reference-deployment-drills) for lost workers, poison, resource quarantine,
   trusted stop proof, database access, telemetry, and safe destructive operations.
-  Review the deployment's authentication, secret handling, and privileges. If EKS
+- [ ] Review the deployment's authentication, secret handling, and privileges. If EKS
   is part of the support matrix, qualify its identity, deployment, and Job recovery
   in that environment.
   [Companion evidence](../eng/qualification/KubernetesCompanion/README.md) · [RC1 local drills and deployment exclusions](releases/1.0.0-rc.1/operations.md)
@@ -138,8 +138,9 @@ operator procedures and evidence.
 - [x] Independently verify the exact RC1 source and package set, six ephemeral
   native configurations, compiled API, PostgreSQL load and fenced restore,
   worker-loss trials and engine verification. [Decision and limits](releases/1.0.0-rc.1/README.md#independent-qualification-decision)
-- [ ] Run the reference workload on each intended durable host before claiming
-  platform performance. Validate the actual deployment's access and alerting.
+- [x] Run the [short reference workload](releases/1.0.0-rc.1/operations.md#sustained-load) on both intended durable hosts with the original RC1 packages.
+- [ ] Complete the sustained campaign and fenced restore on both hosts with the exact build intended for publication. Preserve failed runs and qualify any replacement package set independently.
+- [ ] Validate the staging deployment's access and alerting through its approved test route.
 
 ## Stable package and publication gates
 
