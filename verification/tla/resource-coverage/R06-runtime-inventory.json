@@ -24,11 +24,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "cdca5ebd039745e61ed5c33f3e513e25305eb8b26cbcfcf5bda571e7096e864c"
+      "sha256": "c2809353dcc15aa2caad79c18502bd6bc4d3e62aeed6b0864ce50f434c8658a0"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "c27ef8fc604d637da538cbf36888208a52db0d59adaeaa2c15a827908b037988"
+      "sha256": "68ddbfa5199009e2033f0ce423df74a087e4efa56615b53004821ec1d7b7c818"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
@@ -64,7 +64,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Helpers.cs",
-      "sha256": "c10c9027b7f3f2f57f369f68e5125a3920fdcd414966d1a702ebfd7401ee0bc2"
+      "sha256": "8045f446380f0686ac844d5e4721a7ea03136142b6d202310b6132ef8b2abcce"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Initialization.cs",
@@ -172,7 +172,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "4464c92b2dc230c57867cfebe8092dce58b52d2bfaba26c23c7fb9dcaea9b79e"
+      "sha256": "191ca1b192adbcac82140dcc9a6fb8ce3125310c257afd1b9ba4ac679519baee"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -450,15 +450,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "8ccd52649fbfda9540cba4958c808e201576a03e2a6142ed174bf952a93b196b"
+      "sha256": "7107e45ff87dccdbfb4f913aaab31a5728f655c3a04322a1c9ed38e80716d226"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "55f9d5eb00e1f38c7ecb5b21ac44ecbe3f55c694b9aebf7467015a402cf2bd6f"
+      "sha256": "60ce060891dd1fa90224ac2da85ab811a6fd1beb765f28e3042c5ef3f668c81f"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "d5bdb8550fa63a00a582e8cbe4290fff037df73f0d165602c88ee25bafdf05cc"
+      "sha256": "c7c7fba49f5117acafa200605c166ef8f48450965d85e9b0fe19740c14ea4c25"
     }
   ],
   "groups": [
