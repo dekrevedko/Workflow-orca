@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Reuse the ephemeral engine's existing friend declaration. -->
+    <AssemblyName>OrcaCore.Engine.Ephemeral.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../TraceRunner.cs" />
+    <PackageVersion Include="FsCheck" Version="3.6.0" />
+    <PackageReference Include="FsCheck" />
+    <ProjectReference Include="../../../src/OrcaCore.Engine.Ephemeral/OrcaCore.Engine.Ephemeral.csproj" />
+  </ItemGroup>
+</Project>

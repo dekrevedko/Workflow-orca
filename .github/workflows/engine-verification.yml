@@ -1,0 +1,90 @@
+name: Engine verification
+
+on:
+  pull_request:
+    paths:
+      - 'verification/engines/**'
+      - '.github/workflows/engine-verification.yml'
+      - 'src/OrcaCore.Engine.*/**'
+      - 'src/OrcaCore.Providers.InMemory/**'
+      - 'src/OrcaCore.Providers.PostgreSql/**'
+      - 'src/OrcaCore.Providers.SqlServer/**'
+      - 'src/OrcaCore.Provider.Abstractions/**'
+      - 'src/OrcaCore.Runtime.Protocol/**'
+      - 'src/OrcaCore.Abstractions/**'
+      - 'src/OrcaCore.Core/**'
+      - 'Directory.*'
+      - 'global.json'
+  workflow_dispatch:
+    inputs:
+      providers:
+        description: Include PostgreSQL and SQL Server containers
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 9 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-verification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local:
+    name: Properties and controlled schedules
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check histories and sensitivity controls
+        shell: pwsh
+        run: |
+          $extended = $env:GITHUB_EVENT_NAME -ne 'pull_request'
+          ./verification/engines/Invoke-EngineChecks.ps1 -ScratchRoot "$env:RUNNER_TEMP/engine" -Suite Properties -Extended:$extended
+      - name: Explore strict schedules on rewritten copies
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./verification/engines/Invoke-EngineChecks.ps1 -ScratchRoot "$env:RUNNER_TEMP/engine" -Suite Schedules
+      - name: Check focused TLC profiles
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        shell: pwsh
+        run: ./verification/engines/Invoke-EngineChecks.ps1 -ScratchRoot "$env:RUNNER_TEMP/engine" -Suite Protocols
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: engine-verification-failure
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/engine/**/run.json
+            ${{ runner.temp }}/engine/**/results.json
+            ${{ runner.temp }}/engine/**/*.trace
+            ${{ runner.temp }}/engine/**/*.log
+  providers:
+    name: Database histories
+    if: github.event_name == 'schedule' || inputs.providers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - shell: pwsh
+        run: ./verification/engines/Invoke-EngineChecks.ps1 -ScratchRoot "$env:RUNNER_TEMP/engine" -Suite Providers -Extended
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: engine-provider-failure
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/engine/**/run.json
+            ${{ runner.temp }}/engine/**/*.log

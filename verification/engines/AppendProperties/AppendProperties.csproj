@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../TraceRunner.cs" />
+    <Compile Include="../ContinuationRace.cs" />
+    <PackageVersion Include="FsCheck" Version="3.6.0" />
+    <PackageReference Include="FsCheck" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.MsSql" />
+    <ProjectReference Include="../../../src/OrcaCore.Providers.InMemory/OrcaCore.Providers.InMemory.csproj" />
+    <ProjectReference Include="../../../src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj" />
+    <ProjectReference Include="../../../src/OrcaCore.Providers.SqlServer/OrcaCore.Providers.SqlServer.csproj" />
+  </ItemGroup>
+</Project>

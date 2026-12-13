@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "cae132f415df262eb3c6456bb65eb028fbc666bd22a72d1c254cb24b08681845";
+        "88b41d7336a91675b90ff3f8bf8e672edef0d2e6289baf0e8b0f1808e228b93e";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -380,9 +380,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "6f5f5bc5b3d31fbac2918c0ab090aaaa3320a203c24324c4f636e334038d3536";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 65;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 67;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "5e5f6205f7d0c3a3b4f6c56ff2c91f8556f2f5bab1a67f48f6d8885473f9380c";
+        "cea8896131bb2fe3ffe0d5d982b60637f7f38f2739a0172bea79d278545b9a6b";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -516,6 +516,10 @@ public sealed partial class OpenSpecCorpusGuards
                 "f4d6f5e10eade9bb438f64f27aae92e620e1557502a168bd725ab941261e4e6d"),
             ("openspec/changes/verify-dag-execution-contract/artifacts/sync-openspec-provenance-2026-12-11.md",
                 "9affe077091f7af326bcbb5b6da8358d0bb93cee68d46a4a5e1e812882b2fb87"),
+            ("openspec/changes/reconcile-openspec-change-history/artifacts/migration-openspec-provenance-2026-12-12.md",
+                "cae132f415df262eb3c6456bb65eb028fbc666bd22a72d1c254cb24b08681845"),
+            ("openspec/changes/add-engine-verification-pilots/artifacts/verification-openspec-provenance-2026-12-11.md",
+                "574f50008ed69d52b14a03300ea13394495657ac77b6e5e9d31b3da51ab9290e"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -5861,8 +5865,15 @@ public sealed partial class OpenSpecCorpusGuards
         return document.RootElement.Clone();
     }
 
+    private const string Rc1ReadmeSha256 =
+        "ae6f8d8941f2f6771fd1fdc8566c77e35c8ca95daa3acc1bd7fc8115a200e969";
+
     private static string BeforeV1ReleaseStatus(string root, string path, string current)
     {
+        // Earlier projections can already have removed this update.
+        if (path == "README.md" && Sha256(current) == Rc1ReadmeSha256)
+            current = DagFacadeApprovedHistory.TextAt(root, "461d5ed2902c2424968c2b3864326f9f5244d669", path);
+
         if (path is not ("README.md" or "docs/README.md" or
             "docs/active-implementation-index.md" or "docs/end-to-end-plan.md" or
             "docs/implementation/developer-facing-interface-refactor-phased-plan-2026-07-14.md" or "docs/packages.md" or
@@ -5893,6 +5904,8 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static void ValidateV1ReleaseStatus(string root)
     {
+        Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(root, "README.md"))))
+            .Should().Be(Rc1ReadmeSha256, "the RC1 guide must match the reviewed update");
         foreach (var row in ReadPreview4ReleaseStatusEdits(root).EnumerateObject())
         {
             var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, row.Name)));
