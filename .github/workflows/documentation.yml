@@ -1,0 +1,62 @@
+name: Documentation
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &inputs
+      - '.github/workflows/documentation.yml'
+      - 'eng/pages/**'
+      - 'docs/developers/**'
+      - 'docs/wiki/**'
+      - 'docs/releases/1.0.0-rc.1/**'
+      - 'src/**'
+      - 'global.json'
+      - 'Directory.*'
+      - 'tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json'
+  push:
+    branches: [master]
+    paths: *inputs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build reference and guides
+        run: |
+          dotnet build OrcaCore.slnx -c Release -warnaserror
+          dotnet tool install docfx --version 2.82.0 --tool-path "$RUNNER_TEMP/tools"
+          python -B eng/pages/build.py "$RUNNER_TEMP/site" "$RUNNER_TEMP/tools/docfx"
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        with:
+          path: ${{ runner.temp }}/site/_site
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v5
