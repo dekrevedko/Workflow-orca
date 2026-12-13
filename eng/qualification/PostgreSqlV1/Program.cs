@@ -303,10 +303,21 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
             if (wait is null) return null;
             var state = await child.GetStateAsync<State>(token);
             var lease = await runtime.Leases.GetAsync(LeaseProtectionToken.Parse(state.Token), token);
-            Require(state.Number == d.Number && state.EnteredPid > 0 && state.ResumedPid == 0 &&
-                wait.CorrelationId.Equals(PilotRuntime.Correlation(d.Number)) && lease is { Status: DurableResourceLeaseObligationStatus.Held } &&
-                lease.InstanceId.Equals(childId) && lease.Tickets is [{ Units: 1 }] && lease.Tickets[0].Pool.Equals(PilotRuntime.Pool),
-                "A parked DAG child lost its exact lease ticket or application wait.");
+            if (state.Number != d.Number || state.EnteredPid <= 0 || state.ResumedPid != 0 ||
+                !wait.CorrelationId.Equals(PilotRuntime.Correlation(d.Number)) || lease is not { Status: DurableResourceLeaseObligationStatus.Held } ||
+                !lease.InstanceId.Equals(childId) || lease.Tickets is not [{ Units: 1 }] || !lease.Tickets[0].Pool.Equals(PilotRuntime.Pool))
+            {
+                // Preserve the original failure even when a second diagnostic read is consistent.
+                object Describe(DurableResourceLeaseObligationSnapshot? sample) => new
+                {
+                    status = sample?.Status.ToString(), childMatches = sample?.InstanceId.Equals(childId),
+                    tickets = sample?.Tickets.Select(t => new { t.Units, poolMatches = t.Pool.Equals(PilotRuntime.Pool) })
+                };
+                Record("holdFailure", new { expected = d.Number, state.Number, state.EnteredPid, state.ResumedPid,
+                    correlationMatches = wait.CorrelationId.Equals(PilotRuntime.Correlation(d.Number)), lease = Describe(lease) });
+                Record("holdRecheck", Describe(await runtime.Leases.GetAsync(LeaseProtectionToken.Parse(state.Token), token)));
+                throw new InvalidOperationException("A parked DAG child lost its exact lease ticket or application wait.");
+            }
             var ticket = lease!.Tickets.Single();
             return new Held(d.Number, childId, wait.WaitId.Value.ToString()!, lease.ProtectionToken.Value, ticket.TicketId,
                 ticket.ProviderGeneration, state.EnteredPid);
