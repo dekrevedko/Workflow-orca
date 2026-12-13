@@ -815,6 +815,14 @@ public sealed class DurableLeaseExecutionTests
             .OwnedObligations.Should().ContainSingle().Subject;
         tombstone.LeasePhase.Should().Be("Released");
         tombstone.AcceptedConfirmationId.Should().Be("stop-proof-1");
+        var released = await diagnostics.GetAsync(
+            LeaseProtectionToken.Parse(activeLease.ProtectionToken!),
+            TestContext.Current.CancellationToken);
+        released.Should().NotBeNull();
+        released!.Status.Should().Be(DurableResourceLeaseObligationStatus.Released);
+        released.InstanceId.Should().Be(completed.InstanceId);
+        (await diagnostics.GetAsync(LeaseProtectionToken.Parse("lease-unknown"),
+            TestContext.Current.CancellationToken)).Should().BeNull();
     }
 
     [Fact]

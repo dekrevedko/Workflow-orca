@@ -59,9 +59,14 @@ internal sealed class DurableResourceLeaseDiagnostics(
         ArgumentNullException.ThrowIfNull(protectionToken);
         var snapshots = await projections.ListLeaseRecoveryCandidatesAsync(cancellationToken).ConfigureAwait(false);
         var pools = await processor.ListResourcePoolsAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var workflow in snapshots.OrderBy(
-                     snapshot => snapshot.InstanceId.ToString(),
-                     StringComparer.Ordinal))
+        // The pool is only a search hint. A released or queued token can still
+        // belong to any retained checkpoint, even if its owner holds no ticket.
+        var holders = pools.SelectMany(pool => pool.HeldTickets)
+            .Select(ticket => ticket.HolderInstanceId)
+            .ToHashSet();
+        foreach (var workflow in snapshots
+                     .OrderByDescending(snapshot => holders.Contains(snapshot.InstanceId))
+                     .ThenBy(snapshot => snapshot.InstanceId.ToString(), StringComparer.Ordinal))
         {
             var checkpoint = await processor.EventStore.LoadCheckpointAsync(
                 workflow.InstanceId,
