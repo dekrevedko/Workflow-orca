@@ -1,3 +1,4 @@
+import Orca.Durable
 import Orca.Dag
 import Orca.Cancellation
 import Orca.ExecutionExamples
@@ -14,6 +15,18 @@ open Orca.Dag
 -- Audit the transitive dependencies of the public guarantees.
 run_cmd do
   for decl in [
+      ``Orca.Durable.replay_append,
+      ``Orca.Durable.checkpoint_recovery,
+      ``Orca.Durable.deterministic_replay,
+      ``Orca.Durable.count_commits,
+      ``Orca.Durable.at_most_once,
+      ``Orca.Durable.terminal_exactly_once,
+      ``Orca.Durable.stale_after_commit,
+      ``Orca.Durable.committed_replay,
+      ``Orca.Durable.committed_exactly_once,
+      ``Orca.Durable.count_terminal,
+      ``Orca.Durable.unique_terminal,
+      ``Orca.Durable.terminal_absorbing,
       ``Orca.Cancellation.receipt_precedence,
       ``Orca.Cancellation.changed_intent_conflicts,
       ``Orca.Cancellation.fresh_gate_iff,

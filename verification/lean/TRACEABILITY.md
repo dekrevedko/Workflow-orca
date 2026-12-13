@@ -1,4 +1,4 @@
-# DAG execution evidence
+# DAG and durable execution evidence
 
 The table uses [composition requirements](../../docs/specs/08-requirements-composition.md),
 [durable progression](../../openspec/specs/durable-runtime/spec.md) and the
@@ -39,3 +39,8 @@ assert that the test covers every hypothesis of the theorem.
 | G27 | Outcomes | Host commits have coherent stream coordinates including atomic closure | Execution.version_coherence | DagRunStoreRules.Append | HostTrace.Capture |
 | G28 | Outcomes | A successful join remains readable after an abrupt database restart | Execution.history_preserves_saved_join | DagRunStoreRules.ReadCheckpoint | DagRunCertification.DatabaseCrash.DatabaseCrashRecoveryAsync |
 | G29 | Fresh | A receipt returns the original version in the observed cancellation race | Cancellation.receipt_precedence | DagRunStoreRules.Append | DagRunCertification.Linearizability.ConcurrentCancellationLinearizesAsync |
+| G30 | Checkpoint | Faithful checkpoint plus ordered tail equals full replay | Durable.checkpoint_recovery | DurableWorkflowAggregate.Rehydrate | LeanReplay.CompareAsync |
+| G31 | Checkpoint | Equivalent journal cuts agree on version and phase | Durable.deterministic_replay | DurableAggregateLoader.LoadAsync | DurableRecovery.CompareLeanAsync |
+| G32 | Checkpoint | An old writer loses after a nonempty commit | Durable.stale_after_commit | InMemoryWorkflowProvider.AppendAsync | LeanReplay.CompareAsync |
+| G33 | Visit | The single retrying visit commits once on both terminal paths | Durable.committed_exactly_once | DurableWorkflowReplayApplier.Apply | DurableRecovery.CompareLeanAsync |
+| G34 | Checkpoint | A terminal journal contains one closing fact | Durable.unique_terminal | DurableWorkflowReplayApplier.Apply | LeanReplay.CompareAsync |

@@ -1,5 +1,7 @@
 # Durable recovery properties
 
+The [Lean comparison](../../lean/DURABLE.md) also exercises this runtime fixture with fixed restart boundaries.
+
 Run this standalone FsCheck 3.6.0 pilot from the repository root with the SDK selected by `global.json`.
 
 ```powershell

@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - 'verification/lean/**'
+      - 'verification/engines/RecoveryProperties/**'
+      - 'verification/engines/TraceRunner.cs'
       - 'verification/tla/dag-execution/**'
       - 'verification/tla/toolchain.json'
       - 'scripts/verification/*.ps1'
@@ -28,6 +30,8 @@ on:
     branches: [master]
     paths:
       - 'verification/lean/**'
+      - 'verification/engines/RecoveryProperties/**'
+      - 'verification/engines/TraceRunner.cs'
       - 'verification/tla/dag-execution/**'
       - 'verification/tla/toolchain.json'
       - 'scripts/verification/*.ps1'
@@ -81,6 +85,8 @@ jobs:
           Join-Path $env:RUNNER_TEMP "$name/bin" | Out-File $env:GITHUB_PATH -Append
       - name: Check proofs and examples and build the validator
         run: lake build
+      - name: Compare durable checkpoints, replay and committed outcomes
+        run: dotnet run -c Release --project ../engines/RecoveryProperties -- --lean .lake/build/bin/dagcheck.exe
       - name: Compare graph and runtime models with production rules
         run: dotnet run --project Compare -c Release -- .lake/build/bin/dagcheck.exe
       - name: Compare generated graphs, histories and lease traces
