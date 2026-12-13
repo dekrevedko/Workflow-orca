@@ -123,7 +123,7 @@ public sealed class DurableOperationalTelemetryTests
     [Fact]
     public async Task ActiveListener_ObservesAuthoritativeGroupedStatisticsWithExactTags()
     {
-        var observed = new List<ObservedMeasurement>();
+        var measurements = new ConcurrentQueue<ObservedMeasurement>();
         using var listener = new MeterListener
         {
             InstrumentPublished = (instrument, current) =>
@@ -135,7 +135,7 @@ public sealed class DurableOperationalTelemetryTests
             }
         };
         listener.SetMeasurementEventCallback<long>((instrument, value, tags, _) =>
-            observed.Add(new ObservedMeasurement(instrument.Name, value, tags.ToArray())));
+            measurements.Enqueue(new ObservedMeasurement(instrument.Name, value, tags.ToArray())));
         listener.Start();
         var definitionId = global::OrcaCore.DefinitionId.Parse("00000000-0000-0000-0000-000000000171");
         var instanceId = global::OrcaCore.InstanceId.Parse("00000000-0000-0000-0000-000000000172");
@@ -196,6 +196,8 @@ public sealed class DurableOperationalTelemetryTests
 
         OrcaCoreDurableDiagnostics.RefreshOperatorStatistics(statistics, [pool]);
         listener.RecordObservableInstruments();
+        // Other tests can still publish to this process-wide meter during assertions.
+        var observed = measurements.ToArray();
 
         observed.Should().Contain(measurement =>
             measurement.Name == OrcaCoreMetrics.InstancesActive &&
