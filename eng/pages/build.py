@@ -81,9 +81,9 @@ config = {
         "output": "_site",
         "template": ["default", "modern", "template"],
         "globalMetadata": {
-            "_appName": "OrcaCore", "_appTitle": "OrcaCore Ã¢â‚¬Â¢ .NET workflows",
+            "_appName": "OrcaCore", "_appTitle": "OrcaCore - .NET workflows",
             "_enableSearch": True, "_disableContribution": True,
-            "_appFooter": f'<a href="{base}/tree/{source}">OrcaCore Ã‚Â· {source[:8]}</a> Ã‚Â· Apache 2.0'
+            "_appFooter": f'<a href="{base}/tree/{source}">OrcaCore {source[:8]}</a> | Apache 2.0'
         },
     },
 }
