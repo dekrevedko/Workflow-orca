@@ -71,3 +71,9 @@ atomicity. The full execution envelope, payload bytes, loop re-entry, multiple
 business visits and arbitrary user effects are outside the projection.
 The [traceability table](TRACEABILITY.md) links G30–G34 to the production
 entry points. [Checks.lean](Checks.lean) audits all public proofs.
+
+## Multiple visits and database recovery
+
+[Commit recovery](../engines/CommitRecovery/README.md) covers G35–G39.
+It adds the linear workflow model, two competing drivers and database
+termination at admission, completion and closure on PostgreSQL and SQL Server.

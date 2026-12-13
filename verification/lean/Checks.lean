@@ -1,3 +1,4 @@
+import Orca.Multi
 import Orca.Durable
 import Orca.Dag
 import Orca.Cancellation
@@ -15,6 +16,15 @@ open Orca.Dag
 -- Audit the transitive dependencies of the public guarantees.
 run_cmd do
   for decl in [
+      ``Orca.Multi.restart_suffix,
+      ``Orca.Multi.crash_before,
+      ``Orca.Multi.lost_reply,
+      ``Orca.Multi.accepted_advances,
+      ``Orca.Multi.competing_writer_fenced,
+      ``Orca.Multi.terminal_stable,
+      ``Orca.Multi.valid_history,
+      ``Orca.Multi.no_duplicate_visits,
+      ``Orca.Multi.complete_in_order,
       ``Orca.Durable.replay_append,
       ``Orca.Durable.checkpoint_recovery,
       ``Orca.Durable.deterministic_replay,

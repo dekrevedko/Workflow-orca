@@ -44,3 +44,8 @@ assert that the test covers every hypothesis of the theorem.
 | G32 | Checkpoint | An old writer loses after a nonempty commit | Durable.stale_after_commit | InMemoryWorkflowProvider.AppendAsync | LeanReplay.CompareAsync |
 | G33 | Visit | The single retrying visit commits once on both terminal paths | Durable.committed_exactly_once | DurableWorkflowReplayApplier.Apply | DurableRecovery.CompareLeanAsync |
 | G34 | Checkpoint | A terminal journal contains one closing fact | Durable.unique_terminal | DurableWorkflowReplayApplier.Apply | LeanReplay.CompareAsync |
+| G35 | Visit | No logical visit occurs twice in the committed prefix | Multi.no_duplicate_visits | DurableWorkflowReplayApplier.Apply | Evidence.CheckAsync |
+| G36 | Visit | A closed linear workflow has all visits in order | Multi.complete_in_order | DurableWorkflowAggregate.Rehydrate | Evidence.FinishAsync |
+| G37 | Checkpoint | A delayed completion loses before the next admission | Multi.competing_writer_fenced | InMemoryWorkflowProvider.AppendAsync | Race.RunAsync |
+| G38 | Checkpoint | PostgreSQL recovery resumes from the last committed prefix | Multi.restart_suffix | PostgreSqlWorkflowStore.AppendAsync | Database.RunAsync |
+| G39 | Checkpoint | SQL Server recovery resumes from the last committed prefix | Multi.restart_suffix | SqlServerWorkflowStore.AppendAsync | Database.RunAsync |

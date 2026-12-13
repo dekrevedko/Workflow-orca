@@ -6,6 +6,9 @@ on:
     paths:
       - 'verification/lean/**'
       - 'verification/engines/RecoveryProperties/**'
+      - 'verification/engines/CommitRecovery/**'
+      - 'src/OrcaCore.Providers.PostgreSql/**'
+      - 'src/OrcaCore.Providers.SqlServer/**'
       - 'verification/engines/TraceRunner.cs'
       - 'verification/tla/dag-execution/**'
       - 'verification/tla/toolchain.json'
@@ -31,6 +34,9 @@ on:
     paths:
       - 'verification/lean/**'
       - 'verification/engines/RecoveryProperties/**'
+      - 'verification/engines/CommitRecovery/**'
+      - 'src/OrcaCore.Providers.PostgreSql/**'
+      - 'src/OrcaCore.Providers.SqlServer/**'
       - 'verification/engines/TraceRunner.cs'
       - 'verification/tla/dag-execution/**'
       - 'verification/tla/toolchain.json'
@@ -87,6 +93,8 @@ jobs:
         run: lake build
       - name: Compare durable checkpoints, replay and committed outcomes
         run: dotnet run -c Release --project ../engines/RecoveryProperties -- --lean .lake/build/bin/dagcheck.exe
+      - name: Compare competing durable workers with Lean
+        run: dotnet run -c Release --project ../engines/CommitRecovery -- .lake/build/bin/dagcheck.exe memory
       - name: Compare graph and runtime models with production rules
         run: dotnet run --project Compare -c Release -- .lake/build/bin/dagcheck.exe
       - name: Compare generated graphs, histories and lease traces
@@ -157,3 +165,31 @@ jobs:
           path: |
             .codex-run/dag-execution/*.json
             .codex-run/dag-execution/*/tlc.log
+
+
+  commit-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [postgres, sqlserver]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Install the pinned Lean release
+        run: |
+          version=$(sed 's|leanprover/lean4:v||' verification/lean/lean-toolchain)
+          name="lean-$version-linux"
+          archive="$RUNNER_TEMP/$name.tar.zst"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/leanprover/lean4/releases/download/v$version/$name.tar.zst"
+          echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  $archive" | sha256sum -c -
+          tar --zstd -xf "$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name/bin" >> "$GITHUB_PATH"
+      - name: Check worker races and database recovery against Lean
+        working-directory: verification/lean
+        run: |
+          lake build dagcheck
+          dotnet run -c Release --project ../engines/CommitRecovery -- .lake/build/bin/dagcheck ${{ matrix.provider }}

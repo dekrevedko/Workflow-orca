@@ -12,7 +12,7 @@ boundary. The following decisions reflect the findings after checking the code.
 | Both reviewers observed that recovery retains the journal of joined facts. | The proof assumes that journal survives. Test persistence and conflicting observations separately. Compare the restored successful join with the actual output and a conflicting output. Verify storage across database restart in phase 14. |
 | SOL found that generated histories serialize admissions and joins and collapse a rejection into a single code. | Check every observed prefix on a parallel run. On an acceptance disagreement the generated comparison locates the first rejecting record. Two rejected generated histories can still have different rejection reasons. |
 | Terra showed that shrinking could change which of two identical actions failed. | Match the original step ID and result field. A control exercises two identical releases. |
-| SOL noted that the evidence validator checked a minimum number of rows. | Require 29 DAG rows followed by five durable recovery rows. It checks file stems, method names, requirement headings and audited theorem names. Signature changes and semantic equivalence require review. |
+| SOL noted that the evidence validator checked a minimum number of rows. | Require 29 DAG rows followed by ten durable recovery rows. It checks file stems, method names, requirement headings and audited theorem names. Signature changes and semantic equivalence require review. |
 
 The shared provider resolves the operation receipt before checking a new turn.
 Review found no reason to change the existing V1 historical reader. A mixed
