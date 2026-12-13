@@ -23,6 +23,23 @@ The [campaign records](host-campaigns.jsonl) include host details, raw log hashe
 
 The [durable contract](../../../openspec/specs/durable-runtime/spec.md) retains capacity during ambiguous ownership. A valid ticket alone cannot establish that the previous attempt has stopped. The initial harness accepted only `Held`. The revised pilot waits for quarantine, checks the same token, child, pool, generation and ticket, fences the synchronous body on the single pilot machine, then requires release and an idempotent confirmation replay. This proof is specific to the pilot. A distributed executor must independently establish settlement for its own external identity.
 
+## Diagnostic builds after the original failure
+
+These builds have separate versions and checksums. Their [campaign records](diagnostic-campaigns.jsonl) include the eight passing short runs and the six unsuccessful sustained attempts below. Each count excludes warm-up. A completed wave contributes twelve workflows even when a later check fails.
+
+| Build source | Host | Measured workflows | Stop confirmations | Result |
+| --- | --- | ---: | ---: | --- |
+| `9d93f198` | Windows 11 | 396 | 4 | Timed out waiting for the next protected child. |
+| [`99bde301`](https://github.com/dekrevedko/Workflow-orca/actions/runs/49172710627) | Windows Server | 96 | 7 | Same timeout. |
+| `99bde301` | Ubuntu | 1,056 | 11 | Window 22 fell below 0.5 runs/s and DAG p95 reached 47.388 s. |
+| `99bde301` with the `f90af7de` pilot | Windows 11 | 720 | 24 | Window 15 reached 0.522 runs/s and DAG p95 of 25.144 s. |
+| [`f90af7de`](https://github.com/dekrevedko/Workflow-orca/actions/runs/49173685845) | Windows Server | 576 | 6 | Wait registration failed for `v1-612`. |
+| `f90af7de` | Ubuntu | 912 | 0 | Wait registration failed for `v1-947`. |
+
+The controller could confirm a stop without running the background worker that drains promotion hints. The revised pilot submits the confirmation to a live worker and checks the replay there. In the second server campaign, both hosts then encountered a wait collision. The [PostgreSQL regression](../../../tests/OrcaCore.Integration.Tests/CurrentSurface/DurablePostgreSqlApplicationJourneyTests.cs) reproduced the problem after the in-memory fix. PostgreSQL reconstructs the instance ID on read. Comparing its value lets a stale driver reload only when the same workflow's authoritative stream has advanced. The test still rejects a different workflow competing for the same wait.
+
+As the history grows, an individual lease lookup can read many historical checkpoints. The next diagnostic build searches current holders first and retains the full fallback for other obligations. The load thresholds, retained history, and complete drain checks stay unchanged.
+
 ## Reference deployment drills
 
 [Two isolated drills](operator-drills.jsonl) exercised the original packages with the [operator harness](../../../eng/qualification/Rc1Operator/Program.cs). Each used six PostgreSQL login roles. The worker owns the pilot schema for migrations. The direct ingress identity can read projection and inbox data, insert inbox rows, update routing state and use the delivery sequence. A first attempt granting only instance ID and status failed projection loading. The final grants include instance and active-wait projection reads. The test changed the ingress password before opening the application connection and verified accepted and duplicate ingress. It did not revoke live sessions.
