@@ -12,6 +12,7 @@ using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
 using OrcaCore.Hosting.ResourceLeases;
 using OrcaCore.Providers.PostgreSql;
+using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
 internal sealed class PilotRuntime : IAsyncDisposable
 {
@@ -136,6 +137,19 @@ internal sealed class PilotRuntime : IAsyncDisposable
                     Pilot.Require(ids.Length is > 0 and <= 6 && ids.Distinct().Count() == ids.Length, "Invalid watch group.");
                     watches = ids.Select(id => ObserveDagAsync(id, lifetime.Token)).ToArray();
                     Console.WriteLine("WATCHING");
+                }
+                else if (command.Split(' ') is ["confirm", var id, var key] && int.TryParse(id, out var number))
+                {
+                    // Promotion hints are local to the committing host. Run the confirmation
+                    // on a live worker whose continuation pump can adopt the next grant.
+                    var lease = LeaseProtectionToken.Parse(key);
+                    var proof = StopConfirmationId.Create($"pilot-stop-{number}");
+                    Pilot.Require(PilotFence.IsSealed(key), "Missing stop proof.");
+                    var result = await Recovery.ConfirmProtectedWorkStoppedAsync(lease, proof, token);
+                    Pilot.Require(result == ProtectedWorkStopConfirmationStatus.Released &&
+                        await Recovery.ConfirmProtectedWorkStoppedAsync(lease, proof, token) ==
+                            ProtectedWorkStopConfirmationStatus.AlreadyConfirmed, "Confirmation or replay failed.");
+                    Console.WriteLine($"CONFIRMED {number}");
                 }
                 else if (command == "collect" && watches.Length != 0)
                 {

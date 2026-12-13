@@ -49,6 +49,12 @@ internal sealed class Worker(Process process) : IDisposable
             ?? throw new InvalidOperationException("Missing worker observations.");
     }
 
+    internal async Task ConfirmAsync(string key, int number, CancellationToken token)
+    {
+        await SendAsync($"confirm {number} {key}", token);
+        Pilot.Require(await ReadAsync(token) == $"CONFIRMED {number}", "Worker did not confirm the fenced body.");
+    }
+
     internal async Task StopAsync(CancellationToken token)
     {
         Pilot.Require(Alive, $"Worker {Pid} exited before its stop boundary.");

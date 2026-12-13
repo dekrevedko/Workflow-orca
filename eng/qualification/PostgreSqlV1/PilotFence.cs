@@ -16,6 +16,8 @@ internal static class PilotFence
             return body();
         });
 
+    internal static bool IsSealed(string token) => Locked(token, File.Exists);
+
     internal static void Seal(string token) =>
         Locked(token, marker =>
         {

@@ -142,8 +142,8 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
         Require(first.Alive && second.Alive, "A load worker was lost before the parked barrier.");
         await Task.WhenAll(w.Select(x => AcceptAsync(ingress, Envelope(x.Number, x.Handle.InstanceId))));
 
-        var issued = await ReleaseDagsAsync(runtime, ingress, d);
-        var joined = await CollectAsync(runtime, first);
+        var issued = await ReleaseDagsAsync(runtime, ingress, d, second);
+        var joined = await CollectAsync(runtime, first, second);
         var completed = await Task.WhenAll(results);
         VerifyResults(joined, d.Select(x => x.Number));
         VerifyResults(completed, w.Select(x => x.Number));
@@ -155,7 +155,7 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
             "A source result lost its execution or output wait evidence.");
 
         expectedEffects.AddRange(joined.Concat(completed));
-        var effects = await WaitForDrainAsync(runtime, expectedEffects);
+        var effects = await WaitForDrainAsync(runtime, second, expectedEffects);
         var starts = d.Select(x => (x.Number, x.Start)).Concat(w.Select(x => (x.Number, x.Start))).ToDictionary();
         var latencies = joined.Select(x => Measure(x, starts[x.Output.Number], isDag: true))
             .Concat(completed.Select(x => Measure(x, starts[x.Output.Number], isDag: false))).ToArray();
@@ -244,8 +244,8 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
         Require(recoveredA.Alive && recoveredB.Alive && newPids.Distinct().Count() == 2 &&
             !newPids.Intersect(oldPids).Any(), "Expected two fresh restore workers.");
         await recoveredA.WatchAsync(reopened.Select(d => d.Handle.RunId.Value.ToString()), token);
-        var completedHolds = await ReleaseDagsAsync(restored, ingress2, reopened, cutoffProbe);
-        var output = await CollectAsync(restored, recoveredA);
+        var completedHolds = await ReleaseDagsAsync(restored, ingress2, reopened, recoveredB, cutoffProbe);
+        var output = await CollectAsync(restored, recoveredA, recoveredB);
         VerifyResults(output, reopened.Select(d => d.Number));
         var continued = output.Where(o => cutHolds.Any(h => h.Number == o.Output.Number)).ToArray();
         var promoted = output.Single(o => !cutHolds.Any(h => h.Number == o.Output.Number));
@@ -257,7 +257,7 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
             "Restored work did not resume the protected owners and admit the queued successor with a new ticket.");
 
         expectedEffects.AddRange(output);
-        var restoredEffects = await WaitForDrainAsync(restored, expectedEffects);
+        var restoredEffects = await WaitForDrainAsync(restored, recoveredB, expectedEffects);
         var after = restoredEffects.Single(e => e.Output.Number == publication.Number);
         Require(after.Attempts > before.Attempts && (after with { Attempts = before.Attempts }) == before &&
             cutEffects.Where(e => e.EventId != before.EventId).All(restoredEffects.Contains),
@@ -288,7 +288,7 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
         });
 
     private async Task<Dictionary<int, Held>> ReleaseDagsAsync(PilotRuntime runtime, IWorkflowEventIngress ingress,
-        DagStart[] dags, WorkflowInboundEvent<int>? cutoffProbe = null)
+        DagStart[] dags, Worker operatorWorker, WorkflowInboundEvent<int>? cutoffProbe = null)
     {
         Dictionary<int, Held> issued = [];
         while (issued.Count != dags.Length)
@@ -299,7 +299,7 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
                 var held = await ReadHoldsAsync(runtime, dags.Where(d => !issued.ContainsKey(d.Number)).ToArray());
                 await SampleAsync(runtime);
                 if (held.Length == 0 && issued.Count != 0 && Stopwatch.GetElapsedTime(waitingSince).TotalSeconds >= 3)
-                    await ResolveQuarantinesAsync(runtime);
+                    await ResolveQuarantinesAsync(runtime, operatorWorker);
                 return held.Length != 0 ? held : null;
             });
             foreach (var h in current)
@@ -354,18 +354,18 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
         return holds;
     }
 
-    private async Task<Observation[]> CollectAsync(PilotRuntime runtime, Worker worker)
+    private async Task<Observation[]> CollectAsync(PilotRuntime runtime, Worker worker, Worker operatorWorker)
     {
         var results = worker.CollectAsync(token);
         while (await Task.WhenAny(results, Task.Delay(TimeSpan.FromSeconds(3), token)) != results)
         {
             token.ThrowIfCancellationRequested();
-            await ResolveQuarantinesAsync(runtime);
+            await ResolveQuarantinesAsync(runtime, operatorWorker);
         }
         return await results;
     }
 
-    private async Task ResolveQuarantinesAsync(PilotRuntime runtime)
+    private async Task ResolveQuarantinesAsync(PilotRuntime runtime, Worker operatorWorker)
     {
         await foreach (var lease in runtime.Leases.EnumerateOutstandingAsync(token))
         {
@@ -377,22 +377,19 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
                 !confirmed.Add(key) || (await ReadPoolAsync(runtime)).ReservedUnits < 1)
                 throw new InvalidOperationException("Unexpected quarantine or lost ticket.");
             PilotFence.Seal(key);
-            var proof = StopConfirmationId.Create($"pilot-stop-{released.Number}");
-            var result = await runtime.Recovery.ConfirmProtectedWorkStoppedAsync(lease.ProtectionToken, proof, token);
-            Require(result == ProtectedWorkStopConfirmationStatus.Released &&
-                await runtime.Recovery.ConfirmProtectedWorkStoppedAsync(lease.ProtectionToken, proof, token) ==
-                    ProtectedWorkStopConfirmationStatus.AlreadyConfirmed, "Fenced confirmation or replay failed.");
-            Record("fenced", new { released.Number, child = lease.InstanceId.Value, ticket.TicketId, released.Generation });
+            await operatorWorker.ConfirmAsync(key, released.Number, token);
+            Record("fenced", new { released.Number, child = lease.InstanceId.Value, ticket.TicketId, released.Generation,
+                confirmedBy = operatorWorker.Pid });
         }
     }
 
-    private async Task<IReadOnlyList<Effect>> WaitForDrainAsync(PilotRuntime runtime, IReadOnlyList<Observation> expected) =>
+    private async Task<IReadOnlyList<Effect>> WaitForDrainAsync(PilotRuntime runtime, Worker operatorWorker, IReadOnlyList<Observation> expected) =>
         await UntilAsync<IReadOnlyList<Effect>>("drained outbox, effects and lease obligations", async () =>
         {
             var p = await SampleAsync(runtime);
             var pool = await ReadPoolAsync(runtime);
             if (pool.ReservedUnits != 0)
-                await ResolveQuarantinesAsync(runtime);
+                await ResolveQuarantinesAsync(runtime, operatorWorker);
             if (Backlog(p) != 0 || p.ActiveDagRunCount != 0 || p.ActiveInstanceCount != 0 ||
                 pool.ReservedUnits != 0 || pool.QueuedRequestCount != 0) return null;
             var effects = await sink.ReadAsync(token);
