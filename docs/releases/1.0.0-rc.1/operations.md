@@ -1,5 +1,104 @@
 # PostgreSQL operations for OrcaCore 1.0.0-rc.1
 
+## PostgreSQL scalability rerun
+
+**All 302 sustained windows passed.** The [diagnostic campaign](https://github.com/dekrevedko/Workflow-orca/actions/runs/49207089969)
+used the same [twelve packages](scalability/SHA256SUMS) on all three machines.
+Build `1.0.0-ops.49207089969` came from [`46d9b6ba`](https://github.com/dekrevedko/Workflow-orca/commit/46d9b6bacad6ad82703d89f58923b0c40ab40792).
+The earlier RC1 archives remain on hold. A replacement release build needs
+its own package checksums and qualification.
+
+Each 48-workflow window had to sustain at least 0.5 workflows per second.
+Both DAG and ordinary nearest-rank p95 had to stay at or below 25 seconds.
+Recovery from a full backup into an empty database had to finish within
+60 seconds, including identity checks, redelivery and drain.
+
+| Host | Load time | Timed workflows | Windows passed | Lowest runs/s | Highest DAG p95 | Highest ordinary p95 | Restore to drain |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Windows Server 2025 | 3,620 s | 4,704 | 98/98 | 0.895 | 13.60 s | 4.25 s | **19.07 s** |
+| Ubuntu 24.04 | 3,648 s | 4,992 | 104/104 | 0.952 | 12.77 s | 4.18 s | **17.89 s** |
+| Windows 11 with Docker | 3,625 s | 4,800 | 100/100 | 0.908 | 14.78 s | 7.55 s | **13.73 s** |
+
+| Host | Database at cut | Governance storage | Dump | Archive restore | Earlier RC1 restore to drain |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Windows Server 2025 | 349 MB | 111 MB | 2.46 s | 11.24 s | 141.28 s |
+| Ubuntu 24.04 | 366 MB | 111 MB | 2.79 s | 10.58 s | 74.39 s |
+| Windows 11 with Docker | 349 MB | 105 MB | 2.27 s | 6.49 s | 50.03 s |
+
+The [audited measurements](scalability/sustained.jsonl) include all 14,496
+timed workflows plus two short repetitions on each server. Each hour kept
+the same two worker processes until the fenced cut. Each restore preserved
+the expected leases and waits, redelivered the pending publication with
+one effect, and finished with zero active instances, active DAGs, reservations,
+queued requests, outstanding leases and external outbox backlog.
+
+The runs recorded 136, 124 and 29 stop confirmations respectively. They
+depend on the single-machine fence described below. These measurements cover
+one hour per platform on PostgreSQL 17.10. Longer retention, multi-machine
+failover and staging access and alerts remain outside this evidence.
+Different runs retained different amounts of history.
+
+### What changed
+
+A start or replay now reads the checkpoint for its own instance. Full lease
+diagnostic and stop-confirmation scans still include retained terminal records.
+PostgreSQL reads up to 128 candidate IDs per query, preserves discovery order
+and releases the reader before additional work. Other providers and decorated
+stores keep the point-read fallback. Periodic scoped-reservation recovery still
+reads individual checkpoints.
+
+Governance history previously repeated much of the same payload in every row.
+PostgreSQL now stores a full record at sequences 1, 65, 129 and so on. Later
+rows can reference a single shared byte range in their group's full record.
+The provider verifies the reconstructed v1 payload against its original checksum.
+Reading the head needs at most one historical row. Full audits still read all
+records. No retention cutoff, deletion or pruning was used.
+
+**Restore with matching binaries.** The optimized reader accepts legacy full
+rows. Earlier RC1 binaries cannot read `pg-shared-64-v1` rows. A missing anchor
+or damage to referenced bytes can prevent recovery. Back up the complete
+schema and retain the package hashes. Use a fresh schema and fence old writers,
+including existing connections. Never roll back binaries in place. A return to
+an older store requires its pre-cut backup, original build and reconciliation
+of intervening work and effects. [Cutover procedure](../../v1-acceptance-checklist.md#initial-postgresql-cutover-policy)
+
+### Profile measurements
+
+Three nine-minute diagnostic runs used disposable PostgreSQL 17.10 databases
+in Docker on Windows 11, with four CPUs and 2 GiB for PostgreSQL. The
+[profile data](scalability/profile.json) records source, sample sizes, digests,
+backup measurements and the final drains. The samples were taken during
+active writes. They have slightly different counts, and local validation jobs
+overlapped some profiling. Use the full-hour runs above for throughput.
+
+| Sample | Projections | Governance rows | Governance storage | Point checkpoint queries | Batch queries |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| RC1 rebuild `c25899c8` | 1,008 | 1,009 | 61.81 MB | 257,650 | 0 |
+| Scoped reconciliation and shared storage `fa4a92b4` | 1,006 | 1,009 | 8.17 MB | 99,404 | 0 |
+| With batching `46d9b6ba` | 970 | 973 | 8.39 MB | 49,183 | 828 |
+
+Each run started with fresh `pg_stat_statements` counters. We counted calls
+to the checkpoint SELECT by query shape, including 93,410 rows returned by
+batch reads in the final profile. Storage uses `pg_total_relation_size` with
+indexes and TOAST, in decimal MB. These are cumulative query counts and
+storage snapshots. They do not establish a bound on memory or history growth.
+
+To isolate archive cost, we made a second custom-format dump of each of
+the first two source schemas and restored it into four empty databases in
+full, omitted, omitted, full order. Each full restore had 1,120 checkpoints
+and 1,122 governance records. Each omitted comparison excluded only
+governance table data via the `pg_restore` table of contents. All used
+`--single-transaction --exit-on-error`.
+
+| Source | Full restore, seconds | Without governance rows, seconds | Restored governance storage |
+| --- | ---: | ---: | ---: |
+| RC1 rebuild | 3.21, 3.70 | 0.67, 0.64 | 75.62 MB |
+| Scoped reconciliation and shared storage | 0.97, 1.10 | 2.98, 0.69 | 8.91 MB |
+
+The omitted-row measurements include a slow outlier. Those incomplete
+databases served only to isolate work during restore. Every load and recovery
+run restored the full schema and checked application state.
+
 ## Rebuilt RC1
 
 **Hold publication.** The [full-hour campaign](https://github.com/dekrevedko/Workflow-orca/actions/runs/49191914333) used the same [twelve replacement packages](rebuild/SHA256SUMS) from `c25899c8` on every machine. Both servers exceeded the 60-second restore-to-drain limit. Ubuntu and Windows 11 also missed the load targets. The [audited observations](rebuild/sustained.jsonl) include the short server repetitions, per-window throughput, nearest-rank latency, process memory, stop confirmations, backup hashes, restore times and final drain counts.
@@ -18,7 +117,7 @@ An independent review of the raw logs confirmed the load misses, recovery times,
 | Ubuntu 24.04 | 1,060 MB | 923 MB | 14.64 s | 55.92 s |
 | Windows 11 with Docker | 1,071 MB | 930 MB | 10.06 s | 34.78 s |
 
-Sizes use decimal MB. The archive restore alone exceeded the entire Windows Server recovery budget. Governance records accounted for 87–92% of database bytes at the cut. These measurements identify where to profile. They do not isolate the cost of a specific relation or explain differences between hosts with different history sizes. Measure restore by relation and checkpoint reads per wave before changing storage or recovery behavior. Retain the full history, the existing per-window limits and the 60-second end-to-end recovery limit for the next qualification.
+Sizes use decimal MB. The archive restore alone exceeded the entire Windows Server recovery budget. Governance records accounted for 87–92% of database bytes at the cut. These measurements identify where to profile. They do not isolate the cost of a specific relation or explain differences between hosts with different history sizes. The [subsequent profile](#profile-measurements) isolates governance restore cost and measures checkpoint reads. The rerun kept the full history and all thresholds.
 
 ### First attempts on the rebuild
 

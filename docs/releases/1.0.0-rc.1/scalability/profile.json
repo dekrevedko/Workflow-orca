@@ -1,0 +1,189 @@
+[
+  {
+    "source": "c25899c89e75579c1a3d1cf1d2d303dbb0b91807",
+    "version": "1.0.0-rc.1",
+    "logSha256": "6235a396a88ae42046f31717a56c3182049ca786624ee412f3d7d4b1b7f33f39",
+    "sample": {
+      "governanceRows": 1009,
+      "storedPayloadBytes": 157172125,
+      "maxStoredPayloadBytes": 308015,
+      "relationBytes": 61808640,
+      "projectionRows": 1008,
+      "pointSelects": 257650,
+      "batchSelects": 0,
+      "batchRows": 0
+    },
+    "windows": 15,
+    "elapsedSeconds": 567.1321647,
+    "cut": {
+      "databaseBytes": 125195955,
+      "governanceBytes": 75923456,
+      "compression": "zstd:1"
+    },
+    "backup": {
+      "milliseconds": 1023.8246,
+      "bytes": 38066075,
+      "sha256": "aa171ee0c22747fbba6f16a1ca45c72007a7e74532288bd3099046c38a31bc86"
+    },
+    "archiveSeconds": 3.9658053,
+    "restoreSeconds": 13.3362745,
+    "drain": {
+      "effects": 748,
+      "dispatchAttempts": 749,
+      "reservations": 0,
+      "queued": 0,
+      "outstanding": 0,
+      "externalOutboxBacklog": 0,
+      "activeInstances": 0,
+      "activeDags": 0
+    },
+    "secondDumpSha256": "2d0b83981052876139316617a341a729a3e9556ceea393621fc03a8fbb21c5b3",
+    "isolatedRestores": [
+      {
+        "full": true,
+        "seconds": 3.2084167,
+        "governanceRows": 1122,
+        "storedPayloadBytes": 193885685,
+        "relationBytes": 75620352,
+        "checkpoints": 1120
+      },
+      {
+        "full": false,
+        "seconds": 0.6687299,
+        "governanceRows": 0,
+        "storedPayloadBytes": 0,
+        "relationBytes": 16384,
+        "checkpoints": 1120
+      },
+      {
+        "full": false,
+        "seconds": 0.6376527,
+        "governanceRows": 0,
+        "storedPayloadBytes": 0,
+        "relationBytes": 16384,
+        "checkpoints": 1120
+      },
+      {
+        "full": true,
+        "seconds": 3.7033561,
+        "governanceRows": 1122,
+        "storedPayloadBytes": 193885685,
+        "relationBytes": 75620352,
+        "checkpoints": 1120
+      }
+    ]
+  },
+  {
+    "source": "fa4a92b4ac6b82eae7d5eb4541da3e0258984bfb",
+    "version": "1.0.0-scale.1",
+    "logSha256": "700944c46b6952ef4bfc93f5f1f5db624484ec0452988c70cfbd383fcc8b9b57",
+    "sample": {
+      "governanceRows": 1009,
+      "storedPayloadBytes": 16645815,
+      "maxStoredPayloadBytes": 293598,
+      "relationBytes": 8167424,
+      "projectionRows": 1006,
+      "pointSelects": 99404,
+      "batchSelects": 0,
+      "batchRows": 0
+    },
+    "windows": 15,
+    "elapsedSeconds": 566.8811524,
+    "cut": {
+      "databaseBytes": 59143859,
+      "governanceBytes": 9289728,
+      "compression": "zstd:1"
+    },
+    "backup": {
+      "milliseconds": 441.547,
+      "bytes": 5661433,
+      "sha256": "4db420e41dbc0e3a26713afad96df422460a99e65dc138ec1e711a9b396c7b9f"
+    },
+    "archiveSeconds": 1.2781879,
+    "restoreSeconds": 11.8918191,
+    "drain": {
+      "effects": 748,
+      "dispatchAttempts": 749,
+      "reservations": 0,
+      "queued": 0,
+      "outstanding": 0,
+      "externalOutboxBacklog": 0,
+      "activeInstances": 0,
+      "activeDags": 0
+    },
+    "secondDumpSha256": "3b161118804b51bd414322b5099cc0f4befc8c0e6408e68aa5e54068999fb872",
+    "isolatedRestores": [
+      {
+        "full": true,
+        "seconds": 0.9737438,
+        "governanceRows": 1122,
+        "storedPayloadBytes": 18962283,
+        "relationBytes": 8912896,
+        "checkpoints": 1120
+      },
+      {
+        "full": false,
+        "seconds": 2.9825231,
+        "governanceRows": 0,
+        "storedPayloadBytes": 0,
+        "relationBytes": 16384,
+        "checkpoints": 1120
+      },
+      {
+        "full": false,
+        "seconds": 0.6906808,
+        "governanceRows": 0,
+        "storedPayloadBytes": 0,
+        "relationBytes": 16384,
+        "checkpoints": 1120
+      },
+      {
+        "full": true,
+        "seconds": 1.1036786,
+        "governanceRows": 1122,
+        "storedPayloadBytes": 18962283,
+        "relationBytes": 8912896,
+        "checkpoints": 1120
+      }
+    ]
+  },
+  {
+    "source": "46d9b6bacad6ad82703d89f58923b0c40ab40792",
+    "version": "1.0.0-ops.49207089969",
+    "logSha256": "a2bc78f9a4078cf0e067f74ff09f9e59cb78dd2b9ecdf02792d6d8bc6d4dc66f",
+    "sample": {
+      "governanceRows": 973,
+      "storedPayloadBytes": 16615509,
+      "maxStoredPayloadBytes": 295058,
+      "relationBytes": 8388608,
+      "projectionRows": 970,
+      "pointSelects": 49183,
+      "batchSelects": 828,
+      "batchRows": 93410
+    },
+    "windows": 13,
+    "elapsedSeconds": 561.0124361,
+    "cut": {
+      "databaseBytes": 53057203,
+      "governanceBytes": 8429568,
+      "compression": "zstd:1"
+    },
+    "backup": {
+      "milliseconds": 384.9008,
+      "bytes": 4810661,
+      "sha256": "dcde12a39deaf7d33f2665de1d75ca5109f23ca37a96b828547ab2619e749b37"
+    },
+    "archiveSeconds": 0.8515851,
+    "restoreSeconds": 10.53464,
+    "drain": {
+      "effects": 652,
+      "dispatchAttempts": 653,
+      "reservations": 0,
+      "queued": 0,
+      "outstanding": 0,
+      "externalOutboxBacklog": 0,
+      "activeInstances": 0,
+      "activeDags": 0
+    }
+  }
+]

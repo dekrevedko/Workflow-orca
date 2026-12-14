@@ -140,6 +140,7 @@ operator procedures and evidence.
   worker-loss trials and engine verification. [Decision and limits](releases/1.0.0-rc.1/README.md#independent-qualification-decision)
 - [x] Run the [short reference workload](releases/1.0.0-rc.1/operations.md#sustained-load) on both intended durable hosts with the original RC1 packages.
 - [x] Run the [full-hour campaign and fenced restore](releases/1.0.0-rc.1/operations.md#rebuilt-rc1) on both hosts with the rebuilt packages and preserve the failed attempts.
+- [x] Profile storage and repeat the [sustained load and restore campaign](releases/1.0.0-rc.1/operations.md#postgresql-scalability-rerun) with the optimized diagnostic packages. All three hosts passed.
 - [ ] Pass every sustained load window and restore within 60 seconds on both hosts with the exact build intended for publication. Independently qualify any replacement package set.
 - [ ] Validate the staging deployment's access and alerting through its approved test route.
 

@@ -4,6 +4,8 @@
 
 **The [full-hour campaign](operations.md#rebuilt-rc1) failed qualification.** Both servers recovered all expected effects but exceeded the 60-second recovery limit. Ubuntu and Windows 11 also missed load targets. The replacement keeps the unpublished version and changes the package bytes. Use a fresh package cache and check both the commit and the hashes. [Staging access and alert delivery](operations.md#reference-deployment-drills) require validation in the target environment. Publication remains on hold.
 
+The [storage and recovery rerun](operations.md#postgresql-scalability-rerun) passed all 302 windows across three one-hour campaigns. Restore to drain took 13.73–19.07 seconds. The fixes are in diagnostic packages built from `46d9b6ba`. Both archived RC1 builds predate the PostgreSQL storage change and cannot read the new shared rows.
+
 ## Replacement package review
 
 The [second build](https://github.com/dekrevedko/Workflow-orca/actions/runs/49181447343) uses commit `c25899c89e75579c1a3d1cf1d2d303dbb0b91807`, tree `bd8652158a07624d1c1bd78923defe695076d9c7`. The [package archive](https://github.com/dekrevedko/Workflow-orca/actions/runs/49181447343/artifacts/16705362422) has SHA-256 `897dc83223e04db8b54a129cb12944714feb311b32b41076f549b35c9dba1401`. The original archive and its checksums remain separate below.

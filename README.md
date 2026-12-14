@@ -14,6 +14,7 @@
 > **Road to RC1** · [Verification results](#road-to-rc1) · [Developer guide](docs/developers/README.md) · [Runnable examples](docs/developers/examples.md) · [GitHub wiki](https://github.com/dekrevedko/Workflow-orca/wiki) · [Offline wiki](docs/wiki/Home.md)
 >
 > Preview.4 is the latest published build. RC1 is in preparation.
+> The [PostgreSQL diagnostic build](docs/releases/1.0.0-rc.1/operations.md#postgresql-scalability-rerun) passed 302 sustained load windows across three hosts and recovered in 13.73–19.07 seconds. Release package qualification remains open.
 
 Build workflow logic in C#, keep execution inside your application, and choose the lifetime
 your workload needs: **ephemeral** for process-local coordination, or **durable** with
