@@ -2,6 +2,26 @@
 
 ## Rebuilt RC1
 
+**Hold publication.** The [full-hour campaign](https://github.com/dekrevedko/Workflow-orca/actions/runs/49191914333) used the same [twelve replacement packages](rebuild/SHA256SUMS) from `c25899c8` on every machine. Both servers exceeded the 60-second restore-to-drain limit. Ubuntu and Windows 11 also missed the load targets. The [audited observations](rebuild/sustained.jsonl) include the short server repetitions, per-window throughput, nearest-rank latency, process memory, stop confirmations, backup hashes, restore times and final drain counts.
+
+| Host | Load time | Measured workflows | Passing windows | Lowest runs/s | Highest DAG p95 | Highest ordinary p95 | Restore to drain |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Windows Server 2025 | 3,646 s | 4,416 | 92/92 | 0.768 | 18.75 s | 7.39 s | **141.28 s** |
+| Ubuntu 24.04 | 3,630 s | 2,592 | 42/54 | **0.372** | **30.01 s** | 13.50 s | **74.39 s** |
+| Windows 11 with Docker | 3,633 s | 2,640 | 48/55 | **0.422** | **26.58 s** | 20.04 s | 50.03 s |
+
+An independent review of the raw logs confirmed the load misses, recovery times, final drains and publication hold. All 9,648 timed workflows completed. Each host retained its two workers until the fenced cut. All three restores reached the expected sink census and drained to zero active workflows, active DAGs, reservations, queued requests, outstanding leases and external outbox backlog. The pending publication made a second delivery attempt with the same identity and one effect. The measured outcomes include 89, 163 and 1 confirmed stops respectively. Those confirmations depend on the single-machine fence described below. The isolated [operator drills](rebuild/operator-drills.jsonl) do not qualify staging.
+
+| Host | Database at cut | Governance records including indexes and TOAST | Dump | Archive restore alone |
+| --- | ---: | ---: | ---: | ---: |
+| Windows Server 2025 | 2,805 MB | 2,580 MB | 27.45 s | 131.73 s |
+| Ubuntu 24.04 | 1,060 MB | 923 MB | 14.64 s | 55.92 s |
+| Windows 11 with Docker | 1,071 MB | 930 MB | 10.06 s | 34.78 s |
+
+Sizes use decimal MB. The archive restore alone exceeded the entire Windows Server recovery budget. Governance records accounted for 87–92% of database bytes at the cut. These measurements identify where to profile. They do not isolate the cost of a specific relation or explain differences between hosts with different history sizes. Measure restore by relation and checkpoint reads per wave before changing storage or recovery behavior. Retain the full history, the existing per-window limits and the 60-second end-to-end recovery limit for the next qualification.
+
+### First attempts on the rebuild
+
 The [replacement archive](rebuild/build.json) uses `c25899c8`. In the [first campaign](https://github.com/dekrevedko/Workflow-orca/actions/runs/49184594202), all six short repetitions passed, two on each machine including the Windows 11 Docker reference. The slowest short restore took 7.36 seconds. Every sustained attempt missed the required minimum of 0.5 workflows per second in one window, despite meeting both latency limits. The [observations](rebuild/initial-load.jsonl) retain the failed windows. All completed waves drained, including those in the missed windows.
 
 | Host | Passing windows | Timed workflows | Lowest runs/s | Highest DAG p95 | Highest ordinary p95 | Confirmed stops |

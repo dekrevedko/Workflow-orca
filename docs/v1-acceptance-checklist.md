@@ -139,7 +139,8 @@ operator procedures and evidence.
   native configurations, compiled API, PostgreSQL load and fenced restore,
   worker-loss trials and engine verification. [Decision and limits](releases/1.0.0-rc.1/README.md#independent-qualification-decision)
 - [x] Run the [short reference workload](releases/1.0.0-rc.1/operations.md#sustained-load) on both intended durable hosts with the original RC1 packages.
-- [ ] Complete the sustained campaign and fenced restore on both hosts with the exact build intended for publication. Preserve failed runs and qualify any replacement package set independently.
+- [x] Run the [full-hour campaign and fenced restore](releases/1.0.0-rc.1/operations.md#rebuilt-rc1) on both hosts with the rebuilt packages and preserve the failed attempts.
+- [ ] Pass every sustained load window and restore within 60 seconds on both hosts with the exact build intended for publication. Independently qualify any replacement package set.
 - [ ] Validate the staging deployment's access and alerting through its approved test route.
 
 ## Stable package and publication gates
