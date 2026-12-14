@@ -24,15 +24,15 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "8a12e7e5f5e07fd09be6ae9902db67ed025b56d36c0c861cd7c219d129e88b5c"
+      "sha256": "15f5dd44cc7ecbeb357659f1dc9c36ca5f3f4f61d60991bb1ed476393c8c99ae"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "deb5eebd7d0a1bcb1c9365b6adc702661dfa0c9fd05822a579caf492fd9bc23c"
+      "sha256": "76d5fb092f4b4da9b5a50ed418457170ce9e533cfa49d7cc575cfe89eb0340c9"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
-      "sha256": "c406132f7c0b4cf6fb663d4b5900bb331d969881b8de05f28db27fadc1604869"
+      "sha256": "169e778feccc1eaabcca6d8bf15ca63e377940aa74d1f95d725bf376e1a0ad86"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/ScopedReservationPromotionQueue.cs",
@@ -176,7 +176,7 @@
     },
     {
       "path": "src/OrcaCore.Providers.PostgreSql/OrcaCorePostgreSqlProviderServiceCollectionExtensions.cs",
-      "sha256": "b566dae8ae8eb6336baafe4290f2071d1f91c5d5367d6f7b470e9e07b91b396e"
+      "sha256": "1375a357048c0c1debf02ada3976c9c8986c82681f3285a52966a3a91974ed4d"
     },
     {
       "path": "src/OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs",
@@ -184,7 +184,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "dfc340d09e0e4bdd2c598a8b047ffcc880d5e91988b5d2c6285c9b925ca7bf41"
+      "sha256": "0f2c47dbfa759046e17e121a04969ecfb5a3c836a5aed1e2fb52b32cd52d30fe"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",

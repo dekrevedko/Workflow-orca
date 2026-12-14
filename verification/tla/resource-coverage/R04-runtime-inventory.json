@@ -4,7 +4,7 @@
   "sourceInputs": [
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
-      "sha256": "c406132f7c0b4cf6fb663d4b5900bb331d969881b8de05f28db27fadc1604869"
+      "sha256": "169e778feccc1eaabcca6d8bf15ca63e377940aa74d1f95d725bf376e1a0ad86"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.Ownership.cs",
