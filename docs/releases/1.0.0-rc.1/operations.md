@@ -1,5 +1,17 @@
 # PostgreSQL operations for OrcaCore 1.0.0-rc.1
 
+## Rebuilt RC1
+
+The [replacement archive](rebuild/build.json) uses `c25899c8`. In the [first campaign](https://github.com/dekrevedko/Workflow-orca/actions/runs/49184594202), all six short repetitions passed, two on each machine including the Windows 11 Docker reference. The slowest short restore took 7.36 seconds. Every sustained attempt missed the required minimum of 0.5 workflows per second in one window, despite meeting both latency limits. The [observations](rebuild/initial-load.jsonl) retain the failed windows. All completed waves drained, including those in the missed windows.
+
+| Host | Passing windows | Timed workflows | Lowest runs/s | Highest DAG p95 | Highest ordinary p95 | Confirmed stops |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ubuntu 24.04 | 76 of 77 | 3,696 | 0.49485 | 24.45 s | 11.49 s | 58 |
+| Windows Server 2025 | 45 of 46 | 2,208 | 0.49044 | 23.43 s | 8.50 s | 310 |
+| Windows 11 with Docker | 48 of 49 | 2,352 | 0.48948 | 21.60 s | 16.93 s | 4 |
+
+The pilot initially stopped on the first missed window, before backup. The follow-up runs retain the same gates and record every performance breach before returning failure after recovery. An integrity failure still stops execution immediately.
+
 ## Sustained load
 
 **Hold the original RC1 build.** We tested the twelve packages from `98036f1c` on Windows Server 2025 Datacenter and Ubuntu 24.04.5 LTS, both x64 with four logical CPUs and .NET 10.0.16 JIT. Each job ran two independent reference repetitions, then started fresh workers and a fresh database for a one-hour attempt. The workers and database stayed in place across the timed windows in each attempt. We applied the [reference thresholds](../../v1-acceptance-checklist.md#reference-postgresql-workload-and-exit-thresholds) to each window of 48 workflows. The hour is a qualification target for this campaign.
