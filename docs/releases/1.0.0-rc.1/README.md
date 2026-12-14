@@ -1,6 +1,12 @@
 # OrcaCore 1.0.0-rc.1
 
-**Qualification build** · [Candidate source](https://github.com/dekrevedko/Workflow-orca/commit/98036f1c81338b7f85e3dc75ba39b5059e559a67) · [Twelve package hashes](SHA256SUMS) · [Support scope and API freeze](compatibility.md)
+**Unpublished rebuild under qualification** · [Replacement source](https://github.com/dekrevedko/Workflow-orca/commit/c25899c89e75579c1a3d1cf1d2d303dbb0b91807) · [New package hashes](rebuild/SHA256SUMS) · [Build record](rebuild/build.json) · [Qualification run](https://github.com/dekrevedko/Workflow-orca/actions/runs/49181447343)
+
+The replacement keeps the unpublished version and changes the package bytes. Use a fresh package cache and check both the commit and the hashes. [Staging access and alert delivery](operations.md#reference-deployment-drills) require validation in the target environment. Publication remains on hold.
+
+## Original build history
+
+**Original qualification build** · [Candidate source](https://github.com/dekrevedko/Workflow-orca/commit/98036f1c81338b7f85e3dc75ba39b5059e559a67) · [Twelve package hashes](SHA256SUMS) · [Support scope and API freeze](compatibility.md)
 
 **Publication on hold.** The [sustained runs](operations.md#sustained-load) stopped on ambiguous leases and an unexpected duplicate wait. The original qualification below covers the shorter tests. Retain these checksums for comparison with any replacement build.
 

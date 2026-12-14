@@ -2,21 +2,24 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string] $PackageDirectory,
-    [Parameter(Mandatory)][string] $EvidenceDirectory
+    [Parameter(Mandatory)][string] $EvidenceDirectory,
+    [switch] $Rebuild
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $feed = (Resolve-Path -LiteralPath $PackageDirectory).Path
 $version = '1.0.0-rc.1'
-$source = '98036f1c81338b7f85e3dc75ba39b5059e559a67'
+$record = "$root/docs/releases/1.0.0-rc.1"
+if ($Rebuild) { $record += '/rebuild' }
+$source = (Get-Content "$record/build.json" -Raw | ConvertFrom-Json).source
 $guards = Join-Path $root 'tests/OrcaCore.DeveloperSurface.Guards'
 $fixtures = Join-Path $guards 'Fixtures'
 & git -C $root diff --exit-code $source -- tests/OrcaCore.DeveloperSurface.Guards/Fixtures/PublicApi/v1 tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json
 if ($LASTEXITCODE) { throw 'RC1 declarations changed since the candidate source.' }
 $manifest = Get-Content -Raw (Join-Path $fixtures 'v1-public-contract.json') | ConvertFrom-Json
 & (Join-Path $root 'eng/Test-ReleasePackages.ps1') -Version $version -SourceCommit $source -PackageDirectory $feed
-$approved = Join-Path $PSScriptRoot '../../docs/releases/1.0.0-rc.1/SHA256SUMS'
+$approved = "$record/SHA256SUMS"
 $expectedLines = Get-Content -LiteralPath $approved
 $actualLines = Get-Content -LiteralPath (Join-Path $feed 'SHA256SUMS')
 if (($expectedLines -join [char]10) -cne ($actualLines -join [char]10)) {

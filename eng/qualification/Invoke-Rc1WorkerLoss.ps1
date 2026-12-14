@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string] $EvidenceDirectory,
     [ValidateRange(1,100)][int] $Repetitions = 20,
     [switch] $OperatorDrill,
+    [switch] $Rebuild,
     [string] $Image = 'postgres:17.10-alpine'
 )
 
@@ -12,9 +13,12 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $feed = (Resolve-Path -LiteralPath $PackageDirectory).Path
 $version = '1.0.0-rc.1'
-$source = '98036f1c81338b7f85e3dc75ba39b5059e559a67'
+$record = "$root/docs/releases/1.0.0-rc.1"
+if ($Rebuild) { $record += '/rebuild' }
+$source = (Get-Content "$record/build.json" -Raw | ConvertFrom-Json).source
 & "$root/eng/Test-ReleasePackages.ps1" -Version $version -SourceCommit $source -PackageDirectory $feed
-$checksums = Get-Content "$root/docs/releases/1.0.0-rc.1/SHA256SUMS"
+$approved = "$record/SHA256SUMS"
+$checksums = Get-Content -LiteralPath $approved
 if (Compare-Object $checksums (Get-Content "$feed/SHA256SUMS") -CaseSensitive) { throw 'Wrong build.' }
 $work = (New-Item -ItemType Directory -Path $EvidenceDirectory).FullName
 $sample = Join-Path $PSScriptRoot 'PostgreSqlPreview4'

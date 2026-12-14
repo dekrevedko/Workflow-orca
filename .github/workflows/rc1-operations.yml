@@ -3,27 +3,27 @@ name: RC1 durable host qualification
 on:
   workflow_dispatch:
     inputs:
-      original:
-        description: Use the archived RC1 build from 98036f1c instead of a fresh diagnostic build
-        type: boolean
-        default: false
+      build:
+        description: Select an archived RC1 build or pack a diagnostic feed
+        type: choice
+        options: [rebuild, original, diagnostic]
+        default: rebuild
   push:
     branches: [codex/rc1-operations]
     paths:
-      - '.github/workflows/rc1-operations.yml'
-      - 'eng/qualification/PostgreSqlV1/**'
-      - 'src/OrcaCore.Engine.Durable/**'
+      - 'docs/releases/1.0.0-rc.1/rebuild/build.json'
 
 permissions:
   contents: read
   actions: read
 
 env:
-  PILOT_VERSION: ${{ inputs.original && '1.0.0-rc.1' || format('1.0.0-ops.{0}', github.run_id) }}
-  PILOT_SOURCE: ${{ inputs.original && '98036f1c81338b7f85e3dc75ba39b5059e559a67' || github.sha }}
+  PILOT_VERSION: ${{ inputs.build == 'diagnostic' && format('1.0.0-ops.{0}', github.run_id) || '1.0.0-rc.1' }}
 
 jobs:
   packages:
+    outputs:
+      source: ${{ steps.archives.outputs.source || github.sha }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -37,21 +37,27 @@ jobs:
         with:
           global-json-file: global.json
       - name: Fetch exact RC1 archives
-        if: inputs.original
+        id: archives
+        if: inputs.build != 'diagnostic'
         env:
+          BUILD: ${{ inputs.build || 'rebuild' }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          $record = 'docs/releases/1.0.0-rc.1'
+          if ($env:BUILD -eq 'rebuild') { $record += '/rebuild' }
+          $pin = Get-Content "$record/build.json" -Raw | ConvertFrom-Json
           $zip = "$env:RUNNER_TEMP/packages.zip"
-          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/16661056691/zip" > $zip
-          if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne '61fb4ebaacf013187332d5777ef52c3fcc34136b26341f941678ab7636abef5c') {
-              throw 'Expected the RC1 artifact from workflow run 49075528032.'
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($pin.artifact)/zip" > $zip
+          if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne $pin.archiveSha256) {
+              throw "Expected the pinned RC1 artifact from workflow run $($pin.run)."
           }
+          "source=$($pin.source)" >> $env:GITHUB_OUTPUT
           Expand-Archive $zip "$env:RUNNER_TEMP/feed"
-          if (Compare-Object (Get-Content docs/releases/1.0.0-rc.1/SHA256SUMS) (Get-Content "$env:RUNNER_TEMP/feed/SHA256SUMS") -CaseSensitive) {
+          if (Compare-Object (Get-Content "$record/SHA256SUMS") (Get-Content "$env:RUNNER_TEMP/feed/SHA256SUMS") -CaseSensitive) {
               throw 'Candidate checksums changed.'
           }
       - name: Build diagnostic packages once for both hosts
-        if: ${{ !inputs.original }}
+        if: inputs.build == 'diagnostic'
         run: ./eng/Pack-Packages.ps1 -Version $env:PILOT_VERSION -OutputDirectory "$env:RUNNER_TEMP/feed"
       - uses: actions/upload-artifact@v4
         with:
@@ -60,6 +66,8 @@ jobs:
           path: ${{ runner.temp }}/feed
   qualify:
     needs: packages
+    env:
+      PILOT_SOURCE: ${{ needs.packages.outputs.source }}
     strategy:
       fail-fast: false
       matrix:
