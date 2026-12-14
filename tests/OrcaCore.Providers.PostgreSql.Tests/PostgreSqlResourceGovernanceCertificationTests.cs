@@ -89,6 +89,69 @@ public sealed class PostgreSqlResourceGovernanceCertificationTests(PostgreSqlRes
         await Assert.ThrowsAnyAsync<ArgumentException>(() => reconnected.LoadAsync(partition, token).AsTask());
     }
 
+    [Fact]
+    public async Task RepeatedBytesAreSharedWithoutChangingHistoryOrDependingOnHistoryForTheHead()
+    {
+        var partition = ResourceGovernancePartitionId.Create("shared-history");
+        var token = TestContext.Current.CancellationToken;
+        var store = CreateStore();
+        var common = new string('a', 32768);
+        var records = Enumerable.Range(1, 9)
+            .Select(i => Record(i, $"{i}:{new string('x', i * 10)}{common}:{i}"))
+            .ToArray();
+        await store.AppendAsync(partition, 0, records[..3], token);
+        await store.AppendAsync(partition, 3, records[3..8], token);
+        var competing = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
+            CreateStore().AppendAsync(partition, 8, records[8..], token).AsTask()));
+        Assert.Single(competing.OfType<ResourceGovernanceAppendResult.Committed>());
+        Assert.Single(competing.OfType<ResourceGovernanceAppendResult.Conflict>());
+
+        var replay = await CreateStore().LoadAsync(partition, token);
+        Assert.Equal(records.Length, replay.Records.Count);
+        foreach (var (expected, actual) in records.Zip(replay.Records))
+        {
+            Assert.Equal(expected.Sequence, actual.Sequence);
+            Assert.Equal(expected.FormatId, actual.FormatId);
+            Assert.Equal(expected.Payload.ToArray(), actual.Payload.ToArray());
+            Assert.Equal(expected.Checksum, actual.Checksum);
+        }
+
+        await using var size = database.DataSource.CreateCommand(
+            "select sum(octet_length(payload)) from orcacore_resource_governance_records where partition_id = $1");
+        size.Parameters.Add(new NpgsqlParameter<string> { TypedValue = partition.Value });
+        Assert.True((long)(await size.ExecuteScalarAsync(token))! < 2 * common.Length);
+
+        // Crossing a group boundary must start a fresh anchor. The current
+        // record after a reconnect cannot require traversing earlier groups.
+        var more = Enumerable.Range(10, 58)
+            .Select(i => Record(i, $"{i}:{common}:{i}")).ToArray();
+        await store.AppendAsync(partition, 9, more, token);
+        var head = await CreateStore().LoadLatestAsync(partition, token);
+        Assert.Equal(more[^1].Payload.ToArray(), head.Record!.Payload.ToArray());
+        var audit = await CreateStore().LoadAsync(partition, token);
+        Assert.Equal(records.Concat(more).Select(row => row.Checksum), audit.Records.Select(row => row.Checksum));
+
+        await using var damage = database.DataSource.CreateCommand(
+            "update orcacore_resource_governance_records set payload = substring(payload for 5) where partition_id = $1 and sequence = 4");
+        damage.Parameters.Add(new NpgsqlParameter<string> { TypedValue = partition.Value });
+        Assert.Equal(1, await damage.ExecuteNonQueryAsync(token));
+        Assert.Equal(more[^1].Checksum, (await CreateStore().LoadLatestAsync(partition, token)).Record!.Checksum);
+        await Assert.ThrowsAsync<InvalidDataException>(() => CreateStore().LoadAsync(partition, token).AsTask());
+        // Damage outside the referenced range does not affect a valid head.
+        damage.CommandText = "update orcacore_resource_governance_records set payload = set_byte(payload, 0, 0) where partition_id = $1 and sequence = 65";
+        Assert.Equal(1, await damage.ExecuteNonQueryAsync(token));
+        Assert.Equal(more[^1].Checksum, (await CreateStore().LoadLatestAsync(partition, token)).Record!.Checksum);
+        damage.CommandText = "update orcacore_resource_governance_records set payload = set_byte(payload, 10, 0) where partition_id = $1 and sequence = 65";
+        Assert.Equal(1, await damage.ExecuteNonQueryAsync(token));
+        await Assert.ThrowsAsync<ArgumentException>(() => CreateStore().LoadLatestAsync(partition, token).AsTask());
+        damage.CommandText = "update orcacore_resource_governance_records set format_id = 'broken' where partition_id = $1 and sequence = 65";
+        Assert.Equal(1, await damage.ExecuteNonQueryAsync(token));
+        await Assert.ThrowsAsync<InvalidDataException>(() => CreateStore().LoadLatestAsync(partition, token).AsTask());
+        damage.CommandText = "delete from orcacore_resource_governance_records where partition_id = $1 and sequence = 65";
+        Assert.Equal(1, await damage.ExecuteNonQueryAsync(token));
+        await Assert.ThrowsAsync<InvalidDataException>(() => CreateStore().LoadLatestAsync(partition, token).AsTask());
+    }
+
     public sealed class Database : IAsyncLifetime
     {
         private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:17-alpine").Build();

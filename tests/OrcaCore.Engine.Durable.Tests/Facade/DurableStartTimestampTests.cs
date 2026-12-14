@@ -14,6 +14,17 @@ namespace OrcaCore.Engine.Durable.Tests.Facade;
 public sealed class DurableStartTimestampTests
 {
     [Fact]
+    public async Task StartAndReplayReconcileOnlyTheirOwnLeaseCheckpoints()
+    {
+        using var f = await SeedAsync();
+        var replay = await f.Definition.StartOrGetAsync(40, StartIdempotencyKey.Create("start-origin"),
+            TestContext.Current.CancellationToken);
+        replay.GetHandleOrThrow().InstanceId.Should().Be(f.Instance.InstanceId);
+        f.Probe.LeaseScans.Should().Be(0);
+        f.Probe.CheckpointOwners.Should().NotBeEmpty().And.OnlyContain(id => id.Equals(f.Instance.InstanceId));
+    }
+
+    [Fact]
     public async Task SnapshotStart_UsesCommittedOriginAcrossStaleProjectionReplayAndReopen()
     {
         using var f = await SeedAsync(); var token = TestContext.Current.CancellationToken;
@@ -117,6 +128,8 @@ public sealed class DurableStartTimestampTests
     {
         internal InMemoryWorkflowProvider Store { get; set; } = null!;
         internal int TailReads { get; set; }
+        internal int LeaseScans { get; private set; }
+        internal List<InstanceId> CheckpointOwners { get; } = [];
         internal Exception? NextTailError { get; set; }
         internal bool HideProjection { get; set; }
         internal Func<IReadOnlyList<WorkflowEvent>, IReadOnlyList<WorkflowEvent>>? RewriteTail { get; set; }
@@ -124,6 +137,8 @@ public sealed class DurableStartTimestampTests
         {
             if (method!.Name == nameof(IWorkflowProjectionStore.GetAsync) && args![0] is InstanceId && HideProjection)
                 return Task.FromResult(Option<WorkflowProjectionSnapshot>.None);
+            if (method.Name == nameof(IWorkflowProjectionStore.ListLeaseRecoveryCandidatesAsync)) LeaseScans++;
+            if (method.Name == nameof(IWorkflowEventStore.LoadCheckpointAsync)) CheckpointOwners.Add((InstanceId)args![0]!);
             if (method.Name == nameof(IWorkflowEventStore.LoadTailAsync))
             {
                 TailReads++;
