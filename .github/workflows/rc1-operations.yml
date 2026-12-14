@@ -6,12 +6,13 @@ on:
       build:
         description: Select an archived RC1 build or pack a diagnostic feed
         type: choice
-        options: [rebuild, original, diagnostic]
-        default: rebuild
+        options: [optimized, rebuild, original, diagnostic]
+        default: optimized
   push:
     branches: [codex/rc1-operations]
     paths:
       - '.github/workflows/rc1-operations.yml'
+      - 'docs/releases/1.0.0-rc.1/optimized/build.json'
       - 'src/**'
       - 'eng/qualification/PostgreSqlV1/**'
 
@@ -19,13 +20,11 @@ permissions:
   contents: read
   actions: read
 
-env:
-  PILOT_VERSION: ${{ (github.event_name == 'push' || inputs.build == 'diagnostic') && format('1.0.0-ops.{0}', github.run_id) || '1.0.0-rc.1' }}
-
 jobs:
   packages:
     outputs:
       source: ${{ steps.archives.outputs.source || github.sha }}
+      version: ${{ steps.select.outputs.version }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -35,19 +34,42 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
+      - name: Select pinned packages on a record change or build a diagnostic feed
+        id: select
+        env:
+          BEFORE: ${{ github.event.before }}
+          REQUESTED: ${{ inputs.build }}
+        run: |
+          $build = $env:REQUESTED
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+              git diff --quiet $env:BEFORE HEAD -- docs/releases/1.0.0-rc.1/optimized/build.json
+              if ($LASTEXITCODE -gt 1) { throw 'Cannot compare the RC1 build record.' }
+              $build = if ($LASTEXITCODE -eq 1) { 'optimized' } else { 'diagnostic' }
+          }
+          $version = if ($build -eq 'diagnostic') { "1.0.0-ops.$env:GITHUB_RUN_ID" } else { '1.0.0-rc.1' }
+          "build=$build" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          exit 0
       - name: Fetch exact RC1 archives
         id: archives
-        if: env.PILOT_VERSION == '1.0.0-rc.1'
+        if: steps.select.outputs.build != 'diagnostic'
         env:
-          BUILD: ${{ inputs.build || 'rebuild' }}
+          BUILD: ${{ steps.select.outputs.build }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $record = 'docs/releases/1.0.0-rc.1'
           if ($env:BUILD -eq 'rebuild') { $record += '/rebuild' }
+          if ($env:BUILD -eq 'optimized') { $record += '/optimized' }
           $pin = Get-Content "$record/build.json" -Raw | ConvertFrom-Json
+          $meta = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($pin.artifact)" | ConvertFrom-Json
+          if ($LASTEXITCODE -or $meta.name -cne 'orcacore-packages' -or $meta.expired -or
+              $meta.workflow_run.id -ne $pin.run -or $meta.workflow_run.head_sha -cne $pin.source) {
+              throw 'RC1 package source or workflow identity mismatch.'
+          }
           $zip = "$env:RUNNER_TEMP/packages.zip"
           gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($pin.artifact)/zip" > $zip
           if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne $pin.archiveSha256) {
@@ -59,7 +81,9 @@ jobs:
               throw 'Candidate checksums changed.'
           }
       - name: Build diagnostic packages once for both hosts
-        if: env.PILOT_VERSION != '1.0.0-rc.1'
+        if: steps.select.outputs.build == 'diagnostic'
+        env:
+          PILOT_VERSION: ${{ steps.select.outputs.version }}
         run: ./eng/Pack-Packages.ps1 -Version $env:PILOT_VERSION -OutputDirectory "$env:RUNNER_TEMP/feed"
       - uses: actions/upload-artifact@v4
         with:
@@ -70,6 +94,7 @@ jobs:
     needs: packages
     env:
       PILOT_SOURCE: ${{ needs.packages.outputs.source }}
+      PILOT_VERSION: ${{ needs.packages.outputs.version }}
     strategy:
       fail-fast: false
       matrix:

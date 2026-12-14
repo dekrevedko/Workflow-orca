@@ -7,8 +7,12 @@ backup, and an outbox delivery that spans restore.
 
 ## Package and restore boundaries
 
-A source push on the operations branch builds a unique diagnostic feed for
-both hosted systems. Manual runs can select either archived RC1 feed.
+A push that changes the optimized RC1 build record runs the pinned packages
+on both hosted systems. Other source pushes on the operations branch build
+a unique diagnostic feed. Manual runs can select any of the three RC1 records.
+For the optimized build, use `-Optimized` with `Test-Rc1.ps1` and
+`Invoke-Rc1WorkerLoss.ps1`. The original and first rebuild keep their
+existing selectors.
 Keep the source revision and all package checksums with the backup, even
 when two builds carry the same version.
 

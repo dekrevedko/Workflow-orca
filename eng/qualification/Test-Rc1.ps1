@@ -3,6 +3,7 @@
 param(
     [Parameter(Mandatory)][string] $PackageDirectory,
     [Parameter(Mandatory)][string] $EvidenceDirectory,
+    [switch] $Optimized,
     [switch] $Rebuild
 )
 
@@ -11,7 +12,9 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $feed = (Resolve-Path -LiteralPath $PackageDirectory).Path
 $version = '1.0.0-rc.1'
 $record = "$root/docs/releases/1.0.0-rc.1"
+if ($Optimized -and $Rebuild) { throw 'Select a single RC1 build.' }
 if ($Rebuild) { $record += '/rebuild' }
+if ($Optimized) { $record += '/optimized' }
 $source = (Get-Content "$record/build.json" -Raw | ConvertFrom-Json).source
 $guards = Join-Path $root 'tests/OrcaCore.DeveloperSurface.Guards'
 $fixtures = Join-Path $guards 'Fixtures'

@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string] $EvidenceDirectory,
     [ValidateRange(1,100)][int] $Repetitions = 20,
     [switch] $OperatorDrill,
+    [switch] $Optimized,
     [switch] $Rebuild,
     [string] $Image = 'postgres:17.10-alpine'
 )
@@ -14,7 +15,9 @@ $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $feed = (Resolve-Path -LiteralPath $PackageDirectory).Path
 $version = '1.0.0-rc.1'
 $record = "$root/docs/releases/1.0.0-rc.1"
+if ($Optimized -and $Rebuild) { throw 'Select a single RC1 build.' }
 if ($Rebuild) { $record += '/rebuild' }
+if ($Optimized) { $record += '/optimized' }
 $source = (Get-Content "$record/build.json" -Raw | ConvertFrom-Json).source
 & "$root/eng/Test-ReleasePackages.ps1" -Version $version -SourceCommit $source -PackageDirectory $feed
 $approved = "$record/SHA256SUMS"
