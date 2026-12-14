@@ -111,12 +111,12 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                 provider.GetRequiredService<DurableCommandProcessor>(),
                 provider.GetRequiredService<IWorkflowProjectionStore>(),
                 provider.GetRequiredService<TimeProvider>(),
-                provider.GetKeyedService<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>(typeof(IWorkflowEventStore))));
+                provider.GetService<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>()));
         services.TryAddSingleton(provider =>
             new DurableResourceLeaseDiagnostics(
                 provider.GetRequiredService<DurableCommandProcessor>(),
                 provider.GetRequiredService<IWorkflowProjectionStore>(),
-                provider.GetKeyedService<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>(typeof(IWorkflowEventStore))));
+                provider.GetService<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>()));
         services.TryAddSingleton<IDurableResourceLeaseRecovery, HostedDurableResourceLeaseRecovery>();
         services.TryAddSingleton<IDurableResourceLeaseDiagnostics, HostedDurableResourceLeaseDiagnostics>();
 

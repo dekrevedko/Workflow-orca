@@ -101,8 +101,8 @@ public static class OrcaCorePostgreSqlProviderServiceCollectionExtensions
         services.TryAddSingleton(_ => NpgsqlDataSource.Create(frozenConnectionString));
         services.TryAddSingleton<PostgreSqlWorkflowStore>();
         // Optional lease-scan acceleration, bound to this store only.
-        services.TryAddKeyedSingleton<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>(
-            typeof(IWorkflowEventStore), (provider, _) => provider.GetRequiredService<PostgreSqlWorkflowStore>().LoadCheckpointsAsync);
+        services.TryAddSingleton<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>(
+            provider => provider.GetRequiredService<PostgreSqlWorkflowStore>().LoadCheckpointsAsync);
         services.TryAddSingleton<PostgreSqlResourcePoolStore>();
         services.TryAddSingleton<PostgreSqlResourceGovernanceStore>();
         services.TryAddSingleton<IWorkflowEventStore>(provider =>

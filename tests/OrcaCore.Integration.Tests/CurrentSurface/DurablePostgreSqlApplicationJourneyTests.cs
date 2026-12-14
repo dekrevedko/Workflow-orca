@@ -102,8 +102,7 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
 
         var token = TestContext.Current.CancellationToken;
         var store = host.Services.GetRequiredService<IWorkflowEventStore>();
-        var batch = host.Services.GetRequiredKeyedService<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>(
-            typeof(IWorkflowEventStore));
+        var batch = host.Services.GetRequiredService<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>();
         batch.Target.Should().BeSameAs(store);
         var id = started.GetHandleOrThrow().InstanceId;
         var expected = (await store.LoadCheckpointAsync(id, token)).Value;
