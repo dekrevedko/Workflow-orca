@@ -1,12 +1,70 @@
 # PostgreSQL operations for OrcaCore 1.0.0-rc.1
 
+## Optimized RC1 qualification
+
+The [pinned RC1 packages](optimized/SHA256SUMS) from [`2445b284`](README.md#optimized-rc1)
+passed the [hosted qualification](https://github.com/dekrevedko/Workflow-orca/actions/runs/49224263113)
+and a separate Windows 11 run. All three hosts used PostgreSQL 17.10.
+The controller restored the nine packages required by the workload into a
+fresh cache. Each matched the twelve-package feed. Each server also passed
+two short runs on fresh databases.
+
+| Host | Load time | Timed workflows | Windows passed | Lowest runs/s | Highest DAG p95 | Highest ordinary p95 | Restore to drain |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Windows Server 2025 | 3,617 s | 4,896 | 102/102 | 0.873 | 13.94 s | 4.19 s | 24.78 s |
+| Ubuntu 24.04 | 3,630 s | 5,280 | 110/110 | 1.000 | 12.84 s | 4.21 s | 15.40 s |
+| Windows 11 with Docker | 3,637 s | 4,800 | 100/100 | 1.044 | 12.73 s | 4.37 s | 13.78 s |
+
+The [audited results](optimized/sustained.jsonl) cover 14,976 timed workflows.
+An independent review matched the restored package and harness hashes,
+recomputed each window from the raw latencies and verified the worker,
+lease, wait and publication identities across recovery.
+Each 48-workflow window exceeded 0.5 workflows per second. Both nearest-rank
+p95 latencies stayed below 25 seconds. All three full-schema restores met
+the 60-second recovery budget, including identity checks, redelivery and drain.
+The pending publication retained the same identity and produced one effect
+in two attempts. Each final drain had zero active workflows, active DAGs,
+reserved units, queued requests, outstanding leases and external outbox backlog.
+
+These runs recorded 180, 116 and 23 stop confirmations respectively.
+The single-machine fence described below limits this evidence to the tested
+topology. Multi-day retention, live database failover and independent
+external stop proof require separate validation.
+
+[Twenty worker-loss trials](optimized/worker-loss.jsonl) completed in 441.749 seconds.
+Each replacement ran in a distinct process and drained the remaining work.
+[Two operator drills](optimized/operator-drills.jsonl) checked six isolated roles,
+ingress credential rotation, three denied requests, one approved termination,
+four audit decisions, quarantine release and replay, and recovery of the same
+poisoned record. Both observers received the expected local quarantine and
+poison notifications.
+
+## Staging access and alert delivery
+
+**Open.** No existing staging deployment and approved test destination were
+identified for this campaign. The local PostgreSQL listener exercises only the
+[reference host](#reference-deployment-drills). The disposable harness creates
+its own roles and schema. Keep it isolated from shared deployments.
+
+For the staging drill, record the environment, schema, build hashes, test
+route and time window. Use the host's configured identities and synthetic
+work scoped to the drill.
+
+1. Verify ingress, worker, observer and operator access against the deployment's
+   grant model. Record the allowed and denied actions and their audit IDs.
+2. Exercise quarantine and poison notifications using the staging service's
+   approved test path. Correlate each event with a redacted receipt at the
+   destination. Check the intended routing, payload redaction and resolution.
+3. Reconcile the test work, confirm no residual holds or queued work, and
+   record the final state. Retain only nonsecret identifiers and outcomes.
+
 ## PostgreSQL scalability rerun
 
 **All 302 sustained windows passed.** The [diagnostic campaign](https://github.com/dekrevedko/Workflow-orca/actions/runs/49207089969)
 used the same [twelve packages](scalability/SHA256SUMS) on all three machines.
 Build `1.0.0-ops.49207089969` came from [`46d9b6ba`](https://github.com/dekrevedko/Workflow-orca/commit/46d9b6bacad6ad82703d89f58923b0c40ab40792).
-The earlier RC1 archives remain on hold. A replacement release build needs
-its own package checksums and qualification.
+The subsequent [optimized RC1 qualification](#optimized-rc1-qualification)
+records the separate measurements for the release package bytes.
 
 Each 48-workflow window had to sustain at least 0.5 workflows per second.
 Both DAG and ordinary nearest-rank p95 had to stay at or below 25 seconds.
