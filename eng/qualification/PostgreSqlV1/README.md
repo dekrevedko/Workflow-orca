@@ -5,6 +5,24 @@ It extends the [preview.4 rehearsal](../PostgreSqlPreview4/README.md) with
 ordinary durable workflows alongside DAGs, retained history, a real logical
 backup, and an outbox delivery that spans restore.
 
+## Package and restore boundaries
+
+A source push on the operations branch builds a unique diagnostic feed for
+both hosted systems. Manual runs can select either archived RC1 feed.
+Keep the source revision and all package checksums with the backup, even
+when two builds carry the same version.
+
+The optimized PostgreSQL provider reads full v1 governance rows and can
+write `pg-shared-64-v1` rows. Each group of 64 starts with a full row.
+Later rows can reuse one byte range from that row. The provider reconstructs
+the logical v1 payload and verifies its checksum. Retain all rows. Losing
+the group anchor can make the latest state unreadable.
+
+Both earlier RC1 builds lack the shared-row decoder. Use a fresh schema and
+fence all older writers and connections before admission. Never mix the builds
+or roll back binaries over the new store. Restore a full backup with the exact
+matching build and reconcile effects since the cut before reopening ingress.
+
 ## Run
 
 Use PowerShell 7, the SDK pinned by `global.json`, Docker with Linux containers,

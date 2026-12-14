@@ -11,7 +11,8 @@ on:
   push:
     branches: [codex/rc1-operations]
     paths:
-      - 'docs/releases/1.0.0-rc.1/rebuild/build.json'
+      - '.github/workflows/rc1-operations.yml'
+      - 'src/**'
       - 'eng/qualification/PostgreSqlV1/**'
 
 permissions:
@@ -19,7 +20,7 @@ permissions:
   actions: read
 
 env:
-  PILOT_VERSION: ${{ inputs.build == 'diagnostic' && format('1.0.0-ops.{0}', github.run_id) || '1.0.0-rc.1' }}
+  PILOT_VERSION: ${{ (github.event_name == 'push' || inputs.build == 'diagnostic') && format('1.0.0-ops.{0}', github.run_id) || '1.0.0-rc.1' }}
 
 jobs:
   packages:
@@ -39,7 +40,7 @@ jobs:
           global-json-file: global.json
       - name: Fetch exact RC1 archives
         id: archives
-        if: inputs.build != 'diagnostic'
+        if: env.PILOT_VERSION == '1.0.0-rc.1'
         env:
           BUILD: ${{ inputs.build || 'rebuild' }}
           GH_TOKEN: ${{ github.token }}
@@ -58,7 +59,7 @@ jobs:
               throw 'Candidate checksums changed.'
           }
       - name: Build diagnostic packages once for both hosts
-        if: inputs.build == 'diagnostic'
+        if: env.PILOT_VERSION != '1.0.0-rc.1'
         run: ./eng/Pack-Packages.ps1 -Version $env:PILOT_VERSION -OutputDirectory "$env:RUNNER_TEMP/feed"
       - uses: actions/upload-artifact@v4
         with:
