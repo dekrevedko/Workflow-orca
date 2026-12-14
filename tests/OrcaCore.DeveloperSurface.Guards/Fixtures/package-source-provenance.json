@@ -25,7 +25,7 @@
     {
       "id": "OrcaCore.Durable.Hosting",
       "project": "src/OrcaCore.Durable.Hosting/OrcaCore.Durable.Hosting.csproj",
-      "sourceSha256": "c72a6600072a5baa8e27670ff2231174e86e183cbb0225fc77325377004f4f90"
+      "sourceSha256": "f114ea39a7cb57cd44fba6960acbe642fbe840645b5447ae429c034647ad8ee9"
     },
     {
       "id": "OrcaCore.Engine.Durable",
@@ -50,7 +50,7 @@
     {
       "id": "OrcaCore.Providers.PostgreSql",
       "project": "src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj",
-      "sourceSha256": "40c8b79869ace00f37aa6f18940f05750635eafb3dda81f8d95a325d922468bb"
+      "sourceSha256": "0a24e9484c923778f4c684c5eac6c29b3d920c866d83fb7a2a48914604cc4ec6"
     },
     {
       "id": "OrcaCore.Providers.SqlServer",
