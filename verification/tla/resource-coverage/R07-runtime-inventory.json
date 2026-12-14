@@ -620,7 +620,7 @@
     },
     {
       "path": "verification/tla/resource-coverage/R07-control-inventory.json",
-      "sha256": "78940158007a1718babe66c6ece79e1f27353e548eae4ac9f251067de8a7c528"
+      "sha256": "305d45178e94f5ff1ef77a59e18b7410727fd26f53db65df4a58a88f0a38b272"
     },
     {
       "path": "verification/tla/resource-coverage/probes/R06/prerelease-note-successor.json",
@@ -754,6 +754,7 @@
         "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"version-ahead\")",
         "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.InvalidLatestRecordOrHeadFailsClosed(damage: \"zero-with-records\")",
         "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.LatestHeadIsPartitionSpecificAndFencesTheNextAppendWithoutDiscardingHistory",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceGovernanceCertificationTests.RepeatedBytesAreSharedWithoutChangingHistoryOrDependingOnHistoryForTheHead",
         "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: ActiveEmpty)",
         "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: ActivePartial)",
         "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceManagementTests.ResourceManagement_Protocol(schedule: AdmissionVisibility)",
@@ -822,7 +823,7 @@
       "logSha256": "32b565b8ca6bed4cf2ca03cb096d9b5c5ff18bc9b806494327ca82de0b33d713"
     }
   ],
-  "activeRows": 96,
+  "activeRows": 97,
   "observationalExclusions": 3,
   "currentWireRegressionsOutsideRows": 3,
   "requiredCompileSources": [
