@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Abstractions.Ids;
 using OrcaCore.Provider.Abstractions;
 using OrcaCore.Provider.Abstractions.ResourceGovernance;
 using OrcaCore.Providers.PostgreSql.Diagnostics;
@@ -99,6 +100,9 @@ public static class OrcaCorePostgreSqlProviderServiceCollectionExtensions
         OrcaCorePostgreSqlProviderDiagnostics.Initialize();
         services.TryAddSingleton(_ => NpgsqlDataSource.Create(frozenConnectionString));
         services.TryAddSingleton<PostgreSqlWorkflowStore>();
+        // Optional lease-scan acceleration, bound to this store only.
+        services.TryAddKeyedSingleton<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>(
+            typeof(IWorkflowEventStore), (provider, _) => provider.GetRequiredService<PostgreSqlWorkflowStore>().LoadCheckpointsAsync);
         services.TryAddSingleton<PostgreSqlResourcePoolStore>();
         services.TryAddSingleton<PostgreSqlResourceGovernanceStore>();
         services.TryAddSingleton<IWorkflowEventStore>(provider =>

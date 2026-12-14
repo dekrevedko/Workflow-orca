@@ -99,6 +99,16 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
         inbox.Value.State.Should().Be(InboxRecordState.Applied);
         inbox.Value.InstanceId.Should().Be(started.GetHandleOrThrow().InstanceId);
         inbox.Value.AcceptanceSequence.Should().BePositive();
+
+        var token = TestContext.Current.CancellationToken;
+        var store = host.Services.GetRequiredService<IWorkflowEventStore>();
+        var batch = host.Services.GetRequiredKeyedService<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>(
+            typeof(IWorkflowEventStore));
+        batch.Target.Should().BeSameAs(store);
+        var id = started.GetHandleOrThrow().InstanceId;
+        var expected = (await store.LoadCheckpointAsync(id, token)).Value;
+        var read = await batch([InstanceId.Parse(Guid.NewGuid().ToString()), id], token);
+        read.Should().ContainSingle().Which.Should().BeEquivalentTo(expected);
     }
 
     [Fact]

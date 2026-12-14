@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using OrcaCore.Abstractions.Diagnostics;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Abstractions.Ids;
 using OrcaCore.Engine.Durable;
 using OrcaCore.Engine.Durable.Definitions;
 using OrcaCore.Engine.Durable.Diagnostics;
@@ -109,11 +110,13 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             new DurableResourceLeaseRecovery(
                 provider.GetRequiredService<DurableCommandProcessor>(),
                 provider.GetRequiredService<IWorkflowProjectionStore>(),
-                provider.GetRequiredService<TimeProvider>()));
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetKeyedService<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>(typeof(IWorkflowEventStore))));
         services.TryAddSingleton(provider =>
             new DurableResourceLeaseDiagnostics(
                 provider.GetRequiredService<DurableCommandProcessor>(),
-                provider.GetRequiredService<IWorkflowProjectionStore>()));
+                provider.GetRequiredService<IWorkflowProjectionStore>(),
+                provider.GetKeyedService<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>(typeof(IWorkflowEventStore))));
         services.TryAddSingleton<IDurableResourceLeaseRecovery, HostedDurableResourceLeaseRecovery>();
         services.TryAddSingleton<IDurableResourceLeaseDiagnostics, HostedDurableResourceLeaseDiagnostics>();
 

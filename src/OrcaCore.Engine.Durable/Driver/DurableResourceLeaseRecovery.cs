@@ -10,7 +10,8 @@ namespace OrcaCore.Engine.Durable.Driver;
 internal sealed class DurableResourceLeaseRecovery(
     DurableCommandProcessor processor,
     IWorkflowProjectionStore projections,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>? batch = null)
 {
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
 
@@ -320,13 +321,9 @@ internal sealed class DurableResourceLeaseRecovery(
     {
         var snapshots = await projections.ListLeaseRecoveryCandidatesAsync(cancellationToken).ConfigureAwait(false);
         var records = new List<LeaseRecord>();
-        foreach (var snapshot in snapshots)
-        {
-            var checkpoint = await processor.EventStore.LoadCheckpointAsync(
-                snapshot.InstanceId,
-                cancellationToken).ConfigureAwait(false);
-            if (checkpoint.HasValue) records.AddRange(ReadLeaseRecords(snapshot.InstanceId, checkpoint.Value));
-        }
+        await foreach (var (snapshot, checkpoint) in LeaseCheckpointReader.ReadAsync(
+                           processor.EventStore, snapshots, batch, cancellationToken).ConfigureAwait(false))
+            records.AddRange(ReadLeaseRecords(snapshot.InstanceId, checkpoint));
 
         return records;
     }

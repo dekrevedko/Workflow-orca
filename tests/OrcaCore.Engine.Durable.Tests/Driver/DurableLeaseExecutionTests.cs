@@ -737,7 +737,9 @@ public sealed class DurableLeaseExecutionTests
         var activeLease = activeEnvelope.OwnedObligations.Should()
             .ContainSingle(obligation => obligation.ProtectionToken != null).Subject;
         var activeProcessor = new DurableCommandProcessor(store, pools);
-        var activeRecovery = new DurableResourceLeaseRecovery(activeProcessor, store);
+        // A batched reader from another store must never bypass this processor's event store.
+        var activeRecovery = new DurableResourceLeaseRecovery(activeProcessor, store,
+            batch: static (_, _) => throw new InvalidOperationException("Unrelated checkpoint reader."));
         (await activeRecovery.ConfirmProtectedWorkStoppedAsync(
             LeaseProtectionToken.Parse(activeLease.ProtectionToken!),
             StopConfirmationId.Create("premature-proof"),
