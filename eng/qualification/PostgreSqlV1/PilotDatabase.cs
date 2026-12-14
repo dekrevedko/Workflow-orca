@@ -36,12 +36,31 @@ internal sealed class PilotDatabase(string server, string container)
 
     internal async Task DumpAsync(CancellationToken token)
     {
+        await using (var live = NpgsqlDataSource.Create(Live))
+        await using (var sizes = live.CreateCommand("""
+            select pg_database_size(current_database()),
+                   pg_total_relation_size('orca_pilot.orcacore_resource_governance_records')
+            """))
+        await using (var row = await sizes.ExecuteReaderAsync(token))
+        {
+            Pilot.Require(await row.ReadAsync(token), "Missing database sizes at cut.");
+            Pilot.Record("dumpStart", new { databaseBytes = row.GetInt64(0), governanceBytes = row.GetInt64(1),
+                compression = "zstd:1" });
+        }
         var start = Stopwatch.GetTimestamp();
         await PgAsync(token, "pg_dump", "-U", "postgres", "-d", "orca_live", "--schema", Schema,
-            "--format=custom", "-f", archive);
+            "--format=custom", "--compress=zstd:1", "-f", archive);
         var milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        var hash = Native ? Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(archive, token)))
-            : (await PgAsync(token, "sha256sum", archive)).Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+        string hash;
+        if (Native)
+        {
+            await using var stream = File.OpenRead(archive);
+            hash = Convert.ToHexStringLower(await System.Security.Cryptography.SHA256.HashDataAsync(stream, token));
+        }
+        else
+        {
+            hash = (await PgAsync(token, "sha256sum", archive)).Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+        }
         var bytes = Native ? new FileInfo(archive).Length
             : long.Parse(await PgAsync(token, "stat", "-c", "%s", archive), CultureInfo.InvariantCulture);
         Pilot.Require(hash.Length == 64 && hash.All(char.IsAsciiHexDigit) && bytes > 0, "Invalid archive receipt.");

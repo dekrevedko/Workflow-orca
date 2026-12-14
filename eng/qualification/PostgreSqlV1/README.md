@@ -42,7 +42,8 @@ retains failure logs and removes each container and its anonymous volume.
   acknowledges lifecycle publications without creating business effects.
 - A final cohort leaves two leases held and a third queued. The sink commits one
   designated publication but withholds the dispatch acknowledgement. After both
-  workers stop, the controller takes a custom-format schema dump and performs a
+  workers stop, the controller records the database and governance relation sizes,
+  takes a custom-format schema dump with Zstandard level 1, and performs a
   single-transaction restore into an empty database on the same server. An ingress
   event accepted only on the source after the dump demonstrates the cutoff.
   The sink database is outside the dump. [PostgreSQL dump documentation](https://www.postgresql.org/docs/17/app-pgdump.html) ·

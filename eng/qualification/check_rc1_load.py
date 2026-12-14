@@ -84,7 +84,7 @@ def audit(log, minutes):
                 failure=next((line[:240] for line in lines if "Exception:" in line), None),
                 ambiguous=stages("ambiguous"), fenced=stages("fenced"),
                 holdFailure=stages("holdFailure"), recheck=stages("holdRecheck"),
-                backup=stages("backup"), restoreSeconds=[x["restoreSeconds"] for x in stages("restored")],
+                dumpStart=stages("dumpStart"), backup=stages("backup"), restoreSeconds=[x["restoreSeconds"] for x in stages("restored")],
                 loads=loads, memory=windows)
 
 

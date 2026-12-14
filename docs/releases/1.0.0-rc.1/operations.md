@@ -40,6 +40,18 @@ The controller could confirm a stop without running the background worker that d
 
 As the history grows, an individual lease lookup can read many historical checkpoints. The next diagnostic build searches current holders first and retains the full fallback for other obligations. The load thresholds, retained history, and complete drain checks stay unchanged.
 
+### Diagnostic run with both fixes
+
+[Run 49175982544](https://github.com/dekrevedko/Workflow-orca/actions/runs/49175982544) used `1.0.0-ops.49175982544` from `3d49b62c`. Four independently initialized short runs passed including restore. Both servers then completed the full load hour. The harness deadline cancelled both schema dumps before restore could start. No full-hour restore passed. The [measurements](diagnostic-fixes.jsonl) include a separate Windows 11 repeat that missed the load thresholds. All observed ambiguous tickets in these runs matched confirmed stops.
+
+| Host | Passing windows | Timed workflows | Lowest runs/s | Highest DAG p95 | Highest ordinary p95 | Confirmed stops |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ubuntu 24.04 | 78 | 3,744 | 0.50036 | 24.57 s | 11.29 s | 80 |
+| Windows Server 2025 | 71 | 3,408 | 0.55304 | 21.20 s | 8.84 s | 123 |
+| Windows 11 with Docker | 38 of 39 | 1,872 | 0.49488 | 26.85 s | 18.73 s | 23 |
+
+The follow-up harness records database and governance storage at the cut, uses Zstandard level 1 for the custom archive, and hashes the Windows archive as a stream. The entire schema is retained. Dump duration is separate from the 60-second restore budget.
+
 ## Reference deployment drills
 
 [Two isolated drills](operator-drills.jsonl) exercised the original packages with the [operator harness](../../../eng/qualification/Rc1Operator/Program.cs). Each used six PostgreSQL login roles. The worker owns the pilot schema for migrations. The direct ingress identity can read projection and inbox data, insert inbox rows, update routing state and use the delivery sequence. A first attempt granting only instance ID and status failed projection loading. The final grants include instance and active-wait projection reads. The test changed the ingress password before opening the application connection and verified accepted and duplicate ingress. It did not revoke live sessions.
