@@ -4,6 +4,23 @@
 
 The replacement keeps the unpublished version and changes the package bytes. Use a fresh package cache and check both the commit and the hashes. [Staging access and alert delivery](operations.md#reference-deployment-drills) require validation in the target environment. Publication remains on hold.
 
+## Replacement package review
+
+The [second build](https://github.com/dekrevedko/Workflow-orca/actions/runs/49181447343) uses commit `c25899c89e75579c1a3d1cf1d2d303dbb0b91807`, tree `bd8652158a07624d1c1bd78923defe695076d9c7`. The [package archive](https://github.com/dekrevedko/Workflow-orca/actions/runs/49181447343/artifacts/16705362422) has SHA-256 `897dc83223e04db8b54a129cb12944714feb311b32b41076f549b35c9dba1401`. The original archive and its checksums remain separate below.
+
+| Check | Result on the rebuild |
+| --- | --- |
+| [Build and unit tests](https://github.com/dekrevedko/Workflow-orca/actions/runs/49181447343/job/151295062106) | 691 ephemeral, 319 durable, 330 in-memory provider and 329 infrastructure tests passed. |
+| [Provider tests](https://github.com/dekrevedko/Workflow-orca/actions/runs/49181447343/job/151295062477) | 365 PostgreSQL, 384 SQL Server and 13 integration tests passed. SQL Server remains experimental. |
+| [Package acceptance](https://github.com/dekrevedko/Workflow-orca/actions/runs/49181447343/job/151303939979) | 34 criteria, 94 compiled test rows, both packaged journeys and the clean consumer passed. The local API check matched the approved signatures in all twelve archives. |
+| [Native reports](rebuild/native.json) | 392 ephemeral cases passed across Windows Server 2025 and Ubuntu 24.04. Each host passed 84 JIT, 56 fully trimmed and 56 native AOT cases. These cases exclude live event delivery and outgoing publication. |
+| [Extended engine checks](https://github.com/dekrevedko/Workflow-orca/actions/runs/49181472819) and [Lean DAG checks](https://github.com/dekrevedko/Workflow-orca/actions/runs/49181475276) | Both passed at the same commit, including database histories and mutation controls. |
+| [Worker loss](rebuild/worker-loss.jsonl) and [operator drills](rebuild/operator-drills.jsonl) | Twenty worker-loss trials passed in 446.871 seconds. Two isolated role, termination, quarantine, poison, local notification and backup drills passed. Staging remains open. |
+
+An independent review downloaded the hosted artifact again. It matched the recorded archive and all twelve packages, 25 internal dependency edges and 34 external version declarations. Each native report matched 413 source files, 23 harness files, the package inventory and three selected DLLs. The review covers those artifacts and hosted checks. It does not certify the separate sustained runs, arbitrary consumer environments or reproducible builds.
+
+To verify the rebuild, download `orcacore-packages` from run `49181447343` into an empty directory. Use `-Rebuild` with both `eng/qualification/Test-Rc1.ps1` and `eng/qualification/Invoke-Rc1WorkerLoss.ps1`. Omitting the switch selects the original build. The [load auditor](../../../eng/qualification/check_rc1_load.py) accepts the replacement source through `--source` and its checksum file through `--checksums`.
+
 ## Original build history
 
 **Original qualification build** · [Candidate source](https://github.com/dekrevedko/Workflow-orca/commit/98036f1c81338b7f85e3dc75ba39b5059e559a67) · [Twelve package hashes](SHA256SUMS) · [Support scope and API freeze](compatibility.md)
