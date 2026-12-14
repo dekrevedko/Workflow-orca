@@ -26,6 +26,13 @@ default runs two fresh repetitions sequentially. Each gets its own PostgreSQL
 container and loopback port. `-Repetitions 1` runs a diagnostic repeat. The runner
 retains failure logs and removes each container and its anonymous volume.
 
+For a sustained run, add `-Repetitions 1 -SoakMinutes 60`. The same workers and
+database process consecutive 48-run windows. Every window must pass independently.
+A throughput or latency miss fails the run after the recovery measurement so the
+log retains both outcomes. Integrity failures still stop the run immediately.
+The [log auditor](../check_rc1_load.py) recalculates each breach and rejects any
+passing claim with a missed window or a restore over 60 seconds.
+
 ## Workload and restore boundary
 
 - Two workers host the real engines. One worker also waits for public DAG

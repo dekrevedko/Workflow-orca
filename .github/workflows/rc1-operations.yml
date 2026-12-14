@@ -12,6 +12,7 @@ on:
     branches: [codex/rc1-operations]
     paths:
       - 'docs/releases/1.0.0-rc.1/rebuild/build.json'
+      - 'eng/qualification/PostgreSqlV1/**'
 
 permissions:
   contents: read

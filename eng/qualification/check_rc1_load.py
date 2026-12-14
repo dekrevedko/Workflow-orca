@@ -64,8 +64,9 @@ def audit(log, minutes):
         check(window["windows"] == i+1 and [window[k]["pid"] for k in ("first", "second")] == workers, "process change")
     passed = lines.count("PILOT PASS") == 1
     if passed:
-        check(len(waves) >= 6 and len(lines) > 0 and lines[-1] == "PILOT PASS", "incomplete run")
-        check(not breaches and len(windows) == len(loads) and len(waves) == 2 + 4 * len(loads), "incomplete windows")
+        check(not breaches and lines[-1] == "PILOT PASS", "false positive load")
+    if passed or stages("restored"):
+        check(len(waves) >= 6 and len(windows) == len(loads) and len(waves) == 2 + 4 * len(loads), "incomplete windows")
         check(windows[-1]["elapsed"] >= minutes * 60 and len(drains) == len(waves) + 1, "duration or final drain")
         check(not any("GOVERNANCE RETRY EXHAUSTED" in line for line in lines), "exhausted")
         sealed = {(x["Number"], x["child"], x["TicketId"]) for x in stages("fenced")}
@@ -73,14 +74,16 @@ def audit(log, minutes):
         check(all((x["Number"], x["child"], x["TicketId"]) in sealed for x in stages("ambiguous")),
               "unconfirmed ambiguous ticket")
         restored = single("restored")
-        check(single("backup")["bytes"] > 0 and restored["restoreSeconds"] <= 60 and restored["priorIngressDeduplicated"]
+        check(not passed or 0 < restored["restoreSeconds"] <= 60, "false positive restore")
+        check(single("backup")["bytes"] > 0 and restored["priorIngressDeduplicated"]
               and restored["sourceOnlyEventAcceptedOnRestore"] and not set(restored["workers"]).intersection(workers), "restore")
         before, after = (restored[k].copy() for k in ("effectBefore", "effectAfter"))
         check(after.pop("Attempts") > before.pop("Attempts") and after == before, "redelivery")
         check(restored["effects"] == drains[-1]["effects"] == len(events) + 4, "restore effects")
     return dict(logSha256=hashlib.sha256(log.read_bytes()).hexdigest(), passed=passed, minutes=minutes,
                 dotnet=single("runtime")["dotnet"], database=db, measured=max(0, len(waves)-2)*12,
-                passingWindows=len(windows), breachedWindows=breaches, workers=workers,
+                passingWindows=sum(i + 1 not in breaches for i in range(len(windows))),
+                breachedWindows=breaches, workers=workers,
                 failure=next((line[:240] for line in lines if "Exception:" in line), None),
                 ambiguous=stages("ambiguous"), fenced=stages("fenced"),
                 holdFailure=stages("holdFailure"), recheck=stages("holdRecheck"),

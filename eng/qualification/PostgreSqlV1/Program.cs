@@ -93,18 +93,24 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
 
         var started = Stopwatch.GetTimestamp();
         var windows = 0;
+        List<int> missedWindows = [];
         do
         {
-            await MeasureWindowAsync(live, ingress, first, second, livePids);
+            // A slow window must fail the campaign, but it is still safe to
+            // measure recovery after a verified drain. Integrity errors throw.
+            if (!await MeasureWindowAsync(live, ingress, first, second, livePids))
+                missedWindows.Add(windows + 1);
             windows++;
             Record("window", new { windows, elapsed = Stopwatch.GetElapsedTime(started).TotalSeconds,
                 first = first.Memory(), second = second.Memory(), controller = Environment.WorkingSet });
         } while (Stopwatch.GetElapsedTime(started) < minimumLoad);
 
         await RehearseRestoreAsync(live, ingress, first, second, livePids);
+        Require(missedWindows.Count == 0,
+            $"Reference load missed its throughput or p95 target in windows {string.Join(", ", missedWindows)}.");
     }
 
-    private async Task MeasureWindowAsync(PilotRuntime live, IWorkflowEventIngress ingress, Worker first, Worker second, int[] livePids)
+    private async Task<bool> MeasureWindowAsync(PilotRuntime live, IWorkflowEventIngress ingress, Worker first, Worker second, int[] livePids)
     {
         maximumOutboxBacklog = maximumObservers = maximumReserved = 0;
         accepted = duplicates = 0;
@@ -123,7 +129,7 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
             maximumReserved, maximumOutboxBacklog });
         Require(dag.Length == 24 && ordinary.Length == 24 && accepted == 48 && duplicates == 48,
             "Expected 48 measured outputs, admissions and duplicate deliveries.");
-        Require(throughput >= 0.5 && dagP95 <= 25 && ordinaryP95 <= 25, "Reference load missed its throughput or p95 target.");
+        return throughput >= 0.5 && dagP95 <= 25 && ordinaryP95 <= 25;
     }
 
     private async Task<Latency[]> RunWaveAsync(PilotRuntime runtime, IWorkflowEventIngress ingress,
