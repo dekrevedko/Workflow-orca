@@ -1201,6 +1201,7 @@
         "OrcaCore.Engine.Durable.Tests.Facade.DurableStartTimestampTests.SnapshotStart_RejectsMissingOrAmbiguousBoundOrigin(fault: \"wrong-instance\")",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableStartTimestampTests.SnapshotStart_RejectsMissingOrAmbiguousBoundOrigin(fault: \"wrong-version\")",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableStartTimestampTests.SnapshotStart_UsesCommittedOriginAcrossStaleProjectionReplayAndReopen",
+        "OrcaCore.Engine.Durable.Tests.Facade.DurableStartTimestampTests.StartAndReplayReconcileOnlyTheirOwnLeaseCheckpoints",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableWorkflowCatalogTests.Builder_StagesBothDefinitionShapesAndExactReferencesResolve",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableWorkflowCatalogTests.Builder_StagesMultipleVersionsOfTheSameDefinitionIdAtomically",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableWorkflowCatalogTests.CallbackOnlyIngress_ExposesNoCatalogAndRejectsEngineStaging",

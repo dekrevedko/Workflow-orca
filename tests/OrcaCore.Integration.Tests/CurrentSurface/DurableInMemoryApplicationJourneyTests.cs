@@ -9,6 +9,60 @@ namespace OrcaCore.Integration.Tests.CurrentSurface;
 public sealed class DurableInMemoryApplicationJourneyTests
 {
     [Fact]
+    public async Task ConcurrentStartOfSameInstanceDoesNotRejectItsOwnCommittedWait()
+    {
+        using var stores = DurableTestHosts.CreateSharedInMemoryStores();
+        using var first = DurableTestHosts.BuildInMemory(stores);
+        using var second = DurableTestHosts.BuildInMemory(stores);
+        await CheckConcurrentStartAsync(first, second);
+    }
+
+    internal static async Task CheckConcurrentStartAsync(IServiceProvider first, IServiceProvider second)
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
+        var token = TestContext.Current.CancellationToken;
+        var calls = 0;
+        var contract = WorkflowEventContract.Create(EventName.Create("overlap"), EventContractVersion.Initial);
+        var correlation = CorrelationId.Create("same-instance");
+        var definition = Workflow.Durable<JourneyState>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<JourneyInput>(input => new JourneyState(input.Value))
+            .Wait(contract, _ =>
+            {
+                if (Interlocked.Increment(ref calls) == 1)
+                {
+                    reached.TrySetResult();
+                    if (!resume.Wait(TimeSpan.FromSeconds(15), token)) throw new TimeoutException();
+                }
+                return correlation;
+            })
+            .End(WorkflowOutcomeName.Create("finished"))
+            .Build();
+        var a = first.GetRequiredService<IWorkflowDefinitionRegistry>().Register(definition).GetHandleOrThrow();
+        var b = second.GetRequiredService<IWorkflowDefinitionRegistry>().Register(definition).GetHandleOrThrow();
+        var key = StartIdempotencyKey.Create("same-instance");
+        var slow = Task.Run(async () => await a.StartOrGetAsync(new JourneyInput(1), key, token), token);
+        try
+        {
+            await reached.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
+            var committed = (await b.StartOrGetAsync(new JourneyInput(1), key, token)).GetHandleOrThrow();
+            var wait = (await committed.GetSnapshotAsync(token)).ActiveWaits.Single();
+            resume.Set();
+            var replay = (await slow).GetHandleOrThrow();
+            replay.InstanceId.Should().Be(committed.InstanceId);
+            (await replay.GetSnapshotAsync(token)).ActiveWaits.Single().WaitId.Should().Be(wait.WaitId);
+
+            var different = async () => await b.StartOrGetAsync(
+                new JourneyInput(2), StartIdempotencyKey.Create("competing-instance"), token);
+            await different.Should().ThrowAsync<AmbiguousWaitRegistrationException>();
+        }
+        finally
+        {
+            resume.Set();
+        }
+    }
+
+    [Fact]
     public async Task CorrelationEventsAcceptedBeforeStart_ConsumeOldestWhenTheWaitRegisters()
     {
         using var stores = DurableTestHosts.CreateSharedInMemoryStores();

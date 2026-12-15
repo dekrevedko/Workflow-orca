@@ -4,9 +4,9 @@
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
     "physicalFiles": 621,
-    "physicalDeclarations": 2073,
+    "physicalDeclarations": 2077,
     "activeFiles": 465,
-    "activeDeclarations": 1385,
+    "activeDeclarations": 1389,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -1581,7 +1581,7 @@
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableStartTimestampTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
-      "declarations": 4
+      "declarations": 5
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableWorkflowCatalogTests.cs",
@@ -2427,13 +2427,13 @@
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/DurableInMemoryApplicationJourneyTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
-      "declarations": 6
+      "declarations": 7
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/DurablePostgreSqlApplicationJourneyTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/DurableTestHosts.cs",
@@ -3411,7 +3411,7 @@
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceGovernanceCertificationTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
-      "declarations": 3
+      "declarations": 4
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceManagementTests.cs",

@@ -1,5 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using OrcaCore.Hosting;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
@@ -27,6 +29,31 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         await container.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task ConcurrentStartWithRehydratedInstanceIdKeepsTheCommittedWait()
+    {
+        var token = TestContext.Current.CancellationToken;
+        // Only the two foreground drivers may enter the correlation callback.
+        // Start provider initialization without starting the continuation pumps.
+        IHost BuildHost()
+        {
+            var builder = Host.CreateApplicationBuilder();
+            builder.Services.AddOrcaCorePostgreSqlDurableProvider(
+                new PostgreSqlDurableProviderOptions(container.GetConnectionString(), "public"));
+            builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions());
+            return builder.Build();
+        }
+
+        using var first = BuildHost();
+        using var second = BuildHost();
+        foreach (var host in new[] { first, second })
+        {
+            await host.Services.GetServices<IHostedService>().Single(service =>
+                service.GetType().Assembly == typeof(PostgreSqlDurableProviderOptions).Assembly).StartAsync(token);
+        }
+        await DurableInMemoryApplicationJourneyTests.CheckConcurrentStartAsync(first.Services, second.Services);
     }
 
     [Fact]
@@ -72,6 +99,15 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
         inbox.Value.State.Should().Be(InboxRecordState.Applied);
         inbox.Value.InstanceId.Should().Be(started.GetHandleOrThrow().InstanceId);
         inbox.Value.AcceptanceSequence.Should().BePositive();
+
+        var token = TestContext.Current.CancellationToken;
+        var store = host.Services.GetRequiredService<IWorkflowEventStore>();
+        var batch = host.Services.GetRequiredService<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>();
+        batch.Target.Should().BeSameAs(store);
+        var id = started.GetHandleOrThrow().InstanceId;
+        var expected = (await store.LoadCheckpointAsync(id, token)).Value;
+        var read = await batch([InstanceId.Parse(Guid.NewGuid().ToString()), id], token);
+        read.Should().ContainSingle().Which.Should().BeEquivalentTo(expected);
     }
 
     [Fact]

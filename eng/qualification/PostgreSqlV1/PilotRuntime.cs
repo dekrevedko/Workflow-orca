@@ -12,6 +12,7 @@ using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
 using OrcaCore.Hosting.ResourceLeases;
 using OrcaCore.Providers.PostgreSql;
+using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
 internal sealed class PilotRuntime : IAsyncDisposable
 {
@@ -81,6 +82,7 @@ internal sealed class PilotRuntime : IAsyncDisposable
     internal DurableDefinitionHandle<int, Output> Guarded { get; }
     internal DurableDefinitionHandle<int, Output> Ordinary { get; }
     internal IDurableResourcePoolManagement Pools => services.GetRequiredService<IDurableResourcePoolManagement>();
+    internal IDurableResourceLeaseRecovery Recovery => services.GetRequiredService<IDurableResourceLeaseRecovery>();
     internal IDurableResourceLeaseDiagnostics Leases => services.GetRequiredService<IDurableResourceLeaseDiagnostics>();
     internal IWorkflowOperationalStore Operations => services.GetRequiredService<IWorkflowOperationalStore>();
 
@@ -136,6 +138,19 @@ internal sealed class PilotRuntime : IAsyncDisposable
                     watches = ids.Select(id => ObserveDagAsync(id, lifetime.Token)).ToArray();
                     Console.WriteLine("WATCHING");
                 }
+                else if (command.Split(' ') is ["confirm", var id, var key] && int.TryParse(id, out var number))
+                {
+                    // Promotion hints are local to the committing host. Run the confirmation
+                    // on a live worker whose continuation pump can adopt the next grant.
+                    var lease = LeaseProtectionToken.Parse(key);
+                    var proof = StopConfirmationId.Create($"pilot-stop-{number}");
+                    Pilot.Require(PilotFence.IsSealed(key), "Missing stop proof.");
+                    var result = await Recovery.ConfirmProtectedWorkStoppedAsync(lease, proof, token);
+                    Pilot.Require(result == ProtectedWorkStopConfirmationStatus.Released &&
+                        await Recovery.ConfirmProtectedWorkStoppedAsync(lease, proof, token) ==
+                            ProtectedWorkStopConfirmationStatus.AlreadyConfirmed, "Confirmation or replay failed.");
+                    Console.WriteLine($"CONFIRMED {number}");
+                }
                 else if (command == "collect" && watches.Length != 0)
                 {
                     var observations = await Task.WhenAll(watches);
@@ -175,8 +190,12 @@ internal sealed class Enter : IStep<State>
     public ValueTask<StepResult> ExecuteAsync(StepContext<State> context, CancellationToken token)
     {
         Pilot.Require(context.State.EnteredPid == 0 && context.ResourceLease is not null, "Protected step re-entered or lost its lease.");
-        context.ReplaceState(context.State with { EnteredPid = Environment.ProcessId, Token = context.ResourceLease!.ProtectionToken.Value });
-        return ValueTask.FromResult<StepResult>(new StepResult.Completed());
+        var key = context.ResourceLease!.ProtectionToken.Value;
+        return ValueTask.FromResult(PilotFence.Execute(key, () =>
+        {
+            context.ReplaceState(context.State with { EnteredPid = Environment.ProcessId, Token = key });
+            return new StepResult.Completed();
+        }));
     }
 }
 
@@ -188,8 +207,12 @@ internal sealed class Resume : IStep<State>
         Pilot.Require(current.ResumedPid == 0 && context.ResumedEvent?.GetPayload(PilotRuntime.Release) == current.Number &&
             (current.EnteredPid == 0 ? context.ResourceLease is null : context.ResourceLease?.ProtectionToken.Value == current.Token),
             "Resume did not observe the exact typed input and lease.");
-        context.ReplaceState(current with { ResumedPid = Environment.ProcessId });
-        return ValueTask.FromResult<StepResult>(new StepResult.Completed());
+        StepResult Complete()
+        {
+            context.ReplaceState(current with { ResumedPid = Environment.ProcessId });
+            return new StepResult.Completed();
+        }
+        return ValueTask.FromResult(current.EnteredPid == 0 ? Complete() : PilotFence.Execute(current.Token, Complete));
     }
 }
 

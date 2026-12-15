@@ -5,6 +5,28 @@ It extends the [preview.4 rehearsal](../PostgreSqlPreview4/README.md) with
 ordinary durable workflows alongside DAGs, retained history, a real logical
 backup, and an outbox delivery that spans restore.
 
+## Package and restore boundaries
+
+A push that changes the optimized RC1 build record runs the pinned packages
+on both hosted systems. Other source pushes on the operations branch build
+a unique diagnostic feed. Manual runs can select any of the three RC1 records.
+For the optimized build, use `-Optimized` with `Test-Rc1.ps1` and
+`Invoke-Rc1WorkerLoss.ps1`. The original and first rebuild keep their
+existing selectors.
+Keep the source revision and all package checksums with the backup, even
+when two builds carry the same version.
+
+The optimized PostgreSQL provider reads full v1 governance rows and can
+write `pg-shared-64-v1` rows. Each group of 64 starts with a full row.
+Later rows can reuse one byte range from that row. The provider reconstructs
+the logical v1 payload and verifies its checksum. Retain all rows. Losing
+the group anchor can make the latest state unreadable.
+
+Both earlier RC1 builds lack the shared-row decoder. Use a fresh schema and
+fence all older writers and connections before admission. Never mix the builds
+or roll back binaries over the new store. Restore a full backup with the exact
+matching build and reconcile effects since the cut before reopening ingress.
+
 ## Run
 
 Use PowerShell 7, the SDK pinned by `global.json`, Docker with Linux containers,
@@ -26,6 +48,13 @@ default runs two fresh repetitions sequentially. Each gets its own PostgreSQL
 container and loopback port. `-Repetitions 1` runs a diagnostic repeat. The runner
 retains failure logs and removes each container and its anonymous volume.
 
+For a sustained run, add `-Repetitions 1 -SoakMinutes 60`. The same workers and
+database process consecutive 48-run windows. Every window must pass independently.
+A throughput or latency miss fails the run after the recovery measurement so the
+log retains both outcomes. Integrity failures still stop the run immediately.
+The [log auditor](../check_rc1_load.py) recalculates each breach and rejects any
+passing claim with a missed window or a restore over 60 seconds.
+
 ## Workload and restore boundary
 
 - Two workers host the real engines. One worker also waits for public DAG
@@ -42,7 +71,8 @@ retains failure logs and removes each container and its anonymous volume.
   acknowledges lifecycle publications without creating business effects.
 - A final cohort leaves two leases held and a third queued. The sink commits one
   designated publication but withholds the dispatch acknowledgement. After both
-  workers stop, the controller takes a custom-format schema dump and performs a
+  workers stop, the controller records the database and governance relation sizes,
+  takes a custom-format schema dump with Zstandard level 1, and performs a
   single-transaction restore into an empty database on the same server. An ingress
   event accepted only on the source after the dump demonstrates the cutoff.
   The sink database is outside the dump. [PostgreSQL dump documentation](https://www.postgresql.org/docs/17/app-pgdump.html) ·

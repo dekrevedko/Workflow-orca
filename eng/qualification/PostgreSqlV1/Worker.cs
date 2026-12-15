@@ -4,6 +4,12 @@ using System.Text.Json;
 internal sealed class Worker(Process process) : IDisposable
 {
     internal int Pid => process.Id;
+    internal object Memory()
+    {
+        process.Refresh();
+        return new { pid = Pid, workingSet = process.WorkingSet64, privateBytes = process.PrivateMemorySize64 };
+    }
+
     internal bool Alive => !process.HasExited;
 
     internal static async Task<Worker> StartAsync(string connection, CancellationToken token)
@@ -41,6 +47,12 @@ internal sealed class Worker(Process process) : IDisposable
         await SendAsync("collect", token);
         return JsonSerializer.Deserialize<Observation[]>(await ReadAsync(token))
             ?? throw new InvalidOperationException("Missing worker observations.");
+    }
+
+    internal async Task ConfirmAsync(string key, int number, CancellationToken token)
+    {
+        await SendAsync($"confirm {number} {key}", token);
+        Pilot.Require(await ReadAsync(token) == $"CONFIRMED {number}", "Worker did not confirm the fenced body.");
     }
 
     internal async Task StopAsync(CancellationToken token)

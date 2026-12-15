@@ -365,8 +365,8 @@
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
       "edits": [
         {
-          "before": "                materialized.Add(await MaterializeAsync(workflow, checkpoint.Value, envelope, obligation, pools,\n                    cancellationToken).ConfigureAwait(false));\n",
-          "after": "                yield return await MaterializeAsync(workflow, checkpoint.Value, envelope, obligation, pools,\n                    cancellationToken).ConfigureAwait(false);\n"
+          "before": "                materialized.Add(await MaterializeAsync(workflow, checkpoint, envelope, obligation, pools,\n                    cancellationToken).ConfigureAwait(false));\n",
+          "after": "                yield return await MaterializeAsync(workflow, checkpoint, envelope, obligation, pools,\n                    cancellationToken).ConfigureAwait(false);\n"
         }
       ],
       "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",

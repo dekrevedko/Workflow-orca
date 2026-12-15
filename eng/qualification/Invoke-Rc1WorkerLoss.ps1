@@ -1,9 +1,13 @@
-# Replay the published worker-loss scenario with the exact RC1 feed on one isolated server.
+# Replay the worker-loss scenario or operator drill with the exact RC1 feed on an isolated server.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string] $PackageDirectory,
     [Parameter(Mandatory)][string] $EvidenceDirectory,
     [ValidateRange(1,100)][int] $Repetitions = 20,
+    [switch] $OperatorDrill,
+    [switch] $LocalAlerts,
+    [switch] $Optimized,
+    [switch] $Rebuild,
     [string] $Image = 'postgres:17.10-alpine'
 )
 
@@ -11,13 +15,20 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $feed = (Resolve-Path -LiteralPath $PackageDirectory).Path
 $version = '1.0.0-rc.1'
-$source = '98036f1c81338b7f85e3dc75ba39b5059e559a67'
+$record = "$root/docs/releases/1.0.0-rc.1"
+if ($LocalAlerts -and !($OperatorDrill -and $Optimized)) { throw 'Local alerts require the optimized operator drill.' }
+if ($Optimized -and $Rebuild) { throw 'Select a single RC1 build.' }
+if ($Rebuild) { $record += '/rebuild' }
+if ($Optimized) { $record += '/optimized' }
+$source = (Get-Content "$record/build.json" -Raw | ConvertFrom-Json).source
 & "$root/eng/Test-ReleasePackages.ps1" -Version $version -SourceCommit $source -PackageDirectory $feed
-$checksums = Get-Content "$root/docs/releases/1.0.0-rc.1/SHA256SUMS"
+$approved = "$record/SHA256SUMS"
+$checksums = Get-Content -LiteralPath $approved
 if (Compare-Object $checksums (Get-Content "$feed/SHA256SUMS") -CaseSensitive) { throw 'Wrong build.' }
 $work = (New-Item -ItemType Directory -Path $EvidenceDirectory).FullName
 $sample = Join-Path $PSScriptRoot 'PostgreSqlPreview4'
-Copy-Item "$sample/*.cs", "$root/global.json" -Destination $work
+$scenario = if ($OperatorDrill) { "$PSScriptRoot/Rc1Operator" } else { $sample }
+Copy-Item "$scenario/*.cs", "$root/global.json" -Destination $work
 (Get-Content "$sample/Pilot.csproj" -Raw).Replace('0.1.0-preview.4', $version) | Set-Content "$work/Pilot.csproj"
 $escaped = [Security.SecurityElement]::Escape($feed)
 @"
@@ -65,6 +76,28 @@ try {
     if ($LASTEXITCODE -or $binding -notmatch '^127\.0\.0\.1:(\d+)$') { throw 'Loopback required.' }
     $env:ORCA_PILOT_POSTGRES = "Host=127.0.0.1;Port=$($Matches[1]);Database=postgres;Username=postgres;Password=$env:POSTGRES_PASSWORD"
     $env:POSTGRES_PASSWORD = $priorPassword
+    if ($OperatorDrill) {
+        $options = @()
+        if ($LocalAlerts) { $options += '--local-alerts' }
+        & "$work/bin/Release/net10.0/$exe" @options > operator.log 2>&1
+        if ($LASTEXITCODE -or @(Get-Content operator.log | Where-Object { $_ -ceq 'OPERATOR PASS' }).Count -ne 1) {
+            throw "Operator drill failed. See $work/operator.log"
+        }
+        # Run after all application writers have stopped. Use the dedicated roles over
+        # the disposable container's local socket and keep the backup inside it.
+        docker exec $container pg_dump -U backup_role -d postgres -n drill -Fc -f /tmp/operator.dump
+        if ($LASTEXITCODE) { throw 'Backup role could not dump the pilot schema.' }
+        docker exec $container pg_restore -U restore_role -d recovery --no-owner --no-privileges --single-transaction /tmp/operator.dump
+        if ($LASTEXITCODE) { throw 'Restore role could not restore the pilot schema.' }
+        $restored = docker exec $container psql -U restore_role -d recovery -Atc "select outbox_record_id from drill.orcacore_outbox where state='Poisoned' and poison_code='OPERATOR_DRILL'"
+        $observed = Get-Content operator.log | Where-Object { $_ -like '{"stage":"poison"*' } | ConvertFrom-Json
+        if ($LASTEXITCODE -or !$observed -or @($restored).Count -ne 1 -or $restored -cne $observed.observations.record) {
+            throw 'Restored poison record identity mismatch.'
+        }
+        [ordered]@{ source=$source; image=$imageId; server=$server; restoredRecord=$restored; passed=$true; logSha256=(Get-FileHash operator.log).Hash } |
+            ConvertTo-Json -Compress | Tee-Object -FilePath operator.json
+        return
+    }
     $start = [Diagnostics.Stopwatch]::StartNew()
     for ($i = 1; $i -le $Repetitions; $i++) {
         $log = "worker-$i.log"

@@ -1,4 +1,5 @@
 using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Ids;
 using ProjectionWorkflowInstanceSnapshot = global::OrcaCore.Abstractions.Providers.WorkflowProjectionSnapshot;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Core.Execution;
@@ -11,7 +12,8 @@ namespace OrcaCore.Engine.Durable.Driver;
 
 internal sealed class DurableResourceLeaseDiagnostics(
     DurableCommandProcessor processor,
-    IWorkflowProjectionStore projections)
+    IWorkflowProjectionStore projections,
+    Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>? batch = null)
 {
     public async IAsyncEnumerable<DurableResourceLeaseObligationSnapshot> EnumerateOutstandingAsync(
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -19,18 +21,12 @@ internal sealed class DurableResourceLeaseDiagnostics(
         var materialized = new List<DurableResourceLeaseObligationSnapshot>();
         var snapshots = await projections.ListLeaseRecoveryCandidatesAsync(cancellationToken).ConfigureAwait(false);
         var pools = await processor.ListResourcePoolsAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var workflow in snapshots.OrderBy(snapshot => snapshot.InstanceId.ToString(), StringComparer.Ordinal))
+        var ordered = snapshots.OrderBy(snapshot => snapshot.InstanceId.ToString(), StringComparer.Ordinal);
+        await foreach (var (workflow, checkpoint) in LeaseCheckpointReader.ReadAsync(
+                           processor.EventStore, ordered, batch, cancellationToken).ConfigureAwait(false))
         {
-            var checkpoint = await processor.EventStore.LoadCheckpointAsync(
-                workflow.InstanceId,
-                cancellationToken).ConfigureAwait(false);
-            if (!checkpoint.HasValue ||
-                checkpoint.Value.ContentType != DurableExecutionEnvelopeV2.ContentType)
-            {
-                continue;
-            }
-
-            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
+            if (checkpoint.ContentType != DurableExecutionEnvelopeV2.ContentType) continue;
+            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
             foreach (var obligation in envelope.OwnedObligations
                          .Where(candidate =>
                              candidate.Kind == DurableOwnedObligationKind.Resource &&
@@ -40,7 +36,7 @@ internal sealed class DurableResourceLeaseDiagnostics(
                                  nameof(DurableLeaseObligationPhase.CancelledBeforeGrant)))
                          .OrderBy(candidate => candidate.RegistrationSequence))
             {
-                materialized.Add(await MaterializeAsync(workflow, checkpoint.Value, envelope, obligation, pools,
+                materialized.Add(await MaterializeAsync(workflow, checkpoint, envelope, obligation, pools,
                     cancellationToken).ConfigureAwait(false));
             }
         }
@@ -59,9 +55,14 @@ internal sealed class DurableResourceLeaseDiagnostics(
         ArgumentNullException.ThrowIfNull(protectionToken);
         var snapshots = await projections.ListLeaseRecoveryCandidatesAsync(cancellationToken).ConfigureAwait(false);
         var pools = await processor.ListResourcePoolsAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var workflow in snapshots.OrderBy(
-                     snapshot => snapshot.InstanceId.ToString(),
-                     StringComparer.Ordinal))
+        // The pool is only a search hint. A released or queued token can still
+        // belong to any retained checkpoint, even if its owner holds no ticket.
+        var holders = pools.SelectMany(pool => pool.HeldTickets)
+            .Select(ticket => ticket.HolderInstanceId)
+            .ToHashSet();
+        foreach (var workflow in snapshots
+                     .OrderByDescending(snapshot => holders.Contains(snapshot.InstanceId))
+                     .ThenBy(snapshot => snapshot.InstanceId.ToString(), StringComparer.Ordinal))
         {
             var checkpoint = await processor.EventStore.LoadCheckpointAsync(
                 workflow.InstanceId,
