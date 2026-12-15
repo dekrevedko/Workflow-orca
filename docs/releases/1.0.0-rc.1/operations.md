@@ -39,12 +39,57 @@ four audit decisions, quarantine release and replay, and recovery of the same
 poisoned record. Both observers received the expected local quarantine and
 poison notifications.
 
+## Local access and alert qualification
+
+**Passed for the RC1 library prerelease.** On December 14, 2026 the release
+owner accepted a disposable local deployment for this gate. There is no
+shared staging service for the library. This decision applies to the
+[optimized package hashes](optimized/SHA256SUMS) and leaves deployment
+approval and publication separate.
+
+Two fresh Windows 11 host runs used the PostgreSQL 17.10 container and
+the six roles from the [reference drill](#reference-deployment-drills).
+Each recorded three denials, one approved termination and four audit
+decisions, then verified quarantine recovery and a poison record restored
+under the same identity.
+
+The [test adapter](../../../eng/qualification/Rc1Operator/LocalMonitor.cs)
+polled lease diagnostics and outbox pressure. A separate
+[HTTP receiver](../../../eng/qualification/Rc1Operator/check_local_alerts.py)
+on loopback checked the exact sequence, signal, status and count. It allowed
+no additional message fields. The adapter waited for each acknowledgement
+before the drill advanced. These are host adapter behaviors, with no delivery
+or retry guarantee for other integrations.
+
+| [Recorded run](optimized/local-alerts.json) | Quarantine raised | Quarantine cleared | Poison raised |
+| --- | --- | --- | --- |
+| Normal | HTTP 204 | HTTP 204 | HTTP 204 |
+| Transient failure | HTTP 503, then HTTP 204 with the same sequence | HTTP 204 | HTTP 204 |
+
+Each run binds the nine restored OrcaCore packages to the optimized feed.
+The receipts include seven harness hashes from [`f7a1eaad`](https://github.com/dekrevedko/Workflow-orca/commit/f7a1eaad8ce9622dd0e9fb48d4744026716c773d).
+The poisoned delivery remained available for restore verification. The drill
+did not resolve that alert or contact a real on-call service.
+
+### Repeat the local check
+
+Use Python 3.10 or newer, PowerShell 7, the pinned .NET SDK, Docker with
+Linux containers and the exact [optimized feed](README.md#verify-the-optimized-packages).
+The recorded PostgreSQL image must be available locally. The script creates
+the output directory and two disposable databases. Use a new output path
+for each run.
+
+```powershell
+$results = Join-Path ([IO.Path]::GetTempPath()) ("orca-alerts-" + [guid]::NewGuid())
+python -B eng/qualification/Rc1Operator/check_local_alerts.py "$work/packages" $results
+```
+
 ## Staging access and alert delivery
 
-**Open.** No existing staging deployment and approved test destination were
-identified for this campaign. The local PostgreSQL listener exercises only the
-[reference host](#reference-deployment-drills). The disposable harness creates
-its own roles and schema. Keep it isolated from shared deployments.
+**Required for each actual deployment.** Before approving a deployment,
+validate its own identities, secret handling, grants and alert route.
+The local harness creates temporary roles and a schema. Keep it isolated
+from shared databases.
 
 For the staging drill, record the environment, schema, build hashes, test
 route and time window. Use the host's configured identities and synthetic

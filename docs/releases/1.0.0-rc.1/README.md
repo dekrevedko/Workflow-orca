@@ -1,6 +1,6 @@
 # OrcaCore 1.0.0-rc.1
 
-**The optimized RC1 packages passed qualification for the tested workloads. Publication is on hold.** The [staging access and alert drill](operations.md#staging-access-and-alert-delivery) is outstanding. No tag or release was created. The three builds below share a version. Match the commit and all twelve hashes before use.
+**The optimized RC1 packages passed library qualification. Publication requires separate approval.** The release owner accepted the [local access and alert drills](operations.md#local-access-and-alert-qualification) for this prerelease. Each actual deployment still requires [its own access and alert checks](operations.md#staging-access-and-alert-delivery). No tag or release was created. The three builds below share a version. Match the commit and all twelve hashes before use.
 
 ## Optimized RC1
 

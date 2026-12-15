@@ -87,7 +87,9 @@ distinguishes source tests from package checks. Follow the
   [Mixed-load and fenced restore results](../eng/qualification/PostgreSqlV1/README.md#results-from-3980eaf7)
 - [x] Walk the [reference environment procedures](releases/1.0.0-rc.1/operations.md#reference-deployment-drills) for lost workers, poison, resource quarantine,
   trusted stop proof, database access, telemetry, and safe destructive operations.
-- [ ] Review the deployment's authentication, secret handling, and privileges. If EKS
+- [ ] Before approving each actual deployment, review authentication, secret handling,
+  privileges and [alert delivery](releases/1.0.0-rc.1/operations.md#staging-access-and-alert-delivery)
+  in that environment. If EKS
   is part of the support matrix, qualify its identity, deployment, and Job recovery
   in that environment.
   [Companion evidence](../eng/qualification/KubernetesCompanion/README.md) · [RC1 local drills and deployment exclusions](releases/1.0.0-rc.1/operations.md)
@@ -142,7 +144,7 @@ operator procedures and evidence.
 - [x] Run the [full-hour campaign and fenced restore](releases/1.0.0-rc.1/operations.md#rebuilt-rc1) on both hosts with the rebuilt packages and preserve the failed attempts.
 - [x] Profile storage and repeat the [sustained load and restore campaign](releases/1.0.0-rc.1/operations.md#postgresql-scalability-rerun) with the optimized diagnostic packages. All three hosts passed.
 - [x] Independently qualify the [optimized package set](releases/1.0.0-rc.1/README.md#optimized-rc1) and pass every sustained window and the 60-second recovery limit on both hosts. [All three runs](releases/1.0.0-rc.1/operations.md#optimized-rc1-qualification) passed with the recorded hashes. Requalify if any package changes.
-- [ ] Validate the [staging deployment's access and alerting](releases/1.0.0-rc.1/operations.md#staging-access-and-alert-delivery) through its approved test route.
+- [x] Validate [local access and alert delivery](releases/1.0.0-rc.1/operations.md#local-access-and-alert-qualification) for the RC1 library prerelease. The release owner accepted the local deployment on December 14, 2026. Actual deployments retain their own access and alert checks.
 
 ## Stable package and publication gates
 
