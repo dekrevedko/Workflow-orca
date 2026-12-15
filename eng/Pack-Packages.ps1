@@ -23,6 +23,11 @@ if (Get-ChildItem -LiteralPath $output -Filter '*.nupkg' -File) {
     throw "Package output must be empty to prevent publishing stale files: '$output'."
 }
 
+$packOptions = @()
+if ($Version -ceq '1.0.0') {
+    $packOptions += "-p:CustomAfterMicrosoftCommonTargets=$(Join-Path $PSScriptRoot 'stable/PackageReadme.targets')"
+}
+
 foreach ($package in $contract.packages) {
     $projects = @(Get-ChildItem (Join-Path $repoRoot 'src') -Recurse -Filter "$($package.id).csproj")
     if ($projects.Count -ne 1) { throw "Expected one source project for '$($package.id)'." }
@@ -41,7 +46,7 @@ foreach ($package in $contract.packages) {
         '-p:PackageLicenseExpression=Apache-2.0' `
         '-p:PackageProjectUrl=https://github.com/dekrevedko/Workflow-orca' `
         '-p:RepositoryUrl=https://github.com/dekrevedko/Workflow-orca' `
-        '-p:RepositoryType=git' "-p:RepositoryCommit=$commit"
+        '-p:RepositoryType=git' "-p:RepositoryCommit=$commit" @packOptions
     if ($LASTEXITCODE -ne 0) { throw "Packing '$($package.id)' failed." }
 }
 
