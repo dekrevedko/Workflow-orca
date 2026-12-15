@@ -11,6 +11,7 @@ using OrcaCore.Hosting.ResourceLeases;
 using OrcaCore.Providers.PostgreSql;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
+Require(args is [] or ["--local-alerts"], "Unexpected drill arguments.");
 using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
 var ct = deadline.Token;
 var server = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORCA_PILOT_POSTGRES"));
@@ -117,6 +118,8 @@ try
     var pools = host.GetRequiredService<IDurableResourcePoolManagement>();
     var recovery = host.GetRequiredService<IDurableResourceLeaseRecovery>();
     var operations = host.GetRequiredService<IWorkflowOperationalStore>();
+    await using var monitor = args.Contains("--local-alerts") ? new LocalMonitor(leases, operations, ct) : null;
+    if (monitor is not null) await monitor.WaitFor(0);
     var original = (await registry.StartOrGetAsync(1, StartIdempotencyKey.Create("owner"), ct)).GetHandleOrThrow();
     await Until(async () => (await original.GetSnapshotAsync(ct)).ActiveWaits.Any(x => x.EventContract.Equals(release)));
     var key = LeaseProtectionToken.Parse((await original.GetStateAsync<State>(ct)).Token);
@@ -150,6 +153,7 @@ try
     var quarantine = await leases.GetAsync(key, ct);
     Require(quarantine is { Status: DurableResourceLeaseObligationStatus.Quarantined } &&
         (await pools.GetAsync(pool, ct)) is { ReservedUnits: 1, QueuedRequestCount: 1 }, "Quarantine lost capacity.");
+    if (monitor is not null) await monitor.WaitFor(1);
     await Notify("quarantined", quarantine!.Tickets.Sum(ticket => ticket.Units));
 
     var proof = StopConfirmationId.Create("operator-stop-1");
@@ -162,6 +166,7 @@ try
     var granted = await leases.GetAsync(successor, ct);
     Require(granted is { Status: DurableResourceLeaseObligationStatus.Held } &&
         granted.Tickets.Single().TicketId != held.Tickets.Single().TicketId && !key.Equals(successor), "Successor reused obligation.");
+    if (monitor is not null) await monitor.WaitFor(2);
     Record("recovery", new { queued = 1, reserved = 1, released = 1, replay = "AlreadyConfirmed", distinctTicket = true });
 
     var envelope = WorkflowInboundEvent<int>.Create(release, EventId.Create("operator-release"), Correlation(2),
@@ -172,6 +177,7 @@ try
     Require(await next.WaitForOutputAsync(ct) == 2, "Successor output failed.");
     await Until(async () => (await operations.GetOperatorStatisticsAsync(ct)).Pressure.ExternalOutboxPoisonedCount == 1);
     var pressure = (await operations.GetOperatorStatisticsAsync(ct)).Pressure;
+    if (monitor is not null) await monitor.WaitFor(3);
     await Notify("poisoned", pressure.ExternalOutboxPoisonedCount);
     Require(alerts.SequenceEqual(["quarantined:1", "poisoned:1"]), "Alert receipt mismatch.");
     await using var diagnostic = observer.CreateCommand("""

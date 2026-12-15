@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string] $EvidenceDirectory,
     [ValidateRange(1,100)][int] $Repetitions = 20,
     [switch] $OperatorDrill,
+    [switch] $LocalAlerts,
     [switch] $Optimized,
     [switch] $Rebuild,
     [string] $Image = 'postgres:17.10-alpine'
@@ -15,6 +16,7 @@ $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $feed = (Resolve-Path -LiteralPath $PackageDirectory).Path
 $version = '1.0.0-rc.1'
 $record = "$root/docs/releases/1.0.0-rc.1"
+if ($LocalAlerts -and !($OperatorDrill -and $Optimized)) { throw 'Local alerts require the optimized operator drill.' }
 if ($Optimized -and $Rebuild) { throw 'Select a single RC1 build.' }
 if ($Rebuild) { $record += '/rebuild' }
 if ($Optimized) { $record += '/optimized' }
@@ -75,7 +77,9 @@ try {
     $env:ORCA_PILOT_POSTGRES = "Host=127.0.0.1;Port=$($Matches[1]);Database=postgres;Username=postgres;Password=$env:POSTGRES_PASSWORD"
     $env:POSTGRES_PASSWORD = $priorPassword
     if ($OperatorDrill) {
-        & "$work/bin/Release/net10.0/$exe" > operator.log 2>&1
+        $options = @()
+        if ($LocalAlerts) { $options += '--local-alerts' }
+        & "$work/bin/Release/net10.0/$exe" @options > operator.log 2>&1
         if ($LASTEXITCODE -or @(Get-Content operator.log | Where-Object { $_ -ceq 'OPERATOR PASS' }).Count -ne 1) {
             throw "Operator drill failed. See $work/operator.log"
         }
