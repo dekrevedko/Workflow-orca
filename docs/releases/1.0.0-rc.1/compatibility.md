@@ -1,6 +1,6 @@
 # OrcaCore 1.0 compatibility and support target
 
-The 1.0 support target and public API baseline are frozen for RC1 at [98036f1c](https://github.com/dekrevedko/Workflow-orca/commit/98036f1c81338b7f85e3dc75ba39b5059e559a67). A support claim requires qualification of the exact deployment. The [acceptance checklist](../../v1-acceptance-checklist.md#support-and-compatibility) retains the package, independent review, deployment and publication gates. Preview.4 remains the published comparison baseline.
+The 1.0 support target and public API baseline were selected for RC1 at [98036f1c](https://github.com/dekrevedko/Workflow-orca/commit/98036f1c81338b7f85e3dc75ba39b5059e559a67). The published optimized RC1 packages are built from [2445b284](README.md#optimized-rc1). Stable 1.0.0 is pending. A deployment support claim requires qualification of that deployment; the [acceptance checklist](../../v1-acceptance-checklist.md#support-and-compatibility) records the remaining gates.
 
 ## Target and evidence boundary
 
@@ -32,6 +32,6 @@ The frozen contract includes documented exception types, structured fields and s
 
 ## Reading existing guidance
 
-The [readiness guide's versioning policy](../../production-readiness.md#versioning-policy) describes the earlier greenfield period with no published stability promise and provisional removals without obsolete aliases. This document sets the approved intended 1.0 and 1.x policy. Release qualification and publication remain separate gates. The guide continues to apply to already published prereleases and does not establish their compatibility with 1.0.
+The [readiness guide's versioning policy](../../production-readiness.md#versioning-policy) links to this intended 1.0 and 1.x policy. Stable release qualification and publication remain separate gates. Published prereleases do not establish store compatibility with 1.0; follow the [migration guidance](../../migration-to-1.0.md).
 
 The [workflow specification's failure encoding amendment](../../../openspec/specs/workflow-contracts/spec.md) says legacy readers reject the newer failure form and new-to-old binary compatibility is not promised. That statement describes that specific prerelease format transition. It does not authorize mixed-version writers, cross-version restore, or rollback for the initial 1.0 target. The same specification allows a compiler-format hard cutover before a released compatibility contract exists when no supported persisted instance exists. The 1.0 policy above requires retention for supported nonterminal instances. Both statements retain their stated historical conditions.

@@ -1,11 +1,8 @@
 # OrcaCore 1.0 acceptance checklist
 
-Status: GUIDE. Release gates and qualification targets for the 1.0 candidate,
-starting from `3980eaf7`. Preview.4 is the published comparison baseline. Record
-the candidate source, package hashes, environment, results, and owner decision at
-each exit.
+Status: GUIDE. The optimized `1.0.0-rc.1` is published as a prerelease. Stable 1.0.0 remains pending; deployment qualification and any stable publication require their own decisions. Record the exact source, package hashes, environment, results and owner decision at each exit. Historical checklist entries retain their original candidate identities.
 [Support and measured limits](production-readiness.md) ·
-[Preview.4 publication record](releases/0.1.0-preview.4/published-2026-12-05.md)
+[RC1 release evidence](releases/1.0.0-rc.1/README.md)
 
 ## Support and compatibility
 
@@ -147,6 +144,8 @@ operator procedures and evidence.
 - [x] Validate [local access and alert delivery](releases/1.0.0-rc.1/operations.md#local-access-and-alert-qualification) for the RC1 library prerelease. The release owner accepted the local deployment on December 14, 2026. Actual deployments retain their own access and alert checks.
 
 ## Stable package and publication gates
+
+The [stable release runbook](../eng/stable/README.md) separates rehearsal, independent review, GitHub promotion and each registry dispatch. Track [release changes](../CHANGELOG.md) alongside these decisions.
 
 - [ ] Extend prerelease-only version and tag validation to an explicitly approved
   stable release path. Rehearse exact `1.0.0` packing, native qualification, and
