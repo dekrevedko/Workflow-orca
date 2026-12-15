@@ -1,3 +1,4 @@
+import Orca.Delivery
 import Orca.Lease
 import Orca.Pages
 import Orca.Storage
@@ -19,6 +20,10 @@ open Orca.Dag
 -- Audit the transitive dependencies of the public guarantees.
 run_cmd do
   for decl in [
+      ``Orca.Delivery.atomic_prefix,
+      ``Orca.Delivery.no_orphan,
+      ``Orca.Delivery.retry_ambiguous,
+      ``Orca.Delivery.lost_ack,
       ``Orca.Lease.conserved,
       ``Orca.Lease.first_winner,
       ``Orca.Lease.no_second_release,

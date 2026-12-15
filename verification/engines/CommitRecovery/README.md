@@ -74,3 +74,31 @@ It covers process death with retained database storage. It does not qualify
 machine power loss, failover, arbitrary workflows or exactly-once external
 effects. Physical calls can repeat before their result commits. The proof
 applies to the abstract model. The provider comparisons are bounded tests.
+
+## Direct inbox and transactional outbox
+
+Use the same commands with an optional final `--delivery` argument to run
+just the direct-input checks. A provider batch conditionally moves a received
+input to Applied, appends a fact and checkpoint and creates one stable
+outgoing record. Stale stream and stale inbox preconditions are tested
+separately. PostgreSQL pauses after outbox insertion and SQL Server after
+state document mutation. A database kill during the open transaction must
+preserve all four prior observations. Memory skips that append.
+
+In the other cut the controller observes provider success and withholds it
+from the recovery path, simulating a lost reply before restarting the database.
+Both cuts resubmit the same batch. The harness compares each prefix against
+[Delivery.lean](../../lean/Orca/Delivery.lean), replays the input with equal
+and conflicting fingerprints, claims the original bytes and verifies final
+disposition. No network acknowledgement fault or external delivery is claimed.
+[AtomicDelivery](../../tla/AtomicDelivery/AtomicDelivery.tla) assumes a single
+input and at most one crash. Weak fairness of enabled operations is required
+for completion. The omitted, leaked and repeated writes must violate atomicity.
+
+One diagnostic differs. For a direct state-only transition requiring Applied
+while the record is Received, the PostgreSQL provider throws its specific
+missing-envelope InvalidOperationException. Memory and SQL Server return a
+workflow concurrency conflict. The test records that difference and requires
+unchanged durable state in both cases. The normal engine requests Received
+and also supplies routing evidence. This isolated probe does not establish
+a failure in the routed engine path.

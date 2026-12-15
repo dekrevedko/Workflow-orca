@@ -56,3 +56,5 @@ assert that the test covers every hypothesis of the theorem.
 | G44 | Governance | Pool transfer conserves capacity | Lease.conserved | InMemoryResourcePoolStore.ConfirmAndReleaseAsync | Reconciliation.CompareAsync |
 | G45 | Lease | A retained winner prevents a second release | Lease.no_second_release | InMemoryResourcePoolStore.ConfirmAndReleaseAsync | Reconciliation.CompareAsync |
 | G46 | Lease | A quarantine closes only with the complete matching grant | Lease.quarantine_guard | DurableResourceLeaseRecovery.CanCloseQuarantinedLease | Reconciliation.CompareAsync |
+| G47 | Publish | One applied input and one outbox record in every committed prefix | Delivery.no_orphan | PostgreSqlWorkflowStore.AppendAsync | Delivery.CheckAsync |
+| G48 | Inbox | Same-batch recovery converges after either outcome | Delivery.retry_ambiguous | SqlServerWorkflowStore.AppendAsync | Delivery.RecoverAsync |

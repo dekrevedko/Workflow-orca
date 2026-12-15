@@ -18,13 +18,13 @@ internal static class StagedWrite
         return await command.ExecuteScalarAsync(token);
     }
 
-    internal static async Task InstallAsync(bool postgres, string connection, CancellationToken token) =>
+    internal static async Task InstallAsync(bool postgres, string connection, CancellationToken token, bool delivery = false) =>
         await ExecuteAsync(postgres, connection, """
             CREATE FUNCTION hold_commit() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN PERFORM pg_sleep(120); RETURN NEW; END $$;
             CREATE TRIGGER hold_commit AFTER INSERT OR UPDATE ON public.orcacore_checkpoints
                 FOR EACH ROW EXECUTE FUNCTION hold_commit();
-            """, """
+            """.Replace("orcacore_checkpoints", delivery ? "orcacore_outbox" : "orcacore_checkpoints"), """
             CREATE TRIGGER commit_recovery.hold_commit ON commit_recovery.orcacore_provider_state
                 AFTER INSERT, UPDATE AS BEGIN SET NOCOUNT ON; WAITFOR DELAY '00:02:00'; END
             """, token);
@@ -43,9 +43,9 @@ internal static class StagedWrite
             await Task.Delay(50, deadline.Token);
     }
 
-    internal static async Task RemoveAsync(bool postgres, string connection, CancellationToken token) =>
+    internal static async Task RemoveAsync(bool postgres, string connection, CancellationToken token, bool delivery = false) =>
         await ExecuteAsync(postgres, connection, """
             DROP TRIGGER hold_commit ON public.orcacore_checkpoints;
             DROP FUNCTION hold_commit();
-            """, "DROP TRIGGER commit_recovery.hold_commit", token);
+            """.Replace("orcacore_checkpoints", delivery ? "orcacore_outbox" : "orcacore_checkpoints"), "DROP TRIGGER commit_recovery.hold_commit", token);
 }

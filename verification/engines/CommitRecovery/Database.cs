@@ -26,7 +26,7 @@ internal static class Database
         return services.BuildServiceProvider();
     }
 
-    internal static async Task RunAsync(string provider, Evidence evidence, CancellationToken token)
+    internal static async Task RunAsync(string provider, Evidence evidence, CancellationToken token, bool deliveryOnly)
     {
         var postgres = provider == "postgres";
         await using IContainer database = postgres
@@ -87,8 +87,39 @@ internal static class Database
         await using (var b = Open(provider, connection))
         {
             foreach (var setup in a.GetServices<IHostedService>()) await setup.StartAsync(token);
-            await Race.AllAsync(a.GetRequiredService<IWorkflowEventStore>(), b.GetRequiredService<IWorkflowEventStore>(), evidence, token);
+            if (!deliveryOnly) await Race.AllAsync(a.GetRequiredService<IWorkflowEventStore>(), b.GetRequiredService<IWorkflowEventStore>(), evidence, token);
         }
+
+        foreach (bool committed in new[] { false, true })
+        {
+            var delivery = new Delivery(Guid.NewGuid());
+            await using (var writer = Open(provider, connection))
+            {
+                await delivery.PrepareAsync(writer, evidence, token);
+                if (!committed) await StagedWrite.InstallAsync(postgres, connection, token, delivery: true);
+                var pending = delivery.CommitAsync(writer, token);
+                if (committed) await pending;
+                else await StagedWrite.WaitAsync(postgres, connection, token);
+                await docker.Containers.KillContainerAsync(database.Id, new ContainerKillParameters { Signal = "KILL" }, token);
+                if (!committed)
+                {
+                    try
+                    {
+                        await pending.WaitAsync(TimeSpan.FromSeconds(20), token);
+                        throw new InvalidDataException("Interrupted transaction returned success");
+                    }
+                    catch (Exception ex) when (ex is System.Data.Common.DbException or IOException ||
+                        ex.InnerException is System.Data.Common.DbException) { }
+                }
+            }
+            if (!await docker.Containers.StartContainerAsync(database.Id, new ContainerStartParameters(), token))
+                throw new InvalidDataException("Database did not restart");
+            connection = await ConnectAsync();
+            if (!committed) await StagedWrite.RemoveAsync(postgres, connection, token, delivery: true);
+            await using var reader = Open(provider, connection);
+            await delivery.RecoverAsync(reader, evidence, committed, token);
+        }
+        if (deliveryOnly) return;
 
         foreach (int target in Enumerable.Range(1, 7))
         foreach (var phase in Enum.GetValues<Boundary>())

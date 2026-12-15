@@ -10,6 +10,7 @@ on:
       - 'verification/engines/StorageProperties/**'
       - 'verification/engines/ConfirmationProperties/**'
       - 'verification/tla/LeaseRepair/**'
+      - 'verification/tla/AtomicDelivery/**'
       - 'verification/engines/StartProperties/**'
       - 'verification/tla/StartWait/**'
       - 'verification/engines/PageProperties/**'
@@ -46,6 +47,7 @@ on:
       - 'verification/engines/StorageProperties/**'
       - 'verification/engines/ConfirmationProperties/**'
       - 'verification/tla/LeaseRepair/**'
+      - 'verification/tla/AtomicDelivery/**'
       - 'verification/engines/StartProperties/**'
       - 'verification/tla/StartWait/**'
       - 'verification/engines/PageProperties/**'
@@ -182,6 +184,9 @@ jobs:
       - name: Check LeaseRepair safety and controls
         shell: pwsh
         run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/LeaseRepair -ModuleName LeaseRepair -OutputDirectory .codex-run/LeaseRepair
+      - name: Check AtomicDelivery safety and controls
+        shell: pwsh
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/AtomicDelivery -ModuleName AtomicDelivery -OutputDirectory .codex-run/AtomicDelivery
       - name: Explore two-owner safety, progress and controls
         shell: pwsh
         run: ./verification/tla/dag-execution/Invoke-DagExecution.ps1 -OutputDirectory .codex-run/dag-execution

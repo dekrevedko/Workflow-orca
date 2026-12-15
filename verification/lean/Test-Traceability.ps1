@@ -6,6 +6,8 @@ Set-StrictMode -Version Latest
 $repo = (Resolve-Path "$PSScriptRoot/../..").Path
 $spec = "$repo/openspec/changes/verify-dag-execution-contract/specs"
 $requirements = @{
+    Publish = @("$repo/openspec/specs/durable-runtime/spec.md", 'Durable publish uses the transactional outbox')
+    Inbox = @("$repo/openspec/specs/durable-runtime/spec.md", 'Pending inbox matching is atomic and ordered')
     Lease = @("$repo/openspec/specs/durable-runtime/spec.md", 'Durable leases are lexical occurrence-owned obligations')
     Governance = @("$repo/openspec/specs/durable-runtime/spec.md", 'Durable resource governance is one serialized provider aggregate')
     Checkpoint = @("$repo/openspec/specs/durable-runtime/spec.md", 'Coherent execution loads bind versioned checkpoint positions')
@@ -62,5 +64,5 @@ foreach ($row in $rows) {
     Assert-Method $implementation $true
     Assert-Method $test $false
 }
-if ($index -ne 46) { throw 'Incomplete guarantee inventory' }
+if ($index -ne 48) { throw 'Incomplete guarantee inventory' }
 Write-Host "Resolved $index evidence rows and $($proofs.Count) audited theorem declarations."

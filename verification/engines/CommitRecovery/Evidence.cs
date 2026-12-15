@@ -33,6 +33,11 @@ internal sealed class Evidence(Process lean, CancellationToken token)
     private async Task<int[]> Query(IEnumerable<Write> writes)
     {
         int[] input = [18, 3, .. writes.SelectMany(w => new[] { w.Version, w.Code, w.Result })];
+        return await PredictAsync(input);
+    }
+
+    internal async Task<int[]> PredictAsync(int[] input)
+    {
         await lean.StandardInput.WriteLineAsync(JsonSerializer.Serialize(input));
         var line = await lean.StandardOutput.ReadLineAsync(token);
         return JsonSerializer.Deserialize<int[]>(line ?? throw new EndOfStreamException()) ?? throw new InvalidDataException();
