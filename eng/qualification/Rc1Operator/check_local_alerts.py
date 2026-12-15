@@ -1,4 +1,4 @@
-"""Deliver live RC1 operator signals to an isolated, loopback-only test receiver."""
+"""Deliver operator signals from a pinned release feed to an isolated loopback receiver."""
 import argparse
 import hashlib
 import json
@@ -37,7 +37,7 @@ def harness_hashes():
     return {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in files}
 
 
-def run(feed, directory, fail_first):
+def run(feed, directory, fail_first, version, record):
     hashes = harness_hashes()
     directory.mkdir(parents=True, exist_ok=False)
     output = directory / "results"
@@ -46,6 +46,8 @@ def run(feed, directory, fail_first):
     received = []
     errors = []
     attempts = ([EXPECTED[0]] if fail_first else []) + EXPECTED
+    release_args = (["-Optimized"] if version == "1.0.0-rc.1"
+                    else ["-Version", version, "-ReleaseRecordDirectory", str(record)])
 
     class Sink(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -77,7 +79,7 @@ def run(feed, directory, fail_first):
             subprocess.run([
                 "pwsh", "-NoProfile", "-File", str(ROOT / "eng/qualification/Invoke-Rc1WorkerLoss.ps1"),
                 "-PackageDirectory", str(feed), "-EvidenceDirectory", str(output),
-                "-Optimized", "-OperatorDrill", "-LocalAlerts", "-Image", IMAGE,
+                *release_args, "-OperatorDrill", "-LocalAlerts", "-Image", IMAGE,
             ], env=env, check=True, cwd=ROOT)
         finally:
             server.shutdown()
@@ -88,7 +90,7 @@ def run(feed, directory, fail_first):
         raise ValueError("Unexpected alert receipts")
     receipt = json.loads((output / "operator.json").read_bytes())
     log = (output / "operator.log").read_bytes()
-    source = json.loads((PIN / "build.json").read_bytes())["source"]
+    source = json.loads((record / "build.json").read_bytes())["source"]
     if (receipt["source"] != source or not receipt["passed"] or receipt["image"] != IMAGE
             or hashlib.sha256(log).hexdigest() != receipt["logSha256"].lower()):
         raise ValueError("Drill receipt mismatch")
@@ -112,9 +114,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("feed", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--version", choices=("1.0.0-rc.1", "1.0.0-rc.2"), default="1.0.0-rc.1")
+    parser.add_argument("--release-record-directory", type=Path)
     args = parser.parse_args()
+    if (args.version != "1.0.0-rc.1") != (args.release_record_directory is not None):
+        parser.error("--release-record-directory is required for RC2 qualification and unavailable with RC1")
+    record = PIN
+    if args.release_record_directory is not None:
+        record = args.release_record_directory.resolve()
+        if not all((record / name).is_file() for name in ("build.json", "SHA256SUMS")):
+            parser.error("--release-record-directory must contain build.json and SHA256SUMS")
     feed = args.feed.resolve(strict=True)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
-    reports = [run(feed, output / name, retry) for name, retry in [("normal", False), ("retry", True)]]
+    reports = [run(feed, output / name, retry, args.version, record)
+               for name, retry in [("normal", False), ("retry", True)]]
     write_json(output / "local-alerts.json", reports)
