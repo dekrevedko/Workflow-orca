@@ -61,7 +61,7 @@ try {
     $manifest = Join-Path $evidence 'run.json'
     $info | ConvertTo-Json | Set-Content $manifest
     if ($Suite -in 'Properties','All') {
-        foreach ($project in 'AppendProperties','LeaseProperties','WaitProperties','RecoveryProperties','StartProperties','RetentionProperties') {
+        foreach ($project in 'AppendProperties','LeaseProperties','WaitProperties','RecoveryProperties','StartProperties','ConfirmationProperties','RetentionProperties') {
             Invoke-CheckedDotnet @('build', "verification/engines/$project", '-c','Release') "$project-build"
         }
         Test-GeneratedHistory WaitProperties 'continuation deliveries differ'
@@ -71,6 +71,7 @@ try {
         Test-GeneratedHistory AppendProperties 'Only the replacement may settle' '--competition'
         Test-GeneratedHistory RecoveryProperties 'retry did not reach the second wait'
         Test-GeneratedHistory StartProperties 'duplicate wait registration'
+        Test-GeneratedHistory ConfirmationProperties 'accepted mismatched ticket'
         Test-GeneratedHistory RetentionProperties 'sweep at expiry: expected cleanup'
     }
     if ($Suite -in 'Protocols','All') {

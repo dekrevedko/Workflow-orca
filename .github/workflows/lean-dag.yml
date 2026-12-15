@@ -8,6 +8,8 @@ on:
       - 'verification/engines/RecoveryProperties/**'
       - 'verification/engines/CommitRecovery/**'
       - 'verification/engines/StorageProperties/**'
+      - 'verification/engines/ConfirmationProperties/**'
+      - 'verification/tla/LeaseRepair/**'
       - 'verification/engines/StartProperties/**'
       - 'verification/tla/StartWait/**'
       - 'verification/engines/PageProperties/**'
@@ -42,6 +44,8 @@ on:
       - 'verification/engines/RecoveryProperties/**'
       - 'verification/engines/CommitRecovery/**'
       - 'verification/engines/StorageProperties/**'
+      - 'verification/engines/ConfirmationProperties/**'
+      - 'verification/tla/LeaseRepair/**'
       - 'verification/engines/StartProperties/**'
       - 'verification/tla/StartWait/**'
       - 'verification/engines/PageProperties/**'
@@ -175,6 +179,9 @@ jobs:
       - name: Check StartWait safety and controls
         shell: pwsh
         run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/StartWait -ModuleName StartWait -OutputDirectory .codex-run/StartWait
+      - name: Check LeaseRepair safety and controls
+        shell: pwsh
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/LeaseRepair -ModuleName LeaseRepair -OutputDirectory .codex-run/LeaseRepair
       - name: Explore two-owner safety, progress and controls
         shell: pwsh
         run: ./verification/tla/dag-execution/Invoke-DagExecution.ps1 -OutputDirectory .codex-run/dag-execution

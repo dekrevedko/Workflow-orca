@@ -15,7 +15,7 @@ $requirements = @{
     Admission = @("$spec/dag-execution-verification/spec.md", 'Integrated execution preserves admission authority')
     Outcomes = @("$spec/dag-execution-verification/spec.md", 'Committed outcomes survive cancellation and recovery')
 }
-$files = @(Get-ChildItem "$repo/src","$repo/tests","$PSScriptRoot/Compare","$repo/verification/engines/RecoveryProperties","$repo/verification/engines/CommitRecovery","$repo/verification/engines/PageProperties","$repo/verification/engines/StorageProperties" -Recurse -File -Filter '*.cs' |
+$files = @(Get-ChildItem "$repo/src","$repo/tests","$PSScriptRoot/Compare","$repo/verification/engines/RecoveryProperties","$repo/verification/engines/CommitRecovery","$repo/verification/engines/ConfirmationProperties","$repo/verification/engines/PageProperties","$repo/verification/engines/StorageProperties" -Recurse -File -Filter '*.cs' |
     Where-Object { $_.FullName -notmatch '[/\\](bin|obj)[/\\]' })
 function Assert-Method([string]$symbol, [bool]$production) {
     $name, $method = $symbol -split '\.(?=[^.]+$)', 2
@@ -62,5 +62,5 @@ foreach ($row in $rows) {
     Assert-Method $implementation $true
     Assert-Method $test $false
 }
-if ($index -ne 43) { throw 'Incomplete guarantee inventory' }
+if ($index -ne 46) { throw 'Incomplete guarantee inventory' }
 Write-Host "Resolved $index evidence rows and $($proofs.Count) audited theorem declarations."

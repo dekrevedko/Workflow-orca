@@ -53,3 +53,6 @@ assert that the test covers every hypothesis of the theorem.
 | G41 | Governance | Ordered reconstruction preserves the last logical record | Storage.latest_matches_replay | PostgreSqlResourceGovernanceStore.LoadLatestAsync | PostgreSqlResourceGovernanceCertificationTests.RepeatedBytesAreSharedWithoutChangingHistoryOrDependingOnHistoryForTheHead |
 | G42 | Lease | On a stable snapshot each page matches scalar discovery | Pages.stable_page | LeaseCheckpointReader.ReadAsync | PageChecks.CompareAsync |
 | G43 | Lease | Arbitrary page splits preserve candidate order and omit missing checkpoints | Pages.split_pages | LeaseCheckpointReader.ReadAsync | PageChecks.CompareAsync |
+| G44 | Governance | Pool transfer conserves capacity | Lease.conserved | InMemoryResourcePoolStore.ConfirmAndReleaseAsync | Reconciliation.CompareAsync |
+| G45 | Lease | A retained winner prevents a second release | Lease.no_second_release | InMemoryResourcePoolStore.ConfirmAndReleaseAsync | Reconciliation.CompareAsync |
+| G46 | Lease | A quarantine closes only with the complete matching grant | Lease.quarantine_guard | DurableResourceLeaseRecovery.CanCloseQuarantinedLease | Reconciliation.CompareAsync |

@@ -22,12 +22,20 @@ Use **-Suite All -Extended** to run all four suites with both FsCheck seeds. Onl
 | Durable claims | [LeaseProperties](LeaseProperties/Program.cs) and durable-continuation-lease | Reclaim, retry, release and terminal disposition of one retained continuation |
 | Durable restart | [RecoveryProperties](RecoveryProperties/README.md) and durable-stop-handoff | Reopen from persisted ports at three committed boundaries. Compare timer, duplicate input, retry, cancellation and completion with uninterrupted execution |
 | Durable writes | [AppendProperties](AppendProperties/README.md), [DurableProbe](DurableProbe/Program.cs) and durable-continuation-overlap | Expected-version conflict, replay and two competing writers. Only the winning timer and outbox effect should be claimable |
+| Durable starts | [StartProperties](StartProperties/README.md) and StartWait | Competing compatible starts, interruption, conflicting waits and stale observation callbacks |
+| Lease confirmations | [ConfirmationProperties](ConfirmationProperties/README.md) and LeaseRepair | Ticket identity, winner binding, capacity conservation and recovery after publication gaps |
+
+The [Lean workflow](../../.github/workflows/lean-dag.yml) also runs
+[commit recovery](CommitRecovery/README.md), [shared storage](StorageProperties/README.md)
+and [checkpoint discovery](PageProperties/README.md). The independent driver,
+provider and protocol checks have different bounds. See each guide for the
+assumptions and replay commands.
 
 [Coverage and limits](Coverage.md) maps the wider roadmap to existing qualification and identifies the separately owned DAG and deferred saga work. The [protocol runner](Invoke-ProtocolChecks.ps1) selects 26 profiles across seven existing models. Normal searches must complete. Witnesses and mutations must violate the designated predicate. Use the [two-observer wait checks](../tla/wait-ownership/full-bound-results.md#reproduce) for wider wait qualification. The original joint SafetySmall experiment timed out at 300 seconds.
 
 ## Reproduce a failure
 
-Properties uses FsCheck 3.6.0 with seed 12345 and odd gamma 67891. Extended adds 971 and 31729. Each of the seven properties includes a deliberate fault. The runner requires exit 1, the intended mismatch and a reduced example for each control. A build error cannot satisfy a control. Use the last-step seed, gamma and size for single-case replay. For example, these intentional failures should reduce to a stale release against a second claim.
+Properties uses FsCheck 3.6.0 with seed 12345 and odd gamma 67891. Extended adds 971 and 31729. Each of the nine properties includes a deliberate fault. The runner requires exit 1, the intended mismatch and a reduced example for each control. A build error cannot satisfy a control. Use the last-step seed, gamma and size for single-case replay. For example, these intentional failures should reduce to a stale release against a second claim.
 
 ~~~powershell
 dotnet run -c Release --project verification/engines/LeaseProperties -- --negative-control

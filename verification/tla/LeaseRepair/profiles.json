@@ -1,0 +1,50 @@
+[
+  {
+    "name": "Safety",
+    "kind": "normal",
+    "config": "Safety.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Progress",
+    "kind": "normal",
+    "config": "Progress.cfg",
+    "expected": ""
+  },
+  {
+    "name": "CrashRepair",
+    "kind": "witness",
+    "config": "CrashRepair.cfg",
+    "expected": "NoCrashRepair"
+  },
+  {
+    "name": "NoFairness",
+    "kind": "assumption",
+    "config": "NoFairness.cfg",
+    "expected": "Repair"
+  },
+  {
+    "name": "Reuse",
+    "kind": "mutation",
+    "config": "Reuse.cfg",
+    "expected": "Binding"
+  },
+  {
+    "name": "Foreign",
+    "kind": "mutation",
+    "config": "Foreign.cfg",
+    "expected": "Agreement"
+  },
+  {
+    "name": "DoubleRelease",
+    "kind": "mutation",
+    "config": "DoubleRelease.cfg",
+    "expected": "Capacity"
+  },
+  {
+    "name": "NoFence",
+    "kind": "mutation",
+    "config": "NoFence.cfg",
+    "expected": "Fresh"
+  }
+]
