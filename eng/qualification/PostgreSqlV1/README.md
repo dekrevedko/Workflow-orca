@@ -48,7 +48,10 @@ default runs two fresh repetitions sequentially. Each gets its own PostgreSQL
 container and loopback port. `-Repetitions 1` runs a diagnostic repeat. The runner
 retains failure logs and removes each container and its anonymous volume.
 
-For a sustained run, add `-Repetitions 1 -SoakMinutes 60`. The same workers and
+For a one-hour run, add `-Repetitions 1 -SoakMinutes 60`. For an extended local
+campaign use `-Repetitions 1 -SoakMinutes 360` (six hours). The local limit is 720
+minutes. The hosted RC1 job keeps its one-hour duration and 95-minute timeout.
+The same workers and
 database process consecutive 48-run windows. Every window must pass independently.
 A throughput or latency miss fails the run after the recovery measurement so the
 log retains both outcomes. Integrity failures still stop the run immediately.
