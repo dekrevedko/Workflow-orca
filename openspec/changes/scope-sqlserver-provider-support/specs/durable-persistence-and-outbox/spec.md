@@ -1,7 +1,13 @@
 ## MODIFIED Requirements
 
 ### Requirement: First-release provider ownership and schemas are exact
-The first release SHALL ship exactly the InMemory development provider, the PostgreSQL production target and the experimental SQL Server provider named by the package manifest. Provisional RabbitMQ, Redis, shared Relational,
+The first release SHALL ship exactly the InMemory development provider, the PostgreSQL production target and the experimental SQL Server provider named by the package manifest.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** certifying a provider transaction or recovery path against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Provisional RabbitMQ, Redis, shared Relational,
 and ZeroMQ provider projects, inactive tests, SDK dependencies, packages, and orphan source roots
 SHALL be absent. Broker-specific mapping SHALL remain application/companion-owned through
 `IWorkflowEventDispatcher`. PostgreSQL and SQL Server SHALL each implement the complete current split
@@ -39,7 +45,13 @@ SQL Server SHALL continue to implement and certify the full durable role on real
 Provider/host operator projections SHALL expose pending, retryable, claimed, permanent-failure, and
 poison counts separately for internal continuations and external application events, together with
 stream growth, checkpoint count/lag, and active-instance pressure required by the canonical
-management and observability contracts. Corresponding BCL observable gauges SHALL derive from the
+management and observability contracts.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** certifying a provider transaction or recovery path against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Corresponding BCL observable gauges SHALL derive from the
 same authoritative projections within the documented scrape interval without adding public
 application enumeration or `Statistics()` APIs. Durable aggregate projection writes SHALL record
 runtime-owned last activity from committed progress. A host/operator sweep SHALL explicitly refresh

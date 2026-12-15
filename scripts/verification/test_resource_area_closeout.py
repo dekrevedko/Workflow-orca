@@ -216,9 +216,9 @@ def main():
     require(len(names) == len(set(names)) == 329, 'exact current Infrastructure identities')
     infrastructure = assert_trx(out/'guards/guards.trx', names)
     native(['pwsh', '-NoProfile', '-Command', "$ErrorActionPreference = 'Stop'; openspec --version; exit $LASTEXITCODE"], out/'openspec-version.log', repo)
-    require((out/'openspec-version.log').read_text(encoding='utf-8-sig').strip() == '1.6.0', 'pinned OpenSpec CLI 1.6.0')
+    require((out/'openspec-version.log').read_text(encoding='utf-8-sig').strip() == '2.4.0', 'pinned OpenSpec CLI 2.4.0')
     native(['pwsh', '-NoProfile', '-Command', "$ErrorActionPreference = 'Stop'; openspec validate --all --strict; exit $LASTEXITCODE"], out/'strict.log', repo)
-    strict_items = 45
+    strict_items = 49
     require(f'Totals: {strict_items} passed, 0 failed ({strict_items} items)' in
         (out/'strict.log').read_text(encoding='utf-8-sig'), f'{strict_items} strict items')
     ordinary_out = out/'ordinary'; ordinary_out.mkdir(); regressions = ordinary(repo, ordinary_out)

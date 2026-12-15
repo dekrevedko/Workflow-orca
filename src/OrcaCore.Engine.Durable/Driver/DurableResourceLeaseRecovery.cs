@@ -10,7 +10,8 @@ namespace OrcaCore.Engine.Durable.Driver;
 internal sealed class DurableResourceLeaseRecovery(
     DurableCommandProcessor processor,
     IWorkflowProjectionStore projections,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>? batch = null)
 {
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
 
@@ -238,13 +239,14 @@ internal sealed class DurableResourceLeaseRecovery(
         for (var retry = 0; retry < 8; retry++)
         {
             var conflict = false;
-            var candidates = (await LoadLeaseRecordsAsync(cancellationToken).ConfigureAwait(false))
-                .Where(record =>
-                    record.InstanceId.Equals(instanceId) &&
-                    record.Obligation.LeasePhase == nameof(DurableLeaseObligationPhase.Quarantined))
-                .ToArray();
-            foreach (var candidate in candidates)
+            // A start reconciles only this instance. Confirmation still needs
+            // discovery across all owners to reject a foreign confirmation ID.
+            var checkpoint = await processor.EventStore.LoadCheckpointAsync(instanceId, cancellationToken)
+                .ConfigureAwait(false);
+            if (!checkpoint.HasValue) return reconciled;
+            foreach (var candidate in ReadLeaseRecords(instanceId, checkpoint.Value))
             {
+                if (candidate.Obligation.LeasePhase != nameof(DurableLeaseObligationPhase.Quarantined)) continue;
                 var token = LeaseProtectionToken.Parse(
                     candidate.Obligation.ProtectionToken ??
                     throw new InvalidOperationException(
@@ -319,36 +321,24 @@ internal sealed class DurableResourceLeaseRecovery(
     {
         var snapshots = await projections.ListLeaseRecoveryCandidatesAsync(cancellationToken).ConfigureAwait(false);
         var records = new List<LeaseRecord>();
-        foreach (var snapshot in snapshots)
-        {
-            var checkpoint = await processor.EventStore.LoadCheckpointAsync(
-                snapshot.InstanceId,
-                cancellationToken).ConfigureAwait(false);
-            if (!checkpoint.HasValue ||
-                checkpoint.Value.ContentType != DurableExecutionEnvelopeV2.ContentType)
-            {
-                continue;
-            }
-
-            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
-            for (var index = 0; index < envelope.OwnedObligations.Count; index++)
-            {
-                var obligation = envelope.OwnedObligations[index];
-                if (obligation.Kind == DurableOwnedObligationKind.Resource &&
-                    obligation.ProtectionToken is not null)
-                {
-                    records.Add(new LeaseRecord(
-                        snapshot.InstanceId,
-                        checkpoint.Value.StreamVersion,
-                        envelope,
-                        obligation,
-                        checkpoint.Value.RuntimeState.ActiveResourceTickets,
-                        index));
-                }
-            }
-        }
+        await foreach (var (snapshot, checkpoint) in LeaseCheckpointReader.ReadAsync(
+                           processor.EventStore, snapshots, batch, cancellationToken).ConfigureAwait(false))
+            records.AddRange(ReadLeaseRecords(snapshot.InstanceId, checkpoint));
 
         return records;
+    }
+
+    private static IEnumerable<LeaseRecord> ReadLeaseRecords(InstanceId instanceId, CheckpointWrite checkpoint)
+    {
+        if (checkpoint.ContentType != DurableExecutionEnvelopeV2.ContentType) yield break;
+        var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+        for (var index = 0; index < envelope.OwnedObligations.Count; index++)
+        {
+            var obligation = envelope.OwnedObligations[index];
+            if (obligation.Kind == DurableOwnedObligationKind.Resource && obligation.ProtectionToken is not null)
+                yield return new LeaseRecord(instanceId, checkpoint.StreamVersion, envelope, obligation,
+                    checkpoint.RuntimeState.ActiveResourceTickets, index);
+        }
     }
 
     private sealed record LeaseRecord(

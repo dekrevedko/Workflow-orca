@@ -40,7 +40,7 @@ public sealed class DagStreamIdentitySliceGuards
         var projected = Directory.EnumerateDirectories(Path.Combine(root, "openspec", "specs"))
             .Select(directory => Path.GetRelativePath(root, Path.Combine(directory, "spec.md")).Replace('\\', '/'))
             .ToDictionary(path => path, path => OpenSpecCorpusGuards.BeforeR07LegacyResizeCanonical(root, path,
-                Normalize(File.ReadAllText(Path.Combine(root, path)))), StringComparer.Ordinal);
+                Normalize(OpenSpec24History.ReadAllText(Path.Combine(root, path)))), StringComparer.Ordinal);
         var actual = Directory.EnumerateDirectories(Path.Combine(root, "openspec", "specs"))
             .Select(directory => Path.GetRelativePath(root, Path.Combine(directory, "spec.md")).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)
@@ -81,7 +81,7 @@ public sealed class DagStreamIdentitySliceGuards
         const string deltaPath = "openspec/changes/archive/2026-11-23-verify-ephemeral-wait-ownership-with-tla/specs/wait-ownership-model-verification/spec.md";
         var archived = Normalize(File.ReadAllText(Path.Combine(root, deltaPath)));
         Hash(archived).Should().Be("6e7fc12cff3640cc2d958978d317e503ae0b9613bdf788767bfc9f9cfba93ee2", "the six archived requirements retain the reviewed delta");
-        var canonical = Normalize(File.ReadAllText(Path.Combine(root, pilotPath)));
+        var canonical = Normalize(OpenSpec24History.ReadAllText(Path.Combine(root, pilotPath)));
         var sections = canonical.Split("## Requirements\n\n", StringSplitOptions.None);
         sections.Should().HaveCount(2);
         sections[1].Should().Be(
@@ -133,7 +133,7 @@ public sealed class DagStreamIdentitySliceGuards
         // still match the delta, but the unowned text must fail the whole-document guard.
         var unownedEdit = actual.ToArray();
         var target = Array.FindIndex(actual, row => row.Path == changedPaths[0]);
-        var approvedText = Normalize(File.ReadAllText(Path.Combine(root, changedPaths[0])));
+        var approvedText = Normalize(OpenSpec24History.ReadAllText(Path.Combine(root, changedPaths[0])));
         unownedEdit[target] = Content(changedPaths[0], "# Unreviewed preamble\n" + approvedText);
         Action drift = () => RequireSameInventory(expected, unownedEdit);
         drift.Should().Throw<InvalidDataException>().WithMessage($"*{changedPaths[0]}*");
@@ -421,7 +421,7 @@ public sealed class DagStreamIdentitySliceGuards
             var expected = Normalize(Git(root, "show", $"{baseCommit}:{path}")).TrimEnd('\n') + "\n";
             foreach (var change in changes)
             {
-                var delta = Normalize(File.ReadAllText(Path.Combine(
+                var delta = Normalize(OpenSpec24History.ReadAllText(Path.Combine(
                     OpenSpecCorpusGuards.ResolveChangeRecord(root, change), "specs", capability, "spec.md")));
                 delta.Should().StartWith("## ADDED Requirements\n\n");
                 expected += "\n" + delta["## ADDED Requirements\n\n".Length..].TrimEnd('\n') + "\n";

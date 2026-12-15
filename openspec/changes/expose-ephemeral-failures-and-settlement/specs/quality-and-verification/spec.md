@@ -3,7 +3,13 @@
 
 ### Requirement: Ephemeral original failures and settlement are behavior verified
 The owning tests SHALL exercise the exact public original-exception identity and
-passive settlement contracts with behavior-first controls. They SHALL cover both
+passive settlement contracts with behavior-first controls.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** evaluating acceptance evidence against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+They SHALL cover both
 retention-off and bounded-count modes, barriers for failure/terminal/physical
 settlement separation, single and multiple observers, local cancellation and
 Closed/Stopping/Completed/owner-disposal races. No polling or sleep-based timing

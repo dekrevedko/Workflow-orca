@@ -11,6 +11,12 @@ each exit.
 
 ### Support target
 
+The [RC1 decision](releases/1.0.0-rc.1/compatibility.md) fixes the support
+scope and public contract for qualification. Platform claims remain subject to
+the deployment evidence below. The [verification map](releases/1.0.0-rc.1/verification.md)
+distinguishes source tests from package checks. Follow the
+[operator walkthrough](releases/1.0.0-rc.1/operations.md) for recovery drills.
+
 | Surface | 1.0 target |
 | --- | --- |
 | Ephemeral | .NET 10 x64 on Windows Server 2025 and Ubuntu 24.04. Full trimming and Native AOT apply to the documented [ephemeral recipe](ephemeral-native-support.md). |
@@ -19,17 +25,18 @@ each exit.
 | Companion | The published core packages keep the integration boundary. The optional Kubernetes companion has local cluster evidence. EKS and managed-failover deployment qualify separately before any support claim. |
 | Persistence | Use fresh 1.0 schemas and same-version backup/restore for initial support. A preview-store migration, mixed-version live writers, and a different-version rollback require an explicitly qualified path. |
 
-- [ ] Approve the 1.0 support matrix. Start with .NET 10, ephemeral execution, and
+- [x] Approve the 1.0 support matrix. Start with .NET 10, ephemeral execution, and
   PostgreSQL-backed durable workflows and typed DAGs. Qualify PostgreSQL 17 first
   and name the host and database versions that receive support. Publish the
   development/test in-memory role and experimental SQL Server tier explicitly.
   Declare the bounded native ephemeral profiles and any companion deployment
   included in the release claim.
-- [ ] Freeze the application API, diagnostic and exception codes, and the
+- [x] Freeze the application API, diagnostic and exception codes, and the
   separately versioned advanced provider contract. Document changes that require
   a new workflow or DAG definition version and how 1.x deprecations will be
   handled. Compare the candidate's compiled public surface and package graph
   against the approved declarations.
+  [RC1 package and compiled API comparison](releases/1.0.0-rc.1/README.md)
 - [x] Select a fresh PostgreSQL schema for 1.0. Use same-version backup and
   restore with the recorded packages and workflow and DAG definitions. Preview
   state migration, mixed-version writers and cross-version restore require
@@ -78,12 +85,14 @@ each exit.
   pooled capacity conservation. Restore a PostgreSQL backup with admitted work and
   restart workers to reconcile its held and queued leases.
   [Mixed-load and fenced restore results](../eng/qualification/PostgreSqlV1/README.md#results-from-3980eaf7)
-- [ ] Walk the operator procedures for lost workers, poison, resource quarantine,
+- [x] Walk the [reference environment procedures](releases/1.0.0-rc.1/operations.md#reference-deployment-drills) for lost workers, poison, resource quarantine,
   trusted stop proof, database access, telemetry, and safe destructive operations.
-  Review the deployment's authentication, secret handling, and privileges. If EKS
+- [ ] Before approving each actual deployment, review authentication, secret handling,
+  privileges and [alert delivery](releases/1.0.0-rc.1/operations.md#staging-access-and-alert-delivery)
+  in that environment. If EKS
   is part of the support matrix, qualify its identity, deployment, and Job recovery
   in that environment.
-  [Companion evidence](../eng/qualification/KubernetesCompanion/README.md)
+  [Companion evidence](../eng/qualification/KubernetesCompanion/README.md) · [RC1 local drills and deployment exclusions](releases/1.0.0-rc.1/operations.md)
 
 ### Reference PostgreSQL workload and exit thresholds
 
@@ -125,6 +134,17 @@ They describe the sampled topology and workload. The backup result applies to a
 fenced logical snapshot and a pre-existing idempotent external sink. Live backup
 under writers, point-in-time recovery and nonzero loss windows need separate
 operator procedures and evidence.
+
+## RC1 qualification
+
+- [x] Independently verify the exact RC1 source and package set, six ephemeral
+  native configurations, compiled API, PostgreSQL load and fenced restore,
+  worker-loss trials and engine verification. [Decision and limits](releases/1.0.0-rc.1/README.md#independent-qualification-decision)
+- [x] Run the [short reference workload](releases/1.0.0-rc.1/operations.md#sustained-load) on both intended durable hosts with the original RC1 packages.
+- [x] Run the [full-hour campaign and fenced restore](releases/1.0.0-rc.1/operations.md#rebuilt-rc1) on both hosts with the rebuilt packages and preserve the failed attempts.
+- [x] Profile storage and repeat the [sustained load and restore campaign](releases/1.0.0-rc.1/operations.md#postgresql-scalability-rerun) with the optimized diagnostic packages. All three hosts passed.
+- [x] Independently qualify the [optimized package set](releases/1.0.0-rc.1/README.md#optimized-rc1) and pass every sustained window and the 60-second recovery limit on both hosts. [All three runs](releases/1.0.0-rc.1/operations.md#optimized-rc1-qualification) passed with the recorded hashes. Requalify if any package changes.
+- [x] Validate [local access and alert delivery](releases/1.0.0-rc.1/operations.md#local-access-and-alert-qualification) for the RC1 library prerelease. The release owner accepted the local deployment on December 14, 2026. Actual deployments retain their own access and alert checks.
 
 ## Stable package and publication gates
 

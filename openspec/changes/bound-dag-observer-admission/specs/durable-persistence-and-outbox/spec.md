@@ -3,7 +3,13 @@
 ### Requirement: DAG observer admission is bounded per run
 
 Providers SHALL serialize subscription admission, renewal and expiry against the effective clock
-and committed version of one run. A provider SHALL grant at most 64 live subscriptions per run
+and committed version of one run.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** certifying a provider transaction or recovery path against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+A provider SHALL grant at most 64 live subscriptions per run
 across host boots. A live registration with matching coordinates SHALL renew at capacity. An
 expired identity SHALL compete for a new slot. A new registration at the committed head and
 at capacity SHALL return CapacityExceeded without changing any existing registration or notice.

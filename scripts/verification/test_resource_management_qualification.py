@@ -9,9 +9,9 @@ from prepare_resource_management_probes import build_probes, capture_tree, curre
 from test_resource_management_evidence import verify_legacy, verify_latest_read_cut, verify_detached, verify_integrity, verify_retry_hosted, verify_admission_and_age
 from test_resource_settlement_qualification import ROOT, NS, assert_trx, assert_compile
 
-RUNTIME_SHA = 'def78ddbca846685c335e013620956baa0949538d17d49580587662da696a4aa'
+RUNTIME_SHA = '787bab0f8e89c22acfcd86507cdd1c3e062e9be66c67c7e7e68f5188535f800e'
 MODEL_SHA = '9ac3e6ca8ee26cae1c70e2928d5f49703762e300fe43b2f7d326cf3bc81c1c79'
-CONTROL_SHA = '78940158007a1718babe66c6ece79e1f27353e548eae4ac9f251067de8a7c528'
+CONTROL_SHA = '305d45178e94f5ff1ef77a59e18b7410727fd26f53db65df4a58a88f0a38b272'
 
 
 def sha(path):
@@ -30,10 +30,10 @@ def native(arguments, log, *, env=None, timeout=1200):
 
 
 def check_inventory(registry):
-    assert registry['schemaVersion'] == 1 and registry['case'] == 'R07' and registry['activeRows'] == 96
+    assert registry['schemaVersion'] == 1 and registry['case'] == 'R07' and registry['activeRows'] == 97
     groups = registry['groups']; assert [g['id'] for g in groups] == ['Hosting', 'InMemory', 'PostgreSql', 'SqlServer']
-    assert [len(g['names']) for g in groups] == [22, 20, 26, 28]
-    assert len({(g['project'], name) for g in groups for name in g['names']}) == 96
+    assert [len(g['names']) for g in groups] == [22, 20, 27, 28]
+    assert len({(g['project'], name) for g in groups for name in g['names']}) == 97
     assert sum(len(g['excluded']) for g in groups) == 3
     assert all(e['name'].endswith('.MeasureConcurrentResizeBurst') for g in groups for e in g['excluded'])
     inputs = registry['sourceInputs'] + registry['bookkeepingInputs']
@@ -90,14 +90,14 @@ def runtime(registry, output, builds):
         if group['id'] != 'Hosting': stage_identities(cell / 'native.trx', cell, builds)
         results.append({'id': group['id'], 'discovery': discovery, **result})
         print(group['id'], result['passed'], 'exact native rows passed', flush=True)
-    assert sum(p['passed'] for p in results) == 96
+    assert sum(p['passed'] for p in results) == 97
     legacy = verify_legacy(output, builds); verify_latest_read_cut(output); verify_detached(output); verify_integrity(output); verify_retry_hosted(output)
     verify_admission_and_age(output)
     assert_compile(registry['exclusionProject'], [], registry['excludedSources'], output / 'excluded-compile.json')
     old_directory = Path(next(p['ageWorker']['directory'] for p in legacy if p['provider'] == 'InMemory'))
     wires = current_wire_roundtrips(builds, old_directory, output / 'CurrentWire')
     assert len(wires) == 3
-    return {'runtime': results, 'rows': 96, 'isolatedCurrentWireRegressions': wires}
+    return {'runtime': results, 'rows': 97, 'isolatedCurrentWireRegressions': wires}
 
 
 def verify_model_capture(captured, full_index, required):

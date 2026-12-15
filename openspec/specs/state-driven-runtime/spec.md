@@ -12,7 +12,13 @@ The state-driven runtime SHALL serialize execution per workflow instance so only
 - **THEN** the runtime commits their effects in a valid serialized order rather than allowing overlapping mutation
 
 ### Requirement: Interpreter executes control flow deterministically
-The runtime SHALL interpret each selected fiber through one linear instruction position. It SHALL
+The runtime SHALL interpret each selected fiber through one linear instruction position.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking state transitions against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+It SHALL
 represent supported nested `If` through explicit conditional continuations and supported root
 `Parallel`/`ForEach` through explicit single-entry/single-exit scopes. Equivalent fixed child
 inputs and results SHALL produce the same post-join state regardless of child completion
@@ -75,7 +81,13 @@ The runtime SHALL derive instance residency status from all nonterminal fibers. 
 - **THEN** the workflow instance transitions to `Waiting`
 
 ### Requirement: Runtime modes share execution semantics
-Ephemeral and durable execution SHALL consume the same compiled-plan model and SHALL implement the same fiber, scope, join, merge, cancellation, and terminal semantics for capabilities supported by both modes. Persistence residency and durable-only compatibility handling SHALL be the only mode-specific differences for those shared behaviors. Durable mode MAY enter `Parked` for definition, plan-fingerprint, envelope-version, poison, or unsupported-capability diagnostics; ephemeral mode SHALL instead report a typed definition-start or execution failure and SHALL NOT enter `Parked`.
+Ephemeral and durable execution SHALL consume the same compiled-plan model and SHALL implement the same fiber, scope, join, merge, cancellation, and terminal semantics for capabilities supported by both modes.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking state transitions against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Persistence residency and durable-only compatibility handling SHALL be the only mode-specific differences for those shared behaviors. Durable mode MAY enter `Parked` for definition, plan-fingerprint, envelope-version, poison, or unsupported-capability diagnostics; ephemeral mode SHALL instead report a typed definition-start or execution failure and SHALL NOT enter `Parked`.
 
 #### Scenario: Equivalent workflow runs in both modes
 - **WHEN** an equivalent supported definition receives the same branch results and external events in ephemeral and durable modes

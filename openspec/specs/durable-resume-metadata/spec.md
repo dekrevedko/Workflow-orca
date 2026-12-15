@@ -10,7 +10,13 @@ Preserve accepted metadata and trustworthy awaited payload binding through durab
 Both active-wait matching and buffered registration matching SHALL preserve the
 accepted event's own ID, name/version, correlation, original UTC occurrence,
 nullable original causation and fixed-codec payload through facts, pending state,
-checkpoint/reload and first eligible step consumption. Original time/cause SHALL
+checkpoint/reload and first eligible step consumption.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating a durable resume against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Original time/cause SHALL
 remain separate from matched fact identity, command causation and match time.
 Legacy records lacking the new original fields SHALL use null original cause and
 stored match time, never the current clock. Kernel matches without an inbound
@@ -27,7 +33,13 @@ envelope SHALL retain registered-wait fallback. [DR-062; AC-643]
 ### Requirement: Durable typed materialization uses the awaited nominal binding
 The exact owned wait obligation SHALL persist a versioned awaited nominal
 payload-type verifier or explicit payloadless marker, retained across pending
-reconciliation and all pre-consumption execution checkpoints. Durable resumed
+reconciliation and all pre-consumption execution checkpoints.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating a durable resume against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Durable resumed
 materialization SHALL check it before decoding. Structural legacy waits MAY use
 their exact trusted authored descriptor. Dynamic waits without trustworthy proof,
 payloadless waits with submitted bytes, malformed/unknown proof and authored-proof
@@ -53,7 +65,13 @@ guarantee is added. [DR-063; AC-644]
 ### Requirement: Retry parking commits exact resume consumption
 An entered attempt's retry transition SHALL consume its exact prior resume once
 in the same expected-version commit as positive-backoff timer parking and the
-resulting checkpoint. Before the retry timer fires, the prior pending resume SHALL
+resulting checkpoint.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating a durable resume against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Before the retry timer fires, the prior pending resume SHALL
 be absent from aggregate and checkpoint and its consumed fact SHALL be recorded
 once. A later retry/following step SHALL not re-expose that envelope. Ordinary
 structural Delay, budget yield and throttle queueing before eligible consumption
@@ -71,7 +89,13 @@ existing contracts. [DR-064; AC-645]
 ### Requirement: Durable metadata qualification states compatibility and review scope
 The change SHALL retain old-writer bytes, deterministic current-source metadata
 and journal assertions, representative source-removal failures, exact discovery and
-actual cold-process PostgreSQL/SQL Server proof before source qualification. It
+actual cold-process PostgreSQL/SQL Server proof before source qualification.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating a durable resume against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+It
 SHALL state public/persisted DTO changes and the legacy dynamic drain requirement
 in numbered requirements, phase/prerelease records and source mapping. Local,
 hosted, native, provider and mixed-version claims SHALL be limited to actual

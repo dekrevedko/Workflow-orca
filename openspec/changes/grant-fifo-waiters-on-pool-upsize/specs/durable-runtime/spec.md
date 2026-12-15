@@ -2,7 +2,13 @@
 
 ### Requirement: Capacity increases grant the eligible partition FIFO prefix
 
-A management resize that increases current capacity SHALL apply the capacity and reserve tickets for every eligible request in the grantable FIFO prefix in the same governance commit. The first live request whose complete requirements cannot fit SHALL block younger requests, including requests for a different pool. A promoted scoped owner SHALL still satisfy its workflow checkpoint admission fence at commit. On conflict the operation SHALL reread current state and recompute its grants. Replaying a committed operation SHALL create no additional tickets or generations.
+A management resize that increases current capacity SHALL apply the capacity and reserve tickets for every eligible request in the grantable FIFO prefix in the same governance commit.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** validating durable execution and recovery against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+The first live request whose complete requirements cannot fit SHALL block younger requests, including requests for a different pool. A promoted scoped owner SHALL still satisfy its workflow checkpoint admission fence at commit. On conflict the operation SHALL reread current state and recompute its grants. Replaying a committed operation SHALL create no additional tickets or generations.
 
 #### Scenario: Capacity increases while all pools are idle
 

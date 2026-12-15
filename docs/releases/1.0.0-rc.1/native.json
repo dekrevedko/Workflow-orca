@@ -1,0 +1,42 @@
+{
+  "run": 49075528032,
+  "source": "98036f1c81338b7f85e3dc75ba39b5059e559a67",
+  "cells": [
+    {
+      "os": "ubuntu-24.04",
+      "flavor": "aot",
+      "cases": 56,
+      "sha256": "3d6703cfeea78f8601b7344fef21f97ced227361f18d6cb4d73751d9d9ade05d"
+    },
+    {
+      "os": "ubuntu-24.04",
+      "flavor": "jit",
+      "cases": 84,
+      "sha256": "58c61028df03c49077727de02a37b5879854ac33161f6d249c369a019e67a19a"
+    },
+    {
+      "os": "ubuntu-24.04",
+      "flavor": "trimmed",
+      "cases": 56,
+      "sha256": "2b19ba62c86521636560ea8f9881fd30fdbb9acf329c9f9fe78e201ef5714f48"
+    },
+    {
+      "os": "windows-2025",
+      "flavor": "aot",
+      "cases": 56,
+      "sha256": "103efc189211409a3af0b3f0e8c0032a4b38cf0c8989f956479bbcc6483ebf4e"
+    },
+    {
+      "os": "windows-2025",
+      "flavor": "jit",
+      "cases": 84,
+      "sha256": "d21df2df06c4ee93c79d674007363eca139242fb928175f689fff84e74acd93c"
+    },
+    {
+      "os": "windows-2025",
+      "flavor": "trimmed",
+      "cases": 56,
+      "sha256": "ba0bfd1f927dc8c789a9801f9c3a262716ea597ac8e8df8a82bd92fafee5a6ef"
+    }
+  ]
+}

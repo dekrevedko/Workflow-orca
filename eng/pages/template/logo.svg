@@ -1,0 +1,6 @@
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="OrcaCore">
+  <rect width="64" height="64" fill="#09223e" rx="16"/>
+  <path fill="#76edda" d="M5 38Q12 25 28 23Q27 18 20 10Q36 12 39 23Q49 25 52 33Q53 26 60 25Q60 35 55 38Q59 43 58 49Q51 46 49 41Q28 57 5 38Z"/>
+  <path fill="#09223e" d="M5 38Q21 38 31 43Q36 44 46 40Q26 53 5 38Z"/>
+  <ellipse fill="#fff" cx="21" cy="31" rx="6" ry="2.8" transform="rotate(-20 21 31)"/>
+</svg>

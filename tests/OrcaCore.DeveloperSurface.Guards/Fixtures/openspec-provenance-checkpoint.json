@@ -1,9 +1,9 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 281,
-  "recordBytes": 74873,
-  "recordSha256": "1f2eeebe8af4e259290c38cb40ea140d09ad34efae1d665a39b8eb8623e22426",
+  "recordCount": 297,
+  "recordBytes": 78291,
+  "recordSha256": "227ec1562df2297dd8792074d6babae2644c220160fbba75be33e36770883f37",
   "semanticApprovalEligible": true,
   "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
@@ -24,6 +24,30 @@
       "count": 5,
       "disposition": "Verification obligations for executable DAG models and test evidence outside the product specification",
       "evidence": "verification/lean/PRODUCTION.md"
+    },
+    {
+      "capability": "durable-output-timer-verification",
+      "count": 1,
+      "disposition": "Regression evidence for the existing durable observation contract",
+      "evidence": "openspec/changes/verify-durable-output-timer-isolation/proposal.md"
+    },
+    {
+      "capability": "change-history-reconciliation",
+      "count": 2,
+      "disposition": "Planning obligations for historical evidence and archival integrity",
+      "evidence": "openspec/changes/reconcile-openspec-change-history/proposal.md"
+    },
+    {
+      "capability": "runtime-performance-qualification",
+      "count": 2,
+      "disposition": "Opt-in performance evidence with no change to runtime defaults",
+      "evidence": "openspec/changes/qualify-runtime-performance-and-contention/proposal.md"
+    },
+    {
+      "capability": "sqlite-durable-provider",
+      "count": 11,
+      "disposition": "Proposed single-owner provider pending contract review and explicit package admission",
+      "evidence": "openspec/changes/add-sqlite-durable-provider/proposal.md"
     },
     {
       "capability": "engine-verification-pilots",
@@ -218,11 +242,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 73,
-  "capabilityDirectoryBytes": 5877,
-  "capabilityDirectorySha256": "caa7d90759f38487e4fa2084927a208433fe92a93f261e008fcc988476c46f17",
-  "artifactPath": "openspec/changes/add-engine-verification-pilots/artifacts/verification-openspec-provenance-2026-12-11.md",
-  "artifactNormalizedSha256": "574f50008ed69d52b14a03300ea13394495657ac77b6e5e9d31b3da51ab9290e",
+  "capabilityDirectoryCount": 77,
+  "capabilityDirectoryBytes": 6238,
+  "capabilityDirectorySha256": "c71a5c7e1e7a8735f38c4f6c568bc03257012d166326a847e60eef09d129dfaa",
+  "artifactPath": "openspec/changes/reconcile-openspec-change-history/artifacts/engine-integration-openspec-provenance-2026-12-12.md",
+  "artifactNormalizedSha256": "88b41d7336a91675b90ff3f8bf8e672edef0d2e6289baf0e8b0f1808e228b93e",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

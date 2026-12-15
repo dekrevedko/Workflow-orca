@@ -1,7 +1,13 @@
 ## ADDED Requirements
 
 ### Requirement: Addressed DAG observers retain their first usable wake
-Each provider SHALL maintain at most one live provider-generated addressed ready notice per run, boot recipient and subscription. A successful registration or renewal at the committed head SHALL store its AfterVersion cursor and lease atomically with the version check. A behind-head request SHALL return AlreadyChanged with the current head and preserve the stored cursor and expiry. An ahead-of-head cursor or conflicting owner SHALL be rejected.
+Each provider SHALL maintain at most one live provider-generated addressed ready notice per run, boot recipient and subscription.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** certifying a provider transaction or recovery path against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+A successful registration or renewal at the committed head SHALL store its AfterVersion cursor and lease atomically with the version check. A behind-head request SHALL return AlreadyChanged with the current head and preserve the stored cursor and expiry. An ahead-of-head cursor or conflicting owner SHALL be rejected.
 
 An append crossing a live subscription cursor SHALL atomically preserve its first Pending, Retryable or Claimed generated notice whose version is strictly greater than that cursor. Preservation SHALL retain the ID, payload, state, dispatch attempt and lease. If the live notice version is at or behind the cursor, the append SHALL reuse its ID, replace its version and payload with the committed version, reset it to Pending, clear its lease and preserve its last attempt. The old claim SHALL fail acknowledgement, release and poison both before and after reclaim. In the absence of a live notice the append SHALL create a fresh Pending notice and preserve dispatched and poisoned history.
 

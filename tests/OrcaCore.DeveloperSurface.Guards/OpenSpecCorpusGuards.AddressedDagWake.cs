@@ -17,7 +17,7 @@ public sealed partial class OpenSpecCorpusGuards
     {
         const string delta = AddressedWakeRoot + "specs/durable-persistence-and-outbox/spec.md";
         var approved = DagFacadeApprovedHistory.TextAt(root, AddressedWakeProposal, delta);
-        NormalizeLineEndings(File.ReadAllText(Path.Combine(root, delta))).Should().Be(approved);
+        NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, delta))).Should().Be(approved);
         var verdict = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, AddressedWakeRoot, "artifacts/contract-approval.md")));
         Sha256(verdict).Should().Be("22b364e9745174f70e64be08e2eff74f491de0983af53c938e84cbd054a047f3");
         RunGit(root, "merge-base", "--is-ancestor", AddressedWakeProposal, "HEAD").ExitCode.Should().Be(0);
@@ -28,7 +28,7 @@ public sealed partial class OpenSpecCorpusGuards
             ValidateTaskReference(root, new(AddressedWakeChange, task, CompleteTaskState));
         foreach (var path in new[] { AddressedWakeCanonical, AddressedWakeNumbered, PrereleaseNotes })
         {
-            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+            var current = NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, path)));
             var beforeWake = BeforeAddressedWake(root, path, current);
             BeforeSqlSupport(root, path, beforeWake).Should().Be(DagFacadeApprovedHistory.TextAt(root, AddressedWakeProposal, path));
         }

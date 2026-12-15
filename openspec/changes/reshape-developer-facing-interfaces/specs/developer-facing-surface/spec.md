@@ -12,7 +12,13 @@ The system SHALL separate application, provider-authoring, runtime-protocol, and
 - **THEN** provider ports and certification contracts are available with only the declared runtime-protocol dependency and no engine implementation dependency
 
 ### Requirement: Implementation package boundaries use exact internal friends
-Compiler, execution-kernel, concrete engine, provider, and hosted-loop implementation types SHALL remain internal even when another first-release implementation package consumes them. Cross-assembly implementation access SHALL use only the exact reviewed product friends `OrcaCore` to `OrcaCore.Core`, `OrcaCore.Engine.Ephemeral`, and `OrcaCore.Engine.Durable` for application-owned internal authoring/runtime contracts; `OrcaCore.Core` to `OrcaCore.Engine.Ephemeral` and `OrcaCore.Engine.Durable`; `OrcaCore.Engine.Durable` to `OrcaCore.Durable.Hosting`; and `OrcaCore.Durable.Hosting` to `OrcaCore.Dag.Hosting`. Exact owning white-box test friends and the durable provider-certification barrier friend MAY inspect internals; acceptance, behavior-scenario, compile-fixture, and integration assemblies SHALL NOT. No other friend, public reflection bridge, or exported test helper SHALL exist. Friend grants SHALL NOT create reverse package references.
+Compiler, execution-kernel, concrete engine, provider, and hosted-loop implementation types SHALL remain internal even when another first-release implementation package consumes them.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** reviewing a public API or consumer against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Cross-assembly implementation access SHALL use only the exact reviewed product friends `OrcaCore` to `OrcaCore.Core`, `OrcaCore.Engine.Ephemeral`, and `OrcaCore.Engine.Durable` for application-owned internal authoring/runtime contracts; `OrcaCore.Core` to `OrcaCore.Engine.Ephemeral` and `OrcaCore.Engine.Durable`; `OrcaCore.Engine.Durable` to `OrcaCore.Durable.Hosting`; and `OrcaCore.Durable.Hosting` to `OrcaCore.Dag.Hosting`. Exact owning white-box test friends and the durable provider-certification barrier friend MAY inspect internals; acceptance, behavior-scenario, compile-fixture, and integration assemblies SHALL NOT. No other friend, public reflection bridge, or exported test helper SHALL exist. Friend grants SHALL NOT create reverse package references.
 
 #### Scenario: Engine consumes the shared execution kernel
 - **WHEN** either engine compiles against `OrcaCore.Core`
@@ -42,6 +48,12 @@ The application interface SHALL expose exactly the selected-mode members and sig
 - **THEN** implementation removes it rather than treating source existence as public approval
 
 ### Requirement: Deferred capabilities are documented without public placeholders
+Deferred capabilities SHALL remain outside the public surface as specified below.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** reviewing a public API or consumer against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 Public `RunExternalJob`, Saga, `WhenFirst`, public `RunChild` or `RunChildren`, nested `Parallel`, nested `While`, nested `ForEach`, durable lambda steps, definition-wide retry, failed-instance/step management retry, pause/resume/archive/purge, and workflow-authored `Cancel` SHALL be absent from v1 public assemblies while remaining recorded with rationale and re-entry criteria in the future-capability registry at `docs/specs/13-phasing-and-open-questions.md` §13.4 ("Future-capability registry"). Durable workflow-authored `Publish` and explicit definition-fanout routing SHALL exist only through the specified durable inbox/outbox contract and SHALL NOT revive any obsolete raw publish/fanout command or provider-shaped API. `WaitLong` and author `Yield` SHALL be removed concepts with no alias or tombstone.
 
 #### Scenario: Public absence baseline is inspected
@@ -53,6 +65,12 @@ Public `RunExternalJob`, Saga, `WhenFirst`, public `RunChild` or `RunChildren`, 
 - **THEN** its required semantics are approved through a new amendment before any public signature or compatibility obligation is introduced
 
 ### Requirement: Durable application use is protocol-free
+Applications SHALL use the typed surface below without implementing runtime protocols.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** reviewing a public API or consumer against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 The ordinary application interface SHALL consist of independently declared immutable typed definitions/references; explicit application-configuration registration; exact-reference handle lookup; resultless/resultful typed start and reopen handles; detached snapshot/root-state/output queries; cooperative cancellation request; fenced termination; and durable self-routing event acceptance without requiring callers to construct durable commands, command timestamps, serialized provider payloads, checkpoints, fibers, scopes, wait identities, or provider records. Workflow-instance enumeration, bulk selection/list/count/statistics, and deferred lifecycle operations SHALL be absent. Runtime and provider implementations MAY use internal keyed retrieval and committed target snapshots for event routing, reconciliation, fanout, and single-instance lookup, but that implementation capability SHALL NOT create a public enumeration or bulk-management facade.
 
 #### Scenario: Durable workflow completes after an event
@@ -72,7 +90,13 @@ The ordinary application interface SHALL consist of independently declared immut
 - **THEN** a definition-owning pump loads the exact bound definition and checkpoint, makes the instance runnable, and applies the event without requiring broker redelivery
 
 ### Requirement: Durable event acceptance has one closed acknowledgement boundary
-Both `IWorkflowEventIngress.AcceptAsync` overloads SHALL return `WorkflowEventAcceptanceResult`, the closed union of `Accepted`, `Duplicate`, and `Rejected(WorkflowEventAcceptanceRejection)`. `WorkflowEventAcceptanceRejection` SHALL be the closed union of `EventConflict`, `DirectInstanceNotFound`, `DirectInstanceTerminal`, `StartConflict(StartIdempotencyConflict)`, and `FanoutLimitExceeded`. Only `Accepted` and `Duplicate` SHALL mean OrcaCore durably owns the complete envelope and route intent and the broker MAY be acknowledged. A rejection SHALL commit neither ownership nor a partial fanout target set. Infrastructure, serialization, and cancellation failures SHALL complete exceptionally rather than masquerading as an acknowledgement-safe result. Event-identity deduplication SHALL precede current route-state evaluation, so an identical redelivery of an accepted event remains `Duplicate` after its target progresses or terminalizes.
+Both `IWorkflowEventIngress.AcceptAsync` overloads SHALL return `WorkflowEventAcceptanceResult`, the closed union of `Accepted`, `Duplicate`, and `Rejected(WorkflowEventAcceptanceRejection)`.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** reviewing a public API or consumer against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+`WorkflowEventAcceptanceRejection` SHALL be the closed union of `EventConflict`, `DirectInstanceNotFound`, `DirectInstanceTerminal`, `StartConflict(StartIdempotencyConflict)`, and `FanoutLimitExceeded`. Only `Accepted` and `Duplicate` SHALL mean OrcaCore durably owns the complete envelope and route intent and the broker MAY be acknowledged. A rejection SHALL commit neither ownership nor a partial fanout target set. Infrastructure, serialization, and cancellation failures SHALL complete exceptionally rather than masquerading as an acknowledgement-safe result. Event-identity deduplication SHALL precede current route-state evaluation, so an identical redelivery of an accepted event remains `Duplicate` after its target progresses or terminalizes.
 
 #### Scenario: Broker handler decides whether to acknowledge
 - **WHEN** a MassTransit, Rebus, SNS/SQS, RabbitMQ, or other handler forwards one valid self-routing envelope
@@ -87,7 +111,13 @@ Both `IWorkflowEventIngress.AcceptAsync` overloads SHALL return `WorkflowEventAc
 - **THEN** runtime-owned keyed retrieval MAY be used internally without exposing application enumeration, filtering, or bulk retrieval
 
 ### Requirement: Closed registration and start results retain a cast-free success path
-Workflow registration SHALL return a closed `Registered`/`HostIncompatible`/`Conflict` result, while workflow start and DAG registration/start operations SHALL retain their closed accepted-or-conflict or registered-or-conflict results so callers can inspect failure values and `WasExisting`. `DefinitionHostCompatibilityFailure` SHALL be a closed union of `EngineModeMismatch(WorkflowMode HostMode, WorkflowMode DefinitionMode)`, `MissingTransientPools(IReadOnlyList<TransientPoolName>)`, `MissingDurableResourcePools(IReadOnlyList<ResourcePoolName>)`, and `MissingWorkflowEventDispatcher`; missing-name lists SHALL be copied, distinct, and ordinal-sorted. Registration SHALL validate mode first, statically inspectable host capabilities second, and fingerprint conflict third without mutation. `WorkflowRegistrationResult<TDefinitionHandle>` and `WorkflowStartResult<TInstanceHandle>` SHALL expose `GetHandleOrThrow()` returning the registered/accepted handle. The common registry SHALL additionally expose four exact typed `GetRequiredHandle` overloads for already registered ephemeral/durable resultless/resultful references; lookup SHALL never register and an absent or stale exact reference SHALL throw `WorkflowDefinitionNotRegisteredException` with code `WF-DEFINITION-NOT-REGISTERED` carrying the requested reference's `DefinitionId`, `DefinitionVersion`, and `DefinitionFingerprint` as immutable structured properties. Host incompatibility SHALL throw `WorkflowDefinitionHostCompatibilityException` with fixed code `WF-DEFINITION-HOST-INCOMPATIBLE` carrying the failure; conflict paths SHALL throw `WorkflowDefinitionRegistrationConflictException` carrying `DefinitionRegistrationConflict` and `WorkflowStartIdempotencyConflictException` carrying `StartIdempotencyConflict`, respectively. `DagRegistrationResult<TRunInput>` and `DagStartResult` SHALL expose the same-named success projection and SHALL throw `DagDefinitionRegistrationConflictException` or `DagStartIdempotencyConflictException` carrying the corresponding closed conflict value. The helpers SHALL NOT replace or hide the inspectable result unions.
+Workflow registration SHALL return a closed `Registered`/`HostIncompatible`/`Conflict` result, while workflow start and DAG registration/start operations SHALL retain their closed accepted-or-conflict or registered-or-conflict results so callers can inspect failure values and `WasExisting`.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** reviewing a public API or consumer against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+`DefinitionHostCompatibilityFailure` SHALL be a closed union of `EngineModeMismatch(WorkflowMode HostMode, WorkflowMode DefinitionMode)`, `MissingTransientPools(IReadOnlyList<TransientPoolName>)`, `MissingDurableResourcePools(IReadOnlyList<ResourcePoolName>)`, and `MissingWorkflowEventDispatcher`; missing-name lists SHALL be copied, distinct, and ordinal-sorted. Registration SHALL validate mode first, statically inspectable host capabilities second, and fingerprint conflict third without mutation. `WorkflowRegistrationResult<TDefinitionHandle>` and `WorkflowStartResult<TInstanceHandle>` SHALL expose `GetHandleOrThrow()` returning the registered/accepted handle. The common registry SHALL additionally expose four exact typed `GetRequiredHandle` overloads for already registered ephemeral/durable resultless/resultful references; lookup SHALL never register and an absent or stale exact reference SHALL throw `WorkflowDefinitionNotRegisteredException` with code `WF-DEFINITION-NOT-REGISTERED` carrying the requested reference's `DefinitionId`, `DefinitionVersion`, and `DefinitionFingerprint` as immutable structured properties. Host incompatibility SHALL throw `WorkflowDefinitionHostCompatibilityException` with fixed code `WF-DEFINITION-HOST-INCOMPATIBLE` carrying the failure; conflict paths SHALL throw `WorkflowDefinitionRegistrationConflictException` carrying `DefinitionRegistrationConflict` and `WorkflowStartIdempotencyConflictException` carrying `StartIdempotencyConflict`, respectively. `DagRegistrationResult<TRunInput>` and `DagStartResult` SHALL expose the same-named success projection and SHALL throw `DagDefinitionRegistrationConflictException` or `DagStartIdempotencyConflictException` carrying the corresponding closed conflict value. The helpers SHALL NOT replace or hide the inspectable result unions.
 
 #### Scenario: Caller wants ordinary success flow
 - **WHEN** registration or start returns its success variant and the caller invokes `GetHandleOrThrow()`
@@ -110,7 +140,13 @@ Workflow registration SHALL return a closed `Registered`/`HostIncompatible`/`Con
 - **THEN** lookup throws `WorkflowDefinitionNotRegisteredException` carrying the requested definition id, version, and fingerprint and starts or registers nothing
 
 ### Requirement: Completion waits are notification-driven and race-free
-`WorkflowInstanceHandle<TOutput>.WaitForOutputAsync(CancellationToken cancellationToken = default)` SHALL return `ValueTask<TOutput>` containing the fixed-codec-detached output after successful completion or throw `WorkflowOutputUnavailableException` carrying terminal status and failure when the instance terminalizes without output. A same-named `ValueTask<TOutput>` convenience extension on `WorkflowStartResult<WorkflowInstanceHandle<TOutput>>` SHALL project through `GetHandleOrThrow()`. `DagRunHandle.WaitForTerminalAsync(CancellationToken cancellationToken = default)` SHALL return `ValueTask<DagRunSnapshot>` containing the detached terminal snapshot. Durable implementations SHALL use subscribe-then-recheck around the committed notification boundary so completion cannot be lost; these operations SHALL NOT poll. Caller cancellation SHALL cancel only the local wait and SHALL NOT cancel the workflow instance or DAG run.
+`WorkflowInstanceHandle<TOutput>.WaitForOutputAsync(CancellationToken cancellationToken = default)` SHALL return `ValueTask<TOutput>` containing the fixed-codec-detached output after successful completion or throw `WorkflowOutputUnavailableException` carrying terminal status and failure when the instance terminalizes without output.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** reviewing a public API or consumer against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+A same-named `ValueTask<TOutput>` convenience extension on `WorkflowStartResult<WorkflowInstanceHandle<TOutput>>` SHALL project through `GetHandleOrThrow()`. `DagRunHandle.WaitForTerminalAsync(CancellationToken cancellationToken = default)` SHALL return `ValueTask<DagRunSnapshot>` containing the detached terminal snapshot. Durable implementations SHALL use subscribe-then-recheck around the committed notification boundary so completion cannot be lost; these operations SHALL NOT poll. Caller cancellation SHALL cancel only the local wait and SHALL NOT cancel the workflow instance or DAG run.
 
 #### Scenario: Completion races wait subscription
 - **WHEN** output or DAG terminal state commits immediately before, during, or after wait subscription
@@ -132,6 +168,12 @@ No OrcaCore application, engine, hosting, DAG, provider-authoring, or runtime-pr
 - **THEN** it uses generic `StepOperationId`, event delivery, `LeaseProtectionToken`, and trusted stop confirmation rather than adding a Kubernetes-specific OrcaCore node
 
 ### Requirement: Hosting registration selects execution mode explicitly
+Hosting SHALL select the execution mode through the explicit registrations below.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** reviewing a public API or consumer against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
 Microsoft hosting SHALL expose exactly `AddOrcaCoreEphemeralEngine(EphemeralEngineHostOptions)`, `AddOrcaCoreDurableEngine(DurableEngineHostOptions)`, callback-only `AddOrcaCoreDurableEventIngress()`, development/test `AddOrcaCoreInMemoryDurableProvider()`, production `AddOrcaCorePostgreSqlDurableProvider(PostgreSqlDurableProviderOptions)`, production `AddOrcaCoreSqlServerDurableProvider(SqlServerDurableProviderOptions)`, and `OrcaCore.Dag.Hosting.AddOrcaCoreDag(DagHostOptions)` as role-selection entries. The engine entries SHALL return `OrcaCoreEphemeralEngineBuilder` and `OrcaCoreDurableEngineBuilder`; each builder's two resultless/resultful `AddWorkflow` overloads SHALL accept only already-built definitions for that mode and return the same builder for composition. `OrcaCore.Engine.Ephemeral` SHALL own `OrcaCore.Hosting.OrcaCoreEphemeralEngineServiceCollectionExtensions` and the ephemeral builder; `OrcaCore.Durable.Hosting` SHALL own `OrcaCore.Hosting.OrcaCoreDurableEngineServiceCollectionExtensions`, the durable builder, `IWorkflowEventIngress`, and `IWorkflowEventDispatcher`; provider and DAG extensions SHALL remain in their owning package-specific classes. No public extension class SHALL be split across assemblies. Registration SHALL validate programmatically constructed typed options immediately and freeze an immutable owned copy, SHALL be idempotent only for the same role/options, and SHALL reject conflicting duplicates. Before readiness or any progression loop starts, the engine SHALL preflight the complete staged workflow batch and install it atomically; exact duplicate identity/version/fingerprint entries SHALL be idempotent and any incompatibility/conflict SHALL leave the registry unchanged and start no loop. Host options SHALL NOT claim direct `IConfiguration` binder compatibility and v1 SHALL expose no public binder DTO, converter, configuration-section overload, catch-all `AddOrcaCore`, separate hosted-service toggle, implicit mode selection, serializer replacement hook, workflow/event assembly scan, or active superseded hosting scenario.
 
 #### Scenario: Ephemeral host is configured
@@ -179,7 +221,13 @@ Microsoft hosting SHALL expose exactly `AddOrcaCoreEphemeralEngine(EphemeralEngi
 - **THEN** none invokes catch-all `AddOrcaCore`, `AddOrcaCoreHostedServices`, a combined engine role, or another superseded registration path
 
 ### Requirement: Event integration is transport neutral
-The public durable integration boundary SHALL expose a self-routing `IWorkflowEventIngress` and an application-shaped `IWorkflowEventDispatcher` without referencing MassTransit, Rebus, SNS, SQS, RabbitMQ, or any other broker SDK. `Accepted` or identical `Duplicate` ingress results SHALL mean OrcaCore durably owns the normalized event and the broker handler may acknowledge it. Every `Rejected(WorkflowEventAcceptanceRejection)` result SHALL commit no ownership of the submitted envelope. The dispatcher SHALL expose exactly `ValueTask<WorkflowEventDispatchResult> DispatchAsync(WorkflowOutboundEvent outboundEvent, CancellationToken cancellationToken = default)`, receive only the complete outbound event, and never receive provider `OutboxWrite`, internal continuation kinds, claims, stream versions, or checkpoints. Its closed result SHALL be `Succeeded`, `RetryableFailure(WorkflowEventDispatchFailure)`, or `PermanentFailure(WorkflowEventDispatchFailure)` with a nonblank stable failure code and optional diagnostic detail.
+The public durable integration boundary SHALL expose a self-routing `IWorkflowEventIngress` and an application-shaped `IWorkflowEventDispatcher` without referencing MassTransit, Rebus, SNS, SQS, RabbitMQ, or any other broker SDK.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** reviewing a public API or consumer against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+`Accepted` or identical `Duplicate` ingress results SHALL mean OrcaCore durably owns the normalized event and the broker handler may acknowledge it. Every `Rejected(WorkflowEventAcceptanceRejection)` result SHALL commit no ownership of the submitted envelope. The dispatcher SHALL expose exactly `ValueTask<WorkflowEventDispatchResult> DispatchAsync(WorkflowOutboundEvent outboundEvent, CancellationToken cancellationToken = default)`, receive only the complete outbound event, and never receive provider `OutboxWrite`, internal continuation kinds, claims, stream versions, or checkpoints. Its closed result SHALL be `Succeeded`, `RetryableFailure(WorkflowEventDispatchFailure)`, or `PermanentFailure(WorkflowEventDispatchFailure)` with a nonblank stable failure code and optional diagnostic detail.
 
 #### Scenario: Broker handler forwards an event
 - **WHEN** a MassTransit, Rebus, SNS/SQS, RabbitMQ, or custom handler receives an upstream event containing the required route and identities
@@ -190,7 +238,13 @@ The public durable integration boundary SHALL expose a self-routing `IWorkflowEv
 - **THEN** the adapter maps stable event contract identity to its broker destination and receives all event, correlation, causation, and workflow-origin identifiers without any provider record
 
 ### Requirement: Provider registration names the adapter role
-Every provider package SHALL identify whether it supplies a complete durable role set, projection cache, dispatcher, or another documented role and SHALL follow common validation, ownership, replacement, diagnostics, and certification conventions within that role. `OrcaCore.Providers.PostgreSql` and `OrcaCore.Providers.SqlServer` SHALL each supply one complete independently certified production durable role set. PostgreSQL SHALL own `OrcaCore.Providers.PostgreSql.OrcaCorePostgreSqlProviderServiceCollectionExtensions.AddOrcaCorePostgreSqlDurableProvider(IServiceCollection, PostgreSqlDurableProviderOptions)`; SQL Server SHALL own `OrcaCore.Providers.SqlServer.OrcaCoreSqlServerProviderServiceCollectionExtensions.AddOrcaCoreSqlServerDurableProvider(IServiceCollection, SqlServerDurableProviderOptions)`. Each options type SHALL expose only get-only `ConnectionString` and `Schema` fixed by programmatic construction; registration SHALL copy the options and reject null, empty, or whitespace values before registering any provider service. No parallel connection-string overload, configuration-binding overload, partial-role interpretation, shared Relational facade, or cross-provider extension owner SHALL exist.
+Every provider package SHALL identify whether it supplies a complete durable role set, projection cache, dispatcher, or another documented role and SHALL follow common validation, ownership, replacement, diagnostics, and certification conventions within that role.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** reviewing a public API or consumer against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+`OrcaCore.Providers.PostgreSql` and `OrcaCore.Providers.SqlServer` SHALL each supply one complete independently certified production durable role set. PostgreSQL SHALL own `OrcaCore.Providers.PostgreSql.OrcaCorePostgreSqlProviderServiceCollectionExtensions.AddOrcaCorePostgreSqlDurableProvider(IServiceCollection, PostgreSqlDurableProviderOptions)`; SQL Server SHALL own `OrcaCore.Providers.SqlServer.OrcaCoreSqlServerProviderServiceCollectionExtensions.AddOrcaCoreSqlServerDurableProvider(IServiceCollection, SqlServerDurableProviderOptions)`. Each options type SHALL expose only get-only `ConnectionString` and `Schema` fixed by programmatic construction; registration SHALL copy the options and reject null, empty, or whitespace values before registering any provider service. No parallel connection-string overload, configuration-binding overload, partial-role interpretation, shared Relational facade, or cross-provider extension owner SHALL exist.
 
 #### Scenario: PostgreSQL durable provider is registered
 - **WHEN** a production host supplies nonblank connection string and schema values
@@ -216,7 +270,13 @@ A production type SHALL remain public only when an application, provider author,
 - **THEN** the implementation type remains internal unless a supported replacement or construction scenario is documented and tested
 
 ### Requirement: Strong identity and matching contracts remain distinct
-The application interface SHALL use non-defaultable validating reference `DefinitionId`/`DefinitionVersion`, immutable validated caller-created `EventName`, `WorkflowOutcomeName`, `AuthoredBranchId`, `DagNodeId`, `ResourcePoolName`, `TransientPoolName`, `StartIdempotencyKey`, `CorrelationId`, `EventId`, `StopConfirmationId`, `ResourcePoolOperationId`, `ResourceGovernancePartitionId`, and runtime-created identities at their approved seams. Every caller-created string-backed value SHALL have a private constructor and one `Create(string)` factory; runtime-created identities SHALL not expose that factory. The interface SHALL offer no public constructor, implicit primitive conversion, or parallel primitive overload for the caller-created family; persistence equality for textual matching SHALL be exact ordinal and case-sensitive. `DefinitionId.New()` SHALL never return `Guid.Empty`; `DefinitionId.Parse` SHALL reject its canonical text with `ArgumentException`, and `TryParse` SHALL return `false` with a null result. The same nonempty GUID parser rule SHALL apply to public runtime-created `InstanceId`, `WaitId`, and `DagRunId`.
+The application interface SHALL use non-defaultable validating reference `DefinitionId`/`DefinitionVersion`, immutable validated caller-created `EventName`, `WorkflowOutcomeName`, `AuthoredBranchId`, `DagNodeId`, `ResourcePoolName`, `TransientPoolName`, `StartIdempotencyKey`, `CorrelationId`, `EventId`, `StopConfirmationId`, `ResourcePoolOperationId`, `ResourceGovernancePartitionId`, and runtime-created identities at their approved seams.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** reviewing a public API or consumer against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Every caller-created string-backed value SHALL have a private constructor and one `Create(string)` factory; runtime-created identities SHALL not expose that factory. The interface SHALL offer no public constructor, implicit primitive conversion, or parallel primitive overload for the caller-created family; persistence equality for textual matching SHALL be exact ordinal and case-sensitive. `DefinitionId.New()` SHALL never return `Guid.Empty`; `DefinitionId.Parse` SHALL reject its canonical text with `ArgumentException`, and `TryParse` SHALL return `false` with a null result. The same nonempty GUID parser rule SHALL apply to public runtime-created `InstanceId`, `WaitId`, and `DagRunId`.
 
 #### Scenario: Consumer swaps two matching roles
 - **WHEN** consumer code passes a transient-pool name as a durable resource pool, an event name as an outcome, or an author string as runtime operation identity
@@ -234,7 +294,13 @@ Every public runtime failure SHALL derive from `OrcaCoreException` and expose a 
 - **THEN** its stable nonblank code survives while mutable message wording and CLR type names do not become matching keys
 
 ### Requirement: Package distribution preserves tier boundaries
-`OrcaCore` SHALL be the primary application contracts/authoring package and SHALL NOT be a meta-package. The exact first-release package manifest SHALL contain `OrcaCore`, `OrcaCore.Core`, `OrcaCore.Engine.Ephemeral`, `OrcaCore.Runtime.Protocol`, `OrcaCore.Provider.Abstractions`, `OrcaCore.Engine.Durable`, `OrcaCore.Durable.Hosting`, `OrcaCore.Providers.InMemory`, `OrcaCore.Providers.PostgreSql`, `OrcaCore.Providers.SqlServer`, `OrcaCore.Dag`, and `OrcaCore.Dag.Hosting`. `OrcaCore` SHALL own ordinary application values, authoring, definitions/references, handles, events, and result/error contracts without an engine, advanced, provider, DAG, Kubernetes, or AWS dependency. Optional integrations SHALL require their explicit package.
+`OrcaCore` SHALL be the primary application contracts/authoring package and SHALL NOT be a meta-package.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** reviewing a public API or consumer against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+The exact first-release package manifest SHALL contain `OrcaCore`, `OrcaCore.Core`, `OrcaCore.Engine.Ephemeral`, `OrcaCore.Runtime.Protocol`, `OrcaCore.Provider.Abstractions`, `OrcaCore.Engine.Durable`, `OrcaCore.Durable.Hosting`, `OrcaCore.Providers.InMemory`, `OrcaCore.Providers.PostgreSql`, `OrcaCore.Providers.SqlServer`, `OrcaCore.Dag`, and `OrcaCore.Dag.Hosting`. `OrcaCore` SHALL own ordinary application values, authoring, definitions/references, handles, events, and result/error contracts without an engine, advanced, provider, DAG, Kubernetes, or AWS dependency. Optional integrations SHALL require their explicit package.
 
 #### Scenario: Application references OrcaCore
 - **WHEN** a developer references only the `OrcaCore` package

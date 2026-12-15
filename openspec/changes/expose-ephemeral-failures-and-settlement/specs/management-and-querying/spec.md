@@ -1,7 +1,13 @@
 ## MODIFIED Requirements
 
 ### Requirement: Management API is scope-oriented and fluent
-The ordinary management interface SHALL use the exact typed definition and instance handles approved by the matrix. The common `IWorkflowDefinitionRegistry` SHALL expose all resultless/resultful ephemeral/durable registration overloads and return the matching typed handle through its closed `Registered` result or resolve an already registered exact typed reference through `GetRequiredHandle`; engine-mode mismatch or missing statically inspectable host capabilities SHALL return `HostIncompatible` before mutation. Exact-reference lookup SHALL never register and SHALL throw `WorkflowDefinitionNotRegisteredException` when absent or stale. Each definition handle SHALL remain the sole owner of typed `StartOrGetAsync` and `GetInstanceAsync`; each instance handle SHALL expose only detached snapshot/state queries, cancellation request, and termination, with typed output query added only by `WorkflowInstanceHandle<TOutput>`. State inspection SHALL remain separate from committed workflow output inspection.
+The ordinary management interface SHALL use the exact typed definition and instance handles approved by the matrix.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+The common `IWorkflowDefinitionRegistry` SHALL expose all resultless/resultful ephemeral/durable registration overloads and return the matching typed handle through its closed `Registered` result or resolve an already registered exact typed reference through `GetRequiredHandle`; engine-mode mismatch or missing statically inspectable host capabilities SHALL return `HostIncompatible` before mutation. Exact-reference lookup SHALL never register and SHALL throw `WorkflowDefinitionNotRegisteredException` when absent or stale. Each definition handle SHALL remain the sole owner of typed `StartOrGetAsync` and `GetInstanceAsync`; each instance handle SHALL expose only detached snapshot/state queries, cancellation request, and termination, with typed output query added only by `WorkflowInstanceHandle<TOutput>`. State inspection SHALL remain separate from committed workflow output inspection.
 
 The instance-handle allowlist SHALL additionally include the passive
 WaitForSettlementAsync(CancellationToken) observation on already-issued ephemeral
@@ -27,9 +33,15 @@ without a provider request.
 - **THEN** settlement observation addresses only that original receipt; no new start, key lookup or replacement-instance access occurs
 
 ### Requirement: Typed committed root state and output are queryable
-Both engines SHALL provide fixed-codec-detached root business-state inspection. Resultful definitions SHALL additionally expose `WorkflowOutputResult<TOutput>` as pending, available, or unavailable; resultless definitions SHALL have no synthetic output. `GetStateAsync<TState>` SHALL return the last committed root state and fail with `WorkflowStateTypeMismatchException` for another type. `WorkflowInstanceHandle<TOutput>` SHALL expose `ValueTask<TOutput> WaitForOutputAsync(CancellationToken cancellationToken = default)`, and the start-result helper SHALL expose the callable shape `ValueTask<TOutput> WaitForOutputAsync<TOutput>(this WorkflowStartResult<WorkflowInstanceHandle<TOutput>> start, CancellationToken cancellationToken = default)` after projecting the handle through `GetHandleOrThrow()`. Neither mode SHALL return live state, in-flight attempt copies, branch/item-private payloads, or checkpoint/provider DTOs as snapshot/state/output values. The explicitly permitted ephemeral wrapper InnerException is a separate application-exception reference, not a value-inspection API.
+Both engines SHALL provide fixed-codec-detached root business-state inspection.
 
-Workflow output waiting SHALL be notification-driven and race-free: register the terminal/output notification before an authoritative state recheck, complete from the committed output if terminality raced registration, and never poll. A terminal result without output SHALL throw typed `WorkflowOutputUnavailableException` carrying terminal status and optional `WorkflowFailure`. Caller cancellation SHALL cancel only the local wait and SHALL NOT request workflow cancellation or mutate runtime state.
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Resultful definitions SHALL additionally expose `WorkflowOutputResult<TOutput>` as pending, available, or unavailable; resultless definitions SHALL have no synthetic output. `GetStateAsync<TState>` SHALL return the last committed root state and fail with `WorkflowStateTypeMismatchException` for another type. `WorkflowInstanceHandle<TOutput>` SHALL expose `ValueTask<TOutput> WaitForOutputAsync(CancellationToken cancellationToken = default)`, and the start-result helper SHALL expose the callable shape `ValueTask<TOutput> WaitForOutputAsync<TOutput>(this WorkflowStartResult<WorkflowInstanceHandle<TOutput>> start, CancellationToken cancellationToken = default)` after projecting the handle through `GetHandleOrThrow()`. Neither mode SHALL return live state, in-flight attempt copies, branch/item-private payloads, or checkpoint/provider DTOs as snapshot/state/output values. The explicitly permitted ephemeral wrapper InnerException is a separate application-exception reference, not a value-inspection API.
+
+Workflow output waiting SHALL subscribe before its first authoritative read and complete only from committed state. Ephemeral output waiting SHALL rely on notifications without periodic reads. After each authoritative read that returns Pending, a durable workflow output wait SHALL schedule another authoritative read no later than one second after that read completes, subject to provider and scheduler availability. A local commit hint MAY trigger an earlier read. A waiter SHALL serialize its reads and coalesce accumulated hints or elapsed intervals without catch-up bursts. Caller cancellation, host application stopping or disposal of the owning durable service provider SHALL signal cancellation to an outstanding read and SHALL stop scheduling new reads. Completion, cancellation and read failure SHALL release local subscriptions and timers when the outstanding read returns; a provider that does not honor cancellation can delay return. A missing projection SHALL surface as WorkflowInstanceNotFoundException. Other query/provider failures, including a missing checkpoint after a successful projection read, SHALL propagate to the caller, who may start a new wait. A terminal result without output SHALL throw typed `WorkflowOutputUnavailableException` carrying terminal status and optional `WorkflowFailure`. Caller cancellation SHALL cancel only the local wait and SHALL NOT request workflow cancellation or mutate runtime state.
 
 Only an ephemeral output-unavailable wrapper for one elected business-step
 failure MAY carry the original live exception graph in InnerException. That
@@ -51,7 +63,7 @@ SHALL not expose an original live exception.
 
 #### Scenario: Output commits while a caller starts waiting
 - **WHEN** successful output commits before, during, or immediately after `WaitForOutputAsync` registers its notification
-- **THEN** subscribe-then-recheck observes the committed output exactly once without polling or a missed wakeup
+- **THEN** an authoritative read observes the committed output exactly once; a delivered local hint can complete the wait without advancing the fallback clock
 
 #### Scenario: Output wait is cancelled by its caller
 - **WHEN** the caller cancellation token wins while output is still pending
@@ -69,8 +81,26 @@ SHALL not expose an original live exception.
 - **WHEN** a failed ephemeral instance is inspected and its eligible output wait throws
 - **THEN** the snapshot/failure values remain detached and only that wrapper's InnerException holds the original application exception; inspecting it does not prove settlement
 
+#### Scenario: Completion on another workflow host
+- **WHEN** a durable output wait reads Pending and a second runtime commits successful output without notifying the waiting runtime
+- **THEN** its next bounded recheck returns the detached committed result
+
+#### Scenario: Remote terminal state has no successful output
+- **WHEN** a different durable host terminalizes the workflow without output and no local hint is delivered
+- **THEN** the next authoritative recheck throws the usual output-unavailable exception with the committed terminal status and optional failure
+
+#### Scenario: A pending durable wait ends
+- **WHEN** the caller cancels, its host stops, its service provider is disposed, or its query fails
+- **THEN** that wait releases its observation resources, schedules no further reads and sends no workflow command
+
 ### Requirement: Retired ephemeral handles have deterministic outcomes
-Handles SHALL carry identity without extending retained payload lifetime. Operation admission and retirement SHALL share a linearization boundary. A snapshot/state/output query admitted before retirement SHALL pin a coherent unit until it captures a detached result. A pre-existing `WaitForOutputAsync` SHALL subscribe and authoritatively recheck under that protocol, retain an operation pin until detached successful output or terminal failure is captured, and settle without polling or a missed wakeup even if count/age pressure races notification. Completion/error/local caller cancellation SHALL release that pin exactly once; caller cancellation SHALL NOT cancel the workflow. Obtaining a handle alone SHALL NOT grant a pin to later calls. After retirement, `GetInstanceAsync` and every ordinary runtime query/command on an existing handle SHALL throw existing `WorkflowInstanceNotFoundException`, code `WF-INSTANCE-NOT-FOUND`, carrying that handle's original ID; no replacement instance SHALL be targeted. Previously detached values and completed wait results SHALL remain caller-owned and valid. For a retained instance, existing definition/type mismatch behavior SHALL remain unchanged.
+Handles SHALL carry identity without extending retained payload lifetime.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+Operation admission and retirement SHALL share a linearization boundary. A snapshot/state/output query admitted before retirement SHALL pin a coherent unit until it captures a detached result. A pre-existing `WaitForOutputAsync` SHALL subscribe and authoritatively recheck under that protocol, retain an operation pin until detached successful output or terminal failure is captured, and settle without polling or a missed wakeup even if count/age pressure races notification. Completion/error/local caller cancellation SHALL release that pin exactly once; caller cancellation SHALL NOT cancel the workflow. Obtaining a handle alone SHALL NOT grant a pin to later calls. After retirement, `GetInstanceAsync` and every ordinary runtime query/command on an existing handle SHALL throw existing `WorkflowInstanceNotFoundException`, code `WF-INSTANCE-NOT-FOUND`, carrying that handle's original ID; no replacement instance SHALL be targeted. Previously detached values and completed wait results SHALL remain caller-owned and valid. For a retained instance, existing definition/type mismatch behavior SHALL remain unchanged.
 
 WaitForSettlementAsync on an already-issued ephemeral handle SHALL be the one
 passive exception to the post-retirement operation rule. Retirement already
@@ -112,18 +142,30 @@ clear the engine's reference but cannot revoke caller-owned exception objects.
 
 ### Requirement: Ephemeral host shutdown closes admission atomically
 One host-scoped Open-to-Closed boundary SHALL irreversibly close new business
-admission without cancellation or producer sealing. ApplicationStopping, read from
+admission without cancellation or producer sealing.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+ApplicationStopping, read from
 its token state independently of callback ordering, SHALL establish only Closed.
 Raw abortive disposal SHALL likewise only close, not initiate cancellation/join.
 Only an admitted public StopAsync or the engine's own hosted StopAsync SHALL move
 Closed to Stopping, closing first if still Open, and start the one cooperative-
-cancellation/sealing/join operation. Close SHALL NOT acquire the facade start
-semaphore, wait for a lane, enumerate/cancel users or run serialization/user code
-under the visibility gate.
+cancellation/sealing/join operation. Close SHALL establish admission closure
+independently of in-flight start reservations and execution lanes. It SHALL NOT
+enumerate or cancel workflow work or run serialization or user code under the
+visibility gate.
 
-A start SHALL acquire host ownership before input fingerprinting and startGate
-queuing, including pre-Init time. Queued starts SHALL recheck initialization and
-run no Init if Closed won. A start whose initialization admission won before Closed
+A start SHALL acquire host ownership before input fingerprinting and retain it
+while holding or waiting for an in-flight start reservation, including pre-Init
+time. In-flight start reservations SHALL be scoped to the exact
+StartIdempotencyKey. Different keys SHALL proceed independently of each other's
+reservations. A caller waiting for the same key SHALL recheck admission before
+replaying, reporting a conflict, or reserving the key for another attempt.
+Queued starts SHALL recheck admission before initialization and run no Init
+if Closed won. A start whose initialization admission won before Closed
 SHALL proceed normally through Init/attempts and MAY publish Accepted while Closed;
 closing SHALL NOT abort it or convert successful pending-start completion to a
 host-stopping error. The acceptance/abort election SHALL instead share the Stopping
@@ -201,9 +243,15 @@ waits and queries; this settlement exception SHALL not reopen those operations.
 - **WHEN** a caller starts an output wait on a retained accepted instance while Closed
 - **THEN** the normal waiter/pin is admitted, observes normal completion or local cancellation and remains owned if Stopping later begins
 
-#### Scenario: A noncooperative first step holds the start semaphore
-- **WHEN** close races a pre-handle start running its first physical step
-- **THEN** admission closes without that semaphore, the initialized start remains owned and can return Accepted while Closed after its first step finishes; only a later Stopping phase cancels remaining work or aborts a still-unaccepted start
+#### Scenario: A noncooperative first step holds a start reservation
+- **WHEN** close races a pre-handle start running its first physical step and holding its key's reservation
+- **THEN** admission closes independently of the reservation, and the initialized start remains owned and can return Accepted while Closed after its first step finishes
+- **AND** only a later Stopping phase cancels remaining work or aborts a still-unaccepted start
+
+#### Scenario: A same-key caller waits when admission closes
+- **WHEN** a start is waiting for the reservation of an already initialized start using the same key, and admission closes before the reservation clears
+- **THEN** the initialized owner may return Accepted during Closed
+- **AND** the waiting caller rechecks admission when the reservation clears and fails as host-stopping, subject to ordinary cancellation and error precedence, without running Init or returning a replay or conflict
 
 #### Scenario: A queued start has not initialized
 - **WHEN** a start admitted before close reaches initialization after Closed
@@ -231,7 +279,13 @@ producer is sealed: admitted registrations/queued starts, commands/queries/waits
 turns; physical root/branch/item attempts and capacity release; retry/resource/yield
 continuations; first cancellation dispatches and their handlers; entered workflow,
 step-timeout and stuck-step timer callbacks and dispatch; retention sweeps and all
-commit/notification/cleanup handoffs. A successor SHALL acquire ownership before
+commit/notification/cleanup handoffs.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+A successor SHALL acquire ownership before
 its predecessor releases it. Pre-existing output waiters SHALL keep their pins until
 their normal detached terminal result or local cancellation. Runtime cancellation
 and provisional abort SHALL preserve existing immutable workflow terminal states.
@@ -304,7 +358,13 @@ client queries, detached child processes or disposal of the root provider.
 A settlement receipt SHALL complete successfully exactly when the accepted
 instance is terminal and every owned physical attempt, cancellation callback,
 pending commit and continuation has definitively finished, including final
-ownership handoffs. This SHALL be a monotonic proof under the same visibility
+ownership handoffs.
+
+#### Scenario: Contract checks across all cases
+- **WHEN** checking a management operation or observation against this requirement
+- **THEN** verify every applicable constraint below across all cases, including those without a separate example
+
+This SHALL be a monotonic proof under the same visibility
 protocol used by terminal retention; transient zero-count or nonterminal idle
 states SHALL not complete it. Existing internal WhenSettled task epochs SHALL
 not be exposed unconditionally because a waiting nonterminal can have no owned

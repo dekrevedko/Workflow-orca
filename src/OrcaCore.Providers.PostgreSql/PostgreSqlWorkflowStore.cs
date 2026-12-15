@@ -106,14 +106,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             .ConfigureAwait(false);
     }
 
-    /// <inheritdoc />
-    public async Task<Option<CheckpointWrite>> LoadCheckpointAsync(
-        InstanceId instanceId,
-        CancellationToken cancellationToken)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
+    private const string CheckpointColumns = """
             select stream_version,
                    content_type,
                    payload,
@@ -127,9 +120,29 @@ internal sealed partial class PostgreSqlWorkflowStore :
                    runtime_state,
                    parent_instance_id,
                    root_instance_id
-            from orcacore_checkpoints
-            where instance_id = @instance_id;
-            """,
+            """;
+
+    internal async Task<CheckpointWrite[]> LoadCheckpointsAsync(InstanceId[] ids, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand(
+            CheckpointColumns + ", instance_id from orcacore_checkpoints where instance_id = any(@ids)", connection);
+        command.Parameters.AddWithValue("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid, ids.Select(id => id.Value).ToArray());
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var result = new List<CheckpointWrite>(ids.Length);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            result.Add(ReadCheckpoint(reader, InstanceId.Parse(reader.GetGuid(13).ToString())));
+        return result.ToArray();
+    }
+
+    /// <inheritdoc />
+    public async Task<Option<CheckpointWrite>> LoadCheckpointAsync(
+        InstanceId instanceId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand(
+            CheckpointColumns + " from orcacore_checkpoints where instance_id = @instance_id;",
             connection);
         command.Parameters.AddWithValue("instance_id", instanceId.Value);
 
@@ -139,7 +152,11 @@ internal sealed partial class PostgreSqlWorkflowStore :
             return Option<CheckpointWrite>.None;
         }
 
-        return Option<CheckpointWrite>.Some(new CheckpointWrite(
+        return Option<CheckpointWrite>.Some(ReadCheckpoint(reader, instanceId));
+    }
+
+    private static CheckpointWrite ReadCheckpoint(NpgsqlDataReader reader, InstanceId instanceId) =>
+        new CheckpointWrite(
             instanceId,
             new StreamVersion(reader.GetInt64(0)),
             reader.GetString(1),
@@ -157,8 +174,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             RuntimeState = ReadRuntimeState(reader, 10),
             ParentInstanceId = reader.IsDBNull(11) ? null : InstanceId.Parse(reader.GetGuid(11).ToString()),
             RootInstanceId = reader.IsDBNull(12) ? null : InstanceId.Parse(reader.GetGuid(12).ToString())
-        });
-    }
+        };
 
     private static WorkflowRuntimeCheckpointState ReadRuntimeState(NpgsqlDataReader reader, int ordinal)
     {

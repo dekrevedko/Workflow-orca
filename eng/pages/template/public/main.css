@@ -1,0 +1,16 @@
+.orca-intro {
+  padding: clamp(1.5rem,5vw,4.5rem);
+  border-radius: 1.5rem;
+  color: #f6fcff;
+  background: radial-gradient(ellipse at 105% 120%, #0d9488, transparent 62%), #09223e;
+  margin: 1.8rem auto 2.5rem;
+}
+.orca-intro h1 {font-size:clamp(2rem,5vw,4rem);font-weight:750;letter-spacing:-.04em;line-height:1.08;margin:1.3rem 0}
+.orca-label {color:#73ecda;letter-spacing:.15em;font-weight:650;font-size:.85rem}
+.orca-intro p {max-width:42rem;color:#dceafa;font-size:1.15rem}
+.orca-intro .btn {padding:.75rem 1.2rem;margin:.6rem .5rem 0 0;border-radius:.65rem;font-weight:600}
+.orca-intro .btn-primary {background:#74efda;border-color:#74efda;color:#07233e}
+.orca-intro .btn-outline-secondary {color:white;border-color:#95b9d6}
+.orca-intro .btn:hover {background:white;color:#09223e}
+article h2 {letter-spacing:-.025em}
+table th {font-size:.92rem}
