@@ -58,3 +58,5 @@ assert that the test covers every hypothesis of the theorem.
 | G46 | Lease | A quarantine closes only with the complete matching grant | Lease.quarantine_guard | DurableResourceLeaseRecovery.CanCloseQuarantinedLease | Reconciliation.CompareAsync |
 | G47 | Publish | One applied input and one outbox record in every committed prefix | Delivery.no_orphan | PostgreSqlWorkflowStore.AppendAsync | Delivery.CheckAsync |
 | G48 | Inbox | Same-batch recovery converges after either outcome | Delivery.retry_ambiguous | SqlServerWorkflowStore.AppendAsync | Delivery.RecoverAsync |
+| G49 | Publish | A live lease excludes early takeover | Takeover.before_expiry | InMemoryWorkflowProvider.ClaimAsync | Takeover.RunAsync |
+| G50 | Publish | Older attempts cannot settle a replacement claim | Takeover.all_old_attempts_fenced | InMemoryWorkflowProvider.MarkAsync | Takeover.RunAsync |

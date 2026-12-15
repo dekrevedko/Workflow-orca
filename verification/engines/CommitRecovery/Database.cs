@@ -26,7 +26,7 @@ internal static class Database
         return services.BuildServiceProvider();
     }
 
-    internal static async Task RunAsync(string provider, Evidence evidence, CancellationToken token, bool deliveryOnly)
+    internal static async Task RunAsync(string provider, Evidence evidence, CancellationToken token, string? focus)
     {
         var postgres = provider == "postgres";
         await using IContainer database = postgres
@@ -87,7 +87,9 @@ internal static class Database
         await using (var b = Open(provider, connection))
         {
             foreach (var setup in a.GetServices<IHostedService>()) await setup.StartAsync(token);
-            if (!deliveryOnly) await Race.AllAsync(a.GetRequiredService<IWorkflowEventStore>(), b.GetRequiredService<IWorkflowEventStore>(), evidence, token);
+            if (focus != "--delivery") await Takeover.RunAsync(a, b, token, provider, connection);
+            if (focus == "--takeover") return;
+            if (focus == null) await Race.AllAsync(a.GetRequiredService<IWorkflowEventStore>(), b.GetRequiredService<IWorkflowEventStore>(), evidence, token);
         }
 
         foreach (bool committed in new[] { false, true })
@@ -119,7 +121,7 @@ internal static class Database
             await using var reader = Open(provider, connection);
             await delivery.RecoverAsync(reader, evidence, committed, token);
         }
-        if (deliveryOnly) return;
+        if (focus == "--delivery") return;
 
         foreach (int target in Enumerable.Range(1, 7))
         foreach (var phase in Enum.GetValues<Boundary>())

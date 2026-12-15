@@ -64,5 +64,5 @@ foreach ($row in $rows) {
     Assert-Method $implementation $true
     Assert-Method $test $false
 }
-if ($index -ne 48) { throw 'Incomplete guarantee inventory' }
+if ($index -ne 50) { throw 'Incomplete guarantee inventory' }
 Write-Host "Resolved $index evidence rows and $($proofs.Count) audited theorem declarations."

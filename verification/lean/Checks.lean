@@ -1,3 +1,4 @@
+import Orca.Takeover
 import Orca.Delivery
 import Orca.Lease
 import Orca.Pages
@@ -20,6 +21,10 @@ open Orca.Dag
 -- Audit the transitive dependencies of the public guarantees.
 run_cmd do
   for decl in [
+      ``Orca.Takeover.before_expiry,
+      ``Orca.Takeover.replacement_advances,
+      ``Orca.Takeover.all_old_attempts_fenced,
+      ``Orca.Takeover.terminal_absorbing,
       ``Orca.Delivery.atomic_prefix,
       ``Orca.Delivery.no_orphan,
       ``Orca.Delivery.retry_ambiguous,

@@ -102,3 +102,20 @@ workflow concurrency conflict. The test records that difference and requires
 unchanged durable state in both cases. The normal engine requests Received
 and also supplies routing evidence. This isolated probe does not establish
 a failure in the routed engine path.
+
+## Continuation takeover
+
+The default run also covers takeover. Pass `--takeover` for that slice.
+The first claimant runs in a child process on each database. The controller
+kills it only after it reports the expected ID, payload and attempt. One client
+checks for early reclamation, then two clients compete at the exact boundary. After
+retry and a third claim, both old generations must fail release, retry,
+dispatch and poison operations. Both successful dispatch and permanent poison
+are tested, including immutable detail. Memory abandons the first claim.
+These are provider calls with supplied timestamps, independent of host polling.
+
+[Takeover.lean](../../lean/Orca/Takeover.lean) models claim generations and
+settlement. The [TLA+ model](../../tla/Takeover/Takeover.tla) adds one owner
+loss and at most three generations. Progress requires weak fairness of
+expiration, reclaim and finishing. Expiration enables replacement. An old
+attempt is fenced by a newer claim, not by time alone.

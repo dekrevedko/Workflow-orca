@@ -10,6 +10,7 @@ on:
       - 'verification/engines/StorageProperties/**'
       - 'verification/engines/ConfirmationProperties/**'
       - 'verification/tla/LeaseRepair/**'
+      - 'verification/tla/Takeover/**'
       - 'verification/tla/AtomicDelivery/**'
       - 'verification/engines/StartProperties/**'
       - 'verification/tla/StartWait/**'
@@ -47,6 +48,7 @@ on:
       - 'verification/engines/StorageProperties/**'
       - 'verification/engines/ConfirmationProperties/**'
       - 'verification/tla/LeaseRepair/**'
+      - 'verification/tla/Takeover/**'
       - 'verification/tla/AtomicDelivery/**'
       - 'verification/engines/StartProperties/**'
       - 'verification/tla/StartWait/**'
@@ -187,6 +189,9 @@ jobs:
       - name: Check AtomicDelivery safety and controls
         shell: pwsh
         run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/AtomicDelivery -ModuleName AtomicDelivery -OutputDirectory .codex-run/AtomicDelivery
+      - name: Check Takeover safety and controls
+        shell: pwsh
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/Takeover -ModuleName Takeover -OutputDirectory .codex-run/Takeover
       - name: Explore two-owner safety, progress and controls
         shell: pwsh
         run: ./verification/tla/dag-execution/Invoke-DagExecution.ps1 -OutputDirectory .codex-run/dag-execution
