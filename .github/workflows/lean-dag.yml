@@ -8,6 +8,8 @@ on:
       - 'verification/engines/RecoveryProperties/**'
       - 'verification/engines/CommitRecovery/**'
       - 'verification/engines/StorageProperties/**'
+      - 'verification/engines/PolicyProperties/**'
+      - 'verification/tla/PolicyJoin/**'
       - 'verification/engines/ConfirmationProperties/**'
       - 'verification/tla/LeaseRepair/**'
       - 'verification/tla/Takeover/**'
@@ -46,6 +48,8 @@ on:
       - 'verification/engines/RecoveryProperties/**'
       - 'verification/engines/CommitRecovery/**'
       - 'verification/engines/StorageProperties/**'
+      - 'verification/engines/PolicyProperties/**'
+      - 'verification/tla/PolicyJoin/**'
       - 'verification/engines/ConfirmationProperties/**'
       - 'verification/tla/LeaseRepair/**'
       - 'verification/tla/Takeover/**'
@@ -192,6 +196,9 @@ jobs:
       - name: Check Takeover safety and controls
         shell: pwsh
         run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/Takeover -ModuleName Takeover -OutputDirectory .codex-run/Takeover
+      - name: Check PolicyJoin safety and controls
+        shell: pwsh
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/PolicyJoin -ModuleName PolicyJoin -OutputDirectory .codex-run/PolicyJoin
       - name: Explore two-owner safety, progress and controls
         shell: pwsh
         run: ./verification/tla/dag-execution/Invoke-DagExecution.ps1 -OutputDirectory .codex-run/dag-execution

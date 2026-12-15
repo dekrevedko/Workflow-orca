@@ -22,6 +22,7 @@ Push-Location $PSScriptRoot
 try {
     $lean = if ($IsWindows) { '.lake/build/bin/dagcheck.exe' } else { '.lake/build/bin/dagcheck' }
     Test-History StorageProperties 'wrong group anchor' @($lean)
+    Test-History PolicyProperties 'deadline outcome mismatch' @($lean)
     Test-History PageProperties 'checkpoint identity mismatch'
 }
 finally { Pop-Location }

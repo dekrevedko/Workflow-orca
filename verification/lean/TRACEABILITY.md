@@ -60,3 +60,5 @@ assert that the test covers every hypothesis of the theorem.
 | G48 | Inbox | Same-batch recovery converges after either outcome | Delivery.retry_ambiguous | SqlServerWorkflowStore.AppendAsync | Delivery.RecoverAsync |
 | G49 | Publish | A live lease excludes early takeover | Takeover.before_expiry | InMemoryWorkflowProvider.ClaimAsync | Takeover.RunAsync |
 | G50 | Publish | Older attempts cannot settle a replacement claim | Takeover.all_old_attempts_fenced | InMemoryWorkflowProvider.MarkAsync | Takeover.RunAsync |
+| G51 | Deadline | At the deadline a business return cannot claim timely success | Policy.strict_deadline | DurablePolicyWinnerSelector.ObserveException | PolicyChecks.CompareAsync |
+| G52 | Deadline | Requested cancellation observed first prevents deadline retry | Policy.cancellation_wins | DurablePolicyWinnerSelector.OnTimer | Election.Explore |

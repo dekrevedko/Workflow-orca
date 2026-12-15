@@ -1,3 +1,4 @@
+import Orca.Policy
 import Orca.Delivery
 import Orca.Storage
 import Orca.Multi
@@ -20,6 +21,7 @@ private def runtime (input : List Int) : Except String (List Int) :=
   | 5 :: xs => .ok (Orca.Fence.check xs)
   | 21 :: xs => .ok (Orca.Storage.check xs)
   | 25 :: xs => .ok (Orca.Delivery.check xs)
+  | 27 :: xs => .ok (Orca.Policy.check xs)
   | 18 :: xs => .ok (Orca.Multi.check xs)
   | 17 :: xs => .ok (Orca.Durable.check xs)
   | 12 :: xs => .ok (Orca.Production.check xs)

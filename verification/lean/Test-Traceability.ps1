@@ -6,6 +6,7 @@ Set-StrictMode -Version Latest
 $repo = (Resolve-Path "$PSScriptRoot/../..").Path
 $spec = "$repo/openspec/changes/verify-dag-execution-contract/specs"
 $requirements = @{
+    Deadline = @("$repo/openspec/specs/durable-runtime/spec.md", 'Workflow and step deadlines survive restart')
     Publish = @("$repo/openspec/specs/durable-runtime/spec.md", 'Durable publish uses the transactional outbox')
     Inbox = @("$repo/openspec/specs/durable-runtime/spec.md", 'Pending inbox matching is atomic and ordered')
     Lease = @("$repo/openspec/specs/durable-runtime/spec.md", 'Durable leases are lexical occurrence-owned obligations')
@@ -17,7 +18,7 @@ $requirements = @{
     Admission = @("$spec/dag-execution-verification/spec.md", 'Integrated execution preserves admission authority')
     Outcomes = @("$spec/dag-execution-verification/spec.md", 'Committed outcomes survive cancellation and recovery')
 }
-$files = @(Get-ChildItem "$repo/src","$repo/tests","$PSScriptRoot/Compare","$repo/verification/engines/RecoveryProperties","$repo/verification/engines/CommitRecovery","$repo/verification/engines/ConfirmationProperties","$repo/verification/engines/PageProperties","$repo/verification/engines/StorageProperties" -Recurse -File -Filter '*.cs' |
+$files = @(Get-ChildItem "$repo/src","$repo/tests","$PSScriptRoot/Compare","$repo/verification/engines/RecoveryProperties","$repo/verification/engines/CommitRecovery","$repo/verification/engines/PolicyProperties","$repo/verification/engines/ConfirmationProperties","$repo/verification/engines/PageProperties","$repo/verification/engines/StorageProperties" -Recurse -File -Filter '*.cs' |
     Where-Object { $_.FullName -notmatch '[/\\](bin|obj)[/\\]' })
 function Assert-Method([string]$symbol, [bool]$production) {
     $name, $method = $symbol -split '\.(?=[^.]+$)', 2
@@ -64,5 +65,5 @@ foreach ($row in $rows) {
     Assert-Method $implementation $true
     Assert-Method $test $false
 }
-if ($index -ne 50) { throw 'Incomplete guarantee inventory' }
+if ($index -ne 52) { throw 'Incomplete guarantee inventory' }
 Write-Host "Resolved $index evidence rows and $($proofs.Count) audited theorem declarations."
