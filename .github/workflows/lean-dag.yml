@@ -7,6 +7,8 @@ on:
       - 'verification/lean/**'
       - 'verification/engines/RecoveryProperties/**'
       - 'verification/engines/CommitRecovery/**'
+      - 'verification/engines/StorageProperties/**'
+      - 'src/OrcaCore.Core/**'
       - 'src/OrcaCore.Providers.PostgreSql/**'
       - 'src/OrcaCore.Providers.SqlServer/**'
       - 'verification/engines/TraceRunner.cs'
@@ -35,6 +37,8 @@ on:
       - 'verification/lean/**'
       - 'verification/engines/RecoveryProperties/**'
       - 'verification/engines/CommitRecovery/**'
+      - 'verification/engines/StorageProperties/**'
+      - 'src/OrcaCore.Core/**'
       - 'src/OrcaCore.Providers.PostgreSql/**'
       - 'src/OrcaCore.Providers.SqlServer/**'
       - 'verification/engines/TraceRunner.cs'
@@ -93,6 +97,9 @@ jobs:
         run: lake build
       - name: Compare durable checkpoints, replay and committed outcomes
         run: dotnet run -c Release --project ../engines/RecoveryProperties -- --lean .lake/build/bin/dagcheck.exe
+      - name: Check storage reconstruction and controls
+        run: |
+          ./Invoke-DurableChecks.ps1
       - name: Compare competing durable workers with Lean
         run: dotnet run -c Release --project ../engines/CommitRecovery -- .lake/build/bin/dagcheck.exe memory
       - name: Compare graph and runtime models with production rules
@@ -193,3 +200,6 @@ jobs:
         run: |
           lake build dagcheck
           dotnet run -c Release --project ../engines/CommitRecovery -- .lake/build/bin/dagcheck ${{ matrix.provider }}
+      - name: Compare PostgreSQL shared histories
+        if: matrix.provider == 'postgres'
+        run: dotnet run -c Release --project verification/engines/StorageProperties -- --postgres

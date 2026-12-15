@@ -6,6 +6,7 @@ Set-StrictMode -Version Latest
 $repo = (Resolve-Path "$PSScriptRoot/../..").Path
 $spec = "$repo/openspec/changes/verify-dag-execution-contract/specs"
 $requirements = @{
+    Governance = @("$repo/openspec/specs/durable-runtime/spec.md", 'Durable resource governance is one serialized provider aggregate')
     Checkpoint = @("$repo/openspec/specs/durable-runtime/spec.md", 'Coherent execution loads bind versioned checkpoint positions')
     Visit = @("$repo/openspec/specs/durable-runtime/spec.md", 'Step operation identity survives replay')
     Progression = @("$repo/openspec/specs/durable-runtime/spec.md", 'Durable DAG progression is runtime owned')
@@ -13,7 +14,7 @@ $requirements = @{
     Admission = @("$spec/dag-execution-verification/spec.md", 'Integrated execution preserves admission authority')
     Outcomes = @("$spec/dag-execution-verification/spec.md", 'Committed outcomes survive cancellation and recovery')
 }
-$files = @(Get-ChildItem "$repo/src","$repo/tests","$PSScriptRoot/Compare","$repo/verification/engines/RecoveryProperties","$repo/verification/engines/CommitRecovery" -Recurse -File -Filter '*.cs' |
+$files = @(Get-ChildItem "$repo/src","$repo/tests","$PSScriptRoot/Compare","$repo/verification/engines/RecoveryProperties","$repo/verification/engines/CommitRecovery","$repo/verification/engines/StorageProperties" -Recurse -File -Filter '*.cs' |
     Where-Object { $_.FullName -notmatch '[/\\](bin|obj)[/\\]' })
 function Assert-Method([string]$symbol, [bool]$production) {
     $name, $method = $symbol -split '\.(?=[^.]+$)', 2
@@ -60,5 +61,5 @@ foreach ($row in $rows) {
     Assert-Method $implementation $true
     Assert-Method $test $false
 }
-if ($index -ne 39) { throw 'Incomplete guarantee inventory' }
+if ($index -ne 41) { throw 'Incomplete guarantee inventory' }
 Write-Host "Resolved $index evidence rows and $($proofs.Count) audited theorem declarations."

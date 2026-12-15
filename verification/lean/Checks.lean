@@ -1,3 +1,4 @@
+import Orca.Storage
 import Orca.Multi
 import Orca.Durable
 import Orca.Dag
@@ -16,6 +17,12 @@ open Orca.Dag
 -- Audit the transitive dependencies of the public guarantees.
 run_cmd do
   for decl in [
+      ``Orca.Storage.anchor_bounds,
+      ``Orca.Storage.groups_disjoint,
+      ``Orca.Storage.anchor_fixed,
+      ``Orca.Storage.pack_roundtrip,
+      ``Orca.Storage.ordered_history,
+      ``Orca.Storage.latest_matches_replay,
       ``Orca.Multi.restart_suffix,
       ``Orca.Multi.crash_before,
       ``Orca.Multi.lost_reply,

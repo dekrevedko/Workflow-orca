@@ -49,3 +49,5 @@ assert that the test covers every hypothesis of the theorem.
 | G37 | Checkpoint | A delayed completion loses before the next admission | Multi.competing_writer_fenced | InMemoryWorkflowProvider.AppendAsync | Race.RunAsync |
 | G38 | Checkpoint | PostgreSQL recovery resumes from the last committed prefix | Multi.restart_suffix | PostgreSqlWorkflowStore.AppendAsync | Database.RunAsync |
 | G39 | Checkpoint | SQL Server recovery resumes from the last committed prefix | Multi.restart_suffix | SqlServerWorkflowStore.AppendAsync | Database.RunAsync |
+| G40 | Governance | Matching shared bytes restore the logical payload | Storage.pack_roundtrip | PostgreSqlGovernancePayload.Decode | PostgreSqlResourceGovernanceCertificationTests.RepeatedBytesAreSharedWithoutChangingHistoryOrDependingOnHistoryForTheHead |
+| G41 | Governance | Ordered reconstruction preserves the last logical record | Storage.latest_matches_replay | PostgreSqlResourceGovernanceStore.LoadLatestAsync | PostgreSqlResourceGovernanceCertificationTests.RepeatedBytesAreSharedWithoutChangingHistoryOrDependingOnHistoryForTheHead |
