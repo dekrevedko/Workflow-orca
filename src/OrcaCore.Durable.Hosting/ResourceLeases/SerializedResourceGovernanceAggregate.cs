@@ -38,6 +38,12 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         ValidateAndCopyOptions(options);
     private int initialized;
 
+    // A single decoded snapshot per aggregate. Documents are private and updated
+    // by copy, never in place. The provider still selects and verifies every head.
+    private readonly Lock decodeGate = new();
+    private string? decodedChecksum;
+    private LoadedGovernanceState decodedState;
+
     internal async ValueTask InitializeAsync(CancellationToken cancellationToken = default)
     {
         for (var retry = 0; retry < MaxConflictRetries; retry++)
@@ -795,7 +801,23 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
 
         if (head.Record is null) return new(0, GovernanceDocument.Empty, null, ReadOnlyMemory<byte>.Empty);
 
-        var payload = head.Record.Payload;
+        lock (decodeGate)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (decodedState.Version == head.Version && decodedChecksum == head.Record.Checksum)
+                return decodedState;
+
+            // Do not use speculative poststates. Only fully validated reads may
+            // populate the cache, including the exact bytes used by legacy replay.
+            decodedState = DecodeState(head.Record);
+            decodedChecksum = head.Record.Checksum;
+            return decodedState;
+        }
+    }
+
+    private LoadedGovernanceState DecodeState(ResourceGovernanceRecord record)
+    {
+        var payload = record.Payload;
         GovernanceEnvelope envelope;
         try
         {
@@ -805,15 +827,15 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         catch (JsonException error)
         {
             throw new InvalidOperationException(
-                $"Unreadable resource governance record for partition '{head.PartitionId}' at version {head.Version}.", error);
+                $"Unreadable resource governance record for partition '{options.PartitionId}' at version {record.Sequence}.", error);
         }
 
         if (!string.Equals(envelope.Kind, StateCommitted, StringComparison.Ordinal))
             throw new InvalidOperationException($"Unknown durable resource-governance record '{envelope.Kind}'.");
 
         var validated = ValidateDocument(envelope.State);
-        ValidateProofPositions(validated, head.Version);
-        return new(head.Version, validated, envelope.Operation, payload);
+        ValidateProofPositions(validated, record.Sequence);
+        return new(record.Sequence, validated, envelope.Operation, payload);
     }
 
     private static DurableResourcePoolSnapshot ResizeReplaySnapshot(

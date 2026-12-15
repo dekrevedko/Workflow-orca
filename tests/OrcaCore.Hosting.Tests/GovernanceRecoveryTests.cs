@@ -258,6 +258,33 @@ public sealed partial class GovernanceRecoveryTests
     }
 
     [Fact]
+    public async Task RepeatedReadsStillCheckTheHeadAndRejectSameVersionReplacementOrWrongPartition()
+    {
+        using var services = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var store = services.GetRequiredService<IDurableResourceGovernanceStore>();
+        var observed = new HeadOnlyStore(store);
+        var local = new DurableResourcePoolManagement(observed, Options);
+        await local.InitializeAsync(token);
+        Assert.Equal(3, (await local.GetAsync(Pool, token)).ConfiguredCapacity);
+        var reads = observed.HeadReads;
+        Assert.Equal(3, (await local.GetAsync(Pool, token)).ConfiguredCapacity);
+        Assert.Equal(reads + 1, observed.HeadReads);
+
+        observed.Replacement = Record(1, "{}"u8.ToArray());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => local.GetAsync(Pool, token).AsTask());
+        observed.Replacement = null;
+        observed.ReturnedPartition = ResourceGovernancePartitionId.Create("other");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => local.GetAsync(Pool, token).AsTask());
+        observed.ReturnedPartition = null;
+        Assert.Equal(3, (await local.GetAsync(Pool, token)).ConfiguredCapacity);
+
+        var remote = new DurableResourcePoolManagement(store, Options);
+        await remote.ResizeAsync(Pool, 1, ResourcePoolOperationId.Create("remote"), token);
+        Assert.Equal(1, (await local.GetAsync(Pool, token)).ConfiguredCapacity);
+        Assert.Equal(0, observed.HistoryReads);
+    }
+
+    [Fact]
     public async Task ConflictingResizeRecoversWinningIdentitiesBeforeRetry()
     {
         using var services = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
@@ -364,14 +391,17 @@ public sealed partial class GovernanceRecoveryTests
     {
         internal List<long> ExpectedVersions { get; } = [];
         internal Func<Task>? BeforeAppend { get; set; }
-        internal ResourceGovernancePartitionId? ReturnedPartition { get; init; }
+        internal ResourceGovernancePartitionId? ReturnedPartition { get; set; }
+        internal int HeadReads { get; private set; }
+        internal ResourceGovernanceRecord? Replacement { get; set; }
         internal int HistoryReads { get; private set; }
 
         public async ValueTask<ResourceGovernanceHead> LoadLatestAsync(
             ResourceGovernancePartitionId partitionId, CancellationToken cancellationToken = default)
         {
             var head = await inner.LoadLatestAsync(partitionId, cancellationToken);
-            return ReturnedPartition is null ? head : ResourceGovernanceHead.Create(ReturnedPartition, head.Version, head.Record);
+            HeadReads++;
+            return ResourceGovernanceHead.Create(ReturnedPartition ?? head.PartitionId, head.Version, Replacement ?? head.Record);
         }
 
         public ValueTask<ResourceGovernanceStream> LoadAsync(
