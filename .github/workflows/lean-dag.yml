@@ -8,6 +8,8 @@ on:
       - 'verification/engines/RecoveryProperties/**'
       - 'verification/engines/CommitRecovery/**'
       - 'verification/engines/StorageProperties/**'
+      - 'verification/engines/PageProperties/**'
+      - 'verification/tla/PageScan/**'
       - 'src/OrcaCore.Core/**'
       - 'src/OrcaCore.Providers.PostgreSql/**'
       - 'src/OrcaCore.Providers.SqlServer/**'
@@ -38,6 +40,8 @@ on:
       - 'verification/engines/RecoveryProperties/**'
       - 'verification/engines/CommitRecovery/**'
       - 'verification/engines/StorageProperties/**'
+      - 'verification/engines/PageProperties/**'
+      - 'verification/tla/PageScan/**'
       - 'src/OrcaCore.Core/**'
       - 'src/OrcaCore.Providers.PostgreSql/**'
       - 'src/OrcaCore.Providers.SqlServer/**'
@@ -161,6 +165,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Check PageScan safety and controls
+        shell: pwsh
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/PageScan -ModuleName PageScan -OutputDirectory .codex-run/PageScan
       - name: Explore two-owner safety, progress and controls
         shell: pwsh
         run: ./verification/tla/dag-execution/Invoke-DagExecution.ps1 -OutputDirectory .codex-run/dag-execution

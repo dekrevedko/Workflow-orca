@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Safety",
+    "kind": "normal",
+    "config": "Safety.cfg",
+    "expected": ""
+  },
+  {
+    "name": "NoFence",
+    "kind": "mutation",
+    "config": "NoFence.cfg",
+    "expected": "FreshRelease"
+  },
+  {
+    "name": "MixedPages",
+    "kind": "witness",
+    "config": "MixedPages.cfg",
+    "expected": "Mixed"
+  }
+]

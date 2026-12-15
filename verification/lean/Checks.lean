@@ -1,3 +1,4 @@
+import Orca.Pages
 import Orca.Storage
 import Orca.Multi
 import Orca.Durable
@@ -17,6 +18,9 @@ open Orca.Dag
 -- Audit the transitive dependencies of the public guarantees.
 run_cmd do
   for decl in [
+      ``Orca.Pages.stable_page,
+      ``Orca.Pages.split_pages,
+      ``Orca.Pages.bound_to_owner,
       ``Orca.Storage.anchor_bounds,
       ``Orca.Storage.groups_disjoint,
       ``Orca.Storage.anchor_fixed,

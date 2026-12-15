@@ -110,6 +110,7 @@ static async Task DatabaseAsync()
     using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(3));
     var ct = limit.Token;
     await db.StartAsync(ct);
+    await PostgresPages.CompareAsync(db.GetConnectionString(), ct);
     var rng = new Random(1701);
     foreach (int seed in new[] { 19, 97, 153 })
     {

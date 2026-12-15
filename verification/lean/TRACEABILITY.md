@@ -51,3 +51,5 @@ assert that the test covers every hypothesis of the theorem.
 | G39 | Checkpoint | SQL Server recovery resumes from the last committed prefix | Multi.restart_suffix | SqlServerWorkflowStore.AppendAsync | Database.RunAsync |
 | G40 | Governance | Matching shared bytes restore the logical payload | Storage.pack_roundtrip | PostgreSqlGovernancePayload.Decode | PostgreSqlResourceGovernanceCertificationTests.RepeatedBytesAreSharedWithoutChangingHistoryOrDependingOnHistoryForTheHead |
 | G41 | Governance | Ordered reconstruction preserves the last logical record | Storage.latest_matches_replay | PostgreSqlResourceGovernanceStore.LoadLatestAsync | PostgreSqlResourceGovernanceCertificationTests.RepeatedBytesAreSharedWithoutChangingHistoryOrDependingOnHistoryForTheHead |
+| G42 | Lease | On a stable snapshot each page matches scalar discovery | Pages.stable_page | LeaseCheckpointReader.ReadAsync | PageChecks.CompareAsync |
+| G43 | Lease | Arbitrary page splits preserve candidate order and omit missing checkpoints | Pages.split_pages | LeaseCheckpointReader.ReadAsync | PageChecks.CompareAsync |
