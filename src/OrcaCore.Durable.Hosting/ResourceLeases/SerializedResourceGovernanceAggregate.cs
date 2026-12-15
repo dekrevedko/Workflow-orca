@@ -851,7 +851,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         catch (JsonException) { return null; }
         var tail = envelope.State.ReleaseEvidence;
         if (appended != (tail.Length > 0) ||
-            !shortened.AsSpan().SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(envelope))) return null;
+            !shortened.AsSpan().SequenceEqual(WriteEnvelope(envelope))) return null;
         var close = suffix.IndexOf(HistoryEnd);
         if (close < 0) return null;
         ReleaseEvidenceDocument[] entries = appended ? [.. prior.Entries, .. tail] : prior.Entries;
@@ -859,24 +859,27 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         return envelope with { State = envelope.State with { ReleaseEvidence = entries } };
     }
 
+    private static byte[] WriteEnvelope(GovernanceEnvelope value) =>
+        JsonSerializer.SerializeToUtf8Bytes(value);
+
     private byte[] SerializeEnvelope(GovernanceEnvelope value)
     {
         History? prior;
         lock (decodeGate) prior = history;
         var entries = value.State.ReleaseEvidence;
         if (prior is null || entries.Length < prior.Entries.Length)
-            return JsonSerializer.SerializeToUtf8Bytes(value);
+            return WriteEnvelope(value);
         for (var i = 0; i < prior.Entries.Length; i++)
             if (!ReferenceEquals(prior.Entries[i], entries[i]))
-                return JsonSerializer.SerializeToUtf8Bytes(value);
+                return WriteEnvelope(value);
 
         var tail = entries[prior.Entries.Length..];
-        var shortened = JsonSerializer.SerializeToUtf8Bytes(value with
+        var shortened = WriteEnvelope(value with
         {
             State = value.State with { ReleaseEvidence = tail }
         });
         var marker = shortened.AsSpan().IndexOf(HistoryStart);
-        if (marker < 0) return JsonSerializer.SerializeToUtf8Bytes(value);
+        if (marker < 0) return WriteEnvelope(value);
         var offset = marker + HistoryStart.Length;
         var result = new byte[checked(shortened.Length + prior.Bytes.Length + (tail.Length == 0 ? 0 : 1))];
         shortened.AsSpan(0, offset).CopyTo(result);
@@ -910,8 +913,16 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         ValidateProofPositions(validated, record.Sequence);
         if (next is null && validated.ReleaseEvidence.Length >= 64)
         {
-            var array = JsonSerializer.SerializeToUtf8Bytes(validated.ReleaseEvidence);
-            next = new(validated.ReleaseEvidence, array.AsMemory(1, array.Length - 2));
+            // Derive the prefix only from our canonical writer. A legacy envelope
+            // may have different member order, escaping or optional fields.
+            var canonical = WriteEnvelope(envelope);
+            var marker = canonical.AsSpan().IndexOf(HistoryStart);
+            if (marker >= 0)
+            {
+                var offset = marker + HistoryStart.Length;
+                var length = canonical.AsSpan(offset).IndexOf(HistoryEnd);
+                if (length > 0) next = new(validated.ReleaseEvidence, canonical.AsMemory(offset, length));
+            }
         }
         history = next;
         return new(record.Sequence, validated, envelope.Operation, payload);
