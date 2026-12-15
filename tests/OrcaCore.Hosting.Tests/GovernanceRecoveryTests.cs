@@ -424,6 +424,48 @@ public sealed partial class GovernanceRecoveryTests
         }
     }
 
+    [Fact]
+    public async Task LongReleaseHistoryPreservesExactReceiptsAndRejectsDamagedPrefixOrTail()
+    {
+        using var services = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var store = services.GetRequiredService<IDurableResourceGovernanceStore>();
+        var aggregate = new SerializedResourceGovernanceAggregate(store, Options);
+        var time = DateTimeOffset.UnixEpoch;
+        var receipts = new JsonArray();
+        for (var i = 0; i < 67; i++)
+        {
+            var id = InstanceId.Parse(Guid.NewGuid().ToString("D"));
+            var holder = $"holder-{i}-\"ReleaseEvidence\":[";
+            var request = new ResourcePoolAcquireRequest(id, holder, [new(Pool.Value, 1)], time, null);
+            Assert.Equal(ResourcePoolAcquireStatus.Granted, (await aggregate.AcquireAsync(request, token)).Status);
+            await aggregate.ReleaseAsync(new ResourcePoolReleaseRequest(id, holder, time), token);
+            var current = await store.LoadLatestAsync(Options.PartitionId, token);
+            var array = JsonNode.Parse(current.Record!.Payload.Span)!["State"]!["ReleaseEvidence"]!.AsArray();
+            Assert.Equal(i + 1, array.Count);
+            Assert.Equal(holder, array[i]!["HolderKey"]!.GetValue<string>());
+            receipts.Add(array[i]!.DeepClone());
+            Assert.True(JsonNode.DeepEquals(receipts, array));
+        }
+
+        var head = await store.LoadLatestAsync(Options.PartitionId, token);
+        var json = System.Text.Encoding.UTF8.GetString(head.Record!.Payload.Span);
+        await aggregate.ListPoolsAsync(token);
+        await new SerializedResourceGovernanceAggregate(store, Options).ListPoolsAsync(token);
+        var close = json.IndexOf("],\"ConfirmationBindings\":[", StringComparison.Ordinal);
+        var version = head.Version;
+        foreach (var changed in new[]
+                 {
+                     json.Insert(close, ","),
+                     json.Insert(close, ",null"),
+                     json.Replace("\"Units\":1", "\"Units\":0", StringComparison.Ordinal)
+                 })
+        {
+            var damaged = Record(version + 1, System.Text.Encoding.UTF8.GetBytes(changed));
+            await store.AppendAsync(Options.PartitionId, version++, [damaged], token);
+            await Assert.ThrowsAnyAsync<InvalidOperationException>(() => aggregate.ListPoolsAsync(token));
+        }
+    }
+
     private static ResourceGovernanceRecord Record(long sequence, byte[] bytes) =>
         ResourceGovernanceRecord.FromPersisted(sequence, ResourceGovernanceRecord.V1Format, bytes,
             Convert.ToHexStringLower(SHA256.HashData(bytes)));
