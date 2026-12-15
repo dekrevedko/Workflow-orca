@@ -82,8 +82,8 @@ def require(condition, message):
 
 
 def package_version(value):
-    require(re.fullmatch(r"\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*", value) is not None,
-            "A prerelease package version is required")
+    require(re.fullmatch(r"1\.0\.0|\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*", value) is not None,
+            "Package version must be 1.0.0 or a prerelease")
     return value
 
 

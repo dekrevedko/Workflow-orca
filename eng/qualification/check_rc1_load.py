@@ -1,4 +1,4 @@
-"""Recompute the acceptance metrics from one extracted RC1 pilot artifact."""
+"""Recompute the acceptance metrics from one extracted PostgreSQL pilot artifact."""
 import argparse
 import hashlib
 import re
@@ -99,6 +99,8 @@ def main():
     parser.add_argument("--checksums", type=Path, default=Path(__file__).resolve().parents[2] /
                         "docs/releases/1.0.0-rc.1/SHA256SUMS")
     args = parser.parse_args()
+    if re.fullmatch(r"1\.0\.0|\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*", args.version) is None:
+        parser.error("--version requires 1.0.0 or a prerelease version")
     root, source = args.root, args.source
     suffix = f".{args.version}.nupkg"
     expected = {}

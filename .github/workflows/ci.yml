@@ -223,6 +223,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Test stable promotion gates offline
+        run: python -B -m unittest discover -s eng/stable -p 'test_*.py'
       - name: Record actual integrated package checkout
         shell: pwsh
         run: ./scripts/verification/Write-QualificationCheckout.ps1 -AllowIntegratedMerge -CheckoutReleaseSource $env:ORCA_CI_RELEASE_SOURCE -OutputPath .codex-run/ci-packages-checkout.json
@@ -230,7 +232,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Pack the twelve prerelease packages
+      - name: Pack the twelve candidate packages
         shell: pwsh
         env:
           PACKAGE_VERSION: ${{ inputs.package-version || format('0.1.0-preview.{0}.{1}', github.run_number, github.run_attempt) }}
