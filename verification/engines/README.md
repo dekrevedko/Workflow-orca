@@ -35,7 +35,7 @@ assumptions and replay commands.
 
 ## Reproduce a failure
 
-Properties uses FsCheck 3.6.0 with seed 12345 and odd gamma 67891. Extended adds 971 and 31729. Each of the nine properties includes a deliberate fault. The runner requires exit 1, the intended mismatch and a reduced example for each control. A build error cannot satisfy a control. Use the last-step seed, gamma and size for single-case replay. For example, these intentional failures should reduce to a stale release against a second claim.
+Properties uses FsCheck 3.6.0 with seed 12345 and odd gamma 67891. Extended adds 971 and 31729. Each of the ten properties includes a deliberate fault. The runner requires exit 1, the intended mismatch and a reduced example for each control. A build error cannot satisfy a control. Use the last-step seed, gamma and size for single-case replay. For example, these intentional failures should reduce to a stale release against a second claim.
 
 ~~~powershell
 dotnet run -c Release --project verification/engines/LeaseProperties -- --negative-control

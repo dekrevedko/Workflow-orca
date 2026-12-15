@@ -67,6 +67,7 @@ try {
         Test-GeneratedHistory WaitProperties 'continuation deliveries differ'
         Test-GeneratedHistory WaitProperties 'did not restore the original active wait' '--rollback'
         Test-GeneratedHistory LeaseProperties 'attempt 2 in Claimed returned True'
+        Test-GeneratedHistory AppendProperties 'divergent prefix 1' '--differential'
         Test-GeneratedHistory AppendProperties 'expected concurrency conflict'
         Test-GeneratedHistory AppendProperties 'Only the replacement may settle' '--competition'
         Test-GeneratedHistory RecoveryProperties 'retry did not reach the second wait'
@@ -83,10 +84,12 @@ try {
     }
     if ($Suite -in 'Providers','All') {
         $command = @('run','-c','Release','--project','verification/engines/AppendProperties','--','--databases')
+        Invoke-CheckedDotnet ($command + '--differential') 'database-differential'
         Invoke-CheckedDotnet $command 'database-append'
         Invoke-CheckedDotnet ($command + '--competition') 'database-competition'
         if ($Extended) {
             Invoke-CheckedDotnet ($command + @('--replay','971','31729')) 'database-append-alternate'
+            Invoke-CheckedDotnet ($command + @('--differential','--replay','971','31729')) 'database-differential-alternate'
             Invoke-CheckedDotnet ($command + @('--competition','--replay','971','31729')) 'database-competition-alternate'
         }
     }

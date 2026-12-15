@@ -1,3 +1,4 @@
+import Orca.Projection
 import Orca.Policy
 import Orca.Takeover
 import Orca.Delivery
@@ -22,6 +23,8 @@ open Orca.Dag
 -- Audit the transitive dependencies of the public guarantees.
 run_cmd do
   for decl in [
+      ``Orca.Projection.step,
+      ``Orca.Projection.same_trace,
       ``Orca.Policy.cancellation_wins,
       ``Orca.Policy.strict_deadline,
       ``Orca.Policy.bounded_retry,
