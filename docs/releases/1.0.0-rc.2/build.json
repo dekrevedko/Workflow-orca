@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0-rc.2",
+  "source": "9d3909c418ffea70a92fc10ee1c45ff74da4f146",
+  "tree": "6e632fa126285c5b283db1745a46c8e7347b8ce3",
+  "sdk": "10.0.403",
+  "builtUtc": "2026-12-15T16:24:24.7632231Z",
+  "origin": "local",
+  "published": false,
+  "manifestSha256": "dbc04de64614e8bba0fef0dc1f70105f2892e7179c1beef02b823116332c650d"
+}
