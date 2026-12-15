@@ -10,7 +10,7 @@ using OrcaCore.Providers.PostgreSql;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
 var minutes = int.Parse(Environment.GetEnvironmentVariable("ORCA_V1_SOAK_MINUTES") ?? "0");
-Pilot.Require(minutes is >= 0 and <= 240, "Invalid soak duration.");
+Pilot.Require(minutes is >= 0 and <= 720, "Invalid soak duration.");
 using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(minutes + 8));
 try
 {

@@ -12,7 +12,7 @@ param(
     [string] $PostgreSqlImage = 'postgres:17-alpine',
     [string] $WindowsPgBin,
     [string] $EvidenceRoot = [IO.Path]::GetTempPath(),
-    [ValidateRange(0, 240)]
+    [ValidateRange(0, 720)]
     [int] $SoakMinutes = 0
 )
 
