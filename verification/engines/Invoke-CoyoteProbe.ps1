@@ -36,6 +36,9 @@ try {
     Copy-Item -LiteralPath 'verification/engines/CoyoteProbe/bin/Release/net10.0' -Destination $copy -Recurse
     $durable = Join-Path $run 'durable'
     Copy-Item -LiteralPath 'verification/engines/DurableProbe/bin/Release/net10.0' -Destination $durable -Recurse
+    Invoke-ProbeCommand dotnet @('build', 'verification/engines/StartProperties', '-c', 'Release')
+    $starts = Join-Path $run 'starts'
+    Copy-Item -LiteralPath 'verification/engines/StartProperties/bin/Release/net10.0' -Destination $starts -Recurse
     Set-Location -LiteralPath $copy
     Invoke-ProbeCommand dotnet @($assembly, 'native-shutdown')
     # The CLI targets .NET 8. Use the selected .NET 10 host for rewriting.
@@ -43,6 +46,11 @@ try {
     $cli = Join-Path $tools 'coyote'
     Invoke-ProbeCommand $cli @('rewrite', $assembly)
     Invoke-ProbeCommand dotnet @($assembly, 'control')
+    Set-Location -LiteralPath $starts
+    foreach ($file in 'OrcaCore.Engine.Durable.Tests.dll','OrcaCore.Providers.InMemory.dll','OrcaCore.Engine.Durable.dll','OrcaCore.Core.dll') {
+        Invoke-ProbeCommand $cli @('rewrite', $file)
+    }
+    Invoke-ProbeCommand dotnet @('OrcaCore.Engine.Durable.Tests.dll','--schedule')
     Set-Location -LiteralPath $durable
     Invoke-ProbeCommand $cli @('rewrite', 'DurableProbe.dll')
     Invoke-ProbeCommand $cli @('rewrite', 'OrcaCore.Providers.InMemory.dll')

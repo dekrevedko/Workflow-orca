@@ -1167,6 +1167,7 @@
         "OrcaCore.Engine.Durable.Tests.Facade.DurableLifecycleFacadeTests.CancellationRequest_IsObservableAndIdempotentWhileStepRemainsInFlight",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableLifecycleFacadeTests.ConcurrentTerminationRequests_AreClassifiedFromTheSerializedWinner",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableLifecycleFacadeTests.ReplacementHost_FinalizesPersistedCancellationRequest",
+        "OrcaCore.Engine.Durable.Tests.Facade.DurableOutputObservationTests.DelayedCallbackCannotSignalANewerObservationRound",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableOutputObservationTests.EachCallerRechecksOncePerIntervalAndCancellationOnlyRemovesThatWaiter",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableOutputObservationTests.IdleRechecksKeepTheHostSubscriptionListStableWithThousandsOfWaiters",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableOutputObservationTests.LocalCommitDuringStaleReadWakesImmediately(onTimerRecheck: False)",

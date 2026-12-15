@@ -8,6 +8,8 @@ on:
       - 'verification/engines/RecoveryProperties/**'
       - 'verification/engines/CommitRecovery/**'
       - 'verification/engines/StorageProperties/**'
+      - 'verification/engines/StartProperties/**'
+      - 'verification/tla/StartWait/**'
       - 'verification/engines/PageProperties/**'
       - 'verification/tla/PageScan/**'
       - 'src/OrcaCore.Core/**'
@@ -40,6 +42,8 @@ on:
       - 'verification/engines/RecoveryProperties/**'
       - 'verification/engines/CommitRecovery/**'
       - 'verification/engines/StorageProperties/**'
+      - 'verification/engines/StartProperties/**'
+      - 'verification/tla/StartWait/**'
       - 'verification/engines/PageProperties/**'
       - 'verification/tla/PageScan/**'
       - 'src/OrcaCore.Core/**'
@@ -168,6 +172,9 @@ jobs:
       - name: Check PageScan safety and controls
         shell: pwsh
         run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/PageScan -ModuleName PageScan -OutputDirectory .codex-run/PageScan
+      - name: Check StartWait safety and controls
+        shell: pwsh
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/StartWait -ModuleName StartWait -OutputDirectory .codex-run/StartWait
       - name: Explore two-owner safety, progress and controls
         shell: pwsh
         run: ./verification/tla/dag-execution/Invoke-DagExecution.ps1 -OutputDirectory .codex-run/dag-execution

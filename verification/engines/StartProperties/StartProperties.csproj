@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Reuse the existing friend identity only in this private verification output. -->
+    <AssemblyName>OrcaCore.Engine.Durable.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../TraceRunner.cs" />
+    <PackageVersion Include="FsCheck" Version="3.6.0" />
+    <PackageReference Include="FsCheck" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageVersion Include="Microsoft.Coyote" Version="1.7.11" />
+    <PackageReference Include="Microsoft.Coyote" />
+    <ProjectReference Include="../../../src/OrcaCore.Engine.Durable/OrcaCore.Engine.Durable.csproj" />
+    <ProjectReference Include="../../../src/OrcaCore.Providers.InMemory/OrcaCore.Providers.InMemory.csproj" />
+  </ItemGroup>
+</Project>
