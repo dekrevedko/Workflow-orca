@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$ScratchRoot,
-    [ValidateSet('Properties','Protocols','Schedules','Providers','All')][string]$Suite = 'All',
+    [ValidateSet('Properties','Protocols','Schedules','Providers','Differential','All')][string]$Suite = 'All',
     [switch]$Extended
 )
 $ErrorActionPreference = 'Stop'
@@ -82,9 +82,11 @@ try {
         & "$PSScriptRoot/Invoke-CoyoteProbe.ps1" -ScratchRoot $evidence |
             Tee-Object -FilePath "$evidence/schedules.log"
     }
-    if ($Suite -in 'Providers','All') {
+    if ($Suite -in 'Providers','Differential','All') {
         $command = @('run','-c','Release','--project','verification/engines/AppendProperties','--','--databases')
         Invoke-CheckedDotnet ($command + '--differential') 'database-differential'
+    }
+    if ($Suite -in 'Providers','All') {
         Invoke-CheckedDotnet $command 'database-append'
         Invoke-CheckedDotnet ($command + '--competition') 'database-competition'
         if ($Extended) {

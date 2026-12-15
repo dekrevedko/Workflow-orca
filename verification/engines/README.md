@@ -46,7 +46,7 @@ Schedules runs the free-lane shutdown case on the ordinary CLR before rewriting 
 
 ## Automation and cost
 
-The [standalone workflow](../../.github/workflows/engine-verification.yml) runs the first seed and controlled schedules for relevant pull requests. The nightly configuration adds both seeds, focused TLC and database runs. Manual runs include databases only when selected. Jobs use read-only repository permissions, cancel superseded runs and retain failure evidence for seven days. Existing release and DAG workflows remain independent.
+The [standalone workflow](../../.github/workflows/engine-verification.yml) runs the first seed, controlled schedules and a three-store differential sample for relevant pull requests. The nightly configuration adds both seeds, focused TLC and database runs. Manual runs include databases only when selected. Jobs use read-only repository permissions, cancel superseded runs and retain failure evidence for seven days. Existing release and DAG workflows remain independent.
 
 Local Windows qualification with SDK 10.0.403 on engine sources from 3e86f3ea exercised 6,200 positive in-memory FsCheck cases across two seeds, seven injected faults, 525 fair Coyote paths and 100 ordinary shutdown iterations. TLC completed nine normal profiles and found all 17 expected witnesses or mutation failures. The ephemeral, durable and in-memory provider certification projects passed 691, 319 and 325 tests respectively. The infrastructure guard filter passed 164 tests. The two database seeds exercised 24 ordinary histories and 24 competing-owner races on each of the in-memory, PostgreSQL and SQL Server providers. Both contenders prepared distinct outbox and timer effects. Only the winning effects were claimable. These are bounded local observations. Hosted execution and release qualification require separate evidence.
 
@@ -55,7 +55,7 @@ Local Windows qualification with SDK 10.0.403 on engine sources from 3e86f3ea ex
 | Properties, two seeds and seven controls | 34 s | One seed for pull requests |
 | Schedules, native shutdown and synthetic replay | 12 s | Pull requests |
 | Protocols, 26 selected profiles | 79 s | Nightly and manual |
-| Providers, two seeds with disposable containers | 204 s | Nightly and optional manual |
+| Providers, two seeds with disposable containers | 204 s | Historical pre-differential run, nightly and optional manual |
 
 The times are from a Windows workstation with cached images. The suites ran separately and some overlapped. They are indicative costs, not hosted performance guarantees.
 

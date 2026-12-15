@@ -4,6 +4,7 @@ using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Providers.InMemory;
 using State = OrcaCore.Abstractions.Providers.OutboxRecordState;
 
 namespace OrcaCore.Verification;
@@ -20,16 +21,18 @@ internal static class Differential
             from repeats in Gen.Choose(1, 4)
             from first in bit from retry in bit from poison in bit
             select new Plan(seconds, repeats, first, retry, poison),
-            p => p.Seconds > 1 ? [p with { Seconds = 1, Replays = 1 }] : Array.Empty<Plan>());
+            // Store-wide claim queues can retain work when a case fails. Never shrink on dirty databases.
+            p => providers.Count == 1 && p.Seconds > 1 ? [p with { Seconds = 1, Replays = 1 }] : Array.Empty<Plan>());
         return TraceRunner.Run(args, "provider prefixes", plans, async (p, control) =>
         {
+            await using var memory = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
             var identity = Guid.NewGuid();
             List<string>? reference = null;
             foreach (var (name, services) in providers)
             {
                 try
                 {
-                    var trace = await CompareAsync(services, identity, p, token);
+                    var trace = await CompareAsync(name == "InMemory" ? memory : services, identity, p, token);
                     reference ??= [.. trace];
                     if (control && name == providers.Keys.Last()) trace[1] += " orphan";
                     for (int i = 0; i < Math.Max(reference.Count, trace.Count); i++)

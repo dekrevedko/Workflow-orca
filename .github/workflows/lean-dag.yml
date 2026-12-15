@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - 'verification/lean/**'
+      - 'verification/engines/AppendProperties/**'
+      - 'verification/engines/ContinuationRace.cs'
       - 'verification/engines/RecoveryProperties/**'
       - 'verification/engines/CommitRecovery/**'
       - 'verification/engines/StorageProperties/**'
@@ -45,6 +47,8 @@ on:
     branches: [master]
     paths:
       - 'verification/lean/**'
+      - 'verification/engines/AppendProperties/**'
+      - 'verification/engines/ContinuationRace.cs'
       - 'verification/engines/RecoveryProperties/**'
       - 'verification/engines/CommitRecovery/**'
       - 'verification/engines/StorageProperties/**'
@@ -88,7 +92,7 @@ permissions:
 jobs:
   verify:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: verification/lean
@@ -115,6 +119,17 @@ jobs:
           Join-Path $env:RUNNER_TEMP "$name/bin" | Out-File $env:GITHUB_PATH -Append
       - name: Check proofs and examples and build the validator
         run: lake build
+      - name: Check six durable guard mutations in isolated builds
+        timeout-minutes: 6
+        run: ./Invoke-RecoveryMutations.ps1 -ScratchRoot "$env:RUNNER_TEMP/recovery-mutants"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recovery-mutants
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/recovery-mutants/**/results.json
+            ${{ runner.temp }}/recovery-mutants/**/*.log
       - name: Compare durable checkpoints, replay and committed outcomes
         run: dotnet run -c Release --project ../engines/RecoveryProperties -- --lean .lake/build/bin/dagcheck.exe
       - name: Check storage reconstruction and controls
@@ -208,8 +223,8 @@ jobs:
           name: dag-execution-tlc
           include-hidden-files: true
           path: |
-            .codex-run/dag-execution/*.json
-            .codex-run/dag-execution/*/tlc.log
+            .codex-run/**/*.json
+            .codex-run/**/tlc.log
 
 
   commit-recovery:

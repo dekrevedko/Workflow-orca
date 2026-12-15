@@ -47,7 +47,7 @@ dotnet run -c Release --project verification/engines/AppendProperties -- --diffe
 ~~~
 
 Each plan varies the lease length, replay count, timer order, retry and disposition.
-The three stores receive the same identities within one case. Fresh identities isolate reruns.
+The three stores receive the same identities within one case. Memory uses a fresh provider for every case and shrink. Database failures retain the original plan without shrinking because claim queues span streams. Replay in fresh containers.
 Check journal, checkpoint, inbox and outbox against fixed expectations at selected boundaries,
 then compare normalized observations with memory, including timer and claim results.
 The control corrupts a single observation after stale rejection to exercise the comparator.

@@ -31,7 +31,10 @@ try
         {
             var t = new Trial(shape, ticks, failure, limit, cancel);
             if (await PolicyChecks.CompareAsync(t, false, lean) is { } mismatch)
-                throw new InvalidDataException($"{t}: {mismatch}");
+            {
+                Console.Error.WriteLine($"{t}: {mismatch}");
+                return 1;
+            }
         }
         Console.WriteLine("72 structured deadline cases matched Lean");
     }
