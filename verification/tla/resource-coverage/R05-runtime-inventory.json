@@ -382,11 +382,11 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "1429d8fb68f1ffa7e993240a4c8c29da8d9bd0362a01dc3f42e1184f9181d870"
+      "sha256": "65a750fec282bfb409813bb2e7b6c5bc9018b1b54f64f9b0f791f30e39e7a71a"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "0c5d97419976f0b5226e98faadde3db3d682d85984134dbc18203b54d74fbca7"
+      "sha256": "294523a38de1064a9805357e7cd74071a43d0f63d0c68c9a98bc4bc663730a7b"
     }
   ],
   "groups": [
