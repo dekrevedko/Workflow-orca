@@ -27,6 +27,33 @@ fence all older writers and connections before admission. Never mix the builds
 or roll back binaries over the new store. Restore a full backup with the exact
 matching build and reconcile effects since the cut before reopening ingress.
 
+## RC2 candidate and compatibility
+
+RC2 reads both RC1 representations without rewriting a row. It keeps the v1
+logical payload and checksum. The PostgreSQL writer may start a compact group
+at sequence 1 + 256k when a 64 KiB to 64 MiB snapshot compresses well.
+A `pg-brotli-256-v2` group has one independently compressed anchor. A later
+compact record includes up to two ranges from that same anchor. Full records
+remain valid, and small groups continue to use the RC1 writer. Full replay
+checks every logical record. A latest read checks the selected head and
+reconstructs it using at most one anchor. It does not certify older rows.
+Keep every record, including superseded receipts and all group anchors.
+
+Before upgrading, stop ingress, drain and fence RC1 writers and connections,
+then take and verify a full backup with the exact RC1 package hashes. Start
+only RC2 against the restored copy and validate replay before admitting work.
+RC1 cannot decode compact writes. For rollback, fence RC2 and restore the
+pre-upgrade backup with the matching RC1 build. Reconcile effects since
+that cut before resuming. Do not mix versions or downgrade in place.
+
+For RC2 pass `-Version 1.0.0-rc.2 -ReleaseRecordDirectory $record` to the
+API and worker-loss scripts. The record must contain `build.json` with the
+exact source commit and `SHA256SUMS` for the original packages. The alert
+drill uses `--version 1.0.0-rc.2 --release-record-directory $record`.
+For sustained qualification use one repetition with `-SoakMinutes 360` and
+audit the logs with `check_rc1_load.py`, supplying the RC2 version, source
+and checksum file. The same reference thresholds apply to every window.
+
 ## Run
 
 Use PowerShell 7, the SDK pinned by `global.json`, Docker with Linux containers,

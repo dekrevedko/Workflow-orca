@@ -9,19 +9,19 @@ param(
     [switch] $Optimized,
     [switch] $Rebuild,
     [string] $Image = 'postgres:17.10-alpine',
-    [ValidateSet('1.0.0-rc.1', '1.0.0', IgnoreCase = $false)][string] $Version = '1.0.0-rc.1',
+    [ValidateSet('1.0.0-rc.1', '1.0.0-rc.2', '1.0.0', IgnoreCase = $false)][string] $Version = '1.0.0-rc.1',
     [string] $ReleaseRecordDirectory
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $feed = (Resolve-Path -LiteralPath $PackageDirectory).Path
-if ($LocalAlerts -and !($OperatorDrill -and ($Optimized -or $Version -ceq '1.0.0'))) {
-    throw 'Local alerts require the optimized RC1 or stable operator drill.'
+if ($LocalAlerts -and !($OperatorDrill -and ($Optimized -or $Version -cne '1.0.0-rc.1'))) {
+    throw 'Local alerts require the optimized RC1, RC2 or stable operator drill.'
 }
-if ($Version -ceq '1.0.0') {
+if ($Version -cne '1.0.0-rc.1') {
     if ($Optimized -or $Rebuild -or [string]::IsNullOrWhiteSpace($ReleaseRecordDirectory)) {
-        throw 'Stable qualification requires -ReleaseRecordDirectory and no RC1 build selector.'
+        throw "Version $Version requires -ReleaseRecordDirectory without RC1 build selectors."
     }
     $record = (Resolve-Path -LiteralPath $ReleaseRecordDirectory).Path
 } else {
@@ -32,6 +32,7 @@ if ($Version -ceq '1.0.0') {
     if ($Optimized) { $record += '/optimized' }
 }
 $source = (Get-Content -LiteralPath "$record/build.json" -Raw | ConvertFrom-Json).source
+if ($source -isnot [string] -or $source -cnotmatch '\A[0-9a-f]{40}\z') { throw 'The build record must specify an exact source commit.' }
 & "$root/eng/Test-ReleasePackages.ps1" -Version $Version -SourceCommit $source -PackageDirectory $feed
 $approved = "$record/SHA256SUMS"
 $checksums = Get-Content -LiteralPath $approved

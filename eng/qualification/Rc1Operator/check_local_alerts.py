@@ -114,12 +114,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("feed", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--version", choices=("1.0.0-rc.1", "1.0.0"), default="1.0.0-rc.1")
+    parser.add_argument("--version", choices=("1.0.0-rc.1", "1.0.0-rc.2", "1.0.0"), default="1.0.0-rc.1")
     parser.add_argument("--release-record-directory", type=Path)
     args = parser.parse_args()
-    if (args.version == "1.0.0") != (args.release_record_directory is not None):
-        parser.error("--release-record-directory is required for 1.0.0 and reserved for stable qualification")
-    record = args.release_record_directory.resolve(strict=True) if args.release_record_directory is not None else PIN
+    if (args.version != "1.0.0-rc.1") != (args.release_record_directory is not None):
+        parser.error("--release-record-directory is required for RC2 and stable qualification and unavailable with RC1")
+    record = PIN
+    if args.release_record_directory is not None:
+        record = args.release_record_directory.resolve()
+        if not all((record / name).is_file() for name in ("build.json", "SHA256SUMS")):
+            parser.error("--release-record-directory must contain build.json and SHA256SUMS")
     feed = args.feed.resolve(strict=True)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)

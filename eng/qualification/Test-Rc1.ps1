@@ -5,16 +5,16 @@ param(
     [Parameter(Mandatory)][string] $EvidenceDirectory,
     [switch] $Optimized,
     [switch] $Rebuild,
-    [ValidateSet('1.0.0-rc.1', '1.0.0', IgnoreCase = $false)][string] $Version = '1.0.0-rc.1',
+    [ValidateSet('1.0.0-rc.1', '1.0.0-rc.2', '1.0.0', IgnoreCase = $false)][string] $Version = '1.0.0-rc.1',
     [string] $ReleaseRecordDirectory
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $feed = (Resolve-Path -LiteralPath $PackageDirectory).Path
-if ($Version -ceq '1.0.0') {
+if ($Version -cne '1.0.0-rc.1') {
     if ($Optimized -or $Rebuild -or [string]::IsNullOrWhiteSpace($ReleaseRecordDirectory)) {
-        throw 'Stable qualification requires -ReleaseRecordDirectory and no RC1 build selector.'
+        throw "Version $Version requires -ReleaseRecordDirectory without RC1 build selectors."
     }
     $record = (Resolve-Path -LiteralPath $ReleaseRecordDirectory).Path
 } else {
@@ -25,10 +25,10 @@ if ($Version -ceq '1.0.0') {
     if ($Optimized) { $record += '/optimized' }
 }
 $source = (Get-Content -LiteralPath "$record/build.json" -Raw | ConvertFrom-Json).source
-if ($source -cnotmatch '\A[0-9a-f]{40}\z') { throw 'The build record must specify an exact source commit.' }
+if ($source -isnot [string] -or $source -cnotmatch '\A[0-9a-f]{40}\z') { throw 'The build record must specify an exact source commit.' }
 $guards = Join-Path $root 'tests/OrcaCore.DeveloperSurface.Guards'
 $fixtures = Join-Path $guards 'Fixtures'
-$releaseLabel = if ($Version -ceq '1.0.0') { '1.0.0' } else { 'RC1' }
+$releaseLabel = if ($Version -ceq '1.0.0-rc.1') { 'RC1' } else { $Version }
 & git -C $root diff --exit-code $source -- tests/OrcaCore.DeveloperSurface.Guards/Fixtures/PublicApi/v1 tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json
 if ($LASTEXITCODE) { throw "$releaseLabel declarations changed since the candidate source." }
 $manifest = Get-Content -Raw (Join-Path $fixtures 'v1-public-contract.json') | ConvertFrom-Json

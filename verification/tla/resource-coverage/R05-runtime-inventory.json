@@ -28,7 +28,7 @@
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
-      "sha256": "267b9f4ceff1a62abe2acdb56e2d47aa70fafe0b53e8a351bb218194fc3ac7b3"
+      "sha256": "51e3f65e210203f2695dfbc4e6ec22b1f782b92aaa6df92cbbfe01adc86a1a2a"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/ScopedReservationPromotionQueue.cs",
@@ -156,7 +156,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "0f2c47dbfa759046e17e121a04969ecfb5a3c836a5aed1e2fb52b32cd52d30fe"
+      "sha256": "59b8283f6f0694427250f5512b875cdec412a3e7c29feacb16563fd2d227106b"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -324,7 +324,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceGovernanceCertificationTests.cs",
-      "sha256": "f24c100f88c1bd453965e7055fbfa1c8623289516ff3722362d9054cc5793094"
+      "sha256": "ae17bdc79bb8c6858d328099451115b09f09551dfba9f6b02f71033cdd8bc8cb"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceOwnershipProcessTests.cs",
@@ -378,15 +378,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "48a81f9adcfecafbed53b5a139f91971f4d2506b71cb40b37fe63986967fb13f"
+      "sha256": "8c32b75f99a5689c8750dec09b088c5e1ba264716fd5bc659fd99a58530ab8c0"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "166f56f67f87e6f70c2fe1a3ea1c7ad57593fdc3ddc48d38ee8a01bc2b34e0d0"
+      "sha256": "8ea7067db70a8512dd578eb3f1c108183f714d741a3de9631c4300b40336d211"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "0c5d97419976f0b5226e98faadde3db3d682d85984134dbc18203b54d74fbca7"
+      "sha256": "144408db80a0013cab6dd81429cf9d880d96b57808e9f41d61fde5dc721a2842"
     }
   ],
   "groups": [
