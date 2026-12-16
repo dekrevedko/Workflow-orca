@@ -1,7 +1,7 @@
 using BenchmarkDotNet.Running;
 using OrcaCore.Benchmarks.Scenarios;
 
-if (args is ["--smoke"])
+if (args is ["--smoke"] or ["--smoke-all"])
 {
     var execution = new EphemeralExecutionLoopBenchmarks { StepCount = 10 };
     execution.Setup();
@@ -51,6 +51,46 @@ if (args is ["--smoke"])
 
     foreach (var count in new[] { 2, 8, 32 })
         new StructuredFiberExecutionBenchmarks { BranchCount = count }.CompileStructuredPlan();
+
+    var all = args[0] == "--smoke-all";
+    foreach (var count in all ? new[] { 8, 128, 512 } : new[] { 8 })
+    foreach (var warm in new[] { false, true })
+    {
+        var governance = new GovernanceRecoveryBenchmarks { Receipts = count, Warm = warm };
+        await governance.SeedAsync();
+        try
+        {
+            await governance.SetupAsync();
+            try { await governance.ReadHead(); }
+            finally { await governance.CleanupAsync(); }
+        }
+        finally { await governance.DisposeAsync(); }
+    }
+
+    foreach (var early in new[] { false, true })
+    {
+        var timers = new EphemeralTimerBenchmarks();
+        await timers.SetupAsync();
+        try { await (early ? timers.EarlyAndRearmed() : timers.OnTime()); }
+        finally { await timers.CleanupAsync(); }
+    }
+
+    foreach (var count in new[] { 8, 64 })
+    {
+        var retention = new EphemeralRetentionBenchmarks { Waits = count };
+        await retention.SetupAsync();
+        try { await retention.CancelAndSettleBatch(); }
+        finally { await retention.CleanupAsync(); }
+    }
+
+    foreach (var width in all ? new[] { 2, 8, 32 } : new[] { 2 })
+    {
+        Console.WriteLine($"Checking a DAG with {width} children.");
+        var dag = new DagFanoutBenchmarks { Width = width };
+        await dag.SetupAsync();
+        try { await dag.ExecuteAndJoin(); }
+        finally { await dag.CleanupAsync(); }
+    }
 
     Console.WriteLine("All benchmark scenarios passed the smoke check.");
     return;
