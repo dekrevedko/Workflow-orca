@@ -95,13 +95,11 @@ disposition. No network acknowledgement fault or external delivery is claimed.
 input and at most one crash. Weak fairness of enabled operations is required
 for completion. The omitted, leaked and repeated writes must violate atomicity.
 
-One diagnostic differs. For a direct state-only transition requiring Applied
-while the record is Received, the PostgreSQL provider throws its specific
-missing-envelope InvalidOperationException. Memory and SQL Server return a
-workflow concurrency conflict. The test records that difference and requires
-unchanged durable state in both cases. The normal engine requests Received
-and also supplies routing evidence. This isolated probe does not establish
-a failure in the routed engine path.
+At the current stream version, a transition requiring Applied while the
+record is Received must return a workflow concurrency conflict. The probe
+checks both state-only and fingerprinted transitions. It also checks that
+a conditional write to a missing identity cannot create a record. Each
+rejection must preserve the journal, checkpoint, inbox and outbox.
 
 ## Continuation takeover
 

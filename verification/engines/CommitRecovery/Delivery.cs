@@ -46,21 +46,25 @@ internal sealed class Delivery(Guid identity)
         trace.Add(3);
         await CheckAsync(services, evidence, token);
         // Isolate inbox CAS from the stream fence. The stream version is current.
-        try
+        var stale = new InboxWrite(input, InboxRecordState.Applied) { ExpectedState = InboxRecordState.Applied };
+        await RejectAsync(store, Batch with { InboxOperations = [stale] }, token);
+        await CheckAsync(services, evidence, token);
+        await RejectAsync(store, Batch with
         {
-            await RejectAsync(store, Batch with
+            InboxOperations = [stale with { EnvelopeFingerprint = fingerprint, Envelope = Envelope }]
+        }, token);
+        await CheckAsync(services, evidence, token);
+        var missing = EventId.Create($"missing-{identity}");
+        await RejectAsync(store, Batch with
+        {
+            InboxOperations = [new InboxWrite(missing, InboxRecordState.Applied)
             {
-                InboxOperations = [new InboxWrite(input, InboxRecordState.Applied) { ExpectedState = InboxRecordState.Applied }]
-            }, token);
-            Console.WriteLine("Wrong inbox state returned a concurrency conflict");
-        }
-        catch (InvalidOperationException ex) when (
-            store.GetType().Assembly.GetName().Name == "OrcaCore.Providers.PostgreSql" &&
-            ex.Message == $"Inbox transition '{input}' for instance '{stream.InstanceId}' has no accepted envelope record.")
-        {
-            // Record the narrower PostgreSQL behavior. The state comparison below is still mandatory.
-            Console.WriteLine("Wrong inbox state threw PostgreSQL missing-envelope exception");
-        }
+                ExpectedState = InboxRecordState.Received, EnvelopeFingerprint = "missing",
+                Envelope = Envelope with { EventId = missing }
+            }]
+        }, token);
+        if ((await services.GetRequiredService<IWorkflowInboxStore>().GetByEventIdAsync(missing, token)).HasValue)
+            throw new InvalidDataException("Conditional transition inserted a missing record");
         await CheckAsync(services, evidence, token);
     }
 

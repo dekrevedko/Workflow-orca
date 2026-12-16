@@ -147,6 +147,11 @@ internal static class Differential
 
         await Append(accept, 1, false);
         await Append(commit with { ExpectedVersion = StreamVersion.Empty }, 1, true);
+        // The stream version is current. Only the inbox precondition should reject this batch.
+        await Append(commit with
+        {
+            InboxOperations = [commit.InboxOperations.Single() with { ExpectedState = InboxRecordState.Applied }]
+        }, 1, true);
         await Timer(due, false);
         await Claim(due, 0);
         await Append(commit, 2, false);

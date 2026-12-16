@@ -10,11 +10,12 @@ test symbols. These checks add no runtime dependencies.
 | 27 · G51–52 | [Policy](Orca/Policy.lean), [PolicyJoin](../tla/PolicyJoin), [driver cases](../engines/PolicyProperties/PolicyChecks.cs) | Root, parallel pair and sequential ForEach pair. Strict Coyote schedules target the winner selector. Cancellation precedence depends on which observation reaches it first. |
 | 28 · G53 | [Projection](Orca/Projection.lean), [generated histories](../engines/AppendProperties/README.md) | Lean compares two abstract representations. Serial provider calls check specific visible prefixes, queued effects, timer boundaries and dispositions. |
 
-The state-only inbox probe in phase 25 records a PostgreSQL missing-envelope
-exception where memory and SQL Server report a concurrency conflict. All must
-preserve the committed prefix. That invalid precondition is outside the phase 28
-agreement sample. No claim covers exactly-once external effects, arbitrary host
-crashes, clock skew, network partitions or general database serializability.
+The phase 25 and 28 probes require a concurrency conflict when the stream
+version is current but the inbox state is stale. Phase 25 also checks that a
+fingerprinted conditional write cannot insert a missing identity.
+Fanout targets outside the committed snapshot remain invalid. These checks
+exclude exactly-once external effects, arbitrary host crashes, clock skew,
+network partitions and general database serializability.
 
 ## Reproduce locally
 

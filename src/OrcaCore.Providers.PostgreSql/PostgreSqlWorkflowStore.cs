@@ -327,13 +327,24 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     .ConfigureAwait(false);
             }
 
-            await ApplyInboxOperationsAsync(
+            if (!await TryApplyInboxOperationsAsync(
                     connection,
                     transaction,
                     batch.StreamId.InstanceId,
                     batch.InboxOperations,
                     cancellationToken)
-                .ConfigureAwait(false);
+                .ConfigureAwait(false))
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                var route = batch.InboxRouteMutations.FirstOrDefault()?.Route ??
+                    InboxRouteKey.Direct(
+                        batch.StreamId.InstanceId,
+                        EventName.Create("inbox-transition"),
+                        EventContractVersion.Initial,
+                        CorrelationId.Create("inbox-transition"));
+                return EventStoreConflict.InboxRouteChanged(route);
+            }
+
             await AdvanceInboxRoutesAsync(
                 connection,
                 transaction,
@@ -2376,7 +2387,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             : null;
     }
 
-    private static async Task ApplyInboxOperationsAsync(
+    private static async Task<bool> TryApplyInboxOperationsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         InstanceId instanceId,
@@ -2425,6 +2436,11 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 fanoutExists.Parameters.AddWithValue("target_instance_id", fanoutTarget.Value);
                 if ((bool)(await fanoutExists.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? false))
                 {
+                    if (operation.ExpectedState is not null)
+                    {
+                        return false;
+                    }
+
                     throw new InvalidOperationException(
                         $"Fanout inbox transition '{operation.EventId}' for instance '{fanoutTarget}' " +
                         "no longer owns the expected state.");
@@ -2462,6 +2478,32 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     (object?)operation.ExpectedState?.ToString() ?? DBNull.Value;
                 if (await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
                 {
+                    if (operation.ExpectedState is not null)
+                    {
+                        // A stale state is retryable. An excluded fanout target or a different
+                        // stream is an invalid identity even when the caller supplied a state.
+                        await using var invalidIdentity = new NpgsqlCommand(
+                            """
+                            select exists (
+                                select 1 from orcacore_inbox
+                                where event_id = @event_id
+                                  and (route_kind = @fanout or
+                                       (instance_id is not null and instance_id <> @instance_id) or
+                                       (instance_id is null and @target is distinct from @instance_id)));
+                            """,
+                            connection,
+                            transaction);
+                        invalidIdentity.Parameters.AddWithValue("event_id", operation.EventId.Value);
+                        invalidIdentity.Parameters.AddWithValue("fanout", InboxRouteKinds.DefinitionFanout);
+                        invalidIdentity.Parameters.AddWithValue("instance_id", instanceId.Value);
+                        invalidIdentity.Parameters.Add("target", NpgsqlDbType.Uuid).Value =
+                            (object?)operation.TargetInstanceId?.Value ?? DBNull.Value;
+                        if (await invalidIdentity.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is false)
+                        {
+                            return false;
+                        }
+                    }
+
                     throw new InvalidOperationException(
                         $"Inbox transition '{operation.EventId}' for instance '{instanceId}' " +
                         "has no accepted envelope record.");
@@ -2480,7 +2522,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     instance_id = coalesce(@target_instance_id, instance_id)
                 where event_id = @event_id
                   and route_kind is distinct from @definition_fanout_route_kind
-                  and envelope_fingerprint = @envelope_fingerprint;
+                  and envelope_fingerprint = @envelope_fingerprint
+                  and (@expected_state is null or state = @expected_state);
                 """,
                 connection,
                 transaction))
@@ -2495,10 +2538,18 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     InboxRouteKinds.DefinitionFanout);
                 transition.Parameters.Add("target_instance_id", NpgsqlDbType.Uuid).Value =
                     (object?)operation.TargetInstanceId?.Value ?? DBNull.Value;
+                transition.Parameters.Add("expected_state", NpgsqlDbType.Text).Value =
+                    (object?)operation.ExpectedState?.ToString() ?? DBNull.Value;
                 if (await transition.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1)
                 {
                     continue;
                 }
+            }
+
+            // A conditional transition must never fall through to initial acceptance.
+            if (operation.ExpectedState is not null)
+            {
+                return false;
             }
 
             await using var command = new NpgsqlCommand(
@@ -2552,6 +2603,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
 
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
+
+        return true;
     }
 
     private static void AddEnvelopeParameters(NpgsqlCommand command, DurableEventEnvelope? envelope)
