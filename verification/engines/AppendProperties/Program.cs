@@ -52,6 +52,7 @@ int Run()
         history => history.Steps.Select((_, i) =>
             new History([.. history.Steps[..i], .. history.Steps[(i + 1)..]])));
     Console.WriteLine($"Providers: {string.Join(", ", stores.Keys)}");
+    if (args is ["--differential", ..]) return Differential.Run(args[1..], providers, token);
     if (competition)
     {
         var leases = Arb.From(Gen.Choose(1, 60), seconds => seconds > 1 ? [1] : Array.Empty<int>());

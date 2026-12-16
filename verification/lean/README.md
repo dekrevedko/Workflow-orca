@@ -1,4 +1,9 @@
-# DAG validation in Lean
+# DAG and durable execution verification in Lean
+
+See [durable recovery](DURABLE.md) for checkpoint recovery, replay and committed outcomes.
+
+See [phases 25–29](DELIVERY.md) for transactional delivery, failover, structured
+deadlines, cross-provider histories and the mutation gate.
 
 The models cover graph validation, scheduling, child joins, replay and lease fencing.
 Graph validation follows

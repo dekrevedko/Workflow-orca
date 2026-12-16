@@ -50,7 +50,7 @@
     {
       "id": "OrcaCore.Providers.PostgreSql",
       "project": "src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj",
-      "sourceSha256": "e328b852ae318a62846bf71bc103b701d2958d7e0c7e0453e6f1f79faabc1154"
+      "sourceSha256": "b4d146ce1509795d5bd8534ee5de7fe7a17b2082b94b2500c6be598a2d8192a9"
     },
     {
       "id": "OrcaCore.Providers.SqlServer",

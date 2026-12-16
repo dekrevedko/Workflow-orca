@@ -62,24 +62,33 @@ public static class DefinitionFanoutInboxCertification
         var firstMatch = await fixture.InboxStore.GetMatchSnapshotAsync(
             new InboxMatchRequest(firstInstanceId, definitionId, eventName, eventVersion, correlationId),
             cancellationToken);
-        var applied = await fixture.EventStore.AppendAsync(
-            new ProviderCommitBatch
-            {
-                StreamId = new WorkflowStreamId(firstInstanceId),
-                ExpectedVersion = StreamVersion.Empty,
-                InboxRouteMutations = firstMatch.RouteRevisions
-                    .Select(revision => new InboxRouteMutation(revision.Route, revision.Revision))
-                    .ToArray(),
-                InboxOperations =
-                [
-                    new InboxWrite(eventId, InboxRecordState.Applied)
-                    {
-                        ExpectedState = InboxRecordState.Received,
-                        TargetInstanceId = firstInstanceId
-                    }
-                ]
-            },
-            cancellationToken);
+        var apply = new ProviderCommitBatch
+        {
+            StreamId = new WorkflowStreamId(firstInstanceId),
+            ExpectedVersion = StreamVersion.Empty,
+            InboxRouteMutations = firstMatch.RouteRevisions
+                .Select(revision => new InboxRouteMutation(revision.Route, revision.Revision))
+                .ToArray(),
+            InboxOperations =
+            [
+                new InboxWrite(eventId, InboxRecordState.Applied)
+                {
+                    ExpectedState = InboxRecordState.Received,
+                    TargetInstanceId = firstInstanceId
+                }
+            ]
+        };
+        var staleApply = await fixture.EventStore.AppendAsync(apply with
+        {
+            InboxOperations = [apply.InboxOperations.Single() with { ExpectedState = InboxRecordState.Applied }]
+        }, cancellationToken);
+        staleApply.IsFailure.Should().BeTrue();
+        staleApply.Error.Should().BeOfType<OrcaCore.Abstractions.Errors.WorkflowConcurrencyException>();
+        (await fixture.InboxStore.GetAsync(firstInstanceId, eventId, cancellationToken))
+            .Value.State.Should().Be(InboxRecordState.Received);
+
+        // The rejected attempt must also leave the original route revisions usable.
+        var applied = await fixture.EventStore.AppendAsync(apply, cancellationToken);
         applied.IsSuccess.Should().BeTrue();
         (await fixture.InboxStore.GetAsync(firstInstanceId, eventId, cancellationToken))
             .Value.State.Should().Be(InboxRecordState.Applied);

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Existing engine friend identity, isolated in this project's output directory. -->
+    <AssemblyName>OrcaCore.Engine.Durable.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="Npgsql" />
+    <ProjectReference Include="../../../src/OrcaCore.Engine.Durable/OrcaCore.Engine.Durable.csproj" />
+    <ProjectReference Include="../../../src/OrcaCore.Providers.InMemory/OrcaCore.Providers.InMemory.csproj" />
+    <ProjectReference Include="../../../src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj" />
+    <ProjectReference Include="../../../src/OrcaCore.Providers.SqlServer/OrcaCore.Providers.SqlServer.csproj" />
+  </ItemGroup>
+</Project>

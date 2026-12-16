@@ -275,6 +275,7 @@ public abstract partial class EventStoreCertificationTests
             [
                 new InboxWrite(eventId, InboxRecordState.Applied)
                 {
+                    ExpectedState = InboxRecordState.Received,
                     EnvelopeFingerprint = Fingerprint,
                     Envelope = envelope
                 }

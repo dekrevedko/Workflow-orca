@@ -71,7 +71,7 @@
     },
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableOutputObservationTests.cs",
-      "sha256": "e7998252bf89fb16a2926dd7f9cecfaaf641b055492cc96b78adfb6af2e3c7d2"
+      "sha256": "d65e02d267caf1f7f76e15b43ccc6c0585ed0727d4c2fe3dc70b3e98a00f2e5d"
     },
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableRecoveryTests.cs",

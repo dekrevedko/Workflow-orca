@@ -44,7 +44,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.cs",
-      "sha256": "90e64f6410a1d1c036dfb3a3e18e483864be20ac0b2e769e5d80fcc61386a061"
+      "sha256": "4ed72727d0c0d3c20b0f1674efb74d44e8e8d0f39f89b9d0c1a2d907e9dd7d02"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",

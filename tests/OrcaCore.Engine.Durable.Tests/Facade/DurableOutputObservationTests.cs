@@ -37,6 +37,53 @@ public sealed class DurableOutputObservationTests : IDisposable
     }
 
     [Fact]
+    public async Task DelayedCallbackCannotSignalANewerObservationRound()
+    {
+        var (local, remote) = await StartWaitingAsync();
+        var hub = observer.GetRequiredService<DurableFacadeNotificationHub>();
+        var field = typeof(DurableFacadeNotificationHub).GetField(
+            nameof(DurableFacadeNotificationHub.InstanceCommitted), BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Action<InstanceId>? Subscribers() => (Action<InstanceId>?)field.GetValue(hub);
+        var baseline = Subscribers();
+        using var cleanup = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var initial = reads.Count;
+        clock.HoldNext = true;
+        var pending = local.WaitForOutputAsync(cleanup.Token).AsTask();
+        try
+        {
+            await clock.ExpectArmAsync(token);
+            var first = clock.Current!;
+            clock.Advance(Interval);
+            Assert.NotNull(clock.Queued);
+            Subscribers()!(local.InstanceId);
+            await clock.ExpectArmAsync(token, initial + 2);
+            var next = clock.Current!;
+            Assert.NotSame(first, next);
+            Assert.True(first.Disposed);
+            Assert.False(next.Disposed);
+            clock.Deliver();
+            Assert.False(next.Signal.Task.IsCompleted, "Stale callback signalled the next round");
+            Assert.False(pending.IsCompleted);
+            Assert.Equal(initial + 2, reads.Count);
+            Assert.Equal(2, clock.Arms);
+
+            await ApproveAsync(writer, remote.InstanceId);
+            Subscribers()!(local.InstanceId);
+            Assert.Equal(42, await pending.WaitAsync(Watchdog, token));
+            Assert.Equal(initial + 3, reads.Count);
+            Assert.Equal(2, clock.Arms);
+            Assert.True(next.Disposed);
+            Assert.Equal(baseline, Subscribers());
+            Assert.Equal(DateTimeOffset.UnixEpoch + Interval, clock.GetUtcNow());
+        }
+        finally
+        {
+            clock.Deliver();
+            await cleanup.CancelAsync();
+        }
+    }
+
+    [Fact]
     public async Task WaitForOutputObservesCompletionCommittedOnlyOnAnotherHostWithinOneSecond()
     {
         var (local, remote) = await StartWaitingAsync();
@@ -410,15 +457,43 @@ public sealed class DurableOutputObservationTests : IDisposable
             }
         }
 
+        internal sealed class Arm(ITimer inner, TaskCompletionSource signal) : ITimer
+        {
+            internal TaskCompletionSource Signal { get; } = signal;
+            internal bool Disposed { get; private set; }
+            public bool Change(TimeSpan due, TimeSpan period) => inner.Change(due, period);
+            public void Dispose() { inner.Dispose(); Disposed = true; }
+            public async ValueTask DisposeAsync() { await inner.DisposeAsync(); Disposed = true; }
+        }
+
+        internal bool HoldNext { get; set; }
+        internal Action? Queued { get; private set; }
+        internal Arm? Current { get; private set; }
+        private int arms;
+        internal int Arms => Volatile.Read(ref arms);
+        internal void Deliver()
+        {
+            var deliver = Queued;
+            Queued = null;
+            deliver?.Invoke();
+        }
+
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
+            bool hold = HoldNext;
+            HoldNext = false;
             var timer = clock.TimeProvider.CreateTimer(timerState =>
             {
                 Interlocked.Increment(ref fired);
-                callback(timerState);
+                if (hold) Queued = () => callback(timerState);
+                else callback(timerState);
             }, state, dueTime, period);
+            ITimer result = timer;
+            if (state is TaskCompletionSource signal)
+                result = Current = new Arm(timer, signal);
+            Interlocked.Increment(ref arms);
             armed.Writer.TryWrite((dueTime, period, readCount()));
-            return timer;
+            return result;
         }
     }
 

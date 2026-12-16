@@ -5,6 +5,25 @@ on:
   pull_request:
     paths:
       - 'verification/lean/**'
+      - 'verification/engines/AppendProperties/**'
+      - 'verification/engines/ContinuationRace.cs'
+      - 'verification/engines/RecoveryProperties/**'
+      - 'verification/engines/CommitRecovery/**'
+      - 'verification/engines/StorageProperties/**'
+      - 'verification/engines/PolicyProperties/**'
+      - 'verification/tla/PolicyJoin/**'
+      - 'verification/engines/ConfirmationProperties/**'
+      - 'verification/tla/LeaseRepair/**'
+      - 'verification/tla/Takeover/**'
+      - 'verification/tla/AtomicDelivery/**'
+      - 'verification/engines/StartProperties/**'
+      - 'verification/tla/StartWait/**'
+      - 'verification/engines/PageProperties/**'
+      - 'verification/tla/PageScan/**'
+      - 'src/OrcaCore.Core/**'
+      - 'src/OrcaCore.Providers.PostgreSql/**'
+      - 'src/OrcaCore.Providers.SqlServer/**'
+      - 'verification/engines/TraceRunner.cs'
       - 'verification/tla/dag-execution/**'
       - 'verification/tla/toolchain.json'
       - 'scripts/verification/*.ps1'
@@ -28,6 +47,25 @@ on:
     branches: [master]
     paths:
       - 'verification/lean/**'
+      - 'verification/engines/AppendProperties/**'
+      - 'verification/engines/ContinuationRace.cs'
+      - 'verification/engines/RecoveryProperties/**'
+      - 'verification/engines/CommitRecovery/**'
+      - 'verification/engines/StorageProperties/**'
+      - 'verification/engines/PolicyProperties/**'
+      - 'verification/tla/PolicyJoin/**'
+      - 'verification/engines/ConfirmationProperties/**'
+      - 'verification/tla/LeaseRepair/**'
+      - 'verification/tla/Takeover/**'
+      - 'verification/tla/AtomicDelivery/**'
+      - 'verification/engines/StartProperties/**'
+      - 'verification/tla/StartWait/**'
+      - 'verification/engines/PageProperties/**'
+      - 'verification/tla/PageScan/**'
+      - 'src/OrcaCore.Core/**'
+      - 'src/OrcaCore.Providers.PostgreSql/**'
+      - 'src/OrcaCore.Providers.SqlServer/**'
+      - 'verification/engines/TraceRunner.cs'
       - 'verification/tla/dag-execution/**'
       - 'verification/tla/toolchain.json'
       - 'scripts/verification/*.ps1'
@@ -54,7 +92,7 @@ permissions:
 jobs:
   verify:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: verification/lean
@@ -81,6 +119,24 @@ jobs:
           Join-Path $env:RUNNER_TEMP "$name/bin" | Out-File $env:GITHUB_PATH -Append
       - name: Check proofs and examples and build the validator
         run: lake build
+      - name: Check six durable guard mutations in isolated builds
+        timeout-minutes: 6
+        run: ./Invoke-RecoveryMutations.ps1 -ScratchRoot "$env:RUNNER_TEMP/recovery-mutants"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recovery-mutants
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/recovery-mutants/**/results.json
+            ${{ runner.temp }}/recovery-mutants/**/*.log
+      - name: Compare durable checkpoints, replay and committed outcomes
+        run: dotnet run -c Release --project ../engines/RecoveryProperties -- --lean .lake/build/bin/dagcheck.exe
+      - name: Check storage reconstruction and controls
+        run: |
+          ./Invoke-DurableChecks.ps1
+      - name: Compare competing durable workers with Lean
+        run: dotnet run -c Release --project ../engines/CommitRecovery -- .lake/build/bin/dagcheck.exe memory
       - name: Compare graph and runtime models with production rules
         run: dotnet run --project Compare -c Release -- .lake/build/bin/dagcheck.exe
       - name: Compare generated graphs, histories and lease traces
@@ -140,6 +196,24 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Check PageScan safety and controls
+        shell: pwsh
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/PageScan -ModuleName PageScan -OutputDirectory .codex-run/PageScan
+      - name: Check StartWait safety and controls
+        shell: pwsh
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/StartWait -ModuleName StartWait -OutputDirectory .codex-run/StartWait
+      - name: Check LeaseRepair safety and controls
+        shell: pwsh
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/LeaseRepair -ModuleName LeaseRepair -OutputDirectory .codex-run/LeaseRepair
+      - name: Check AtomicDelivery safety and controls
+        shell: pwsh
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/AtomicDelivery -ModuleName AtomicDelivery -OutputDirectory .codex-run/AtomicDelivery
+      - name: Check Takeover safety and controls
+        shell: pwsh
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/Takeover -ModuleName Takeover -OutputDirectory .codex-run/Takeover
+      - name: Check PolicyJoin safety and controls
+        shell: pwsh
+        run: ./scripts/verification/Invoke-TlaModelCheck.ps1 -ModelDirectory verification/tla/PolicyJoin -ModuleName PolicyJoin -OutputDirectory .codex-run/PolicyJoin
       - name: Explore two-owner safety, progress and controls
         shell: pwsh
         run: ./verification/tla/dag-execution/Invoke-DagExecution.ps1 -OutputDirectory .codex-run/dag-execution
@@ -149,5 +223,36 @@ jobs:
           name: dag-execution-tlc
           include-hidden-files: true
           path: |
-            .codex-run/dag-execution/*.json
-            .codex-run/dag-execution/*/tlc.log
+            .codex-run/**/*.json
+            .codex-run/**/tlc.log
+
+
+  commit-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [postgres, sqlserver]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Install the pinned Lean release
+        run: |
+          version=$(sed 's|leanprover/lean4:v||' verification/lean/lean-toolchain)
+          name="lean-$version-linux"
+          archive="$RUNNER_TEMP/$name.tar.zst"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/leanprover/lean4/releases/download/v$version/$name.tar.zst"
+          echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  $archive" | sha256sum -c -
+          tar --zstd -xf "$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name/bin" >> "$GITHUB_PATH"
+      - name: Check worker races and database recovery against Lean
+        working-directory: verification/lean
+        run: |
+          lake build dagcheck
+          dotnet run -c Release --project ../engines/CommitRecovery -- .lake/build/bin/dagcheck ${{ matrix.provider }}
+      - name: Compare PostgreSQL shared histories
+        if: matrix.provider == 'postgres'
+        run: dotnet run -c Release --project verification/engines/StorageProperties -- --postgres

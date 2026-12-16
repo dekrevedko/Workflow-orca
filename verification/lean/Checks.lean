@@ -1,3 +1,12 @@
+import Orca.Projection
+import Orca.Policy
+import Orca.Takeover
+import Orca.Delivery
+import Orca.Lease
+import Orca.Pages
+import Orca.Storage
+import Orca.Multi
+import Orca.Durable
 import Orca.Dag
 import Orca.Cancellation
 import Orca.ExecutionExamples
@@ -14,6 +23,57 @@ open Orca.Dag
 -- Audit the transitive dependencies of the public guarantees.
 run_cmd do
   for decl in [
+      ``Orca.Projection.step,
+      ``Orca.Projection.same_trace,
+      ``Orca.Policy.cancellation_wins,
+      ``Orca.Policy.strict_deadline,
+      ``Orca.Policy.bounded_retry,
+      ``Orca.Policy.incomplete_blocked,
+      ``Orca.Policy.joined_sum,
+      ``Orca.Takeover.before_expiry,
+      ``Orca.Takeover.replacement_advances,
+      ``Orca.Takeover.all_old_attempts_fenced,
+      ``Orca.Takeover.terminal_absorbing,
+      ``Orca.Delivery.atomic_prefix,
+      ``Orca.Delivery.no_orphan,
+      ``Orca.Delivery.retry_ambiguous,
+      ``Orca.Delivery.lost_ack,
+      ``Orca.Lease.conserved,
+      ``Orca.Lease.first_winner,
+      ``Orca.Lease.no_second_release,
+      ``Orca.Lease.quarantine_guard,
+      ``Orca.Lease.complete_grant,
+      ``Orca.Lease.reconcile_idempotent,
+      ``Orca.Pages.stable_page,
+      ``Orca.Pages.split_pages,
+      ``Orca.Pages.bound_to_owner,
+      ``Orca.Storage.anchor_bounds,
+      ``Orca.Storage.groups_disjoint,
+      ``Orca.Storage.anchor_fixed,
+      ``Orca.Storage.pack_roundtrip,
+      ``Orca.Storage.ordered_history,
+      ``Orca.Storage.latest_matches_replay,
+      ``Orca.Multi.restart_suffix,
+      ``Orca.Multi.crash_before,
+      ``Orca.Multi.lost_reply,
+      ``Orca.Multi.accepted_advances,
+      ``Orca.Multi.competing_writer_fenced,
+      ``Orca.Multi.terminal_stable,
+      ``Orca.Multi.valid_history,
+      ``Orca.Multi.no_duplicate_visits,
+      ``Orca.Multi.complete_in_order,
+      ``Orca.Durable.replay_append,
+      ``Orca.Durable.checkpoint_recovery,
+      ``Orca.Durable.deterministic_replay,
+      ``Orca.Durable.count_commits,
+      ``Orca.Durable.at_most_once,
+      ``Orca.Durable.terminal_exactly_once,
+      ``Orca.Durable.stale_after_commit,
+      ``Orca.Durable.committed_replay,
+      ``Orca.Durable.committed_exactly_once,
+      ``Orca.Durable.count_terminal,
+      ``Orca.Durable.unique_terminal,
+      ``Orca.Durable.terminal_absorbing,
       ``Orca.Cancellation.receipt_precedence,
       ``Orca.Cancellation.changed_intent_conflicts,
       ``Orca.Cancellation.fresh_gate_iff,
