@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Safety",
+    "kind": "normal",
+    "config": "Safety.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Early",
+    "kind": "mutation",
+    "config": "Early.cfg",
+    "expected": "NoEarly"
+  },
+  {
+    "name": "Stale",
+    "kind": "mutation",
+    "config": "Stale.cfg",
+    "expected": "Fenced"
+  },
+  {
+    "name": "Witness",
+    "kind": "witness",
+    "config": "Witness.cfg",
+    "expected": "NoTakeover"
+  },
+  {
+    "name": "Progress",
+    "kind": "normal",
+    "config": "Progress.cfg",
+    "expected": ""
+  },
+  {
+    "name": "NoFairness",
+    "kind": "assumption",
+    "config": "NoFairness.cfg",
+    "expected": "Settled"
+  }
+]

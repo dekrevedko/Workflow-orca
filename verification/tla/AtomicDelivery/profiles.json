@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Safety",
+    "kind": "normal",
+    "config": "Safety.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Omit",
+    "kind": "mutation",
+    "config": "Omit.cfg",
+    "expected": "Atomic"
+  },
+  {
+    "name": "Leak",
+    "kind": "mutation",
+    "config": "Leak.cfg",
+    "expected": "Atomic"
+  },
+  {
+    "name": "Repeat",
+    "kind": "mutation",
+    "config": "Repeat.cfg",
+    "expected": "Atomic"
+  },
+  {
+    "name": "Witness",
+    "kind": "witness",
+    "config": "Witness.cfg",
+    "expected": "NoRetry"
+  },
+  {
+    "name": "Progress",
+    "kind": "normal",
+    "config": "Progress.cfg",
+    "expected": ""
+  },
+  {
+    "name": "NoFairness",
+    "kind": "assumption",
+    "config": "NoFairness.cfg",
+    "expected": "Done"
+  }
+]

@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Safety",
+    "kind": "normal",
+    "config": "Safety.cfg",
+    "expected": ""
+  },
+  {
+    "name": "Partial",
+    "kind": "mutation",
+    "config": "Partial.cfg",
+    "expected": "Complete"
+  },
+  {
+    "name": "Late",
+    "kind": "mutation",
+    "config": "Late.cfg",
+    "expected": "NoStale"
+  },
+  {
+    "name": "IgnoreCancel",
+    "kind": "mutation",
+    "config": "IgnoreCancel.cfg",
+    "expected": "NoRestart"
+  },
+  {
+    "name": "Witness",
+    "kind": "witness",
+    "config": "Witness.cfg",
+    "expected": "NoRetryJoin"
+  },
+  {
+    "name": "Progress",
+    "kind": "normal",
+    "config": "Progress.cfg",
+    "expected": ""
+  },
+  {
+    "name": "NoFairness",
+    "kind": "assumption",
+    "config": "NoFairness.cfg",
+    "expected": "Progress"
+  }
+]

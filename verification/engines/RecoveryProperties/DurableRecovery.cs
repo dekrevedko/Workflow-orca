@@ -35,7 +35,14 @@ internal static class DurableRecovery
         }
     }
 
-    private static async Task<Observation> ExecuteAsync(RecoveryTrace trace, bool restart, bool omitTimer)
+    internal static async Task CompareLeanAsync(RecoveryTrace trace, LeanReplay lean)
+    {
+        var normal = await ExecuteAsync(trace, false, false, lean);
+        var restarted = await ExecuteAsync(trace, true, false, lean);
+        if (normal != restarted) throw new ContractMismatch($"Restart changed {trace}");
+    }
+
+    private static async Task<Observation> ExecuteAsync(RecoveryTrace trace, bool restart, bool omitTimer, LeanReplay? lean = null)
     {
         var arm = restart ? "Restarted" : "Uninterrupted";
         void Expect(bool expected, string message)
@@ -118,6 +125,7 @@ internal static class DurableRecovery
         Expect(scheduled[0].FireAt == expectedFireAt, "retry timer was scheduled at the wrong fixed delay");
         Expect(first.Attempts.Concat(replacement?.Attempts ?? []).Select(item => item.ResumedEvent)
             .SequenceEqual([FirstEvent]), "attempt 1 did not recover the original resume envelope");
+        var retryCheckpoint = lean is null ? null : (await store.LoadCheckpointAsync(instanceId, CancellationToken.None)).Value;
         await RestartAsync(RestartPoint.AfterRetryScheduled).ConfigureAwait(false);
 
         clock.Now = expectedFireAt.AddTicks(-1);
@@ -200,6 +208,15 @@ internal static class DurableRecovery
                 $"matched event {eventId} was not durably applied");
         }
 
+        if (lean is not null)
+        {
+            // A second delivery of work after the terminal commit must be a no-op.
+            await current.Engine.DriveAsync(instanceId, CancellationToken.None).ConfigureAwait(false);
+            var redriven = await store.LoadTailAsync(stream, StreamVersion.Empty, CancellationToken.None);
+            Expect(redriven.SequenceEqual(history) && first.Attempts.Count + (replacement?.Attempts.Count ?? 0) == 2,
+                "terminal redispatch changed committed facts or invoked another attempt");
+            await lean.CompareAsync(store, history, openingCheckpoint.Value, retryCheckpoint!);
+        }
         return new Observation(final.Status, final.Outcome, string.Join(",", history.Select(fact => fact.GetType().Name)));
     }
 

@@ -1,3 +1,8 @@
+import Orca.Policy
+import Orca.Delivery
+import Orca.Storage
+import Orca.Multi
+import Orca.Durable
 import Lean.Data.Json
 import Orca.Dag
 import Orca.Production
@@ -14,6 +19,11 @@ private def runtime (input : List Int) : Except String (List Int) :=
   | 3 :: xs => .ok (Orca.Join.check xs)
   | 4 :: xs => .ok (Orca.Recovery.check xs)
   | 5 :: xs => .ok (Orca.Fence.check xs)
+  | 21 :: xs => .ok (Orca.Storage.check xs)
+  | 25 :: xs => .ok (Orca.Delivery.check xs)
+  | 27 :: xs => .ok (Orca.Policy.check xs)
+  | 18 :: xs => .ok (Orca.Multi.check xs)
+  | 17 :: xs => .ok (Orca.Durable.check xs)
   | 12 :: xs => .ok (Orca.Production.check xs)
   | _ => .error "Expected a known runtime phase"
 

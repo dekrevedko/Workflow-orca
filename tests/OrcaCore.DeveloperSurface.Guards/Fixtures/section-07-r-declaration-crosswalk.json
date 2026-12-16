@@ -4,9 +4,9 @@
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
     "physicalFiles": 621,
-    "physicalDeclarations": 2077,
+    "physicalDeclarations": 2078,
     "activeFiles": 465,
-    "activeDeclarations": 1389,
+    "activeDeclarations": 1390,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -1569,7 +1569,7 @@
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableOutputObservationTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
-      "declarations": 8
+      "declarations": 9
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableStartIdempotencyFacadeTests.cs",

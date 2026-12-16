@@ -68,7 +68,7 @@ jobs:
             ${{ runner.temp }}/engine/**/*.log
   providers:
     name: Database histories
-    if: github.event_name == 'schedule' || inputs.providers
+    if: github.event_name != 'workflow_dispatch' || inputs.providers
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -79,7 +79,12 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - shell: pwsh
-        run: ./verification/engines/Invoke-EngineChecks.ps1 -ScratchRoot "$env:RUNNER_TEMP/engine" -Suite Providers -Extended
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            ./verification/engines/Invoke-EngineChecks.ps1 -ScratchRoot "$env:RUNNER_TEMP/engine" -Suite Differential
+          } else {
+            ./verification/engines/Invoke-EngineChecks.ps1 -ScratchRoot "$env:RUNNER_TEMP/engine" -Suite Providers -Extended
+          }
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

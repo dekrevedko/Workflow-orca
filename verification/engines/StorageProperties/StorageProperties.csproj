@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Reuse the existing friend identity only in this private verification output. -->
+    <AssemblyName>OrcaCore.Providers.PostgreSql.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../TraceRunner.cs" />
+    <PackageVersion Include="FsCheck" Version="3.6.0" />
+    <PackageReference Include="FsCheck" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Npgsql" />
+    <ProjectReference Include="../../../src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj" />
+  </ItemGroup>
+</Project>

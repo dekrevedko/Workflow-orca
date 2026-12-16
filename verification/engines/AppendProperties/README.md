@@ -38,3 +38,20 @@ The [shared race](../ContinuationRace.cs) follows [D03 overlap](../../tla/durabl
 Only the second claim may settle the continuation. The first claim races it with a retry or release, even if the first owner won the stream write. The control deliberately dispatches with the replacement attempt before the race and should fail the settlement check. The test does not invoke a physical business step or deliver a real external message.
 
 Each seed samples 100 lease durations in memory or six with databases. Both stale dispositions run for each sample. Replay fixes the generated input. The database scheduler and fresh IDs can vary. The strict [Coyote probe](../DurableProbe/Program.cs) runs the same scenario with deterministic identities, a five-second lease and a fresh in-memory provider per path. It requires both stream winners across 50 fair paths for each stale disposition. The local seed-17 run observed 36 first-owner and 14 replacement-owner commits in each set.
+
+## Differential delivery prefixes
+
+~~~powershell
+dotnet run -c Release --project verification/engines/AppendProperties -- --databases --differential
+dotnet run -c Release --project verification/engines/AppendProperties -- --differential --negative-control
+~~~
+
+Each plan varies the lease length, replay count, timer order, retry and disposition.
+The three stores receive the same identities within one case. Memory uses a fresh provider for every case and shrink. Database failures retain the original plan without shrinking because claim queues span streams. Replay in fresh containers.
+Check journal, checkpoint, inbox and outbox against fixed expectations at selected boundaries,
+then compare normalized observations with memory, including timer and claim results.
+The control corrupts a single observation after stale rejection to exercise the comparator.
+The Lean Projection model equates visible delivery traces across two abstract representations.
+Physical rollback is tested separately in [CommitRecovery](../CommitRecovery/README.md).
+These tests use serial provider calls and supplied timestamps. They do not establish
+concurrent serializability or prove that database implementations refine the model.

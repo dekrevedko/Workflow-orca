@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$ScratchRoot,
-    [ValidateSet('Properties','Protocols','Schedules','Providers','All')][string]$Suite = 'All',
+    [ValidateSet('Properties','Protocols','Schedules','Providers','Differential','All')][string]$Suite = 'All',
     [switch]$Extended
 )
 $ErrorActionPreference = 'Stop'
@@ -61,15 +61,18 @@ try {
     $manifest = Join-Path $evidence 'run.json'
     $info | ConvertTo-Json | Set-Content $manifest
     if ($Suite -in 'Properties','All') {
-        foreach ($project in 'AppendProperties','LeaseProperties','WaitProperties','RecoveryProperties','RetentionProperties') {
+        foreach ($project in 'AppendProperties','LeaseProperties','WaitProperties','RecoveryProperties','StartProperties','ConfirmationProperties','RetentionProperties') {
             Invoke-CheckedDotnet @('build', "verification/engines/$project", '-c','Release') "$project-build"
         }
         Test-GeneratedHistory WaitProperties 'continuation deliveries differ'
         Test-GeneratedHistory WaitProperties 'did not restore the original active wait' '--rollback'
         Test-GeneratedHistory LeaseProperties 'attempt 2 in Claimed returned True'
+        Test-GeneratedHistory AppendProperties 'divergent prefix 1' '--differential'
         Test-GeneratedHistory AppendProperties 'expected concurrency conflict'
         Test-GeneratedHistory AppendProperties 'Only the replacement may settle' '--competition'
         Test-GeneratedHistory RecoveryProperties 'retry did not reach the second wait'
+        Test-GeneratedHistory StartProperties 'duplicate wait registration'
+        Test-GeneratedHistory ConfirmationProperties 'accepted mismatched ticket'
         Test-GeneratedHistory RetentionProperties 'sweep at expiry: expected cleanup'
     }
     if ($Suite -in 'Protocols','All') {
@@ -79,12 +82,16 @@ try {
         & "$PSScriptRoot/Invoke-CoyoteProbe.ps1" -ScratchRoot $evidence |
             Tee-Object -FilePath "$evidence/schedules.log"
     }
-    if ($Suite -in 'Providers','All') {
+    if ($Suite -in 'Providers','Differential','All') {
         $command = @('run','-c','Release','--project','verification/engines/AppendProperties','--','--databases')
+        Invoke-CheckedDotnet ($command + '--differential') 'database-differential'
+    }
+    if ($Suite -in 'Providers','All') {
         Invoke-CheckedDotnet $command 'database-append'
         Invoke-CheckedDotnet ($command + '--competition') 'database-competition'
         if ($Extended) {
             Invoke-CheckedDotnet ($command + @('--replay','971','31729')) 'database-append-alternate'
+            Invoke-CheckedDotnet ($command + @('--differential','--replay','971','31729')) 'database-differential-alternate'
             Invoke-CheckedDotnet ($command + @('--competition','--replay','971','31729')) 'database-competition-alternate'
         }
     }
