@@ -1,12 +1,12 @@
-name: RC1 durable host qualification
+name: Release candidate durable host qualification
 
 on:
   workflow_dispatch:
     inputs:
       build:
-        description: Select an archived RC1 build or pack a diagnostic feed
+        description: Select the hosted RC2 archive, a pinned RC1 build or a diagnostic feed
         type: choice
-        options: [optimized, rebuild, original, diagnostic]
+        options: [optimized, rebuild, original, rc2, diagnostic]
         default: optimized
   push:
     branches: [codex/rc1-operations]
@@ -50,36 +50,62 @@ jobs:
               if ($LASTEXITCODE -gt 1) { throw 'Cannot compare the RC1 build record.' }
               $build = if ($LASTEXITCODE -eq 1) { 'optimized' } else { 'diagnostic' }
           }
-          $version = if ($build -eq 'diagnostic') { "1.0.0-ops.$env:GITHUB_RUN_ID" } else { '1.0.0-rc.1' }
+          $version = switch -CaseSensitive ($build) {
+              'diagnostic' { "1.0.0-ops.$env:GITHUB_RUN_ID" }
+              'rc2' { '1.0.0-rc.2' }
+              { $_ -cin 'optimized', 'rebuild', 'original' } { '1.0.0-rc.1' }
+              default { throw 'Unknown release candidate selection.' }
+          }
           "build=$build" >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
           exit 0
-      - name: Fetch exact RC1 archives
+      - name: Fetch and verify the selected package archive
         id: archives
         if: steps.select.outputs.build != 'diagnostic'
         env:
           BUILD: ${{ steps.select.outputs.build }}
+          PILOT_VERSION: ${{ steps.select.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $record = 'docs/releases/1.0.0-rc.1'
           if ($env:BUILD -eq 'rebuild') { $record += '/rebuild' }
           if ($env:BUILD -eq 'optimized') { $record += '/optimized' }
+          if ($env:BUILD -ceq 'rc2') { $record = 'docs/releases/1.0.0-rc.2/hosted' }
           $pin = Get-Content "$record/build.json" -Raw | ConvertFrom-Json
+          if ($env:BUILD -ceq 'rc2') {
+              if ($pin.version -cne $env:PILOT_VERSION -or $pin.source -cnotmatch '^[0-9a-f]{40}$' -or
+                  (git rev-parse "$($pin.source)^{tree}") -cne $pin.tree) {
+                  throw 'RC2 build identity mismatch.'
+              }
+              $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$($pin.run)" | ConvertFrom-Json
+              if ($LASTEXITCODE -or $run.conclusion -cne 'success' -or $run.head_sha -cne $pin.source -or
+                  $run.run_attempt -ne $pin.attempt -or $run.path -cne '.github/workflows/ephemeral-native-support.yml') {
+                  throw 'RC2 requires the recorded successful native qualification run.'
+              }
+          }
           $meta = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($pin.artifact)" | ConvertFrom-Json
           if ($LASTEXITCODE -or $meta.name -cne 'orcacore-packages' -or $meta.expired -or
               $meta.workflow_run.id -ne $pin.run -or $meta.workflow_run.head_sha -cne $pin.source) {
-              throw 'RC1 package source or workflow identity mismatch.'
+              throw 'Package source or workflow identity mismatch.'
           }
           $zip = "$env:RUNNER_TEMP/packages.zip"
           gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($pin.artifact)/zip" > $zip
           if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne $pin.archiveSha256) {
-              throw "Expected the pinned RC1 artifact from workflow run $($pin.run)."
+              throw "Expected the pinned package artifact from workflow run $($pin.run)."
           }
           "source=$($pin.source)" >> $env:GITHUB_OUTPUT
           Expand-Archive $zip "$env:RUNNER_TEMP/feed"
           if (Compare-Object (Get-Content "$record/SHA256SUMS") (Get-Content "$env:RUNNER_TEMP/feed/SHA256SUMS") -CaseSensitive) {
               throw 'Candidate checksums changed.'
           }
+          if ($env:BUILD -ceq 'rc2') {
+              if ((Get-FileHash "$env:RUNNER_TEMP/feed/SHA256SUMS").Hash.ToLowerInvariant() -cne $pin.manifestSha256) {
+                  throw 'Unexpected RC2 checksum manifest.'
+              }
+              git switch --detach $pin.source
+              if ($LASTEXITCODE -or (git rev-parse HEAD) -cne $pin.source) { throw 'Cannot select the RC2 pilot.' }
+          }
+          ./eng/Test-ReleasePackages.ps1 -Version $env:PILOT_VERSION -SourceCommit $pin.source -PackageDirectory "$env:RUNNER_TEMP/feed"
       - name: Build diagnostic packages once for both hosts
         if: steps.select.outputs.build == 'diagnostic'
         env:
@@ -108,6 +134,7 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v6
         with:
+          ref: ${{ inputs.build == 'rc2' && needs.packages.outputs.source || github.sha }}
           persist-credentials: false
       - uses: actions/setup-dotnet@v5
         with:
@@ -144,7 +171,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rc1-ops-${{ matrix.os }}-${{ github.run_attempt }}
+          name: ${{ inputs.build == 'rc2' && 'rc2' || 'rc1' }}-ops-${{ matrix.os }}-${{ github.run_attempt }}
           if-no-files-found: error
           path: |
             ${{ runner.temp }}/campaign.jsonl

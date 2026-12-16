@@ -1,6 +1,8 @@
 # OrcaCore 1.0.0-rc.2 local candidate
 
-**Unpublished.** This record describes the 12 local packages built from
+**Superseded and unpublished.** See the [timer failure](initial-hosted/README.md) and [replacement archive](hosted/build.json).
+
+This record describes the 12 local packages built from
 `9d3909c418ffea70a92fc10ee1c45ff74da4f146` on December 15, 2026.
 Use [build.json](build.json) and [SHA256SUMS](SHA256SUMS) together.
 The [qualification record](qualification.json) identifies the archive, source
