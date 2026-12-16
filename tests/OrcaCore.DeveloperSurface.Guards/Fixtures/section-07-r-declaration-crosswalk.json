@@ -4,9 +4,9 @@
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
     "physicalFiles": 622,
-    "physicalDeclarations": 2084,
+    "physicalDeclarations": 2085,
     "activeFiles": 466,
-    "activeDeclarations": 1396,
+    "activeDeclarations": 1397,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -2127,7 +2127,7 @@
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Timers/EphemeralTimerTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
       "status": "active",
-      "declarations": 5
+      "declarations": 6
     },
     {
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Timers/TimerEventRaceTests.cs",

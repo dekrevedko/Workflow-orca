@@ -39,7 +39,7 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
             timeProvider.GetUtcNow().Add(delay),
             fireAsync);
         scheduledTimer.AttachClockTimer(timeProvider.CreateTimer(
-            static state => ((EphemeralTimerService)state!).SignalDue(),
+            state => ((EphemeralTimerService)state!).SignalDue(scheduledTimer),
             this,
             Timeout.InfiniteTimeSpan,
             Timeout.InfiniteTimeSpan));
@@ -140,10 +140,28 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
         }
     }
 
-    private void SignalDue()
+    private void SignalDue(ScheduledTimer? signal = null)
     {
         global::OrcaCore.Hosting.EphemeralHostLifetime.Lease? ownership = null;
         if (HostLifetime is { } host && !host.TryEnterCallback(out ownership)) return;
+        // A one-shot callback may precede its UTC deadline. Restore its wakeup
+        // before coalescing dispatches, even when another timer owns the pump.
+        // Round up so sub-millisecond remainders cannot spin on a zero delay.
+        if (signal is not null && Volatile.Read(ref disposed) == 0)
+        {
+            try
+            {
+                var remaining = signal.FireAt - timeProvider.GetUtcNow();
+                if (remaining > TimeSpan.Zero)
+                    signal.Rearm(TimeSpan.FromMilliseconds(Math.Ceiling(remaining.TotalMilliseconds)));
+            }
+            catch (Exception)
+            {
+                HostLifetime?.Fault();
+                ownership?.Dispose();
+                return;
+            }
+        }
         if (Volatile.Read(ref disposed) != 0 ||
             dispatchDueAsync is null ||
             Interlocked.CompareExchange(ref dispatching, 1, 0) != 0)
