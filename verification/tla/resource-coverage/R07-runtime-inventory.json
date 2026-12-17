@@ -56,11 +56,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "7e8eb986d5c81319ce7a5f7eb73d9595fa224c03dcd08ec97b48e061f08f8d45"
+      "sha256": "3e299d8dbbe36d5b954eddf99535dc892971e6501b0ff44987da62833de2dc6f"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "b4bb4adf1f0accea2da5fbb2685102deda56cc8a9cf38d64b8898d71445d4875"
+      "sha256": "333543f83de5c81328a14f9982f102616a9bda286a308ebf5a8773f93b98de31"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
@@ -208,7 +208,7 @@
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs",
-      "sha256": "77031079cd6eecfd14c82ed47f44935eb40482f7f3c798d8466965607568f8d8"
+      "sha256": "90ffe6684b45e772215bb47baf7ea346714a822cb475aa189abd4af850532775"
     },
     {
       "path": "src/OrcaCore.Providers.InMemory/InMemoryResourceGovernanceStore.cs",
@@ -248,7 +248,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "d7f9507633bc220e3c66f6f28d5a2821528195b8b01caebaee15958ace6456ff"
+      "sha256": "ab3bbcb8f5ace74834b6b81d4bd343eac5e2aac68f699a537f5cfef9b1ccf00b"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
