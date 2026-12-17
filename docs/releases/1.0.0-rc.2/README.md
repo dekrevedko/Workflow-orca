@@ -1,6 +1,6 @@
 # OrcaCore 1.0.0-rc.2 local candidate
 
-**Superseded and unpublished.** See the [timer failure](initial-hosted/README.md) and [replacement archive](hosted/build.json).
+**Superseded and unpublished.** See the [timer failure](initial-hosted/README.md) and [rebuilt archive and failed twelve-hour qualification](hosted/README.md).
 
 This record describes the 12 local packages built from
 `9d3909c418ffea70a92fc10ee1c45ff74da4f146` on December 15, 2026.
