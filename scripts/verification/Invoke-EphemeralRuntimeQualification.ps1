@@ -34,6 +34,14 @@ try {
     if((NameDigest $coreNames) -cne $projection.successor.namesSha256){throw 'Core successor differs from reviewed native discovery'}
     $required.core.names=$coreNames
     if(@($required.ephemeral.names).Count -ne 691 -or $coreNames.Count -ne 408){throw 'Unknown full current engine/Core discovery'}
+    # Keep E07 immutable. Require its full inventory plus the RC2 timer regression.
+    $timerTest = 'OrcaCore.Engine.Ephemeral.Tests.Timers.EphemeralTimerTests.EarlyOneShotCallback_RearmsUntilUtcDeadlineWithoutAnotherWorkflow'
+    $required.ephemeral.names = [string[]](@($required.ephemeral.names) + $timerTest)
+    $ephemeralDigest = NameDigest $required.ephemeral.names
+    if ($ephemeralDigest -cne '5918682c3f0cfec4f08925ea0509a89076a2ced94b9948ed98b6e5387d094661') {
+        throw 'Ephemeral discovery differs from E07 plus the RC2 timer regression.'
+    }
+    $record['ephemeralNamesSha256'] = $ephemeralDigest
     $record['nameProjectionSha256']=Get-LfSha256 $projectionPath
     $required | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $output 'required-test-names.json') -Encoding utf8
     $sdkLog=Join-Path $output 'sdk-version.log'
