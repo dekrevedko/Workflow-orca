@@ -9,10 +9,12 @@ and source paths. Keep the receipt, raw log, package record and harness together
 
 ```powershell
 $build = Get-Content "$record/build.json" -Raw | ConvertFrom-Json
-./eng/qualification/EphemeralV1/Invoke-Pilot.ps1 -PackageDirectory $feed -Version $build.version -SourceCommit $build.source -EvidenceRoot $work -SoakMinutes 360
+./eng/qualification/EphemeralV1/Invoke-Pilot.ps1 -PackageDirectory $feed -Version $build.version -SourceCommit $build.source -EvidenceRoot $work -SoakMinutes 720
 # Use the unique run directory printed by the command.
-python -B eng/qualification/EphemeralV1/audit.py $run $record --minutes 360
+python -B eng/qualification/EphemeralV1/audit.py $run $record --minutes 720
 ```
+
+The [rebuilt RC2 audit](../../../docs/releases/1.0.0-rc.2/hosted/README.md) covers a twelve-hour run on the pinned archive.
 
 A smoke run uses zero minutes and still executes two complete windows.
 One continuously running host handles four waves per window. Each wave

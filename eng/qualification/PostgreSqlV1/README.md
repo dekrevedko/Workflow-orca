@@ -9,7 +9,10 @@ backup, and an outbox delivery that spans restore.
 
 A push that changes the optimized RC1 build record runs the pinned packages
 on both hosted systems. Other source pushes on the operations branch build
-a unique diagnostic feed. Manual runs can select any of the three RC1 records.
+a unique diagnostic feed. Manual runs can select any of the three RC1
+records or the [rebuilt RC2 archive](../../../docs/releases/1.0.0-rc.2/hosted/README.md).
+Use the `rc2` selection for the latter. The workflow verifies the original
+package bytes against their recorded source and checksums.
 For the optimized build, use `-Optimized` with `Test-Rc1.ps1` and
 `Invoke-Rc1WorkerLoss.ps1`. The original and first rebuild keep their
 existing selectors.
@@ -50,7 +53,7 @@ For RC2 pass `-Version 1.0.0-rc.2 -ReleaseRecordDirectory $record` to the
 API and worker-loss scripts. The record must contain `build.json` with the
 exact source commit and `SHA256SUMS` for the original packages. The alert
 drill uses `--version 1.0.0-rc.2 --release-record-directory $record`.
-For sustained qualification use one repetition with `-SoakMinutes 360` and
+For sustained qualification use one repetition with `-SoakMinutes 720` and
 audit the logs with `check_rc1_load.py`, supplying the RC2 version, source
 and checksum file. The same reference thresholds apply to every window.
 
@@ -76,8 +79,8 @@ container and loopback port. `-Repetitions 1` runs a diagnostic repeat. The runn
 retains failure logs and removes each container and its anonymous volume.
 
 For a one-hour run, add `-Repetitions 1 -SoakMinutes 60`. For an extended local
-campaign use `-Repetitions 1 -SoakMinutes 360` (six hours). The local limit is 720
-minutes. The hosted RC1 job keeps its one-hour duration and 95-minute timeout.
+campaign use `-Repetitions 1 -SoakMinutes 720` (twelve hours). The local limit is 720
+minutes. The hosted operations job keeps its one-hour duration and 95-minute timeout.
 The same workers and
 database process consecutive 48-run windows. Every window must pass independently.
 A throughput or latency miss fails the run after the recovery measurement so the
@@ -105,7 +108,7 @@ passing claim with a missed window or a restore over 60 seconds.
   takes a custom-format schema dump with Zstandard level 1, and performs a
   single-transaction restore into an empty database on the same server. An ingress
   event accepted only on the source after the dump demonstrates the cutoff.
-  The sink database is outside the dump. [PostgreSQL dump documentation](https://www.postgresql.org/docs/17/app-pgdump.html) ·
+  The sink database is outside the dump. [PostgreSQL dump documentation](https://www.postgresql.org/docs/17/app-pgdump.html) Â·
   [PostgreSQL restore documentation](https://www.postgresql.org/docs/17/app-pgrestore.html)
 - The restored controller compares the held ticket, wait and child identities,
   committed history counts and start-key replays before starting two fresh

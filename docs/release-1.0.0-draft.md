@@ -1,6 +1,10 @@
-# OrcaCore 1.0.0 release notes — draft
+# OrcaCore 1.0.0 release notes â€” draft
 
 **Draft, not a release announcement.** `1.0.0-rc.1` is the published prerelease. Stable `1.0.0` is not yet published and no stable package bytes, tag, release date or deployment support claim are established by this draft. There are no external users yet.
+
+**Promotion on hold.** The [unpublished RC2 campaign](releases/1.0.0-rc.2/hosted/README.md)
+passed the twelve-hour ephemeral run and failed the PostgreSQL load and
+restore limits. Subsequent source changes require separate qualification.
 
 ## Planned release scope
 
