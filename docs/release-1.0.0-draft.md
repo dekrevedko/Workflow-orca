@@ -2,9 +2,10 @@
 
 **Draft, not a release announcement.** `1.0.0-rc.1` is the published prerelease. Stable `1.0.0` is not yet published and no stable package bytes, tag, release date or deployment support claim are established by this draft. There are no external users yet.
 
-**Promotion on hold.** The [unpublished RC2 campaign](releases/1.0.0-rc.2/hosted/README.md)
-passed the twelve-hour ephemeral run and failed the PostgreSQL load and
-restore limits. Subsequent source changes require separate qualification.
+The [unpublished RC2 recovery rebuild](releases/1.0.0-rc.2/recovery/README.md)
+passed both twelve-hour runs under the same limits as the
+[earlier attempt](releases/1.0.0-rc.2/hosted/README.md). The stable build
+still needs independent qualification and publication approval.
 
 ## Planned release scope
 
