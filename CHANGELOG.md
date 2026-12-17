@@ -6,9 +6,11 @@
 
 - Re-arm an early one-shot ephemeral timer and reduce the cost of reading
   PostgreSQL governance state while retaining older encodings.
-- Hold promotion after the [rebuilt RC2 campaign](docs/releases/1.0.0-rc.2/hosted/README.md).
-  Ephemeral passed twelve hours. Eight PostgreSQL windows missed load limits
-  and restore through drain took 61.97 seconds against the 60-second limit.
+- Skip settled PostgreSQL DAG dispatches during pressure checks and avoid
+  rewriting unchanged stuck flags. Add an isolated parallel restore drill.
+- The [RC2 recovery rebuild](docs/releases/1.0.0-rc.2/recovery/README.md)
+  passed both twelve-hour reference runs with recovery in 44.71 seconds.
+  The [previous failure](docs/releases/1.0.0-rc.2/hosted/README.md) remains recorded.
 
 ## [1.0.0-rc.1](https://github.com/dekrevedko/Workflow-orca/releases/tag/v1.0.0-rc.1) â€” 2026-12-14
 

@@ -148,6 +148,11 @@ Start with a fresh schema and follow the [cutover and rollback guide](docs/migra
 [RC1 evidence and limits](docs/releases/1.0.0-rc.1/README.md) ·
 [Readiness and deployment scope](docs/production-readiness.md)
 
+The [unpublished RC2 recovery rebuild](docs/releases/1.0.0-rc.2/recovery/README.md)
+passed twelve hours on each reference workload. All 511,968 ephemeral and
+49,536 PostgreSQL workflows completed within passing windows. Recovery took
+44.71 seconds against a 60-second limit.
+
 ## Use in another project
 
 Install directly from NuGet.org in a .NET 10 project:
