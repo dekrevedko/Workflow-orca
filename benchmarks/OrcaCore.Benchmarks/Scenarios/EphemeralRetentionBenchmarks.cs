@@ -15,7 +15,9 @@ public class EphemeralRetentionBenchmarks
     public int Waits { get; set; }
 
     [IterationSetup]
-    public async Task SetupAsync()
+    public void Setup() => SetupAsync().GetAwaiter().GetResult();
+
+    private async Task SetupAsync()
     {
         var workflow = Workflow.Ephemeral<int>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<int>(n => n)
@@ -55,7 +57,9 @@ public class EphemeralRetentionBenchmarks
     }
 
     [IterationCleanup]
-    public async Task CleanupAsync()
+    public void Cleanup() => CleanupAsync().GetAwaiter().GetResult();
+
+    private async Task CleanupAsync()
     {
         try
         {

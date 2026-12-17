@@ -10,9 +10,9 @@ if (args is ["--smoke"])
         foreach (var writers in new[] { 1, 2, 8 })
         {
             inbox.Writers = writers;
-            await inbox.AcceptAsync();
+            inbox.Accept();
             await inbox.ApplyConcurrently();
-            await inbox.VerifyAsync();
+            inbox.Verify();
         }
     }
     finally { await inbox.StopAsync(); }

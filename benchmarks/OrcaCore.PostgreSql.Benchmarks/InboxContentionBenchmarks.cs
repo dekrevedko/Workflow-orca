@@ -38,7 +38,9 @@ public class InboxContentionBenchmarks
     }
 
     [IterationSetup]
-    public async Task AcceptAsync()
+    public void Accept() => AcceptAsync().GetAwaiter().GetResult();
+
+    private async Task AcceptAsync()
     {
         var instance = InstanceId.Parse(Guid.CreateVersion7().ToString());
         var id = EventId.Create(Guid.CreateVersion7().ToString());
@@ -84,7 +86,9 @@ public class InboxContentionBenchmarks
     }
 
     [IterationCleanup]
-    public async Task VerifyAsync()
+    public void Verify() => VerifyAsync().GetAwaiter().GetResult();
+
+    private async Task VerifyAsync()
     {
         var stored = await inbox.GetByEventIdAsync(transition.InboxOperations.Single().EventId, CancellationToken.None);
         if (!stored.HasValue || stored.Value.State != InboxRecordState.Applied)

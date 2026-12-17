@@ -56,7 +56,9 @@ public class GovernanceRecoveryBenchmarks
     }
 
     [IterationSetup]
-    public async Task SetupAsync()
+    public void Setup() => SetupAsync().GetAwaiter().GetResult();
+
+    private async Task SetupAsync()
     {
         reader = CreateReader();
         management = reader.GetRequiredService<IDurableResourcePoolManagement>();
@@ -73,7 +75,9 @@ public class GovernanceRecoveryBenchmarks
     }
 
     [IterationCleanup]
-    public async Task CleanupAsync() => await reader.DisposeAsync();
+    public void Cleanup() => CleanupAsync().GetAwaiter().GetResult();
+
+    private async Task CleanupAsync() => await reader.DisposeAsync();
 
     [GlobalCleanup]
     public async Task DisposeAsync() => await storage.DisposeAsync();

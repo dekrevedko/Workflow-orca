@@ -60,9 +60,9 @@ if (args is ["--smoke"] or ["--smoke-all"])
         await governance.SeedAsync();
         try
         {
-            await governance.SetupAsync();
+            governance.Setup();
             try { await governance.ReadHead(); }
-            finally { await governance.CleanupAsync(); }
+            finally { governance.Cleanup(); }
         }
         finally { await governance.DisposeAsync(); }
     }
@@ -70,26 +70,26 @@ if (args is ["--smoke"] or ["--smoke-all"])
     foreach (var early in new[] { false, true })
     {
         var timers = new EphemeralTimerBenchmarks();
-        await timers.SetupAsync();
+        timers.Setup();
         try { await (early ? timers.EarlyAndRearmed() : timers.OnTime()); }
-        finally { await timers.CleanupAsync(); }
+        finally { timers.Cleanup(); }
     }
 
     foreach (var count in new[] { 8, 64 })
     {
         var retention = new EphemeralRetentionBenchmarks { Waits = count };
-        await retention.SetupAsync();
+        retention.Setup();
         try { await retention.CancelAndSettleBatch(); }
-        finally { await retention.CleanupAsync(); }
+        finally { retention.Cleanup(); }
     }
 
     foreach (var width in all ? new[] { 2, 8, 32 } : new[] { 2 })
     {
         Console.WriteLine($"Checking a DAG with {width} children.");
         var dag = new DagFanoutBenchmarks { Width = width };
-        await dag.SetupAsync();
+        dag.Setup();
         try { await dag.ExecuteAndJoin(); }
-        finally { await dag.CleanupAsync(); }
+        finally { dag.Cleanup(); }
     }
 
     Console.WriteLine("All benchmark scenarios passed the smoke check.");

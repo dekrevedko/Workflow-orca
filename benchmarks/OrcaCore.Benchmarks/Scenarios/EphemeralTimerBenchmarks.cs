@@ -13,7 +13,9 @@ public class EphemeralTimerBenchmarks
     private WorkflowInstanceHandle<int> handle = null!;
 
     [IterationSetup]
-    public async Task SetupAsync()
+    public void Setup() => SetupAsync().GetAwaiter().GetResult();
+
+    private async Task SetupAsync()
     {
         var workflow = Workflow.Ephemeral<int>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<int>(n => n).Delay(Delay).End(s => s.Value + 1).Build();
@@ -54,7 +56,9 @@ public class EphemeralTimerBenchmarks
     }
 
     [IterationCleanup]
-    public async Task CleanupAsync() => await services.DisposeAsync();
+    public void Cleanup() => CleanupAsync().GetAwaiter().GetResult();
+
+    private async Task CleanupAsync() => await services.DisposeAsync();
 
     // Only the workflow's one-shot timer is driven. No wall-clock sleep enters the measurement.
     private sealed class CallbackClock : TimeProvider

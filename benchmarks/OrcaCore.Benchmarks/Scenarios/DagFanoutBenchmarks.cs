@@ -22,7 +22,9 @@ public class DagFanoutBenchmarks
     public int Width { get; set; }
 
     [IterationSetup]
-    public async Task SetupAsync()
+    public void Setup() => SetupAsync().GetAwaiter().GetResult();
+
+    private async Task SetupAsync()
     {
         var child = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<int>(n => n).End(s => s.Value + 1).Build();
@@ -61,7 +63,9 @@ public class DagFanoutBenchmarks
     }
 
     [IterationCleanup]
-    public async Task CleanupAsync()
+    public void Cleanup() => CleanupAsync().GetAwaiter().GetResult();
+
+    private async Task CleanupAsync()
     {
         try { await host.StopAsync(TimeSpan.FromSeconds(10)); }
         finally { host.Dispose(); }
