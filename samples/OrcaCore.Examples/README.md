@@ -1,5 +1,8 @@
 # OrcaCore examples
 
+For longer runnable scenarios, try [invoice matching and document approval](../OrcaCore.BusinessWorkflows/README.md).
+The package qualification driver uses those same example files.
+
 This console project runs one complete, typed ephemeral workflow through the
 current public application surface: stage a definition, resolve its exact
 reference, start it idempotently, and await its typed output.
