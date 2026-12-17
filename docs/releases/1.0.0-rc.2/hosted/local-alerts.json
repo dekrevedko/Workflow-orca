@@ -1,0 +1,186 @@
+[
+  {
+    "run": "a298a8e35fb742948faca25e45d4669e",
+    "scope": "loopback",
+    "failFirst": false,
+    "receipt": {
+      "source": "4230913289738b97e0ac62497df549825fd5cb88",
+      "image": "sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4",
+      "server": "17.10",
+      "restoredRecord": "01a27d72-3db2-76f4-8a4a-dd9991f823d0",
+      "passed": true,
+      "logSha256": "BB32AF34D0EEE2E08A6252ED36F5F5CDDFAEC9629D073CF232E2B6FD5FCDCC67"
+    },
+    "harnessSha256": {
+      "eng/qualification/Invoke-Rc1WorkerLoss.ps1": "73d7f7aaea296d3b9782215e6056565b818ebc1b1a35a405118bc130bf4bfa4a",
+      "eng/qualification/Rc1Operator/Program.cs": "a3b02c9900afd36338154f95969afb16625bf2aa8ee5407bf14ac6be3df4707f",
+      "eng/qualification/Rc1Operator/LocalMonitor.cs": "a07a950bb33b6449ebc29d2c98d42a3c6c2d68852b91bf33acec2887e559e66b",
+      "eng/qualification/Rc1Operator/check_local_alerts.py": "36cbea24357830336b0d5cac7e5c06ef4e77c09401e15617fb4aa6e679300239",
+      "eng/qualification/PostgreSqlPreview4/Pilot.csproj": "19ac2f7a0c382222f2c832aa084663070ea5e7801149b8fae5905502b8a228e0",
+      "eng/Test-ReleasePackages.ps1": "f73106306791296f5eb4e322f28aaead834dfac43686c4ef7da7db47271834c4",
+      "global.json": "18303059fe920620f05e25d0157b7ed4a74934841e6a34b0b86d713fbf631444"
+    },
+    "observations": {
+      "roles": {
+        "bounded": 6,
+        "rotated": "ingress",
+        "restoreTarget": "recovery"
+      },
+      "termination": {
+        "instance": "01a27d72-31bb-782e-aacf-50b4369c987e",
+        "denied": 3,
+        "approved": 1,
+        "audited": 4
+      },
+      "recovery": {
+        "queued": 1,
+        "reserved": 1,
+        "released": 1,
+        "replay": "AlreadyConfirmed",
+        "distinctTicket": true
+      },
+      "poison": {
+        "record": "01a27d72-3db2-76f4-8a4a-dd9991f823d0",
+        "lane": "workflow-event",
+        "attempts": 1,
+        "code": "OPERATOR_DRILL",
+        "detail": false,
+        "eventId": "01a27d72-3db1-7942-b858-5b89e778a3ee",
+        "effects": 0,
+        "alerts": [
+          "quarantined:1",
+          "poisoned:1"
+        ]
+      }
+    },
+    "deliveries": [
+      {
+        "utc": "2026-12-16T06:02:47.203397+00:00",
+        "status": 204,
+        "body": {
+          "sequence": 1,
+          "signal": "quarantine",
+          "status": "firing",
+          "count": 1
+        }
+      },
+      {
+        "utc": "2026-12-16T06:02:47.297977+00:00",
+        "status": 204,
+        "body": {
+          "sequence": 2,
+          "signal": "quarantine",
+          "status": "resolved",
+          "count": 0
+        }
+      },
+      {
+        "utc": "2026-12-16T06:02:49.618160+00:00",
+        "status": 204,
+        "body": {
+          "sequence": 3,
+          "signal": "poison",
+          "status": "firing",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "run": "52c8522b8eab4d858c23fb97e4be4706",
+    "scope": "loopback",
+    "failFirst": true,
+    "receipt": {
+      "source": "4230913289738b97e0ac62497df549825fd5cb88",
+      "image": "sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4",
+      "server": "17.10",
+      "restoredRecord": "01a27d72-8a8c-73a8-8c7c-9591eec5fa82",
+      "passed": true,
+      "logSha256": "EB9A36371CE98081EC4716E4AA32D823C60AE7F11798D095CF23EB0B4CBBA862"
+    },
+    "harnessSha256": {
+      "eng/qualification/Invoke-Rc1WorkerLoss.ps1": "73d7f7aaea296d3b9782215e6056565b818ebc1b1a35a405118bc130bf4bfa4a",
+      "eng/qualification/Rc1Operator/Program.cs": "a3b02c9900afd36338154f95969afb16625bf2aa8ee5407bf14ac6be3df4707f",
+      "eng/qualification/Rc1Operator/LocalMonitor.cs": "a07a950bb33b6449ebc29d2c98d42a3c6c2d68852b91bf33acec2887e559e66b",
+      "eng/qualification/Rc1Operator/check_local_alerts.py": "36cbea24357830336b0d5cac7e5c06ef4e77c09401e15617fb4aa6e679300239",
+      "eng/qualification/PostgreSqlPreview4/Pilot.csproj": "19ac2f7a0c382222f2c832aa084663070ea5e7801149b8fae5905502b8a228e0",
+      "eng/Test-ReleasePackages.ps1": "f73106306791296f5eb4e322f28aaead834dfac43686c4ef7da7db47271834c4",
+      "global.json": "18303059fe920620f05e25d0157b7ed4a74934841e6a34b0b86d713fbf631444"
+    },
+    "observations": {
+      "roles": {
+        "bounded": 6,
+        "rotated": "ingress",
+        "restoreTarget": "recovery"
+      },
+      "termination": {
+        "instance": "01a27d72-6f04-719c-a887-95188331e0c9",
+        "denied": 3,
+        "approved": 1,
+        "audited": 4
+      },
+      "recovery": {
+        "queued": 1,
+        "reserved": 1,
+        "released": 1,
+        "replay": "AlreadyConfirmed",
+        "distinctTicket": true
+      },
+      "poison": {
+        "record": "01a27d72-8a8c-73a8-8c7c-9591eec5fa82",
+        "lane": "workflow-event",
+        "attempts": 1,
+        "code": "OPERATOR_DRILL",
+        "detail": false,
+        "eventId": "01a27d72-8a8c-78b8-a699-581b40240581",
+        "effects": 0,
+        "alerts": [
+          "quarantined:1",
+          "poisoned:1"
+        ]
+      }
+    },
+    "deliveries": [
+      {
+        "utc": "2026-12-16T06:03:02.160870+00:00",
+        "status": 503,
+        "body": {
+          "sequence": 1,
+          "signal": "quarantine",
+          "status": "firing",
+          "count": 1
+        }
+      },
+      {
+        "utc": "2026-12-16T06:03:02.274294+00:00",
+        "status": 204,
+        "body": {
+          "sequence": 1,
+          "signal": "quarantine",
+          "status": "firing",
+          "count": 1
+        }
+      },
+      {
+        "utc": "2026-12-16T06:03:02.380252+00:00",
+        "status": 204,
+        "body": {
+          "sequence": 2,
+          "signal": "quarantine",
+          "status": "resolved",
+          "count": 0
+        }
+      },
+      {
+        "utc": "2026-12-16T06:03:09.301582+00:00",
+        "status": 204,
+        "body": {
+          "sequence": 3,
+          "signal": "poison",
+          "status": "firing",
+          "count": 1
+        }
+      }
+    ]
+  }
+]

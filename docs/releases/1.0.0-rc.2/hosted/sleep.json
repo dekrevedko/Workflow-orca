@@ -1,0 +1,22 @@
+{
+  "powerEvents": {
+    "wakeUtc": "2026-12-16T16:02:04.6881768Z",
+    "sleepUtc": "2026-12-16T11:00:43.0520317Z",
+    "reason": "System Idle"
+  },
+  "disposition": "incomplete after host idle sleep",
+  "source": "4230913289738b97e0ac62497df549825fd5cb88",
+  "requestedMinutes": 720,
+  "durable": {
+    "logSha256": "c300f1f9b59956e22b82c1c46bce65a6a15182b0066e80bfaa1af061104675a3",
+    "error": "System.InvalidOperationException: DAG 20115 left running state before release: Failed.",
+    "passingWindows": 418
+  },
+  "ephemeral": {
+    "failedWindow": 3783,
+    "priorElapsed": 15291.8576602,
+    "elapsed": 33371.1813632,
+    "logSha256": "7ffa47dd162a9e042f6ff1ecfd0a15458b652fea68e97be34f7c8f0092648872",
+    "timerP95": 18076.2403304
+  }
+}

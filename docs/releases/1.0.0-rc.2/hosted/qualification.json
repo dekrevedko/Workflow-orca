@@ -1,0 +1,74 @@
+{
+  "disposition": "failed",
+  "source": "4230913289738b97e0ac62497df549825fd5cb88",
+  "archiveSha256": "1a526295207c6fb74f3c9ee304d925ecc9c2417086874ef7ce7bdc2d88dd5d5f",
+  "controlledClock": [
+    "After 999 ms status=Waiting armed=00:00:00.0010000 output=False",
+    "After 5999 ms status=Completed armed=-00:00:00.0010000 output=True"
+  ],
+  "checks": {
+    "hosting": 177,
+    "governance": 107,
+    "faults": 43,
+    "harness": 23,
+    "workerLoss": 20,
+    "engineRun": 49725920530,
+    "leanRun": 49725923924
+  },
+  "durable": {
+    "source": "4230913289738b97e0ac62497df549825fd5cb88",
+    "logSha256": "8b6a4817fa1c4e7c7d5d71af5feeed30fb35ff9ca12d2931dae61984347b6aa9",
+    "passed": false,
+    "samples": 47280,
+    "elapsed": 43264.3139925,
+    "throughputMisses": [
+      936,
+      983
+    ],
+    "dagLatencyMisses": [
+      902,
+      903,
+      921,
+      936,
+      965,
+      966,
+      972
+    ],
+    "ordinaryLatencyMisses": [],
+    "allMisses": [
+      902,
+      903,
+      921,
+      936,
+      965,
+      966,
+      972,
+      983
+    ],
+    "minThroughput": 0.4848182145621429,
+    "maxDagP95": 31.85727,
+    "maxOrdinaryP95": 6.7063415,
+    "database": {
+      "databaseBytes": 3706148531,
+      "governanceBytes": 1389854720,
+      "compression": "zstd:1"
+    },
+    "backup": {
+      "milliseconds": 16601.5119,
+      "bytes": 1477877293,
+      "sha256": "3a8264f3019ed9acf9ddb2d4da87ead3697d73f6d7ace16ca16fa4a9b6e295db"
+    },
+    "restore": 61.9666799,
+    "archive": 46.1054374,
+    "drain": {
+      "effects": 47308,
+      "dispatchAttempts": 47309,
+      "reservations": 0,
+      "queued": 0,
+      "outstanding": 0,
+      "externalOutboxBacklog": 0,
+      "activeInstances": 0,
+      "activeDags": 0
+    }
+  }
+}
