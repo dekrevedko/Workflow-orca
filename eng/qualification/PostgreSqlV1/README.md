@@ -106,9 +106,9 @@ passing claim with a missed window or a restore over 60 seconds.
   designated publication but withholds the dispatch acknowledgement. After both
   workers stop, the controller records the database and governance relation sizes,
   takes a custom-format schema dump with Zstandard level 1, and performs a
-  single-transaction restore into an empty database on the same server. An ingress
+  restore into an empty database on the same server. An ingress
   event accepted only on the source after the dump demonstrates the cutoff.
-  The sink database is outside the dump. [PostgreSQL dump documentation](https://www.postgresql.org/docs/17/app-pgdump.html) Â·
+  The sink database is outside the dump. [PostgreSQL dump documentation](https://www.postgresql.org/docs/17/app-pgdump.html) Ã‚Â·
   [PostgreSQL restore documentation](https://www.postgresql.org/docs/17/app-pgrestore.html)
 - The restored controller compares the held ticket, wait and child identities,
   committed history counts and start-key replays before starting two fresh
@@ -124,6 +124,48 @@ startup, ingress, and drain. Backup time is separate. This is a fenced schema
 restore with a surviving sink and local worker processes. The observations apply
 to this workload and machine. Managed failover, point-in-time recovery, active
 writers during backup, and restoration of the sink are separate recovery cases.
+
+## Fenced recovery modes
+
+By default the pilot uses `pg_restore --single-transaction --exit-on-error`.
+For a fresh, isolated target, `-ParallelRestore` selects `--jobs=4 --exit-on-error`.
+Use `--restore-jobs 4` when auditing that profile. The receipt and controller
+must agree. The auditor also accepts historical serial receipts when the mode
+is unspecified. The same archive format, four database CPUs, 2 GiB limit,
+durability settings, identity checks, full drain and 60-second deadline apply.
+
+PostgreSQL commits individual objects during parallel restore. A failed
+restore can leave a partial target. Never open that target to any consumer.
+The pilot creates its own server and empty database, waits for successful
+restore before reopening state, checks identities before launching workers
+and destroys the disposable server on failure. For real deployments use
+parallel restore only with an isolated, disposable destination and explicit
+cutover. The single-transaction cutover drill retains its original semantics.
+
+## Diagnosing the twelve-hour miss
+
+The [previous archive](../../../docs/releases/1.0.0-rc.2/hosted/README.md)
+missed eight windows and took 61.97 seconds to restore and drain. Two
+disposable PostgreSQL 17.10 experiments informed the next campaign.
+
+- With 1,100,000 synthetic outbox rows (24 pending) and 23,640 DAGs, six
+  alternating query pairs gave median lane-count times of 120.35 ms before
+  and 0.12 ms after filtering by the four reported states. The query plan
+  used the outbox state index. With no classification changes the median
+  stuck-state update fell from 2,159.61 ms to 96.56 ms. The old statement
+  wrote at least 43 MB of WAL per pass. The filtered statement wrote none.
+  The PostgreSQL regression test checks row versions when three flags clear
+  and when no flags change.
+- The restore comparison used a 2.59 GB synthetic database with 1,100,000
+  outbox rows, 23,640 DAGs, 900,000 workflow events and 71,000 synthetic
+  governance rows. One custom-format Zstandard archive restored to four
+  new databases in serial, parallel, parallel, serial order. Archive times
+  were 40.70, 24.15, 24.91 and 33.16 seconds. Each table census matched.
+  The synthetic payloads compress especially well. These timings exclude
+  business replay and drain.
+
+These experiments measure individual operations. Only a complete new
+package campaign can qualify end-to-end performance.
 
 ## Results from `3980eaf7`
 

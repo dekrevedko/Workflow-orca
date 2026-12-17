@@ -13,7 +13,8 @@ param(
     [string] $WindowsPgBin,
     [string] $EvidenceRoot = [IO.Path]::GetTempPath(),
     [ValidateRange(0, 720)]
-    [int] $SoakMinutes = 0
+    [int] $SoakMinutes = 0,
+    [switch] $ParallelRestore
 )
 
 $ErrorActionPreference = 'Stop'
@@ -110,6 +111,9 @@ try {
             Write-Receipt "Harness $($file.Name) sha256=$((Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant())"
         }
     }
+    $oldRestore = $env:ORCA_V1_RESTORE_JOBS
+    $jobs = if ($ParallelRestore) { 4 } else { 1 }
+    Write-Receipt "Restore jobs $jobs"
     $oldSoak = $env:ORCA_V1_SOAK_MINUTES
     Write-Receipt "Minimum sustained load minutes $SoakMinutes"
     for ($run = 1; $run -le $Repetitions; $run++) {
@@ -167,6 +171,7 @@ try {
                 $env:ORCA_V1_CONTAINER = $container
                 Write-Receipt "Run $run PostgreSQL image $image with four CPUs and 2 GiB memory"
             }
+            $env:ORCA_V1_RESTORE_JOBS = $jobs
             $env:ORCA_V1_SOAK_MINUTES = $SoakMinutes
             Invoke-Logged $log $app @()
             $output = Get-Content -LiteralPath $log
@@ -181,6 +186,7 @@ try {
             $env:POSTGRES_PASSWORD = $oldPassword
             $env:ORCA_V1_CONTAINER = $oldContainer
             $env:ORCA_V1_POSTGRES = $oldServer
+            $env:ORCA_V1_RESTORE_JOBS = $oldRestore
             $env:ORCA_V1_SOAK_MINUTES = $oldSoak
             $env:ORCA_V1_PG_BIN = $oldBin
             if ($data -and (Test-Path "$data/postmaster.pid")) {
