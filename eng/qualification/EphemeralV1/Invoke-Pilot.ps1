@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)]
     [string] $PackageDirectory,
     [Parameter(Mandatory)]
-    [ValidatePattern('^\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*$')]
+    [ValidatePattern('\A(?:1\.0\.0|\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)\z')]
     [string] $Version,
     [Parameter(Mandatory)]
     [ValidatePattern('^[0-9a-f]{40}$')]

@@ -10,9 +10,11 @@ backup, and an outbox delivery that spans restore.
 A push that changes the optimized RC1 build record runs the pinned packages
 on both hosted systems. Other source pushes on the operations branch build
 a unique diagnostic feed. Manual runs can select any of the three RC1
-records or the [rebuilt RC2 archive](../../../docs/releases/1.0.0-rc.2/hosted/README.md).
-Use the `rc2` selection for the latter. The workflow verifies the original
-package bytes against their recorded source and checksums.
+records, the [RC2 recovery archive](../../../docs/releases/1.0.0-rc.2/recovery/README.md)
+with `rc2`, or a [stable rehearsal](../../stable/README.md) with `stable`.
+RC2 and stable runs check out the recorded package source, verify checksums
+and use isolated four-job restores. Historical audits require the original
+harness from the source recorded in `build.json`.
 For the optimized build, use `-Optimized` with `Test-Rc1.ps1` and
 `Invoke-Rc1WorkerLoss.ps1`. The original and first rebuild keep their
 existing selectors.

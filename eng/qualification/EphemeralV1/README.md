@@ -1,7 +1,7 @@
 # Ephemeral package soak
 
 Run from a clean checkout in PowerShell 7. Use a short, absolute output path
-and the exact prerelease feed, including its original checksum file. This
+and the exact prerelease or stable `1.0.0` feed, including its original checksum file. This
 external .NET 10 JIT consumer loads the engine and its two Orca dependencies
 from a fresh package cache. The record contains build.json and SHA256SUMS.
 The pilot checks the entire feed, then verifies the three restored archives
@@ -14,7 +14,9 @@ $build = Get-Content "$record/build.json" -Raw | ConvertFrom-Json
 python -B eng/qualification/EphemeralV1/audit.py $run $record --minutes 720
 ```
 
-The [rebuilt RC2 audit](../../../docs/releases/1.0.0-rc.2/hosted/README.md) covers a twelve-hour run on the pinned archive.
+The [RC2 recovery audit](../../../docs/releases/1.0.0-rc.2/recovery/README.md)
+covers twelve hours on the pinned archive. For historical audits, use the
+harness from the exact source in `build.json`. Receipts bind its file hashes.
 
 A smoke run uses zero minutes and still executes two complete windows.
 One continuously running host handles four waves per window. Each wave

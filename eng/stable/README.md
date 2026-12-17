@@ -38,7 +38,16 @@ attempt fails. Only the first attempt of a successful run can be promoted.
    `-Version 1.0.0 -ReleaseRecordDirectory <record> -PackageDirectory <feed> -EvidenceDirectory <new-directory>`.
    The record contains the two files from step 1. Run the [PostgreSQL campaign](../qualification/PostgreSqlV1/README.md)
    on the agreed hosts with the same version, feed and source. Audit its logs
-   using `check_rc1_load.py --version 1.0.0 --source <sha> --checksums <record>/SHA256SUMS <evidence>`.
+   using `check_rc1_load.py --restore-jobs 4 --version 1.0.0 --source <sha> --checksums <record>/SHA256SUMS <evidence>`
+   for an isolated `-ParallelRestore` trial. Repeat the [ephemeral pilot](../qualification/EphemeralV1/README.md)
+   on the same archive. Use 720 minutes for each local reference workload.
+   For the two hosted PostgreSQL jobs, commit only the build pin and original
+   manifest under `docs/releases/1.0.0/` on a qualification branch based on
+   the package source. Include `version`, `attempt` and `manifestSha256` in the
+   [build record](../../docs/releases/1.0.0-rc.2/recovery/build.json).
+   Dispatch `rc1-operations.yml` with `build=stable` on that branch. It accepts
+   only a successful first native workflow dispatch from master. It has read
+   access and cannot publish packages.
 3. Record the independent verdict, reviewer, exact build, checks and limitations
    in `independent-review.md`. Include the API, compatibility, engine verification,
    OpenSpec, operations and distribution decisions. Replace the [draft](../../docs/release-1.0.0-draft.md)
