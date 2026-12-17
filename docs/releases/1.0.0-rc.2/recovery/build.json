@@ -1,0 +1,10 @@
+{
+  "source": "46779062ec080c056c0a53b54fcea7c3c2d29e5f",
+  "tree": "e5ca9cd96f30a553fa4f1b17418432231db343d1",
+  "run": 49989369241,
+  "attempt": 1,
+  "artifact": 17088052711,
+  "archiveSha256": "3c96e19dfe7fe6ce2bd380bc61716995dc11f808eebfd9d193e4450131848129",
+  "manifestSha256": "5f171392430795771d8d3a9417feb84670cded3f2d5c34a6c2e444a5eb6f3a72",
+  "version": "1.0.0-rc.2"
+}

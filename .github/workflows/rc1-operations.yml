@@ -70,7 +70,7 @@ jobs:
           $record = 'docs/releases/1.0.0-rc.1'
           if ($env:BUILD -eq 'rebuild') { $record += '/rebuild' }
           if ($env:BUILD -eq 'optimized') { $record += '/optimized' }
-          if ($env:BUILD -ceq 'rc2') { $record = 'docs/releases/1.0.0-rc.2/hosted' }
+          if ($env:BUILD -ceq 'rc2') { $record = 'docs/releases/1.0.0-rc.2/recovery' }
           $pin = Get-Content "$record/build.json" -Raw | ConvertFrom-Json
           if ($env:BUILD -ceq 'rc2') {
               if ($pin.version -cne $env:PILOT_VERSION -or $pin.source -cnotmatch '^[0-9a-f]{40}$' -or
@@ -161,13 +161,16 @@ jobs:
               SourceCommit = $env:PILOT_SOURCE
               PostgreSqlImage = 'postgres@sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4'
           }
+          if ($env:PILOT_VERSION -ceq '1.0.0-rc.2') { $pilot.ParallelRestore = $true }
           if ($IsWindows) { $pilot.WindowsPgBin = "$env:RUNNER_TEMP/pgsql/bin" }
           ./eng/qualification/PostgreSqlV1/Invoke-Pilot.ps1 @pilot -Repetitions 2
           ./eng/qualification/PostgreSqlV1/Invoke-Pilot.ps1 @pilot -Repetitions 1 -SoakMinutes 60
       - name: Recompute load, continuity, drain and restore checks from logs
         if: always()
         run: |
-          python -B eng/qualification/check_rc1_load.py "$env:RUNNER_TEMP/results" --version $env:PILOT_VERSION --source $env:PILOT_SOURCE --checksums "$env:RUNNER_TEMP/feed/SHA256SUMS" > "$env:RUNNER_TEMP/campaign.jsonl"
+          $argsForRestore = @()
+          if ($env:PILOT_VERSION -ceq '1.0.0-rc.2') { $argsForRestore = @('--restore-jobs', '4') }
+          python -B eng/qualification/check_rc1_load.py "$env:RUNNER_TEMP/results" --version $env:PILOT_VERSION --source $env:PILOT_SOURCE --checksums "$env:RUNNER_TEMP/feed/SHA256SUMS" @argsForRestore > "$env:RUNNER_TEMP/campaign.jsonl"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
