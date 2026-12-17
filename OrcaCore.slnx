@@ -3,6 +3,7 @@
     <Project Path="benchmarks/OrcaCore.Benchmarks/OrcaCore.Benchmarks.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/OrcaCore.BusinessWorkflows/OrcaCore.BusinessWorkflows.csproj" />
     <Project Path="samples/OrcaCore.Dashboard/OrcaCore.Dashboard.csproj" />
     <Project Path="samples/OrcaCore.Examples/OrcaCore.Examples.csproj" />
     <Project Path="samples/OrcaCore.KubernetesCompanion/OrcaCore.KubernetesCompanion.csproj" />

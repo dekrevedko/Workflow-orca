@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)]
     [string] $PackageDirectory,
     [Parameter(Mandatory)]
-    [ValidatePattern('^\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*$')]
+    [ValidatePattern('\A(?:1\.0\.0|\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)\z')]
     [string] $Version,
     [Parameter(Mandatory)]
     [ValidatePattern('^[0-9a-f]{40}$')]
@@ -11,14 +11,16 @@ param(
     [ValidateRange(1, 1000)]
     [int] $Batches = 1,
     [ValidateRange(0, 720)]
-    [int] $SoakMinutes = 0
+    [int] $SoakMinutes = 0,
+    [ValidateSet('Document', 'Ephemeral', 'Durable', 'Dag', IgnoreCase = $false)]
+    [string] $Scenario = 'Document'
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 $feed = (Resolve-Path -LiteralPath $PackageDirectory).Path
 & (Join-Path $repo 'eng/Test-ReleasePackages.ps1') -Version $Version -SourceCommit $SourceCommit -PackageDirectory $feed
-$evidence = Join-Path $EvidenceRoot "doc-$([guid]::NewGuid().ToString('N').Substring(0, 12))"
+$evidence = Join-Path $EvidenceRoot "business-$([guid]::NewGuid().ToString('N').Substring(0, 12))"
 New-Item -ItemType Directory -Path $evidence | Out-Null
 Write-Host "Pilot evidence $evidence"
 $receipt = Join-Path $evidence 'receipt.txt'
@@ -32,7 +34,8 @@ function Invoke-Logged([string] $Log, [string] $Command, [string[]] $Arguments) 
     if ($LASTEXITCODE -ne 0) { throw "$Command exited $LASTEXITCODE. See $Log" }
 }
 
-$files = Get-ChildItem -LiteralPath $PSScriptRoot -File | Where-Object { $_.Extension -in @('.cs', '.csproj') }
+$sample = Join-Path $repo 'samples/OrcaCore.BusinessWorkflows'
+$files = @(Get-ChildItem -LiteralPath $sample -File -Filter '*.cs') + @(Get-Item -LiteralPath (Join-Path $PSScriptRoot 'Pilot.csproj'))
 Write-Receipt "Host $([Runtime.InteropServices.RuntimeInformation]::OSDescription) $([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)"
 Write-Receipt "Logical CPUs $([Environment]::ProcessorCount)"
 if ($IsWindows) {
@@ -94,8 +97,9 @@ try {
     Invoke-Logged (Join-Path $evidence 'build.log') 'dotnet' @('build', 'Pilot.csproj', '-c', 'Release', '--no-restore', '--nologo', '-warnaserror', $setting)
     $appName = if ($IsWindows) { 'Pilot.exe' } else { 'Pilot' }
     $app = Join-Path $evidence "bin/Release/net10.0/$appName"
-    Write-Receipt "Document batches $Batches"
+    Write-Receipt "Scenario $Scenario"
+    Write-Receipt "Minimum batches $Batches"
     Write-Receipt "Minimum sustained load minutes $SoakMinutes"
-    Invoke-Logged "run.log" $app @("$Batches", "$SoakMinutes")
-    Write-Receipt "Finished document run."
+    Invoke-Logged "run.log" $app @($Scenario, "$Batches", "$SoakMinutes")
+    Write-Receipt "Finished business workflow run."
 } finally { Pop-Location }

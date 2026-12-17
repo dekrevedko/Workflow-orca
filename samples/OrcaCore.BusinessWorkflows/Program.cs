@@ -15,13 +15,20 @@ using Testcontainers.PostgreSql;
 
 internal static class Program
 {
-    internal static void Record(object value) => Console.WriteLine("DOCUMENT " + JsonSerializer.Serialize(value));
+    internal static void Record(object value) => Console.WriteLine("BUSINESS " + JsonSerializer.Serialize(value));
 
     private static async Task Main(string[] args)
     {
-        if (args.Length != 2 || !int.TryParse(args[0], out var batches) || batches is < 1 or > 1000 ||
-            !int.TryParse(args[1], out var minutes) || minutes is < 0 or > 720)
-            throw new ArgumentException("Expected 1 to 1000 batches and 0 to 720 minutes.");
+        var scenario = args.ElementAtOrDefault(0) ?? "Ephemeral";
+        if (args.Length > 3 || scenario is not ("Document" or "Ephemeral" or "Durable" or "Dag") ||
+            !int.TryParse(args.ElementAtOrDefault(1) ?? "1", out var batches) || batches is < 1 or > 1000 ||
+            !int.TryParse(args.ElementAtOrDefault(2) ?? "0", out var minutes) || minutes is < 0 or > 720)
+            throw new ArgumentException("Expected Ephemeral|Durable|Dag|Document [batches 1-1000] [minutes 0-720].");
+        if (scenario != "Document")
+        {
+            await InvoicePilot.RunAsync(scenario, batches, minutes);
+            return;
+        }
         await using var database = new PostgreSqlBuilder("postgres:17.10").Build();
         await database.StartAsync();
         var options = new PostgreSqlDurableProviderOptions(database.GetConnectionString(), "public");
@@ -35,23 +42,7 @@ internal static class Program
 
         var bus = new ReviewBus(sink);
         await using var workers = new Workers();
-        var review = Workflow.Durable<Verdict>(DefinitionId.New(), DefinitionVersion.Initial)
-            .Init<Job>(j => new Verdict(j, false))
-            .CompleteWithin(TimeSpan.FromMinutes(3))
-            .Publish(Events.Requested, s => CorrelationId.Create(s.Value.Job.Key), s => s.Value.Job)
-            .Wait(Events.Completed, s => CorrelationId.Create(s.Value.Job.Key)).Then<ReadReview>()
-            .End(s => s.Value).Build();
-        var finalize = Workflow.Durable<Decision>(DefinitionId.New(), DefinitionVersion.Initial)
-            .Init<Decision>(d => d)
-            .Publish(Events.Decided, s => CorrelationId.Create($"document-{s.Value.Id}"), s => s.Value)
-            .End(s => s.Value).Build();
-        var subscriberId = DefinitionId.New();
-        var subscriber = Workflow.Durable<Subscription>(subscriberId, DefinitionVersion.Initial)
-            .Init<Subscription>(s => s)
-            .Wait(Events.Activate, s => Events.Subscriber(s.Value))
-            .Wait(Events.Summary, s => Events.Batch(s.Value.Batch))
-            .Then<ReadSummary>().End(s => s.Value).Build();
-
+        var flows = new DocumentWorkflows();
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Logging.SetMinimumLevel(LogLevel.Warning).AddSimpleConsole();
         builder.Services.AddSingleton<IWorkflowEventDispatcher>(bus);
@@ -63,18 +54,11 @@ internal static class Program
         {
             StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 4, StepThrottles = [] },
             ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create("documents"), Pools = [] }
-        }).AddWorkflow(review).AddWorkflow(finalize).AddWorkflow(subscriber);
+        }).AddWorkflow(flows.Review).AddWorkflow(flows.FinalizeDocument).AddWorkflow(flows.Subscriber);
         builder.Services.AddOrcaCoreDag(new DagHostOptions { MaxConcurrentNodes = 16 });
         using var host = builder.Build();
-        var graph = OrcaCore.Dag.Dag.Define<Document>(DefinitionId.New(), DefinitionVersion.Initial);
-        var manager = graph.Node(DagNodeId.Create("manager"), review.Reference).MapInput(c => new Job(c.RunInput, "manager"));
-        var compliance = graph.Node(DagNodeId.Create("compliance"), review.Reference).MapInput(c => new Job(c.RunInput, "compliance"));
-        var signature = graph.Node(DagNodeId.Create("signature"), review.Reference).MapInput(c => new Job(c.RunInput, "signature"));
-        var end = graph.Node(DagNodeId.Create("decision"), finalize.Reference)
-            .DependsOn(manager, compliance, signature).MapInput(c =>
-                Decision.Join(c.RunInput, c.OutputOf(manager), c.OutputOf(compliance), c.OutputOf(signature)));
-        var dag = host.Services.GetRequiredService<IDagDefinitionRegistry>().Register(graph.Build()).GetHandleOrThrow();
-        var listeners = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(subscriber.Reference);
+        var dag = flows.Register(host.Services.GetRequiredService<IDagDefinitionRegistry>(), out var end);
+        var listeners = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flows.Subscriber.Reference);
         var completedBatches = 0;
         var measured = TimeSpan.Zero;
         await host.StartAsync();
@@ -145,7 +129,7 @@ internal static class Program
                 {
                     var activate = WorkflowInboundEvent.Create(Events.Activate,
                         OrcaCore.EventId.Create($"activate-{input.Subscriber}-{batch}"), Events.Subscriber(input), null,
-                        DateTimeOffset.UtcNow, new WorkflowEventRoute.Correlation(subscriberId));
+                        DateTimeOffset.UtcNow, new WorkflowEventRoute.Correlation(flows.SubscriberId));
                     if (await ingress.AcceptAsync(activate, token) is not WorkflowEventAcceptanceResult.Accepted)
                         throw new InvalidOperationException("Could not activate subscription.");
                 }
@@ -156,7 +140,7 @@ internal static class Program
                        .Any(w => w.CorrelationId.Equals(Events.Batch(batch))))
                     await Task.Delay(30, token);
                 var close = WorkflowInboundEvent<string>.Create(Events.Summary, OrcaCore.EventId.Create($"close-{batch}"),
-                    Events.Batch(batch), null, DateTimeOffset.UtcNow, new WorkflowEventRoute.DefinitionFanout(subscriberId), summary);
+                    Events.Batch(batch), null, DateTimeOffset.UtcNow, new WorkflowEventRoute.DefinitionFanout(flows.SubscriberId), summary);
                 if (await ingress.AcceptAsync(close, token) is not WorkflowEventAcceptanceResult.Accepted ||
                     await ingress.AcceptAsync(close, token) is not WorkflowEventAcceptanceResult.Duplicate)
                     throw new InvalidOperationException("Fan-out delivery was lost or repeated.");
