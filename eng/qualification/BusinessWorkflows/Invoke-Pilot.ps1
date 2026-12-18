@@ -13,10 +13,14 @@ param(
     [ValidateRange(0, 720)]
     [int] $SoakMinutes = 0,
     [ValidateSet('Document', 'Ephemeral', 'Durable', 'Dag', IgnoreCase = $false)]
-    [string] $Scenario = 'Document'
+    [string] $Scenario = 'Document',
+    [switch] $LoadProfile
 )
 
 $ErrorActionPreference = 'Stop'
+if ($LoadProfile -and ($Scenario -eq 'Document' -or $SoakMinutes -ne 0 -or $Batches -lt 8)) {
+    throw 'LoadProfile requires Ephemeral, Durable or Dag, at least 8 batches and zero soak minutes.'
+}
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 $feed = (Resolve-Path -LiteralPath $PackageDirectory).Path
 & (Join-Path $repo 'eng/Test-ReleasePackages.ps1') -Version $Version -SourceCommit $SourceCommit -PackageDirectory $feed
@@ -100,6 +104,11 @@ try {
     Write-Receipt "Scenario $Scenario"
     Write-Receipt "Minimum batches $Batches"
     Write-Receipt "Minimum sustained load minutes $SoakMinutes"
-    Invoke-Logged "run.log" $app @($Scenario, "$Batches", "$SoakMinutes")
+    $arguments = @($Scenario, "$Batches", "$SoakMinutes")
+    if ($LoadProfile) {
+        Write-Receipt "Closed-loop load profile"
+        $arguments += 'load'
+    }
+    Invoke-Logged "run.log" $app $arguments
     Write-Receipt "Finished business workflow run."
 } finally { Pop-Location }

@@ -64,15 +64,15 @@ internal static class InvoicePilot
         services.AddTransient<ReadConfirmation>();
     }
 
-    public static async Task RunAsync(string engine, int minimum, int minutes)
+    public static async Task RunAsync(string engine, int minimum, int minutes, bool load)
     {
-        Program.Record(new { stage = "start", engine, minimum, minutes, pid = Environment.ProcessId });
-        if (engine == "Ephemeral") await PreviewAsync(minimum, minutes);
-        else await ReconcileAsync(engine, minimum, minutes);
+        Program.Record(new { stage = load ? "load-start" : "start", engine, minimum, minutes, pid = Environment.ProcessId });
+        if (engine == "Ephemeral") await PreviewAsync(minimum, minutes, load);
+        else await ReconcileAsync(engine, minimum, minutes, load);
         Program.Record(new { stage = "passed", engine, pid = Environment.ProcessId });
     }
 
-    private static async Task PreviewAsync(int minimum, int minutes)
+    private static async Task PreviewAsync(int minimum, int minutes, bool load)
     {
         var preview = InvoiceWorkflows.Preview();
         var parked = Workflow.Ephemeral<int>(DefinitionId.New(), DefinitionVersion.Initial)
@@ -97,7 +97,7 @@ internal static class InvoicePilot
         await using var host = services.BuildServiceProvider();
         var registry = host.GetRequiredService<IWorkflowDefinitionRegistry>();
         var definition = registry.GetRequiredHandle(preview.Reference);
-        await ExerciseAsync("Ephemeral", minimum, minutes, async (invoice, token) =>
+        await ExerciseAsync("Ephemeral", minimum, minutes, load, async (invoice, token) =>
         {
             var start = await definition.StartOrGetAsync(invoice, Key(invoice.Id), token);
             var handle = start.GetHandleOrThrow();
@@ -133,7 +133,7 @@ internal static class InvoicePilot
             throw new InvalidOperationException("Incorrect timeout or unsettled wait.");
     }
 
-    private static async Task ReconcileAsync(string engine, int minimum, int minutes)
+    private static async Task ReconcileAsync(string engine, int minimum, int minutes, bool load)
     {
         await using var database = new PostgreSqlBuilder("postgres:17.10").Build();
         await database.StartAsync();
@@ -181,7 +181,7 @@ internal static class InvoicePilot
             using var startup = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             var accounting = dag is null ? (await registry.GetRequiredHandle(cycle.Reference)
                 .StartOrGetAsync(1, StartIdempotencyKey.Create("cycle"), startup.Token)).GetHandleOrThrow() : null;
-            var completed = await ExerciseAsync(engine, minimum, minutes, async (invoice, token) =>
+            var completed = await ExerciseAsync(engine, minimum, minutes, load, async (invoice, token) =>
             {
                 Match result;
                 if (dag is null)
@@ -221,36 +221,41 @@ internal static class InvoicePilot
 
     private static StartIdempotencyKey Key(int n) => StartIdempotencyKey.Create($"invoice-{n}");
 
-    private static async Task<int> ExerciseAsync(string engine, int minimum, int minutes,
+    private static async Task<int> ExerciseAsync(string engine, int minimum, int minutes, bool load,
         Func<Invoice, CancellationToken, Task<(Match Result, string? EventId)>> run,
         Func<int, CancellationToken, Task>? closePeriod = null)
     {
+        async Task<object> RunOneAsync(int id, CancellationToken token)
+        {
+            var variant = (id - 1) % 4;
+            var lines = Enumerable.Range(1, 12).Select(i => new InvoiceLine(i,
+                i * 10 + (variant == 1 && i == 5 ? 1 : 0), i * 10, variant == 3 ? 10 : 2,
+                variant == 3 ? 10 : variant == 2 && i == 7 ? 1 : 2)).ToArray();
+            var input = new Invoice(id, lines, variant == 3 ? [1, 0] : [1, 2], variant != 3, variant);
+            var (result, eventId) = await run(input, token);
+            var expected = variant switch { 0 => "matched", 3 => "hold", _ => "dispute" };
+            var total = variant switch { 1 => 1562, 3 => 7800, _ => 1560 };
+            var missing = variant == 3 ? (engine == "Dag" ? 3 : 2) : 0;
+            if (result.Invoice.Id != id || result.Total != total || result.Outcome != expected ||
+                result.Route != (variant is 1 or 2 ? "dispute" : "reconcile") ||
+                result.Attempt != (variant == 0 ? 2 : 1) || result.Missing != missing || !result.Reviewed ||
+                result.Entries != 24 || result.Debits != total || result.Credits != total ||
+                result.Checked != 12 || result.Cycles != variant || result.Protected != (engine != "Ephemeral") ||
+                result.Variances != (variant is 1 or 2 ? 1 : 0))
+                throw new InvalidOperationException($"Incorrect invoice result {id} ({result}).");
+            return new { stage = "invoice", id, eventId, result.Total, result.Outcome, result.Cycles,
+                result.Entries, result.Debits, result.Credits, result.Attempt, result.Route, result.Checked, result.Variances, result.Missing, result.Protected };
+        }
+
+        if (load) return await InvoiceLoad.MeasureAsync(minimum, RunOneAsync, closePeriod);
+
         var timer = Stopwatch.StartNew();
         var batch = 1;
         for (; batch <= minimum || timer.Elapsed.TotalMinutes < minutes; batch++)
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
-            await Task.WhenAll(Enumerable.Range(0, 4).Select(async variant =>
-            {
-                var id = (batch - 1) * 4 + variant + 1;
-                var lines = Enumerable.Range(1, 12).Select(i => new InvoiceLine(i,
-                    i * 10 + (variant == 1 && i == 5 ? 1 : 0), i * 10, variant == 3 ? 10 : 2,
-                    variant == 3 ? 10 : variant == 2 && i == 7 ? 1 : 2)).ToArray();
-                var input = new Invoice(id, lines, variant == 3 ? [1, 0] : [1, 2], variant != 3, variant);
-                var (result, eventId) = await run(input, timeout.Token);
-                var expected = variant switch { 0 => "matched", 3 => "hold", _ => "dispute" };
-                var total = variant switch { 1 => 1562, 3 => 7800, _ => 1560 };
-                var missing = variant == 3 ? (engine == "Dag" ? 3 : 2) : 0;
-                if (result.Invoice.Id != id || result.Total != total || result.Outcome != expected ||
-                    result.Route != (variant is 1 or 2 ? "dispute" : "reconcile") ||
-                    result.Attempt != (variant == 0 ? 2 : 1) || result.Missing != missing || !result.Reviewed ||
-                    result.Entries != 24 || result.Debits != total || result.Credits != total ||
-                    result.Checked != 12 || result.Cycles != variant || result.Protected != (engine != "Ephemeral") ||
-                    result.Variances != (variant is 1 or 2 ? 1 : 0))
-                    throw new InvalidOperationException($"Incorrect invoice result {id} ({result}).");
-                Program.Record(new { stage = "invoice", id, eventId, result.Total, result.Outcome, result.Cycles,
-                    result.Entries, result.Debits, result.Credits, result.Attempt, result.Route, result.Checked, result.Variances, result.Missing, result.Protected });
-            }));
+            await Task.WhenAll(Enumerable.Range((batch - 1) * 4 + 1, 4).Select(async id =>
+                Program.Record(await RunOneAsync(id, timeout.Token))));
             if (closePeriod is not null) await closePeriod(batch, timeout.Token);
             Program.Record(new { stage = "batch", batch, elapsed = timer.Elapsed.TotalSeconds,
                 signoffs = closePeriod is null ? 0 : 2, pid = Environment.ProcessId });

@@ -7,7 +7,49 @@ the twelve-package archive and verifies the ten restored Orca packages against
 the manifest. The independent checker compares the receipt, staged source
 bytes and actual event ledger with the selected build and local example files.
 
-See the [draft Azure and managed Kubernetes plan](azure-plan.md) for cloud sizing and costs.
+## Measure concurrency and recovery
+
+Run one engine at a time on an otherwise idle host. Use the prerequisites,
+`$feed`, `$record`, `$build` and `$pilot` from the campaign instructions below.
+Choose a fresh `$work` directory for each engine. Keep the terminal output and
+the run directory even when an engine fails.
+
+```powershell
+$mode = 'Dag'  # or Durable or Ephemeral
+$batches = 8
+$work = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
+& "$pilot/Invoke-Pilot.ps1" -PackageDirectory $feed -Version $build.version -SourceCommit $build.source -EvidenceRoot $work -Scenario $mode -Batches $batches -LoadProfile
+$run = (Get-Item "$work/business-*").FullName
+python -B "$pilot/audit.py" $run $record --scenario $mode --batches $batches --load
+if ($LASTEXITCODE) { throw "Load audit failed for $mode" }
+python -B "$pilot/test_audit.py" $run
+if ($LASTEXITCODE) { throw "Negative controls failed for $mode" }
+```
+
+Each stage uses the same mix of matched, price dispute, quantity dispute
+and hold invoices. After four warmup invoices the client limits outstanding
+requests to 1, 2, 4, 8, 16, then 1 again in the same process and store.
+Each measured stage runs four times `$batches` invoices (minimum 32). Each
+completion frees a slot immediately. There is no pacing or client retry.
+An incorrect result, timeout or exception stops the run. The log identifies
+the failed stage and request. Preserve partial logs separately.
+
+Latency covers input construction, submission, the expected business
+outcome and validation. Ephemeral waits for settlement. Durable and DAG wait
+for a posting receipt. DAG also checks all three nodes. The clock includes
+stage startup and drain for throughput, excluding log writes and Durable
+period signoffs between stages. The checker reconstructs peak concurrency
+from per-request intervals, uses nearest-rank p50 and p95, reports the
+maximum and compares the final serial stage with the initial serial stage.
+Check the actual peak before interpreting each concurrency limit. Inspect
+the whole curve and repeat on the same hardware before drawing conclusions
+from a short tail sample.
+
+A closed-loop client slows its submission rate when work takes longer.
+This experiment can reveal contention and changes after draining a burst.
+It cannot establish a fixed arrival-rate SLA, cross-engine speed ranking
+or a universal capacity limit. Keep these measurements separate from
+the release endurance thresholds and the document subscription campaign.
 
 ## Run a campaign
 
@@ -19,7 +61,7 @@ repository root. The example below runs each mode separately in sequence.
 
 ```powershell
 $pilot = 'eng/qualification/BusinessWorkflows'
-$record = 'docs/releases/1.0.0-rc.2/hosted'
+$record = 'docs/releases/1.0.0-rc.2/continuations'
 $build = Get-Content "$record/build.json" -Raw | ConvertFrom-Json
 $minutes = 1
 foreach ($mode in 'Ephemeral', 'Durable', 'Dag', 'Document') {

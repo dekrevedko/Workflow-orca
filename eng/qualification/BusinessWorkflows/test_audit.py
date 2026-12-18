@@ -4,7 +4,7 @@ import copy
 import json
 from pathlib import Path
 
-from audit import check_invoices, check_rows
+from audit import check_invoices, check_load, check_rows
 
 
 def main():
@@ -17,8 +17,12 @@ def main():
     engine = rows[0].get("engine")
     minimum = rows[0]["minimum" if engine else "batches"]
 
+    load = rows[0]["stage"] == "load-start"
+
     def check(data):
-        if engine:
+        if load:
+            check_load(data, engine, minimum, minutes)
+        elif engine:
             check_invoices(data, engine, minimum, minutes)
         else:
             check_rows(data, minimum, minutes)
@@ -68,16 +72,29 @@ def main():
             "elapsed": edit("batch", "elapsed", 0),
             "truncated": lambda data: data.pop()
         }
+        if load:
+            del controls["elapsed"]
+            controls.update({
+                "restart": edit("closed", "pid", -1),
+                "wrong recovery": edit("opening", "phase", "ramp", phase="recovery"),
+                "wrong ramp": edit("opening", "limit", 8, limit=16),
+                "truncated timings": edit("timings", "timings", []),
+                "bad elapsed": edit("timings", "ticks", 0),
+                "overlapping serial requests": edit("timings", "timings", [
+                    dict(id=i, start=0, end=1) for i in range(1, 5)]),
+                "crossed samples": edit("timings", "timings", [
+                    dict(id=1, start=i, end=i + 1) for i in range(4)]),
+            })
         if engine == "Ephemeral":
             for field in ("cancelled", "wait", "attempt", "deadline"):
                 controls[field] = edit("waits", field, "Completed")
         else:
             controls["missing publication"] = edit("invoice", "eventId", None)
-            controls["duplicate publication"] = edit("invoice", "eventId", rows[1]["eventId"], id=rows[2]["id"])
+            controls["duplicate publication"] = edit("invoice", "eventId", next(r["eventId"] for r in rows if r.get("id") == 1), id=2)
             controls["leaked units"] = edit("released", "ReservedUnits", 1)
             controls["queued request"] = edit("released", "QueuedRequestCount", 1)
             if engine == "Durable":
-                controls["lost signoff"] = edit("batch", "signoffs", 1)
+                controls["lost signoff"] = edit("closed" if load else "batch", "signoffs", 1)
                 controls["wrong period"] = edit("rollover", "period", 1)
                 controls["missing cancellation"] = edit("rollover", "cancelled", False)
     for name, mutate in controls.items():

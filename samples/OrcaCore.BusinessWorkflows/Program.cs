@@ -20,13 +20,15 @@ internal static class Program
     private static async Task Main(string[] args)
     {
         var scenario = args.ElementAtOrDefault(0) ?? "Ephemeral";
-        if (args.Length > 3 || scenario is not ("Document" or "Ephemeral" or "Durable" or "Dag") ||
+        var load = args.Length == 4 && args[3] == "load";
+        if ((!load && args.Length > 3) || scenario is not ("Document" or "Ephemeral" or "Durable" or "Dag") ||
             !int.TryParse(args.ElementAtOrDefault(1) ?? "1", out var batches) || batches is < 1 or > 1000 ||
-            !int.TryParse(args.ElementAtOrDefault(2) ?? "0", out var minutes) || minutes is < 0 or > 720)
-            throw new ArgumentException("Expected Ephemeral|Durable|Dag|Document [batches 1-1000] [minutes 0-720].");
+            !int.TryParse(args.ElementAtOrDefault(2) ?? "0", out var minutes) || minutes is < 0 or > 720 ||
+            (load && (scenario == "Document" || minutes != 0 || batches < 8)))
+            throw new ArgumentException("Expected Ephemeral|Durable|Dag|Document [batches 1-1000] [minutes 0-720]. Optional load requires an invoice engine, 8+ batches and 0 minutes.");
         if (scenario != "Document")
         {
-            await InvoicePilot.RunAsync(scenario, batches, minutes);
+            await InvoicePilot.RunAsync(scenario, batches, minutes, load);
             return;
         }
         await using var database = new PostgreSqlBuilder("postgres:17.10").Build();

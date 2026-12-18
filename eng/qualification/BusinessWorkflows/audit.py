@@ -85,20 +85,49 @@ def check_rows(rows, minimum, minutes):
                 fanoutDeliveries=2 * batches, seconds=sum(durations), maxBatchSeconds=max(durations))
 
 
-def check_invoices(rows, engine, minimum, minutes):
-    pid = rows[0]["pid"]
-    require(engine in ("Ephemeral", "Durable", "Dag") and 1 <= minimum <= 1000 and
-            0 <= minutes <= 720 and pid > 0 and
-            rows[0] == dict(stage="start", engine=engine, minimum=minimum, minutes=minutes, pid=pid),
-            "wrong invoice start")
+def invoice_tail(engine, pid, periods):
     tail = [dict(stage="passed", engine=engine, pid=pid)]
     if engine == "Ephemeral":
         tail.insert(0, dict(stage="waits", cancelled="Cancelled", wait="WF-WAIT-TIMEOUT",
                             deadline="TimedOut", attempt="WF-STEP-TIMEOUT"))
     else:
         if engine == "Durable":
-            tail.insert(0, dict(stage="rollover", period=(len(rows) - 4) // 5 + 1, cancelled=True))
+            tail.insert(0, dict(stage="rollover", period=periods + 1, cancelled=True))
         tail.insert(0, dict(stage="released", ReservedUnits=0, QueuedRequestCount=0))
+    return tail
+
+
+def check_group(group, first, count, engine, events):
+    expected = set(range(first, first + count))
+    for row in group:
+        require(row["stage"] == "invoice" and row["id"] in expected, "duplicate or misplaced invoice")
+        number = row["id"]
+        expected.remove(number)
+        variant = (number - 1) % 4
+        total = (1560, 1562, 1560, 7800)[variant]
+        dispute = variant in (1, 2)
+        event = row["eventId"]
+        if engine == "Ephemeral":
+            require(event is None, "unexpected publication")
+        else:
+            require(isinstance(event, str) and event and event not in events, "missing or reused event")
+            events.add(event)
+        require(row == dict(stage="invoice", id=number, eventId=event, Total=total, Checked=12,
+                            Entries=24, Debits=total, Credits=total, Cycles=variant,
+                            Attempt=2 if variant == 0 else 1, Variances=int(dispute),
+                            Outcome=("matched", "dispute", "dispute", "hold")[variant],
+                            Missing=(3 if engine == "Dag" else 2) if variant == 3 else 0,
+                            Route="dispute" if dispute else "reconcile", Protected=engine != "Ephemeral"),
+                f"incorrect invoice {number}")
+
+
+def check_invoices(rows, engine, minimum, minutes):
+    pid = rows[0]["pid"]
+    require(engine in ("Ephemeral", "Durable", "Dag") and 1 <= minimum <= 1000 and
+            0 <= minutes <= 720 and pid > 0 and
+            rows[0] == dict(stage="start", engine=engine, minimum=minimum, minutes=minutes, pid=pid),
+            "wrong invoice start")
+    tail = invoice_tail(engine, pid, (len(rows) - 4) // 5)
     require(rows[-len(tail):] == tail, "incorrect termination, resource or wait outcome")
     groups = rows[1:-len(tail)]
     batches, remainder = divmod(len(groups), 5)
@@ -107,27 +136,7 @@ def check_invoices(rows, engine, minimum, minutes):
     elapsed = longest = 0
     for n in range(batches):
         group = groups[n * 5:n * 5 + 5]
-        expected = set(range(4 * n + 1, 4 * n + 5))
-        for row in group[:4]:
-            require(row["stage"] == "invoice" and row["id"] in expected, "duplicate or misplaced invoice")
-            number = row["id"]
-            expected.remove(number)
-            variant = (number - 1) % 4
-            total = (1560, 1562, 1560, 7800)[variant]
-            dispute = variant in (1, 2)
-            event = row["eventId"]
-            if engine == "Ephemeral":
-                require(event is None, "unexpected publication")
-            else:
-                require(isinstance(event, str) and event and event not in events, "missing or reused event")
-                events.add(event)
-            require(row == dict(stage="invoice", id=number, eventId=event, Total=total, Checked=12,
-                                Entries=24, Debits=total, Credits=total, Cycles=variant,
-                                Attempt=2 if variant == 0 else 1, Variances=int(dispute),
-                                Outcome=("matched", "dispute", "dispute", "hold")[variant],
-                                Missing=(3 if engine == "Dag" else 2) if variant == 3 else 0,
-                                Route="dispute" if dispute else "reconcile", Protected=engine != "Ephemeral"),
-                    f"incorrect invoice {number}")
+        check_group(group[:4], 4 * n + 1, 4, engine, events)
         end = group[-1]
         require(end["stage"] == "batch" and end["batch"] == n + 1 and end["pid"] == pid and
                 end["signoffs"] == (2 if engine == "Durable" else 0) and
@@ -139,7 +148,63 @@ def check_invoices(rows, engine, minimum, minutes):
                 retries=batches, published=len(events), signoffs=2 * batches if engine == "Durable" else 0, seconds=elapsed, maxBatchSeconds=longest)
 
 
-def audit(root, record, batches, minutes, scenario):
+LIMITS = (1, 1, 2, 4, 8, 16, 1)
+TICKS = 10_000_000  # TimeSpan ticks per second
+
+
+def measure(row, period, first, count, limit):
+    ticks = row["ticks"]
+    require(row["stage"] == "timings" and row["period"] == period and
+            type(ticks) is int and ticks > 0 and len(row["timings"]) == count, "missing or short timing ledger")
+    edges, durations = [], []
+    for index, sample in enumerate(row["timings"], first):
+        start, end = sample["start"], sample["end"]
+        require(sample["id"] == index and type(start) is type(end) is int and
+                0 <= start < end <= ticks and end - start <= 180 * TICKS, "invalid invoice timing")
+        edges.extend(((start, 1), (end, -1)))
+        durations.append(end - start)
+    active = peak = 0
+    for _, delta in sorted(edges):  # Endpoints are exclusive.
+        active += delta
+        peak = max(peak, active)
+    require(peak <= limit, "excess concurrency")
+    durations.sort()
+
+    def percentile(fraction):
+        return durations[math.ceil(count * fraction) - 1] * 1000 / TICKS
+
+    return dict(limit=limit, peak=peak, invoices=count, seconds=ticks / TICKS, invoicesPerSecond=count * TICKS / ticks,
+                p50Ms=percentile(.50), p95Ms=percentile(.95), maxMs=percentile(1))
+
+
+def check_load(rows, engine, batches, minutes):
+    pid = rows[0]["pid"]
+    require(engine in ("Ephemeral", "Durable", "Dag") and 8 <= batches <= 1000 and minutes == 0 and pid > 0 and
+            rows[0] == dict(stage="load-start", engine=engine, minimum=batches, minutes=0, pid=pid), "wrong load start")
+    events = set()
+    profile = []
+    first = position = 1
+    for period, limit in enumerate(LIMITS, 1):
+        phase = "warmup" if period == 1 else "recovery" if period == len(LIMITS) else "ramp"
+        count = 4 if period == 1 else 4 * batches
+        require(len(rows) >= position + count + 3 and rows[position] ==
+                dict(stage="opening", phase=phase, period=period, first=first, count=count, limit=limit),
+                "missing or unexpected load stage")
+        position += 1
+        check_group(rows[position:position + count], first, count, engine, events)
+        position += count
+        profile.append(dict(phase=phase, **measure(rows[position], period, first, count, limit)))
+        require(rows[position + 1] == dict(stage="closed", period=period, pid=pid,
+                                           signoffs=2 if engine == "Durable" else 0), "stage did not close")
+        position += 2
+        first += count
+    require(rows[position:] == invoice_tail(engine, pid, len(LIMITS)), "incorrect final state")
+    return dict(profile=profile, invoices=first - 1, published=len(events), retries=(first - 1) // 4,
+                recoveryP95Ratio=profile[-1]["p95Ms"] / profile[1]["p95Ms"],
+                recoveryThroughputRatio=profile[-1]["invoicesPerSecond"] / profile[1]["invoicesPerSecond"])
+
+
+def audit(root, record, batches, minutes, scenario, load=False):
     meta = json.loads((record / "build.json").read_bytes())
     source, version = meta["source"], meta["version"]
     manifest = record / "SHA256SUMS"
@@ -148,8 +213,11 @@ def audit(root, record, batches, minutes, scenario):
     receipt, log = root / "receipt.txt", root / "run.log"
     lines = receipt.read_text(encoding="utf-8-sig").splitlines()
     require(len(packages) == 12 and lines.count(f"Package {version} source {source}") == 1, "wrong build")
-    require(lines[-4:] == [f"Scenario {scenario}", f"Minimum batches {batches}",
-                            f"Minimum sustained load minutes {minutes}", "Finished business workflow run."], "incomplete receipt")
+    ending = [f"Scenario {scenario}", f"Minimum batches {batches}", f"Minimum sustained load minutes {minutes}"]
+    if load:
+        ending.append("Closed-loop load profile")
+    ending.append("Finished business workflow run.")
+    require(lines[-len(ending):] == ending, "incomplete receipt")
     ids = ("OrcaCore", "OrcaCore.Core", "OrcaCore.Dag", "OrcaCore.Dag.Hosting", "OrcaCore.Durable.Hosting",
            "OrcaCore.Engine.Durable", "OrcaCore.Engine.Ephemeral", "OrcaCore.Provider.Abstractions",
            "OrcaCore.Providers.PostgreSql", "OrcaCore.Runtime.Protocol")
@@ -163,7 +231,8 @@ def audit(root, record, batches, minutes, scenario):
             "staged source differs from the example")
     require(sorted(s for s in lines if s.startswith("Harness ")) == sorted(hashes), "changed pilot")
     rows = [json.loads(s[9:]) for s in log.read_text(encoding="utf-8-sig").splitlines() if s.startswith("BUSINESS ")]
-    result = (check_rows(rows, batches, minutes) if scenario == "Document"
+    result = (check_load(rows, scenario, batches, minutes) if load else
+              check_rows(rows, batches, minutes) if scenario == "Document"
               else check_invoices(rows, scenario, batches, minutes))
     return dict(scenario=scenario, source=source, version=version, manifestSha256=sha(manifest), logSha256=sha(log),
                 receiptSha256=sha(receipt), **result)
@@ -176,5 +245,6 @@ if __name__ == "__main__":
     parser.add_argument("--batches", type=int, required=True)
     parser.add_argument("--minutes", type=int, default=0)
     parser.add_argument("--scenario", choices=("Document", "Ephemeral", "Durable", "Dag"), default="Document")
+    parser.add_argument("--load", action="store_true")
     options = parser.parse_args()
-    print(json.dumps(audit(options.root, options.record, options.batches, options.minutes, options.scenario), indent=2))
+    print(json.dumps(audit(options.root, options.record, options.batches, options.minutes, options.scenario, options.load), indent=2))
