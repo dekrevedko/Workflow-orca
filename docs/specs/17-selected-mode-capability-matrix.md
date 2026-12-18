@@ -1737,22 +1737,6 @@ Cancellation and final successful terminalization use one serialized winner: suc
 `AlreadyTerminal`; cancellation first makes the eventual run `Cancelled` even if an already-running
 child subsequently reports success.
 
-#### Current durable DAG run contract
-
-[Task 1.1 RC-3](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-1-run-contract-rc-3-remediation-2026-10-05.md) governs run progression. These are design revisions, independent of package version numbers.
-The [coordinator](../../src/OrcaCore.Dag.Hosting/DagCoordinator.cs) and
-[durable bridge](../../src/OrcaCore.Durable.Hosting/Dag/DurableDagRunBridge.cs) implement the run boundary.
-`MaxConcurrentNodes` bounds concurrent child admissions per run. It does not impose a host-wide ceiling.
-Check the [acceptance checklist](../v1-acceptance-checklist.md) for release qualification.
-
-#### Historical rationale for DAG run progression
-
-The following review record preserves the rejected RC-1 and RC-2 designs and the original approval of RC-3.
-Its source status describes the October 2026 checkpoint.
-
-<details>
-<summary>Original decision record and rejected alternatives</summary>
-
 <!-- dag-run-contract-proposal:start -->
 #### Approved durable DAG run contract; source pending (2026-10-05)
 
@@ -1768,8 +1752,6 @@ RC-3 approved contract (2026-10-05; source pending): MaxConcurrentNodes remains 
 Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-3-1-4-rc-3-transition-addendum-2026-10-05.md). Mapping may be evaluated once per run/boot host on competing hosts and after the named precommit invalidation; no exactly-once mapper invocation is promised.
 
 <!-- dag-run-contract-proposal:end -->
-
-</details>
 
 ## 17.3 Shared compiler, fingerprint, and diagnostic contract
 
@@ -3305,7 +3287,7 @@ key is expired by closure, and host-stopping never proves the first step had no 
 | Initialized/accepted timers/retries/grants | Ordinary progression | No new business admission | Producers must seal before stable zero |
 | Passive registered-definition identity lookup | Passive lookup | Passive lookup only | No codec/user/DI/work/commit allowed |
 | Detached caller-owned values | Readable | Readable | No engine operation occurs |
-| Existing-handle settlement (issue #16, implemented) | Passive observation | Passive observation; completed local proof after Completed/correct disposal | No runtime lookup, payload pin, DI or host obligation |
+| Existing-handle settlement (issue #16; implementation pending) | Passive observation | Passive observation; completed local proof after Completed/correct disposal | No runtime lookup, payload pin, DI or host obligation |
 | StopAsync | Enters Stopping | Same operation/cached detached Completed | No new work or TimeProvider use after Completed |
 
 Argument/token and metadata-only original-ID not-found/definition/state mismatch
@@ -3440,24 +3422,15 @@ A future ingress/publish capability requires its own reviewed public contract.
 This is an explicit qualification-scope adjustment, not the old full event
 requirement passing. Source/public API and the fixed codec are unchanged.
 
-## Issue #16 settlement and failure diagnostics
+## Issue #16 exact application amendment (contract approved; implementation pending)
 
-**Current source.** [WorkflowInstanceHandle](../../src/OrcaCore.Abstractions/Facades/WorkflowFacadeContracts.cs)
-exposes `WaitForSettlementAsync`. Logical completion can precede the physical return of
-ephemeral work. Await settlement before releasing a resource that work may still use.
-A handle without a settlement task, including a durable handle, reports `NotSupportedException`.
-See the [resource-release recipe](../ephemeral-engine-developer-guide.md#issue-16-resource-release-recipe).
-
-**Package evidence.** The [optimized RC1 archive](../releases/1.0.0-rc.1/README.md#optimized-rc1)
-contains the method in `OrcaCore.dll`. This verifies API presence for that archive.
-The behavior requirements below still apply independently.
-
-**Historical preview.3 amendment.** The getter in §17.2.4 and the nonvirtual base
-method in §17.7 were approved declarations pending implementation at that checkpoint.
-The resultful handle inherits settlement unchanged. Both belong to the OrcaCore package,
-assembly and namespace. The amendment added no public constructor, setter, helper,
-overload, option, exception class, package, provider port, dependency or friend.
-The declaration companion changed first. Executable baselines followed in source task 3.
+The new getter in §17.2.4 and nonvirtual base method in §17.7 are normative
+declarations, **not implemented or released APIs** in preview.3. The resultful
+handle inherits settlement unchanged. Both belong to PackageId/assembly and
+namespace OrcaCore; no public constructor/setter, helper, overload, option,
+exception class, package, provider port, dependency or friend is added.
+The declaration companion changes in this canonical transition; executable
+assembly API/compile/package baselines remain unchanged until source task 3.
 
 CR-014/014a/016, MG-070/071, CP-033, PR-042, NF-035 and AC-619–638 specify the
 full behavior. Both ephemeral output waits expose an elected single business-step

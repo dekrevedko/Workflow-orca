@@ -292,11 +292,23 @@ internal static class FixedWorkflowValueCodec
                property.GetCustomAttribute<JsonIncludeAttribute>(inherit: false) is not null;
     }
 
+    // Preserve ordinal identity when values cross a UTF-8 storage or JSON boundary.
+    internal static bool IsWellFormedUtf16(ReadOnlySpan<char> text)
+    {
+        while (true)
+        {
+            var i = text.IndexOfAnyInRange('\uD800', '\uDFFF');
+            if (i < 0) return true;
+            if (i + 1 >= text.Length || !char.IsSurrogatePair(text[i], text[i + 1])) return false;
+            text = text[(i + 2)..];
+        }
+    }
+
     // System.Text.Json replaces unpaired surrogates before byte replay can see them.
     // Reject them before serialization, including strings used as dictionary keys.
     private static void ValidateText(string? text)
     {
-        if (text is not null && !global::OrcaCore.StrongValueValidation.IsWellFormedUtf16(text))
+        if (text is not null && !IsWellFormedUtf16(text))
             throw new NotSupportedException($"Unpaired UTF-16 surrogate in a workflow value for {Format}.");
     }
 

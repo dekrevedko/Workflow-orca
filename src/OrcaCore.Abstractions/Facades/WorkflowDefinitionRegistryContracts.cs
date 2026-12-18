@@ -57,7 +57,7 @@ public sealed class EphemeralDefinitionHandle<TInput>
         TInput input,
         StartIdempotencyKey idempotencyKey,
         CancellationToken cancellationToken = default) =>
-        startOrGet(input, idempotencyKey, cancellationToken);
+        startOrGet(input, WorkflowStartKeyValidation.ForStorage(idempotencyKey), cancellationToken);
 
     public ValueTask<WorkflowInstanceHandle> GetInstanceAsync(
         InstanceId instanceId,
@@ -94,7 +94,7 @@ public sealed class EphemeralDefinitionHandle<TInput, TOutput>
         TInput input,
         StartIdempotencyKey idempotencyKey,
         CancellationToken cancellationToken = default) =>
-        startOrGet(input, idempotencyKey, cancellationToken);
+        startOrGet(input, WorkflowStartKeyValidation.ForStorage(idempotencyKey), cancellationToken);
 
     public ValueTask<WorkflowInstanceHandle<TOutput>> GetInstanceAsync(
         InstanceId instanceId,
@@ -131,7 +131,7 @@ public sealed class DurableDefinitionHandle<TInput>
         TInput input,
         StartIdempotencyKey idempotencyKey,
         CancellationToken cancellationToken = default) =>
-        startOrGet(input, idempotencyKey, cancellationToken);
+        startOrGet(input, WorkflowStartKeyValidation.ForStorage(idempotencyKey), cancellationToken);
 
     public ValueTask<WorkflowInstanceHandle> GetInstanceAsync(
         InstanceId instanceId,
@@ -168,10 +168,21 @@ public sealed class DurableDefinitionHandle<TInput, TOutput>
         TInput input,
         StartIdempotencyKey idempotencyKey,
         CancellationToken cancellationToken = default) =>
-        startOrGet(input, idempotencyKey, cancellationToken);
+        startOrGet(input, WorkflowStartKeyValidation.ForStorage(idempotencyKey), cancellationToken);
 
     public ValueTask<WorkflowInstanceHandle<TOutput>> GetInstanceAsync(
         InstanceId instanceId,
         CancellationToken cancellationToken = default) =>
         getInstance(instanceId, cancellationToken);
+}
+
+internal static class WorkflowStartKeyValidation
+{
+    internal static StartIdempotencyKey ForStorage(StartIdempotencyKey idempotencyKey)
+    {
+        ArgumentNullException.ThrowIfNull(idempotencyKey);
+        if (!Internal.FixedWorkflowValueCodec.IsWellFormedUtf16(idempotencyKey.Value))
+            throw new ArgumentException("Start keys must contain well-formed UTF-16.", nameof(idempotencyKey));
+        return idempotencyKey;
+    }
 }

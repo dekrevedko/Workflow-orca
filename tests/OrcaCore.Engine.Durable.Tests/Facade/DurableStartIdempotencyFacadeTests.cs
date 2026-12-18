@@ -54,6 +54,9 @@ public sealed class DurableStartIdempotencyFacadeTests
             .Init<string>(value => value).End().Build();
         var first = CreateRegistry(store).Register(workflow).GetHandleOrThrow();
         var key = StartIdempotencyKey.Create("text");
+        var malformedKey = StartIdempotencyKey.Create("text\uD800");
+        Assert.Throws<ArgumentException>(() => { _ = first.StartOrGetAsync("ok", malformedKey, ct); });
+        Assert.False((await store.GetStartedAsync(malformedKey.Value, ct)).HasValue);
         await Assert.ThrowsAsync<NotSupportedException>(() => first.StartOrGetAsync("\uD800", key, ct).AsTask());
         Assert.False((await store.GetStartedAsync(key.Value, ct)).HasValue);
         var owner = (await first.StartOrGetAsync("\uFFFD", key, ct)).GetHandleOrThrow();

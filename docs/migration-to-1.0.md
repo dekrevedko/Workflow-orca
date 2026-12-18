@@ -76,3 +76,30 @@ the previous checkpoint, including any record that a step was admitted.
 4. Bound state growth or store large content externally and carry a durable reference.
    Start replacement work only after reconciling the prior instance. Preserve the
    original binding and its history.
+
+## Issue #16 settlement and failure diagnostics
+
+The preview.3 note in [Matrix 17](specs/17-selected-mode-capability-matrix.md) describes that historical checkpoint.
+
+**Current source.** [WorkflowInstanceHandle](../src/OrcaCore.Abstractions/Facades/WorkflowFacadeContracts.cs)
+exposes `WaitForSettlementAsync`. Logical completion can precede the physical return of
+ephemeral work. Await settlement before releasing a resource that work may still use.
+A handle without a settlement task, including a durable handle, reports `NotSupportedException`.
+See the [resource-release recipe](ephemeral-engine-developer-guide.md#issue-16-resource-release-recipe).
+
+**Package evidence.** The [optimized RC1 archive](releases/1.0.0-rc.1/README.md#optimized-rc1)
+contains the method in `OrcaCore.dll`. This verifies API presence for that archive.
+Use the settlement recipe to validate the behavior of each deployed engine.
+
+## Current durable DAG run contract
+
+[Task 1.1 RC-3](../openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-1-run-contract-rc-3-remediation-2026-10-05.md) governs run progression. These are design revisions, independent of package version numbers.
+The [coordinator](../src/OrcaCore.Dag.Hosting/DagCoordinator.cs) and
+[durable bridge](../src/OrcaCore.Durable.Hosting/Dag/DurableDagRunBridge.cs) implement the run boundary.
+`MaxConcurrentNodes` bounds concurrent child admissions per run. It does not impose a host-wide ceiling.
+Check the [acceptance checklist](v1-acceptance-checklist.md) for release qualification.
+
+## Historical rationale for DAG run progression
+
+The [original matrix record](specs/17-selected-mode-capability-matrix.md#approved-durable-dag-run-contract-source-pending-2026-10-05) preserves the rejected RC-1 and RC-2 designs and the original approval of RC-3.
+Its source status describes the October 2026 checkpoint.

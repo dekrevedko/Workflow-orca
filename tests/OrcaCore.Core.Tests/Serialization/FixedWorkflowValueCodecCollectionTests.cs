@@ -18,7 +18,6 @@ public sealed class FixedWorkflowValueCodecCollectionTests
             Reject(new Dictionary<string, string> { [text] = "ok" });
             Reject(new Dictionary<string, string> { ["ok"] = text });
             Reject(new TextField { Value = text });
-            Assert.Throws<ArgumentException>(() => StartIdempotencyKey.Create(text));
         }
 
         foreach (var text in new[] { "\uFFFD", "\uD83D\uDE00", "a\uD800\uDC00b" })
