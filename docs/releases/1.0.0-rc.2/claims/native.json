@@ -1,0 +1,50 @@
+{
+  "source": "04d0f3fb8e95e8bad91e4312ffed04ec13a32299",
+  "run": 50384548321,
+  "sourceFiles": 416,
+  "harnessFiles": 23,
+  "cells": [
+    {
+      "os": "windows-2025",
+      "flavor": "jit",
+      "cases": 84,
+      "sha256": "393c82b8c3c7a8bd1cc9cde378a78dcdd28160bccae13b0122940245ebb8ff68",
+      "artifact": 17269050493
+    },
+    {
+      "os": "windows-2025",
+      "flavor": "trimmed",
+      "cases": 56,
+      "sha256": "74b34eb47573f98f782afa89aa20059a30bec909bfe7ecbd78ac54fdb6cf680a",
+      "artifact": 17268925059
+    },
+    {
+      "os": "windows-2025",
+      "flavor": "aot",
+      "cases": 56,
+      "sha256": "8f4c5ed5a7fc0aa9cd5f643c99e0a07bc35953c84e1bd3b303af1d3dc98e3193",
+      "artifact": 17267738063
+    },
+    {
+      "os": "ubuntu-24.04",
+      "flavor": "jit",
+      "cases": 84,
+      "sha256": "67a2d78adb8943c72951ced29f3fb44ae430aeb50e63695bc7a5c7a2d9de5b96",
+      "artifact": 17268221434
+    },
+    {
+      "os": "ubuntu-24.04",
+      "flavor": "trimmed",
+      "cases": 56,
+      "sha256": "0c693aa6c154059d20e2f0afe2ffd651ba3fceb40ff5336e7f542295826e343c",
+      "artifact": 17267857899
+    },
+    {
+      "os": "ubuntu-24.04",
+      "flavor": "aot",
+      "cases": 56,
+      "sha256": "54c6964d2a823986c4fcdc4ec3269de140c1cb59b8e8146104230901e585fe5e",
+      "artifact": 17268341128
+    }
+  ]
+}
