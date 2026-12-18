@@ -995,6 +995,8 @@
         "OrcaCore.Engine.Durable.Tests.Diagnostics.DurableOperationalTelemetryTests.ActiveListener_ObservesAuthoritativeGroupedStatisticsWithExactTags",
         "OrcaCore.Engine.Durable.Tests.Diagnostics.DurableOperationalTelemetryTests.ActiveListener_ObservesExactlyTheCompleteCanonicalDurableMetricCatalog",
         "OrcaCore.Engine.Durable.Tests.Diagnostics.DurableOperationalTelemetryTests.RuntimeObservation_UsesAggregateVersionAndRealStepIdentity",
+        "OrcaCore.Engine.Durable.Tests.Driver.DurableContinuationFairnessTests.AlternatingPumps_KeepProtectedDispatchWithTheAdmissionOwner(timed: False)",
+        "OrcaCore.Engine.Durable.Tests.Driver.DurableContinuationFairnessTests.AlternatingPumps_KeepProtectedDispatchWithTheAdmissionOwner(timed: True)",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableContinuationFairnessTests.SharedContinuationTurn_YieldsLongInstancesAndResumesEachStepOnce",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableDeadlineWinnerRaceTests.SelectedTimeout_RemainsWinnerWhenPostSelectionWorkCompletesExecution",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableDeadlineWinnerRaceTests.TimeoutWinnerSelector_SelectsOnceAndDoesNotReobserveTaskCompletion",

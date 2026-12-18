@@ -57,6 +57,52 @@ public sealed class DurableContinuationFairnessTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AlternatingPumps_KeepProtectedDispatchWithTheAdmissionOwner(bool timed)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var store = new InMemoryWorkflowProvider();
+        var pool = new InMemoryResourcePoolStore();
+        await pool.UpsertPoolAsync(new ResourcePoolDefinition("ledger", 1, LeaseDuration: null), ct);
+        using var services = new ServiceCollection().AddSingleton<Increment>().BuildServiceProvider();
+        var definition = Workflow.Durable<LoopState>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(_ => new LoopState())
+            .AcquireResources(ResourceLeaseRequest.Create(ResourceLeaseRequirement.Require(ResourcePoolName.Create("ledger"))),
+                lease =>
+                {
+                    var step = lease.Then<Increment>();
+                    if (timed) step.WithStepTimeout(TimeSpan.FromMinutes(1));
+                }).End().Build();
+
+        (DurableWorkflowRuntime Runtime, DurableContinuationPump Pump) Worker()
+        {
+            var processor = new DurableCommandProcessor(store, pool);
+            var runtime = new DurableWorkflowRuntime(processor, new DurableDefinitionRegistry(services),
+                TimeProvider.System, new DurableDriverBudget(1, TimeSpan.FromMinutes(1)));
+            runtime.RegisterDefinition(definition);
+            return (runtime, new DurableContinuationPump(store, runtime, processor));
+        }
+
+        var a = Worker();
+        var b = Worker();
+        var start = await a.Runtime.StartOrGetAsync<int, LoopState>("invoice", definition.DefinitionId,
+            definition.DefinitionVersion, 0, ct);
+        var loader = new DurableAggregateLoader(store);
+        for (var i = 0; i < 16 && !(await loader.LoadAsync(start.InstanceId, ct)).IsTerminal; i++)
+        {
+            var pump = i % 2 == 0 ? b.Pump : a.Pump;
+            Assert.True(await pump.PumpOnceAsync(new OutboxClaimRequest(100, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5)), ct) > 0);
+        }
+        Assert.Equal(WorkflowInstanceStatus.Completed, (await loader.LoadAsync(start.InstanceId, ct)).Status);
+        Assert.Single((await store.LoadTailAsync(new WorkflowStreamId(start.InstanceId),
+            StreamVersion.Empty, ct)).OfType<WorkflowStepCompletedEvent>(), e => e.StepPath.Contains("/lease/", StringComparison.Ordinal));
+        var ledger = (await pool.GetPoolAsync("ledger", ct)).Value;
+        Assert.Empty(ledger.HeldTickets);
+        Assert.Equal(1, ledger.AvailableCapacity);
+    }
+
     public sealed class LoopState { public int Count { get; set; } }
     public sealed class Increment : IStep<LoopState>
     {

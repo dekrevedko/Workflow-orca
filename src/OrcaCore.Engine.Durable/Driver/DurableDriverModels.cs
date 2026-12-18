@@ -87,7 +87,8 @@ internal enum DurableDriveMode
 {
     Opportunistic,
     Required,
-    RequiredShared
+    RequiredShared,
+    ProtectedDispatch
 }
 
 /// <summary>
@@ -149,6 +150,10 @@ internal sealed record DurableSegmentResult(
     string? Message = null,
     bool CommittedProgress = false)
 {
+    // A scheduling hint only. The next segment must reload and validate the exact
+    // admission witness, lease and workflow state before entering user code.
+    internal bool ProtectedDispatchPending { get; init; }
+
     internal static DurableSegmentResult Terminal { get; } = new(DurableSegmentOutcome.Terminal);
 
     internal static DurableSegmentResult Suspended { get; } = new(DurableSegmentOutcome.Suspended);

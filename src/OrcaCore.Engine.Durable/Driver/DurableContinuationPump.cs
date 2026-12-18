@@ -156,6 +156,17 @@ internal sealed class DurableContinuationPump(
             result = await runtime
                 .DriveAsync(instanceId, mode, failureCursor, cancellationToken)
                 .ConfigureAwait(false);
+
+            // An admission can be the final command of a segment. A different host
+            // cannot distinguish that live witness from a lost worker. Before settling
+            // our claims, allow one fresh, single-command segment on the admitting
+            // host. Never extend the exhausted segment or infer that work stopped.
+            if (result.ProtectedDispatchPending)
+            {
+                result = await runtime
+                    .DriveAsync(instanceId, DurableDriveMode.ProtectedDispatch, failureCursor, cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

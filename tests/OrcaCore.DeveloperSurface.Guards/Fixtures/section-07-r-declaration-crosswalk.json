@@ -4,9 +4,9 @@
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
     "physicalFiles": 624,
-    "physicalDeclarations": 2088,
+    "physicalDeclarations": 2089,
     "activeFiles": 468,
-    "activeDeclarations": 1400,
+    "activeDeclarations": 1401,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -1341,7 +1341,7 @@
       "source": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableContinuationFairnessTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 2
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableDeadlineExecutionTests.cs",
