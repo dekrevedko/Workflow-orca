@@ -11,7 +11,7 @@ $runtimePath='verification/tla/resource-coverage/R03-runtime-inventory.json'
 $modelPath='verification/tla/resource-coverage/R03-model-inventory.json'
 if((Get-FileHash $runtimePath).Hash -ine '93d055a161dc4f2d67ccac043e44d7a771a59341ef6695a4f68e60c18685855c' -or
    (Get-FileHash $modelPath).Hash -ine 'a56045a56c00ef2b3f96e53564db2ff1aef0cab253f0ce335dba6535b81d3fca' -or
-   (Get-FileHash 'scripts/verification/test_resource_ownership_controls.py').Hash -ine '55d1f010fdbe15949e47f615d1b45e53d8d53bb96b79e2a648e4dcfe506e72b1'){
+   (Get-FileHash 'scripts/verification/test_resource_ownership_controls.py').Hash -ine 'dfd01d9c0726eaad4d74cbaf07fc0c05435ebe3eded61be0f1cadc7281f0c3bc'){
     throw '[R03.ReviewedInputs] Reviewed runtime/model/control identity changed.'
 }
 $runtime=Get-Content $runtimePath -Raw|ConvertFrom-Json

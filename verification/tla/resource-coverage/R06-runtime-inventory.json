@@ -28,7 +28,7 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "26c1a7e129dc7df98c8c59a4c579a9d51ddcbd61a4fd5bce7f345de27833dcc1"
+      "sha256": "305d4b6fccc61e95b242ab091d37068458abe14ccd51097c7b6900d7bd7fde3e"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
