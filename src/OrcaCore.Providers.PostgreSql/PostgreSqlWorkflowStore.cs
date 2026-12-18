@@ -1879,6 +1879,31 @@ internal sealed partial class PostgreSqlWorkflowStore :
         await using var transaction = await connection
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
             .ConfigureAwait(false);
+        // Different commits for the same instance can leave multiple continuation rows.
+        // SKIP LOCKED protects one row, not the host-local admission of a protected step.
+        // Serialize just the continuation claim transaction for this outbox. Under READ
+        // COMMITTED the following statement sees the preceding worker's committed leases.
+        // No lock spans execution, and expired claims remain recoverable.
+        var continuationOnly = request.KindSelector?.Include is { Count: 1 } kinds &&
+            kinds.Contains(OutboxKinds.Continue);
+        if (continuationOnly)
+        {
+            await using var gate = new NpgsqlCommand(
+                "select pg_advisory_xact_lock('orcacore_outbox'::regclass::oid::integer, hashtext('continue'));",
+                connection, transaction);
+            await gate.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var instancePredicate = continuationOnly
+            ? """
+              and not exists (
+                  select 1 from orcacore_outbox active
+                  where active.state = @claimed and active.kind = 'continue'
+                    and active.claimed_until > @claimed_at
+                    and active.instance_id = candidate.instance_id
+              )
+              """
+            : string.Empty;
         // DR-037: a kind selector partitions the outbox so disjoint pumps claim disjoint
         // record kinds; the ix_orcacore_outbox_kind index keeps the partitioned scan cheap.
         var kindPredicate = request.KindSelector switch
@@ -1896,9 +1921,10 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 claimed_until = @claimed_until
             where outbox_record_id in (
                 select outbox_record_id
-                from orcacore_outbox
+                from orcacore_outbox candidate
                 where (state in (@pending, @retryable)
                    or (state = @claimed and (claimed_until is null or claimed_until <= @claimed_at))){kindPredicate}
+                  {instancePredicate}
                   and (kind <> 'dag-run-ready-v1' or recipient_host_id is null or recipient_host_id = @recipient_host_id)
                 order by outbox_record_id
                 for update skip locked

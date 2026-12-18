@@ -56,11 +56,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "3e299d8dbbe36d5b954eddf99535dc892971e6501b0ff44987da62833de2dc6f"
+      "sha256": "f0acefaf8342fc9cb5a32e16cbc9f3f805c239b9e505b2e3a3f641583539bd19"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "333543f83de5c81328a14f9982f102616a9bda286a308ebf5a8773f93b98de31"
+      "sha256": "1c8cef584d2934c191979d9f0a6eeffca6038bb407538605877225b0e3826126"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
@@ -236,7 +236,7 @@
     },
     {
       "path": "src/OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs",
-      "sha256": "e15123f7162339156995a0a74185927abf30417b1b51e99985fd3e04b998e443"
+      "sha256": "68e54af0eec1d673dc49affab5a4783a6324b839928375355ae1c856fd60b793"
     },
     {
       "path": "src/OrcaCore.Runtime.Protocol/Durable/DurableExecutionEnvelopeV2.cs",
@@ -248,7 +248,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "84ab8b3d3d31eace3c5059eb8d1db96309f9a0ae9b4fbed847b54bd4187fea66"
+      "sha256": "c0b47c0ed3cb10ce6270651baf98011716cabfd19ab90fd125af198509bf598c"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
