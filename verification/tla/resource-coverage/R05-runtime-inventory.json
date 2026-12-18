@@ -156,7 +156,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "7112acdcd7a4f6f966028182c4d4cbdbd52cdd71cc4bfb7bac0ef168fb8b3c93"
+      "sha256": "e0dec11b9306b8cc066fe1b289aea302e412c9da4844d236ba1d7d32cb8bf1b4"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -378,15 +378,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "4e7597d20a5a4264905e7e2391481b1aec52f7e973c81b211410af194b7d6474"
+      "sha256": "715aee1d8d3ad2c3e45d55b449d47071ea5d0e50c294bfee629a97a5e8cdab39"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "e540c2305600b28d01f57e6a0d412891d3e285946d18245325b50113b6457919"
+      "sha256": "36ed0f04c70be6641268718290da996aede2c9e9014a9fea3f9f218236aa4233"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "b2eaae9ebab21e0779329466c8eaa5a337dacb36ecffe8b27c5289e2a0fbae28"
+      "sha256": "6c3e81ad6ed5ff5bc0c4e24a33e51198c26310563ce000f5277dcc7ca9436f81"
     }
   ],
   "groups": [

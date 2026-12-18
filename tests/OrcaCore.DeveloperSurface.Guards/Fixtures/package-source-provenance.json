@@ -5,12 +5,12 @@
     {
       "id": "OrcaCore",
       "project": "src/OrcaCore.Abstractions/OrcaCore.csproj",
-      "sourceSha256": "d50458fde13ee383f770860abd48ed7e3b7f3b5f2fe5ab1533427884b44eacc8"
+      "sourceSha256": "5b769f5f1cc24425a2e1e9f2f213183def20089885ff4e40a92f10e9f175eed6"
     },
     {
       "id": "OrcaCore.Core",
       "project": "src/OrcaCore.Core/OrcaCore.Core.csproj",
-      "sourceSha256": "e47d27f711e1ba9d7eaf1bbb709e7ce0c6149d376967b8d99b72e37bb4892f65"
+      "sourceSha256": "e024ec6bdc637c226d8a0e71f81ea1a9bb38d74ea048b599167d9126df4fbdbd"
     },
     {
       "id": "OrcaCore.Dag",

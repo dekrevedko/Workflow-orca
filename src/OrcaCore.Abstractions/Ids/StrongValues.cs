@@ -5,6 +5,18 @@ namespace OrcaCore
 {
     internal static class StrongValueValidation
     {
+        // Preserve ordinal identity when values cross a UTF-8 storage or JSON boundary.
+        internal static bool IsWellFormedUtf16(ReadOnlySpan<char> text)
+        {
+            while (true)
+            {
+                var i = text.IndexOfAnyInRange('\uD800', '\uDFFF');
+                if (i < 0) return true;
+                if (i + 1 >= text.Length || !char.IsSurrogatePair(text[i], text[i + 1])) return false;
+                text = text[(i + 2)..];
+            }
+        }
+
         internal static string CallerCreated(string value, string parameterName)
         {
             ArgumentNullException.ThrowIfNull(value, parameterName);
@@ -87,7 +99,13 @@ namespace OrcaCore
     {
         private StartIdempotencyKey(string value) => Value = value;
         public string Value { get; }
-        public static StartIdempotencyKey Create(string value) => new(StrongValueValidation.CallerCreated(value, nameof(value)));
+        public static StartIdempotencyKey Create(string value)
+        {
+            StrongValueValidation.CallerCreated(value, nameof(value));
+            if (!StrongValueValidation.IsWellFormedUtf16(value))
+                throw new ArgumentException("Start keys must contain well-formed UTF-16.", nameof(value));
+            return new(value);
+        }
         public bool Equals(StartIdempotencyKey? other) => other is not null && string.Equals(Value, other.Value, StringComparison.Ordinal);
         public override bool Equals(object? obj) => obj is StartIdempotencyKey other && Equals(other);
         public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(Value);

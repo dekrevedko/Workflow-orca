@@ -4,9 +4,9 @@
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
     "physicalFiles": 624,
-    "physicalDeclarations": 2089,
+    "physicalDeclarations": 2091,
     "activeFiles": 468,
-    "activeDeclarations": 1401,
+    "activeDeclarations": 1403,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -537,7 +537,7 @@
       "source": "tests/OrcaCore.Core.Tests/Serialization/FixedWorkflowValueCodecCollectionTests.cs",
       "ownerProject": "tests/OrcaCore.Core.Tests/OrcaCore.Core.Tests.csproj",
       "status": "active",
-      "declarations": 6
+      "declarations": 7
     },
     {
       "source": "tests/OrcaCore.Core.Tests/Serialization/WorkflowEventCodecTests.cs",
@@ -1581,7 +1581,7 @@
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableStartIdempotencyFacadeTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
-      "declarations": 9
+      "declarations": 10
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableStartTimestampTests.cs",
