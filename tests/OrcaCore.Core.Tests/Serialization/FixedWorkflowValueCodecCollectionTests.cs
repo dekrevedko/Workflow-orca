@@ -39,6 +39,24 @@ public sealed class FixedWorkflowValueCodecCollectionTests
     }
 
     [Fact]
+    public void LocalDateTimeRequiresMatchingZoneRulesWhileUtcAndExplicitOffsetsReplay()
+    {
+        var instant = new DateTime(2024, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+        var here = TimeZoneInfo.Local.GetUtcOffset(instant);
+        var foreign = new DateTimeOffset(instant).ToOffset(
+            here == TimeSpan.FromHours(-8) ? TimeSpan.FromHours(9) : TimeSpan.FromHours(-8));
+        // Local DateTime and DateTimeOffset use the same JSON spelling on the writing host.
+        var payload = CoreWorkflowValueCodec.Serialize(foreign, typeof(DateTimeOffset));
+        Assert.Throws<InvalidDataException>(() => CoreWorkflowValueCodec.Deserialize(payload, typeof(DateTime)));
+        Assert.True(foreign.EqualsExact(Assert.IsType<DateTimeOffset>(
+            CoreWorkflowValueCodec.Deserialize(payload, typeof(DateTimeOffset)))));
+        var utc = CoreWorkflowValueCodec.Serialize(instant, typeof(DateTime));
+        var recovered = Assert.IsType<DateTime>(CoreWorkflowValueCodec.Deserialize(utc, typeof(DateTime)));
+        Assert.Equal(DateTimeKind.Utc, recovered.Kind);
+        Assert.Equal(instant.Ticks, recovered.Ticks);
+    }
+
+    [Fact]
     public void FixedCodec_UsesOneOrderedSequenceAndOneStringKeyedMapRepresentation()
     {
         var sequence = new List<string> { "second", "first" };
