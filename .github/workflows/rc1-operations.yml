@@ -71,7 +71,7 @@ jobs:
           $record = 'docs/releases/1.0.0-rc.1'
           if ($env:BUILD -eq 'rebuild') { $record += '/rebuild' }
           if ($env:BUILD -eq 'optimized') { $record += '/optimized' }
-          if ($env:BUILD -ceq 'rc2') { $record = 'docs/releases/1.0.0-rc.2/recovery' }
+          if ($env:BUILD -ceq 'rc2') { $record = 'docs/releases/1.0.0-rc.2/continuations' }
           if ($env:BUILD -ceq 'stable') { $record = 'docs/releases/1.0.0' }
           $pin = Get-Content "$record/build.json" -Raw | ConvertFrom-Json
           if ($env:BUILD -cin 'rc2', 'stable') {

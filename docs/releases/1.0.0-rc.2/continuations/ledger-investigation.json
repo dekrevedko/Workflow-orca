@@ -1,0 +1,158 @@
+{
+  "packageSource": "46779062ec080c056c0a53b54fcea7c3c2d29e5f",
+  "manifestSha256": "5f171392430795771d8d3a9417feb84670cded3f2d5c34a6c2e444a5eb6f3a72",
+  "exampleSource": "530d0b184eba1561d0232b30fb04e7ba6fc24287",
+  "workers": 2,
+  "scenario": "instrumented two-host diagnostic",
+  "eventsSha256": "09ce4e74b8ced0488a7cb467df3ad65c1dcb28e0ac1c5a34c32c304d5bd0a752",
+  "stateSha256": "9251a98caa8c903ec3577646cd5271876c86298ecaa2c12190389cfb8a762953",
+  "logSha256": "edc6656a98ee59107d91cabebbfb8df4e3d38b3c28ae1efa330a5214b2f0c469",
+  "ledger": {
+    "Name": "invoice-ledger",
+    "ConfiguredCapacity": 2,
+    "ReservedUnits": 2,
+    "ResizeDebt": 0,
+    "QueuedRequestCount": 4,
+    "OldestReviewDeadline": "2026-12-17T19:11:13.486121+00:00"
+  },
+  "queued": 4,
+  "quarantined": [
+    {
+      "quarantinedAt": "2026-12-17T19:06:13.9741006+00:00",
+      "stream": [
+        [
+          171,
+          "WorkflowResourcePoolAcquiredEvent",
+          "2026-12-17T19:06:13.6761800Z",
+          null
+        ],
+        [
+          170,
+          "WorkflowWaitCancelledEvent",
+          "2026-12-17T19:06:13.6761800Z",
+          null
+        ],
+        [
+          172,
+          "WorkflowStepCompletedEvent",
+          "2026-12-17T19:06:13.7372450Z",
+          "owned-suspension-recovery"
+        ],
+        [
+          173,
+          "WorkflowExecutionPositionChangedEvent",
+          "2026-12-17T19:06:13.7979150Z",
+          null
+        ],
+        [
+          174,
+          "WorkflowExecutionPositionChangedEvent",
+          "2026-12-17T19:06:13.8570300Z",
+          null
+        ],
+        [
+          175,
+          "WorkflowStepCompletedEvent",
+          "2026-12-17T19:06:13.9207020Z",
+          "root/33/lease/0"
+        ],
+        [
+          176,
+          "WorkflowStepCompletedEvent",
+          "2026-12-17T19:06:13.9741000Z",
+          "root/33/release"
+        ],
+        [
+          177,
+          "WorkflowStepCompletedEvent",
+          "2026-12-17T19:06:14.0224970Z",
+          "root/34"
+        ],
+        [
+          178,
+          "WorkflowCompletedEvent",
+          "2026-12-17T19:06:14.0709700Z",
+          null
+        ],
+        [
+          179,
+          "WorkflowTerminalEvent",
+          "2026-12-17T19:06:14.0709700Z",
+          null
+        ]
+      ]
+    },
+    {
+      "quarantinedAt": "2026-12-17T19:06:13.9776679+00:00",
+      "stream": [
+        [
+          170,
+          "WorkflowExecutionPositionChangedEvent",
+          "2026-12-17T19:06:13.3582840Z",
+          null
+        ],
+        [
+          171,
+          "WorkflowWaitCancelledEvent",
+          "2026-12-17T19:06:13.6840150Z",
+          null
+        ],
+        [
+          172,
+          "WorkflowResourcePoolAcquiredEvent",
+          "2026-12-17T19:06:13.6840150Z",
+          null
+        ],
+        [
+          173,
+          "WorkflowStepCompletedEvent",
+          "2026-12-17T19:06:13.7391090Z",
+          "owned-suspension-recovery"
+        ],
+        [
+          174,
+          "WorkflowExecutionPositionChangedEvent",
+          "2026-12-17T19:06:13.8028250Z",
+          null
+        ],
+        [
+          175,
+          "WorkflowExecutionPositionChangedEvent",
+          "2026-12-17T19:06:13.8637100Z",
+          null
+        ],
+        [
+          176,
+          "WorkflowStepCompletedEvent",
+          "2026-12-17T19:06:13.9275870Z",
+          "root/33/lease/0"
+        ],
+        [
+          177,
+          "WorkflowStepCompletedEvent",
+          "2026-12-17T19:06:13.9776670Z",
+          "root/33/release"
+        ],
+        [
+          178,
+          "WorkflowStepCompletedEvent",
+          "2026-12-17T19:06:14.0257960Z",
+          "root/34"
+        ],
+        [
+          179,
+          "WorkflowCompletedEvent",
+          "2026-12-17T19:06:14.0743900Z",
+          null
+        ],
+        [
+          180,
+          "WorkflowTerminalEvent",
+          "2026-12-17T19:06:14.0743900Z",
+          null
+        ]
+      ]
+    }
+  ],
+  "confirmed": 0
+}
