@@ -6,9 +6,11 @@ The [examples project](../../samples/OrcaCore.Examples/) exercises public workfl
 dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj
 dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj -- --dag
 dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj -- --structured
+dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj -- --list
+dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj -- --real-world delivery-proof
 ```
 
-The `--` separates application arguments from `dotnet run` arguments. [Program.cs](../../samples/OrcaCore.Examples/Program.cs) accepts no argument, `--dag`, or `--structured` exactly. Other combinations throw a usage error.
+The `--` separates application arguments from `dotnet run` arguments. [Program.cs](../../samples/OrcaCore.Examples/Program.cs) also accepts `--real-world` alone to run all 24 console workflows. The [real-world guide](real-world.md) maps each name to its source and covers the separate enterprise and small-business PostgreSQL jobs.
 
 ## Typed ephemeral workflow
 

@@ -29,7 +29,12 @@ dotnet build tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj 
 dotnet test tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj --no-build
 ```
 
-Current result: 5 passed, 0 failed, 0 skipped.
+## Real-world integration tests
+
+The full project run also includes [console workflows, enterprise batches,
+small-business transactions and worker replacement](../../docs/developers/real-world.md).
+The database jobs use disposable PostgreSQL 17 containers. To select only the
+console workflows, use `--filter "FullyQualifiedName~RealWorld.WorkflowExamplesTests"`.
 
 ## Recoverable provisional sources
 
