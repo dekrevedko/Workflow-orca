@@ -7,6 +7,12 @@ using OrcaCore.Durable.Hosting;
 internal sealed class PilotDatabase(string server, string container)
 {
     internal const string Schema = "orca_pilot";
+    private readonly int restoreJobs = Environment.GetEnvironmentVariable("ORCA_V1_RESTORE_JOBS") switch
+    {
+        null or "1" => 1,
+        "4" => 4,
+        _ => throw new InvalidOperationException("Unexpected restore worker count.")
+    };
     private bool Native => container == "windows-local" && OperatingSystem.IsWindows();
     private readonly string archive = container == "windows-local"
         ? Path.GetFullPath($"backup-{Guid.NewGuid():N}.dump")
@@ -30,7 +36,7 @@ internal sealed class PilotDatabase(string server, string container)
         await using var row = await settings.ExecuteReaderAsync(token);
         Pilot.Require(await row.ReadAsync(token), "Missing PostgreSQL settings.");
         Pilot.Require(row.GetString(0).StartsWith("17.10", StringComparison.Ordinal), "The reference run requires PostgreSQL 17.10.");
-        Pilot.Record("postgresql", new { version = row.GetString(0), maxConnections = row.GetString(1),
+        Pilot.Record("postgresql", new { restoreJobs, version = row.GetString(0), maxConnections = row.GetString(1),
             sharedBuffers = row.GetString(2), fsync = row.GetString(3), synchronousCommit = row.GetString(4) });
     }
 
@@ -72,7 +78,11 @@ internal sealed class PilotDatabase(string server, string container)
         await using var target = NpgsqlDataSource.Create(Restored);
         await using var probe = target.CreateCommand("select to_regnamespace('orca_pilot') is null");
         Pilot.Require((bool)(await probe.ExecuteScalarAsync(token))!, "Restore target already has an OrcaCore schema.");
-        await PgAsync(token, "pg_restore", "-U", "postgres", "-d", "orca_restored", "--single-transaction", "--exit-on-error", archive);
+        // Parallel restore commits objects separately. The target belongs to this
+        // disposable server and stays fenced until pg_restore and the cut checks
+        // succeed. On error the runner discards the server without starting workers.
+        var mode = restoreJobs == 1 ? "--single-transaction" : "--jobs=4";
+        await PgAsync(token, "pg_restore", "-U", "postgres", "-d", "orca_restored", mode, "--exit-on-error", archive);
     }
 
     private string Connection(string database) => new NpgsqlConnectionStringBuilder(server) { Database = database }.ConnectionString;

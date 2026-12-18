@@ -292,6 +292,34 @@ internal static class FixedWorkflowValueCodec
                property.GetCustomAttribute<JsonIncludeAttribute>(inherit: false) is not null;
     }
 
+    // Preserve ordinal identity when values cross a UTF-8 storage or JSON boundary.
+    internal static bool IsWellFormedUtf16(ReadOnlySpan<char> text)
+    {
+        while (true)
+        {
+            var i = text.IndexOfAnyInRange('\uD800', '\uDFFF');
+            if (i < 0) return true;
+            if (i + 1 >= text.Length || !char.IsSurrogatePair(text[i], text[i + 1])) return false;
+            text = text[(i + 2)..];
+        }
+    }
+
+    // System.Text.Json replaces unpaired surrogates before byte replay can see them.
+    // Reject them before serialization, including strings used as dictionary keys.
+    private static void ValidateText(string? text)
+    {
+        if (text is not null && !IsWellFormedUtf16(text))
+            throw new NotSupportedException($"Unpaired UTF-16 surrogate in a workflow value for {Format}.");
+    }
+
+    private static void ValidateTextLeaf(object value)
+    {
+        if (value is string text) ValidateText(text);
+        else if (value is Uri uri) ValidateText(uri.OriginalString);
+        else if (value is char character && char.IsSurrogate(character))
+            throw new NotSupportedException($"A surrogate cannot round-trip as a single character through {Format}.");
+    }
+
     private static void ValidateGraph(
         object? value,
         Type declaredType,
@@ -318,6 +346,8 @@ internal static class FixedWorkflowValueCodec
 
         if (value is global::OrcaCore.FailureOccurrence occurrence)
         {
+            if (occurrence is global::OrcaCore.FailureOccurrence.Branch branch)
+                ValidateText(branch.BranchId.Value);
             if (occurrence is not (
                     global::OrcaCore.FailureOccurrence.Root or
                     global::OrcaCore.FailureOccurrence.Branch or
@@ -403,6 +433,7 @@ internal static class FixedWorkflowValueCodec
 
         if (IsLeafType(runtimeType) || !inspectProperties)
         {
+            ValidateTextLeaf(value);
             return;
         }
 
@@ -568,6 +599,9 @@ internal static class FixedWorkflowValueCodec
 
         try
         {
+            ValidateText(failure.Code);
+            ValidateText(failure.Message);
+            ValidateText(failure.ExceptionType);
             ValidateGraph(
                 failure.AuthoredLocation,
                 typeof(global::OrcaCore.AuthoredLocation),
@@ -600,7 +634,10 @@ internal static class FixedWorkflowValueCodec
             property.Get = owner =>
             {
                 var value = getter(owner);
-                if (value is not null && (!leaf || value.GetType() != valueType))
+                if (value is null) return null;
+                if (leaf && value.GetType() == valueType)
+                    ValidateTextLeaf(value);
+                else
                     ValidateGraph(value, declaredType, new HashSet<object>(ReferenceEqualityComparer.Instance), inspectProperties: false);
                 return value;
             };

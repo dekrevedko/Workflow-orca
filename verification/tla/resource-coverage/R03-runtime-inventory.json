@@ -12,7 +12,7 @@
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
-      "sha256": "267b9f4ceff1a62abe2acdb56e2d47aa70fafe0b53e8a351bb218194fc3ac7b3"
+      "sha256": "51e3f65e210203f2695dfbc4e6ec22b1f782b92aaa6df92cbbfe01adc86a1a2a"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/ScopedReservationPromotionQueue.cs",
@@ -32,7 +32,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs",
-      "sha256": "709d8d8e214bbcb9727b045a118beb5ebbe7bd3aa5711b2711356db633169126"
+      "sha256": "c14933a8ff175028fb588ff71cb568a7826098f5d7180ff0999562e515c973a8"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandProcessor.cs",
@@ -112,7 +112,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceGovernanceCertificationTests.cs",
-      "sha256": "f24c100f88c1bd453965e7055fbfa1c8623289516ff3722362d9054cc5793094"
+      "sha256": "ae17bdc79bb8c6858d328099451115b09f09551dfba9f6b02f71033cdd8bc8cb"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceOwnershipProcessTests.cs",

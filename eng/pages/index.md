@@ -15,14 +15,14 @@ title: OrcaCore documentation
 
 | Goal | Guide | What you’ll see |
 | --- | --- | --- |
-| Install the published preview | [Preview.4 installation](guides/preview.md) | A .NET 10 project with pinned packages |
+| Install the published prerelease | [RC1 installation](guides/preview.md) | A .NET 10 project with pinned packages |
 | Try the source examples | [Counter, parallel branches and DAGs](guides/examples.md) | Typed output, ordered results and dependencies |
 | Recover after a worker stops | [Durable workflows](guides/durable.md) | Persisted progress and idempotent effects |
 | Investigate a stuck run | [Troubleshooting](guides/troubleshooting.md) | How to check waits, ownership and shutdown |
 
 ## Before you deploy
 
-**[1.0.0-rc.1](guides/candidate.md) is a qualification build.** Preview.4 remains the published package baseline.
+**[1.0.0-rc.1](guides/candidate.md) is published as a prerelease.** Stable 1.0.0 is pending. Qualify access, alerting, recovery and failover in your own deployment.
 The API reference follows the documentation source revision. Check the
 [support matrix](guides/compatibility.md), [operator procedures](guides/operations.md)
 and [verification guide](guides/verification.md) before deploying.

@@ -22,8 +22,9 @@ pages = {
     "troubleshooting": ("Troubleshooting", "docs/wiki/Troubleshooting.md"),
     "verification": ("Engine verification", "docs/releases/1.0.0-rc.1/verification.md"),
     "methods": ("Reading results", "docs/wiki/Verification.md"),
-    "candidate": ("RC1 build and evidence", "docs/releases/1.0.0-rc.1/README.md"),
+    "candidate": ("Published RC1 and evidence", "docs/releases/1.0.0-rc.1/README.md"),
     "compatibility": ("Support and API freeze", "docs/releases/1.0.0-rc.1/compatibility.md"),
+    "migration": ("Migration to the 1.0 line", "docs/migration-to-1.0.md"),
     "operations": ("Operations", "docs/releases/1.0.0-rc.1/operations.md"),
 }
 local = {file: name + ".md" for name, (_, file) in pages.items()}
@@ -60,7 +61,7 @@ write("toc.yml", """- name: Home
   href: api/
   homepage: api/index.md
 """)
-write("guides/toc.yml", "- name: Preview.4 installation\n  href: preview.md\n" +
+write("guides/toc.yml", "- name: RC1 installation\n  href: preview.md\n" +
       "".join(f"- name: {title}\n  href: {name}.md\n" for name, (title, _) in pages.items()))
 fixture = root / "tests/OrcaCore.DeveloperSurface.Guards"
 manifest = json.loads((fixture / "Fixtures/v1-public-contract.json").read_text(encoding="utf-8"))

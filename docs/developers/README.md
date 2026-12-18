@@ -6,6 +6,8 @@ run consists of typed node workflows with explicit dependencies.
 
 [Documentation site](https://dekrevedko.github.io/Workflow-orca/) · [RC1 evidence](../releases/1.0.0-rc.1/README.md) · [Support and versioning](../releases/1.0.0-rc.1/compatibility.md)
 
+Install the published prerelease with `dotnet add package OrcaCore.Engine.Ephemeral --version 1.0.0-rc.1` in your own .NET 10 project. Keep OrcaCore packages on the same version. Stable 1.0.0 is pending.
+
 ## Run the examples
 
 Install the .NET 10 SDK selected by [global.json](../../global.json). Run these

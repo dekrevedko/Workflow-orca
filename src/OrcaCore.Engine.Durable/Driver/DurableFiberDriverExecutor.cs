@@ -109,6 +109,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
         execution = recovery.Execution;
         currentVersion = recovery.StreamVersion;
         commands = recovery.Commands;
+        var protectedDispatchPending = false;
         var quantumBudget = new FiberQuantumBudget(
             plan.CompilerOptions.MaxInternalInstructionsPerQuantum);
 
@@ -120,8 +121,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
             {
                 return new DurableSegmentResult(
                     DurableSegmentOutcome.BudgetExhausted,
-                    CommittedProgress: commands > 0);
+                    CommittedProgress: commands > 0)
+                {
+                    ProtectedDispatchPending = protectedDispatchPending
+                };
             }
+            protectedDispatchPending = false;
             var selected = FiberScheduler.SelectNext(execution.Scheduler);
             if (selected is null)
             {
@@ -767,9 +772,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         }
 
                         freshAdmission?.Acknowledge(admitted.StreamVersion);
+                        protectedDispatchPending = freshAdmission is not null;
                         if (instruction.Policy.Timeout is not null)
                         {
-                            return DurableSegmentResult.PolicyBoundary;
+                            return protectedDispatchPending
+                                ? DurableSegmentResult.PolicyBoundary with { ProtectedDispatchPending = true }
+                                : DurableSegmentResult.PolicyBoundary;
                         }
 
                         currentVersion = admitted.StreamVersion;

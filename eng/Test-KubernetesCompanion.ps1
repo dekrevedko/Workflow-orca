@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)]
-    [ValidatePattern('^\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*$')]
+    [ValidatePattern('\A(?:1\.0\.0|\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)\z')]
     [string] $Version,
     [Parameter(Mandatory)]
     [ValidateNotNullOrEmpty()]
@@ -15,6 +15,7 @@ if ([string]::IsNullOrWhiteSpace($env:ORCA_COMPANION_POSTGRES)) {
 
 $repo = Split-Path $PSScriptRoot -Parent
 $feed = [IO.Path]::GetFullPath($PackageDirectory, $repo)
+$referenceVersion = if ($Version -ceq '1.0.0') { "[$Version]" } else { $Version }
 $fixture = Join-Path $repo 'samples/OrcaCore.KubernetesCompanion'
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "orcacore-companion-$([Guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $consumer | Out-Null
@@ -30,9 +31,9 @@ Copy-Item -LiteralPath (Join-Path $fixture 'Program.cs'), (Join-Path $fixture 'C
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="OrcaCore" Version="$Version" />
-    <PackageReference Include="OrcaCore.Durable.Hosting" Version="$Version" />
-    <PackageReference Include="OrcaCore.Providers.PostgreSql" Version="$Version" />
+    <PackageReference Include="OrcaCore" Version="$referenceVersion" />
+    <PackageReference Include="OrcaCore.Durable.Hosting" Version="$referenceVersion" />
+    <PackageReference Include="OrcaCore.Providers.PostgreSql" Version="$referenceVersion" />
   </ItemGroup>
 </Project>
 "@ | Set-Content -LiteralPath (Join-Path $consumer 'Consumer.csproj') -Encoding utf8NoBOM

@@ -258,6 +258,33 @@ public sealed partial class GovernanceRecoveryTests
     }
 
     [Fact]
+    public async Task RepeatedReadsStillCheckTheHeadAndRejectSameVersionReplacementOrWrongPartition()
+    {
+        using var services = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var store = services.GetRequiredService<IDurableResourceGovernanceStore>();
+        var observed = new HeadOnlyStore(store);
+        var local = new DurableResourcePoolManagement(observed, Options);
+        await local.InitializeAsync(token);
+        Assert.Equal(3, (await local.GetAsync(Pool, token)).ConfiguredCapacity);
+        var reads = observed.HeadReads;
+        Assert.Equal(3, (await local.GetAsync(Pool, token)).ConfiguredCapacity);
+        Assert.Equal(reads + 1, observed.HeadReads);
+
+        observed.Replacement = Record(1, "{}"u8.ToArray());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => local.GetAsync(Pool, token).AsTask());
+        observed.Replacement = null;
+        observed.ReturnedPartition = ResourceGovernancePartitionId.Create("other");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => local.GetAsync(Pool, token).AsTask());
+        observed.ReturnedPartition = null;
+        Assert.Equal(3, (await local.GetAsync(Pool, token)).ConfiguredCapacity);
+
+        var remote = new DurableResourcePoolManagement(store, Options);
+        await remote.ResizeAsync(Pool, 1, ResourcePoolOperationId.Create("remote"), token);
+        Assert.Equal(1, (await local.GetAsync(Pool, token)).ConfiguredCapacity);
+        Assert.Equal(0, observed.HistoryReads);
+    }
+
+    [Fact]
     public async Task ConflictingResizeRecoversWinningIdentitiesBeforeRetry()
     {
         using var services = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
@@ -364,14 +391,17 @@ public sealed partial class GovernanceRecoveryTests
     {
         internal List<long> ExpectedVersions { get; } = [];
         internal Func<Task>? BeforeAppend { get; set; }
-        internal ResourceGovernancePartitionId? ReturnedPartition { get; init; }
+        internal ResourceGovernancePartitionId? ReturnedPartition { get; set; }
+        internal int HeadReads { get; private set; }
+        internal ResourceGovernanceRecord? Replacement { get; set; }
         internal int HistoryReads { get; private set; }
 
         public async ValueTask<ResourceGovernanceHead> LoadLatestAsync(
             ResourceGovernancePartitionId partitionId, CancellationToken cancellationToken = default)
         {
             var head = await inner.LoadLatestAsync(partitionId, cancellationToken);
-            return ReturnedPartition is null ? head : ResourceGovernanceHead.Create(ReturnedPartition, head.Version, head.Record);
+            HeadReads++;
+            return ResourceGovernanceHead.Create(ReturnedPartition ?? head.PartitionId, head.Version, Replacement ?? head.Record);
         }
 
         public ValueTask<ResourceGovernanceStream> LoadAsync(
@@ -391,6 +421,48 @@ public sealed partial class GovernanceRecoveryTests
                 await commit();
             }
             return await inner.AppendAsync(partitionId, expectedVersion, records, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task LongReleaseHistoryPreservesExactReceiptsAndRejectsDamagedPrefixOrTail()
+    {
+        using var services = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var store = services.GetRequiredService<IDurableResourceGovernanceStore>();
+        var aggregate = new SerializedResourceGovernanceAggregate(store, Options);
+        var time = DateTimeOffset.UnixEpoch;
+        var receipts = new JsonArray();
+        for (var i = 0; i < 67; i++)
+        {
+            var id = InstanceId.Parse(Guid.NewGuid().ToString("D"));
+            var holder = $"holder-{i}-\"ReleaseEvidence\":[";
+            var request = new ResourcePoolAcquireRequest(id, holder, [new(Pool.Value, 1)], time, null);
+            Assert.Equal(ResourcePoolAcquireStatus.Granted, (await aggregate.AcquireAsync(request, token)).Status);
+            await aggregate.ReleaseAsync(new ResourcePoolReleaseRequest(id, holder, time), token);
+            var current = await store.LoadLatestAsync(Options.PartitionId, token);
+            var array = JsonNode.Parse(current.Record!.Payload.Span)!["State"]!["ReleaseEvidence"]!.AsArray();
+            Assert.Equal(i + 1, array.Count);
+            Assert.Equal(holder, array[i]!["HolderKey"]!.GetValue<string>());
+            receipts.Add(array[i]!.DeepClone());
+            Assert.True(JsonNode.DeepEquals(receipts, array));
+        }
+
+        var head = await store.LoadLatestAsync(Options.PartitionId, token);
+        var json = System.Text.Encoding.UTF8.GetString(head.Record!.Payload.Span);
+        await aggregate.ListPoolsAsync(token);
+        await new SerializedResourceGovernanceAggregate(store, Options).ListPoolsAsync(token);
+        var close = json.IndexOf("],\"ConfirmationBindings\":[", StringComparison.Ordinal);
+        var version = head.Version;
+        foreach (var changed in new[]
+                 {
+                     json.Insert(close, ","),
+                     json.Insert(close, ",null"),
+                     json.Replace("\"Units\":1", "\"Units\":0", StringComparison.Ordinal)
+                 })
+        {
+            var damaged = Record(version + 1, System.Text.Encoding.UTF8.GetBytes(changed));
+            await store.AppendAsync(Options.PartitionId, version++, [damaged], token);
+            await Assert.ThrowsAnyAsync<InvalidOperationException>(() => aggregate.ListPoolsAsync(token));
         }
     }
 

@@ -1,10 +1,7 @@
 # OrcaCore Production Readiness Notes
 
-As of 2026-12-05, OrcaCore is pre-production. Release `0.1.0-preview.4` is
-published from `97dcd79e`. Fresh consumers restored all twelve packages from
-NuGet.org and authenticated GitHub Packages and returned `42` in each run.
-API stability, package-author signing, and SourceLink remain deferred.
-[Publication verification](releases/0.1.0-preview.4/published-2026-12-05.md) · [Package installation](packages.md)
+As of 2026-12-14, `1.0.0-rc.1` is published as a prerelease. Stable 1.0.0 is pending. The optimized RC1 packages passed the documented library qualification and local operator drills; each actual deployment must separately qualify access, alert delivery, recovery and failover. There are no external users yet, so operational feedback from external deployments is not available. Package-author signing and SourceLink remain deferred.
+[RC1 qualification](releases/1.0.0-rc.1/README.md) · [Package installation](packages.md) · [Stable readiness](release-1.0.0-draft.md)
 
 The exhaustive first-release package manifest is `OrcaCore`, `OrcaCore.Core`,
 `OrcaCore.Engine.Ephemeral`, `OrcaCore.Runtime.Protocol`, `OrcaCore.Provider.Abstractions`,
@@ -34,10 +31,7 @@ These results apply to candidate assemblies. EKS authentication has a separate d
 
 ## Native package qualification
 
-The bounded public ephemeral recipe passed 392 cases in JIT, full trimming, and
-Native AOT on Windows Server 2025 and Ubuntu 24.04 x64. The six cells matched
-source `97dcd79e` and all twelve original release package hashes.
-[Native release qualification](releases/0.1.0-preview.4/published-2026-12-05.md#native-qualification)
+The bounded public ephemeral recipe passed 392 cases in JIT, full trimming, and Native AOT on Windows Server 2025 and Ubuntu 24.04 x64 using the optimized RC1 packages. It does not qualify durable or DAG workloads for AOT. [RC1 native evidence](releases/1.0.0-rc.1/README.md#optimized-rc1)
 
 ## Durable storage support
 
@@ -168,10 +162,8 @@ joint searches remain inconclusive. [Bounds, assumptions and evidence](../verifi
   management surface.
 ## Versioning Policy
 
-- This workspace has no published package stability promise yet.
-- API shapes, provider schemas, and projection formats may change before the packaging gate.
-  Because the project is greenfield, removed/deferred provisional members receive no obsolete
-  alias, tombstone, or placeholder.
+- RC1 is a published prerelease. The [1.0 compatibility target](releases/1.0.0-rc.1/compatibility.md) describes the intended 1.x policy; stable 1.0.0 remains pending.
+- Preview store migration, mixed-version writers and cross-version rollback require separately qualified paths.
 - Breaking changes must update implementation docs, provider certification expectations,
   and sample host guidance in the same change.
 - Structural fingerprints cover inspectable authored structure only. Changing selector,

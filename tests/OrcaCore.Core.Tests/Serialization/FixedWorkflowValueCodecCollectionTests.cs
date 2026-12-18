@@ -9,6 +9,53 @@ namespace OrcaCore.Core.Tests.Serialization;
 public sealed class FixedWorkflowValueCodecCollectionTests
 {
     [Fact]
+    public void FixedCodec_RejectsUnpairedSurrogatesWithoutCollapsingValidInputs()
+    {
+        foreach (var text in new[] { "\uD800", "\uDC00", "a\uD800b", "\uD83D\uDE00\uDC00" })
+        {
+            Reject(text);
+            Reject(new List<string> { "ok", text });
+            Reject(new Dictionary<string, string> { [text] = "ok" });
+            Reject(new Dictionary<string, string> { ["ok"] = text });
+            Reject(new TextField { Value = text });
+        }
+
+        foreach (var text in new[] { "\uFFFD", "\uD83D\uDE00", "a\uD800\uDC00b" })
+        {
+            var bytes = CoreWorkflowValueCodec.Serialize(text, typeof(string));
+            Assert.Equal(text, CoreWorkflowValueCodec.Deserialize(bytes, typeof(string)));
+            Assert.Equal(text, StartIdempotencyKey.Create(text).Value);
+        }
+
+        static void Reject<T>(T value) =>
+            Assert.Throws<NotSupportedException>(() => CoreWorkflowValueCodec.Serialize(value, typeof(T)));
+    }
+
+    public sealed class TextField
+    {
+        [System.Text.Json.Serialization.JsonInclude]
+        public string Value = "";
+    }
+
+    [Fact]
+    public void LocalDateTimeRequiresMatchingZoneRulesWhileUtcAndExplicitOffsetsReplay()
+    {
+        var instant = new DateTime(2024, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+        var here = TimeZoneInfo.Local.GetUtcOffset(instant);
+        var foreign = new DateTimeOffset(instant).ToOffset(
+            here == TimeSpan.FromHours(-8) ? TimeSpan.FromHours(9) : TimeSpan.FromHours(-8));
+        // Local DateTime and DateTimeOffset use the same JSON spelling on the writing host.
+        var payload = CoreWorkflowValueCodec.Serialize(foreign, typeof(DateTimeOffset));
+        Assert.Throws<InvalidDataException>(() => CoreWorkflowValueCodec.Deserialize(payload, typeof(DateTime)));
+        Assert.True(foreign.EqualsExact(Assert.IsType<DateTimeOffset>(
+            CoreWorkflowValueCodec.Deserialize(payload, typeof(DateTimeOffset)))));
+        var utc = CoreWorkflowValueCodec.Serialize(instant, typeof(DateTime));
+        var recovered = Assert.IsType<DateTime>(CoreWorkflowValueCodec.Deserialize(utc, typeof(DateTime)));
+        Assert.Equal(DateTimeKind.Utc, recovered.Kind);
+        Assert.Equal(instant.Ticks, recovered.Ticks);
+    }
+
+    [Fact]
     public void FixedCodec_UsesOneOrderedSequenceAndOneStringKeyedMapRepresentation()
     {
         var sequence = new List<string> { "second", "first" };

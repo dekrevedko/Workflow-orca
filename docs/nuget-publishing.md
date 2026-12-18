@@ -1,8 +1,10 @@
 # NuGet.org trusted publishing
 
-Status — GUIDE. Updated 2026-12-05. Both registries serve all twelve `0.1.0-preview.4`
+Status — GUIDE. RC1 is published; stable 1.0.0 is pending. The dated preview verification below describes `0.1.0-preview.4`, not the RC1 package bytes. Both registries served all twelve `0.1.0-preview.4`
 packages. The release run verified public version indexes, package source
 metadata, and fresh consumers on each registry. [Publication record](releases/0.1.0-preview.4/published-2026-12-05.md)
+
+For stable `1.0.0`, follow the [promotion runbook](../eng/stable/README.md). The tag and build instructions below apply to prereleases.
 
 ## One-time account setup
 
@@ -46,7 +48,7 @@ and [certificate requirements](https://learn.microsoft.com/en-us/nuget/nuget-org
 The GitHub `SHA256SUMS` file describes the original release downloads; NuGet.org's added
 signature can change the package file hash.
 
-## Publish the existing preview
+## Historical: publish the existing preview
 
 To resume or reverify publication of the existing preview:
 
@@ -59,7 +61,7 @@ twelve-package manifest, SHA-256 checksums, package IDs, versions, repository UR
 source commit against the release tag before requesting a publishing credential.
 It preserves the source and version of the existing GitHub release.
 
-## Publish subsequent previews
+## Historical: publish subsequent previews
 
 Publish an unused prerelease version through the release workflow. Use a tag
 at a reviewed source revision, or dispatch from `master` with the full

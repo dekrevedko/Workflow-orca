@@ -2,6 +2,7 @@ using System.Diagnostics;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Core.Execution;
 using OrcaCore.Engine.Durable.Aggregates;
 using OrcaCore.Engine.Durable.Execution;
 
@@ -48,6 +49,7 @@ internal sealed class DurableWorkflowDriver(
         DurableDriveFailureCursor? failureCursor,
         CancellationToken cancellationToken)
     {
+        failureCursor ??= new DurableDriveFailureCursor();
         var conflictRetries = 0;
         DurableLoadedExecutionState? previousUnreconciled = null;
         while (true)
@@ -58,7 +60,7 @@ internal sealed class DurableWorkflowDriver(
             var checkpointOption = loaded.Checkpoint;
             var aggregate = loaded.Aggregate;
             if (!loaded.NeedsPositionReload)
-                failureCursor?.Observe(aggregate.StreamVersion);
+                failureCursor.Observe(aggregate.StreamVersion);
             if (aggregate.Status is null)
             {
                 return new DurableSegmentResult(
@@ -192,10 +194,34 @@ internal sealed class DurableWorkflowDriver(
                 processor,
                 serializer,
                 timeProvider,
-                budget,
+                mode switch
+                {
+                    DurableDriveMode.RequiredShared => budget.ForSharedTurn(),
+                    DurableDriveMode.ProtectedDispatch => budget.ForSharedTurn() with { MaxCommandsPerSegment = 1 },
+                    _ => budget
+                },
                 failureCursor);
             var segmentElapsed = Stopwatch.StartNew();
-            var result = await executor.RunSegmentAsync(context, cancellationToken).ConfigureAwait(false);
+            DurableSegmentResult result;
+            try
+            {
+                result = await executor.RunSegmentAsync(context, cancellationToken).ConfigureAwait(false);
+            }
+            catch (StructuredExecutionLimitException error) when (
+                error.Code == StructuredExecutionLimitCodes.SerializedEnvelopeExceeded)
+            {
+                // The start already owns its key. Retrying an oversized checkpoint can
+                // re-enter user work. Preserve the last successful checkpoint and park
+                // only if the stream is still at this driver's last observed commit.
+                var checkpoint = await processor.EventStore.LoadCheckpointAsync(instanceId, cancellationToken)
+                    .ConfigureAwait(false);
+                var parked = await ParkAsync(instanceId, DurableParkReason.Poison,
+                    $"{error.Code}: {error.Message}", checkpoint.HasValue ? checkpoint.Value.StreamVersion : null,
+                    failureCursor.ObservedThrough!.Value, cancellationToken).ConfigureAwait(false);
+                result = parked.Outcome == DurableCommandOutcome.Committed
+                    ? new DurableSegmentResult(DurableSegmentOutcome.Parked, error.Message)
+                    : new DurableSegmentResult(DurableSegmentOutcome.Conflict, parked.Message);
+            }
             segmentElapsed.Stop();
             await ObserveSegmentAsync(aggregate, result, segmentElapsed.Elapsed, cancellationToken)
                 .ConfigureAwait(false);

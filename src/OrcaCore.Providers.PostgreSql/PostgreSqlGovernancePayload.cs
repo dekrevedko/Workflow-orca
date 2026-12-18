@@ -4,9 +4,8 @@ using OrcaCore.Runtime.Protocol.ResourceGovernance;
 namespace OrcaCore.Providers.PostgreSql;
 
 /// <summary>
-/// PostgreSQL storage representation only. Each group begins with a verbatim record.
-/// A later row can reuse one contiguous region of that immutable anchor. No chains,
-/// domain parsing, history rewrite, or change to the logical v1 payload or checksum.
+/// RC1 storage format and common byte-range primitives. All physical formats
+/// preserve the original v1 record bytes and checksum.
 /// </summary>
 internal static class PostgreSqlGovernancePayload
 {
@@ -59,7 +58,15 @@ internal static class PostgreSqlGovernancePayload
     {
         if (format != Shared)
             return ResourceGovernanceRecord.FromPersisted(sequence, format, stored, checksum);
-        if (anchor is null || Anchor(sequence) == sequence || stored.Length < HeaderSize)
+        if (anchor is null || Anchor(sequence) == sequence)
+            throw new InvalidDataException("Missing governance anchor or invalid shared record.");
+        return ResourceGovernanceRecord.FromPersisted(sequence, ResourceGovernanceRecord.V1Format,
+            Expand(stored, anchor), checksum);
+    }
+
+    internal static byte[] Expand(byte[] stored, byte[] anchor)
+    {
+        if (stored.Length < HeaderSize)
             throw new InvalidDataException("Missing governance anchor or invalid shared record.");
 
         var prefix = BinaryPrimitives.ReadInt32LittleEndian(stored);
@@ -74,6 +81,6 @@ internal static class PostgreSqlGovernancePayload
         literal[..prefix].CopyTo(payload);
         anchor.AsSpan(offset, count).CopyTo(payload.AsSpan(prefix));
         literal[prefix..].CopyTo(payload.AsSpan(prefix + count));
-        return ResourceGovernanceRecord.FromPersisted(sequence, ResourceGovernanceRecord.V1Format, payload, checksum);
+        return payload;
     }
 }

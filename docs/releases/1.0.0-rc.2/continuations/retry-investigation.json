@@ -1,0 +1,24 @@
+{
+  "packageSource": "46779062ec080c056c0a53b54fcea7c3c2d29e5f",
+  "manifestSha256": "5f171392430795771d8d3a9417feb84670cded3f2d5c34a6c2e444a5eb6f3a72",
+  "exampleSource": "530d0b184eba1561d0232b30fb04e7ba6fc24287",
+  "initial": {
+    "invoice": 21,
+    "completedBatches": 5,
+    "logSha256": "c9cb38a176a41172e8f433597c0c7d5317433b7a27f7a56fb5762b3da807e452",
+    "receiptSha256": "808a3f222d4dc7bea5af7eeb1c59af41b25fc35da759007fbf27a999c117eca4"
+  },
+  "diagnostic": {
+    "invoice": 13,
+    "eventsSha256": "07aaef6d8685a69053272ea911f1ac7ccd392141e5984716b7a214a365940148",
+    "logSha256": "e5ba3c7d1d1fcc67e7cbd5722e2d478a035a1daa06cc4e05c2d113d06e5b9f24",
+    "attempt": 2,
+    "eligible": "2026-12-17T18:58:31.8891851+00:00",
+    "timerFired": "2026-12-17T18:58:32.7912040Z",
+    "deadline": "2026-12-17T18:58:36.889185+00:00",
+    "resumed": "2026-12-17T18:58:39.0572620Z",
+    "failure": "WF-STEP-TIMEOUT: Step operation '0:4F248A71DDA9775037B8581021C9A0DEE303F2332C7EAF906A5A986194AA91FC:instruction:root/1:Step:0' attempt 2 timed out after 00:00:05.",
+    "otherEvents": 373,
+    "otherInstances": 3
+  }
+}

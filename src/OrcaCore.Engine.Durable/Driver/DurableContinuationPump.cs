@@ -118,6 +118,7 @@ internal sealed class DurableContinuationPump(
             claims.Add(record);
         }
 
+        var mode = recordsByInstance.Count > 1 ? DurableDriveMode.RequiredShared : DurableDriveMode.Required;
         var processed = 0;
         await Parallel.ForEachAsync(
             recordsByInstance,
@@ -128,7 +129,7 @@ internal sealed class DurableContinuationPump(
             },
             async (group, token) =>
             {
-                var advanced = await AdvanceAsync(group.Key, group.Value, token).ConfigureAwait(false);
+                var advanced = await AdvanceAsync(group.Key, group.Value, mode, token).ConfigureAwait(false);
                 Interlocked.Add(ref processed, advanced);
             })
             .ConfigureAwait(false);
@@ -138,6 +139,7 @@ internal sealed class DurableContinuationPump(
     private async Task<int> AdvanceAsync(
         InstanceId instanceId,
         IReadOnlyList<OutboxWrite> claims,
+        DurableDriveMode mode,
         CancellationToken cancellationToken)
     {
         DurableSegmentResult result;
@@ -152,8 +154,19 @@ internal sealed class DurableContinuationPump(
             }
 
             result = await runtime
-                .DriveAsync(instanceId, DurableDriveMode.Required, failureCursor, cancellationToken)
+                .DriveAsync(instanceId, mode, failureCursor, cancellationToken)
                 .ConfigureAwait(false);
+
+            // An admission can be the final command of a segment. A different host
+            // cannot distinguish that live witness from a lost worker. Before settling
+            // our claims, allow one fresh, single-command segment on the admitting
+            // host. Never extend the exhausted segment or infer that work stopped.
+            if (result.ProtectedDispatchPending)
+            {
+                result = await runtime
+                    .DriveAsync(instanceId, DurableDriveMode.ProtectedDispatch, failureCursor, cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

@@ -1,4 +1,4 @@
-"""Recompute the acceptance metrics from one extracted RC1 pilot artifact."""
+"""Recompute the acceptance metrics from one extracted PostgreSQL pilot artifact."""
 import argparse
 import hashlib
 import re
@@ -98,7 +98,10 @@ def main():
     parser.add_argument("--version", default="1.0.0-rc.1")
     parser.add_argument("--checksums", type=Path, default=Path(__file__).resolve().parents[2] /
                         "docs/releases/1.0.0-rc.1/SHA256SUMS")
+    parser.add_argument("--restore-jobs", type=int, choices=(1, 4))
     args = parser.parse_args()
+    if re.fullmatch(r"1\.0\.0|\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*", args.version) is None:
+        parser.error("--version requires 1.0.0 or a prerelease version")
     root, source = args.root, args.source
     suffix = f".{args.version}.nupkg"
     expected = {}
@@ -125,6 +128,12 @@ def main():
         failed |= not any(line == f"Passed {len(runs)} independently initialized repetitions." for line in lines)
         for log in runs:
             result = audit(log, minutes)
+            jobs = result["database"].get("restoreJobs", 1)
+            check(jobs in (1, 4) and (args.restore_jobs is None or jobs == args.restore_jobs), "restore mode")
+            recorded = [s for s in lines if s.startswith("Restore jobs ")]
+            if recorded or "restoreJobs" in result["database"]:
+                check(recorded == [f"Restore jobs {jobs}"] and "restoreJobs" in result["database"],
+                      "restore receipt mismatch")
             print(json.dumps(dict(path=log.relative_to(root).as_posix(), host=lines[:3], source=source, version=args.version,
                                   server=[x for x in lines if x.startswith(f"Run {log.stem[4:]} ") and "PostgreSQL" in x],
                                   receiptSha256=hashlib.sha256(receipt.read_bytes()).hexdigest(), **result),

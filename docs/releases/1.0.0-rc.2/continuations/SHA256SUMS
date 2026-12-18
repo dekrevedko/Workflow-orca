@@ -1,0 +1,12 @@
+09425c7a96930eb5000a94dabbbfdb8bb847feaa46be80078186fb547898fa25  OrcaCore.1.0.0-rc.2.nupkg
+06726dfe8f0a7345ff4183b83cce503fc92aa00a8fd3cdd01ab8cbb4f38f0519  OrcaCore.Core.1.0.0-rc.2.nupkg
+bbaccd2a9b1d09fb52807fba2abac0aa949fc3e58afb01f859ef1864eec7f11f  OrcaCore.Dag.1.0.0-rc.2.nupkg
+b09530b214f50398666e63f2a66aee21a70b8a758de2cacc53d15df207e883a2  OrcaCore.Dag.Hosting.1.0.0-rc.2.nupkg
+4692dd0644a48641d630d7b331d514612df7cb3fe14cb58c2e927fdd1719545d  OrcaCore.Durable.Hosting.1.0.0-rc.2.nupkg
+ba13beddc68b14afc34b7f0a7a50f0822bf23ad7485eb6270a50ef97b1fb1488  OrcaCore.Engine.Durable.1.0.0-rc.2.nupkg
+7715f4be48de6a4cb488b34a58d7795714b4bc9122efe424f9c9663c93036fbb  OrcaCore.Engine.Ephemeral.1.0.0-rc.2.nupkg
+49c07ecd95ab998959b9218626e96fc76b2f530ed130def85eaa5ba2beb349b4  OrcaCore.Provider.Abstractions.1.0.0-rc.2.nupkg
+e384cd3b02431e02663103a735aa50f6cfc494a53eecd553ff1747f50f08ca23  OrcaCore.Providers.InMemory.1.0.0-rc.2.nupkg
+13329a30022bfbddc84b5291b3fc2a866c9c4f89bb8096ecfa497a0610d725eb  OrcaCore.Providers.PostgreSql.1.0.0-rc.2.nupkg
+2b98ba3edbf7a68242fb5b50aa2780c954b2a70566eb06e80bd788ecfecb4bc6  OrcaCore.Providers.SqlServer.1.0.0-rc.2.nupkg
+c29d87c073f394a8c754b5dbaa62b331fa837e22155c4ae6c974881355d2c575  OrcaCore.Runtime.Protocol.1.0.0-rc.2.nupkg

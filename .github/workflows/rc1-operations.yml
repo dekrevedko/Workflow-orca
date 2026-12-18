@@ -1,12 +1,12 @@
-name: RC1 durable host qualification
+name: Release candidate durable host qualification
 
 on:
   workflow_dispatch:
     inputs:
       build:
-        description: Select an archived RC1 build or pack a diagnostic feed
+        description: Select a pinned stable, RC2 or RC1 archive or a diagnostic feed
         type: choice
-        options: [optimized, rebuild, original, diagnostic]
+        options: [optimized, rebuild, original, rc2, stable, diagnostic]
         default: optimized
   push:
     branches: [codex/rc1-operations]
@@ -50,36 +50,68 @@ jobs:
               if ($LASTEXITCODE -gt 1) { throw 'Cannot compare the RC1 build record.' }
               $build = if ($LASTEXITCODE -eq 1) { 'optimized' } else { 'diagnostic' }
           }
-          $version = if ($build -eq 'diagnostic') { "1.0.0-ops.$env:GITHUB_RUN_ID" } else { '1.0.0-rc.1' }
+          $version = switch -CaseSensitive ($build) {
+              'diagnostic' { "1.0.0-ops.$env:GITHUB_RUN_ID" }
+              'rc2' { '1.0.0-rc.2' }
+              'stable' { '1.0.0' }
+              { $_ -cin 'optimized', 'rebuild', 'original' } { '1.0.0-rc.1' }
+              default { throw 'Unknown release candidate selection.' }
+          }
           "build=$build" >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
           exit 0
-      - name: Fetch exact RC1 archives
+      - name: Fetch and verify the selected package archive
         id: archives
         if: steps.select.outputs.build != 'diagnostic'
         env:
           BUILD: ${{ steps.select.outputs.build }}
+          PILOT_VERSION: ${{ steps.select.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $record = 'docs/releases/1.0.0-rc.1'
           if ($env:BUILD -eq 'rebuild') { $record += '/rebuild' }
           if ($env:BUILD -eq 'optimized') { $record += '/optimized' }
+          if ($env:BUILD -ceq 'rc2') { $record = 'docs/releases/1.0.0-rc.2/continuations' }
+          if ($env:BUILD -ceq 'stable') { $record = 'docs/releases/1.0.0' }
           $pin = Get-Content "$record/build.json" -Raw | ConvertFrom-Json
+          if ($env:BUILD -cin 'rc2', 'stable') {
+              if ($pin.version -cne $env:PILOT_VERSION -or $pin.source -cnotmatch '^[0-9a-f]{40}$' -or
+                  (git rev-parse "$($pin.source)^{tree}") -cne $pin.tree) {
+                  throw 'Build identity mismatch.'
+              }
+              $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$($pin.run)" | ConvertFrom-Json
+              if ($LASTEXITCODE -or $run.conclusion -cne 'success' -or $run.head_sha -cne $pin.source -or
+                  $run.run_attempt -ne $pin.attempt -or $run.path -cne '.github/workflows/ephemeral-native-support.yml') {
+                  throw 'Expected the recorded successful native qualification run.'
+              }
+              if ($env:BUILD -ceq 'stable' -and ($run.head_branch -cne 'master' -or
+                  $run.event -cne 'workflow_dispatch' -or $run.run_attempt -ne 1)) {
+                  throw 'Stable qualification requires a first-attempt master dispatch.'
+              }
+          }
           $meta = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($pin.artifact)" | ConvertFrom-Json
           if ($LASTEXITCODE -or $meta.name -cne 'orcacore-packages' -or $meta.expired -or
               $meta.workflow_run.id -ne $pin.run -or $meta.workflow_run.head_sha -cne $pin.source) {
-              throw 'RC1 package source or workflow identity mismatch.'
+              throw 'Package source or workflow identity mismatch.'
           }
           $zip = "$env:RUNNER_TEMP/packages.zip"
           gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($pin.artifact)/zip" > $zip
           if ($LASTEXITCODE -or (Get-FileHash $zip).Hash -ne $pin.archiveSha256) {
-              throw "Expected the pinned RC1 artifact from workflow run $($pin.run)."
+              throw "Expected the pinned package artifact from workflow run $($pin.run)."
           }
           "source=$($pin.source)" >> $env:GITHUB_OUTPUT
           Expand-Archive $zip "$env:RUNNER_TEMP/feed"
           if (Compare-Object (Get-Content "$record/SHA256SUMS") (Get-Content "$env:RUNNER_TEMP/feed/SHA256SUMS") -CaseSensitive) {
               throw 'Candidate checksums changed.'
           }
+          if ($env:BUILD -cin 'rc2', 'stable') {
+              if ((Get-FileHash "$env:RUNNER_TEMP/feed/SHA256SUMS").Hash.ToLowerInvariant() -cne $pin.manifestSha256) {
+                  throw 'Unexpected checksum manifest.'
+              }
+              git switch --detach $pin.source
+              if ($LASTEXITCODE -or (git rev-parse HEAD) -cne $pin.source) { throw 'Cannot select the pinned pilot.' }
+          }
+          ./eng/Test-ReleasePackages.ps1 -Version $env:PILOT_VERSION -SourceCommit $pin.source -PackageDirectory "$env:RUNNER_TEMP/feed"
       - name: Build diagnostic packages once for both hosts
         if: steps.select.outputs.build == 'diagnostic'
         env:
@@ -108,6 +140,7 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v6
         with:
+          ref: ${{ (inputs.build == 'rc2' || inputs.build == 'stable') && needs.packages.outputs.source || github.sha }}
           persist-credentials: false
       - uses: actions/setup-dotnet@v5
         with:
@@ -134,17 +167,20 @@ jobs:
               SourceCommit = $env:PILOT_SOURCE
               PostgreSqlImage = 'postgres@sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4'
           }
+          if ($env:PILOT_VERSION -cin '1.0.0-rc.2', '1.0.0') { $pilot.ParallelRestore = $true }
           if ($IsWindows) { $pilot.WindowsPgBin = "$env:RUNNER_TEMP/pgsql/bin" }
           ./eng/qualification/PostgreSqlV1/Invoke-Pilot.ps1 @pilot -Repetitions 2
           ./eng/qualification/PostgreSqlV1/Invoke-Pilot.ps1 @pilot -Repetitions 1 -SoakMinutes 60
       - name: Recompute load, continuity, drain and restore checks from logs
         if: always()
         run: |
-          python -B eng/qualification/check_rc1_load.py "$env:RUNNER_TEMP/results" --version $env:PILOT_VERSION --source $env:PILOT_SOURCE --checksums "$env:RUNNER_TEMP/feed/SHA256SUMS" > "$env:RUNNER_TEMP/campaign.jsonl"
+          $argsForRestore = @()
+          if ($env:PILOT_VERSION -cin '1.0.0-rc.2', '1.0.0') { $argsForRestore = @('--restore-jobs', '4') }
+          python -B eng/qualification/check_rc1_load.py "$env:RUNNER_TEMP/results" --version $env:PILOT_VERSION --source $env:PILOT_SOURCE --checksums "$env:RUNNER_TEMP/feed/SHA256SUMS" @argsForRestore > "$env:RUNNER_TEMP/campaign.jsonl"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rc1-ops-${{ matrix.os }}-${{ github.run_attempt }}
+          name: ${{ inputs.build == 'stable' && 'stable' || inputs.build == 'rc2' && 'rc2' || 'rc1' }}-ops-${{ matrix.os }}-${{ github.run_attempt }}
           if-no-files-found: error
           path: |
             ${{ runner.temp }}/campaign.jsonl

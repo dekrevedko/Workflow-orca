@@ -70,6 +70,12 @@ internal sealed record DurableDriverBudget(int MaxCommandsPerSegment, TimeSpan M
     /// segment well below claim lease durations (5 minutes) and grain-turn expectations.
     /// </summary>
     public static DurableDriverBudget Default { get; } = new(256, TimeSpan.FromSeconds(30));
+
+    // A pump waits for its whole batch before claiming newly due work. Return a busy
+    // worker to the pump sooner, preserving any stricter admission limits (DR-051).
+    internal DurableDriverBudget ForSharedTurn() => new(
+        Math.Min(MaxCommandsPerSegment, 32),
+        TimeSpan.FromTicks(Math.Min(MaxSegmentDuration.Ticks, TimeSpan.TicksPerSecond)));
 }
 
 /// <summary>
@@ -80,7 +86,9 @@ internal sealed record DurableDriverBudget(int MaxCommandsPerSegment, TimeSpan M
 internal enum DurableDriveMode
 {
     Opportunistic,
-    Required
+    Required,
+    RequiredShared,
+    ProtectedDispatch
 }
 
 /// <summary>
@@ -142,6 +150,10 @@ internal sealed record DurableSegmentResult(
     string? Message = null,
     bool CommittedProgress = false)
 {
+    // A scheduling hint only. The next segment must reload and validate the exact
+    // admission witness, lease and workflow state before entering user code.
+    internal bool ProtectedDispatchPending { get; init; }
+
     internal static DurableSegmentResult Terminal { get; } = new(DurableSegmentOutcome.Terminal);
 
     internal static DurableSegmentResult Suspended { get; } = new(DurableSegmentOutcome.Suspended);
