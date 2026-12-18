@@ -192,7 +192,7 @@ internal sealed class DurableWorkflowDriver(
                 processor,
                 serializer,
                 timeProvider,
-                budget,
+                mode == DurableDriveMode.RequiredShared ? budget.ForSharedTurn() : budget,
                 failureCursor);
             var segmentElapsed = Stopwatch.StartNew();
             var result = await executor.RunSegmentAsync(context, cancellationToken).ConfigureAwait(false);

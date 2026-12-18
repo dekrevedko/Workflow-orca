@@ -118,6 +118,7 @@ internal sealed class DurableContinuationPump(
             claims.Add(record);
         }
 
+        var mode = recordsByInstance.Count > 1 ? DurableDriveMode.RequiredShared : DurableDriveMode.Required;
         var processed = 0;
         await Parallel.ForEachAsync(
             recordsByInstance,
@@ -128,7 +129,7 @@ internal sealed class DurableContinuationPump(
             },
             async (group, token) =>
             {
-                var advanced = await AdvanceAsync(group.Key, group.Value, token).ConfigureAwait(false);
+                var advanced = await AdvanceAsync(group.Key, group.Value, mode, token).ConfigureAwait(false);
                 Interlocked.Add(ref processed, advanced);
             })
             .ConfigureAwait(false);
@@ -138,6 +139,7 @@ internal sealed class DurableContinuationPump(
     private async Task<int> AdvanceAsync(
         InstanceId instanceId,
         IReadOnlyList<OutboxWrite> claims,
+        DurableDriveMode mode,
         CancellationToken cancellationToken)
     {
         DurableSegmentResult result;
@@ -152,7 +154,7 @@ internal sealed class DurableContinuationPump(
             }
 
             result = await runtime
-                .DriveAsync(instanceId, DurableDriveMode.Required, failureCursor, cancellationToken)
+                .DriveAsync(instanceId, mode, failureCursor, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

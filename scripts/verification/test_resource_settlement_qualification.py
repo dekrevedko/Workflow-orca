@@ -15,7 +15,7 @@ NS = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
 COUNTERS = {'total', 'executed', 'passed', 'failed', 'error', 'timeout', 'aborted',
             'inconclusive', 'passedButRunAborted', 'notRunnable', 'notExecuted',
             'disconnected', 'warning', 'completed', 'inProgress', 'pending'}
-RUNTIME_SHA = 'a16318074a3dc1be86795c9c6bc3d7f113bf792f18f8c174bb198688ae99441f'
+RUNTIME_SHA = '7863ecaa874402727a96a02251fe7bd5358c418e03c2f3cf12103da62e2ec001'
 MODELS_SHA = '1ad93e647c8911ace1f90e09e55d441aed8592483135e1bc644f2b8e41be9bbd'
 CONTROLS_SHA = '3e299d8dbbe36d5b954eddf99535dc892971e6501b0ff44987da62833de2dc6f'
 
