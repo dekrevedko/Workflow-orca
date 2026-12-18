@@ -60,6 +60,39 @@ public sealed class PostgreSqlContinuationClaimTests
         Assert.Equal(2, released.Count);
     }
 
+    [Fact]
+    public async Task ContinuationClaims_ServeOtherInstancesBeforeDuplicateSignals()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var server = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await server.StartAsync(token);
+        await using var store = new PostgreSqlWorkflowStore(server.GetConnectionString());
+        await store.InitializeAsync(token);
+
+        // A running chain can emit more than a batch of signals before a retry becomes due.
+        await store.AppendAsync(Batch(InstanceId.Parse(Guid.CreateVersion7().ToString()),
+            Enumerable.Range(1, 101).Select(n => new OutboxWrite(OutboxRecordIdValue(n),
+                OutboxKinds.Continue, [1])).ToArray()), token);
+        foreach (var n in new[] { 201, 202 })
+            await store.AppendAsync(Batch(InstanceId.Parse(Guid.CreateVersion7().ToString()),
+                [new OutboxWrite(OutboxRecordIdValue(n), OutboxKinds.Continue, [2])]), token);
+
+        var request = new OutboxClaimRequest(100, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5))
+        {
+            KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue)
+        };
+        var claims = await store.ClaimAsync(request, token);
+        Assert.Equal(100, claims.Count);
+        Assert.Contains(claims, r => r.OutboxRecordId == OutboxRecordIdValue(201));
+        Assert.Contains(claims, r => r.OutboxRecordId == OutboxRecordIdValue(202));
+        Assert.Empty(await store.ClaimAsync(request, token));
+        foreach (var row in claims)
+            Assert.True(await store.MarkAsync(row.OutboxRecordId, row.DispatchAttempt, OutboxRecordState.Dispatched, token));
+        var rest = await store.ClaimAsync(request, token);
+        Assert.Equal(3, rest.Count);
+        Assert.Equal(103, claims.Concat(rest).Select(r => r.OutboxRecordId).Distinct().Count());
+    }
+
     private static OutboxRecordId OutboxRecordIdValue(int number) =>
         new(Guid.Parse($"00000000-0000-0000-0000-{number:D12}"));
 

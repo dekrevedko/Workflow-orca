@@ -1895,16 +1895,6 @@ internal sealed partial class PostgreSqlWorkflowStore :
             await gate.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        var instancePredicate = continuationOnly
-            ? """
-              and not exists (
-                  select 1 from orcacore_outbox active
-                  where active.state = @claimed and active.kind = any(@kinds)
-                    and active.claimed_until > @claimed_at
-                    and active.instance_id = candidate.instance_id
-              )
-              """
-            : string.Empty;
         // DR-037: a kind selector partitions the outbox so disjoint pumps claim disjoint
         // record kinds; the ix_orcacore_outbox_kind index keeps the partitioned scan cheap.
         var kindPredicate = request.KindSelector switch
@@ -1913,6 +1903,40 @@ internal sealed partial class PostgreSqlWorkflowStore :
             { Exclude: not null } => " and kind <> all(@kinds)",
             _ => string.Empty
         };
+        var eligible = $"""
+            (state in (@pending, @retryable)
+                or (state = @claimed and (claimed_until is null or claimed_until <= @claimed_at))){kindPredicate}
+            """;
+        // The continuation pump groups signals by instance. Give each available instance
+        // a first turn before taking duplicates from a busy chain. Lock the base rows,
+        // not the window query. Keep the live-claim exclusion and the record-count cap.
+        var candidates = continuationOnly
+            ? $"""
+              select candidate.outbox_record_id
+              from orcacore_outbox candidate
+              join (
+                  select outbox_record_id,
+                         row_number() over (partition by instance_id order by outbox_record_id) as turn
+                  from orcacore_outbox
+                  where {eligible}
+              ) ranked using (outbox_record_id)
+              where {eligible} and not exists (
+                  select 1 from orcacore_outbox active
+                  where active.state = @claimed and active.kind = any(@kinds)
+                    and active.claimed_until > @claimed_at
+                    and active.instance_id = candidate.instance_id
+              )
+              order by ranked.turn, candidate.outbox_record_id
+              for update of candidate skip locked
+              """
+            : $"""
+              select outbox_record_id
+              from orcacore_outbox
+              where {eligible}
+                and (kind <> 'dag-run-ready-v1' or recipient_host_id is null or recipient_host_id = @recipient_host_id)
+              order by outbox_record_id
+              for update skip locked
+              """;
         await using var command = new NpgsqlCommand(
             $"""
             update orcacore_outbox
@@ -1921,14 +1945,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 dispatch_attempt = dispatch_attempt + 1,
                 claimed_until = @claimed_until
             where outbox_record_id in (
-                select outbox_record_id
-                from orcacore_outbox candidate
-                where (state in (@pending, @retryable)
-                   or (state = @claimed and (claimed_until is null or claimed_until <= @claimed_at))){kindPredicate}
-                  {instancePredicate}
-                  and (kind <> 'dag-run-ready-v1' or recipient_host_id is null or recipient_host_id = @recipient_host_id)
-                order by outbox_record_id
-                for update skip locked
+                {candidates}
                 limit @max_count
             )
             returning outbox_record_id, kind, payload, dispatch_attempt, dag_run_owner, recipient_host_id, dag_run_subscription_id;
