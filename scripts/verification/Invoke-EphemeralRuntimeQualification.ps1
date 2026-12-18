@@ -32,8 +32,17 @@ try {
         $coreNames=[string[]]@($coreNames | ForEach-Object {if($_ -ceq $pair.old){$pair.new}else{$_}})
     }
     if((NameDigest $coreNames) -cne $projection.successor.namesSha256){throw 'Core successor differs from reviewed native discovery'}
-    $required.core.names=$coreNames
     if(@($required.ephemeral.names).Count -ne 691 -or $coreNames.Count -ne 408){throw 'Unknown full current engine/Core discovery'}
+    # Extend the verified D07 projection without replacing any historical case.
+    $required.core.names = [string[]]($coreNames + @(
+        'OrcaCore.Core.Tests.Serialization.FixedWorkflowValueCodecCollectionTests.FixedCodec_RejectsUnpairedSurrogatesWithoutCollapsingValidInputs'
+        'OrcaCore.Core.Tests.Serialization.FixedWorkflowValueCodecCollectionTests.LocalDateTimeRequiresMatchingZoneRulesWhileUtcAndExplicitOffsetsReplay'
+    ))
+    $coreDigest = NameDigest $required.core.names
+    if ($coreDigest -cne '8215a9219f618915c2256e04af11545958902e780e3ccebd526ff62f9a21dedc') {
+        throw 'Core discovery differs from D07 plus the RC2 text and zone regressions.'
+    }
+    $record['coreNamesSha256'] = $coreDigest
     # Keep E07 immutable. Require its full inventory plus the RC2 timer regression.
     $timerTest = 'OrcaCore.Engine.Ephemeral.Tests.Timers.EphemeralTimerTests.EarlyOneShotCallback_RearmsUntilUtcDeadlineWithoutAnotherWorkflow'
     $required.ephemeral.names = [string[]](@($required.ephemeral.names) + $timerTest)
