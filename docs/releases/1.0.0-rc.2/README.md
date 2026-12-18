@@ -2,7 +2,7 @@
 
 **Superseded and unpublished.** See the [timer failure](initial-hosted/README.md) and [rebuilt archive and failed twelve-hour qualification](hosted/README.md).
 
-The [recovery rebuild](recovery/README.md) has a separate package manifest and qualification record.
+The [recovery rebuild](recovery/README.md) and [continuation rebuild](continuations/README.md) each have a separate manifest and qualification record.
 
 This record describes the 12 local packages built from
 `9d3909c418ffea70a92fc10ee1c45ff74da4f146` on December 15, 2026.

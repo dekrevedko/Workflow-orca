@@ -1,6 +1,6 @@
 # RC2 continuation and recovery rebuild
 
-**Unpublished.** This record identifies one candidate only. The [earlier archive](../recovery/README.md)
+**Unpublished. Held after the concurrency test.** This record identifies one candidate only. The [earlier archive](../recovery/README.md)
 passed its reference workloads and then exposed two additional invoice failures.
 Keep each archive's results with its own manifest.
 
@@ -33,7 +33,7 @@ on the earlier archive changes the workload and earns no original DAG credit.
 
 ## Value and restart probes
 
-Fresh consumers of this feed verified [the migration examples](../../../migration-to-1.0.md).
+[Four fresh consumers](value-probes.json) of this feed verified [the migration examples](../../../migration-to-1.0.md).
 Both metadata modes rejected malformed strings, nested values and map keys.
 Reflection rejected an omitted zero and wrote nine. Generated metadata rejected
 the shape with SFE-TYPE-002. Literal U+FFFD acquired its own binding and a different
@@ -44,7 +44,45 @@ A Pacific writer and Pacific reader agreed on three PostgreSQL checkpoints.
 A UTC reader rejected the local timestamp and reproduced UTC and explicit
 offset values. These checks use separate processes and disposable infrastructure.
 
-## Remaining qualification
+## Reference qualification
 
-Hosted PostgreSQL, local operations, the two twelve-hour reference workloads
-and the extended workflows must all be evaluated on this archive before promotion.
+[Hosted PostgreSQL](postgresql.json) passed on both platforms. The local
+[short runs](short.jsonl), [worker loss](worker-loss.jsonl), [operator drills](operator-drills.jsonl)
+and [loopback alerts](local-alerts.json) passed. Deployment access and real
+alert routing remain environment-specific.
+
+Both [twelve-hour reference runs](qualification.json) passed at the original limits.
+[Ephemeral](ephemeral.json) finished 512,016 workflows and cancelled 42,668 waits.
+[PostgreSQL](sustained.jsonl) completed 47,952 measured workflows in 999 windows.
+The slowest window delivered 0.661 workflows/s. Maximum ordinary and DAG window
+p95 were 7.70 and 23.50 seconds. Four-job restore through drain took 42.21
+seconds and left no active instances, DAGs, reservations or queued work.
+
+## Concurrency investigation
+
+The [separate invoice load test](load-investigation.json) used a closed-loop
+client. Each run had four warmup invoices. Each measured stage mixed matches,
+price disputes, quantity disputes and holds. Ephemeral used 256 invoices per
+stage, the database engines 32 each. The first Durable trial ran a serial
+stage longer than the accounting workflow's five-minute wait. The corrected
+driver deferred accounting until after measurement. Workflow deadlines stayed
+unchanged.
+
+| Engine | 1 in flight | 2 | 4 | 8 | 16 | Return to 1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ephemeral, invoices/s | 9.40 | 19.00 | 37.49 | 71.30 | 142.18 | 9.51 |
+| Durable, invoices/s | 0.093 | 0.179 | 0.348 | 0.582 | Failed | Unreached |
+| DAG, invoices/s | 0.054 | 0.104 | 0.203 | 0.372 | Failed | Unreached |
+
+At 16 in flight, Durable failed invoice 149 and DAG failed invoice 161. The
+client cancelled outstanding requests. Diagnostic replays began with four
+invoices numbered 129 through 132, then admitted 16 concurrently. Both
+reproduced the same failed IDs and exposed WF-STEP-TIMEOUT on the second
+lookup attempt. From retry eligibility to resumption took 11.773 seconds
+and 5.098 seconds respectively, beyond the five-second budget. Keep
+[#76](https://github.com/dekrevedko/Workflow-orca/issues/76) open. No
+extended twelve-hour pass is claimed here.
+
+The [two-host variant](two-host.patch) applies to the [original examples](https://github.com/dekrevedko/Workflow-orca/tree/76fa666dd80801afac6cfce0fce7ffb1ebf63988).
+It shares one DAG definition and receipt sink between two hosts in one
+process and checks ledger release after every batch.

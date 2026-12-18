@@ -1,0 +1,140 @@
+--- a/samples/OrcaCore.BusinessWorkflows/InvoiceBoundaries.cs
++++ b/samples/OrcaCore.BusinessWorkflows/InvoiceBoundaries.cs
+@@ -13,11 +13,11 @@
+         Workflow.Durable<Match>(DefinitionId.New(), DefinitionVersion.Initial)
+             .Init<Match>(m => m).End(s => s.Value).Build();
+
+-    public static DagDefinitionHandle<Invoice> Register(IDagDefinitionRegistry registry,
++    public static DagDefinitionHandle<Invoice> Register(IDagDefinitionRegistry registry, DefinitionId id,
+         DurableWorkflowDefinition<Invoice, Match> reconciliation, DurableWorkflowDefinition<Invoice, bool> credit,
+         DurableWorkflowDefinition<Match, Match> filing, out DagNodeRef<Match> last)
+     {
+-        var graph = OrcaCore.Dag.Dag.Define<Invoice>(DefinitionId.New(), DefinitionVersion.Initial);
++        var graph = OrcaCore.Dag.Dag.Define<Invoice>(id, DefinitionVersion.Initial);
+         var match = graph.Node(DagNodeId.Create("match"), reconciliation.Reference).MapInput(c => c.RunInput);
+         var limit = graph.Node(DagNodeId.Create("credit"), credit.Reference).MapInput(c => c.RunInput);
+         last = graph.Node(DagNodeId.Create("file"), filing.Reference).DependsOn(match, limit)
+--- a/samples/OrcaCore.BusinessWorkflows/InvoicePilot.cs
++++ b/samples/OrcaCore.BusinessWorkflows/InvoicePilot.cs
+@@ -142,40 +142,52 @@
+         var cycle = InvoiceBoundaries.AccountingCycle();
+         var credit = InvoiceBoundaries.CreditCheck();
+         var filing = InvoiceBoundaries.File();
+-        var builder = Host.CreateEmptyApplicationBuilder(null);
+         var receipts = new PostingReceipt();
+-        builder.Logging.SetMinimumLevel(LogLevel.Warning).AddSimpleConsole();
+-        RegisterSteps(builder.Services);
+-        builder.Services.AddSingleton<IWorkflowEventDispatcher>(receipts);
+-        builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>();
+-        builder.Services.AddOrcaCorePostgreSqlDurableProvider(options);
+-        var catalog = builder.Services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
+-        {
+-            StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 4, StepThrottles = [] },
+-            ResourcePools = new()
+-            {
+-                PartitionId = ResourceGovernancePartitionId.Create("invoices"),
+-                Pools = [DurableResourcePoolDefinition.Create(InvoiceWorkflows.Ledger, 2, TimeSpan.FromMinutes(5))]
++        IHost Worker()
++        {
++            var builder = Host.CreateEmptyApplicationBuilder(null);
++            builder.Logging.SetMinimumLevel(LogLevel.Warning).AddSimpleConsole();
++            RegisterSteps(builder.Services);
++            builder.Services.AddSingleton<IWorkflowEventDispatcher>(receipts);
++            builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>();
++            builder.Services.AddOrcaCorePostgreSqlDurableProvider(options);
++            var catalog = builder.Services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
++            {
++                StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 4, StepThrottles = [] },
++                ResourcePools = new()
++                {
++                    PartitionId = ResourceGovernancePartitionId.Create("invoices"),
++                    Pools = [DurableResourcePoolDefinition.Create(InvoiceWorkflows.Ledger, 2, TimeSpan.FromMinutes(5))]
++                }
++            }).AddWorkflow(reconciliation);
++            if (engine == "Dag")
++            {
++                catalog.AddWorkflow(credit).AddWorkflow(filing);
++                builder.Services.AddOrcaCoreDag(new DagHostOptions { MaxConcurrentNodes = 8 });
+             }
+-        }).AddWorkflow(reconciliation);
+-        if (engine == "Dag")
+-        {
+-            catalog.AddWorkflow(credit).AddWorkflow(filing);
+-            builder.Services.AddOrcaCoreDag(new DagHostOptions { MaxConcurrentNodes = 8 });
+-        }
+-        else catalog.AddWorkflow(cycle);
+-
+-        using var host = builder.Build();
++            else catalog.AddWorkflow(cycle);
++
++            return builder.Build();
++        }
++
++        using var host = Worker();
++        using var peer = engine == "Dag" ? Worker() : null;
+         var registry = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>();
+         var direct = registry.GetRequiredHandle(reconciliation.Reference);
+         DagDefinitionHandle<Invoice>? dag = null;
+         DagNodeRef<Match> last = null!;
+-        if (engine == "Dag")
++        if (peer is not null)
++        {
++            var id = DefinitionId.New();
+             dag = InvoiceBoundaries.Register(host.Services.GetRequiredService<IDagDefinitionRegistry>(),
+-                reconciliation, credit, filing, out last);
++                id, reconciliation, credit, filing, out last);
++            InvoiceBoundaries.Register(peer.Services.GetRequiredService<IDagDefinitionRegistry>(),
++                id, reconciliation, credit, filing, out _);
++        }
+         await host.StartAsync();
+         try
+         {
++            if (peer is not null) await peer.StartAsync();
+             await using var callbacks = new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(options)
+                 .AddOrcaCoreDurableEventIngress().BuildServiceProvider();
+             using var startup = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+@@ -201,7 +213,8 @@
+                 }
+                 return (result, await receipts.TakeAsync(invoice.Id, token));
+             }, accounting is null ? null : (period, token) => VerifyCycleAsync(
+-                accounting, callbacks.GetRequiredService<IWorkflowEventIngress>(), period, token));
++                accounting, callbacks.GetRequiredService<IWorkflowEventIngress>(), period, token),
++                peer is null ? null : host.Services.GetRequiredService<IDurableResourcePoolManagement>());
+             var pools = host.Services.GetRequiredService<IDurableResourcePoolManagement>();
+             var ledger = await pools.GetAsync(InvoiceWorkflows.Ledger);
+             if (ledger.ReservedUnits != 0 || ledger.QueuedRequestCount != 0)
+@@ -216,14 +229,19 @@
+                 Program.Record(new { stage = "rollover", period = completed + 1, cancelled = true });
+             }
+         }
+-        finally { await host.StopAsync(TimeSpan.FromSeconds(30)); }
++        finally
++        {
++            var drain = TimeSpan.FromSeconds(30);
++            await Task.WhenAll(host.StopAsync(drain), peer?.StopAsync(drain) ?? Task.CompletedTask);
++        }
+     }
+
+     private static StartIdempotencyKey Key(int n) => StartIdempotencyKey.Create($"invoice-{n}");
+
+     private static async Task<int> ExerciseAsync(string engine, int minimum, int minutes,
+         Func<Invoice, CancellationToken, Task<(Match Result, string? EventId)>> run,
+-        Func<int, CancellationToken, Task>? closePeriod = null)
++        Func<int, CancellationToken, Task>? closePeriod = null,
++        IDurableResourcePoolManagement? sharedLedger = null)
+     {
+         var timer = Stopwatch.StartNew();
+         var batch = 1;
+@@ -251,6 +269,12 @@
+                 Program.Record(new { stage = "invoice", id, eventId, result.Total, result.Outcome, result.Cycles,
+                     result.Entries, result.Debits, result.Credits, result.Attempt, result.Route, result.Checked, result.Variances, result.Missing, result.Protected });
+             }));
++            if (sharedLedger is not null)
++            {
++                var live = await sharedLedger.GetAsync(InvoiceWorkflows.Ledger);
++                if (live.ReservedUnits != 0 || live.QueuedRequestCount != 0)
++                    throw new InvalidOperationException($"Ledger did not drain after batch {batch}.");
++            }
+             if (closePeriod is not null) await closePeriod(batch, timeout.Token);
+             Program.Record(new { stage = "batch", batch, elapsed = timer.Elapsed.TotalSeconds,
+                 signoffs = closePeriod is null ? 0 : 2, pid = Environment.ProcessId });
