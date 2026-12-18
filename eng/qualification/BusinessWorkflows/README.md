@@ -38,7 +38,10 @@ Latency covers input construction, submission, the expected business
 outcome and validation. Ephemeral waits for settlement. Durable and DAG wait
 for a posting receipt. DAG also checks all three nodes. The clock includes
 stage startup and drain for throughput, excluding log writes and Durable
-period signoffs between stages. The checker reconstructs peak concurrency
+period signoffs. Durable starts the accounting cycle after the last measured
+stage and checks all seven periods, including the parallel signoffs and
+duplicate rejection, before cancellation. This keeps the five-minute approval
+wait independent of stage duration. The checker reconstructs peak concurrency
 from per-request intervals, uses nearest-rank p50 and p95, reports the
 maximum and compares the final serial stage with the initial serial stage.
 Check the actual peak before interpreting each concurrency limit. Inspect

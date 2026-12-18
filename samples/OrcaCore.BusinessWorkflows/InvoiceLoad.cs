@@ -4,8 +4,7 @@ internal static class InvoiceLoad
 {
     // A worker takes the next invoice as soon as its last result has been checked.
     // Stop on failure. Never count a partial stage as a successful measurement.
-    internal static async Task<int> MeasureAsync(int batches, Func<int, CancellationToken, Task<object>> run,
-        Func<int, CancellationToken, Task>? closePeriod)
+    internal static async Task<int> MeasureAsync(int batches, Func<int, CancellationToken, Task<object>> run)
     {
         int[] limits = [1, 1, 2, 4, 8, 16, 1];
         var first = 1;
@@ -41,13 +40,7 @@ internal static class InvoiceLoad
             clock.Stop();
             foreach (var result in results) Program.Record(result);
             Program.Record(new { stage = "timings", period, ticks = clock.Elapsed.Ticks, timings });
-            if (closePeriod is not null)
-            {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
-                await closePeriod(period, timeout.Token);
-            }
-            Program.Record(new { stage = "closed", period, pid = Environment.ProcessId,
-                signoffs = closePeriod is null ? 0 : 2 });
+            Program.Record(new { stage = "closed", period, pid = Environment.ProcessId });
             first += count;
         }
         return limits.Length;

@@ -94,7 +94,7 @@ def main():
             controls["leaked units"] = edit("released", "ReservedUnits", 1)
             controls["queued request"] = edit("released", "QueuedRequestCount", 1)
             if engine == "Durable":
-                controls["lost signoff"] = edit("closed" if load else "batch", "signoffs", 1)
+                controls["lost signoff"] = edit("signoffs", "count", 1) if load else edit("batch", "signoffs", 1)
                 controls["wrong period"] = edit("rollover", "period", 1)
                 controls["missing cancellation"] = edit("rollover", "cancelled", False)
     for name, mutate in controls.items():

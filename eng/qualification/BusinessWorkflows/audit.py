@@ -194,11 +194,13 @@ def check_load(rows, engine, batches, minutes):
         check_group(rows[position:position + count], first, count, engine, events)
         position += count
         profile.append(dict(phase=phase, **measure(rows[position], period, first, count, limit)))
-        require(rows[position + 1] == dict(stage="closed", period=period, pid=pid,
-                                           signoffs=2 if engine == "Durable" else 0), "stage did not close")
+        require(rows[position + 1] == dict(stage="closed", period=period, pid=pid), "stage did not close")
         position += 2
         first += count
-    require(rows[position:] == invoice_tail(engine, pid, len(LIMITS)), "incorrect final state")
+    tail = invoice_tail(engine, pid, len(LIMITS))
+    if engine == "Durable":
+        tail = [dict(stage="signoffs", period=i, count=2) for i in range(1, len(LIMITS) + 1)] + tail
+    require(rows[position:] == tail, "incorrect final state")
     return dict(profile=profile, invoices=first - 1, published=len(events), retries=(first - 1) // 4,
                 recoveryP95Ratio=profile[-1]["p95Ms"] / profile[1]["p95Ms"],
                 recoveryThroughputRatio=profile[-1]["invoicesPerSecond"] / profile[1]["invoicesPerSecond"])

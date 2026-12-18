@@ -178,9 +178,14 @@ internal static class InvoicePilot
         {
             await using var callbacks = new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(options)
                 .AddOrcaCoreDurableEventIngress().BuildServiceProvider();
-            using var startup = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            var accounting = dag is null ? (await registry.GetRequiredHandle(cycle.Reference)
-                .StartOrGetAsync(1, StartIdempotencyKey.Create("cycle"), startup.Token)).GetHandleOrThrow() : null;
+            async Task<WorkflowInstanceHandle> StartCycleAsync()
+            {
+                using var startup = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                return (await registry.GetRequiredHandle(cycle.Reference)
+                    .StartOrGetAsync(1, StartIdempotencyKey.Create("cycle"), startup.Token)).GetHandleOrThrow();
+            }
+            // A serial load stage can outlast the five-minute approval wait.
+            var accounting = dag is null && !load ? await StartCycleAsync() : null;
             var completed = await ExerciseAsync(engine, minimum, minutes, load, async (invoice, token) =>
             {
                 Match result;
@@ -202,6 +207,17 @@ internal static class InvoicePilot
                 return (result, await receipts.TakeAsync(invoice.Id, token));
             }, accounting is null ? null : (period, token) => VerifyCycleAsync(
                 accounting, callbacks.GetRequiredService<IWorkflowEventIngress>(), period, token));
+            if (load && dag is null)
+            {
+                accounting = await StartCycleAsync();
+                var ingress = callbacks.GetRequiredService<IWorkflowEventIngress>();
+                for (var period = 1; period <= completed; period++)
+                {
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+                    await VerifyCycleAsync(accounting, ingress, period, timeout.Token);
+                    Program.Record(new { stage = "signoffs", period, count = 2 });
+                }
+            }
             var pools = host.Services.GetRequiredService<IDurableResourcePoolManagement>();
             var ledger = await pools.GetAsync(InvoiceWorkflows.Ledger);
             if (ledger.ReservedUnits != 0 || ledger.QueuedRequestCount != 0)
@@ -247,7 +263,7 @@ internal static class InvoicePilot
                 result.Entries, result.Debits, result.Credits, result.Attempt, result.Route, result.Checked, result.Variances, result.Missing, result.Protected };
         }
 
-        if (load) return await InvoiceLoad.MeasureAsync(minimum, RunOneAsync, closePeriod);
+        if (load) return await InvoiceLoad.MeasureAsync(minimum, RunOneAsync);
 
         var timer = Stopwatch.StartNew();
         var batch = 1;
