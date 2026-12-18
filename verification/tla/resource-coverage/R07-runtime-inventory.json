@@ -56,11 +56,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "f0acefaf8342fc9cb5a32e16cbc9f3f805c239b9e505b2e3a3f641583539bd19"
+      "sha256": "3a1f46cdd08fcd7944885bb345130e27dcfacda97abfe9eff25df2589d1705db"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "1c8cef584d2934c191979d9f0a6eeffca6038bb407538605877225b0e3826126"
+      "sha256": "4ffd46b26811873cbdd0ce30af3fe16d540604fc0f24955fda9913589d958ca7"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
@@ -236,7 +236,7 @@
     },
     {
       "path": "src/OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs",
-      "sha256": "68e54af0eec1d673dc49affab5a4783a6324b839928375355ae1c856fd60b793"
+      "sha256": "2fead0a7f6eab76fe4cfd9482bb93551cb2e24409e08e37ec13a0e83d2d3a38f"
     },
     {
       "path": "src/OrcaCore.Runtime.Protocol/Durable/DurableExecutionEnvelopeV2.cs",
@@ -248,7 +248,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "c0b47c0ed3cb10ce6270651baf98011716cabfd19ab90fd125af198509bf598c"
+      "sha256": "774d354e13521585037ba889f35f8cd90186ecf3a99d6f4148bebabf9068043f"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -674,11 +674,11 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "13b8ada39d1027d404fa28216d9d245eb3091a5f014b486b638da7a837f74a63"
+      "sha256": "4af6bf2ccc7d96d197a9a608966d94417b42fccf31887cd7c092c2f104200452"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "f5e9384927e4923a055b3b35636fd4c6e4b585fe1a64aba492813a0e31c665bd"
+      "sha256": "13a5a72c14898fb811c325cd17dc8818b8fe696c3bd78b4267be80b973bd34b3"
     }
   ],
   "groups": [

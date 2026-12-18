@@ -1889,8 +1889,9 @@ internal sealed partial class PostgreSqlWorkflowStore :
         if (continuationOnly)
         {
             await using var gate = new NpgsqlCommand(
-                "select pg_advisory_xact_lock('orcacore_outbox'::regclass::oid::integer, hashtext('continue'));",
+                "select pg_advisory_xact_lock('orcacore_outbox'::regclass::oid::integer, hashtext(@kind));",
                 connection, transaction);
+            gate.Parameters.AddWithValue("kind", OutboxKinds.Continue);
             await gate.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -1898,7 +1899,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             ? """
               and not exists (
                   select 1 from orcacore_outbox active
-                  where active.state = @claimed and active.kind = 'continue'
+                  where active.state = @claimed and active.kind = any(@kinds)
                     and active.claimed_until > @claimed_at
                     and active.instance_id = candidate.instance_id
               )
