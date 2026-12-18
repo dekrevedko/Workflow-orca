@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 624,
-    "physicalDeclarations": 2091,
-    "activeFiles": 468,
-    "activeDeclarations": 1403,
+    "physicalFiles": 625,
+    "physicalDeclarations": 2093,
+    "activeFiles": 469,
+    "activeDeclarations": 1405,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -1581,7 +1581,7 @@
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableStartIdempotencyFacadeTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
-      "declarations": 10
+      "declarations": 11
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableStartTimestampTests.cs",
@@ -3367,6 +3367,12 @@
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDatabaseRestartTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlEnvelopeLimitTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
       "declarations": 1

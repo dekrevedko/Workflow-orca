@@ -1195,6 +1195,7 @@
         "OrcaCore.Engine.Durable.Tests.Facade.DurableStartIdempotencyFacadeTests.LossyDetachedReplacementFailsItsDurableStepAndPreservesTheCheckpoint",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableStartIdempotencyFacadeTests.LossyInputIsRejectedBeforeBindingANewOrExistingStartKey",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableStartIdempotencyFacadeTests.MalformedTextCannotReserveOrMatchADurableStartKey",
+        "OrcaCore.Engine.Durable.Tests.Facade.DurableStartIdempotencyFacadeTests.PumpParksAnOversizedFirstCheckpointOnceAndKeepsTheStartBinding",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableStartIdempotencyFacadeTests.ReplacementHost_SameKeyWithChangedDefinitionFingerprint_ReturnsConflict",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableStartIdempotencyFacadeTests.ReplacementHost_SameKeyWithChangedInput_ReturnsConflictWithoutAnIncompatibleHandle",
         "OrcaCore.Engine.Durable.Tests.Facade.DurableStartIdempotencyFacadeTests.StaleInitFailureCannotOverwriteAnotherHostsWaitingCheckpoint",
