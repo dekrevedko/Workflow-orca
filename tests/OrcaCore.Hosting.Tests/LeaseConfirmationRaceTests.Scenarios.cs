@@ -264,7 +264,8 @@ public sealed partial class LeaseConfirmationRaceTests
         Assert.Equal(WinnerId.Value, released.AcceptedConfirmationId);
         obligations[index] = released with { AcceptedConfirmationId = ContenderId.Value };
         var legacy = envelope with { OwnedObligations = obligations };
-        var written = await host.GetRequiredService<IWorkflowEventStore>().AppendAsync(new ProviderCommitBatch
+        var written = await ProviderCertification.InstanceOwnerTests.AppendFixtureAsync(
+            host.GetRequiredService<IWorkflowEventStore>(), new ProviderCommitBatch
         {
             StreamId = new(checkpoint.InstanceId), ExpectedVersion = checkpoint.StreamVersion,
             Checkpoint = checkpoint with { Payload = legacy.Serialize() }

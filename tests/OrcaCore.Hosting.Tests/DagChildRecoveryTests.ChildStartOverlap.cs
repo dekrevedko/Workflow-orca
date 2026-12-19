@@ -172,14 +172,14 @@ public sealed partial class DagChildRecoveryTests
             File.Exists(returns).Should().BeFalse();
 
             var cancellation = await ReclaimOwningCancelAsync(services, seed, continuationFirst: false, token);
-            var postgres = Environment.GetEnvironmentVariable("ORCA_DAG_RESTART_PROVIDER") == nameof(RestartDatabase.PostgreSql);
             var atCancel = await events.LoadTailAsync(stream, StreamVersion.Empty, token);
             atCancel.Take(admitted.Count).Select(e => e.EventId).Should().Equal(admitted.Select(e => e.EventId));
             var appended = atCancel.Skip(admitted.Count).Select(e => e.GetType());
             var checkpoint = (await events.LoadCheckpointAsync(child, token)).Value;
-            if (postgres)
+            if (insideBody)
             {
-                // The driver still owns the PostgreSQL activity lock at both gates.
+                // Both providers fence entry after service resolution. Only a
+                // committed physical dispatch needs a return before cancellation.
                 appended.Should().Equal(typeof(WorkflowCancellationRequestedEvent));
                 checkpoint.Status.Should().Be(WorkflowInstanceStatus.CancellationRequested);
             }
@@ -217,7 +217,7 @@ public sealed partial class DagChildRecoveryTests
             after.OfType<WorkflowTerminalEvent>().Single().Status.Should().Be(WorkflowInstanceStatus.Cancelled);
             var final = (await events.LoadCheckpointAsync(child, token)).Value;
             final.Status.Should().Be(WorkflowInstanceStatus.Cancelled);
-            final.StreamVersion.Value.Should().Be(checkpoint.StreamVersion.Value + (postgres ? 1 : 0));
+            final.StreamVersion.Value.Should().Be(checkpoint.StreamVersion.Value + (insideBody ? 1 : 0));
             final.Payload.Should().Equal(checkpoint.Payload);
             foreach (var id in continuationIds)
                 (await outbox.GetStateAsync(new(id), token)).Value.Should().Be(OutboxRecordState.Dispatched);
