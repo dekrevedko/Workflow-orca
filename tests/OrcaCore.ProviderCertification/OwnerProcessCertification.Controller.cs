@@ -1,0 +1,219 @@
+using System.Collections.Concurrent;
+using Microsoft.Extensions.DependencyInjection;
+using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Providers;
+using OrcaCore.Engine.Durable.Driver;
+using OrcaCore.Engine.Durable.Execution;
+using Xunit;
+
+namespace OrcaCore.ProviderCertification;
+
+public static partial class OwnerProcessCertification
+{
+    public static async Task RunAsync(Cut cut, string connection, Type workerType,
+        Func<string, string, IServiceCollection> services, Type providerType,
+        Func<string, CancellationToken, Task>? createSchema = null)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(60));
+        var token = deadline.Token;
+        var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
+        var root = Environment.GetEnvironmentVariable("ORCA_OWNER_PROCESS_OUTPUT") ??
+            Path.Combine(Path.GetTempPath(), "orca-owner-process");
+        var p = new Scenario(cut, schema, Path.Combine(root, $"{providerType.Name}-{cut}-{schema}"), Guid.NewGuid());
+        Directory.CreateDirectory(p.Directory);
+        if (createSchema is not null) await createSchema(schema, token);
+        await using var host = new Host(services(connection, schema), p, false, token);
+        await host.InitializeAsync(providerType, token);
+        await using var worker = new Worker(workerType, connection, p);
+        await worker.ExpectAsync("cut", token);
+        var marker = Read<Marker>(p.FileName("cut"));
+        Assert.Equal((worker.Id, p.Definition, cut), (marker.Pid, marker.Definition, marker.Cut));
+        var id = InstanceId.Parse(marker.Instance.ToString());
+
+        if (cut == Cut.SameVersion) await TransferAsync(host, worker, p, id, token);
+        else if (p.Control) await ControlAsync(host, worker, p, id, token);
+        else await CrashAsync(host, worker, p, marker, id, token);
+
+        var history = await host.HistoryAsync(id, token);
+        var actual = Assert.Single(history.OfType<WorkflowTerminalEvent>()).Status;
+        Assert.Equal(actual == WorkflowInstanceStatus.Completed ? 1 : 0, history.OfType<WorkflowCompletedEvent>().Count());
+        var expected = cut switch
+        {
+            Cut.Forced => WorkflowInstanceStatus.Terminated,
+            Cut.ExpiredBeforeEntry => WorkflowInstanceStatus.Failed,
+            _ when p.Control => WorkflowInstanceStatus.Cancelled,
+            _ => WorkflowInstanceStatus.Completed
+        };
+        Assert.Equal(expected, actual);
+        Assert.Equal(expected, (await host.Events.LoadCheckpointAsync(id, token)).Value.Status);
+        var final = await host.ReadAsync(id, token);
+        // A resource acquisition can also complete a step. Only a result
+        // carrying the dispatch decision settles this physical invocation.
+        if (!p.Protected)
+            Assert.Equal(expected == WorkflowInstanceStatus.Completed ? 1 : 0, history.OfType<WorkflowStepCompletedEvent>().Count());
+        var results = Directory.GetFiles(p.Directory, "result-*").Select(Read<Guid>).ToArray();
+        if (expected == WorkflowInstanceStatus.Completed)
+            Assert.NotNull(final.Activity[Assert.Single(results)].Returned);
+        else Assert.Empty(results);
+        Assert.True(final.Terminal);
+        Assert.Null(final.AcknowledgeBy);
+        var entries = Directory.GetFiles(p.Directory, "entry-*").Select(Read<Submission>).ToArray();
+        var submits = Directory.GetFiles(p.Directory, "submit-*").Select(Read<Submission>).ToArray();
+        Assert.All(entries, entry => Assert.Equal(1, entry.Attempt));
+        if (expected == WorkflowInstanceStatus.Completed)
+        {
+            Assert.Single(entries.Select(e => e.Operation).Distinct());
+            Assert.Equal(cut is Cut.BeforeSubmission or Cut.AfterSubmission or Cut.BeforeReceipt or Cut.AfterReceipt or
+                Cut.BeforeResult or Cut.SameVersion ? 2 : 1, entries.Length);
+            Assert.Equal(cut == Cut.BeforeSubmission ? 1 : entries.Length, submits.Length);
+            Assert.Equal(entries[0].Operation, Read<Submission>(p.FileName("effect")).Operation);
+            if (cut is Cut.AfterDispatch or Cut.BeforeSubmission or Cut.AfterSubmission or Cut.BeforeReceipt or
+                Cut.AfterReceipt or Cut.BeforeResult or Cut.SameVersion)
+            {
+                Assert.Equal(2, final.Activity.Count);
+                Assert.Single(final.Activity.Values.Select(a => (a.Dispatch.Operation, a.Dispatch.Generation,
+                    a.Dispatch.Attempt, a.Dispatch.Deadline)).Distinct());
+                Assert.Equal(2, final.Activity.Values.Select(a => a.Dispatch.Grant.Boot).Distinct().Count());
+            }
+        }
+        else if (cut == Cut.ExpiredBeforeEntry)
+        {
+            Assert.Empty(entries);
+            Assert.Empty(submits);
+            Assert.False(File.Exists(p.FileName("effect")));
+        }
+        else
+        {
+            Assert.Equal(worker.Id, Assert.Single(entries).Pid);
+            Assert.Equal(worker.Id, Assert.Single(submits).Pid);
+        }
+        Write(p.FileName("verified.json"), new
+        {
+            cut = cut.ToString(), worker = worker.Id, controller = Environment.ProcessId, marker.Instance,
+            final.Epoch, dispatches = final.Activity.Count, receipts = final.Activity.Values.Count(a => a.Returned is not null),
+            entries, submits, status = actual.ToString()
+        });
+        Console.WriteLine($"Owner {cut} A={worker.Id} B={Environment.ProcessId} {actual} evidence={p.Directory}");
+    }
+
+    private static async Task CrashAsync(Host host, Worker worker, Scenario p, Marker marker, InstanceId id, CancellationToken token)
+    {
+        Task<InstanceAuthority>? blocked = null;
+        if (p.Cut is Cut.BeforeDispatch or Cut.BeforeReceipt)
+        {
+            blocked = host.ReadAsync(id, token).AsTask();
+            await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, token);
+            Assert.False(blocked.IsCompleted);
+        }
+        if (p.Cut == Cut.StaleAcknowledgement) await worker.SuspendAsync(true, token);
+        else await worker.KillAsync();
+        var state = await (blocked ?? host.ReadAsync(id, token).AsTask());
+        var history = await host.HistoryAsync(id, token);
+        if (p.Cut == Cut.BeforeDispatch) Assert.Empty(state.Activity);
+        else
+        {
+            var evidence = Assert.Single(state.Activity.Values);
+            Assert.Equal(p.Cut is Cut.AfterReceipt or Cut.BeforeResult or Cut.AfterResult or
+                Cut.BeforePublication or Cut.AfterPublication or Cut.BeforeAcknowledgement or Cut.AfterAcknowledgement or
+                Cut.StaleAcknowledgement,
+                evidence.Returned is not null);
+            Assert.Equal(p.Cut == Cut.ExpiredBeforeEntry, evidence.Dispatch.Deadline is not null);
+        }
+        Assert.Equal(p.Ack || p.Cut == Cut.AfterPublication, state.Terminal);
+        Assert.Equal(p.Ack || p.Cut is Cut.AfterResult or Cut.BeforePublication or Cut.AfterPublication,
+            history.Any(e => e is WorkflowStepCompletedEvent));
+        var later = (await host.Authority.UtcNowAsync(token)).AddMinutes(6);
+        host.AdvanceTo(later);
+        if (p.Ack)
+        {
+            var claim = new OutboxRecordId(marker.Claim);
+            var acknowledged = p.Cut == Cut.AfterAcknowledgement;
+            Assert.Equal(acknowledged ? OutboxRecordState.Dispatched : OutboxRecordState.Claimed,
+                (await host.Outbox.GetStateAsync(claim, token)).Value);
+            var available = await host.Outbox.ClaimAsync(Request(later), token);
+            if (acknowledged) Assert.DoesNotContain(available, x => x.OutboxRecordId == claim);
+            else Assert.Equal(marker.Attempt + 1, Assert.Single(available, x => x.OutboxRecordId == claim).DispatchAttempt);
+            if (p.Cut == Cut.StaleAcknowledgement)
+            {
+                Write(p.FileName("resume"), true);
+                await worker.SuspendAsync(false, token);
+                await worker.ExpectPassAsync(token);
+                Assert.Equal(marker.Attempt, Read<int>(p.FileName($"rejected-{claim}")));
+                Assert.Equal(OutboxRecordState.Claimed, (await host.Outbox.GetStateAsync(claim, token)).Value);
+            }
+            Assert.False(await host.Outbox.ReleaseAsync(claim, marker.Attempt, token));
+            Assert.False(await host.Outbox.MarkAsync(claim, marker.Attempt, OutboxRecordState.Dispatched, token));
+            foreach (var item in available)
+                Assert.True(await host.Outbox.ReleaseAsync(item.OutboxRecordId, item.DispatchAttempt, token));
+            await new DurableContinuationPump(host.Outbox, host.Runtime, host.Processor).PumpOnceAsync(Request(later), token);
+            Assert.Equal(OutboxRecordState.Dispatched, (await host.Outbox.GetStateAsync(claim, token)).Value);
+        }
+        else if (!state.Terminal) await DiscoverAsync(host, id, token);
+        await host.Runtime.DriveAsync(id, DurableDriveMode.RequiredShared, token);
+    }
+
+    private static async Task DiscoverAsync(Host host, InstanceId id, CancellationToken token)
+    {
+        // No new workflow request, continuation claim or local signal.
+        Assert.Contains(id.Value, await host.Authority.DiscoverExpiredAsync(10, token));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var failures = new ConcurrentQueue<Exception>();
+        var pump = new DurableContinuationPump(host.Outbox, host.Runtime, host.Processor);
+        var recovery = pump.RecoverExpiredAsync(10, TimeSpan.FromMilliseconds(50), failures.Enqueue, stop.Token, token);
+        try
+        {
+            while (!(await host.ReadAsync(id, token)).Terminal)
+            {
+                if (failures.TryPeek(out var error)) throw new InvalidOperationException("Recovery failed.", error);
+                await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, token);
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await recovery;
+        }
+        Assert.Empty(failures);
+    }
+
+    private static async Task TransferAsync(Host host, Worker worker, Scenario p, InstanceId id, CancellationToken token)
+    {
+        await worker.SuspendAsync(true, token);
+        var old = await host.ReadAsync(id, token);
+        var checkpoint = (await host.Events.LoadCheckpointAsync(id, token)).Value;
+        var ticket = Assert.Single((await host.Pools.GetPoolAsync("X", token)).Value.HeldTickets);
+        Assert.NotNull(Assert.Single(old.Activity.Values).Returned);
+        var priorGrant = Assert.IsType<ExecutionGrant>(old.Current);
+        host.AdvanceTo(old.Until);
+        Assert.Null(await host.Authority.UpdateAuthorityAsync(id.Value, (row, now) => row.Renew(priorGrant, now), token));
+        // Reject expiry under lock, then move the provider clock backwards before
+        // takeover. The persisted floor must still reject the identical old grant.
+        host.AdvanceTo(old.Until.AddHours(-1));
+        Assert.Null(await host.Authority.UpdateAuthorityAsync(id.Value, (row, now) => row.Renew(priorGrant, now), token));
+        await using (var taken = await DurableInstanceOwner.TryTakeAsync(host.Processor.Runtime, id, InstanceControl.None, token))
+        {
+            Assert.NotNull(taken);
+            Assert.True(taken.Grant.Epoch > old.Epoch);
+            Write(p.FileName("resume"), true);
+            await worker.SuspendAsync(false, token);
+            await worker.ExpectAsync("rejected", token);
+            Assert.Equal(taken.Grant.Epoch, Read<long>(p.FileName("rejected")));
+            Assert.Equal(taken.Grant.Epoch, (await host.ReadAsync(id, token)).Current!.Epoch);
+            Assert.Equal(checkpoint.StreamVersion, (await host.Events.LoadCheckpointAsync(id, token)).Value.StreamVersion);
+            Assert.Equal(ticket, Assert.Single((await host.Pools.GetPoolAsync("X", token)).Value.HeldTickets));
+            await worker.ExpectAsync("resumed", token);
+        }
+        host.AdvanceTo(old.Until.AddSeconds(1));
+        await host.Runtime.DriveAsync(id, token);
+        await worker.ExpectPassAsync(token);
+        var successor = Read<Guid>(p.FileName("substitution-rejected"));
+        Assert.Equal(successor, Read<Guid>(p.FileName($"result-{Environment.ProcessId}")));
+        // The old body returned. Its external submission is still ambiguous.
+        // A successful redispatch cannot settle the original ticket.
+        var final = (await host.Events.LoadCheckpointAsync(id, token)).Value;
+        Assert.Equal("Quarantined", Assert.Single(DurableExecutionEnvelopeV2.Deserialize(final.Payload).OwnedObligations).LeasePhase);
+        Assert.Equal(ticket, Assert.Single((await host.Pools.GetPoolAsync("X", token)).Value.HeldTickets));
+    }
+}

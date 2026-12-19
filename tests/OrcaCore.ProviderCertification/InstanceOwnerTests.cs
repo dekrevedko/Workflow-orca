@@ -107,7 +107,7 @@ public static class InstanceOwnerTests
         }
     }
 
-    internal static async Task<T> UnderGrantAsync<T>(IWorkflowEventStore store, InstanceId instance,
+    public static async Task<T> UnderGrantAsync<T>(IWorkflowEventStore store, InstanceId instance,
         Func<Task<T>> operation, CancellationToken token)
     {
         var authority = Assert.IsAssignableFrom<IInstanceAuthorityStore>(store);
