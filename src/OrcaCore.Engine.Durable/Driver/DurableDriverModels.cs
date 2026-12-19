@@ -13,6 +13,8 @@ namespace OrcaCore.Engine.Durable.Driver;
 /// </summary>
 internal interface IDurableDriverExecutor
 {
+    bool IsWaitOnlyLease(DurableExecutionEnvelopeV2 envelope, DurableOwnedObligationState lease) => false;
+
     Task<DurableSegmentResult> RunSegmentAsync(
         DurableDriverContext context,
         CancellationToken cancellationToken);

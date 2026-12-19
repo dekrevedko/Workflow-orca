@@ -64,6 +64,8 @@ internal sealed class DurableCommandProcessor
         startIdempotencyStore = eventStore as IWorkflowStartIdempotencyStore;
     }
 
+    internal Definitions.DurableDefinitionRegistry? Definitions { get; init; }
+
     internal int ActiveLaneCount => runtime.ActiveLaneCount;
 
     internal DurableAdmissionWitnesses Admissions => runtime.Admissions;
@@ -813,6 +815,8 @@ internal sealed class DurableCommandProcessor
         }
 
         var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
+        var binding = envelope.PlanBinding;
+        var executor = Definitions?.ResolveExecutor(binding.DefinitionId, binding.DefinitionVersion, binding.PlanFingerprint);
         var preserveHolderKeys = new HashSet<string>(StringComparer.Ordinal);
         var queuedCancellations = new List<DurableQueuedResourceCancellation>();
         var obligations = envelope.OwnedObligations
@@ -840,6 +844,13 @@ internal sealed class DurableCommandProcessor
                     // Governance decides whether reservation or cancellation won.
                     return obligation;
                 }
+
+                if (status == WorkflowStatus.Cancelled && executor?.IsWaitOnlyLease(envelope, obligation) == true)
+                    return obligation with
+                    {
+                        LeasePhase = nameof(Driver.DurableLeaseObligationPhase.Released),
+                        AcceptedConfirmationId = null
+                    };
 
                 if (obligation.LeasePhase is
                     nameof(Driver.DurableLeaseObligationPhase.Held) or

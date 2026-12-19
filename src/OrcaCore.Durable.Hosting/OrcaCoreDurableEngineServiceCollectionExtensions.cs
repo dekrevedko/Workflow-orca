@@ -185,7 +185,10 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
         services.TryAddSingleton(provider => new DurableCommandProcessor(
             provider.GetRequiredService<DurableCommandRuntime>(),
             provider.GetRequiredService<IWorkflowRuntimeObserver>())
-        { LeaseCertificationGate = provider.GetService<IDurableResourceLeaseCertificationGate>() ?? NullDurableResourceLeaseCertificationGate.Instance });
+        {
+            Definitions = provider.GetService<DurableDefinitionRegistry>(),
+            LeaseCertificationGate = provider.GetService<IDurableResourceLeaseCertificationGate>() ?? NullDurableResourceLeaseCertificationGate.Instance
+        });
     }
 
     private static void AddProgressionLoops(IServiceCollection services)
