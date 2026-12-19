@@ -444,8 +444,6 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 _ = timeoutCancellation.CancelAsync();
             })
             : null;
-        Task<TResult> ObserveAsync<TResult>(Func<Task<TResult>> operation) =>
-            decision is null ? operation() : decision.ObserveAsync(operation);
         ITimer? timeoutTimer = null;
         using var ownedTimeoutTimer = expires.HasValue
             ? timeoutTimer = timeProvider.CreateTimer(
@@ -470,6 +468,19 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         if (expires is { } due)
             ownedTimeoutTimer!.Change(ExecutionDeadline.NextWake(due - timeProvider.GetUtcNow()), Timeout.InfiniteTimeSpan);
         var executionToken = timeoutTimer is null ? cancellationToken : timeoutCancellation.Token;
+        Task<TResult> ObserveAsync<TResult>(Func<Task<TResult>> operation)
+        {
+            if (decision is null) return operation();
+            // Both lifetime leases are already held. Queue only the timed body
+            // so a synchronous prefix cannot block the logical deadline.
+            return Task.Run(async () =>
+            {
+                // A busy scheduler may dispatch after the deadline won.
+                if (decision.OnTimer() is null) return default!;
+                executionToken.ThrowIfCancellationRequested();
+                return await decision.ObserveAsync(operation).ConfigureAwait(false);
+            }, CancellationToken.None);
+        }
         var maxAttempts = instruction.Policy.Retry?.MaxAttempts ?? 1;
         var attempt = checked(updatedFiber.RetryAttempt + 1);
         var operationId = StepOperationId.Parse(
@@ -520,7 +531,8 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                     forEachItem);
                 var physicalAttempt = instance.Lifetime.RunAsync(EphemeralWorkKind.PhysicalAttempt,
                     () => timeoutCancellation.RunAsync(() => ObserveAsync(() => InvokeBusinessStepAsync(
-                        () => rootStep.ExecuteAsync(stepContext, executionToken).AsTask()))));
+                        () => rootStep.ExecuteAsync(stepContext, executionToken).AsTask(),
+                        executionToken, instruction.Policy.Retry is not null || instance.Lifetime.IsAccepted))));
                 if (decision is not null && !await decision.WaitForResultAsync(physicalAttempt).ConfigureAwait(false))
                 {
                     _ = instance.Lifetime.RunAsync(EphemeralWorkKind.CapacityRelease,
