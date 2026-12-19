@@ -116,6 +116,68 @@ public sealed class DurableDispatchTests
         Assert.Equal(issue == 93 ? new[] { 1, 2, 3, 4 } : new[] { 1 }, blocked.Entries.ToArray());
     }
 
+    [Fact]
+    public Task Issue96_FixedDelayEndsBeforeRetryAttemptStarts() => TimedAsync(false);
+
+    [Fact]
+    public Task Issue117_RecoveredSiblingsEachEnterOnFirstAttempt() => TimedAsync(true);
+
+    private static async Task TimedAsync(bool siblings)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(50));
+        var ct = deadline.Token;
+        await using var db = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await db.StartAsync(ct);
+        var trace = new TracedStep(!siblings);
+        var start = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(i => i);
+        var flow = siblings
+            ? start.Delay(TimeSpan.FromMilliseconds(250))
+                .ForEach<int, int, int>(_ => new[] { 1, 2, 3, 4 }, ForEachOptions.Create(4, 4), i => i.Item,
+                    b => b.Then<TracedStep>().WithRetry(3).WithStepTimeout(TimeSpan.FromMilliseconds(2400)).Return(s => s.Value))
+                .WhenAllOutcomes((_, results) => results.OfType<ForEachItemOutcome<int>.Succeeded>().Sum(r => r.Result))
+                .End(s => s.Value).Build()
+            : start.Then<TracedStep>().WithRetry(3, TimeSpan.FromMilliseconds(200))
+                .WithStepTimeout(TimeSpan.FromMilliseconds(350)).End(s => s.Value).Build();
+        IHost Worker()
+        {
+            var builder = Host.CreateEmptyApplicationBuilder(null);
+            builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>().AddSingleton(trace);
+            builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
+            builder.Services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
+            {
+                StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 4, StepThrottles = [] },
+                ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create("timed"), Pools = [] }
+            }).AddWorkflow(flow);
+            return builder.Build();
+        }
+        using var first = Worker();
+        await first.StartAsync(ct);
+        var handle = first.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
+        var instance = (await handle.StartOrGetAsync(10, StartIdempotencyKey.Create("timed"), ct)).GetHandleOrThrow();
+        Assert.Equal(10, await instance.WaitForOutputAsync(ct));
+        await first.StopAsync(ct);
+        using var second = Worker();
+        await second.StartAsync(ct);
+        var restored = await second.Services.GetRequiredService<IWorkflowDefinitionRegistry>()
+            .GetRequiredHandle(flow.Reference).GetInstanceAsync(instance.InstanceId, ct);
+        Assert.Equal(10, await restored.WaitForOutputAsync(ct));
+        await second.StopAsync(ct);
+        Assert.Equal(siblings ? new[] { "1/1", "2/1", "3/1", "4/1" } : new[] { "10/1", "10/2" },
+            trace.Entries.Order().ToArray());
+    }
+
+    private sealed class TracedStep(bool failFirst) : IStep<int>
+    {
+        internal readonly ConcurrentQueue<string> Entries = new();
+        public ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken token)
+        {
+            Entries.Enqueue($"{context.State}/{context.Execution.AttemptNumber}");
+            if (failFirst && context.Execution.AttemptNumber == 1) throw new IOException("retry");
+            return ValueTask.FromResult<StepResult>(new StepResult.Completed());
+        }
+    }
+
     private sealed class Posting(bool synchronous) : IStep<int>
     {
         internal readonly TaskCompletionSource Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);

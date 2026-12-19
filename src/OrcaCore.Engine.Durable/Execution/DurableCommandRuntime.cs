@@ -51,14 +51,6 @@ internal sealed class DurableCommandRuntime
         return await lanes.RunAsync(instanceId, operation, cancellationToken).ConfigureAwait(false);
     }
 
-    internal StepCancellationScope EnterStep(
-        InstanceId instanceId,
-        CancellationToken cancellationToken)
-    {
-        return TryEnterStep(instanceId, cancellationToken) ?? throw new InvalidOperationException(
-            $"Instance '{instanceId}' already has a running durable business step in this host.");
-    }
-
     internal StepCancellationScope? TryEnterStep(InstanceId instanceId, CancellationToken cancellationToken)
     {
         var scope = new StepCancellationScope(this, instanceId, cancellationToken);

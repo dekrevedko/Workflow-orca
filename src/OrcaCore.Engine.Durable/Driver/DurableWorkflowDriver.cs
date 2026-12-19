@@ -197,7 +197,7 @@ internal sealed class DurableWorkflowDriver(
                 mode switch
                 {
                     DurableDriveMode.RequiredShared => budget.ForSharedTurn(),
-                    DurableDriveMode.ProtectedDispatch => budget.ForSharedTurn() with { MaxCommandsPerSegment = 1 },
+                    DurableDriveMode.ImmediateDispatch => budget.ForSharedTurn() with { MaxCommandsPerSegment = 1 },
                     _ => budget
                 },
                 failureCursor);

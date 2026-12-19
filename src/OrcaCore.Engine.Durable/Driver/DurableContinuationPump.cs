@@ -161,10 +161,10 @@ internal sealed class DurableContinuationPump(
             // cannot distinguish that live witness from a lost worker. Before settling
             // our claims, allow one fresh, single-command segment on the admitting
             // host. Never extend the exhausted segment or infer that work stopped.
-            if (result.ProtectedDispatchPending)
+            if (result.ImmediateDispatchPending)
             {
                 result = await runtime
-                    .DriveAsync(instanceId, DurableDriveMode.ProtectedDispatch, failureCursor, cancellationToken)
+                    .DriveAsync(instanceId, DurableDriveMode.ImmediateDispatch, failureCursor, cancellationToken)
                     .ConfigureAwait(false);
             }
         }

@@ -73,11 +73,6 @@ internal sealed class DurableCommandProcessor
     internal IDurableResourceLeaseCertificationGate LeaseCertificationGate { get; init; } =
         NullDurableResourceLeaseCertificationGate.Instance;
 
-    internal DurableCommandRuntime.StepCancellationScope EnterStep(
-        InstanceId instanceId,
-        CancellationToken cancellationToken) =>
-        runtime.EnterStep(instanceId, cancellationToken);
-
     internal DurableCommandRuntime.StepCancellationScope? TryEnterStep(InstanceId instanceId, CancellationToken cancellationToken) =>
         runtime.TryEnterStep(instanceId, cancellationToken);
 

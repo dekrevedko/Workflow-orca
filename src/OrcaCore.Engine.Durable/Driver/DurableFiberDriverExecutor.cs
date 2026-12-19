@@ -109,7 +109,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
         execution = recovery.Execution;
         currentVersion = recovery.StreamVersion;
         commands = recovery.Commands;
-        var protectedDispatchPending = false;
+        var immediateDispatchPending = false;
         var quantumBudget = new FiberQuantumBudget(
             plan.CompilerOptions.MaxInternalInstructionsPerQuantum);
 
@@ -123,10 +123,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     DurableSegmentOutcome.BudgetExhausted,
                     CommittedProgress: commands > 0)
                 {
-                    ProtectedDispatchPending = protectedDispatchPending
+                    ImmediateDispatchPending = immediateDispatchPending
                 };
             }
-            protectedDispatchPending = false;
+            immediateDispatchPending = false;
             var selected = FiberScheduler.SelectNext(execution.Scheduler);
             if (selected is null)
             {
@@ -739,7 +739,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             {
                                 [fiber.Id] = admittedFiber
                             },
-                            Scheduler = FiberScheduler.CompleteTurn(
+                            // A timed admission and its first dispatch share a scheduler turn.
+                            // Rotating here spends a sibling's budget before any author can run.
+                            Scheduler = instruction.Policy.Timeout is not null ? execution.Scheduler : FiberScheduler.CompleteTurn(
                                 execution.Scheduler,
                                 fiber.Id,
                                 requeueSelected: true)
@@ -766,12 +768,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         }
 
                         freshAdmission?.Acknowledge(admitted.StreamVersion);
-                        protectedDispatchPending = freshAdmission is not null;
+                        immediateDispatchPending = freshAdmission is not null;
                         if (instruction.Policy.Timeout is not null)
                         {
-                            return protectedDispatchPending
-                                ? DurableSegmentResult.PolicyBoundary with { ProtectedDispatchPending = true }
-                                : DurableSegmentResult.PolicyBoundary;
+                            return DurableSegmentResult.PolicyBoundary with { ImmediateDispatchPending = true };
                         }
 
                         currentVersion = admitted.StreamVersion;
@@ -968,6 +968,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 var nextAttempt = checked(attempt + 1);
                                 var retryAdmissionAt = context.TimeProvider.GetUtcNow()
                                     .Add(retry.Backoff);
+                                // A delayed retry is eligible at RetryNotBefore. Its attempt clock
+                                // starts only when admitted after the wake. Previously admitted
+                                // attempts keep their persisted absolute deadline on recovery.
+                                var deferAdmission = retry.Backoff > TimeSpan.Zero && instruction.Policy.Timeout is not null;
                                 var retryFiber = ClearResume(fiber) with
                                 {
                                     RetryAttempt = nextAttempt,
@@ -976,13 +980,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                         : null,
                                     LogicalOperationKey = fiber.LogicalOperationKey ??
                                         LogicalOperationKey(execution, fiber, instruction),
-                                    AttemptInFlight = true,
-                                    TimeoutDeadline = instruction.Policy.Timeout is { } retryTimeout
+                                    AttemptInFlight = !deferAdmission,
+                                    TimeoutDeadline = !deferAdmission && instruction.Policy.Timeout is { } retryTimeout
                                         ? retryAdmissionAt.Add(retryTimeout)
                                         : null
                                 };
                                 RemoveConsumedObligation(ownedObligations, consumedWaitId);
-                                var retryLease = FindActiveScopedLease(retryFiber, ownedObligations);
+                                var retryLease = deferAdmission ? null : FindActiveScopedLease(retryFiber, ownedObligations);
                                 using var retryAdmission = retryLease?.LeasePhase is "Held" or "ReviewMarked"
                                     ? context.Processor.Admissions.Begin(AdmissionCoordinate(execution, retryFiber, instruction, retryLease), currentVersion) : null;
                                 if ((retryLease?.LeasePhase is "Held" or "ReviewMarked") && retryAdmission is null) return LocalAdmissionBusy();
@@ -1044,7 +1048,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     {
                                         [fiber.Id] = retryFiber
                                     },
-                                    Scheduler = FiberScheduler.CompleteTurn(
+                                    Scheduler = instruction.Policy.Timeout is not null ? execution.Scheduler : FiberScheduler.CompleteTurn(
                                         execution.Scheduler,
                                         fiber.Id,
                                         requeueSelected: true)
@@ -1063,7 +1067,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     commitCancellationToken)).ConfigureAwait(false);
                                 if (retryCommitted.Outcome == DurableCommandOutcome.Committed) retryAdmission?.Acknowledge(retryCommitted.StreamVersion);
                                 return retryCommitted.Outcome == DurableCommandOutcome.Committed
-                                    ? DurableSegmentResult.PolicyBoundary
+                                    ? DurableSegmentResult.PolicyBoundary with { ImmediateDispatchPending = instruction.Policy.Timeout is not null }
                                     : Conflict(retryCommitted);
                             }
 

@@ -88,7 +88,7 @@ internal enum DurableDriveMode
     Opportunistic,
     Required,
     RequiredShared,
-    ProtectedDispatch
+    ImmediateDispatch
 }
 
 /// <summary>
@@ -152,7 +152,7 @@ internal sealed record DurableSegmentResult(
 {
     // A scheduling hint only. The next segment must reload and validate the exact
     // admission witness, lease and workflow state before entering user code.
-    internal bool ProtectedDispatchPending { get; init; }
+    internal bool ImmediateDispatchPending { get; init; }
 
     internal AmbiguousWaitRegistrationException? WaitRejection { get; init; }
 
