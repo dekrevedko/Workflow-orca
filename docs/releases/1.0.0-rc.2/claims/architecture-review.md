@@ -168,3 +168,26 @@ unmodified cases passed. The explicit worker-loss test ran separately and passed
 
 The adapted cases establish the supported alternatives only. They do not
 convert either original failure into a pass.
+
+## Master design review
+
+The last eight reports cover three places where separate operations need a
+shared definition of completion. The test names below refer to the same
+application integration suite as the earlier tables.
+
+| Reports | Design decision and evidence |
+| --- | --- |
+| #127, #128 | A review mark changes both diagnostic views while the tickets stay held. A definite protected failure persists its cause before releasing the exact tickets. Only the matching receipt permits terminal publication. `LeaseFailureBoundaryTests` restarts a host between release and publication and checks that the step executes once. An ambiguous outcome still requires review. |
+| #133 | A queued request can consume capacity later even if it holds no ticket yet. `LeaseCancellationTests` blocks the PostgreSQL queue update, checks that the workflow stays nonterminal, then verifies both pools and the durable `CancelledBeforeGrant` record before accepting the timeout. |
+| #129 | Read the projection and its waits in a single PostgreSQL statement. If the checkpoint is newer, reload the view. `SnapshotConsistencyTests` races a payment match against that read and checks the entire wait including its version. |
+| #130 | A failed transaction and a committed retry are separate observations. `DeadlockRecoveryTests` checks PostgreSQL deadlock detection, retry events and both transfer receipts. The independent sample branches retain their own test code. |
+| #132, #134, #135 | A timer signal can precede its deadline, a synchronous callback can block before returning a task and a query can cancel independently of the engine. `EphemeralAttemptBoundaryTests` covers rearming after a clock change, publishing a logical timeout while work still owns capacity and retry after rollback. A timeout cannot forcibly stop arbitrary application code. |
+
+### Release boundary
+
+The [held archive](../correctness/README.md) predates these changes.
+Its interrupted campaigns earn no endurance credit. Review the source and
+integration results on master separately from release qualification. Before
+release, rebuild from master, independently verify the package hashes and
+repeat the full twelve-hour durable and ephemeral campaigns. Restore and
+drain must succeed. Throughput, p95 latency and restore time are advisory.

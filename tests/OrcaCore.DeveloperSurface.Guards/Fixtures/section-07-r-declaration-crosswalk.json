@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 648,
-    "physicalDeclarations": 2168,
-    "activeFiles": 492,
-    "activeDeclarations": 1480,
+    "physicalFiles": 652,
+    "physicalDeclarations": 2178,
+    "activeFiles": 496,
+    "activeDeclarations": 1490,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -2460,6 +2460,12 @@
       "declarations": 5
     },
     {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/DeadlockRecoveryTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/DefinitionContractTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
@@ -2502,6 +2508,12 @@
       "declarations": 1
     },
     {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/EphemeralAttemptBoundaryTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 4
+    },
+    {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/FailureBoundaryTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
@@ -2541,7 +2553,13 @@
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/LeaseCancellationTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 2
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/LeaseFailureBoundaryTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/NestedFieldContractTests.cs",
@@ -2578,6 +2596,12 @@
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 3
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/SnapshotConsistencyTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 1
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/StructuralFailureTests.cs",

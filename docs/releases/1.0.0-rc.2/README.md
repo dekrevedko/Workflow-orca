@@ -1,5 +1,7 @@
 # OrcaCore 1.0.0-rc.2 local candidate
 
+For the current source changes, see the [design review and integration map](claims/architecture-review.md) and [held combined archive](correctness/README.md). No archive here qualifies the current source for publication.
+
 **Superseded and unpublished.** See the [timer failure](initial-hosted/README.md) and [rebuilt archive and failed twelve-hour qualification](hosted/README.md).
 
 The [recovery rebuild](recovery/README.md) and [continuation rebuild](continuations/README.md) each have a separate manifest and qualification record.

@@ -88,13 +88,16 @@ public sealed class EphemeralAttemptBoundaryTests
         }
     }
 
-    [Fact, Trait("Container", "PostgreSql")]
+    [Fact]
+    [Trait("Container", "PostgreSql")]
     public Task Issue134_TimeoutPublishesWhileSynchronousTransactionOwnsCapacity() => ExerciseAsync(true, false);
 
-    [Fact, Trait("Container", "PostgreSql")]
+    [Fact]
+    [Trait("Container", "PostgreSql")]
     public Task Issue135_IndependentQueryCancellationRetriesAfterRollback() => ExerciseAsync(false, false);
 
-    [Fact, Trait("Container", "PostgreSql")]
+    [Fact]
+    [Trait("Container", "PostgreSql")]
     public Task Issue135_ConfiguredRetryAlsoCoversInitialDispatch() => ExerciseAsync(false, true);
 
     private static async Task ExerciseAsync(bool block, bool initial)
