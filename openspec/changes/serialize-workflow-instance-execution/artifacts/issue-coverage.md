@@ -1,5 +1,7 @@
 # Integration coverage by issue
 
+The [combined recheck](restored-tests.md) supersedes the counts here. All 141 integration cases passed, including 126 cases covering 55 numbered issues. The [issue inventory](issue-checks.json) includes closed reports and separate invoice trials. The table below preserves the earlier run.
+
 All 138 cases passed on product source `ce21afe6`. 125 cases carry one of the 54 issue numbers between 80 and 135. The other 13 cases exercise the surrounding public surface. Numbers 121 and 131 are pull requests. The counts include theory rows once per input. They exclude repeat runs. Passing a regression does not attribute its original cause to workflow ownership.
 
 These methods are in [the integration suite](../../../../tests/OrcaCore.Integration.Tests). See the [implementation record](implementation-evidence.md) for the baseline, changed schedules and limits.
