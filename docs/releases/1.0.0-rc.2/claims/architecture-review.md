@@ -99,10 +99,15 @@ package job was cancelled during testing. It is excluded from promotion.
   token before committing application transactions.
 - Timer release still identifies a claim by timer ID. There is no provider
   attempt token at this boundary. Cleanup stops at the original lease deadline.
-- Use properties or explicitly included fields in contracts. The reflection
-  check needs untrimmed fields. Native generated metadata cannot discover
-  ordinary fields that the trimmer already removed. Do not use unannotated
-  fields in native payloads.
+- Use properties or explicitly included fields in contracts. In
+  [run 50494931698](https://github.com/dekrevedko/Workflow-orca/actions/runs/50494931698)
+  all 56 cases in each trimmed consumer passed, but three new IL2026
+  diagnostics per OS correctly blocked the archive. A trimmed JIT can
+  generate dynamic code without retaining field metadata. Field discovery
+  now requires both dynamic code and JSON reflection. The diagnostic
+  allowlist is unchanged. With reflection off, generated metadata cannot
+  discover arbitrary omitted fields. Avoid unannotated public fields in
+  these payloads. The value tuple check remains independent of reflection.
 - The #82 guard prevents local reuse of incompatible type roles. A changed
   deployment must still increment the definition version. The older persisted
   schema set cannot attest which CLR type occupied every role.

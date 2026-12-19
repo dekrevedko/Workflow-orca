@@ -24,11 +24,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "8e3f8258d9374672cef88830cc16b1316c3af913460cbec0bf2309357c21ceeb"
+      "sha256": "99cc42eae3bc4709972227a037c9c4f3a94d0a1f0224d8c37f8de4d7dfb5479c"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "18b3070543c043aded7822a0b7357bb29682a4c59df745bc1c8a5c5b641bb190"
+      "sha256": "bdbd68e60aea5185e2d61ddd70a42fdaec8665bd97222b56a0db3f508ce461fc"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
@@ -184,7 +184,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "222a4d7acf2533201af65853bda947bad499058e43b615be2a209d41db33436e"
+      "sha256": "c212f00ae92b79842837139314ee93d42e65cea3b378c23cb5f8afeba20a6f2f"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",

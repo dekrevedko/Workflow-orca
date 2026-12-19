@@ -150,7 +150,10 @@ internal static class FixedWorkflowValueCodec
             // Tuple fields are absent even from generated JSON member lists.
             if (type.IsValueType && type.IsGenericType && typeof(System.Runtime.CompilerServices.ITuple).IsAssignableFrom(type))
                 throw OmittedField(type, "Item1");
-            if (global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.DynamicCodeEnabled)
+            // A trimmed JIT can generate code even when reflection metadata
+            // has been removed. Only inspect fields when both features exist.
+            if (JsonSerializer.IsReflectionEnabledByDefault &&
+                global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.DynamicCodeEnabled)
                 ValidatePublicFields(type);
             System.Text.Json.Serialization.Metadata.JsonTypeInfo info;
             try { info = options.GetTypeInfo(type); }
