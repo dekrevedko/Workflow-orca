@@ -1001,6 +1001,22 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         WaitId? consumedWaitId,
         CancellationToken cancellationToken)
     {
+        // Observe route revisions before reading ownership. A competing registration on
+        // another stream must invalidate our append even if our projection read was empty.
+        var waitId = WaitId.Parse(Guid.CreateVersion7().ToString());
+        var definitionId = context.Aggregate.DefinitionId ??
+            throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
+                "A durable wait cannot be registered before its definition identity is available.");
+        var inboxMatch = context.Processor.EventStore is IWorkflowInboxStore inboxStore
+            ? await inboxStore.GetMatchSnapshotAsync(
+                new InboxMatchRequest(
+                    context.InstanceId,
+                    definitionId,
+                    eventContract.EventName,
+                    eventContract.Version,
+                    correlationId),
+                cancellationToken).ConfigureAwait(false)
+            : null;
         var conflict = await CheckWaitRegistrationAsync(
             context,
             currentVersion,
@@ -1017,20 +1033,6 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             return new OwnedWaitRegistration(execution, conflict, MatchedPendingEvent: false);
         }
 
-        var waitId = WaitId.Parse(Guid.CreateVersion7().ToString());
-        var definitionId = context.Aggregate.DefinitionId ??
-            throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                "A durable wait cannot be registered before its definition identity is available.");
-        var inboxMatch = context.Processor.EventStore is IWorkflowInboxStore inboxStore
-            ? await inboxStore.GetMatchSnapshotAsync(
-                new InboxMatchRequest(
-                    context.InstanceId,
-                    definitionId,
-                    eventContract.EventName,
-                    eventContract.Version,
-                    correlationId),
-                cancellationToken).ConfigureAwait(false)
-            : null;
         var advanced = ClearResume(fiber) with
         {
             InstructionId = RequiredNext(instruction)
@@ -1140,7 +1142,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 string.Equals(wait.EventName, eventContract.EventName.Value, StringComparison.Ordinal) &&
                 wait.EventContractVersion == eventContract.Version.Value &&
                 wait.CorrelationId.Equals(correlationId) &&
-                (consumedWaitId is null || !wait.WaitId.Equals(consumedWaitId.Value))));
+                (consumedWaitId is null || !wait.WaitId.Equals(consumedWaitId))));
         if (!existingConflict)
         {
             return null;

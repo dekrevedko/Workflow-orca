@@ -37,6 +37,38 @@ public sealed class DurableResumeMetadataTests
     }
 
     [Fact]
+    public async Task Issue84_OwnerCommittedAfterEmptyProjectionReadFencesStaleRegistration()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new DurableTestStore();
+        using var services = Services(new Recorder());
+        var clock = new Clock(Matched);
+        var first = Runtime(store, services, clock);
+        var second = Runtime(store, services, clock);
+        var flow = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(_ => new State()).Wait(Untyped, _ => Correlation).End().Build();
+        first.RegisterDefinition(flow);
+        second.RegisterDefinition(flow);
+        InstanceId? winner = null;
+        store.AfterWaitRead = async () =>
+        {
+            store.AfterWaitRead = null;
+            var started = await second.StartOrGetAsync<string, State>("winner", flow.DefinitionId, flow.DefinitionVersion, "input", token);
+            await Until(() => Active(store, started.InstanceId), second, started.InstanceId);
+            winner = started.InstanceId;
+        };
+        try
+        {
+            var stale = await first.StartOrGetAsync<string, State>("stale", flow.DefinitionId, flow.DefinitionVersion, "input", token);
+            await first.DriveAsync(stale.InstanceId, token);
+        }
+        catch (AmbiguousWaitRegistrationException) { }
+        winner.Should().NotBeNull();
+        var owners = await store.FindActiveWaitsAsync(flow.DefinitionId, Untyped.EventName, Correlation, token);
+        owners.Should().ContainSingle().Which.InstanceId.Should().Be(winner);
+    }
+
+    [Fact]
     public async Task RolloverConsumesOnlyMatchedApprovalAndRetainsOriginalTimer()
     {
         var token = TestContext.Current.CancellationToken;

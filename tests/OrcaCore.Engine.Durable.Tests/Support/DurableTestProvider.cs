@@ -282,16 +282,19 @@ internal sealed class DurableTestStore :
         CancellationToken cancellationToken) =>
         projectionStore.GetAsync(instanceId, cancellationToken);
 
-    public Task<IReadOnlyList<WorkflowProjectionSnapshot>> FindActiveWaitsAsync(
+    internal Func<Task>? AfterWaitRead { get; set; }
+
+    public async Task<IReadOnlyList<WorkflowProjectionSnapshot>> FindActiveWaitsAsync(
         DefinitionId? definitionId,
         EventName eventName,
         CorrelationId correlationId,
-        CancellationToken cancellationToken) =>
-        projectionStore.FindActiveWaitsAsync(
-            definitionId,
-            eventName,
-            correlationId,
-            cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var observed = await projectionStore.FindActiveWaitsAsync(
+            definitionId, eventName, correlationId, cancellationToken);
+        if (AfterWaitRead is { } intercept) await intercept();
+        return observed;
+    }
 
     public Task<IReadOnlyList<WorkflowProjectionSnapshot>> ListLeaseRecoveryCandidatesAsync(
         CancellationToken cancellationToken) =>
