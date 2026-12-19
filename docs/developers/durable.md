@@ -71,6 +71,32 @@ Version those changes too.
 [Durable driver requirements](../specs/16-requirements-durable-driver.md) ·
 [PostgreSQL load and restore pilot](../../eng/qualification/PostgreSqlV1/README.md)
 
+## Size a worker and plan shutdown
+
+The RC2 public host options are `StructuredExecution` and `ResourcePools`.
+The path limit applies within an instance. Lowering it to two still allows
+eight different instances to run in the same continuation pump.
+[Host policy tests](../../tests/OrcaCore.Integration.Tests/CurrentSurface/HostedPolicyTests.cs)
+exercise the running host. These fixed settings supersede the old override
+instructions for applications using the public surface in document 17.
+The [numbered specification edits](../releases/1.0.0-rc.2/claims/proposed-spec-reconciliation.patch)
+are proposed for separate review.
+
+| Policy | v1 setting |
+| --- | --- |
+| Continuation pump | Up to 8 instances concurrently per pump, 100 records per claim, 1 s polling interval |
+| Timer sweep | Up to 100 records per claim, 1 s polling interval |
+| Continuation and timer claim leases | 5 min each. After worker loss, a claim can remain unavailable until its lease expires. |
+| Continuation drain | Up to 25 s from application shutdown or pump stop, whichever comes first. The default 30 s host shutdown budget leaves 5 s for interrupted steps and claim cleanup. Shorter host deadlines can require lease recovery. |
+| Repeated drive failure (DR-036) | Park at 5 failures, with exponential retry backoff starting at 1 s and capped at 1 min |
+| Ordinary segment | `MaxCommandsPerSegment = 256` and `MaxSegmentDuration = 30s` |
+| Shared turn for a batch with multiple instances | At most 32 commands and 1 s. The immediate dispatch turn after admission allows one command. |
+| Stuck detection | Sweep every minute after five minutes of inactivity. This signals an operational condition and does not shorten execution deadlines. |
+
+Keep the database and dispatcher available through shutdown. Allow additional
+time if external calls take longer to acknowledge cancellation. Forced process
+termination can leave claims unavailable until their leases expire.
+
 ## Choose a wait route
 
 Only one active wait may own a definition, event contract and correlation

@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 644,
-    "physicalDeclarations": 2158,
-    "activeFiles": 488,
-    "activeDeclarations": 1470,
+    "physicalFiles": 648,
+    "physicalDeclarations": 2168,
+    "activeFiles": 492,
+    "activeDeclarations": 1480,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -2463,6 +2463,12 @@
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/DefinitionContractTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
+      "declarations": 3
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/DefinitionOwnershipTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
       "declarations": 2
     },
     {
@@ -2514,6 +2520,12 @@
       "declarations": 2
     },
     {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/HostedPolicyTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 2
+    },
+    {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/HostingRoleCompositionTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
@@ -2550,10 +2562,22 @@
       "declarations": 3
     },
     {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/PumpFaultIsolationTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 2
+    },
+    {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/RemoteCancellationTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 2
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/RuntimeSignalTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/StructuralFailureTests.cs",

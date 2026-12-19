@@ -168,13 +168,6 @@ statistics, so dashboard numbers match operational answers (AC-312).
 | `orca.lifecycle.events` | `event.name`, `durable` | Lifecycle event recorded |
 | `orca.inbox.duplicates` | `mode` | Deduplicated inbound delivery |
 
-Trace each step attempt separately. Count one completion or failure and
-record the duration of the attempt that settles the step. Intermediate
-retry attempts do not increment either step counter. Count one inbox
-duplicate for each delivery classified as `Duplicate`, whether detected
-during lookup or during the provider commit. Internal retries to consume
-an accepted envelope do not count as new inbound deliveries.
-
 ### OB-023 Required histogram instruments (latency)
 | Instrument | Unit | Attributes |
 |------------|------|------------|

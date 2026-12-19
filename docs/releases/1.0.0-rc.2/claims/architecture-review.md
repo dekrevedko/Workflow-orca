@@ -139,3 +139,32 @@ one observation omitted facts needed for the decision.
   owners and require new admission. `ActivitySessionRecoveryTests` checks
   unrelated starts and key replay. `PostgreSqlActivitySessionTests` checks
   both active owners, stale disposal and shutdown.
+
+## Further reports and application scenarios
+
+| Reports | Decision and regression |
+| --- | --- |
+| #122, #123 | Catch a failure at the individual timer or instance. Release its own claims and report the errors after other groups finish. A parallel loop's sibling cancellation token cannot represent a user cancellation. `PumpFaultIsolationTests` injects a rejected timer write and a failed continuation acknowledgement while other charges are active. |
+| #124, #82 | Local registries can agree internally and still disagree with a second worker. PostgreSQL now binds a whole catalog to structural fingerprints, in key order, before exposing handles. `DefinitionOwnershipTests` races two writers, rolls back an earlier insert on conflict, resumes the original invoice and starts a new version. `DefinitionContractTests` checks state roles before staged deduplication on both engines. The local role check does not change the stored fingerprint format. |
+| #125 | The step adapter knows the final attempt. Ingress knows the result returned to the caller. Record spans per attempt, count settling attempts once and count duplicate deliveries at the ingress boundary. Internal inbox consumption races are separate. `RuntimeSignalTests` checks listeners across both storage providers and ephemeral step execution. |
+| #126 | Document 17 fixes the host options for v1. `HostedPolicyTests` measures the requests and peak concurrency on an actual worker. See [operator guidance](../../../developers/durable.md#size-a-worker-and-plan-shutdown) and the [proposed numbered edits](proposed-spec-reconciliation.patch). The reviewed contract text remains pinned pending review. |
+| #116 | The application host and pump shared a 30-second deadline. A 50-second test host concealed the cleanup race. Start the drain at application shutdown or service stop and cancel remaining work at 25 seconds. `BatchDrainTests` now checks claim release and replacement under the default host budget. Cancellation must still be cooperative. |
+
+### Independent scenarios
+
+The [PR #121](https://github.com/dekrevedko/Workflow-orca/pull/121) tests and
+samples were overlaid on a disposable source checkout. The branch itself
+was unchanged. [Results](pr121.json) include opt-in contract tests. The
+first run exposed the shutdown defect. After its repair, 117 of 119 executed
+unmodified cases passed. The explicit worker-loss test ran separately and passed after the claim lease expired. Two incompatible expectations remain visible.
+
+- #114 expects tuple fields to survive serialization. The v1 codec rejects
+  that input before registration. A separate variant using a record with
+  named properties returned the expected quantity of 13.
+- #120 expects four simultaneous waits on the same correlation key.
+  EV-011 rejects the second registration. A separate variant using four
+  direct deliveries with distinct keys reached all four jobs. The existing
+  buffered fanout regression remains separate.
+
+The adapted cases establish the supported alternatives only. They do not
+convert either original failure into a pass.

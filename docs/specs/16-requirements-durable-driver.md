@@ -184,7 +184,7 @@ One interpreter invocation SHALL process one **advancement segment**: it starts 
 persisted position and may execute zero or more kernel command cycles sequentially until it
 reaches a suspension point (wait, timer, lease admission, branch/item join), terminal state,
 poison
-condition, or the runtime segment budget (DR-051). Each kernel command still has exactly one
+condition, or configured segment budget (DR-051). Each kernel command still has exactly one
 atomic durable commit. A multi-step segment therefore produces one commit per completed
 step or suspension-producing node, all inside one host-side scheduling unit.
 
@@ -544,23 +544,13 @@ Instance IDs, correlation IDs, and error messages SHALL NOT be metric attributes
 in traces/logs under OB cardinality rules.
 
 ### DR-051 Options
-The v1 host SHALL accept only `StructuredExecution` and `ResourcePools` through
-`DurableEngineHostOptions` (document 17). Registration validates and copies these settings.
-`StructuredExecution.MaxConcurrentExecutionPathsPerInstance` limits paths within an instance.
-It does not set the number of instances one continuation pump can advance concurrently.
+Worker concurrency, continuation pump interval/batch/lease, poison retry policy, and segment
+admission budgets SHALL be options on the existing hosted-service options surface, validated
+on start. Required budgets:
 
-The following worker policies are fixed in v1. Hosted loops validate their internal settings
-before processing. Applications have no public worker-policy override.
-
-| Policy | v1 setting |
-| --- | --- |
-| Continuation pump | Up to 8 instances concurrently per pump, 100 records per claim, 1 s polling interval |
-| Timer sweep | Up to 100 records per claim, 1 s polling interval |
-| Continuation and timer claim leases | 5 min each. After worker loss, a claim can remain unavailable until its lease expires. |
-| Continuation drain | Up to 25 s from application shutdown or pump stop, whichever comes first. The default 30 s host shutdown budget leaves 5 s for interrupted steps and claim cleanup. Shorter host deadlines can require lease recovery. |
-| Repeated drive failure (DR-036) | Park at 5 failures, with exponential retry backoff starting at 1 s and capped at 1 min |
-| Ordinary segment | `MaxCommandsPerSegment = 256` and `MaxSegmentDuration = 30s` |
-| Shared turn for a batch with multiple instances | At most 32 commands and 1 s. The immediate dispatch turn after admission allows one command. |
+- `MaxCommandsPerSegment`
+- `MaxSegmentDuration`
+- `MaxConcurrentExecutionPathsPerInstance`
 
 `MaxCommandsPerSegment` is a hard command-admission limit. `MaxSegmentDuration` is a hard
 elapsed-time **admission deadline checked between commands/steps**: after it expires the host
@@ -712,11 +702,9 @@ Trait format: `[Trait("AC", "DR-AC-0xx")]`, consistent with document 12.
   surface drive durable definitions with retained inbox ownership. Deferred management remains
   absent; no test-issued kernel commands are used (DR-003/032/061).
 - **DR-AC-031** Telemetry and options: a hosted driver exports every DR-050 instrument with
-  the required dimensions. Internal and external backlog gauges differ correctly.
-  Registration rejects invalid public settings. The running host uses the fixed worker
-  policies in DR-051. With a per-instance path limit of two, one batch of nine ready
-  instances can advance eight concurrently and drain the ninth. Provider requests carry
-  the specified batch limits, claim leases and stuck threshold (DR-033/050/051, MG-040).
+  the required dimensions; internal and external backlog gauges differ correctly. Invalid
+  worker/pump/retry/budget options fail startup, while valid overrides reach the running host
+  (DR-033/050/051).
 - **DR-AC-032** Durable all-terminal joins: branch completions across host replacement produce
   one authored-order join. `WhenAll` fails without merge after all success/failure when any
   fails; `WhenAllOutcomes` commits one success/failure merge; ancestor deadline/cancellation
@@ -816,9 +804,8 @@ contradictions):
   an open design question for DR-P2.
 - **DR-OQ-3 (RESOLVED 2026-07-12)** Segment admission defaults are
   `MaxCommandsPerSegment = 256` and `MaxSegmentDuration = 30s`, matching the reviewed driver
-  budget. The original resolution allowed positive per-host overrides on the provisional
-  hosted-service surface. Document 17 supersedes that surface for v1. DR-051 records the
-  fixed worker policy. Warning thresholds are optional diagnostics and do not replace either
+  budget. Positive per-host overrides are allowed through the validated hosted-service
+  options surface. Warning thresholds are optional diagnostics and do not replace either
   admission limit. Unbounded production segments remain unsupported.
 
 ### Internal DAG child observation at capacity

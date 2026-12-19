@@ -173,10 +173,7 @@ The engine SHALL detect apparently-stuck steps (execution beyond timeout, no hea
 threshold, executing-after-crash without reconciliation) and instances (non-terminal without
 progress beyond threshold, waiting past expected expiry without outcome). Detection SHALL
 produce observable signals (lifecycle events + queryable flags), never silent internal state.
-The v1 durable operational sweep runs every minute and uses a fixed five-minute
-inactivity threshold. The hosted loop validates that threshold before processing.
-Neither workflow authors nor operators can override it through the v1 API (DR-051).
-The threshold governs observation and does not change execution deadlines (MG-041).
+Thresholds are validated host/operator policy; v1 exposes no author-level global options object.
 
 ### MG-041 Timeout enforcement
 Per-attempt `WithStepTimeout` and whole-workflow `CompleteWithin` deadlines (EV-052) SHALL be

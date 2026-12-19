@@ -99,7 +99,8 @@ public sealed class RuntimeSignalTests
     [Fact]
     public Task Issue125_InMemoryCountsOnlyDuplicateAdmissions() => CountDuplicateAdmissionsAsync(false);
 
-    [Fact, Trait("Container", "PostgreSql")]
+    [Fact]
+    [Trait("Container", "PostgreSql")]
     public Task Issue125_PostgreSqlCountsOnlyDuplicateAdmissions() => CountDuplicateAdmissionsAsync(true);
 
     private static async Task CountDuplicateAdmissionsAsync(bool postgres)
