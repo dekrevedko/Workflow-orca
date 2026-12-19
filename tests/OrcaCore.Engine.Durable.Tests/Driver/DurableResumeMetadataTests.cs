@@ -36,6 +36,38 @@ public sealed class DurableResumeMetadataTests
         }
     }
 
+    [Fact]
+    public async Task RolloverConsumesOnlyMatchedApprovalAndRetainsOriginalTimer()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new DurableTestStore();
+        using var services = Services(new Recorder());
+        var clock = new Clock(Matched);
+        var runtime = Runtime(store, services, clock);
+        var flow = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(_ => new State()).CompleteWithin(TimeSpan.FromMinutes(5))
+            .Wait(Untyped, _ => Correlation).ContinueAsNew(s => s.Value).Build();
+        runtime.RegisterDefinition(flow);
+        var begun = await runtime.StartOrGetAsync<string, State>("rollover", flow.DefinitionId, flow.DefinitionVersion, "input", token);
+        await Until(() => Active(store, begun.InstanceId), runtime, begun.InstanceId);
+        var before = (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value.RuntimeState;
+        var timer = before.ActiveTimers.Single();
+        var ingress = new DurableWorkflowEventIngressCore(runtime, store, store, driveAfterAcceptance: false);
+        await ingress.AcceptAsync(WorkflowInboundEvent.Create(Untyped, InputId, Correlation, null, Original,
+            new WorkflowEventRoute.Direct(begun.InstanceId)), token);
+        await Until(() => Active(store, begun.InstanceId), runtime, begun.InstanceId);
+        var journal = await Events(store, begun.InstanceId);
+        var consume = journal.OfType<WorkflowResumeConsumedEvent>().Single();
+        consume.WaitId.Should().Be(before.ActiveWaits.Single().WaitId);
+        consume.CommandId.Should().Be(journal.OfType<WorkflowContinuedAsNewEvent>().Single().CommandId);
+        var after = (await store.LoadCheckpointAsync(begun.InstanceId, token)).Value.RuntimeState;
+        after.PendingResumes.Should().BeEmpty();
+        after.ActiveTimers.Single().Should().BeEquivalentTo(timer);
+        clock.Now = Matched.AddMinutes(5);
+        var due = await store.ClaimDueAsync(new TimerClaimRequest(clock.Now, 10, clock.Now, TimeSpan.FromMinutes(1)), token);
+        due.Single().TimerId.Should().Be(timer.TimerId);
+    }
+
     [Theory]
     [MemberData(nameof(Matrix))]
     [Trait("AC", "AC-643")]

@@ -744,12 +744,18 @@ internal sealed class DurableCommandProcessor
 
     public Task<DurableCommandResult> ProcessAsync(
         ContinueAsNewCommand command,
+        CancellationToken cancellationToken) =>
+        ProcessAsync(command, null, cancellationToken);
+
+    internal Task<DurableCommandResult> ProcessAsync(
+        ContinueAsNewCommand command,
+        WaitId? consumedWaitId,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
         return RunInLaneAsync(
             command.InstanceId,
-            aggregate => aggregate.DecideContinueAsNew(command),
+            aggregate => aggregate.DecideContinueAsNew(command, consumedWaitId),
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion);
     }

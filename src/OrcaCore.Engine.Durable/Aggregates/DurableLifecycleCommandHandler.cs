@@ -147,7 +147,7 @@ internal static class DurableLifecycleCommandHandler
             CreateEnvelopeCheckpoint(aggregate, command.InstanceId, events, command.Envelope, command.StepPath));
     }
 
-    internal static DurableDecision Handle(DurableWorkflowAggregate aggregate, ContinueAsNewCommand command)
+    internal static DurableDecision Handle(DurableWorkflowAggregate aggregate, ContinueAsNewCommand command, WaitId? consumedWaitId = null)
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentException.ThrowIfNullOrWhiteSpace(command.StateContentType);
@@ -155,6 +155,15 @@ internal static class DurableLifecycleCommandHandler
         if (aggregate.Status is null || aggregate.IsTerminal)
         {
             return DurableDecision.Empty;
+        }
+
+        var events = new List<DurableWorkflowEvent>();
+        if (consumedWaitId is not null)
+        {
+            if (aggregate.WaitState.FindPendingResume(consumedWaitId) is null)
+                return DurableDecision.Empty;
+            AddConsumeAndCancelEvents(events, aggregate, command.CommandId, command.InstanceId,
+                command.RequestedAt, [consumedWaitId], [], []);
         }
 
         var generation = aggregate.ContinueAsNewGeneration + 1;
@@ -167,15 +176,15 @@ internal static class DurableLifecycleCommandHandler
             OccurredAt = command.RequestedAt,
             ParentInstanceId = aggregate.ParentInstanceId,
             RootInstanceId = aggregate.RootInstanceId ?? aggregate.InstanceId,
-            PreviousStreamVersion = aggregate.StreamVersion,
+            PreviousStreamVersion = new StreamVersion(checked(aggregate.StreamVersion.Value + events.Count)),
             Generation = generation
         };
-        var events = new DurableWorkflowEvent[] { continued };
+        events.Add(continued);
         var checkpoint = command.Envelope is { } envelope
             ? CreateEnvelopeCheckpoint(aggregate, command.InstanceId, events, envelope, lastStepPath: null)
             : new CheckpointWrite(
                 command.InstanceId,
-                aggregate.StreamVersion.Next(),
+                new StreamVersion(checked(aggregate.StreamVersion.Value + events.Count)),
                 command.StateContentType,
                 [.. command.StatePayload])
             {

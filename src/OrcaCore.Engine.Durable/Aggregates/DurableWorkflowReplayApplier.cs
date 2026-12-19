@@ -108,7 +108,7 @@ internal static class DurableWorkflowReplayApplier
                 aggregate.ErrorSummary = null;
                 aggregate.OutcomeName = null;
                 ClearContinuationFailures(aggregate);
-                aggregate.TimerState.Clear();
+                aggregate.TimerState.ClearGeneration();
                 aggregate.WaitState.Clear();
                 aggregate.ResourcePoolState.Clear();
                 return true;

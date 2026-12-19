@@ -79,7 +79,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         RequestedAt = now,
                         TimerId = timerId,
                         FireAt = workflowDeadline,
-                        WakeupName = "workflow-deadline",
+                        WakeupName = DurableTimerState.WorkflowDeadlineWakeup,
                         Envelope = BuildEnvelope(context, execution, state, ownedObligations),
                         ExpectedStreamVersion = currentVersion
                     },
@@ -1257,6 +1257,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         fiber,
                         instruction,
                         ownedObligations,
+                        consumedWaitId,
                         currentVersion,
                         cancellationToken).ConfigureAwait(false);
                 case CompiledInstructionKind.End:

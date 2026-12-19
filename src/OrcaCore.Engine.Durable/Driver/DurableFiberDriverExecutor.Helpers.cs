@@ -957,7 +957,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
     private static bool IsQuiescentRootRollover(
         StructuredExecutionState execution,
         FiberRecord selected,
-        IReadOnlyList<DurableOwnedObligationState> ownedObligations)
+        IReadOnlyList<DurableOwnedObligationState> ownedObligations,
+        WaitId? consumedWaitId)
     {
         var hasActiveDescendants = execution.Fibers.Values.Any(fiber =>
                 fiber.Id != selected.Id &&
@@ -969,8 +970,16 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         return selected.Id == execution.RootFiberId &&
             selected.OwningScopeId is null &&
             !hasActiveDescendants &&
-            ownedObligations.All(obligation => obligation.Kind == DurableOwnedObligationKind.Resource &&
-                obligation.LeasePhase is (nameof(DurableLeaseObligationPhase.CancelledBeforeGrant) or nameof(DurableLeaseObligationPhase.Released)));
+            ownedObligations.All(obligation => obligation.Kind switch
+            {
+                DurableOwnedObligationKind.PendingResume =>
+                    consumedWaitId is not null && obligation.FiberId == selected.Id.Value &&
+                    obligation.ObligationId == consumedWaitId.ToString(),
+                DurableOwnedObligationKind.Resource =>
+                    obligation.LeasePhase is nameof(DurableLeaseObligationPhase.CancelledBeforeGrant)
+                        or nameof(DurableLeaseObligationPhase.Released),
+                _ => false
+            });
     }
 
     private static bool RootFailed(StructuredExecutionState execution)
