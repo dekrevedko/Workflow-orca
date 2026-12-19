@@ -115,7 +115,7 @@ matrix = subset('Durable', 'matrix')[0]
 dispatch = subset('Durable', 'dispatch')[0]
 fence = 'return admissionToken.IsCancellationRequested ? Task.CompletedTask : pump.PumpOnceAsync(request, token);'
 guard = 'if (admissionToken.IsCancellationRequested) return;'
-fallback = '                if (outcome.Result == DispatchResult.PermanentFailure && outcome.FailureCode is null && record.Kind == DurableLifecycleOutbox.Kind)\n                    outcome = outcome with { FailureCode = DurableLifecycleOutbox.PermanentFailureCode, FailureDetail = outcome.FailureDetail ?? DurableLifecycleOutbox.PermanentFailureDetail };\n'
+fallback = '                    if (outcome.Result == DispatchResult.PermanentFailure && outcome.FailureCode is null && record.Kind == DurableLifecycleOutbox.Kind)\n                        outcome = outcome with { FailureCode = DurableLifecycleOutbox.PermanentFailureCode, FailureDetail = outcome.FailureDetail ?? DurableLifecycleOutbox.PermanentFailureDetail };\n'
 cancel = '        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)\n        {\n            await MarkAllAsync(claims, OutboxRecordState.Retryable, CancellationToken.None)\n                .ConfigureAwait(false);\n            throw;\n        }\n        catch (Exception exception)'
 controls = [
     ('allow-stopped-host-claims', host, [(guard, '', 2), (fence, 'return pump.PumpOnceAsync(request, token);', 1)],
