@@ -79,6 +79,7 @@ public sealed class OutboxRecoveryExamples(JobDatabase database) : IClassFixture
     }
 
     [Fact]
+    [Trait("KnownIssue", "113")]
     public async Task GracefulMailerShutdownReleasesEveryClaimedStatementForPeer()
     {
         using var budget = Budget();

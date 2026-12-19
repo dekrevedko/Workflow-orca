@@ -82,3 +82,5 @@ On baseline 232ead5b with .NET SDK 10.0.403 and PostgreSQL 17 Alpine, the comple
 | ContinuationDrainDeadlineReleasesClaimedButUnenteredInvoiceImports | 15 and 20 distinct instance IDs retained claims across two runs; replacements completed 8 of 20 in each run | [#116](https://github.com/dekrevedko/Workflow-orca/issues/116) |
 
 The bounded-load runs passed for 24 and 96 postings. These executable regression cases retain their expected behavior assertions, including the currently failing ones.
+
+The follow-up [resource lease and protected transaction catalogue](real-world-resource-leases.md) adds multi-pool admission, verified quarantine recovery, review and resize persistence, and management-read interleavings.

@@ -149,6 +149,7 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
     }
 
     [Fact]
+    [Trait("KnownIssue", "101")]
     public async Task RollingBillingGenerationKeepsOriginalAbsoluteDeadline()
     {
         using var budget = Budget();
@@ -287,6 +288,7 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
     }
 
     [Fact]
+    [Trait("KnownIssue", "115")]
     public async Task GracefulTimerWorkerShutdownMakesUnenteredRenewalTimersAvailable()
     {
         using var budget = Budget();

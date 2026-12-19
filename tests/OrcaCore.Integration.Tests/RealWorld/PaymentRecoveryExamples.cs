@@ -296,6 +296,7 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
     }
 
     [Fact]
+    [Trait("KnownIssue", "108")]
     public async Task ExpiredBankApprovalIdentifiesTheExactAuthoredWaitInPublicFailure()
     {
         using var budget = Budget();
@@ -430,6 +431,7 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
     }
 
     [Fact]
+    [Trait("KnownIssue", "116")]
     public async Task ContinuationDrainDeadlineReleasesClaimedButUnenteredInvoiceImports()
     {
         using var budget = Budget();
