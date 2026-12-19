@@ -76,6 +76,18 @@ internal sealed class RelationalInstanceAuthority(
         return result;
     }
 
+    internal async Task LockProjectionImportAsync(DbConnection connection, DbTransaction transaction,
+        ProjectionWrite[] operations, CancellationToken token)
+    {
+        foreach (var instance in WorkflowWriteSet.ImportTargets(operations))
+        {
+            var (row, _) = await LockAsync(connection, transaction, instance, token).ConfigureAwait(false);
+            WorkflowWriteSet.RequireUnmanaged(row);
+            // A new row must carry its instance and incarnation for offline restore.
+            await SaveAsync(connection, transaction, row, token).ConfigureAwait(false);
+        }
+    }
+
     internal async ValueTask<(InstanceAuthority Row, DateTimeOffset Now)> LockAsync(
         DbConnection connection, DbTransaction transaction, Guid instance, CancellationToken token)
     {

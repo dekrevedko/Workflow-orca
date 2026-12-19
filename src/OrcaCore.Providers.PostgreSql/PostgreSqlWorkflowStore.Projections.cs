@@ -10,18 +10,21 @@ using OrcaCore.Providers.PostgreSql.Internal;
 
 namespace OrcaCore.Providers.PostgreSql;
 
-internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
+internal sealed class ProjectionWaitConflictException() : InvalidOperationException("Wait belongs to a different workflow.");
+
+internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource, RelationalInstanceAuthority authority)
 {
 
     public async Task ApplyAsync(IReadOnlyList<ProjectionWrite> operations, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(operations);
+        var captured = WorkflowWriteSet.CaptureProjections(operations);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
             .ConfigureAwait(false);
-        await ApplyProjectionOperationsAsync(connection, transaction, operations, cancellationToken)
+        await authority.LockProjectionImportAsync(connection, transaction, captured, cancellationToken).ConfigureAwait(false);
+        await ApplyProjectionOperationsAsync(connection, transaction, captured, cancellationToken)
             .ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -225,7 +228,7 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
                         cancellationToken).ConfigureAwait(false);
                     break;
                 case ProjectionOperationKind.RemoveActiveWait when operation.WaitId is { } waitId:
-                    await RemoveActiveWaitProjectionAsync(connection, transaction, waitId, cancellationToken)
+                    await RemoveActiveWaitProjectionAsync(connection, transaction, operation.InstanceId, waitId, cancellationToken)
                         .ConfigureAwait(false);
                     break;
                 case ProjectionOperationKind.AppendHistory:
@@ -409,13 +412,13 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
                 @status,
                 @mode)
             on conflict (wait_id) do update set
-                instance_id = excluded.instance_id,
                 event_name = excluded.event_name,
                 event_contract_version = excluded.event_contract_version,
                 correlation_id = excluded.correlation_id,
                 registered_at = excluded.registered_at,
                 status = excluded.status,
-                mode = excluded.mode;
+                mode = excluded.mode
+            where orcacore_active_wait_projections.instance_id = excluded.instance_id;
             """,
             connection,
             transaction);
@@ -428,23 +431,26 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
         command.Parameters.AddWithValue("status", activeWait.Status);
         command.Parameters.AddWithValue("mode", activeWait.Mode);
 
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        if (await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            throw new ProjectionWaitConflictException();
     }
 
     private static async Task RemoveActiveWaitProjectionAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
+        InstanceId instanceId,
         WaitId waitId,
         CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(
             """
             delete from orcacore_active_wait_projections
-            where wait_id = @wait_id;
+            where wait_id = @wait_id and instance_id = @instance_id;
             """,
             connection,
             transaction);
         command.Parameters.AddWithValue("wait_id", waitId.Value);
+        command.Parameters.AddWithValue("instance_id", instanceId.Value);
 
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }

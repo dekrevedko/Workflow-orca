@@ -1065,9 +1065,12 @@ internal sealed partial class InMemoryWorkflowProvider :
         ArgumentNullException.ThrowIfNull(operations);
         cancellationToken.ThrowIfCancellationRequested();
 
+        var captured = WorkflowWriteSet.CaptureProjections(operations);
         lock (gate)
         {
-            ApplyProjectionOperations(operations);
+            foreach (var instance in WorkflowWriteSet.ImportTargets(captured))
+                if (authorities.TryGetValue(instance, out var row)) WorkflowWriteSet.RequireUnmanaged(row);
+            ApplyProjectionOperations(captured);
         }
 
         return Task.CompletedTask;

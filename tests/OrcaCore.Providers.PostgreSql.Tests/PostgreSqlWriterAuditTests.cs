@@ -17,6 +17,6 @@ public sealed class PostgreSqlWriterAuditTests
         await database.StartAsync(token);
         await using var store = new PostgreSqlWorkflowStore(database.GetConnectionString());
         await store.InitializeAsync(token);
-        await ProviderWriterAuditTests.VerifyAsync(store, token);
+        await ProviderWriterAuditTests.VerifyAsync(store, token, globalWaitIds: true);
     }
 }

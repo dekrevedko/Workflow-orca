@@ -14,7 +14,7 @@ internal static class WorkflowWriteSet
         InboxTargetPoisonOperations = source.InboxTargetPoisonOperations.ToArray(),
         StartIdempotencyOperations = source.StartIdempotencyOperations.ToArray(),
         TimerSchedules = source.TimerSchedules.ToArray(),
-        ProjectionOperations = source.ProjectionOperations.ToArray(),
+        ProjectionOperations = CaptureProjections(source.ProjectionOperations),
         OutboxRecords = source.OutboxRecords.Select(write => write with { Payload = write.Payload.ToArray() }).ToArray(),
         OwnerCurrentAttempts = source.OwnerCurrentAttempts is { } positions ? new Dictionary<string, AttemptPosition>(positions) : null,
         Checkpoint = source.Checkpoint is not { } checkpoint ? null : checkpoint with
@@ -29,6 +29,29 @@ internal static class WorkflowWriteSet
             }
         }
     };
+
+    internal static ProjectionWrite[] CaptureProjections(IReadOnlyList<ProjectionWrite> operations)
+    {
+        ArgumentNullException.ThrowIfNull(operations);
+        return operations.Select(item => item.InstanceSnapshot is { } summary
+            ? item with { InstanceSnapshot = summary with { ActiveWaits = summary.ActiveWaits.ToArray() } }
+            : item).ToArray();
+    }
+
+    // Standalone projection import has no execution grant. A managed stream
+    // must publish its routes and status through the conditional append.
+    internal static IEnumerable<Guid> ImportTargets(ProjectionWrite[] operations)
+    {
+        if (operations.Any(item => item.InstanceSnapshot is { } summary && !item.InstanceId.Equals(summary.InstanceId)))
+            throw new InvalidOperationException("Projection target and summary belong to different workflows.");
+        return operations.Select(item => item.InstanceId.Value).Distinct().Order();
+    }
+
+    internal static void RequireUnmanaged(InstanceAuthority row)
+    {
+        if (row.Epoch != 0 || row.Purged)
+            throw new InvalidOperationException("Managed workflow projections require an authorized workflow append.");
+    }
 
     internal static bool TargetsOnlyStream(ProviderCommitBatch batch)
     {

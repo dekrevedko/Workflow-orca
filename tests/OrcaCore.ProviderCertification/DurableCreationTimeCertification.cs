@@ -56,11 +56,11 @@ public static class DurableCreationTimeCertification
                     var replaced = checkpoint with { RuntimeState = old.Deserialize<WorkflowRuntimeCheckpointState>(json)! };
                     (await InstanceOwnerTests.AppendFixtureAsync(first.Events, new ProviderCommitBatch
                     {
-                        StreamId = new(id), ExpectedVersion = checkpoint.StreamVersion, Checkpoint = replaced
+                        StreamId = new(id), ExpectedVersion = checkpoint.StreamVersion, Checkpoint = replaced,
+                        // This deliberately wrong stored row must heal on a winning engine write.
+                        ProjectionOperations = [new(id, ProjectionOperationKind.UpsertSummary)
+                            { InstanceSnapshot = raw with { CreatedAt = clock.Now.AddDays(3) } }]
                     }, token)).IsSuccess.Should().BeTrue();
-                    // This deliberately wrong stored row must heal on a winning engine write.
-                    await first.Projections.ApplyAsync([new(id, ProjectionOperationKind.UpsertSummary)
-                        { InstanceSnapshot = raw with { CreatedAt = clock.Now.AddDays(3) } }], token);
                 }
             }
 

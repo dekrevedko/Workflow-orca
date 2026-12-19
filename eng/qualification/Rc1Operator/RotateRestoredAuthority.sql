@@ -27,7 +27,8 @@ begin
     -- Never translate a physical supervisor's identity to the new incarnation.
     update drill.orcacore_execution_store set incarnation = replacement;
     with targets as (
-        select instance_id, not (payload::jsonb->>'Purged')::boolean and
+        select instance_id, (payload::jsonb->>'Epoch')::bigint > 0 and
+               not (payload::jsonb->>'Purged')::boolean and
                (not (payload::jsonb->>'Terminal')::boolean or
                 (payload::jsonb->>'CleanupPending')::boolean) as due
         from drill.orcacore_instance_authority

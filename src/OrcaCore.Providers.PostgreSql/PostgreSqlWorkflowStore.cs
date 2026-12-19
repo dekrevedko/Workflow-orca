@@ -85,7 +85,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         this.timeProvider = timeProvider ?? TimeProvider.System;
         this.options = options ?? new PostgreSqlWorkflowStoreOptions();
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.options.StartIntentConflictRetryLimit);
-        projectionStore = new PostgreSqlProjectionStore(dataSource);
+        projectionStore = new PostgreSqlProjectionStore(dataSource, Authority);
         timerScheduler = new PostgreSqlTimerScheduler(dataSource, InstanceAuthorityClock);
         retentionStore = new PostgreSqlWorkflowRetentionStore(dataSource, Authority);
     }
@@ -423,6 +423,11 @@ internal sealed partial class PostgreSqlWorkflowStore :
             await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Result<AppendEventsResult>.Success(new AppendEventsResult(new StreamVersion(nextVersion)));
+        }
+        catch (ProjectionWaitConflictException)
+        {
+            await RollbackQuietlyAsync(transaction, cancellationToken).ConfigureAwait(false);
+            return InstanceAuthority.Conflict();
         }
         catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation)
         {

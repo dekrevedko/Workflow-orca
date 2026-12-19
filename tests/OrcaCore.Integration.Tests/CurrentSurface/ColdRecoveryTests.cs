@@ -93,12 +93,20 @@ public sealed class ColdRecoveryTests
         await first.StartAsync(ct);
         var instance = (await Handle(first, flow).StartOrGetAsync(42, StartIdempotencyKey.Create("parked"), ct)).GetHandleOrThrow();
         var projections = first.Services.GetRequiredService<IWorkflowProjectionStore>();
-        var summary = (await projections.GetAsync(instance.InstanceId, ct)).Value;
         const string diagnostic = "Continuation advancement failed 5 times; last: NotSupportedException: value refused";
-        await projections.ApplyAsync([new ProjectionWrite(instance.InstanceId, ProjectionOperationKind.UpsertSummary)
+        // Reproduce an old stored diagnostic. A live managed stream rejects
+        // standalone projection imports, so seed the historical row in the fixture database.
+        await using (var connection = new Npgsql.NpgsqlConnection(db.GetConnectionString()))
         {
-            InstanceSnapshot = summary with { Status = WorkflowInstanceStatus.Waiting, ErrorSummary = diagnostic }
-        }], ct);
+            await connection.OpenAsync(ct);
+            await using var seed = new Npgsql.NpgsqlCommand(
+                "update orcacore_instance_projections set error_summary=@diagnostic where instance_id=@id and status='Waiting'",
+                connection);
+            seed.Parameters.AddWithValue("id", instance.InstanceId.Value);
+            seed.Parameters.AddWithValue("diagnostic", diagnostic);
+            Assert.Equal(1, await seed.ExecuteNonQueryAsync(ct));
+        }
+        Assert.Equal(diagnostic, (await projections.GetAsync(instance.InstanceId, ct)).Value.ErrorSummary);
         Assert.Null((await instance.GetSnapshotAsync(ct)).Failure);
         await first.StopAsync(ct);
         using var next = Worker(db, flow);

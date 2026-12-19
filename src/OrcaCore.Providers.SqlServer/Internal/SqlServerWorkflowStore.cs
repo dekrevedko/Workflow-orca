@@ -211,8 +211,17 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
 
     public Task ApplyAsync(
         IReadOnlyList<ProjectionWrite> operations,
-        CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ApplyAsync(operations, cancellationToken), cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var captured = WorkflowWriteSet.CaptureProjections(operations);
+        return documents.ExecuteAsync(SqlServerStateDocumentStore.WorkflowStateKey, Restore,
+            async engine =>
+            {
+                await engine.ApplyAsync(captured, cancellationToken).ConfigureAwait(false);
+                return true;
+            }, Capture, cancellationToken, beforeLock: (connection, transaction) =>
+                Authority.LockProjectionImportAsync(connection, transaction, captured, cancellationToken));
+    }
 
     public Task<Option<WorkflowProjectionSnapshot>> GetAsync(
         InstanceId instanceId,
