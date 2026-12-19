@@ -31,6 +31,9 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
             return DagStore.AppendAsync(batch, cancellationToken);
         _ = batch.StreamId.InstanceId;
         if (batch.DagRun is not null) throw new InvalidOperationException("Workflow append cannot contain a DAG append.");
+        batch = WorkflowWriteSet.Capture(batch);
+        if (!WorkflowWriteSet.TargetsOnlyStream(batch))
+            return Task.FromResult(InstanceAuthority.Conflict());
         return AppendWorkflowAsync(batch, cancellationToken);
     }
 
@@ -316,17 +319,20 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
                 ? Task.FromResult(new WorkflowProviderMaintenanceResult(WorkflowProviderMaintenanceDisposition.Rejected,
                     WorkflowProviderMaintenanceBlocker.ActiveInstance))
                 : purge ? engine.PurgeForMaintenanceAsync(request, token) : engine.ArchiveForMaintenanceAsync(request, token),
-            Capture, token, beforeLock: async (connection, transaction) =>
+            Capture, token, validate: async (connection, transaction) =>
             {
-                var (locked, now) = await Authority.LockAsync(connection, transaction, request.InstanceId.Value, token)
+                var now = await Authority.TimeAsync(connection, transaction, token).ConfigureAwait(false);
+                allowed = row!.CanMaintain(now);
+            }, beforeLock: async (connection, transaction) =>
+            {
+                (row, _) = await Authority.LockAsync(connection, transaction, request.InstanceId.Value, token)
                     .ConfigureAwait(false);
-                row = locked;
-                allowed = row.CanMaintain(now);
             }, beforeCommit: async (connection, transaction, result) =>
             {
-                if (result.Disposition != WorkflowProviderMaintenanceDisposition.Purged) return;
-                row!.Retire();
-                await Authority.SaveAsync(connection, transaction, row, token).ConfigureAwait(false);
+                if (result.Disposition is not (WorkflowProviderMaintenanceDisposition.Archived or
+                    WorkflowProviderMaintenanceDisposition.Purged)) return;
+                if (result.Disposition == WorkflowProviderMaintenanceDisposition.Purged) row!.Retire();
+                await Authority.SaveAsync(connection, transaction, row!, token).ConfigureAwait(false);
             });
     }
 

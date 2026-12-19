@@ -242,8 +242,12 @@ internal sealed class SqlServerWorkflowStateEngine :
             }
 
             var invalidInboxTransition = batch.InboxOperations.FirstOrDefault(operation =>
-                operation.ExpectedState is { } expected &&
-                (!TryGetInboxOperationRecord(operation, out var existing) || existing.State != expected));
+            {
+                if (!TryGetInboxOperationRecord(operation, out var existing))
+                    return operation.ExpectedState.HasValue || string.IsNullOrWhiteSpace(operation.EnvelopeFingerprint);
+                return !WorkflowWriteSet.OwnsInboxRecord(batch.StreamId.InstanceId, operation, existing) ||
+                    operation.ExpectedState is { } expected && existing.State != expected;
+            });
             if (invalidInboxTransition is not null)
             {
                 var route = batch.InboxRouteMutations.FirstOrDefault()?.Route ??

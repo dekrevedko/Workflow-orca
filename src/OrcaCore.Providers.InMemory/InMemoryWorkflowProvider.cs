@@ -89,6 +89,9 @@ internal sealed partial class InMemoryWorkflowProvider :
             return AppendDagRunAsync(batch, cancellationToken);
         _ = batch.StreamId.InstanceId;
         if (batch.DagRun is not null) throw new InvalidOperationException("A workflow append cannot contain a DAG append.");
+        batch = WorkflowWriteSet.Capture(batch);
+        if (!WorkflowWriteSet.TargetsOnlyStream(batch))
+            return Task.FromResult(InstanceAuthority.Conflict());
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (gate)
@@ -123,8 +126,12 @@ internal sealed partial class InMemoryWorkflowProvider :
             }
 
             var invalidInboxTransition = batch.InboxOperations.FirstOrDefault(operation =>
-                operation.ExpectedState is { } expected &&
-                (!TryGetInboxOperationRecord(operation, out var existing) || existing.State != expected));
+            {
+                if (!TryGetInboxOperationRecord(operation, out var existing))
+                    return operation.ExpectedState.HasValue || string.IsNullOrWhiteSpace(operation.EnvelopeFingerprint);
+                return !WorkflowWriteSet.OwnsInboxRecord(batch.StreamId.InstanceId, operation, existing) ||
+                    operation.ExpectedState is { } expected && existing.State != expected;
+            });
             if (invalidInboxTransition is not null)
             {
                 var route = batch.InboxRouteMutations.FirstOrDefault()?.Route ??

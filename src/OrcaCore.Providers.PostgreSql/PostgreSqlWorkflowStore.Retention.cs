@@ -11,7 +11,7 @@ using OrcaCore.Providers.PostgreSql.Internal;
 
 namespace OrcaCore.Providers.PostgreSql;
 
-internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSource)
+internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSource, RelationalInstanceAuthority authority)
 {
     private const string MaintenanceTableLockSql =
         """
@@ -81,9 +81,7 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(TimeSpan.FromSeconds(10));
         cancellationToken = budget.Token;
-        var authority = new RelationalInstanceAuthority(
-            async ct => await dataSource.OpenConnectionAsync(ct).ConfigureAwait(false), "", true, new());
-        var (row, now) = await authority.LockAsync(connection, transaction,
+        var (row, _) = await authority.LockAsync(connection, transaction,
             request.InstanceId.Value, cancellationToken).ConfigureAwait(false);
         await LockMaintenanceTablesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
 
@@ -107,8 +105,10 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
             return Rejected(WorkflowProviderMaintenanceBlocker.ActiveInstance);
         }
 
+        var now = await authority.TimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         if (!row.CanMaintain(now)) return Rejected(WorkflowProviderMaintenanceBlocker.ActiveInstance);
 
+        await authority.SaveAsync(connection, transaction, row, cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand(
             """
             update orcacore_instance_projections
@@ -150,9 +150,7 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(TimeSpan.FromSeconds(10));
         cancellationToken = budget.Token;
-        var authority = new RelationalInstanceAuthority(
-            async ct => await dataSource.OpenConnectionAsync(ct).ConfigureAwait(false), "", true, new());
-        var (row, now) = await authority.LockAsync(connection, transaction,
+        var (row, _) = await authority.LockAsync(connection, transaction,
             request.InstanceId.Value, cancellationToken).ConfigureAwait(false);
         await LockMaintenanceTablesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
 
@@ -176,6 +174,7 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
             return Rejected(blocker);
         }
 
+        var now = await authority.TimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         if (!row.CanMaintain(now)) return Rejected(WorkflowProviderMaintenanceBlocker.ActiveInstance);
         row.Retire();
         await authority.SaveAsync(connection, transaction, row, cancellationToken).ConfigureAwait(false);

@@ -87,7 +87,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.options.StartIntentConflictRetryLimit);
         projectionStore = new PostgreSqlProjectionStore(dataSource);
         timerScheduler = new PostgreSqlTimerScheduler(dataSource, InstanceAuthorityClock);
-        retentionStore = new PostgreSqlWorkflowRetentionStore(dataSource);
+        retentionStore = new PostgreSqlWorkflowRetentionStore(dataSource, Authority);
     }
 
     /// <summary>
@@ -199,6 +199,9 @@ internal sealed partial class PostgreSqlWorkflowStore :
             return await DagStore.AppendAsync(batch, cancellationToken).ConfigureAwait(false);
         _ = batch.StreamId.InstanceId;
         if (batch.DagRun is not null) throw new InvalidOperationException("Workflow append cannot contain a DAG append.");
+        batch = WorkflowWriteSet.Capture(batch);
+        if (!WorkflowWriteSet.TargetsOnlyStream(batch))
+            return InstanceAuthority.Conflict();
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection
@@ -2580,6 +2583,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     instance_id = coalesce(@target_instance_id, instance_id)
                 where event_id = @event_id
                   and route_kind is distinct from @definition_fanout_route_kind
+                  and instance_id = @instance_id
                   and envelope_fingerprint = @envelope_fingerprint
                   and (@expected_state is null or state = @expected_state);
                 """,
