@@ -803,6 +803,16 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 request.StartIdempotencyKey,
                 cancellationToken).ConfigureAwait(false);
 
+            // A prior key holder may have committed both identities while we waited.
+            // Event identity takes precedence over any incompatible start binding.
+            existingEvent = await ReadInboxRecordAsync(connection, transaction, acceptance.Envelope.EventId, cancellationToken)
+                .ConfigureAwait(false);
+            if (existingEvent.HasValue)
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return ClassifyInboxAcceptance(existingEvent.Value, acceptance.EnvelopeFingerprint);
+            }
+
             var started = await GetStartedAsync(
                 connection,
                 transaction,
@@ -1655,6 +1665,12 @@ internal sealed partial class PostgreSqlWorkflowStore :
         CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        return await ReadInboxRecordAsync(connection, null, eventId, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<Option<InboxRecord>> ReadInboxRecordAsync(
+        NpgsqlConnection connection, NpgsqlTransaction? transaction, EventId eventId, CancellationToken cancellationToken)
+    {
         await using var command = new NpgsqlCommand(
             """
             select
@@ -1684,7 +1700,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             from orcacore_inbox
             where event_id = @event_id;
             """,
-            connection);
+            connection, transaction);
         command.Parameters.AddWithValue("event_id", eventId.Value);
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);

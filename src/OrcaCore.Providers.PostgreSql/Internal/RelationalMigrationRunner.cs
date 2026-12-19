@@ -9,6 +9,13 @@ namespace OrcaCore.Providers.PostgreSql.Internal;
 /// </summary>
 internal static class RelationalMigrationRunner
 {
+    // IF NOT EXISTS alone can race in pg_type. Lock before any DDL or journal read,
+    // on the connection and transaction that will publish that schema change.
+    internal static Task LockSchemaAsync(DbConnection connection, DbTransaction transaction, CancellationToken token) =>
+        connection.ExecuteAsync(new CommandDefinition(
+            "select pg_advisory_xact_lock(hashtext('OrcaCore:bootstrap'), hashtext(current_schema()))",
+            transaction: transaction, cancellationToken: token));
+
     public static async Task ApplyAsync(
         DbConnection connection,
         RelationalMigrationJournal journal,
@@ -26,12 +33,17 @@ internal static class RelationalMigrationRunner
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        await using var transaction = await connection.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        await LockSchemaAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         await connection.ExecuteAsync(new CommandDefinition(
             journal.EnsureJournalSql,
+            transaction: transaction,
             cancellationToken: cancellationToken)).ConfigureAwait(false);
 
         var applied = (await connection.QueryAsync<AppliedRelationalMigration>(new CommandDefinition(
                 journal.SelectAppliedMigrationsSql,
+                transaction: transaction,
                 cancellationToken: cancellationToken)).ConfigureAwait(false))
             .ToDictionary(migration => migration.MigrationId, migration => migration.ContentHash, StringComparer.Ordinal);
 
@@ -48,9 +60,6 @@ internal static class RelationalMigrationRunner
                 continue;
             }
 
-            await using var transaction = await connection
-                .BeginTransactionAsync(cancellationToken)
-                .ConfigureAwait(false);
             await connection.ExecuteAsync(new CommandDefinition(
                 migration.Sql,
                 transaction: transaction,
@@ -65,7 +74,7 @@ internal static class RelationalMigrationRunner
                 },
                 transaction,
                 cancellationToken: cancellationToken)).ConfigureAwait(false);
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 }

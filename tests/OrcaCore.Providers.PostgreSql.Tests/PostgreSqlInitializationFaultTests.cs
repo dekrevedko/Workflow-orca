@@ -108,26 +108,21 @@ public sealed class PostgreSqlInitializationFaultTests
                 Assert.NotEqual(holder, r.GetProperty("pid").GetInt32());
                 Assert.False(string.IsNullOrEmpty(r.GetProperty("virtualtransaction").GetString()));
                 Assert.False(string.IsNullOrEmpty(r.GetProperty("xact_start").GetString()));
-                Assert.Contains("create table if not exists " + selected, r.GetProperty("query").GetString()!, StringComparison.OrdinalIgnoreCase);
             });
-            var tables = await RowsAsync(controller, "select tablename from pg_tables where schemaname=@schema", schema, token);
-            if (schedule == "JournalCreation") Assert.Empty(tables);
-            else
-            {
-                Assert.Single(tables); Assert.Contains("orcacore_schema_migrations", tables[0], StringComparison.Ordinal);
-                Assert.Equal(0L, await Sql($"select count(*) from {schema}.orcacore_schema_migrations"));
-            }
+            var leader = parsed.Single(r => r.GetProperty("application_name").GetString() == tags[0]);
+            var follower = parsed.Single(r => r.GetProperty("application_name").GetString() == tags[1]);
+            Assert.Contains("create table if not exists " + selected, leader.GetProperty("query").GetString()!, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("pg_advisory_xact_lock(hashtext('OrcaCore:bootstrap')", follower.GetProperty("query").GetString()!);
+            Assert.Equal($"{{{holder}}}", leader.GetProperty("blockers").GetString());
+            Assert.Equal($"{{{leader.GetProperty("pid").GetInt32()}}}", follower.GetProperty("blockers").GetString());
+            // Journal and schema now become visible together.
+            Assert.Empty(await RowsAsync(controller, "select tablename from pg_tables where schemaname=@schema", schema, token));
             await Sql($"select pg_advisory_unlock({key})"); held = false;
             var outcomes = await Task.WhenAll(a, b);
-            Assert.True(outcomes.Any(e => e is null), "At least one actual first initialization must succeed.");
-            var logs = await database.GetLogsAsync(ct: token);
-            var readiness = new[] { first.Ready, second.Ready };
-            var nativeErrors = outcomes.Select((e, i) => Describe(e, tags[i], namespaceId, logs.Stderr + logs.Stdout, readiness[i])).ToArray();
-            for (var i = 0; i < outcomes.Length; i++)
-            {
-                Assert.Equal(outcomes[i] is null, readiness[i]);
-                if (outcomes[i] is not null) AssertAllowedLoser(outcomes[i]!, tags[i], namespaceId, logs.Stderr + logs.Stdout);
-            }
+            Assert.All(outcomes, error => Assert.Null(error));
+            Assert.True(first.Ready);
+            Assert.True(second.Ready);
+            var nativeErrors = tags.Select(tag => new { tag, ready = true, outcome = "Ready" }).ToArray();
             // Both actual starts are joined and roots stopped before the cold retry/reference hosts.
             await first.DisposeAsync(); await second.DisposeAsync();
             await using (var healthy = new HostRoot(s => s.AddOrcaCorePostgreSqlDurableProvider(new(database.GetConnectionString(), reference))))
@@ -160,7 +155,9 @@ public sealed class PostgreSqlInitializationFaultTests
                       l.virtualtransaction,pg_blocking_pids(a.pid)::text blockers
                     from pg_stat_activity a join pg_locks l on l.pid=a.pid and l.locktype='advisory' and not l.granted
                     where a.application_name in ('{tags[0]}','{tags[1]}') and a.wait_event='advisory'
-                      and l.mode='ShareLock' and l.objid={key} and {holder}=any(pg_blocking_pids(a.pid))
+                      and ((a.application_name='{tags[0]}' and l.mode='ShareLock' and l.objid={key} and {holder}=any(pg_blocking_pids(a.pid)))
+                        or (a.application_name='{tags[1]}' and l.mode='ExclusiveLock'
+                            and l.classid=hashtext('OrcaCore:bootstrap')::oid and l.objid=hashtext('{schema}')::oid))
                     """, schema, token);
                 if (rows.Length == count) return rows;
                 if (a?.IsCompleted == true || b?.IsCompleted == true) throw new InvalidOperationException("P03 initializer completed before its required native barrier.");
@@ -172,45 +169,6 @@ public sealed class PostgreSqlInitializationFaultTests
     private static PostgreSqlContainer Database() => new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("orcacore").WithUsername("orcacore").WithPassword("orcacore")
         .WithCommand("-c", "log_line_prefix=%a %p ", "-c", "log_error_verbosity=verbose", "-c", "log_min_error_statement=error").Build();
-
-    private static object Describe(Exception? error, string tag, long namespaceId, string log, bool ready) => error is PostgresException pg
-        ? new { tag, namespaceId, ready, outcome = "NativeFailure", pg.SqlState, pg.MessageText, pg.Detail, pg.ConstraintName, pg.TableName, pg.SchemaName,
-            failure = ErrorBlock(tag, pg, log) }
-        : (object)new { tag, ready, outcome = error is null ? "Ready" : error.ToString() };
-
-    private sealed record NativeErrorBlock(int Pid, string Statement, string[] Lines);
-    private static NativeErrorBlock ErrorBlock(string tag, PostgresException error, string log)
-    {
-        var lines = log.Split('\n').Select(l => Regex.Replace(l, @"^\S+Z ", "")).ToArray();
-        var start = lines.Select((l, i) => (Line: l, Index: i)).Where(p => Regex.IsMatch(p.Line,
-            "^" + Regex.Escape(tag) + @" \d+ ERROR:  " + error.SqlState + ": " + Regex.Escape(error.MessageText) + "$" )).ToArray();
-        var header = Assert.Single(start);
-        var pid = int.Parse(header.Line.Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture);
-        var prefix = tag + " " + pid + " ";
-        var block = lines.Skip(header.Index).TakeWhile((l, index) => index == 0 || l.StartsWith(prefix, StringComparison.Ordinal) || l.StartsWith('\t')).ToArray();
-        Assert.Contains(prefix + "DETAIL:  " + error.Detail, block);
-        var statement = Assert.Single(block, l => l.StartsWith(prefix + "STATEMENT:  ", StringComparison.Ordinal))[(prefix.Length + 12)..];
-        return new(pid, statement, block);
-    }
-    private static void AssertAllowedLoser(Exception error, string tag, long namespaceId, string log)
-    {
-        var pg = Assert.IsType<PostgresException>(error);
-        var block = ErrorBlock(tag, pg, log);
-        var known = pg.SqlState == "23505" && pg.ConstraintName == "orcacore_schema_migrations_pkey" &&
-            pg.SchemaName == "p03_target" && pg.TableName == "orcacore_schema_migrations" &&
-            pg.Detail == "Key (migration_id)=(001_initial) already exists." &&
-            block.Statement.StartsWith("insert into orcacore_schema_migrations ", StringComparison.OrdinalIgnoreCase);
-        if (pg.SqlState == "23505" && pg.ConstraintName is "pg_type_typname_nsp_index" or "pg_class_relname_nsp_index")
-        {
-            // Only genuinely observed creation collisions, bound to this losing backend's
-            // statement and exact native target/namespace, earn an allowed-loser outcome.
-            var target = Regex.Match(block.Statement, @"^create table if not exists (orcacore_schema_migrations|orcacore_events) \(", RegexOptions.IgnoreCase);
-            var columns = pg.ConstraintName == "pg_type_typname_nsp_index" ? "typname, typnamespace" : "relname, relnamespace";
-            known = target.Success && pg.SchemaName == "pg_catalog" && pg.TableName == (columns.StartsWith("typ", StringComparison.Ordinal) ? "pg_type" : "pg_class") &&
-                pg.Detail == $"Key ({columns})=({target.Groups[1].Value}, {namespaceId}) already exists.";
-        }
-        Assert.True(known, "[P03.NativeLoser] Unclassified first-start outcome: " + pg);
-    }
 
     private static void AssertDeclarations(SortedDictionary<string, string[]> catalog)
     {

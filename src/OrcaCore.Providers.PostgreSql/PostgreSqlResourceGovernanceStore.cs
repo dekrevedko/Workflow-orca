@@ -371,6 +371,8 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
             await using var connection = await dataSource
                 .OpenConnectionAsync(cancellationToken)
                 .ConfigureAwait(false);
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            await Internal.RelationalMigrationRunner.LockSchemaAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
             await using var command = new NpgsqlCommand(
                 """
                 create table if not exists orcacore_resource_governance_streams (
@@ -388,8 +390,9 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
                     primary key (partition_id, sequence)
                 );
                 """,
-                connection);
+                connection, transaction);
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             Volatile.Write(ref initialized, 1);
         }
         finally

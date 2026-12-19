@@ -141,28 +141,16 @@ def validate_initialization_output(text, provider, name, require):
             require(all(b == data['holder'] or blockers.get(b) == data['holder'] for b in blockers.values()), 'P03 native SQL blocker chain mismatch')
         else:
             target = 'orcacore_schema_migrations' if schedule == 'JournalCreation' else 'orcacore_events'
-            require(len({s['virtualtransaction'] for s in samples}) == 2 and all(s['virtualtransaction'] and s['xact_start'] and
-                    s['wait_event'] == 'advisory' and 'create table if not exists ' + target in s['query'] and
-                    data['holder'] in [int(v) for v in re.findall(r'\d+', s['blockers'])] for s in samples), 'P03 native PG barrier mismatch')
+            leader, follower = sorted(samples, key=lambda row: row[tag_key])
+            require(len({s['virtualtransaction'] for s in samples}) == 2 and
+                    all(s['virtualtransaction'] and s['xact_start'] and s['wait_event'] == 'advisory' for s in samples) and
+                    'create table if not exists ' + target in leader['query'].lower() and
+                    "pg_advisory_xact_lock(hashtext('OrcaCore:bootstrap'), hashtext(current_schema()))" in follower['query'] and
+                    leader['blockers'] == '{' + str(data['holder']) + '}' and
+                    follower['blockers'] == '{' + str(leader['pid']) + '}', 'P03 native PG barrier mismatch')
             outcomes = data['nativeErrors']
-            require(len(outcomes) == 2 and {e['tag'] for e in outcomes} == {s[tag_key] for s in samples} and any(e['outcome'] == 'Ready' for e in outcomes), 'P03 first-start outcomes mismatch')
-            for e in outcomes:
-                require(e['ready'] is (e['outcome'] == 'Ready'), 'P03 first-start readiness mismatch')
-                if e['outcome'] != 'Ready':
-                    failure = e['failure']; stmt = failure['statement']
-                    require(e['outcome'] == 'NativeFailure' and e['sqlState'] == '23505' and failure['pid'] > 0 and
-                            e['tag'] + ' ' + str(failure['pid']) + ' STATEMENT:  ' + stmt in failure['lines'] and
-                            e['tag'] + ' ' + str(failure['pid']) + ' ERROR:  ' + e['sqlState'] + ': ' + e['messageText'] in failure['lines'] and
-                            e['tag'] + ' ' + str(failure['pid']) + ' DETAIL:  ' + e['detail'] in failure['lines'], 'P03 native PG error attribution mismatch')
-                    if e['constraintName'] == 'orcacore_schema_migrations_pkey':
-                        require(e['schemaName'] == 'p03_target' and e['tableName'] == 'orcacore_schema_migrations' and
-                                e['detail'] == 'Key (migration_id)=(001_initial) already exists.' and stmt.lower().startswith('insert into orcacore_schema_migrations '), 'P03 native PG journal loser mismatch')
-                    else:
-                        require(e['constraintName'] in ['pg_type_typname_nsp_index', 'pg_class_relname_nsp_index'], 'P03 unclassified native PG loser')
-                        obj = re.match(r'^create table if not exists (orcacore_schema_migrations|orcacore_events) \(', stmt, re.I)
-                        columns, table = ('typname, typnamespace', 'pg_type') if e['constraintName'] == 'pg_type_typname_nsp_index' else ('relname, relnamespace', 'pg_class')
-                        require(obj is not None and e['schemaName'] == 'pg_catalog' and e['tableName'] == table and
-                                e['detail'] == f"Key ({columns})=({obj[1]}, {data['namespaceId']}) already exists.", 'P03 native PG catalog loser mismatch')
+            require(len(outcomes) == 2 and {e['tag'] for e in outcomes} == {s[tag_key] for s in samples} and
+                    all(e['outcome'] == 'Ready' and e['ready'] is True for e in outcomes), 'P03 first-start outcomes mismatch')
         cold = data['cold']
         require(all(type(cold[key]) is int for key in ['effects', 'evaluationsAfterTerminalRetry', 'version']) and
                 cold['ready'] is True and cold['coldReaderReady'] is True and cold['input'] == 41 and cold['output'] == 42 and
