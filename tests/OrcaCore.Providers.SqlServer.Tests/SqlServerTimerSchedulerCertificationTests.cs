@@ -42,27 +42,55 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
         await InstanceOwnerTests.VerifyDeadlockRecoveryAsync((IWorkflowEventStore)CreateTimerScheduler(),
             async (id, update) =>
             {
-                // Hold S while the provider holds U. Each then needs a lock
-                // incompatible with the other. SQL Server must abort the provider.
-                await using var peer = new SqlConnection(container.ConnectionString);
-                await peer.OpenAsync(ct);
-                await using var transaction = (SqlTransaction)await peer.BeginTransactionAsync(ct);
-                var table = SqlServerSchema.QuoteSchema(schema) + ".orcacore_instance_authority";
-                await using var read = new SqlCommand($"set deadlock_priority high; select payload from {table} " +
-                    "with (holdlock, rowlock) where instance_id=@id", peer, transaction);
-                read.Parameters.AddWithValue("@id", id);
-                Assert.NotNull(await read.ExecuteScalarAsync(ct));
-                await using var upgrade = new SqlCommand($"select payload from {table} " +
-                    "with (updlock, rowlock) where instance_id=@id", peer, transaction);
-                upgrade.Parameters.AddWithValue("@id", id);
-                Task<object?>? competing = null;
-                var error = await Assert.ThrowsAsync<SqlException>(() =>
-                    update(() => competing = upgrade.ExecuteScalarAsync(ct)));
-                Assert.Equal(1205, error.Number);
-                Assert.NotNull(competing);
-                Assert.NotNull(await competing);
-                await transaction.CommitAsync(ct);
+                // The provider's five-second command timeout can beat an idle
+                // deadlock monitor. First run a raw read-only conversion cycle
+                // with the normal client timeout. Then require a second, real
+                // 1205 on the provider. A timeout never counts as a deadlock.
+                await ForceConflictAsync(id, async collide =>
+                {
+                    await using var probe = new SqlConnection(container.ConnectionString);
+                    await probe.OpenAsync(ct);
+                    await using var tx = (SqlTransaction)await probe.BeginTransactionAsync(ct);
+                    await ReadLockedAsync(probe, tx, id, "updlock", ct);
+                    collide();
+                    await ReadLockedAsync(probe, tx, id, "xlock", ct);
+                }, ct);
+                await ForceConflictAsync(id, update, ct);
             }, ct);
+    }
+
+    private async Task ForceConflictAsync(Guid id, Func<Action, Task> update, CancellationToken ct)
+    {
+        // The peer holds S while the writer holds U. Both seek conversion.
+        await using var peer = new SqlConnection(container.ConnectionString);
+        await peer.OpenAsync(ct);
+        await using var tx = (SqlTransaction)await peer.BeginTransactionAsync(ct);
+        await using var priority = new SqlCommand("set deadlock_priority high", peer, tx);
+        await priority.ExecuteNonQueryAsync(ct);
+        await ReadLockedAsync(peer, tx, id, "holdlock", ct);
+        Task? competing = null;
+        Exception? failure;
+        try
+        {
+            failure = await Record.ExceptionAsync(() =>
+                update(() => competing = ReadLockedAsync(peer, tx, id, "updlock", ct)));
+        }
+        finally
+        {
+            if (competing is not null) await competing;
+        }
+        Assert.NotNull(competing);
+        Assert.Equal(1205, Assert.IsType<SqlException>(failure).Number);
+        await tx.CommitAsync(ct);
+    }
+
+    private async Task ReadLockedAsync(SqlConnection connection, SqlTransaction tx, Guid id, string hint, CancellationToken ct)
+    {
+        var table = SqlServerSchema.QuoteSchema(schema) + ".orcacore_instance_authority";
+        await using var read = new SqlCommand($"select payload from {table} with ({hint}, rowlock) " +
+            "where instance_id=@id", connection, tx);
+        read.Parameters.AddWithValue("@id", id);
+        Assert.NotNull(await read.ExecuteScalarAsync(ct));
     }
 
     [Fact]
