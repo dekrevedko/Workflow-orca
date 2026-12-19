@@ -103,7 +103,8 @@ public sealed class HostedPolicyTests
             await barrier.EightEntered.Task.WaitAsync(ct);
             // Keep all eight bodies occupied through the five-second recovery
             // scan. A separate recovery budget would admit the ninth early.
-            await Task.WhenAny(barrier.Overflow.Task, Task.Delay(TimeSpan.FromSeconds(6), ct));
+            var scanTimeProvider = host.Services.GetRequiredService<TimeProvider>();
+            await Task.WhenAny(barrier.Overflow.Task, Task.Delay(TimeSpan.FromSeconds(6), scanTimeProvider, ct));
             barrier.Resume.TrySetResult();
             Assert.Equal(Enumerable.Range(0, 9), await Task.WhenAll(outputs).WaitAsync(ct));
             Assert.Equal(8, barrier.Peak);

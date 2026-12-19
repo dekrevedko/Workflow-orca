@@ -26,6 +26,15 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
 
     [Fact]
     [Trait("AC", "AC-648")]
+    public async Task BlockedOwnerRenewalTimesOutAndCannotReviveAfterTakeover()
+    {
+        var peer = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
+        await InstanceOwnerTests.VerifyBlockedRenewalAsync((IWorkflowEventStore)CreateTimerScheduler(),
+            peer, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-648")]
     public async Task CompetingStoresRejectExpiredExecutionAuthority()
     {
         var peer = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);

@@ -184,12 +184,7 @@ public static class DurableLifecycleOwnershipCertification
             {
                 var reopened = await b.Facade.Register(definition).GetHandleOrThrow().GetInstanceAsync(id, token);
                 (await CompleteOutput(reopened, clock, token)).Should().Be(99);
-                while (!settled.Task.IsCompleted)
-                {
-                    token.ThrowIfCancellationRequested();
-                    clock.Inner.Advance(TimeSpan.FromSeconds(1));
-                    await Task.WhenAny(settled.Task, Task.Delay(20, token));
-                }
+                await AdvanceUntilAsync(settled.Task, clock, token);
                 var attempts = b.Outbox.Claims.Where(v => v.OutboxRecordId == signal.OutboxRecordId).ToArray();
                 attempts.Should().NotBeEmpty();
                 attempts.Select(v => v.DispatchAttempt).Should().Equal(Enumerable.Range(1, attempts.Length));
@@ -216,13 +211,21 @@ public static class DurableLifecycleOwnershipCertification
     private static async Task<int> CompleteOutput(WorkflowInstanceHandle<int> handle, Clock clock, CancellationToken token)
     {
         var output = handle.WaitForOutputAsync(token).AsTask();
-        while (!output.IsCompleted) { clock.Inner.Advance(TimeSpan.FromSeconds(1)); await Task.WhenAny(output, Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, token)); token.ThrowIfCancellationRequested(); }
+        await AdvanceUntilAsync(output, clock, token);
         return await output;
     }
-    private static async Task Entered(Actor actor, Clock clock, CancellationToken token)
+    private static Task Entered(Actor actor, Clock clock, CancellationToken token) =>
+        AdvanceUntilAsync(actor.Recorder.Entered.Task, clock, token);
+
+    private static async Task AdvanceUntilAsync(Task signal, Clock clock, CancellationToken token)
     {
-        while (!actor.Recorder.Entered.Task.IsCompleted) { clock.Inner.Advance(TimeSpan.FromSeconds(1)); await Task.WhenAny(actor.Recorder.Entered.Task, Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, token)); token.ThrowIfCancellationRequested(); }
-        await actor.Recorder.Entered.Task;
+        while (!signal.IsCompleted)
+        {
+            token.ThrowIfCancellationRequested();
+            clock.Inner.Advance(TimeSpan.FromSeconds(1));
+            await Task.WhenAny(signal, Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, token));
+        }
+        await signal;
     }
     private static async Task TerminalCleanup(Actor a, Actor b, WorkflowInstanceHandle<int> handle, InstanceId id, EventId eventId,
         WorkflowEventContract contract, CorrelationId correlation, Clock clock, CancellationToken token)

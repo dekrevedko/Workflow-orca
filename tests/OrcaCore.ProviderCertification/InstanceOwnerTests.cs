@@ -147,6 +147,65 @@ public static class InstanceOwnerTests
         time.TestUtcNow = () => target;
     }
 
+    public static async Task VerifyBlockedRenewalAsync(IWorkflowEventStore holder,
+        IWorkflowEventStore requester, CancellationToken token)
+    {
+        using var guard = CancellationTokenSource.CreateLinkedTokenSource(token);
+        guard.CancelAfter(TimeSpan.FromSeconds(45));
+        var ct = guard.Token;
+        var first = Assert.IsAssignableFrom<IInstanceAuthorityStore>(holder);
+        var second = Assert.IsAssignableFrom<IInstanceAuthorityStore>(requester);
+        var clockA = Assert.IsAssignableFrom<IFencedTimerScheduler>(holder).InstanceAuthorityClock;
+        var clockB = Assert.IsAssignableFrom<IFencedTimerScheduler>(requester).InstanceAuthorityClock;
+        var originalA = clockA.TestUtcNow;
+        var originalB = clockB.TestUtcNow;
+        var now = DateTimeOffset.UtcNow;
+        clockA.TestUtcNow = clockB.TestUtcNow = () => now;
+        var id = Guid.NewGuid();
+        var locked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var unlock = new ManualResetEventSlim();
+        try
+        {
+            var grant = Assert.IsType<ExecutionGrant>(await second.UpdateAuthorityAsync(id,
+                (row, time) => row.Take(Guid.NewGuid(), "holder", time, InstanceControl.None), ct));
+            // The callback is entered after acquiring the real database row lock.
+            var exclusion = Task.Run(async () => await first.UpdateAuthorityAsync(id, (row, _) =>
+            {
+                locked.TrySetResult();
+                unlock.Wait(ct);
+                return row.Current;
+            }, ct), ct);
+            try
+            {
+                await locked.Task.WaitAsync(ct);
+                var attempted = false;
+                var elapsed = System.Diagnostics.Stopwatch.StartNew();
+                await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(async () =>
+                    await second.UpdateAuthorityAsync(id, (row, time) =>
+                    {
+                        attempted = true;
+                        return row.Renew(grant, time);
+                    }, ct));
+                Assert.False(attempted);
+                Assert.InRange(elapsed.Elapsed, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(15));
+                Assert.False(ct.IsCancellationRequested);
+            }
+            finally { unlock.Set(); }
+            Assert.Equal(grant, await exclusion.WaitAsync(ct));
+            now = now.AddSeconds(30);
+            var successor = Assert.IsType<ExecutionGrant>(await first.UpdateAuthorityAsync(id,
+                (row, time) => row.Take(grant.Boot, "holder", time, InstanceControl.None), ct));
+            Assert.Equal(grant.Epoch + 1, successor.Epoch);
+            Assert.Null(await second.UpdateAuthorityAsync(id, (row, time) => row.Renew(grant, time), ct));
+            Assert.False(await second.UpdateAuthorityAsync(id, (row, time) => row.Release(grant, time, false), ct));
+        }
+        finally
+        {
+            clockA.TestUtcNow = originalA;
+            clockB.TestUtcNow = originalB;
+        }
+    }
+
     public static async Task VerifyStoreAsync(IWorkflowEventStore store, CancellationToken token,
         IWorkflowEventStore? peer = null, IDurableResourceGovernanceStore? governance = null)
     {

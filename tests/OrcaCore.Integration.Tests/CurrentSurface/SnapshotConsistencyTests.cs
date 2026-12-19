@@ -119,7 +119,7 @@ public sealed class SnapshotConsistencyTests
         while (initial.ActiveWaits.Count == 0 &&
                initial.Status is WorkflowInstanceStatus.Pending or WorkflowInstanceStatus.Running)
         {
-            await Task.Delay(20, ct);
+            ct.ThrowIfCancellationRequested();
             initial = await handle.GetSnapshotAsync(ct);
         }
         var before = Assert.Single(initial.ActiveWaits);

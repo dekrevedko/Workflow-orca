@@ -36,6 +36,16 @@ public sealed class PostgreSqlTimerSchedulerCertificationTests : TimerSchedulerC
 
     [Fact]
     [Trait("AC", "AC-648")]
+    public async Task BlockedOwnerRenewalTimesOutAndCannotReviveAfterTakeover()
+    {
+        await using var peer = new PostgreSqlWorkflowStore(container.GetConnectionString());
+        await peer.InitializeAsync(TestContext.Current.CancellationToken);
+        await InstanceOwnerTests.VerifyBlockedRenewalAsync((IWorkflowEventStore)CreateTimerScheduler(),
+            peer, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-648")]
     public async Task CompetingStoresRejectExpiredExecutionAuthority()
     {
         await using var peer = new PostgreSqlWorkflowStore(container.GetConnectionString());
