@@ -112,24 +112,32 @@ public static partial class DurableResourceGrantRaceCertification
         var resizer = competing.GetRequiredService<IDurableResourcePoolManagement>();
         var applied = Assert.IsType<DurableResourcePoolResizeResult.Applied>(
             await resizer.ResizeAsync(slot, 2, ResourcePoolOperationId.Create("race"), ct));
-        Assert.Equal(2, applied.Snapshot.ReservedUnits);
         var final = (await pools.GetPoolAsync("slot", ct)).Value;
-        final.HeldTickets.Should().HaveCount(2);
-        var successor = Assert.Single(final.HeldTickets, t => t.HolderInstanceId.Equals(follower));
+        Assert.Equal(1, reads);
         if (schedule == ResizeRace.OwnerCancels)
         {
-            // The retry rejects the stopped head at its control record before
-            // fetching the now ineligible checkpoint a second time.
-            Assert.Equal(1, reads);
-            Assert.Equal(1, applied.Snapshot.QueuedRequestCount);
-            Assert.Equal(queued.QueuedWaiters[0].WaiterId, Assert.Single(final.QueuedWaiters).WaiterId);
-            Assert.Equal(held.TicketId, Assert.Single(final.HeldTickets, t => t.HolderInstanceId.Equals(blocker)).TicketId);
-            Assert.Equal(held.ProviderGeneration + 1, successor.ProviderGeneration);
+            // Revalidation sees the control without rereading the checkpoint.
+            // Neither position moves until a new owner withdraws the first.
+            Assert.Equal(1, applied.Snapshot.ReservedUnits);
+            Assert.Equal(2, applied.Snapshot.QueuedRequestCount);
+            Assert.Equal(queued.QueuedWaiters.Select(w => w.WaiterId), final.QueuedWaiters.Select(w => w.WaiterId));
+            Assert.Equal(held, Assert.Single(final.HeldTickets));
             Assert.Equal(baseline + 1, (await governance.LoadLatestAsync(partition, ct)).Version);
+            await runtime.DriveAsync(owner, ct);
+            Assert.Equal(WorkflowInstanceStatus.Cancelled, (await events.LoadCheckpointAsync(owner, ct)).Value.Status);
+            final = (await pools.GetPoolAsync("slot", ct)).Value;
+            Assert.Empty(final.QueuedWaiters);
+            final.HeldTickets.Should().HaveCount(2);
+            var successor = Assert.Single(final.HeldTickets, t => t.HolderInstanceId.Equals(follower));
+            Assert.Equal(held, Assert.Single(final.HeldTickets, t => t.HolderInstanceId.Equals(blocker)));
+            Assert.Equal(held.ProviderGeneration + 1, successor.ProviderGeneration);
+            Assert.Equal(baseline + 2, (await governance.LoadLatestAsync(partition, ct)).Version);
         }
         else
         {
-            Assert.Equal(1, reads);
+            Assert.Equal(2, applied.Snapshot.ReservedUnits);
+            final.HeldTickets.Should().HaveCount(2);
+            var successor = Assert.Single(final.HeldTickets, t => t.HolderInstanceId.Equals(follower));
             Assert.Equal(0, applied.Snapshot.QueuedRequestCount);
             Assert.Empty(final.QueuedWaiters);
             Assert.NotNull(transferred);

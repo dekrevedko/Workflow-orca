@@ -425,6 +425,15 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                     throw new InvalidOperationException("Lease closure conflicts with current reservation identity.");
             }
 
+            // A holder key is observable in pool diagnostics. It is not an
+            // execution grant. The append fence validates the captured grant
+            // again under the provider lock, including after a takeover.
+            if (GovernanceFence.Owner.Value?.Instance != request.HolderInstanceId.Value &&
+                (closingToken is not null ||
+                 FindWaiter(state, request.HolderInstanceId, request.HolderKey)?.ProtectionToken is not null ||
+                 TicketsFor(state, request.HolderInstanceId, request.HolderKey).Any(t => t.ProtectionToken is not null)))
+                throw new InvalidOperationException("A scoped release requires the workflow execution grant.");
+
             var admissions = await ReadWaiterAdmissionsAsync(state, cancellationToken).ConfigureAwait(false);
             var (working, released, granted) = ReleaseHolder(
                 state,
@@ -611,6 +620,18 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
             {
                 return;
             }
+
+            // A released ticket can precede the matching workflow commit.
+            // Retirement is irreversible, so a successful check stays valid
+            // through the governance compare-and-append and its retries.
+            if ((removedTokens.Count != 0 ||
+                 state.ReservationProvenance.Any(p => p.InstanceId == instance) ||
+                 state.OwnershipConfirmations.Any(p => p.InstanceId == instance)) &&
+                ((authorityPort ?? workflows as IInstanceAuthorityStore) is not { } authority ||
+                 !await authority.UpdateAuthorityAsync(instanceId.Value,
+                     (row, _) => row.Purged && row.Partition == options.PartitionId.Value,
+                     cancellationToken).ConfigureAwait(false)))
+                throw new InvalidOperationException("Scoped release evidence must survive until workflow retirement.");
 
             var updated = state with
             {
@@ -1404,7 +1425,9 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
             {
                 ReleaseEvidence =
                 [
+                    // Reusing a holder key cannot overwrite an earlier scoped receipt.
                     .. working.ReleaseEvidence.Where(candidate =>
+                        candidate.ProtectionToken is not null ||
                         !string.Equals(
                             candidate.InstanceId,
                             holderInstanceId.ToString(),
