@@ -117,3 +117,25 @@ package job was cancelled during testing. It is excluded from promotion.
 - Keep the original sources, failed trials and checksums. Qualify a single
   combined archive after the remaining fixes. Throughput, p95 and restore
   duration are advisory for 1.0. Restore, drain and correctness remain required.
+
+## Follow-up on the combined packages
+
+[Archive 6d444cb5](../correctness/README.md) exposed two more places where
+one observation omitted facts needed for the decision.
+
+- **#114 and inherited contracts.** A reflected list of properties and fields
+  on the most derived type excludes private base members, even when the
+  serializer includes them. Distinct members can also share one JSON name.
+  On reflection-capable JIT hosts, inspect each declaring level and group
+  true overrides by the base getter. Reject conflicting names before a
+  start or event can consume them. Explicit aliases can keep both members.
+  `NestedFieldContractTests` checks private members, ignored overrides,
+  hidden members, aliases, event admission and start identity. The limits on
+  inspection when reflection is disabled still apply.
+- **#90 and connection lifetime.** A retained session can outlive the
+  backend that provided it. If a reused session fails transiently while
+  idle, retire it before one fresh lock attempt. At this point no step
+  has entered. Any active owner makes this unsafe. Signal all affected
+  owners and require new admission. `ActivitySessionRecoveryTests` checks
+  unrelated starts and key replay. `PostgreSqlActivitySessionTests` checks
+  both active owners, stale disposal and shutdown.

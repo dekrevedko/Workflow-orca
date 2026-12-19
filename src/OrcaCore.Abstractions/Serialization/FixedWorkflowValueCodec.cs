@@ -154,7 +154,7 @@ internal static class FixedWorkflowValueCodec
             // has been removed. Only inspect fields when both features exist.
             if (JsonSerializer.IsReflectionEnabledByDefault &&
                 global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.DynamicCodeEnabled)
-                ValidatePublicFields(type);
+                _ = DeclaredJsonMembers(type);
             System.Text.Json.Serialization.Metadata.JsonTypeInfo info;
             try { info = options.GetTypeInfo(type); }
             catch (NotSupportedException) { return true; } // ResolveContract supplies SFE-TYPE-003; never discover missing members.
@@ -227,7 +227,7 @@ internal static class FixedWorkflowValueCodec
                 return true;
             }
 
-            ValidatePublicFields(declaredType);
+            var members = DeclaredJsonMembers(declaredType);
             foreach (var derivedType in declaredType
                          .GetCustomAttributes<JsonDerivedTypeAttribute>(inherit: false)
                          .Select(attribute => attribute.DerivedType))
@@ -238,33 +238,10 @@ internal static class FixedWorkflowValueCodec
                 }
             }
 
-            foreach (var property in declaredType.GetProperties(
-                         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            foreach (var (member, memberType) in members)
             {
-                if (!IsSerializedProperty(property))
-                {
-                    continue;
-                }
-
-                if (!HasOnlyProductOwnedConverter(property, declaredType) ||
-                    !IsSupportedDeclaredType(property.PropertyType, activeTypes))
-                {
-                    return false;
-                }
-            }
-
-            foreach (var field in declaredType.GetFields(
-                         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
-            {
-                if (field.GetCustomAttribute<JsonIncludeAttribute>(inherit: false) is null ||
-                    field.GetCustomAttribute<JsonIgnoreAttribute>(inherit: false)?.Condition ==
-                    JsonIgnoreCondition.Always)
-                {
-                    continue;
-                }
-
-                if (!HasOnlyProductOwnedConverter(field, declaredType) ||
-                    !IsSupportedDeclaredType(field.FieldType, activeTypes))
+                if (!HasOnlyProductOwnedConverter(member, declaredType) ||
+                    !IsSupportedDeclaredType(memberType, activeTypes))
                 {
                     return false;
                 }
@@ -278,15 +255,46 @@ internal static class FixedWorkflowValueCodec
         }
     }
 
-    // Comparing two encodings cannot detect a member that was omitted both times.
-    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("JIT workflow field discovery needs untrimmed member metadata.")]
-    private static void ValidatePublicFields(Type type)
+    // Compare the declared contract before serialization. Byte replay cannot
+    // expose a member lost on both writes. Walk each level for private includes
+    // and hidden members, collapsing only real overrides (including ignored ones).
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("JIT workflow member discovery needs untrimmed member metadata.")]
+    private static List<(MemberInfo Member, Type Type)> DeclaredJsonMembers(Type type)
     {
-        foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public))
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public |
+            BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        var members = new List<(MemberInfo, Type)>();
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var getters = new HashSet<MethodInfo>();
+        for (var owner = type; owner is not null && owner != typeof(object); owner = owner.BaseType)
         {
-            if (!field.IsDefined(typeof(JsonIncludeAttribute), inherit: false) &&
-                field.GetCustomAttribute<JsonIgnoreAttribute>(inherit: false)?.Condition != JsonIgnoreCondition.Always)
-                throw OmittedField(type, field.Name);
+            foreach (var property in owner.GetProperties(flags))
+            {
+                if (property.GetMethod is { IsVirtual: true } getter && !getters.Add(getter.GetBaseDefinition()))
+                    continue;
+                if (IsSerializedProperty(property)) Add(property, property.PropertyType);
+            }
+
+            foreach (var field in owner.GetFields(flags))
+            {
+                if (field.GetCustomAttribute<JsonIgnoreAttribute>(inherit: false)?.Condition == JsonIgnoreCondition.Always)
+                    continue;
+                if (field.IsDefined(typeof(JsonIncludeAttribute), inherit: false))
+                    Add(field, field.FieldType);
+                else if (field.IsPublic)
+                    throw OmittedField(owner, field.Name);
+            }
+        }
+
+        return members;
+
+        void Add(MemberInfo member, Type memberType)
+        {
+            var name = member.GetCustomAttribute<JsonPropertyNameAttribute>(inherit: false)?.Name ?? member.Name;
+            if (!names.Add(name))
+                throw new global::OrcaCore.Internal.WorkflowJsonContractException("SFE-TYPE-002",
+                    $"Members of '{type.FullName}' share JSON name '{name}'. Assign distinct names with [JsonPropertyName].");
+            members.Add((member, memberType));
         }
     }
 

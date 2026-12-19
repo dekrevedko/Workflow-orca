@@ -5,12 +5,12 @@
     {
       "id": "OrcaCore",
       "project": "src/OrcaCore.Abstractions/OrcaCore.csproj",
-      "sourceSha256": "eb34270fc9fdd839338473bebdd73ebae2cfb9acebc74c87b9f949513ad66705"
+      "sourceSha256": "8dd239f8a3b286b1c3e127311832971c330e8098f1b7e6a0950b7852311dd6cf"
     },
     {
       "id": "OrcaCore.Core",
       "project": "src/OrcaCore.Core/OrcaCore.Core.csproj",
-      "sourceSha256": "897d533084342c7a6e182b65fefebca4ce00494c029a4bb64dac4a14ecf96815"
+      "sourceSha256": "c8420815cad8cac160cc47ff39ac310b97215a9a74fb1e1b76cc660ecfa5232d"
     },
     {
       "id": "OrcaCore.Dag",
@@ -50,7 +50,7 @@
     {
       "id": "OrcaCore.Providers.PostgreSql",
       "project": "src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj",
-      "sourceSha256": "f6c62b52fe24d83271854dbab781caa497f617859cd8d4e170551bb979d2c30a"
+      "sourceSha256": "34c1dced0d76e7047a479da3eaeabc99727a394d682b18e77b23722d515350db"
     },
     {
       "id": "OrcaCore.Providers.SqlServer",
