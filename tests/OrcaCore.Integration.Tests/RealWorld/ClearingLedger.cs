@@ -1,9 +1,10 @@
 using Npgsql;
+using Interruption = OrcaCore.Integration.Tests.RealWorld.ClearingCrashExamples.Interruption;
 
 namespace OrcaCore.Integration.Tests.RealWorld;
 
 // One receipt protects a whole slice of merchant payments, including the clearing transfer.
-internal sealed class ClearingLedger(NpgsqlDataSource data, int stopAt, bool afterCommit)
+internal sealed class ClearingLedger(NpgsqlDataSource data, int stopAt, bool afterCommit, Interruption scenario)
 {
     internal const int Slices = 16;
     internal const int Merchants = 1000;
@@ -37,7 +38,7 @@ internal sealed class ClearingLedger(NpgsqlDataSource data, int stopAt, bool aft
         await command.ExecuteNonQueryAsync(token);
     }
 
-    internal async Task WaitForBothAsync(string kind, int number, CancellationToken token)
+    private async Task WaitForBothAsync(string kind, int number, CancellationToken token)
     {
         await using var query = data.CreateCommand("""
             SELECT count(*) FROM clearing_marker WHERE kind=$1 AND slice=$2
@@ -48,9 +49,51 @@ internal sealed class ClearingLedger(NpgsqlDataSource data, int stopAt, bool aft
             await Task.Delay(25, token);
     }
 
+    internal static bool StopsDuringBackoff(Interruption mode) =>
+        mode is Interruption.RetryDelay or Interruption.ExpiredRetry or Interruption.ExhaustedRetry or Interruption.WorkflowDeadline;
+
+    internal async Task WaitForCrashPointAsync(TimeProvider clock, CancellationToken token)
+    {
+        await WaitForBothAsync("paused", stopAt, token);
+        if (!StopsDuringBackoff(scenario)) return;
+
+        // An exception alone does not prove the driver committed a retry. Require a live
+        // retry timer for attempt two at both banks before allowing either process to exit.
+        await using var query = data.CreateCommand("""
+            SELECT min(fire_at),count(DISTINCT bank) FROM (
+                SELECT 1 AS bank, t.fire_at FROM bank1.orcacore_timers t
+                JOIN bank1.orcacore_events e ON e.payload->>'timerId'=t.timer_id::text
+                WHERE e.event_type='WorkflowTimerScheduledEvent' AND e.payload->>'wakeupName' LIKE '%:retry:2'
+                UNION ALL
+                SELECT 2, t.fire_at FROM bank2.orcacore_timers t
+                JOIN bank2.orcacore_events e ON e.payload->>'timerId'=t.timer_id::text
+                WHERE e.event_type='WorkflowTimerScheduledEvent' AND e.payload->>'wakeupName' LIKE '%:retry:2'
+            ) pending
+            """);
+        while (true)
+        {
+            await using (var reader = await query.ExecuteReaderAsync(token))
+            {
+                await reader.ReadAsync(token);
+                if (reader.GetInt64(1) == 2)
+                {
+                    Assert.True(reader.GetFieldValue<DateTimeOffset>(0) > clock.GetUtcNow(),
+                        "The worker missed the retry delay.");
+                    return;
+                }
+            }
+            await Task.Delay(25, token);
+        }
+    }
+
     private async Task PauseAsync(Slice slice, CancellationToken token)
     {
         await MarkAsync("paused", slice, token);
+        if (StopsDuringBackoff(scenario))
+        {
+            await WaitForBothAsync("paused", slice.Number, token);
+            throw new IOException(afterCommit ? "Lost clearing acknowledgement." : "Posting rolled back.");
+        }
         await Task.Delay(Timeout.InfiniteTimeSpan, token);
     }
 
@@ -134,6 +177,7 @@ internal sealed class ClearingLedger(NpgsqlDataSource data, int stopAt, bool aft
         await using var check = data.CreateCommand("""
             WITH expected AS (
                 SELECT bank, slice FROM generate_series(1,2) bank CROSS JOIN generate_series(1,$1) slice
+                WHERE slice <> $3
             ), actual AS (
                 SELECT bank,slice,count(*) AS payments,
                     count(*) FILTER (WHERE merchant BETWEEN 1 AND $2 AND amount=bank) AS correct
@@ -147,17 +191,14 @@ internal sealed class ClearingLedger(NpgsqlDataSource data, int stopAt, bool aft
                    (SELECT count(DISTINCT slice) FROM clearing_marker WHERE kind='40P01'),
                    (SELECT balance FROM clearing_account WHERE bank=1),
                    (SELECT balance FROM clearing_account WHERE bank=2),
-                   (SELECT count(*) FROM (
-                       SELECT bank,slice FROM clearing_call WHERE slice IN (5,10)
-                       GROUP BY bank,slice HAVING count(DISTINCT wave_stop) >= 2
-                           AND min(attempt)=1 AND max(attempt)=1
-                   ) replays),
                    (SELECT count(DISTINCT m.slice) FROM clearing_marker m
                     JOIN clearing_call c USING (bank,slice)
                     WHERE m.kind='40P01' AND c.attempt=2)
             """);
         check.Parameters.AddWithValue(committed);
         check.Parameters.AddWithValue(Merchants);
+        // With no attempts left, the rollback at slice 10 stands. Slice 5 committed before the crash.
+        check.Parameters.AddWithValue(scenario == Interruption.ExhaustedRetry ? 10 : 0);
         await using var rows = await check.ExecuteReaderAsync(token);
         Assert.True(await rows.ReadAsync(token));
         Assert.Equal(0L, rows.GetInt64(0));
@@ -165,8 +206,41 @@ internal sealed class ClearingLedger(NpgsqlDataSource data, int stopAt, bool aft
         Assert.Equal(rounds, rows.GetInt64(2));
         Assert.Equal(rounds * Merchants, rows.GetInt32(3));
         Assert.Equal(-rounds * Merchants, rows.GetInt32(4));
-        Assert.Equal(2L * (rounds - 1), rows.GetInt64(5));
         // With competing hosts a physical replay can win before the failure commits (#130).
-        if (workersPerBank == 1) Assert.Equal(rounds, rows.GetInt64(6));
+        if (workersPerBank == 1) Assert.Equal(rounds, rows.GetInt64(5));
+        await CheckDeadlinesAsync(rounds, token);
+    }
+
+    private async Task CheckDeadlinesAsync(int rounds, CancellationToken token)
+    {
+        // At restart an expired first attempt advances to two. In the expired-backoff
+        // case attempt two was already persisted and expires without entering the body.
+        var resumed = scenario switch
+        {
+            Interruption.InFlight => 1,
+            Interruption.ExpiredRetry => 3,
+            Interruption.ExhaustedRetry => (int?)null,
+            _ => 2
+        };
+        await using var query = data.CreateCommand("""
+            SELECT bank,slice,wave_stop,attempt FROM clearing_call WHERE slice IN (5,10)
+            GROUP BY bank,slice,wave_stop,attempt
+            ORDER BY bank,slice,CASE wave_stop WHEN 5 THEN 1 WHEN 10 THEN 2 ELSE 3 END,attempt
+            """);
+        await using var rows = await query.ExecuteReaderAsync(token);
+        List<(int Bank, int Slice, int Wave, int Attempt)> actual = [], expected = [];
+        while (await rows.ReadAsync(token))
+            actual.Add((rows.GetInt32(0), rows.GetInt32(1), rows.GetInt32(2), rows.GetInt32(3)));
+        foreach (var bank in new[] { 1, 2 })
+        {
+            expected.Add((bank, 5, 5, 1));
+            if (rounds >= 2)
+            {
+                if (resumed.HasValue) expected.Add((bank, 5, 10, resumed.Value));
+                expected.Add((bank, 10, 10, 1));
+            }
+            if (rounds == 3 && resumed.HasValue) expected.Add((bank, 10, 0, resumed.Value));
+        }
+        Assert.Equal(expected, actual);
     }
 }

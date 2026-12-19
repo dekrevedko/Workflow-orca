@@ -71,7 +71,7 @@ Run a focused case by substituting its method name for the filter. All databases
 
 ## Interbank clearing after repeated process crashes
 
-Run the [four clearing cases](../../tests/OrcaCore.Integration.Tests/RealWorld/ClearingCrashExamples.cs) with Docker and the .NET 10 SDK on PATH.
+Run the [four clearing controls](../../tests/OrcaCore.Integration.Tests/RealWorld/ClearingCrashExamples.cs) with Docker and the .NET 10 SDK on PATH.
 
 ```powershell
 dotnet test tests/OrcaCore.Integration.Tests -c Release --filter "FullyQualifiedName~RecoverInterbankClearingAfterRepeatedCrashes"
@@ -87,6 +87,26 @@ The parent starts one worker process per bank. After each crash it launches eith
 | SQL committed before step return | Transaction open | 5 then 9 | 32,000 |
 
 After each stop the parent checks every committed payment, both clearing balances, operation identities and deadlock evidence. Interrupted slices must replay with their original operation ID and attempt 1. With one worker per bank, each deadlock victim must also reach attempt 2. With competing workers, another physical invocation can commit before the failed attempt wins the workflow transition (see [#130](https://github.com/dekrevedko/Workflow-orca/issues/130)). Fresh hosts reopen the original instance IDs and check completed status and outputs of 16,000 and 32,000 cents.
+
+### Retry and timeout cases
+
+Run five more cases with two competing replacements per bank. Each case includes six abrupt worker exits across two waves and reopens the original instances on fresh hosts.
+
+```powershell
+dotnet test tests/OrcaCore.Integration.Tests -c Release --filter "FullyQualifiedName~RecoverClearingAcrossAttemptDeadlines"
+```
+
+The clock advances six minutes between worker waves. At slices 5 and 10 the test records each physical call's operation ID, policy attempt and worker wave. In the four backoff cases, one stop follows a rollback and the other follows a commit with a lost acknowledgement. Workers check that both banks have an outstanding four-second retry timer for attempt 2 before exiting. [CR-019](../specs/04-requirements-core-runtime.md#cr-019-stable-step-operation-identity) requires an expired attempt to consume its existing budget before any further dispatch.
+
+| Case | Boundary at worker exit | Expected recovery | Final payment rows across both banks |
+| --- | --- | --- | ---: |
+| ExpiredInFlight | Attempt 1 was executing with a one-minute timeout | Attempt 2 runs with the same operation ID | 32,000 |
+| RetryDelay | Attempt 2 was scheduled with a 15-minute timeout | Attempt 2 runs after the delay | 32,000 |
+| ExpiredRetry | Attempt 2 was scheduled with a one-minute timeout | Attempt 2 expires offline and the next physical call is attempt 3 | 32,000 |
+| ExhaustedRetry | Attempt 2 was scheduled and is the last allowed | The join reports both timed-out items and completes the remaining slices | 30,000 |
+| WorkflowDeadline | The second outage crosses a nine-minute workflow deadline | Both instances time out before any final-wave posting call | 20,000 |
+
+In `ExhaustedRetry` the SQL receipt and workflow outcome answer different questions. Slice 5 committed before the acknowledgement was lost. Slice 10 rolled back. Each bank therefore has 15 committed slices and 14 acknowledged successes. The test checks both item indices and timeout codes in `WhenAllOutcomes`. In `WorkflowDeadline`, slice 5 recovers on attempt 2, slice 10 commits, and no remaining slices may run.
 
 ## Observed contract discrepancies
 
