@@ -1,0 +1,99 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Providers;
+using OrcaCore.Durable.Hosting;
+using OrcaCore.Hosting;
+using OrcaCore.Providers.PostgreSql;
+using Testcontainers.PostgreSql;
+
+namespace OrcaCore.Integration.Tests.CurrentSurface;
+
+[Trait("Container", "PostgreSql")]
+public sealed class ColdRecoveryTests
+{
+    [Fact]
+    public async Task Issue104_OldWorkerLeavesNewVersionRunnableForOwner()
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(45));
+        var ct = limit.Token;
+        await using var db = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await db.StartAsync(ct);
+        var id = DefinitionId.New();
+        var old = Workflow.Durable<int>(id, DefinitionVersion.Initial).Init<int>(i => i).End(_ => -1).Build();
+        var current = Workflow.Durable<int>(id, new DefinitionVersion(2)).Init<int>(i => i)
+            .Delay(TimeSpan.FromSeconds(2)).End(s => s.Value).Build();
+        using var first = Worker(db, current);
+        await first.StartAsync(ct);
+        var instance = (await Handle(first, current).StartOrGetAsync(42, StartIdempotencyKey.Create("upgrade"), ct)).GetHandleOrThrow();
+        await first.StopAsync(ct);
+        using var previous = Worker(db, old);
+        await previous.StartAsync(ct);
+        await Task.Delay(TimeSpan.FromSeconds(5), ct);
+        var events = previous.Services.GetRequiredService<IWorkflowEventStore>();
+        async Task CheckAsync()
+        {
+            var journal = await events.LoadTailAsync(new WorkflowStreamId(instance.InstanceId), StreamVersion.Empty, ct);
+            Assert.Single(journal.OfType<WorkflowTimerFiredEvent>());
+            Assert.Empty(journal.OfType<WorkflowParkedEvent>());
+            Assert.Empty(journal.OfType<WorkflowContinuationAttemptFailedEvent>());
+        }
+        await CheckAsync();
+        using var owner = Worker(db, current);
+        await owner.StartAsync(ct);
+        var restored = await Handle(owner, current).GetInstanceAsync(instance.InstanceId, ct);
+        Assert.Equal(42, await restored.WaitForOutputAsync(ct));
+        await CheckAsync();
+        await owner.StopAsync(ct);
+        await previous.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task Issue108_ExpiredWaitKeepsItsOriginalLocationAcrossReplacement()
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(45));
+        var ct = limit.Token;
+        await using var db = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await db.StartAsync(ct);
+        var approval = WorkflowEventContract<int>.Create(EventName.Create("approve"), EventContractVersion.Initial);
+        var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(i => i)
+            .Delay(TimeSpan.FromMilliseconds(200))
+            .Wait(approval, _ => CorrelationId.Create("payment"), TimeSpan.FromSeconds(3)).End(s => s.Value).Build();
+        using var first = Worker(db, flow);
+        await first.StartAsync(ct);
+        var instance = (await Handle(first, flow).StartOrGetAsync(42, StartIdempotencyKey.Create("approval"), ct)).GetHandleOrThrow();
+        while ((await instance.GetSnapshotAsync(ct)).ActiveWaits.Count == 0) await Task.Delay(25, ct);
+        var location = Assert.Single((await instance.GetSnapshotAsync(ct)).ActiveWaits).AuthoredLocation.Value;
+        Assert.NotEqual("workflow:$", location);
+        await first.StopAsync(ct);
+        using var next = Worker(db, flow);
+        await next.StartAsync(ct);
+        var recovered = await Handle(next, flow).GetInstanceAsync(instance.InstanceId, ct);
+        var error = await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(async () => await recovered.WaitForOutputAsync(ct));
+        Assert.Equal("WF-WAIT-TIMEOUT", error.Failure?.Code);
+        Assert.Equal(location, error.Failure?.AuthoredLocation.Value);
+        Assert.Equal(location, (await recovered.GetSnapshotAsync(ct)).Failure?.AuthoredLocation.Value);
+        await next.StopAsync(ct);
+    }
+
+    private static DurableDefinitionHandle<T, T> Handle<T>(IHost host, DurableWorkflowDefinition<T, T> flow) =>
+        host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
+
+    private static IHost Worker<T>(PostgreSqlContainer db, DurableWorkflowDefinition<T, T> flow)
+    {
+        var builder = Host.CreateEmptyApplicationBuilder(null);
+        builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>();
+        builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
+        builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions()).AddWorkflow(flow);
+        return builder.Build();
+    }
+
+    private sealed class Lifecycle : IMessageDispatcher
+    {
+        public Task<DispatchResult> DispatchAsync(OutboxWrite record, CancellationToken token) =>
+            Task.FromResult(DispatchResult.Success);
+    }
+}

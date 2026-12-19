@@ -504,7 +504,7 @@ public sealed class DurableRecoveryTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ContinuationPump_RequiresExactBindingAndPoisonsTheOwnedInboxEvent(
+    public async Task ContinuationPump_DefersMissingVersionAndRejectsStructuralDrift(
         bool registerFingerprintDrift)
     {
         var store = new InMemoryWorkflowProvider();
@@ -548,6 +548,16 @@ public sealed class DurableRecoveryTests
             StreamVersion.Empty,
             TestContext.Current.CancellationToken);
 
+        if (!registerFingerprintDrift)
+        {
+            events.OfType<WorkflowParkedEvent>().Should().BeEmpty();
+            poisoned.Value.State.Should().Be(InboxRecordState.Applied);
+            _ = replacement.Registry.Register(definition).GetHandleOrThrow();
+            _ = await pump.PumpOnceAsync(PumpRequest(), TestContext.Current.CancellationToken);
+            (await instance.GetSnapshotAsync(TestContext.Current.CancellationToken)).Status.Should().Be(WorkflowInstanceStatus.Completed);
+            return;
+        }
+
         snapshot.Status.Should().Be(WorkflowInstanceStatus.Waiting,
             "parked version binding remains a nonterminal operational wait on the application surface");
         poisoned.Value.State.Should().Be(InboxRecordState.Poisoned);
@@ -586,6 +596,15 @@ public sealed class DurableRecoveryTests
         }
 
         var replacement = CreateFacade(eventStore, store, eventStore, driveAfterDelivery: false, clock.TimeProvider);
+        // Exercise genuine same-version structural drift, not a missing host registration.
+        var drifted = Workflow.Durable<RecoveryState>(definition.DefinitionId, DefinitionVersion.Initial)
+            .Init<Input>(input => new RecoveryState(input.Correlation))
+            .Wait(
+                WorkflowEventContract.Create(eventName, EventContractVersion.Initial),
+                state => CorrelationId.Create(state.Value.Correlation))
+            .End(WorkflowOutcomeName.Create("drifted"))
+            .Build();
+        _ = replacement.Registry.Register(drifted).GetHandleOrThrow();
         var pump = new DurableContinuationPump(
             store,
             replacement.Runtime,

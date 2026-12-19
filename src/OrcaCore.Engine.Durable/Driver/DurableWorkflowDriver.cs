@@ -138,21 +138,17 @@ internal sealed class DurableWorkflowDriver(
             var executor = ResolveExecutor(aggregate, checkpointOption);
             if (executor is null)
             {
-                // Opportunistic drives (start-or-get, event delivery on kernel-level flows) skip
-                // instances whose definition is not driver-registered — the kernel command surface
-                // stays usable directly. Required advancement (a claimed continuation) parks
-                // instead, per DR-016/DR-AC-009 — but only instances the driver demonstrably
-                // owns (an envelope checkpoint exists). Instances advanced purely through kernel
-                // commands also produce continuation records; parking those would break direct
-                // kernel usage, so their claims resolve as no-ops.
-                var driverOwned = checkpointOption.HasValue &&
-                    checkpointOption.Value.ContentType == DurableExecutionEnvelopeV2.ContentType;
+                // A worker without this exact version has no authority to consume its
+                // continuation. Keep the claim retryable even before the first checkpoint.
+                // A locally registered, incompatible fingerprint remains a binding failure.
+                var driverOwned = aggregate.StartInputPayload is not null ||
+                    (checkpointOption.HasValue && checkpointOption.Value.ContentType == DurableExecutionEnvelopeV2.ContentType);
                 if (mode == DurableDriveMode.Opportunistic || !driverOwned)
-                {
-                    return new DurableSegmentResult(
-                        DurableSegmentOutcome.Suspended,
-                        VersionBindingSummary(aggregate, checkpointOption));
-                }
+                    return DurableSegmentResult.Suspended;
+                if (aggregate.DefinitionId is { } id && aggregate.DefinitionVersion is { } version &&
+                    catalog.Resolve(id, version) is null)
+                    return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
+                        "This worker does not have the requested definition version.", CommittedProgress: false);
 
                 await ParkVersionBindingAsync(aggregate, instanceId, checkpointOption, cancellationToken)
                     .ConfigureAwait(false);
