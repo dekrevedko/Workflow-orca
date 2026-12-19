@@ -43,12 +43,13 @@ try {
         throw 'Core discovery differs from D07 plus the RC2 text and zone regressions.'
     }
     $record['coreNamesSha256'] = $coreDigest
-    # Keep E07 immutable. Require its full inventory plus the RC2 timer regression.
+    # Keep E07 immutable. Require its full inventory plus both RC2 timer regressions.
     $timerTest = 'OrcaCore.Engine.Ephemeral.Tests.Timers.EphemeralTimerTests.EarlyOneShotCallback_RearmsUntilUtcDeadlineWithoutAnotherWorkflow'
-    $required.ephemeral.names = [string[]](@($required.ephemeral.names) + $timerTest)
+    $longDelayTest = 'OrcaCore.Engine.Ephemeral.Tests.Timers.EphemeralTimerTests.Issue112_LongDelayRearmsUntilTheAbsoluteDeadline'
+    $required.ephemeral.names = [string[]](@($required.ephemeral.names) + $timerTest + $longDelayTest)
     $ephemeralDigest = NameDigest $required.ephemeral.names
-    if ($ephemeralDigest -cne '5918682c3f0cfec4f08925ea0509a89076a2ced94b9948ed98b6e5387d094661') {
-        throw 'Ephemeral discovery differs from E07 plus the RC2 timer regression.'
+    if ($ephemeralDigest -cne '78831f89b19f24a66e85ba439717c69b05a22c99cd71038ecafcd629a2cc412d') {
+        throw 'Ephemeral discovery differs from E07 plus both RC2 timer regressions.'
     }
     $record['ephemeralNamesSha256'] = $ephemeralDigest
     $record['nameProjectionSha256']=Get-LfSha256 $projectionPath
