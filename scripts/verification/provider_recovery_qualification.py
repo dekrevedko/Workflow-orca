@@ -84,7 +84,9 @@ class Database(shared.Database):
 
     def ownership(self, path):
         value = json.loads(self.sql("select jsonb_build_object('schemaOwner',(select pg_get_userbyid(nspowner) from pg_namespace where nspname='"+SCHEMA+"'),'tables',(select jsonb_agg(jsonb_build_object('table',tablename,'owner',tableowner) order by tablename) from pg_tables where schemaname='"+SCHEMA+"'));"))
-        require(value['schemaOwner'] == 'binding_app' and len(value['tables']) == 27 and all(r['owner']=='binding_app' for r in value['tables']), 'restored schema and table ownership')
+        tables = sorted(name for name in shared.RELATIONS if not name.startswith('sequence:'))
+        require(value['schemaOwner'] == 'binding_app' and value['tables'] == [dict(table=name, owner='binding_app') for name in tables],
+                'restored schema and table ownership')
         write(path,value); return value
 
 
@@ -215,6 +217,18 @@ def verify_suffix(proof):
 
 def verify_source_cut(cut,ids,source_physical,sink):
     a,b,c=[ids[k] for k in ['A','B','C']];g=governance(cut)
+    descriptors = {name:dict(definition_id=ids[name+'Definition'], definition_version=ids[name+'Version'],
+                             fingerprint=ids[name+'Fingerprint']['Value']) for name in ['Resource','Publication']}
+    require(sorted(map(canonical,cut['orcacore_definition_bindings'])) == sorted(map(canonical,descriptors.values())),
+            'P07.OriginalCatalogBindings')
+    for instance, name in [(a,'Resource'), (b,'Resource'), (c,'Publication')]:
+        row,envelope=checkpoint(cut,instance)
+        plan=envelope['planBinding']
+        start=only([r['payload'] for r in cut['orcacore_events'] if r['stream_id']==instance and r['event_type']=='WorkflowStartedEvent'],'source definition start')
+        descriptor=descriptors[name]
+        require(row['definition_id']==plan['definitionId']==start['definitionId']==descriptor['definition_id'] and
+                row['definition_version']==plan['definitionVersion']==start['definitionVersion']==descriptor['definition_version'] and
+                plan['planFingerprint']==start['definitionFingerprint']==descriptor['fingerprint'],'P07.AdmittedDefinitionBinding')
     ticket=only(g['Tickets'],'source held ticket');waiter=only(g['Waiters'],'source queued waiter')
     require(ticket==physical_proof(source_physical) and ticket['InstanceId']==a and waiter['InstanceId']==b and
             only(g['Pools'],'source pool')['CurrentCapacity']==1,'P07.SourceHeldQueuedCut')
@@ -360,7 +374,7 @@ def verify(proof):
         require(only([r for r in final['orcacore_instance_projections'] if r['instance_id']==instance],'terminal projection')['status']=='Completed','P07.TerminalProjection')
     for table,key in [('orcacore_events',lambda r:r['event_id']),('orcacore_resource_governance_records',lambda r:(r['partition_id'],r['sequence']))]:
         prefix(cut,final,table,key,'P07.ImmutableOriginalHistory '+table)
-    for table in ['orcacore_start_idempotency','orcacore_schema_migrations','orcacore_history_projections']:
+    for table in ['orcacore_start_idempotency','orcacore_definition_bindings','orcacore_schema_migrations','orcacore_history_projections']:
         require(final[table]==cut[table],'P07.OriginalIdentityAndSchema '+table)
     for row in cut['orcacore_outbox']:
         observed=only([r for r in final['orcacore_outbox'] if r['outbox_record_id']==row['outbox_record_id']],'original outbox retained')
@@ -430,6 +444,9 @@ def evidence_controls(proof):
         else:raise AssertionError('survived P07 evidence control '+name)
         verify(proof)
     rejected('changed-pre-provider-checkpoint',lambda p:p['restored']['orcacore_checkpoints'][0].update(stream_version=-1),'P07.PreProviderRestoreEquality')
+    rejected('changed-resource-descriptor',lambda p:p['identities']['ResourceFingerprint'].update(Value='foreign'),'P07.OriginalCatalogBindings')
+    rejected('missing-restored-binding',lambda p:p['restored']['orcacore_definition_bindings'].pop(),'P07.PreProviderRestoreEquality orcacore_definition_bindings')
+    rejected('changed-final-binding',lambda p:p['final']['orcacore_definition_bindings'][0].update(fingerprint='foreign'),'P07.OriginalIdentityAndSchema orcacore_definition_bindings')
     def reset_deadline(candidate):
         row,envelope=checkpoint(candidate['physical'][1]['frame'],candidate['identities']['A'])
         envelope['workflowDeadline']='2000-01-01T00:00:00Z';row['payload']='\\x'+canonical(envelope).encode().hex()

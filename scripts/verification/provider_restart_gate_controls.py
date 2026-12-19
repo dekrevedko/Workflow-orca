@@ -70,6 +70,14 @@ def challenge_restart(original, provider, reject):
         data = json.loads(lines[index].split('=', 1)[1]); alter(data)
         lines[index] = 'P04_RESULT=' + json.dumps(data); node.text = '\n'.join(lines)
     def case(name, alter, expected): reject(name, lambda tree: edit(tree, alter), expected)
+    if not sql:
+        def replace_registered_definition(data):
+            catalog = data['recovered']['terminal']['orcacore_definition_bindings']
+            row = json.loads(catalog[0])
+            row['fingerprint'] = '0' * 64
+            catalog[0] = json.dumps(row)
+        case('terminal registered definition drift', replace_registered_definition,
+             'P04 original registered definition changed during restart')
     def physical(frame):
         if not sql: return
         documents = [json.loads(row) for row in frame['orcacore_provider_state']]
