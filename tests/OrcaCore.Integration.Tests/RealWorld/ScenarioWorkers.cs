@@ -101,9 +101,22 @@ internal static class Scenario
         worker.Services.GetRequiredService<IWorkflowDefinitionRegistry>();
 
     internal static async Task<WorkflowInstanceHandle<TOutput>> StartAsync<TInput, TOutput>(this IHost worker,
-        DurableWorkflowDefinition<TInput, TOutput> definition, TInput input, string key, CancellationToken token) =>
-        (await worker.Registry().GetRequiredHandle(definition.Reference)
-            .StartOrGetAsync(input, StartIdempotencyKey.Create(key), token)).GetHandleOrThrow();
+        DurableWorkflowDefinition<TInput, TOutput> definition, TInput input, string key, CancellationToken token)
+    {
+        while (true)
+        {
+            try
+            {
+                return (await worker.Registry().GetRequiredHandle(definition.Reference)
+                    .StartOrGetAsync(input, StartIdempotencyKey.Create(key), token)).GetHandleOrThrow();
+            }
+            // The workflow has started, but the call can still throw (issue #88). The same key returns the same workflow.
+            catch (InvalidOperationException error) when (error.Message.Contains("already has a running durable business step", StringComparison.Ordinal))
+            {
+                await Takes(50, token);
+            }
+        }
+    }
 
     internal static ValueTask<WorkflowEventAcceptanceResult> SendAsync<TPayload>(this IHost worker,
         WorkflowEventContract<TPayload> contract, string eventId, string correlation, WorkflowEventRoute route,

@@ -106,5 +106,6 @@ Remove-Item Env:ORCACORE_RUN_KNOWN_GAPS
 | Step metrics are missing for ephemeral workflows, and duplicate events are not counted | [#125](https://github.com/dekrevedko/Workflow-orca/issues/125) |
 | Claim leases, worker concurrency and similar host settings cannot be changed (no test) | [#126](https://github.com/dekrevedko/Workflow-orca/issues/126) |
 | An ephemeral timer can be lost, which leaves its workflow waiting until another timer runs on the host | [#132](https://github.com/dekrevedko/Workflow-orca/issues/132) |
+| A busy durable workflow can start steps for up to three seconds after its `CompleteWithin` deadline | [#136](https://github.com/dekrevedko/Workflow-orca/issues/136) |
 
 Branches and `ForEach` items of one workflow take turns: their step bodies do not overlap, as [CR-044](../specs/04-requirements-core-runtime.md#cr-044-parallelism-composes-with-serialization) requires. For work that must overlap, use separate workflows or DAG nodes.

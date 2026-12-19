@@ -36,7 +36,7 @@ small-business transactions and worker replacement](../../docs/developers/real-w
 The database jobs use disposable PostgreSQL 17 containers. To select only the
 console workflows, use `--filter "FullyQualifiedName~RealWorld.WorkflowExamplesTests"`.
 
-The [durable recovery and contention suite](../../docs/developers/real-world-recovery.md) adds real transaction faults, timer and outbox handoffs, retry recovery, and multi-worker load. Seven of its tests cover open defects and are skipped by default.
+The [durable recovery and contention suite](../../docs/developers/real-world-recovery.md) adds real transaction faults, timer and outbox handoffs, retry recovery, and multi-worker load. Six of its tests cover open defects and are skipped by default.
 
 The [combined journeys](../../docs/developers/real-world-journeys.md) add 25 scenarios for events, load, in-process work and DAG runs. The same folder holds
 `KnownContractGaps`, which is also skipped by default. Set `ORCACORE_RUN_KNOWN_GAPS=1` to run every skipped test and check whether a listed defect is fixed.

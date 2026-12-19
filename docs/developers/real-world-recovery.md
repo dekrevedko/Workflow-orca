@@ -81,9 +81,8 @@ On baseline 232ead5b with .NET SDK 10.0.403 and PostgreSQL 17 Alpine, the comple
 | RollingBillingGenerationKeepsOriginalAbsoluteDeadline | Remained Waiting beyond the original deadline | [#101](https://github.com/dekrevedko/Workflow-orca/issues/101), independently reproduced |
 | ContinuationDrainDeadlineReleasesClaimedButUnenteredInvoiceImports | 15 and 20 distinct instance IDs retained claims across two runs; replacements completed 8 of 20 in each run | [#116](https://github.com/dekrevedko/Workflow-orca/issues/116) |
 
-The bounded-load runs passed for 24 and 96 postings on that baseline. Later runs failed intermittently, so two more tests are skipped the same way. Both can pass by chance, so repeat them before removing a skip.
+The bounded-load runs passed for 24 and 96 postings on that baseline. Later runs of `ThreeWorkersConserveBalancesAcrossConcurrentSettlementBatches` failed intermittently because a concurrent start can throw ([#88](https://github.com/dekrevedko/Workflow-orca/issues/88)), so it is skipped the same way. It can pass by chance, so repeat it before removing the skip.
 
-- `ThreeWorkersConserveBalancesAcrossConcurrentSettlementBatches` hits [#88](https://github.com/dekrevedko/Workflow-orca/issues/88): a concurrent start can throw.
-- `TwoWorkersRecoverRealPostgreSqlDeadlockAndConserveFunds` expects a second attempt number, which [DR-035](../specs/16-requirements-durable-driver.md#dr-035-multi-host-scale-out-story) does not guarantee when two workers run the same attempt. Funds and receipts stayed correct in the failures examined. [#103](https://github.com/dekrevedko/Workflow-orca/issues/103) is related.
+The deadlock test checks that PostgreSQL reported a deadlock and that funds and receipts are correct. It does not check attempt numbers: [DR-035](../specs/16-requirements-durable-driver.md#dr-035-multi-host-scale-out-story) lets two workers run the same attempt.
 
 Remove the skip from a regression when its issue is fixed.

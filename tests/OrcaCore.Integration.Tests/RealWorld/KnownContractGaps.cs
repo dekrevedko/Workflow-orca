@@ -441,6 +441,41 @@ public sealed class KnownContractGaps(ScenarioDatabase database) : IClassFixture
         await host.StopAsync(CancellationToken.None);
     }
 
+    [Fact(Skip = Issue + "136", SkipUnless = nameof(Enabled))]
+    public async Task NoNewReadingStartsAfterTheShiftEnds()
+    {
+        using var budget = Scenario.Budget(40);
+        var ct = budget.Token;
+        var shift = TimeSpan.FromSeconds(2);
+        var readings = new System.Collections.Concurrent.ConcurrentQueue<(string Id, DateTimeOffset At)>();
+        var bench = new Bench
+        {
+            Work = async (context, token) =>
+            {
+                readings.Enqueue((context.State.Id, DateTimeOffset.UtcNow));
+                await Scenario.Takes(30, token);
+            }
+        };
+        var monitor = Durable().CompleteWithin(shift).While(_ => true, reading => reading.Then<Operate>()).End(s => s.Value.Done).Build();
+        await using var workers = await Workers(ct, bench, engine => engine.AddWorkflow(monitor));
+
+        // Timers are checked once a second, so spread the starts over that second. A start returns only after the first steps have run.
+        var sites = new List<Task<WorkflowInstanceHandle<int>>>();
+        for (var n = 0; n < 8; n++)
+        {
+            sites.Add(workers[0].StartAsync(monitor, $"site-{n}", $"site-{n}", ct));
+            await Scenario.Takes(150, ct);
+        }
+
+        for (var n = 0; n < 8; n++)
+        {
+            var (_, snapshot) = await (await sites[n]).SettleAsync(ct);
+            Assert.Equal(WorkflowInstanceStatus.TimedOut, snapshot.Status);
+            // One reading may have been admitted just before the deadline.
+            Assert.InRange(readings.Count(reading => reading.Id == $"site-{n}" && reading.At > snapshot.StartedAt + shift), 0, 1);
+        }
+    }
+
     // Timers keep their pace while the wall clock is set back, as after a time synchronization.
     private sealed class CorrectedClock : TimeProvider
     {

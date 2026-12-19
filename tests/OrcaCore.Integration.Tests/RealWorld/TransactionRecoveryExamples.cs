@@ -19,6 +19,9 @@ public sealed class TransactionRecoveryExamples(JobDatabase database) : IClassFi
         public TaskCompletionSource FirstWrite { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource bothLocked = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int locked;
+        private int deadlocks;
+
+        public int Deadlocks => Volatile.Read(ref deadlocks);
 
         internal async Task Initialize(string batch, int accounts, CancellationToken token)
         {
@@ -111,7 +114,15 @@ public sealed class TransactionRecoveryExamples(JobDatabase database) : IClassFi
                 update.Parameters.AddWithValue(posting.Batch);
                 update.Parameters.AddWithValue(account);
                 update.Parameters.AddWithValue(cents);
-                Assert.Equal(1, await update.ExecuteNonQueryAsync(token));
+                try
+                {
+                    Assert.Equal(1, await update.ExecuteNonQueryAsync(token));
+                }
+                catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.DeadlockDetected)
+                {
+                    Interlocked.Increment(ref deadlocks);
+                    throw;
+                }
             }
         }
 
@@ -287,9 +298,7 @@ public sealed class TransactionRecoveryExamples(JobDatabase database) : IClassFi
         Assert.Equal((1L, 250L), await ledger.Totals(batch, ct));
     }
 
-    // The last check expects a second attempt number. DR-035 lets both workers run the same attempt, so it can fail with correct funds.
-    [Fact(Skip = "DR-035 does not guarantee the second attempt this test expects. Related: " + KnownContractGaps.Issue + "103",
-        SkipUnless = nameof(KnownContractGaps.Enabled), SkipType = typeof(KnownContractGaps))]
+    [Fact]
     public async Task TwoWorkersRecoverRealPostgreSqlDeadlockAndConserveFunds()
     {
         using var budget = Budget();
@@ -306,9 +315,9 @@ public sealed class TransactionRecoveryExamples(JobDatabase database) : IClassFi
         await Task.WhenAll(starts.Select(start => start.WaitForOutputAsync(ct).AsTask()));
         Assert.Equal((2L, 0L), await ledger.Totals(batch, ct));
         Assert.Equal(new[] { 40, -40 }, await ledger.Balances(batch, ct));
-        var attempts = ledger.Calls.GroupBy(call => call.Operation).ToArray();
-        Assert.Equal(2, attempts.Length);
-        Assert.Contains(attempts, operation => operation.Any(call => call.Attempt == 2));
+        Assert.NotEqual(0, ledger.Deadlocks);
+        // The attempt number is not checked: DR-035 lets both workers run the same attempt.
+        Assert.Equal(2, ledger.Calls.Select(call => call.Operation).Distinct().Count());
     }
 
     [Fact]
