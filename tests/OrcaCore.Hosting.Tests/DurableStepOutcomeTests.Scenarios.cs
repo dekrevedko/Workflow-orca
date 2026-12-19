@@ -5,6 +5,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Durable.Dag;
 using OrcaCore.Abstractions.Errors;
@@ -44,7 +45,11 @@ public sealed partial class DurableStepOutcomeTests
             var success = new OutcomeAppendGate(batch => batch.Events.Any(e => e is WorkflowStepCompletedEvent));
             var timeout = new OutcomeAppendGate(batch => batch.Events.Any(e => e is WorkflowStepFailedEvent)
                 || batch.Checkpoint?.LastStepPath?.EndsWith(":retry:2", StringComparison.Ordinal) == true);
-            await using var first = await CreateOutcomeHostAsync(provider, connection, definition, firstStep, AdmissionTime, success, token);
+            var owner = $"outcome-owner-{Guid.NewGuid():N}";
+            var firstConnection = provider == "PostgreSql"
+                ? new NpgsqlConnectionStringBuilder(connection) { ApplicationName = owner }.ConnectionString
+                : connection;
+            await using var first = await CreateOutcomeHostAsync(provider, firstConnection, definition, firstStep, AdmissionTime, success, token);
             await using var expired = await CreateOutcomeHostAsync(provider, connection, definition, retryStep, AdmissionTime + StepTimeout, timeout, token);
             var key = StartIdempotencyKey.Create($"outcome-{Guid.NewGuid():N}");
             var successDrive = first.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference)
@@ -60,11 +65,25 @@ public sealed partial class DurableStepOutcomeTests
             firstFiber.LogicalOperationKey.Should().Be(dispatch.OperationId.ToString());
             firstFiber.TimeoutDeadline.Should().Be(AdmissionTime + StepTimeout);
 
+            firstStep.Release.SetResult();
+            var successBatch = await BeforeDriverExitAsync(success.Prepared.Task, successDrive, token);
+            if (provider == "PostgreSql")
+            {
+                // The append is already in transit. Lose just this test worker's activity
+                // session so a replacement can acquire the attempt while that write is held.
+                await using var observer = new NpgsqlConnection(connection);
+                await observer.OpenAsync(token);
+                await using var disconnect = new NpgsqlCommand("""
+                    select pg_terminate_backend((select pid from pg_stat_activity a
+                        where datname = current_database() and application_name = @owner
+                        and exists (select from pg_locks l where l.pid = a.pid and l.locktype = 'advisory' and l.granted)), 3000)
+                    """, observer);
+                disconnect.Parameters.AddWithValue("owner", owner);
+                (await disconnect.ExecuteScalarAsync(token)).Should().Be(true);
+            }
             var timeoutDrive = expired.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference)
                 .StartOrGetAsync(InitialState, key, token).AsTask();
             var timeoutBatch = await BeforeDriverExitAsync(timeout.Prepared.Task, timeoutDrive, token);
-            firstStep.Release.SetResult();
-            var successBatch = await BeforeDriverExitAsync(success.Prepared.Task, successDrive, token);
             successBatch.StreamId.Should().Be(stream);
             timeoutBatch.StreamId.Should().Be(stream);
             successBatch.ExpectedVersion.Should().Be(admitted.StreamVersion);

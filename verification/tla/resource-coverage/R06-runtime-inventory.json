@@ -24,15 +24,15 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "10837bc2dd98cb31d451e49c6f4becc96b60f06fe51f4093670baf10d0ffa616"
+      "sha256": "df779cce1fd1b9cd8445b9c3ecb7eebaf8ce951b8fa72b51898efa3e08922009"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "919953bd156a94b34f8edf9dd00be19fb48a206be90a245616fd340e1c23263c"
+      "sha256": "e7cc0d9b7bb4d1bfd6d0aa1dcb9225f60622b789b55fd7c371c1c9c4a4d8d165"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
-      "sha256": "f6f945fea3ef6f505668ea691645a6cf8da537c12d1882595dc554c41f89991f"
+      "sha256": "2433eceba6927d1545ac09e1613d731b58f66b2abc926ecb5cd50f3092080382"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/ScopedReservationPromotionQueue.cs",
@@ -184,7 +184,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "230a3c5ede4361d45120d81619caaeedd5ad05bca101d048a2b43ed6f114002f"
+      "sha256": "b8555c7d794a79311fd255dbcc025b0fe07e2ed6d8274dd614319a93394c3429"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -224,11 +224,11 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.Worker.cs",
-      "sha256": "cb18fd7ffbb919fb928eee3f967341a47a913ab33d0ed84556a7fbed91f69583"
+      "sha256": "21fa819aad2c6a5cff0a74403e09d593c7956c2bb277747bf3a8d0429fc1641e"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.cs",
-      "sha256": "4475d99eea204732ffe87ad93996e627e9f226ba8f5ab306fa3a73892abfb074"
+      "sha256": "e6e677039236d596bdc43d8becfc9f5e10bc767d2a0334f9aedc76e9e77223c2"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.AtomicAdmission.cs",
@@ -332,7 +332,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Schedules.cs",
-      "sha256": "3188d8fbc6815268dadfebc2a90585b218bfd96608c8f8663dd594c9863446b6"
+      "sha256": "cefd9a74e0a1c7df60f5ee04c2800ff16516722f5817fa785eab5e322f66ed09"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.TerminalFlanks.cs",

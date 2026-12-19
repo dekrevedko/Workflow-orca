@@ -44,7 +44,7 @@
     },
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/Support/DurableTestProvider.cs",
-      "sha256": "634ad2d1832b6bb011dccb47874a65b2b55c2e939d931d7e961a0d8914b305fd"
+      "sha256": "b63c4956498e87f810c4804e6ef4b22737715eb32c4fcba7d5710c4865c9bc6c"
     }
   ]
 }

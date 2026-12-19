@@ -340,7 +340,7 @@
         },
         {
           "path": "verification/tla/dag-child-start-cancellation/README.md",
-          "sha256": "b1d5df1568ba1f56015bf6c0b415d97daca5d82629c51ab2e5d6b99e8c66b88d"
+          "sha256": "c22776d7ef39bc4fbd766888c787bd172ddb5929bea1923c8005348bf2780b13"
         },
         {
           "path": "verification/tla/dag-child-start-cancellation/Source.cfg",
@@ -1010,6 +1010,7 @@
         "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.EnteredRetry_ConsumesBeforeParkingAndKeepsOperationIdentity(dynamic: False, seconds: 60)",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.EnteredRetry_ConsumesBeforeParkingAndKeepsOperationIdentity(dynamic: True, seconds: 0)",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.EnteredRetry_ConsumesBeforeParkingAndKeepsOperationIdentity(dynamic: True, seconds: 60)",
+        "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.Issue84_OwnerCommittedAfterEmptyProjectionReadFencesStaleRegistration",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.KernelMatchWithoutInboundEnvelope_UsesRegisteredWaitAndStoredMatchTime",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.OrdinaryDelay_PreservesPendingMetadataUntilItsEligibleConsumer(dynamic: False)",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.OrdinaryDelay_PreservesPendingMetadataUntilItsEligibleConsumer(dynamic: True)",
@@ -1045,6 +1046,10 @@
         "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.Publication_UsesConsumedEventIdentityRatherThanItsOriginalCause(hasCause: True)",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.QueuedThrottle_PreservesExactPendingMetadataUntilActualDispatch(dynamic: False)",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.QueuedThrottle_PreservesExactPendingMetadataUntilActualDispatch(dynamic: True)",
+        "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.RolloverConsumesOnlyMatchedApprovalAndRetainsOriginalTimer",
+        "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.StructuralBoundary_PreservesPaymentUntilFirstBusinessStepAfterReplacement(boundary: \"grant\")",
+        "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.StructuralBoundary_PreservesPaymentUntilFirstBusinessStepAfterReplacement(boundary: \"publish\")",
+        "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.StructuralBoundary_PreservesPaymentUntilFirstBusinessStepAfterReplacement(boundary: \"queue\")",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.TypedBytesOnPayloadlessWait_DoNotAuthorizeEvenTheirActualInboundType(dynamic: False)",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.TypedBytesOnPayloadlessWait_DoNotAuthorizeEvenTheirActualInboundType(dynamic: True)",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableStepOutcomeConformanceTests.BusinessFailureObservation_UsesSameAbsoluteBoundary(outcome: \"failure\", ticks: -1)",
@@ -1303,8 +1308,8 @@
         "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.CallbackOnlyAcceptance_CommitsHandoffAndCompetingDefinitionOwnersResumeOnce",
         "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.CallbackOnlyStartOrDeliver_PersistsDistinctInputThenColdOwnerMaterializesOnce",
         "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.CheckpointPlusTail_RehydratesWithoutGenesisReplay",
-        "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.ContinuationPump_RequiresExactBindingAndPoisonsTheOwnedInboxEvent(registerFingerprintDrift: False)",
-        "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.ContinuationPump_RequiresExactBindingAndPoisonsTheOwnedInboxEvent(registerFingerprintDrift: True)",
+        "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.ContinuationPump_DefersMissingVersionAndRejectsStructuralDrift(registerFingerprintDrift: False)",
+        "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.ContinuationPump_DefersMissingVersionAndRejectsStructuralDrift(registerFingerprintDrift: True)",
         "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.DefinitionFanout_SnapshotsAllCurrentVersionsAndColdOwnerAppliesEachTargetOnce",
         "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.FailedInlineConsumption_IsLaterAppliedWithoutBrokerResubmission(throwProviderFailure: False)",
         "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.FailedInlineConsumption_IsLaterAppliedWithoutBrokerResubmission(throwProviderFailure: True)",

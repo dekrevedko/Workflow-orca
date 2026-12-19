@@ -91,16 +91,30 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
 
         var resource = new JobResource(provider, connection);
         Admission? entered = null;
+        Task? submission = null;
+        async Task SubmitWhenReleasedAsync(Admission admission)
+        {
+            while (!File.Exists(Path.Combine(directory, "submit")))
+                await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, token);
+            await resource.SubmitAsync(admission, token);
+        }
+
         var step = new ProtectedStep(async admission =>
         {
             Assert.Null(entered);
             entered = admission;
+            submission = SubmitWhenReleasedAsync(admission);
             var path = Path.Combine(directory, "admitted.json");
             await File.WriteAllTextAsync(path + ".tmp", JsonSerializer.Serialize(admission), token);
             File.Move(path + ".tmp", path);
-            while (!File.Exists(Path.Combine(directory, "submit")))
-                await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, token);
-            await resource.SubmitAsync(admission, token);
+            if (provider == "PostgreSql")
+            {
+                // The worker can return from the step before an already-issued
+                // external request arrives. Its process still owns that request.
+                while (!File.Exists(Path.Combine(directory, "return-step")))
+                    await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, token);
+            }
+            else await submission;
         });
         var definition = Definition();
         // A bounded drive can stop before user admission. A fresh facade re-drives the same key.
@@ -111,6 +125,11 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
             var started = (await handle.StartOrGetAsync(1, StartIdempotencyKey.Create("owner"), token)).GetHandleOrThrow();
             if (entered is not null) Assert.Equal(entered.Instance, started.InstanceId.Value);
         } while (entered is null);
+        if (provider == "PostgreSql")
+        {
+            await File.WriteAllTextAsync(Path.Combine(directory, "step-returned"), "", token);
+            await submission!;
+        }
         await File.WriteAllTextAsync(Path.Combine(directory, "returned.json"), JsonSerializer.Serialize(entered), token);
     }
 
@@ -159,6 +178,13 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
                 await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, token);
             }
             return path;
+        }
+
+        internal async Task ReturnStepAsync(CancellationToken token)
+        {
+            Assert.False(process.HasExited);
+            await File.WriteAllTextAsync(Path.Combine(directory, "return-step"), "", token);
+            await WaitForFileAsync("step-returned", token);
         }
 
         internal async Task ResumeAndJoinAsync(Admission admission, CancellationToken token)
