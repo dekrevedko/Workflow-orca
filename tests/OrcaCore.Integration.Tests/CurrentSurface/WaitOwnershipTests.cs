@@ -58,7 +58,7 @@ public sealed class WaitOwnershipTests
         for (var i = 0; i < (concurrent ? 8 : 1); i++)
         {
             var invoice = (await definition.StartOrGetAsync($"invoice-{i}", StartIdempotencyKey.Create($"key-{i}"), ct)).GetHandleOrThrow();
-            while ((await invoice.GetSnapshotAsync(ct)).ActiveWaits.Count == 0) await Task.Delay(10, ct);
+            while ((await invoice.GetSnapshotAsync(ct)).ActiveWaits.Count == 0) await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, ct);
             invoices.Add(invoice);
         }
         var rejectedKey = StartIdempotencyKey.Create("rejected");
@@ -75,7 +75,7 @@ public sealed class WaitOwnershipTests
                 var snapshot = await invoice.GetSnapshotAsync(ct);
                 for (var i = 0; i < 40 && snapshot.Status == WorkflowInstanceStatus.Running; i++)
                 {
-                    await Task.Delay(25, ct);
+                    await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, ct);
                     snapshot = await invoice.GetSnapshotAsync(ct);
                 }
                 if (snapshot.Status == WorkflowInstanceStatus.Failed)
@@ -178,7 +178,7 @@ public sealed class WaitOwnershipTests
         var later = await Start("later");
         await Release(later, "later");
         while (!(await later.GetSnapshotAsync(ct)).ActiveWaits.Any(w => shared.Equals(w.CorrelationId)))
-            await Task.Delay(10, ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, ct);
         await Task.WhenAll(Release(a, "a"), Release(b, "b"));
         Assert.Equal("a", await a.WaitForOutputAsync(ct));
         Assert.Equal("b", await b.WaitForOutputAsync(ct));

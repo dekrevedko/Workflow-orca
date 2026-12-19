@@ -62,7 +62,7 @@ public sealed class GenerationBoundaryTests
             var expected = CorrelationId.Create($"page-{page}");
             if (!expected.Equals(snapshot.ActiveWaits.SingleOrDefault()?.CorrelationId))
             {
-                await Task.Delay(30, ct);
+                await Task.Delay(TimeSpan.FromMilliseconds(30), TimeProvider.System, ct);
                 continue;
             }
             Assert.Equal(page, await handle.GetStateAsync<int>(ct));
@@ -84,7 +84,7 @@ public sealed class GenerationBoundaryTests
             var end = observed.StartedAt.AddSeconds(14);
             while (observed.Status == WorkflowInstanceStatus.Waiting && DateTimeOffset.UtcNow < end)
             {
-                await Task.Delay(50, ct);
+                await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, ct);
                 observed = await restored.GetSnapshotAsync(ct);
             }
             Assert.Equal(WorkflowInstanceStatus.TimedOut, observed.Status);

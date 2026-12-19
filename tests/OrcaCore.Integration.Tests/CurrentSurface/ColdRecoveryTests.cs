@@ -31,7 +31,7 @@ public sealed class ColdRecoveryTests
         await first.StopAsync(ct);
         using var previous = Worker(db, old);
         await previous.StartAsync(ct);
-        await Task.Delay(TimeSpan.FromSeconds(5), ct);
+        await Task.Delay(TimeSpan.FromSeconds(5), TimeProvider.System, ct);
         var events = previous.Services.GetRequiredService<IWorkflowEventStore>();
         async Task CheckAsync()
         {
@@ -65,7 +65,7 @@ public sealed class ColdRecoveryTests
         using var first = Worker(db, flow);
         await first.StartAsync(ct);
         var instance = (await Handle(first, flow).StartOrGetAsync(42, StartIdempotencyKey.Create("approval"), ct)).GetHandleOrThrow();
-        while ((await instance.GetSnapshotAsync(ct)).ActiveWaits.Count == 0) await Task.Delay(25, ct);
+        while ((await instance.GetSnapshotAsync(ct)).ActiveWaits.Count == 0) await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, ct);
         var location = Assert.Single((await instance.GetSnapshotAsync(ct)).ActiveWaits).AuthoredLocation.Value;
         Assert.NotEqual("workflow:$", location);
         await first.StopAsync(ct);

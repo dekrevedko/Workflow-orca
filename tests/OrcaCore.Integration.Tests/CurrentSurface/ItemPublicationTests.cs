@@ -62,7 +62,7 @@ public sealed class ItemPublicationTests
         var handle = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
         var started = await handle.StartOrGetAsync([10, 20, 30], StartIdempotencyKey.Create("batch"), token);
         Assert.Equal(60, await started.WaitForOutputAsync(token));
-        while (sink.Messages.Count < 3) await Task.Delay(10, token);
+        while (sink.Messages.Count < 3) await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, token);
         await host.StopAsync(token);
         Assert.Equal(new[] { 10, 20, 30 }, sink.Messages.Values.Select(m => m.GetPayload(Contract).Cents).Order());
     }

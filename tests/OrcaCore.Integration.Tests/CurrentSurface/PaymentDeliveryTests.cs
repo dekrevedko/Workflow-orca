@@ -77,10 +77,10 @@ public sealed class PaymentDeliveryTests
         var holder = queued ? (await registry.GetRequiredHandle(hold.Reference)
             .StartOrGetAsync(0, StartIdempotencyKey.Create("block"), ct)).GetHandleOrThrow() : null;
         if (holder is not null)
-            while ((await holder.GetSnapshotAsync(ct)).ActiveWaits.Count != 1) await Task.Delay(25, ct);
+            while ((await holder.GetSnapshotAsync(ct)).ActiveWaits.Count != 1) await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, ct);
         var invoice = (await registry.GetRequiredHandle(flow.Reference)
             .StartOrGetAsync(10000, StartIdempotencyKey.Create("invoice"), ct)).GetHandleOrThrow();
-        while ((await invoice.GetSnapshotAsync(ct)).ActiveWaits.Count != 1) await Task.Delay(25, ct);
+        while ((await invoice.GetSnapshotAsync(ct)).ActiveWaits.Count != 1) await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, ct);
         var payment = WorkflowInboundEvent<int>.Create(Paid, paymentId, Invoice, cause, occurred,
             new WorkflowEventRoute.Direct(invoice.InstanceId), 2500);
         Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(
@@ -88,11 +88,11 @@ public sealed class PaymentDeliveryTests
         if (queued)
         {
             var pools = first.Services.GetRequiredService<IDurableResourcePoolManagement>();
-            while ((await pools.GetAsync(Pool, ct)).QueuedRequestCount != 1) await Task.Delay(25, ct);
+            while ((await pools.GetAsync(Pool, ct)).QueuedRequestCount != 1) await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, ct);
         }
         if (publish)
         {
-            while (sink.Messages.IsEmpty) await Task.Delay(25, ct);
+            while (sink.Messages.IsEmpty) await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, ct);
             Assert.Equal(paymentId, Assert.Single(sink.Messages.Values).CausationEventId);
             Assert.Equal(10000, await invoice.GetStateAsync<int>(ct));
         }

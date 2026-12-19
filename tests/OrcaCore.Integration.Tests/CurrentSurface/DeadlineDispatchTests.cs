@@ -207,7 +207,7 @@ public sealed class DeadlineDispatchTests
             {
                 if (IgnoreCancellation) await Release.Task;
                 else if (Block) await Release.Task.WaitAsync(token);
-                else await Task.Delay(250, token);
+                else await Task.Delay(TimeSpan.FromMilliseconds(250), context.TimeProvider, token);
                 Interlocked.Increment(ref Completed);
                 return new StepResult.Completed();
             }

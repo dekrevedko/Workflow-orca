@@ -98,7 +98,7 @@ public sealed class DurableDispatchTests
                 Assert.Equal("WF-STEP-TIMEOUT", error.Failure?.Code);
                 Assert.True(blocked.Token.IsCancellationRequested);
             }
-            else await Task.Delay(TimeSpan.FromSeconds(issue == 93 ? 19 : 3), ct);
+            else await Task.Delay(TimeSpan.FromSeconds(issue == 93 ? 19 : 3), TimeProvider.System, ct);
         }
         finally
         {
