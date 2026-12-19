@@ -60,6 +60,35 @@ changes to step or projector behavior a new definition version.
 [Durable driver requirements](../specs/16-requirements-durable-driver.md) ·
 [PostgreSQL load and restore pilot](../../eng/qualification/PostgreSqlV1/README.md)
 
+## Choose a wait route
+
+Only one active wait may own a definition, event contract and correlation
+tuple, even across versions. Give each outstanding invoice its own correlation.
+If a start reports `AmbiguousWaitRegistrationException`, replay its exact key
+and input to retrieve the failed instance. The rejected subscription stays
+closed when the other owner finishes.
+
+`DefinitionFanout` takes a snapshot of current nonterminal instances. Each
+target receives an independently buffered copy that requires a matching event
+contract **and** correlation. Acceptance alone says nothing about consumption.
+Two jobs can each consume their copy when they later reach a matching wait,
+even if a newer job now owns the live subscription. That newer job is excluded
+from the original snapshot and receives no copy on redelivery.
+
+For a recall that must wake several already parked jobs, use a unique
+correlation per job and send one direct event per job with a distinct stable
+event ID. At most one job can park on the shared recall key.
+[Wait ownership examples](../../tests/OrcaCore.Integration.Tests/CurrentSurface/WaitOwnershipTests.cs)
+
+## Upgrade a PostgreSQL worker fleet
+
+Migration `002_opaque_identifiers` preserves the original text keys and changes
+their indexes. It links each fanout target to its root acceptance sequence.
+Stop old writers before the upgrade. Old binaries omit the new required
+sequence when inserting fanout targets. Back up the store, allow time for
+index rebuilds and verify both migration journal entries before serving traffic.
+A rollback to an older writer requires restoring a compatible store.
+
 ## Handle delivery and failures
 
 - For inbound delivery, preserve the event ID and the complete original

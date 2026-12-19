@@ -1112,6 +1112,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             : null;
         var conflict = await CheckWaitRegistrationAsync(
             context,
+            inboxMatch?.PendingEvent,
             currentVersion,
             execution,
             fiber,
@@ -1217,6 +1218,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
     private async Task<WaitAdmission> CheckWaitRegistrationAsync(
         DurableDriverContext context,
+        InboxRecord? pending,
         StreamVersion currentVersion,
         StructuredExecutionState execution,
         FiberRecord fiber,
@@ -1243,6 +1245,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         if (siblingConflict)
         {
             return WaitAdmission.Ambiguous;
+        }
+
+        // A buffered per-instance copy is matched in the registration append itself.
+        // It never owns an active correlation route. Sibling ambiguity still fails above.
+        if (pending is { Envelope: not null, Route.Kind: InboxRouteKinds.DefinitionFanoutTarget } &&
+            context.InstanceId.Equals(pending.Route.InstanceId))
+        {
+            return WaitAdmission.Available;
         }
 
         if (context.Processor.EventStore is not IWorkflowProjectionStore projectionStore)

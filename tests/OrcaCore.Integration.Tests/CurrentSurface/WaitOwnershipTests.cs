@@ -121,6 +121,78 @@ public sealed class WaitOwnershipTests
         await worker.StopAsync(ct);
     }
 
+    [Fact]
+    public async Task Issue120_BoundFanoutCopiesSurviveLaterExclusiveWait()
+    {
+        using var stores = DurableTestHosts.CreateSharedInMemoryStores();
+        using var provider = DurableTestHosts.BuildInMemory(stores);
+        await CheckFanoutAsync(provider);
+    }
+
+    [Fact, Trait("Container", "PostgreSql")]
+    public async Task Issue120_PostgreSqlFanoutDoesNotCompeteWithNewSubscriber()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await db.StartAsync(ct);
+        var builder = Host.CreateEmptyApplicationBuilder(null);
+        builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>();
+        builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
+        builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions());
+        using var host = builder.Build();
+        await host.StartAsync(ct);
+        await CheckFanoutAsync(host.Services);
+        await host.StopAsync(ct);
+    }
+
+    private static async Task CheckFanoutAsync(IServiceProvider provider)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(25));
+        var ct = deadline.Token;
+        var release = WorkflowEventContract.Create(EventName.Create("release"), EventContractVersion.Initial);
+        var recall = WorkflowEventContract.Create(EventName.Create("recall"), EventContractVersion.Initial);
+        var shared = CorrelationId.Create("lot");
+        var id = DefinitionId.New();
+        var flow = Workflow.Durable<string>(id, DefinitionVersion.Initial)
+            .Init<string>(s => s).Wait(release, s => CorrelationId.Create(s.Value)).Wait(recall, _ => shared)
+            .End(s => s.Value).Build();
+        var definition = provider.GetRequiredService<IWorkflowDefinitionRegistry>().Register(flow).GetHandleOrThrow();
+        var ingress = provider.GetRequiredService<IWorkflowEventIngress>();
+        var inbox = provider.GetRequiredService<IWorkflowInboxStore>();
+        async Task<WorkflowInstanceHandle<string>> Start(string name) =>
+            (await definition.StartOrGetAsync(name, StartIdempotencyKey.Create(name), ct)).GetHandleOrThrow();
+        async Task Release(WorkflowInstanceHandle<string> target, string name)
+        {
+            Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(WorkflowInboundEvent.Create(
+                release, EventId.Create("open-" + name), CorrelationId.Create(name), null, DateTimeOffset.UtcNow,
+                new WorkflowEventRoute.Direct(target.InstanceId)), ct));
+        }
+
+        var a = await Start("a");
+        var b = await Start("b");
+        var eventId = EventId.Create("recall-1");
+        var broadcast = WorkflowInboundEvent.Create(recall, eventId, shared, null, DateTimeOffset.UtcNow,
+            new WorkflowEventRoute.DefinitionFanout(id));
+        Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(broadcast, ct));
+        var later = await Start("later");
+        await Release(later, "later");
+        while (!(await later.GetSnapshotAsync(ct)).ActiveWaits.Any(w => shared.Equals(w.CorrelationId)))
+            await Task.Delay(10, ct);
+        await Task.WhenAll(Release(a, "a"), Release(b, "b"));
+        Assert.Equal("a", await a.WaitForOutputAsync(ct));
+        Assert.Equal("b", await b.WaitForOutputAsync(ct));
+        Assert.IsType<WorkflowEventAcceptanceResult.Duplicate>(await ingress.AcceptAsync(broadcast, ct));
+        var targets = await inbox.ListDefinitionFanoutTargetsAsync(eventId, ct);
+        Assert.Equal(2, targets.Count);
+        Assert.All(targets, t => Assert.Equal(InboxRecordState.Applied, t.State));
+        Assert.DoesNotContain(targets, t => later.InstanceId.Equals(t.InstanceId));
+        Assert.Equal(shared, Assert.Single((await later.GetSnapshotAsync(ct)).ActiveWaits).CorrelationId);
+        Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(WorkflowInboundEvent.Create(
+            recall, EventId.Create("recall-2"), shared, null, DateTimeOffset.UtcNow, new WorkflowEventRoute.Correlation(id)), ct));
+        Assert.Equal("later", await later.WaitForOutputAsync(ct));
+    }
+
     private sealed class Lifecycle : IMessageDispatcher
     {
         public Task<DispatchResult> DispatchAsync(OutboxWrite record, CancellationToken token) =>
