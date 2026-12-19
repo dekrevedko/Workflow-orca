@@ -66,6 +66,18 @@ series of 35 and 100 trials and a fresh standard series of 20 all passed.
 There is no causal diagnosis from the first failure. The failed trial
 remains part of the release decision.
 
-## Qualification pending
+## Reference endurance
 
-Reference endurance and extended trials must use this same archive.
+Both [reference campaigns](qualification.json) passed all original thresholds.
+[Ephemeral](ephemeral.json) completed 511,920 workflows over 10,665 windows.
+[PostgreSQL](sustained.jsonl) completed 48,864 measured workflows in 1,018
+windows. The minimum rate was 0.648 workflows/s, with maximum DAG and ordinary
+window p95 of 18.61 and 9.07 seconds respectively. Restore through drain took
+46.98 seconds and left no reservations, queued requests, backlog or active work.
+See the [hosted repetitions](postgresql.json), [short runs](short.jsonl),
+[worker rerun](worker-loss.jsonl), [operator](operator-drills.jsonl) and
+[loopback alert receipts](local-alerts.json).
+
+These measurements predate the additional correctness work. The extended
+business campaigns and the next reference trials belong to the rebuilt
+archive. This build has no release approval.
