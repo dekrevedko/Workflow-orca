@@ -43,6 +43,8 @@ public static class ProviderNativeFaultFrameAssertions
                 { ["orcacore_resource_governance_streams"] = 0, ["orcacore_resource_governance_records"] = 2 },
             _ => throw new ArgumentException("Unknown domain", nameof(domain))
         };
+        if (domain == "workflow") changes.Add("orcacore_instance_authority", 1);
+        if (domain == "governance") changes.Add("orcacore_instance_authority", 0);
         Assert.Equal(before.Keys, after.Keys);
         foreach (var component in before.Keys)
         {
@@ -54,6 +56,28 @@ public static class ProviderNativeFaultFrameAssertions
                     foreach (var old in before[component]) Assert.Contains(old, after[component]);
             }
             else Assert.True(before[component].SequenceEqual(after[component], StringComparer.Ordinal), "Unrelated component changed: " + component);
+        }
+        if (domain is "governance" or "workflow")
+        {
+            // The synthetic workload has one unbound canary. A new workflow
+            // seeds its own epoch-zero row. The guarded governance write can
+            // advance only the canary's provider-time floor.
+            var id = (domain == "workflow" ? transition.Batch! : transition.Canary).StreamId.InstanceId.Value;
+            var row = Rows(after, "orcacore_instance_authority").Single(r => r.GetProperty("instance_id").GetGuid() == id);
+            var store = Assert.Single(Rows(after, "orcacore_execution_store")).GetProperty("incarnation").GetGuid();
+            var metadata = InstanceAuthorityJson.Default.InstanceAuthority;
+            var actual = JsonSerializer.Deserialize(row.GetProperty("payload").GetString()!, metadata)!;
+            Assert.Equal(JsonValueKind.Null, row.GetProperty("recover_at").ValueKind);
+            var expected = new InstanceAuthority { Instance = id, Store = store };
+            if (domain == "governance")
+            {
+                var canary = Assert.Single(Rows(before, "orcacore_instance_authority"));
+                Assert.Equal(id, canary.GetProperty("instance_id").GetGuid());
+                expected = JsonSerializer.Deserialize(canary.GetProperty("payload").GetString()!, metadata)!;
+                Assert.True(actual.Floor >= expected.Floor);
+                expected.Floor = actual.Floor;
+            }
+            Assert.Equal(JsonSerializer.Serialize(expected, metadata), JsonSerializer.Serialize(actual, metadata));
         }
         if (domain == "governance") return; // Exact cold history, checksum, head and workflow canary checked through ports.
         var batch = transition.Batch!;

@@ -147,6 +147,63 @@ public static class InstanceOwnerTests
         time.TestUtcNow = () => target;
     }
 
+    // The governance data is opaque here. Test the cold writer at fixed
+    // checkpoint versions with no ambient workflow execution grant.
+    private static async Task VerifyColdTransferAsync(IWorkflowEventStore store, IWorkflowEventStore peer,
+        IDurableResourceGovernanceStore governance, CancellationToken token)
+    {
+        var authority = Assert.IsAssignableFrom<IInstanceAuthorityStore>(peer);
+        var guarded = Assert.IsAssignableFrom<ICheckpointGuardedResourceGovernanceStore>(governance);
+        var contract = WorkflowEventContract.Create(EventName.Create("reserved"), new EventContractVersion(1));
+        var definition = Workflow.Durable<string>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(input => input).Wait(contract, state => CorrelationId.Create(state.Value)).End().Build();
+        var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(store),
+            new DurableDefinitionRegistry(), TimeProvider.System, projectionStore: (IWorkflowProjectionStore)store);
+        runtime.RegisterDefinition(definition);
+        var positions = new Dictionary<InstanceId, long>();
+        foreach (var key in new[] { "first", "second" })
+        {
+            var started = await runtime.StartOrGetAsync<string, string>(Guid.NewGuid().ToString(),
+                definition.DefinitionId, definition.DefinitionVersion, key, token);
+            positions.Add(started.InstanceId, (await store.LoadCheckpointAsync(started.InstanceId, token)).Value.StreamVersion.Value);
+        }
+        var candidate = positions.Keys.Last();
+        var partition = ResourceGovernancePartitionId.Create("default");
+        var bytes = "{}"u8.ToArray();
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+        ValueTask<ResourceGovernanceAppendResult> Transfer(long version) => guarded.AppendIfCurrentAsync(
+            partition, version, [ResourceGovernanceRecord.FromPersisted(version + 1,
+                ResourceGovernanceRecord.V1Format, bytes, hash)], positions, token);
+        Assert.Null(GovernanceFence.Owner.Value);
+        Assert.IsType<ResourceGovernanceAppendResult.Committed>(await Transfer(0));
+        var stop = Assert.IsType<ExecutionGrant>(await authority.UpdateAuthorityAsync(candidate.Value,
+            (row, time) => row.Take(Guid.NewGuid(), "default", time, InstanceControl.Cancellation), token));
+        Assert.Equal(1, stop.ControlRevision);
+        Assert.IsType<ResourceGovernanceAppendResult.Conflict>(await Transfer(1));
+        Assert.Equal(1, (await governance.LoadLatestAsync(partition, token)).Version);
+        // Negative control on this disposable fixture only. Remove both the
+        // outstanding intent and its revision without advancing either stream.
+        await authority.UpdateAuthorityAsync(candidate.Value, (row, _) =>
+        {
+            row.ControlRevision = 0;
+            row.Control = InstanceControl.None;
+            row.Current = stop with { Control = InstanceControl.None, ControlRevision = 0 };
+            row.AcknowledgeBy = null;
+            return true;
+        }, token);
+        Assert.IsType<ResourceGovernanceAppendResult.Committed>(await Transfer(1));
+        // An equal provider deadline also fences the same reservation vector.
+        await authority.UpdateAuthorityAsync(candidate.Value, (row, time) =>
+        {
+            row.WorkflowDeadline = row.Observe(time);
+            return true;
+        }, token);
+        Assert.IsType<ResourceGovernanceAppendResult.Conflict>(await Transfer(2));
+        Assert.Equal(2, (await governance.LoadLatestAsync(partition, token)).Version);
+        foreach (var (instance, version) in positions)
+            Assert.Equal(version, (await peer.LoadCheckpointAsync(instance, token)).Value.StreamVersion.Value);
+    }
+
     public static async Task VerifyBlockedRenewalAsync(IWorkflowEventStore holder,
         IWorkflowEventStore requester, CancellationToken token)
     {
@@ -356,6 +413,7 @@ public static class InstanceOwnerTests
             Assert.Equal(stop.ControlRevision, adopted.ControlRevision);
             Assert.False(await first.UpdateAuthorityAsync(id, (row, time) => row.Release(stop, time, false), token));
             Assert.True(await second.UpdateAuthorityAsync(id, (row, time) => row.Release(adopted, time, false), token));
+            if (governance is not null) await VerifyColdTransferAsync(store, peer, governance, token);
         }
         finally
         {
