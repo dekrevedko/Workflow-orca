@@ -837,6 +837,10 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
     private async ValueTask<WorkflowFailure?> ReadFailureAsync(
         ProjectionSnapshot snapshot, CancellationToken cancellationToken)
     {
+        // Parked continuations expose retry diagnostics only on the operational projection.
+        if (!IsTerminal(snapshot.Status))
+            return null;
+
         // The summary is for display. Only the matching terminal checkpoint can
         // identify a failed item, preserve code punctuation and carry ordered causes.
         if (snapshot.Status == WorkflowInstanceStatus.Failed && snapshot.StreamVersion is { } version)

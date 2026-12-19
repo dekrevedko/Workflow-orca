@@ -79,6 +79,37 @@ public sealed class ColdRecoveryTests
         await next.StopAsync(ct);
     }
 
+    [Fact]
+    public async Task Issue107_HistoricalParkDiagnosticStaysOnOperationalProjection()
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(45));
+        var ct = limit.Token;
+        await using var db = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await db.StartAsync(ct);
+        var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(i => i)
+            .Delay(TimeSpan.FromHours(1)).End(s => s.Value).Build();
+        using var first = Worker(db, flow);
+        await first.StartAsync(ct);
+        var instance = (await Handle(first, flow).StartOrGetAsync(42, StartIdempotencyKey.Create("parked"), ct)).GetHandleOrThrow();
+        var projections = first.Services.GetRequiredService<IWorkflowProjectionStore>();
+        var summary = (await projections.GetAsync(instance.InstanceId, ct)).Value;
+        const string diagnostic = "Continuation advancement failed 5 times; last: NotSupportedException: value refused";
+        await projections.ApplyAsync([new ProjectionWrite(instance.InstanceId, ProjectionOperationKind.UpsertSummary)
+        {
+            InstanceSnapshot = summary with { Status = WorkflowInstanceStatus.Waiting, ErrorSummary = diagnostic }
+        }], ct);
+        Assert.Null((await instance.GetSnapshotAsync(ct)).Failure);
+        await first.StopAsync(ct);
+        using var next = Worker(db, flow);
+        await next.StartAsync(ct);
+        var restored = await Handle(next, flow).GetInstanceAsync(instance.InstanceId, ct);
+        Assert.Null((await restored.GetSnapshotAsync(ct)).Failure);
+        var operational = next.Services.GetRequiredService<IWorkflowProjectionStore>();
+        Assert.Equal(diagnostic, (await operational.GetAsync(instance.InstanceId, ct)).Value.ErrorSummary);
+        await next.StopAsync(ct);
+    }
+
     private static DurableDefinitionHandle<T, T> Handle<T>(IHost host, DurableWorkflowDefinition<T, T> flow) =>
         host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
 
