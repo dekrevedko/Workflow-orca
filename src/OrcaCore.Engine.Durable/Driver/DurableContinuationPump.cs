@@ -116,7 +116,10 @@ internal sealed class DurableContinuationPump(
         using var timer = new PeriodicTimer(interval, timeProvider);
         try
         {
-            do
+            // The ordinary pump already runs at startup. Give it first access to
+            // fresh claims instead of racing it for every runnable workflow.
+            // Expired owners remain discoverable even if that pump is blocked.
+            while (await timer.WaitForNextTickAsync(stop).ConfigureAwait(false))
             {
                 foreach (var id in active.Where(entry => entry.Value.IsCompleted).Select(entry => entry.Key).ToArray())
                     active.Remove(id);
@@ -140,7 +143,7 @@ internal sealed class DurableContinuationPump(
                     }
                 }
                 catch (Exception error) when (!stop.IsCancellationRequested) { report(error); }
-            } while (await timer.WaitForNextTickAsync(stop).ConfigureAwait(false));
+            }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         finally { await Task.WhenAll(active.Values).ConfigureAwait(false); }

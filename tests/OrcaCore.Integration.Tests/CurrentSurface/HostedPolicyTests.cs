@@ -101,6 +101,9 @@ public sealed class HostedPolicyTests
         try
         {
             await barrier.EightEntered.Task.WaitAsync(ct);
+            // Keep all eight bodies occupied through the five-second recovery
+            // scan. A separate recovery budget would admit the ninth early.
+            await Task.WhenAny(barrier.Overflow.Task, Task.Delay(TimeSpan.FromSeconds(6), ct));
             barrier.Resume.TrySetResult();
             Assert.Equal(Enumerable.Range(0, 9), await Task.WhenAll(outputs).WaitAsync(ct));
             Assert.Equal(8, barrier.Peak);
@@ -116,6 +119,7 @@ public sealed class HostedPolicyTests
     {
         private int active;
         public int Peak { get; private set; }
+        public TaskCompletionSource Overflow { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource EightEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public async ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken token)
@@ -124,6 +128,7 @@ public sealed class HostedPolicyTests
             {
                 Peak = Math.Max(Peak, ++active);
                 if (active == 8) EightEntered.TrySetResult();
+                if (active > 8) Overflow.TrySetResult();
             }
             try { await Resume.Task.WaitAsync(token); }
             finally { lock (EightEntered) active--; }

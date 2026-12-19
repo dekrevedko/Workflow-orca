@@ -169,12 +169,36 @@ public static class DurableLifecycleOwnershipCertification
             a.Recorder.Entries.Should().BeEmpty("[D06.no-post-stop-body] no new physical body starts after stop");
             (await ((IWorkflowInboxStore)other).GetAsync(id, eventId, token)).Value.State.Should().Be(InboxRecordState.Applied);
             (await ((IWorkflowOutboxStore)other).GetStateAsync(signal.OutboxRecordId, token)).Value.Should().Be(OutboxRecordState.Pending);
+            // The independent recovery scan can drive before the delivery pump.
+            // A busy owner requires a retry, with a new claim and the same bytes.
+            var dispositions = new ConcurrentQueue<(int Attempt, OutboxRecordState State, bool Applied)>();
+            var settled = NewSignal();
+            b.Outbox.AfterMark = (record, attempt, state, applied) =>
+            {
+                if (record != signal.OutboxRecordId) return;
+                dispositions.Enqueue((attempt, state, applied));
+                if (applied && state == OutboxRecordState.Dispatched) settled.TrySetResult();
+            };
             var survivor = b.Service(); await survivor.StartAsync(token);
             try
             {
                 var reopened = await b.Facade.Register(definition).GetHandleOrThrow().GetInstanceAsync(id, token);
                 (await CompleteOutput(reopened, clock, token)).Should().Be(99);
-                b.Outbox.Claims.Where(v => v.OutboxRecordId == signal.OutboxRecordId).Should().ContainSingle().Which.Payload.Should().Equal(signal.Payload);
+                while (!settled.Task.IsCompleted)
+                {
+                    token.ThrowIfCancellationRequested();
+                    clock.Inner.Advance(TimeSpan.FromSeconds(1));
+                    await Task.WhenAny(settled.Task, Task.Delay(20, token));
+                }
+                var attempts = b.Outbox.Claims.Where(v => v.OutboxRecordId == signal.OutboxRecordId).ToArray();
+                attempts.Should().NotBeEmpty();
+                attempts.Select(v => v.DispatchAttempt).Should().Equal(Enumerable.Range(1, attempts.Length));
+                foreach (var attempt in attempts) attempt.Payload.Should().Equal(signal.Payload);
+                dispositions.Select(v => v.Applied).Should().OnlyContain(applied => applied);
+                dispositions.Select(v => v.Attempt).Should().Equal(attempts.Select(v => v.DispatchAttempt));
+                dispositions.Select(v => v.State).Should().Equal(
+                    Enumerable.Repeat(OutboxRecordState.Retryable, attempts.Length - 1).Append(OutboxRecordState.Dispatched));
+                (await b.Outbox.GetStateAsync(signal.OutboxRecordId, token)).Value.Should().Be(OutboxRecordState.Dispatched);
                 (await ((IWorkflowProjectionStore)other).GetAsync(id, token)).Value.Status.Should().Be(WorkflowInstanceStatus.Completed);
                 b.Recorder.Entries.Should().ContainSingle();
             }
@@ -307,7 +331,10 @@ public static class DurableLifecycleOwnershipCertification
         a.Recorder.Held = true; a.Recorder.Cooperative = true; var service = a.Service(); Task? stop = null;
         try
         {
-            await service.StartAsync(token); await Entered(a, clock, token);
+            // Stage the delivery-owned drain before the first recovery tick.
+            // Other schedules deliberately let recovery and delivery race.
+            await service.StartAsync(token);
+            await a.Recorder.Entered.Task.WaitAsync(token);
             var held = new List<OutboxWrite>();
             foreach (var row in a.Outbox.Claims)
                 if ((await a.Outbox.GetStateAsync(row.OutboxRecordId, token)).Value == OutboxRecordState.Claimed) held.Add(row);
@@ -328,8 +355,9 @@ public static class DurableLifecycleOwnershipCertification
             try
             {
                 var reopened = await b.Facade.Register(definition).GetHandleOrThrow().GetInstanceAsync(id, token);
-                (await CompleteOutput(reopened, clock, token)).Should().Be(99);
+                await b.Recorder.Entered.Task.WaitAsync(token);
                 await dispatched.Task.WaitAsync(token);
+                (await CompleteOutput(reopened, clock, token)).Should().Be(99);
                 b.Recorder.Entries.Should().ContainSingle().Which.Should().Be(physical, "[D06.drain.identity] recovery reuses the admitted logical operation and ordinal");
                 var reclaimed = b.Outbox.Claims.Where(v => v.OutboxRecordId == original.OutboxRecordId).Should().ContainSingle().Which;
                 reclaimed.Payload.Should().Equal(original.Payload); reclaimed.DispatchAttempt.Should().Be(original.DispatchAttempt + 1);
