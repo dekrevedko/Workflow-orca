@@ -107,7 +107,7 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
                     value.ContinuationClaimLeaseDuration);
                 // Request preparation can call application-supplied time code. Admission
                 // linearizes after that preparation, directly before the provider claim.
-                return admissionToken.IsCancellationRequested ? Task.CompletedTask : pump.PumpOnceAsync(request, token);
+                return admissionToken.IsCancellationRequested ? Task.CompletedTask : pump.PumpOnceAsync(request, token, admissionToken);
             },
             logger,
             drainToken,

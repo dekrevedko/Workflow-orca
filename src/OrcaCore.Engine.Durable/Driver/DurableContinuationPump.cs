@@ -62,7 +62,8 @@ internal sealed class DurableContinuationPump(
     /// Claims and processes one batch of continuation records. The claim is always restricted
     /// to the <c>continue</c> kind (DR-037), regardless of the selector on the request.
     /// </summary>
-    public async Task<int> PumpOnceAsync(OutboxClaimRequest request, CancellationToken cancellationToken)
+    public async Task<int> PumpOnceAsync(OutboxClaimRequest request, CancellationToken cancellationToken,
+        CancellationToken admissionToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.MaxCount);
@@ -74,6 +75,7 @@ internal sealed class DurableContinuationPump(
                 "Lease duration must be positive.");
         }
 
+        if (admissionToken.IsCancellationRequested) return 0;
         var records = await outboxStore
             .ClaimAsync(
                 request with { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) },
@@ -88,7 +90,7 @@ internal sealed class DurableContinuationPump(
         int processed;
         try
         {
-            processed = await AdvanceBatchAsync(records, failures, cancellationToken).ConfigureAwait(false);
+            processed = await AdvanceBatchAsync(records, failures, cancellationToken, admissionToken).ConfigureAwait(false);
         }
         catch
         {
@@ -169,8 +171,10 @@ internal sealed class DurableContinuationPump(
     private async Task<int> AdvanceBatchAsync(
         IReadOnlyList<OutboxWrite> records,
         ConcurrentQueue<Exception> failures,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CancellationToken admissionToken)
     {
+        using var admission = CancellationTokenSource.CreateLinkedTokenSource(admissionToken, cancellationToken);
         var recordsByInstance = new Dictionary<InstanceId, List<OutboxWrite>>();
         foreach (var record in records)
         {
@@ -205,11 +209,22 @@ internal sealed class DurableContinuationPump(
             {
                 try
                 {
-                    // Only the caller owns cancellation. Parallel.ForEachAsync's
-                    // internal token also cancels when a different body faults.
-                    await workers.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    // A delivery lease may have been acquired before shutdown
+                    // while every worker was still occupied by recovery. Only
+                    // groups already admitted to execution get the drain token.
+                    try { await workers.WaitAsync(admission.Token).ConfigureAwait(false); }
+                    catch (OperationCanceledException) when (admissionToken.IsCancellationRequested)
+                    {
+                        await Outbox.OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, group.Value).ConfigureAwait(false);
+                        return;
+                    }
                     try
                     {
+                        if (admissionToken.IsCancellationRequested)
+                        {
+                            await Outbox.OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, group.Value).ConfigureAwait(false);
+                            return;
+                        }
                         var advanced = await AdvanceAsync(group.Key, group.Value, mode, cancellationToken).ConfigureAwait(false);
                         Interlocked.Add(ref processed, advanced);
                     }
