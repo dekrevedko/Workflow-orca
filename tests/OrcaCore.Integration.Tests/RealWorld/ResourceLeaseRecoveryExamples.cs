@@ -312,6 +312,7 @@ public sealed class ResourceLeaseRecoveryExamples : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("KnownIssue", "77")]
     public async Task SequentialLeaseScopesUseDistinctTokensAndReleaseBeforeUnprotectedStep()
     {
         using var budget = Budget();
@@ -377,6 +378,7 @@ public sealed class ResourceLeaseRecoveryExamples : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("KnownIssue", "133")]
     public async Task WholeWorkflowDeadlineCancelsImpossibleQueuedDemandBeforeResize()
     {
         using var budget = Budget();
@@ -629,5 +631,57 @@ public sealed class ResourceLeaseRecoveryExamples : IAsyncLifetime
         }
         foreach (var receipt in receipts.Where((_, i) => i % 11 == 0 || i is 62 or 63 or 64 or 126 or 127 or 128 or 129))
             Assert.Equal(receipt, await Management(peer).ResizeAsync(receipt.Pool, receipt.Capacity, receipt.OperationId, ct));
+    }
+
+    [Fact]
+    [Trait("KnownIssue", "133")]
+    public async Task QueuedLeaseDeadlineCannotPublishTimedOutWhileQueueCancellationAppendIsBlocked()
+    {
+        using var budget = Budget();
+        var ct = budget.Token;
+        var journal = new Journal();
+        var definition = Workflow.Durable<Work>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<Work>(work => work).CompleteWithin(TimeSpan.FromSeconds(5))
+            .AcquireResources(s => Select(s.Value), scope => scope.Then<ProtectedPost>())
+            .End(s => s.Value.Visits).Build();
+        await using var cluster = new RecoveryWorkers<Work, int>(database, definition, Configure(journal), Pools());
+        var first = await cluster.AddAsync(ct);
+        var second = await cluster.AddAsync(ct);
+        var job = await cluster.StartAsync(first, new("queued-deadline", 2, 1), "queued-deadline", ct);
+        var queued = await Queued(second, job.InstanceId, ct);
+        Assert.Empty(queued.Tickets);
+        await AssertPool(second, Press, 1, 0, 0, 1, ct);
+        await AssertPool(second, Crane, 1, 0, 0, 1, ct);
+        var remote = await cluster.ReopenAsync(second, job.InstanceId, ct);
+
+        WorkflowInstanceSnapshot? premature = null;
+        await using var connection = await database.Data.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        try
+        {
+            // The lock permits reads but delays the serialized queue-cancellation append.
+            await using var hold = new Npgsql.NpgsqlCommand(
+                "LOCK TABLE orcacore_resource_governance_records IN SHARE MODE", connection, transaction);
+            await hold.ExecuteNonQueryAsync(ct);
+            var until = DateTimeOffset.UtcNow.AddSeconds(8);
+            while (DateTimeOffset.UtcNow < until)
+            {
+                var snapshot = await remote.GetSnapshotAsync(ct);
+                if (snapshot.CompletedAt is not null)
+                {
+                    premature = snapshot;
+                    await AssertPool(second, Press, 1, 0, 0, 1, ct);
+                    await AssertPool(second, Crane, 1, 0, 0, 1, ct);
+                    break;
+                }
+                await Task.Delay(30, ct);
+            }
+        }
+        finally { await transaction.RollbackAsync(CancellationToken.None); }
+
+        Assert.Equal(WorkflowInstanceStatus.TimedOut, (await Terminal(remote, ct)).Status);
+        Assert.Empty(journal.Posts);
+        Assert.True(premature is null,
+            $"Queued order published {premature?.Status} while both pools still counted its cancelled demand and the queue-cancellation append was blocked.");
     }
 }

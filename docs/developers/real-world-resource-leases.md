@@ -53,7 +53,7 @@ The protected fan-out and 64-posting cases independently reproduced [#77](https:
 
 The complementary recovery case successfully drained 24 postings through verified token-targeted stop confirmations. The workloads exercise bounded development contention, with independent worker hosts running inside one operating-system process. The failing cases retain their original contract assertions.
 
-The complete second-pass run executed 26 cases, with 17 passing and nine failing. Seven failing cases reproduced the tracked issues above. Two additional cases involving sequential lease scopes and queued-deadline cleanup failed intermittently in that run, then both passed in a focused recheck with additional diagnostics. They have no separate issue or score until their failures can be classified.
+The complete second-pass run executed 26 cases, with 17 passing and nine failing. Seven failing cases reproduced the tracked issues above. Two additional cases involving sequential lease scopes and queued-deadline cleanup failed intermittently in that run, then both passed in a focused recheck with additional diagnostics. A six-run follow-up classified the first as #77 and confirmed a new queued-deadline cleanup defect, #133. See the [recovery follow-up](real-world-recovery-followup.md) for the deterministic regression and full repeat results.
 
 ## Running
 
@@ -61,4 +61,4 @@ The complete second-pass run executed 26 cases, with 17 passing and nine failing
 dotnet test tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj --filter "FullyQualifiedName~ResourceLeaseRecoveryExamples|FullyQualifiedName~ProtectedTransactionExamples|FullyQualifiedName~SnapshotInterleavingExamples"
 ```
 
-Tests tagged `KnownIssue` retain their expected-behavior assertions and remain discoverable by issue number. Combine the class filter with `KnownIssue!=77&KnownIssue!=127&KnownIssue!=128&KnownIssue!=129` to focus on untagged cases.
+Tests tagged `KnownIssue` retain their expected-behavior assertions and remain discoverable by issue number. Combine the class filter with `KnownIssue!=77&KnownIssue!=127&KnownIssue!=128&KnownIssue!=129&KnownIssue!=133` to focus on untagged cases.

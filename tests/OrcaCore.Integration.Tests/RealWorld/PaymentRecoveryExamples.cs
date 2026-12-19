@@ -487,4 +487,93 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
             return checked((int)(long)(await query.ExecuteScalarAsync(ct))!);
         }
     }
+
+    [Fact]
+    public async Task DynamicTypedInvoiceLineWaitsResumeTheirOwnItemsAcrossReplacement()
+    {
+        using var budget = Budget();
+        var ct = budget.Token;
+        var journal = new ReceiptJournal();
+        var definition = Workflow.Durable<Settlement[]>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<Settlement[]>(lines => lines)
+            .ForEach<Settlement, Settlement, int>(s => s.Value, ForEachOptions.Create(8, 4),
+                item => item.Item, body => body.Then<DynamicPaymentWait>().Then<PostSettlement>()
+                    .Return(s => s.Value.Amount))
+            .WhenAll((state, results) => state.Value.Select((line, index) =>
+                line with { Amount = results[index].Result }).ToArray())
+            .End(s => s.Value).Build();
+        await using var cluster = new RecoveryWorkers<Settlement[], Settlement[]>(database, definition, Configure(journal));
+        var original = await cluster.AddAsync(ct);
+        var lines = Enumerable.Range(0, 4).Select(i => new Settlement($"dynamic-line-{i}")).ToArray();
+        var instance = await cluster.StartAsync(original, lines, "dynamic-line-batch", ct);
+        var waiting = await Observe(instance, s => s.ActiveWaits.Count == lines.Length, ct);
+        Assert.Equal(lines.Length, waiting.ActiveWaits.Count);
+        await cluster.RemoveAsync(original);
+        var receiver = await cluster.AddAsync(ct, ingressOnly: true);
+        foreach (var line in lines.Reverse())
+        {
+            var index = Array.IndexOf(lines, line);
+            await Deliver(receiver, Event(Payment, line.Reference, $"dynamic-line-payment-{index}", 100 + index,
+                new WorkflowEventRoute.Direct(instance.InstanceId)), ct);
+        }
+        var replacement = await cluster.AddAsync(ct);
+        var peer = await cluster.AddAsync(ct);
+        var resumed = await cluster.ReopenAsync(peer, instance.InstanceId, ct);
+        var output = await resumed.WaitForOutputAsync(ct);
+        Assert.Equal(Enumerable.Range(100, lines.Length), output.Select(line => line.Amount));
+        Assert.Equal(lines.Length, journal.Attempts.Select(attempt => attempt.Operation).Distinct().Count());
+        Assert.All(journal.Attempts, attempt => Assert.Equal(100 + Array.FindIndex(lines, line =>
+            line.Reference == attempt.Reference), attempt.Amount));
+    }
+
+    [Fact]
+    public async Task PaymentEnvelopeSurvivesEmptyConditionalBeforeFirstBusinessStep()
+    {
+        using var budget = Budget();
+        var ct = budget.Token;
+        var journal = new ReceiptJournal();
+        var definition = Workflow.Durable<Settlement>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(reference => new Settlement(reference))
+            .Wait(Payment, s => CorrelationId.Create(s.Value.Reference))
+            .If(_ => true, _ => { })
+            .Then<PostSettlement>()
+            .End(s => s.Value.Amount).Build();
+        await using var cluster = new RecoveryWorkers<string, int>(database, definition, Configure(journal));
+        var original = await cluster.AddAsync(ct);
+        var instance = await cluster.StartAsync(original, "conditional-payment", "conditional-payment", ct);
+        await cluster.RemoveAsync(original);
+        var receiver = await cluster.AddAsync(ct, ingressOnly: true);
+        await Deliver(receiver, Event(Payment, "conditional-payment", "conditional-paid", 910,
+            new WorkflowEventRoute.Direct(instance.InstanceId)), ct);
+        var replacement = await cluster.AddAsync(ct);
+        var reopened = await cluster.ReopenAsync(replacement, instance.InstanceId, ct);
+        Assert.Equal(910, await reopened.WaitForOutputAsync(ct));
+        Assert.Contains(journal.Attempts, attempt => attempt.Amount == 910);
+    }
+
+    [Fact]
+    public async Task PaymentEnvelopeSurvivesPureParallelProjectionBeforeFirstBusinessStep()
+    {
+        using var budget = Budget();
+        var ct = budget.Token;
+        var journal = new ReceiptJournal();
+        var definition = Workflow.Durable<Settlement>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(reference => new Settlement(reference))
+            .Wait(Payment, s => CorrelationId.Create(s.Value.Reference))
+            .Parallel<int>(parallel => parallel
+                .Branch<Settlement>(AuthoredBranchId.Create("tax"), s => s.Value,
+                    branch => branch.Return(_ => 1))
+                .Branch<Settlement>(AuthoredBranchId.Create("fee"), s => s.Value,
+                    branch => branch.Return(_ => 2)))
+            .WhenAll((state, results) => state.Value with { Period = results.Sum(result => result.Result) })
+            .Then<PostSettlement>()
+            .End(s => s.Value).Build();
+        await using var cluster = new RecoveryWorkers<string, Settlement>(database, definition, Configure(journal));
+        var original = await cluster.AddAsync(ct);
+        var instance = await cluster.StartAsync(original, "projection-payment", "projection-payment", ct);
+        var receiver = await cluster.AddAsync(ct, ingressOnly: true);
+        await Deliver(receiver, Event(Payment, "projection-payment", "projection-paid", 840,
+            new WorkflowEventRoute.Direct(instance.InstanceId)), ct);
+        Assert.Equal(new Settlement("projection-payment", 840, 3), await instance.WaitForOutputAsync(ct));
+    }
 }

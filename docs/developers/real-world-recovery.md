@@ -103,3 +103,5 @@ On baseline 232ead5b with .NET SDK 10.0.403 and PostgreSQL 17 Alpine, the comple
 The bounded-load runs passed for 24 and 96 postings. These executable regression cases retain their expected behavior assertions, including the currently failing ones.
 
 The follow-up [resource lease and protected transaction catalogue](real-world-resource-leases.md) adds multi-pool admission, verified quarantine recovery, review and resize persistence, and management-read interleavings.
+
+The [recovery follow-up](real-world-recovery-followup.md) adds recurring lease failures, DAG recovery, typed payment resumes and ephemeral SQL settlement.
