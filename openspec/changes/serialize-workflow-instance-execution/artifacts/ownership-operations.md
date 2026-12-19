@@ -51,4 +51,16 @@ limit 50;
 5. The [PostgreSQL drill](../../../../eng/qualification/Invoke-Rc1WorkerLoss.ps1) with `-OperatorDrill` invokes [the isolated rotation check](../../../../eng/qualification/Rc1Operator/RotateRestoredAuthority.sql) inside its own disposable database. It checks writer exclusion and a preserved poison record. Its role names and target are deliberately specific to the drill. A production disaster recovery procedure still needs privileged review, external reconciliation and a restore-to-service exercise. There is no qualified SQL Server rotation procedure in this change.
 6. Admit only one reconciled cohort. Prior to new acceptance a rollback may restore the original isolated deployment. After new admissions, drain and reconcile the new cohort before changing direction. Reverting binaries against the new schema, starting both copies or replaying external submissions blindly can duplicate work.
 
+## Rehearsal on December 19, 2026
+
+The [reproducible drill](../../../../eng/qualification/InstanceOwnership/Invoke-OwnershipProbe.ps1) ran against the ownership code at `c2ee4409` and PostgreSQL 17.10. It creates disposable databases and three independent role credentials. No live store is accepted as input.
+
+```powershell
+./eng/qualification/InstanceOwnership/Invoke-OwnershipProbe.ps1 -Scenario Restore -EvidenceDirectory "$env:TEMP/orca-restore-$([guid]::NewGuid())"
+```
+
+One active body finished once. A second workflow kept its original wait. The source drained in 281 ms with no live grants or reservations. The probe revoked access and verified zero sessions, restored access only to the source, restarted the old host, read the result and original wait, then drained and excluded it again. This tests rollback **before** admitting successor work. The database identities in [the recorded results](ownership-probes.json) differ after offline rotation. A fresh host read the completed binding without another body, delivered a direct event to the preserved wait and completed a new start. Both cross-database connection attempts were denied. Independent review is recorded in [the review log](final-reviews.md). The separately packaged poison-record operator drill and worker-loss runs exercise different recovery paths.
+
+The rehearsal is a same-protocol restore. For upgrades from an incompatible store, use the fresh-store procedure above. No production rollback after accepting new work, SQL Server restore automation, open external job reconciliation or deployment approval follows from this test.
+
 The implementation stores physical history with the authority row. Watch row size, renewal traffic, transaction latency, recovery backlog and queue fairness on long histories. No production capacity limit or retention policy for those histories is established by the bounded checks.

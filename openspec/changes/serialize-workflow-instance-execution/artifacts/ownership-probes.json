@@ -1,0 +1,198 @@
+{
+  "baseline": "065cf1f4f0a59ade0851dccff13f4b2a289a7a42",
+  "source": "c2ee4409a2f5e9f54cb5e2329d73f55e2f5632c1",
+  "provider": "PostgreSQL 17.10",
+  "baselineLoad": {
+    "start": {
+      "mode": "Load",
+      "source": "baseline"
+    },
+    "idle": {
+      "count": 48,
+      "seconds": 2.1332795
+    },
+    "unrelated": {
+      "latencyMs": {
+        "n": 36,
+        "min": 27.0266,
+        "median": 31.6528,
+        "p95": 50.9702,
+        "max": 82.2034
+      },
+      "seconds": 1.2463521,
+      "hotReturned": 24
+    },
+    "pressure": {
+      "seconds": 22.0364251,
+      "held": 4,
+      "totalUpdates": 495,
+      "authorityUpdates": 0,
+      "grantRenewals": null,
+      "renewals": null,
+      "idleGrants": null
+    },
+    "hot": {
+      "duplicateLatencyMs": {
+        "n": 24,
+        "min": 6.8203,
+        "median": 20.0071,
+        "p95": 30.771,
+        "max": 31.9403
+      },
+      "entries": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "cancellationTokenMs": {
+        "n": 4,
+        "min": 61.4487,
+        "median": 61.6988,
+        "p95": 75.6317,
+        "max": 75.6317
+      }
+    },
+    "queue": {
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "elapsedMs": 8115.771,
+      "QueuedRequestCount": 0,
+      "ReservedUnits": 0
+    },
+    "deadline": {
+      "entries": 57,
+      "late": 0,
+      "lastDeltaMs": -3.2148,
+      "observedDeltaMs": 32.7937
+    },
+    "drain": {
+      "elapsedMs": 31.6461
+    },
+    "cold": {
+      "elapsedMs": 116.8268
+    },
+    "passed": {}
+  },
+  "candidateLoad": {
+    "start": {
+      "mode": "Load",
+      "source": "candidate"
+    },
+    "idle": {
+      "count": 48,
+      "seconds": 3.6660537
+    },
+    "unrelated": {
+      "latencyMs": {
+        "n": 36,
+        "min": 47.7801,
+        "median": 63.1278,
+        "p95": 80.3523,
+        "max": 102.0095
+      },
+      "seconds": 2.3272631,
+      "hotReturned": 24
+    },
+    "pressure": {
+      "seconds": 22.0287497,
+      "held": 4,
+      "totalUpdates": 800,
+      "authorityUpdates": 244,
+      "grantRenewals": 8,
+      "renewals": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "idleGrants": 0
+    },
+    "hot": {
+      "duplicateLatencyMs": {
+        "n": 24,
+        "min": 0.0034,
+        "median": 20.4259,
+        "p95": 40.654,
+        "max": 41.7879
+      },
+      "entries": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "cancellationTokenMs": {
+        "n": 4,
+        "min": 625.8275,
+        "median": 636.1954,
+        "p95": 679.1911,
+        "max": 679.1911
+      }
+    },
+    "queue": {
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "elapsedMs": 8113.7536,
+      "QueuedRequestCount": 0,
+      "ReservedUnits": 0
+    },
+    "deadline": {
+      "entries": 18,
+      "late": 0,
+      "lastDeltaMs": -217.0445,
+      "observedDeltaMs": 262.1699
+    },
+    "drain": {
+      "elapsedMs": 34.2176
+    },
+    "cold": {
+      "elapsedMs": 141.5997
+    },
+    "passed": {}
+  },
+  "restore": {
+    "start": {
+      "mode": "Restore",
+      "source": "candidate"
+    },
+    "drained": {
+      "elapsedMs": 281.4767,
+      "activeBodies": 0,
+      "completed": 1,
+      "waiting": 1
+    },
+    "excluded": {
+      "oldSessions": 0,
+      "rollbackBeforeAdmission": true
+    },
+    "restored": {
+      "before": "971b51bc-0e8d-4940-9ced-026fe5a0b2b7",
+      "after": "a4f51195-eee2-4e43-9b91-21bae2d4868c",
+      "oldWriterExcluded": true,
+      "completedReplay": true,
+      "resumed": 1,
+      "freshAdmission": 1,
+      "physicalEntries": 1
+    },
+    "passed": {}
+  }
+}
