@@ -92,7 +92,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 resourceLease: leaseContext);
             async ValueTask<StepResult> InvokeRoot()
             {
-                await AuthorizePreparedStepAsync(authorizeEntry, fiber, timeProvider, cancellationToken).ConfigureAwait(false);
+                await AuthorizePreparedStepAsync(authorizeEntry, ExecutionDeadline.Earliest(execution.WorkflowDeadline, fiber.TimeoutDeadline), timeProvider, cancellationToken).ConfigureAwait(false);
                 try
                 {
                     return await rootStep.ExecuteAsync(stepContext, cancellationToken).ConfigureAwait(false);
@@ -129,7 +129,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 try
                 {
-                    await AuthorizePreparedStepAsync(authorizeEntry, fiber, timeProvider, cancellationToken).ConfigureAwait(false);
+                    await AuthorizePreparedStepAsync(authorizeEntry, ExecutionDeadline.Earliest(execution.WorkflowDeadline, fiber.TimeoutDeadline), timeProvider, cancellationToken).ConfigureAwait(false);
                     return await StructuredInvocationCache.ExecuteStepAsync(
                         branch.Input.BranchStateType, step, localState, stepExecution, resumedEvent,
                         timeProvider, forEachItem, leaseContext, cancellationToken, wrapExceptions: false,
@@ -242,7 +242,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         try
         {
             var policyToken = stepCancellation.Token;
-            if (fiber.TimeoutDeadline is { } deadline)
+            if (ExecutionDeadline.Earliest(execution.WorkflowDeadline, fiber.TimeoutDeadline) is { } deadline)
             {
                 var remaining = deadline - context.TimeProvider.GetUtcNow();
                 if (remaining <= TimeSpan.Zero)
@@ -280,12 +280,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         }
                         if (remainder is { } next)
                         {
-                            try { timeoutTimer!.Change(next, Timeout.InfiniteTimeSpan); }
+                            try { timeoutTimer!.Change(ExecutionDeadline.NextWake(next), Timeout.InfiniteTimeSpan); }
                             catch (ObjectDisposedException) { /* Settlement may close the timer after classification. */ }
                         }
                     }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
                 if (decision.OnTimer() is { } initialDue)
-                    timeoutTimer.Change(initialDue, Timeout.InfiniteTimeSpan);
+                    timeoutTimer.Change(ExecutionDeadline.NextWake(initialDue), Timeout.InfiniteTimeSpan);
                 policyToken = timeoutCancellation.Token;
             }
 
@@ -309,7 +309,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 {
                     if (!await decision.WaitForResultAsync(executionTask).ConfigureAwait(false))
                     {
-                        if (!insideLease)
+                        var retryPending = instruction.Policy.Retry is { } retry &&
+                            Math.Max(1, fiber.RetryAttempt) < retry.MaxAttempts &&
+                            fiber.TimeoutDeadline is { } stepDeadline &&
+                            (execution.WorkflowDeadline is null || stepDeadline < execution.WorkflowDeadline);
+                        if (!insideLease || !retryPending)
                         {
                             stepThrottleLease.RetainUntil(executionTask);
                             ObserveLateAttempt(executionTask);
@@ -461,6 +465,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         SerializedPayload committedState,
         CompiledInstruction instruction)
     {
+        if (execution.WorkflowDeadline is { } end &&
+            (fiber.TimeoutDeadline is null || end <= fiber.TimeoutDeadline))
+        {
+            return new PolicyExecutedStep(execution, fiber, context.Serializer.Deserialize<TState>(committedState),
+                new StepResult.Failed(global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WorkflowDeadline(end)),
+                OperatorCancelled: false, WorkflowExpired: true);
+        }
+
         var timeout = instruction.Policy.Timeout ??
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
                 $"Compiled timed step '{instruction.Path}' has no timeout.");
@@ -1398,10 +1410,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         StepResult Result,
         bool OperatorCancelled,
         SerializedPayload? CompletionState = null,
-        bool AdmissionRetired = false);
+        bool AdmissionRetired = false, bool WorkflowExpired = false);
 
     private static async ValueTask AuthorizePreparedStepAsync(Func<ValueTask<bool>>? authorizeEntry,
-        FiberRecord fiber, TimeProvider timeProvider, CancellationToken cancellationToken)
+        DateTimeOffset? expires, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         if (authorizeEntry is null) return;
         bool authorized;
@@ -1409,7 +1421,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         catch (Exception error) { throw new AdmissionValidationException(error); }
         if (!authorized) throw new AdmissionRetiredException();
         cancellationToken.ThrowIfCancellationRequested();
-        if (fiber.TimeoutDeadline is { } deadline && deadline <= timeProvider.GetUtcNow()) throw new AdmissionDeadlineExpiredException();
+        if (expires is { } deadline && deadline <= timeProvider.GetUtcNow()) throw new AdmissionDeadlineExpiredException();
     }
     private sealed class AdmissionRetiredException : Exception;
     private sealed class AdmissionDeadlineExpiredException : Exception;

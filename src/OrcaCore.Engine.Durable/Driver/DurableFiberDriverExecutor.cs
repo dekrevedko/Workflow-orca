@@ -890,6 +890,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         execution = executed.Execution;
                         fiber = executed.Fiber;
                         state = executed.State;
+                        if (executed.WorkflowExpired)
+                        {
+                            var expiredAt = context.TimeProvider.GetUtcNow();
+                            QuarantineCapacityReservations(ownedObligations, expiredAt);
+                            return await TimeoutWorkflowAsync(context, execution.WorkflowDeadline!.Value, currentVersion,
+                                BuildEnvelope(context, execution, state, ownedObligations),
+                                HasQuarantinedCapacity(ownedObligations), expiredAt).ConfigureAwait(false);
+                        }
                         if (executed.OperatorCancelled)
                         {
                             var cancelled = await context.ObserveCommitAsync(context.Processor.FinalizeCancellationAsync(

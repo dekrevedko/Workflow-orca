@@ -1,4 +1,5 @@
 using OrcaCore.Abstractions.Ids;
+using OrcaCore.Core.Execution;
 using OrcaCore.Engine.Ephemeral.Execution;
 
 namespace OrcaCore.Engine.Ephemeral.Timers;
@@ -9,14 +10,14 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
     private readonly List<ScheduledTimer> scheduledTimers = [];
     private readonly HashSet<Guid> claimedTimerTokens = [];
     private readonly object gate = new();
-    private Func<CancellationToken, Task>? dispatchDueAsync;
-    private int dispatching;
+    private Func<InstanceId, CancellationToken, Task>? dispatchDueAsync;
+    private readonly HashSet<InstanceId> dispatching = [];
     private int disposed;
 
-    internal bool IsDispatching => Volatile.Read(ref dispatching) != 0;
+    internal bool IsDispatching { get { lock (gate) return dispatching.Count != 0; } }
     internal global::OrcaCore.Hosting.EphemeralHostLifetime? HostLifetime { get; set; }
 
-    internal void SetDueDispatcher(Func<CancellationToken, Task> dispatcher)
+    internal void SetDueDispatcher(Func<InstanceId, CancellationToken, Task> dispatcher)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         if (Interlocked.CompareExchange(ref dispatchDueAsync, dispatcher, null) is not null)
@@ -39,7 +40,7 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
             timeProvider.GetUtcNow().Add(delay),
             fireAsync);
         scheduledTimer.AttachClockTimer(timeProvider.CreateTimer(
-            state => ((EphemeralTimerService)state!).SignalDue(scheduledTimer),
+            state => ((EphemeralTimerService)state!).SignalDue(scheduledTimer.InstanceId, scheduledTimer),
             this,
             Timeout.InfiniteTimeSpan,
             Timeout.InfiniteTimeSpan));
@@ -95,13 +96,13 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
         }
     }
 
-    internal IReadOnlyList<ScheduledTimer> ClaimDueTimers()
+    internal IReadOnlyList<ScheduledTimer> ClaimDueTimers(InstanceId? owner = null)
     {
         var now = timeProvider.GetUtcNow();
         lock (gate)
         {
             var due = scheduledTimers
-                .Where(timer => timer.FireAt <= now && !claimedTimerTokens.Contains(timer.Token))
+                .Where(timer => (owner is null || timer.InstanceId.Equals(owner)) && timer.FireAt <= now && !claimedTimerTokens.Contains(timer.Token))
                 .OrderBy(timer => timer.FireAt)
                 .ToArray();
 
@@ -140,7 +141,7 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
         }
     }
 
-    private void SignalDue(ScheduledTimer? signal = null)
+    private void SignalDue(InstanceId owner, ScheduledTimer? signal = null)
     {
         global::OrcaCore.Hosting.EphemeralHostLifetime.Lease? ownership = null;
         if (HostLifetime is { } host && !host.TryEnterCallback(out ownership)) return;
@@ -162,59 +163,62 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
                 return;
             }
         }
-        if (Volatile.Read(ref disposed) != 0 ||
-            dispatchDueAsync is null ||
-            Interlocked.CompareExchange(ref dispatching, 1, 0) != 0)
+        // Coalesce wakeups only for the owning instance. A resumed step can
+        // hold its own lane indefinitely without blocking unrelated timers.
+        bool admitted;
+        lock (gate)
+            admitted = disposed == 0 && dispatchDueAsync is not null && dispatching.Add(owner);
+        if (!admitted)
         {
             ownership?.Dispose();
             return;
         }
 
-        _ = DispatchDueSafelyAsync(ownership);
+        _ = DispatchDueSafelyAsync(owner, ownership);
     }
 
-    private async Task DispatchDueSafelyAsync(IDisposable? ownership)
+    private async Task DispatchDueSafelyAsync(InstanceId owner, IDisposable? ownership)
     {
         var failed = false;
         try
         {
-            await dispatchDueAsync!(CancellationToken.None).ConfigureAwait(false);
+            await dispatchDueAsync!(owner, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception)
         {
             failed = true;
-            try { if (Volatile.Read(ref disposed) == 0) RearmReleasedDueTimers(); }
+            try { if (Volatile.Read(ref disposed) == 0) RearmReleasedDueTimers(owner); }
             catch (Exception) { HostLifetime?.Fault(); }
         }
         finally
         {
             try
             {
-                Volatile.Write(ref dispatching, 0);
-                if (!failed && Volatile.Read(ref disposed) == 0 && HasUnclaimedDueTimers()) SignalDue();
+                lock (gate) dispatching.Remove(owner);
+                if (!failed && Volatile.Read(ref disposed) == 0 && HasUnclaimedDueTimers(owner)) SignalDue(owner);
             }
             catch (Exception) { HostLifetime?.Fault(); }
             finally { ownership?.Dispose(); }
         }
     }
 
-    private bool HasUnclaimedDueTimers()
+    private bool HasUnclaimedDueTimers(InstanceId owner)
     {
         var now = timeProvider.GetUtcNow();
         lock (gate)
         {
             return scheduledTimers.Any(timer =>
-                timer.FireAt <= now && !claimedTimerTokens.Contains(timer.Token));
+                timer.InstanceId.Equals(owner) && timer.FireAt <= now && !claimedTimerTokens.Contains(timer.Token));
         }
     }
 
-    private void RearmReleasedDueTimers()
+    private void RearmReleasedDueTimers(InstanceId owner)
     {
         var now = timeProvider.GetUtcNow();
         lock (gate)
         {
             foreach (var timer in scheduledTimers.Where(timer =>
-                         timer.FireAt <= now && !claimedTimerTokens.Contains(timer.Token)))
+                         timer.InstanceId.Equals(owner) && timer.FireAt <= now && !claimedTimerTokens.Contains(timer.Token)))
             {
                 timer.Rearm(RetryDelay);
             }
@@ -249,7 +253,7 @@ internal sealed class ScheduledTimer(
     }
 
     internal void Rearm(TimeSpan dueTime) =>
-        Volatile.Read(ref clockTimer)?.Change(dueTime, Timeout.InfiniteTimeSpan);
+        Volatile.Read(ref clockTimer)?.Change(ExecutionDeadline.NextWake(dueTime), Timeout.InfiniteTimeSpan);
 
     public void Dispose() => Interlocked.Exchange(ref clockTimer, null)?.Dispose();
 }

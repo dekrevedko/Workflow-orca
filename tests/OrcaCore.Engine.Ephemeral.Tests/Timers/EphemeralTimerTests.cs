@@ -79,8 +79,9 @@ public sealed class EphemeralTimerTests
     public async Task AutomaticTimerDispatch_WhenOneContinuationThrows_RetriesItAndPreservesLaterTimers()
     {
         var clock = NewClock();
-        var gate = new ThrowOnceGate();
-        using var provider = CreateProvider(clock);
+        var fault = new PrecommitFaultClock(clock.TimeProvider);
+        var gate = new ThrowOnceGate(fault);
+        using var provider = CreateProvider(clock, fault);
         var engine = provider.GetRequiredService<EphemeralWorkflowEngine>();
         var retryingHandle = Register(provider, RetryingDelayedDefinition(TimeSpan.FromMinutes(5), gate));
         var laterHandle = Register(provider, DelayedDefinition(TimeSpan.FromMinutes(5)));
@@ -204,6 +205,20 @@ public sealed class EphemeralTimerTests
             clock.TimeProvider.CreateTimer(callback, state, dueTime, period);
     }
 
+    [Fact]
+    public async Task Issue112_LongDelayRearmsUntilTheAbsoluteDeadline()
+    {
+        var clock = NewClock();
+        using var provider = CreateProvider(clock);
+        var delayed = Register(provider, DelayedDefinition(TimeSpan.FromDays(90)));
+        var instance = await StartAsync(delayed, "trial");
+        var ct = TestContext.Current.CancellationToken;
+        clock.Advance(TimeSpan.FromDays(50));
+        Assert.Equal(WorkflowInstanceStatus.Waiting, (await instance.GetSnapshotAsync(ct)).Status);
+        clock.Advance(TimeSpan.FromDays(40));
+        Assert.Equal(1, await instance.WaitForOutputAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(5), ct));
+    }
+
     private static Clock NewClock() =>
         new(new DateTimeOffset(2026, 7, 2, 12, 0, 0, TimeSpan.Zero));
 
@@ -275,7 +290,8 @@ public sealed class EphemeralTimerTests
             .Delay(delay)
             .If(
                 _ => gate.Evaluate(),
-                nested => nested.Then<RecordingStep>())
+                nested => nested.Then<RecordingStep>(),
+                no => no.Delay(TimeSpan.FromSeconds(1)))
             .End(snapshot => snapshot.Value.Entries.Count)
             .Build();
 
@@ -295,7 +311,7 @@ public sealed class EphemeralTimerTests
         }
     }
 
-    private sealed class ThrowOnceGate
+    private sealed class ThrowOnceGate(PrecommitFaultClock fault)
     {
         private int attempts;
         private readonly TaskCompletionSource firstAttempt =
@@ -312,7 +328,8 @@ public sealed class EphemeralTimerTests
             if (Interlocked.Increment(ref attempts) == 1)
             {
                 firstAttempt.TrySetResult();
-                throw new NotSupportedException("first timer continuation fails");
+                fault.FailNextRead();
+                return false;
             }
 
             secondAttempt.TrySetResult();

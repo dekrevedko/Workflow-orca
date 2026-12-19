@@ -102,6 +102,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             throw new InvalidOperationException("The structured execution instance is not initialized.");
         var plan = activePlan ??
             throw new InvalidOperationException("The structured execution plan is not initialized.");
+        DateTimeOffset? workflowDeadline = plan.WorkflowTimeout is { } lifetime ? instance.CreatedAt.Add(lifetime) : null;
         var quantumBudget = new FiberQuantumBudget(
             plan.CompilerOptions.MaxInternalInstructionsPerQuantum);
         while (true)
@@ -112,6 +113,12 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             if (instance.IsCancellationRequested) return;
             if (LifecycleMachine.TerminalStatuses.Contains(instance.Status))
             {
+                return;
+            }
+
+            if (workflowDeadline is { } deadline && timeProvider.GetUtcNow() >= deadline)
+            {
+                instance.Timeout(deadline, timeProvider.GetUtcNow());
                 return;
             }
 
@@ -425,8 +432,12 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         var resumedEvent = resumedEvents.Remove(fiber.Id, out var envelope) ? envelope : null;
         var timedOut = 0;
         using var timeoutCancellation = instance.Lifetime.CreateCancellationScope(cancellationToken);
-        var decision = instruction.Policy.Timeout is { } duration
-            ? new StepAttemptDecision(timeProvider, timeProvider.GetUtcNow() + duration, () =>
+        var now = timeProvider.GetUtcNow();
+        DateTimeOffset? workflowDeadline = plan.WorkflowTimeout is { } limit ? instance.CreatedAt.Add(limit) : null;
+        var expires = ExecutionDeadline.Earliest(workflowDeadline,
+            instruction.Policy.Timeout is { } duration ? now.Add(duration) : null);
+        var decision = expires is { } deadline
+            ? new StepAttemptDecision(timeProvider, deadline, () =>
             {
                 Interlocked.Exchange(ref timedOut, 1);
                 _ = timeoutCancellation.CancelAsync();
@@ -435,7 +446,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         Task<TResult> ObserveAsync<TResult>(Func<Task<TResult>> operation) =>
             decision is null ? operation() : decision.ObserveAsync(operation);
         ITimer? timeoutTimer = null;
-        using var ownedTimeoutTimer = instruction.Policy.Timeout.HasValue
+        using var ownedTimeoutTimer = expires.HasValue
             ? timeoutTimer = timeProvider.CreateTimer(
                 _ =>
                 {
@@ -447,7 +458,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                     {
                         // Timers may arrive before the absolute deadline, including after
                         // a wall-clock adjustment. Keep a wake scheduled for the remainder.
-                        try { timeoutTimer!.Change(remaining, Timeout.InfiniteTimeSpan); }
+                        try { timeoutTimer!.Change(ExecutionDeadline.NextWake(remaining), Timeout.InfiniteTimeSpan); }
                         catch (ObjectDisposedException) { /* The result settled concurrently. */ }
                     }
                 },
@@ -455,8 +466,8 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 Timeout.InfiniteTimeSpan,
                 Timeout.InfiniteTimeSpan)
             : null;
-        if (instruction.Policy.Timeout is { } timeout)
-            ownedTimeoutTimer!.Change(timeout, Timeout.InfiniteTimeSpan);
+        if (expires is { } due)
+            ownedTimeoutTimer!.Change(ExecutionDeadline.NextWake(due - timeProvider.GetUtcNow()), Timeout.InfiniteTimeSpan);
         var executionToken = timeoutTimer is null ? cancellationToken : timeoutCancellation.Token;
         var maxAttempts = instruction.Policy.Retry?.MaxAttempts ?? 1;
         var attempt = checked(updatedFiber.RetryAttempt + 1);
@@ -511,7 +522,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 {
                     _ = instance.Lifetime.RunAsync(EphemeralWorkKind.CapacityRelease,
                         () => ownedGovernanceLease.RetainUntil(physicalAttempt));
-                    result = TimedOutStepResult(operationId, attempt, instruction);
+                    result = TimeoutResult();
                 }
                 else
                 {
@@ -558,7 +569,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 {
                     _ = instance.Lifetime.RunAsync(EphemeralWorkKind.CapacityRelease,
                         () => ownedGovernanceLease.RetainUntil(physicalAttempt));
-                    result = TimedOutStepResult(operationId, attempt, instruction);
+                    result = TimeoutResult();
                 }
                 else
                 {
@@ -587,7 +598,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             !cancellationToken.IsCancellationRequested)
         {
             instance.CompleteStep(instruction.Path, timeProvider.GetUtcNow());
-            result = TimedOutStepResult(operationId, attempt, instruction);
+            result = TimeoutResult();
         }
         catch (OperationCanceledException error) when (cancellationToken.IsCancellationRequested &&
             error.CancellationToken == executionToken)
@@ -605,6 +616,16 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 originalStepFailure = business.InnerException;
             result = new StepResult.Failed(
                 failure as OrcaCoreException ?? new WorkflowLifecycleException(failure.Message, failure));
+        }
+
+        StepResult TimeoutResult() => workflowDeadline is { } end && end == expires
+            ? new StepResult.Failed(global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WorkflowDeadline(end))
+            : TimedOutStepResult(operationId, attempt, instruction);
+
+        if (workflowDeadline is { } end && timeProvider.GetUtcNow() >= end)
+        {
+            instance.Timeout(end, timeProvider.GetUtcNow());
+            return new StepTransition(state, InstanceTerminated: true);
         }
 
         if (result is StepResult.Failed failedResult &&

@@ -122,7 +122,8 @@ public sealed class ContinuationCommitTests
     public async Task PrecommitTimerRollback_ReleasesOnlyDiscardedRegistrations(string kind)
     {
         var clock = new FakeTimeProvider(Now);
-        await using var host = new Host(clock);
+        var fault = new PrecommitFaultClock(clock);
+        await using var host = new Host(fault);
         var firstThrow = Signal();
         var retried = Signal();
         var parkedAgain = Signal();
@@ -133,10 +134,11 @@ public sealed class ContinuationCommitTests
             if (Interlocked.Increment(ref attempts) == 1)
             {
                 firstThrow.TrySetResult();
-                throw new InvalidOperationException("precommit timer selector");
+                fault.FailNextRead();
+                return true;
             }
             retried.TrySetResult();
-            return true;
+            return false;
         }
         var root = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(role => new State { Role = role }).Then<RollbackEntryStep>();
@@ -147,7 +149,7 @@ public sealed class ContinuationCommitTests
                     .Branch<State>(AuthoredBranchId.Create("parked"), _ => new State(),
                         branch => branch.Wait(Ready, _ => Key, TimeSpan.FromMinutes(10)).Return(_ => "parked"))
                     .Branch<State>(AuthoredBranchId.Create("timer"), _ => new State(),
-                        branch => branch.Delay(TimeSpan.FromSeconds(1)).If(_ => Select(), _ => { }).Return(_ => "timer")))
+                        branch => branch.Delay(TimeSpan.FromSeconds(1)).If(_ => Select(), b => b.Delay(TimeSpan.FromSeconds(1))).Return(_ => "timer")))
                 .WhenAll((parent, _) => parent.Value).End().Build();
         }
         else
@@ -165,7 +167,7 @@ public sealed class ContinuationCommitTests
                         parked.Return(_ => { Interlocked.Increment(ref returned); return "parked"; });
                     })
                     .Branch<State>(AuthoredBranchId.Create("selector"), _ => new State(),
-                        branch => branch.If(_ => Select(), _ => { }).Return(_ => "selector")))
+                        branch => branch.If(_ => Select(), b => b.Delay(TimeSpan.FromSeconds(1))).Return(_ => "selector")))
                 .WhenAll((parent, _) => parent.Value).End().Build();
         }
         var instance = await host.Start(definition, "victim");
