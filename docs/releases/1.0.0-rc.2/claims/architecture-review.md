@@ -38,7 +38,7 @@ invoice drain and the worker-loss drill as separate checks.
 
 | Reports | Design gap and repair | Integration evidence |
 | --- | --- | --- |
-| #80, #81 | A structural instruction cleared an event needed by the next business step. Publication and resource admission now preserve the pending resume. Business entry or a consuming transition owns consumption. | `PaymentDeliveryTests` covers immediate and queued grants, causation, restart, redelivery and resource cleanup. |
+| #80, #81 | A structural instruction cleared an event needed by the next business step. Publication and resource admission preserve the pending business resume. Acquisition consumes its own wake. Publication retires the event immediately only when the remaining straight-line plan proves there is no business consumer. Business entry or a consuming transition owns consumption. | `PaymentDeliveryTests` covers immediate and queued grants, causation, restart, redelivery and resource cleanup. |
 | #82 | A schema set loses type roles. Both registries now check the exact handle type and root state on registration and lookup. References retain the state type internally. Existing persisted fingerprints are unchanged. | `DefinitionContractTests` swaps input and state roles independently on both engines and exercises the original handle. |
 | #83 | Schema collection had separate traversals for fixed branches and dynamic items. The compiler now walks both recursively using the same nested instructions as lowering. | `ItemPublicationTests` checks dispatch from plain, conditional and leased bodies and the location of a rejected serializer. |
 | #84 | A per-instance stream version cannot serialize a subscription shared across instances. Capture the route revision before checking the projection. The append compares both revisions. A racing writer forces a reload. | `WaitOwnershipTests` races eight invoices on both stores. `DurableResumeMetadataTests` deterministically inserts a competitor after an empty ownership read. |
@@ -47,7 +47,7 @@ invoice drain and the worker-loss drill as separate checks.
 | #87 | A process-local initialization gate cannot serialize DDL from other workers. Every schema owner takes the same transaction-scoped PostgreSQL lock. The journal and migration changes publish together. | `PostgreSqlOwnershipTests` boots three workers twice. Native initialization tests require both blocked workers to become ready and reject journal drift. |
 | #89 | Waiting for a start-key lock could invalidate the earlier event lookup. Recheck the event under that lock before classifying the binding. | `PostgreSqlOwnershipTests` races eight pairs, replays both envelopes and exercises an incompatible start with a distinct event. |
 | #91 | A human-readable summary cannot represent ordered causes, item indices or arbitrary code punctuation. Read the matching version of the failed root checkpoint through the existing failure mapper. Retain summary fallback for older or pre-checkpoint failures. | `FailureBoundaryTests` verifies snapshot, output query and output exception before and after reopening. |
-| #92, #95, #111 | Root and item execution disagreed on business exceptions and cancellation. Classify at the author call, preserve domain codes, and keep engine cancellation separate. Replace invalid diagnostic characters before durable failure serialization. | `FailureBoundaryTests` covers returned and thrown errors, unexpected I/O, locally cancelled operations, NUL and malformed UTF-16. |
+| #92, #95, #111 | Root and item execution disagreed on business exceptions and cancellation. Classify at the author call, preserve domain codes, and keep engine cancellation separate. Replace invalid diagnostic characters before durable failure serialization. | `FailureBoundaryTests` covers returned and thrown errors, unexpected I/O, locally cancelled operations, blank messages, NUL and malformed UTF-16. |
 | #101, #102 | Rollover preserved the deadline field while replay deleted its timer. Timer state now distinguishes instance and generation lifetime. A matched root resume is consumed atomically with replacement. Live descendants and leases still prevent rollover. | `GenerationBoundaryTests` checks idle expiry after replacement, repeated direct approval, and delayed rollover. |
 | #120 | Snapshot membership and active subscription ownership are separate. An already targeted copy is consumed in the registration append without parking. EV-011 still prohibits two parked owners of the same key. | `WaitOwnershipTests` inserts a newer exclusive subscriber before two earlier recipients reach the wait, then checks replay and a separate correlation delivery. |
 | #88, #93, #97, #99, #100, #103 | The start facade serialized unrelated work, yet a concurrent driver could reenter a single attempt. Separate per-instance admission from the step throttle. Recheck stream position at physical entry and elect a timeout independently of a synchronous prefix. | `DurableDispatchTests` covers key replay, unrelated starts, throttle contention, duplicate entry and synchronous stalls. |
@@ -61,6 +61,32 @@ invoice drain and the worker-loss drill as separate checks.
 | #112, #119 | Long logical deadlines exceeded the platform timer range. A single dispatcher also let one suspended workflow block another. Cap each wake while retaining the absolute deadline and coalesce automatic dispatch per instance. | `DeadlineDispatchTests` arms 90-day timers and blocks a sibling. `EphemeralTimerTests` advances a controlled clock through the intermediate wake. |
 | #113, #115, #116 | The worker claimed a batch but only the current record had cleanup. The batch owner now releases unfinished work. Outbox release checks the dispatch attempt. The timer worker limits cleanup to the outstanding suffix during its claim lease. | `BatchDrainTests` checks claimed rows at shutdown and all twelve outputs on a replacement PostgreSQL worker for each lane. |
 | #114 | Re-encoding cannot detect fields omitted both times. Reject unannotated public fields during JIT shape discovery and reject value tuples in generated contracts. Validate inbound wait shapes without adding their schema to persisted fingerprints. | `FieldContractTests` covers input, state, events, items, branch results, output, and distinct start facts with an included field. |
+
+## Findings from the broader provider suites
+
+The combined revision `b209159f` passed the issue-specific suite. Existing
+provider tests then exposed interactions between the changes. Its hosted
+package job was cancelled during testing. It is excluded from promotion.
+
+- An authored payment and a pool notification can reach the same fiber.
+  Bind the notification to the lease wait ID, consume it in the acquisition
+  command and leave the authored resume available to the posting step.
+  Conversely, a publication followed only by a delay and termination can
+  retire the resume in the publication commit. The two checkpoint interleavings
+  in AC-323 still require a single external outbox record.
+- Inspecting a candidate lease while already owning the local execution slot
+  prevented the competing owner from entering. Inspect first, acquire the
+  execution slot, then claim and revalidate. The collision test pauses the
+  original settlement append to separate its writes from the competing drive.
+- A retry timer proves eligibility. It cannot prove that an earlier worker
+  returned. Keep an acknowledgment for delayed protected retries, check it
+  before admission and retain ambiguity after a host change. A provider error
+  during entry validation must surface even when the deadline wins. The
+  physical task must be joined before an operator can attest to its return.
+- AC-626 pins the legacy root failure slice. Preserve its byte representation
+  and the normalized business code in the same commit. Only a matching
+  committed summary and root checkpoint expose the normalized root code.
+  Structured items carry the normalized code before the outcome reducer runs.
 
 ## Compatibility and release checks
 

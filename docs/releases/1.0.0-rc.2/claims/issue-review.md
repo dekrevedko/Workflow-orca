@@ -1,7 +1,7 @@
 # 1.0 issue review, 18 December 2026
 
 The [19 December engineering review](architecture-review.md) extends this
-historical triage through #120. The combined local integration suite passed 95
+historical triage through #120. The combined local integration suite passed 96
 cases, including an issue-labelled regression for each report from #80 through
 #120. The archive and endurance results below belong to the earlier revision.
 
