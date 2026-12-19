@@ -987,6 +987,99 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         return execution.Fibers[execution.RootFiberId].Phase == FiberPhase.Failed;
     }
 
+
+    private async Task<DurableSegmentResult> CommitInstructionFailureAsync(
+        DurableDriverContext context,
+        StructuredExecutionState execution,
+        FiberRecord fiber,
+        CompiledInstruction instruction,
+        TState state,
+        List<DurableOwnedObligationState> ownedObligations,
+        StreamVersion currentVersion,
+        WaitId? consumedWaitId,
+        string code,
+        string message,
+        CancellationToken commitCancellationToken,
+        StepOperationId? stepOperationId = null,
+        int? stepAttemptNumber = null)
+    {
+        var failure = FailureProvenance.Create(
+            plan,
+            execution,
+            fiber,
+            instruction,
+            code,
+            message);
+        if (fiber.OwningScopeId is { } scopeId &&
+            execution.Scopes[scopeId] is { Kind: CompiledScopeKind.ForEach } forEachScope)
+        {
+            execution = ScopeReducer.RecordForEachTerminal(
+                execution,
+                plan.GetScope(forEachScope.ScopePlanId),
+                scopeId,
+                fiber.Id,
+                resultPayload: null,
+                failure,
+                maxConcurrentExecutionPathsPerInstance).State;
+        }
+        else
+        {
+            execution = FailFiberAndAncestors(execution, fiber, failure);
+        }
+
+        RemoveConsumedObligation(ownedObligations, consumedWaitId);
+        var failedAt = context.TimeProvider.GetUtcNow();
+        var cleanup = RemoveTerminalFiberObligations(
+            execution,
+            ownedObligations, failedAt);
+        if (!RootFailed(execution))
+        {
+            var fiberFailed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
+                new DurableFiberFailedCommand(
+                    CommandId.New(),
+                    context.InstanceId,
+                    failedAt,
+                    instruction.Path,
+                    $"{failure.Code}: {failure.Message}",
+                    BuildEnvelope(context, execution, state, ownedObligations))
+                {
+                    ExpectedStreamVersion = currentVersion,
+                    ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),
+                    CancelWaitIds = cleanup.WaitIds,
+                    CancelTimerIds = cleanup.TimerIds,
+                    TerminalFiberIds = cleanup.TerminalFiberIds,
+                    StepOperationId = stepOperationId,
+                    StepAttemptNumber = stepAttemptNumber
+                },
+                commitCancellationToken)).ConfigureAwait(false);
+            return fiberFailed.Outcome == DurableCommandOutcome.Committed
+                ? DurableSegmentResult.Yielded
+                : Conflict(fiberFailed);
+        }
+
+        var failedResult = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
+            new DurableStepFailedCommand(
+                CommandId.New(),
+                context.InstanceId,
+                failedAt,
+                instruction.Path,
+                $"{failure.Code}: {failure.Message}",
+                BuildEnvelope(context, execution, state, ownedObligations))
+            {
+                ExpectedStreamVersion = currentVersion,
+                ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),
+                CancelWaitIds = cleanup.WaitIds,
+                CancelTimerIds = cleanup.TimerIds,
+                TerminalFiberIds = cleanup.TerminalFiberIds,
+                StepOperationId = stepOperationId,
+                StepAttemptNumber = stepAttemptNumber
+            },
+            commitCancellationToken)).ConfigureAwait(false);
+        return failedResult.Outcome == DurableCommandOutcome.Committed
+            ? DurableSegmentResult.Terminal
+            : Conflict(failedResult);
+    }
+
     private async Task<OwnedWaitRegistration> RegisterOwnedWaitAsync(
         DurableDriverContext context,
         StructuredExecutionState execution,
@@ -1028,9 +1121,36 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             consumedWaitId,
             cancellationToken).ConfigureAwait(false);
 
-        if (conflict is not null)
+        if (conflict == WaitAdmission.Reload)
+            return new OwnedWaitRegistration(execution, currentVersion, false,
+                new DurableSegmentResult(DurableSegmentOutcome.Conflict, "The instance advanced while registering its wait."));
+
+        if (conflict == WaitAdmission.Ambiguous)
         {
-            return new OwnedWaitRegistration(execution, conflict, MatchedPendingEvent: false);
+            var error = global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.AmbiguousWait(
+                definitionId, eventContract, correlationId);
+            // The start (or a previous match) is already durable. Publish the failure at
+            // this exact stream position before exposing a rejection to the starting caller.
+            DurableSegmentResult result;
+            if (fiber.OwningScopeId is not null)
+            {
+                // Ambiguity is a registration invariant. Failing one child alone would
+                // let its sibling park on the very route that was just rejected.
+                var rejected = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
+                    new DurableFailCommand(CommandId.New(), context.InstanceId, context.TimeProvider.GetUtcNow(),
+                        $"{error.Code}: {error.Message}") { ExpectedStreamVersion = currentVersion },
+                    cancellationToken)).ConfigureAwait(false);
+                result = rejected.Outcome == DurableCommandOutcome.Committed
+                    ? DurableSegmentResult.Terminal : Conflict(rejected);
+            }
+            else
+            {
+                result = await CommitInstructionFailureAsync(
+                    context, execution, fiber, instruction, state, ownedObligations, currentVersion,
+                    consumedWaitId, error.Code, error.Message, cancellationToken).ConfigureAwait(false);
+            }
+            return new OwnedWaitRegistration(execution, currentVersion, false,
+                result.Outcome == DurableSegmentOutcome.Conflict ? result : result with { WaitRejection = error });
         }
 
         var advanced = ClearResume(fiber) with
@@ -1089,10 +1209,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 InboxMatch = inboxMatch
             },
             cancellationToken)).ConfigureAwait(false);
-        return new OwnedWaitRegistration(execution, registered, inboxMatch?.PendingEvent is not null);
+        return new OwnedWaitRegistration(execution, registered.StreamVersion, inboxMatch?.PendingEvent is not null,
+            registered.Outcome == DurableCommandOutcome.Committed ? null : Conflict(registered));
     }
 
-    private async Task<DurableCommandResult?> CheckWaitRegistrationAsync(
+    private enum WaitAdmission { Available, Reload, Ambiguous }
+
+    private async Task<WaitAdmission> CheckWaitRegistrationAsync(
         DurableDriverContext context,
         StreamVersion currentVersion,
         StructuredExecutionState execution,
@@ -1119,15 +1242,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     .Equals(correlationId));
         if (siblingConflict)
         {
-            throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.AmbiguousWait(
-                definitionId,
-                eventContract,
-                correlationId);
+            return WaitAdmission.Ambiguous;
         }
 
         if (context.Processor.EventStore is not IWorkflowProjectionStore projectionStore)
         {
-            return null;
+            return WaitAdmission.Available;
         }
 
         var candidates = await projectionStore.FindActiveWaitsAsync(
@@ -1145,7 +1265,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 (consumedWaitId is null || !wait.WaitId.Equals(consumedWaitId))));
         if (!existingConflict)
         {
-            return null;
+            return WaitAdmission.Available;
         }
 
         // Another driver can commit this same wait between our load and the projection
@@ -1155,17 +1275,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             var latest = await ReloadAggregateAsync(context, cancellationToken).ConfigureAwait(false);
             if (latest.StreamVersion.Value > currentVersion.Value)
             {
-                return new DurableCommandResult(
-                    DurableCommandOutcome.Conflict,
-                    "The instance advanced while registering its wait.",
-                    latest.StreamVersion);
+                return WaitAdmission.Reload;
             }
         }
 
-        throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.AmbiguousWait(
-            definitionId,
-            eventContract,
-            correlationId);
+        return WaitAdmission.Ambiguous;
     }
 
     private static StructuredExecutionState ReconcilePendingResumes(
@@ -1296,8 +1410,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
     private sealed record OwnedWaitRegistration(
         StructuredExecutionState Execution,
-        DurableCommandResult Commit,
-        bool MatchedPendingEvent);
+        StreamVersion StreamVersion,
+        bool MatchedPendingEvent,
+        DurableSegmentResult? Stop);
 
     private sealed record PolicyExecutedStep(
         StructuredExecutionState Execution,

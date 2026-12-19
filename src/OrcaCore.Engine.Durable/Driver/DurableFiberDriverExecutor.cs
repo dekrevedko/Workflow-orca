@@ -244,13 +244,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         currentVersion,
                         consumedWaitId,
                         cancellationToken).ConfigureAwait(false);
+                    if (registration.Stop is { } stop) return stop;
                     execution = registration.Execution;
-                    if (registration.Commit.Outcome != DurableCommandOutcome.Committed)
-                    {
-                        return Conflict(registration.Commit);
-                    }
-
-                    currentVersion = registration.Commit.StreamVersion;
+                    currentVersion = registration.StreamVersion;
                     commands++;
                     if (registration.MatchedPendingEvent)
                     {
@@ -1065,81 +1061,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     : Conflict(retryCommitted);
                             }
 
-                            var failure = FailureProvenance.Create(
-                                plan,
-                                execution,
-                                fiber,
-                                instruction,
-                                failed.Error.Code,
-                                failed.Error.Message);
-                            if (fiber.OwningScopeId is { } scopeId &&
-                                execution.Scopes[scopeId] is { Kind: CompiledScopeKind.ForEach } forEachScope)
-                            {
-                                execution = ScopeReducer.RecordForEachTerminal(
-                                    execution,
-                                    plan.GetScope(forEachScope.ScopePlanId),
-                                    scopeId,
-                                    fiber.Id,
-                                    resultPayload: null,
-                                    failure,
-                                    maxConcurrentExecutionPathsPerInstance).State;
-                            }
-                            else
-                            {
-                                execution = FailFiberAndAncestors(execution, fiber, failure);
-                            }
-
-                            RemoveConsumedObligation(ownedObligations, consumedWaitId);
-                            var failedAt = context.TimeProvider.GetUtcNow();
-                            var cleanup = RemoveTerminalFiberObligations(
-                                execution,
-                                ownedObligations, failedAt);
-                            if (!RootFailed(execution))
-                            {
-                                var fiberFailed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
-                                    new DurableFiberFailedCommand(
-                                        CommandId.New(),
-                                        context.InstanceId,
-                                        failedAt,
-                                        instruction.Path,
-                                        $"{failure.Code}: {failure.Message}",
-                                        BuildEnvelope(context, execution, state, ownedObligations))
-                                    {
-                                        ExpectedStreamVersion = currentVersion,
-                                        ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),
-                                        CancelWaitIds = cleanup.WaitIds,
-                                        CancelTimerIds = cleanup.TimerIds,
-                                        TerminalFiberIds = cleanup.TerminalFiberIds,
-                                        StepOperationId = stepOperationId,
-                                        StepAttemptNumber = stepAttemptNumber
-                                    },
-                                    commitCancellationToken)).ConfigureAwait(false);
-                                return fiberFailed.Outcome == DurableCommandOutcome.Committed
-                                    ? DurableSegmentResult.Yielded
-                                    : Conflict(fiberFailed);
-                            }
-
-                            var failedResult = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
-                                new DurableStepFailedCommand(
-                                    CommandId.New(),
-                                    context.InstanceId,
-                                    failedAt,
-                                    instruction.Path,
-                                    $"{failure.Code}: {failure.Message}",
-                                    BuildEnvelope(context, execution, state, ownedObligations))
-                                {
-                                    ExpectedStreamVersion = currentVersion,
-                                    ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),
-                                    CancelWaitIds = cleanup.WaitIds,
-                                    CancelTimerIds = cleanup.TimerIds,
-                                    TerminalFiberIds = cleanup.TerminalFiberIds,
-                                    StepOperationId = stepOperationId,
-                                    StepAttemptNumber = stepAttemptNumber
-                                },
-                                commitCancellationToken)).ConfigureAwait(false);
-                            return failedResult.Outcome == DurableCommandOutcome.Committed
-                                ? DurableSegmentResult.Terminal
-                                : Conflict(failedResult);
+                            return await CommitInstructionFailureAsync(
+                                context, execution, fiber, instruction, state, ownedObligations, currentVersion,
+                                consumedWaitId, failed.Error.Code, failed.Error.Message, commitCancellationToken,
+                                stepOperationId, stepAttemptNumber).ConfigureAwait(false);
                         }
                         case var waitResult when StepResultWaitAccessor.TryGetWait(
                             waitResult,
@@ -1167,13 +1092,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 currentVersion,
                                 consumedWaitId,
                                 commitCancellationToken).ConfigureAwait(false);
+                            if (registration.Stop is { } stop) return stop;
                             execution = registration.Execution;
-                            if (registration.Commit.Outcome != DurableCommandOutcome.Committed)
-                            {
-                                return Conflict(registration.Commit);
-                            }
-
-                            currentVersion = registration.Commit.StreamVersion;
+                            currentVersion = registration.StreamVersion;
                             commands++;
                             if (registration.MatchedPendingEvent)
                             {

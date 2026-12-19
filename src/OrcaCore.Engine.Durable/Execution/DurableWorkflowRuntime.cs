@@ -213,7 +213,8 @@ internal sealed class DurableWorkflowRuntime
                 .ConfigureAwait(false);
         }
 
-        await driver.DriveAsync(instanceId, cancellationToken).ConfigureAwait(false);
+        var segment = await driver.DriveAsync(instanceId, cancellationToken).ConfigureAwait(false);
+        if (result.Created && segment.WaitRejection is { } rejection) throw rejection;
         return result;
     }
 
