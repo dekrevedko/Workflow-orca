@@ -980,7 +980,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         string message,
         CancellationToken commitCancellationToken,
         StepOperationId? stepOperationId = null,
-        int? stepAttemptNumber = null)
+        int? stepAttemptNumber = null,
+        bool beforeFirstCheckpoint = false)
     {
         var failure = FailureProvenance.Create(
             plan,
@@ -1043,7 +1044,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 failedAt,
                 instruction.Path,
                 $"{failure.Code}: {failure.Message}",
-                BuildEnvelope(context, execution, state, ownedObligations))
+                beforeFirstCheckpoint ? null : BuildEnvelope(context, execution, state, ownedObligations))
             {
                 ExpectedStreamVersion = currentVersion,
                 ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),
@@ -1130,7 +1131,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     consumedWaitId, error.Code, error.Message, cancellationToken).ConfigureAwait(false);
             }
             return new OwnedWaitRegistration(execution, currentVersion, false,
-                result.Outcome == DurableSegmentOutcome.Conflict ? result : result with { WaitRejection = error });
+                result.Outcome == DurableSegmentOutcome.Conflict ? result : result with { StartRejection = error });
         }
 
         var advanced = ClearResume(fiber) with

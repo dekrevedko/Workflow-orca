@@ -75,6 +75,31 @@ public sealed class StructuralFailureTests
     }
 
     [Fact]
+    public async Task Issue106_RootRejectionKeepsTypedDetailsAndSettlesTheKey()
+    {
+        using var limit = Limit();
+        var ct = limit.Token;
+        var step = new Post();
+        var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(i => i)
+            .AcquireResources(_ => ResourceLeaseRequest.Create(
+                ResourceLeaseRequirement.Require(ResourcePoolName.Create("zeta")),
+                ResourceLeaseRequirement.Require(ResourcePoolName.Create("alpha"))), b => b.Then<Post>())
+            .End(s => s.Value).Build();
+        using var host = Worker(flow, step);
+        await host.StartAsync(ct);
+        var handle = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
+        var failure = await Assert.ThrowsAsync<ResourcePoolNotConfiguredException>(
+            async () => await handle.StartOrGetAsync(1, Key, ct));
+        Assert.Equal(["alpha", "zeta"], failure.MissingPools.Select(pool => pool.Value));
+        var replay = (await handle.StartOrGetAsync(1, Key, ct)).GetHandleOrThrow();
+        var snapshot = await replay.GetSnapshotAsync(ct);
+        Assert.Equal(WorkflowInstanceStatus.Failed, snapshot.Status);
+        Assert.Equal(failure.Code, snapshot.Failure?.Code);
+        Assert.Empty(step.Postings);
+        await host.StopAsync(ct);
+    }
+
+    [Fact]
     public Task Issue106_MissingDynamicPoolFailsOnlyRequestingItem() => BatchAsync(true);
 
     [Fact]

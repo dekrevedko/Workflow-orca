@@ -1232,10 +1232,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
             catch (InstructionFault fault)
             {
                 var cause = fault.InnerException!;
-                return await CommitInstructionFailureAsync(
+                // Initial root pool rejection preserves the typed start error and commits
+                // a terminal history without creating a speculative lease checkpoint.
+                var rootRejection = fiber.OwningScopeId is null ? cause as ResourcePoolNotConfiguredException : null;
+                var failed = await CommitInstructionFailureAsync(
                     context, execution, fiber, instruction, state, ownedObligations, currentVersion,
                     consumedWaitId, cause is OrcaCoreException known ? known.Code : "WF-STEP-UNHANDLED",
-                    cause.Message, cancellationToken).ConfigureAwait(false);
+                    cause.Message, cancellationToken,
+                    beforeFirstCheckpoint: rootRejection is not null && commands == 0 && context.FiberEnvelope is null)
+                    .ConfigureAwait(false);
+                return failed.Outcome == DurableSegmentOutcome.Terminal && rootRejection is not null
+                    ? failed with { StartRejection = rootRejection } : failed;
             }
         }
     }

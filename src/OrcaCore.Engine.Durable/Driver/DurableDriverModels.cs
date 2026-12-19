@@ -156,7 +156,7 @@ internal sealed record DurableSegmentResult(
     // admission witness, lease and workflow state before entering user code.
     internal bool ImmediateDispatchPending { get; init; }
 
-    internal AmbiguousWaitRegistrationException? WaitRejection { get; init; }
+    internal OrcaCoreException? StartRejection { get; init; }
 
     internal static DurableSegmentResult Terminal { get; } = new(DurableSegmentOutcome.Terminal);
 
