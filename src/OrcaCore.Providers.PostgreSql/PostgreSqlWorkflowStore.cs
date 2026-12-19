@@ -416,11 +416,12 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 return InstanceAuthority.Conflict();
             }
 
+            authority.Committed(batch);
+            await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
+            // The post-write crash cut must include every transactional write.
             await options
                 .InvokeBeforeCommitAsync(CreateAppendContext(batch, new StreamVersion(nextVersion)), cancellationToken)
                 .ConfigureAwait(false);
-            authority.Committed(batch);
-            await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Result<AppendEventsResult>.Success(new AppendEventsResult(new StreamVersion(nextVersion)));
         }

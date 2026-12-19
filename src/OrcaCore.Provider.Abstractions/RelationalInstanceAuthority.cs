@@ -83,8 +83,6 @@ internal sealed class RelationalInstanceAuthority(
         {
             var (row, _) = await LockAsync(connection, transaction, instance, token).ConfigureAwait(false);
             WorkflowWriteSet.RequireUnmanaged(row);
-            // A new row must carry its instance and incarnation for offline restore.
-            await SaveAsync(connection, transaction, row, token).ConfigureAwait(false);
         }
     }
 
@@ -101,6 +99,7 @@ internal sealed class RelationalInstanceAuthority(
         var sql = $"select payload, (select incarnation from {store} where protocol=1) from {source} where instance_id=@id" +
                   (postgres ? " for update" : "");
         InstanceAuthority row;
+        bool initialize;
         await using (var read = Command(connection, transaction, sql, ("id", instance)))
         await using (var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false))
         {
@@ -108,13 +107,17 @@ internal sealed class RelationalInstanceAuthority(
                 throw new InvalidOperationException("Missing instance authority.");
             if (reader.IsDBNull(1)) throw new InvalidDataException("Unsupported workflow ownership protocol.");
             var incarnation = reader.GetGuid(1);
-            row = reader.IsDBNull(0)
+            initialize = reader.IsDBNull(0);
+            row = initialize
                 ? new InstanceAuthority { Instance = instance, Store = incarnation }
                 : JsonSerializer.Deserialize(reader.GetString(0), InstanceAuthorityJson.Default.InstanceAuthority)
                   ?? throw new InvalidDataException("Invalid execution authority.");
             if (row.Store != incarnation || row.Instance != instance)
                 throw new InvalidDataException("Wrong execution store incarnation or workflow stream.");
         }
+        // Even a rejected cold governance proposal can commit the lock row
+        // without validating its fence. Keep this inert epoch-zero row restorable.
+        if (initialize) await SaveAsync(connection, transaction, row, token).ConfigureAwait(false);
         return (row, await TimeAsync(connection, transaction, token).ConfigureAwait(false));
     }
 
