@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Reflection;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
@@ -27,18 +26,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
                 $"Compiled lease '{instruction.Path}' has no request.");
         var state = ResolveFiberState(execution, fiber, rootState);
-        try
-        {
-            return StructuredInvocationCache.Invoke(selector, state) as global::OrcaCore.ResourceLeaseRequest ??
-                throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                    $"Lease selector '{instruction.Path}' returned null.");
-        }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
-        {
+        return InvokeSelector(selector, state) as global::OrcaCore.ResourceLeaseRequest ??
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                $"Lease selector '{instruction.Path}' failed.",
-                exception.InnerException);
-        }
+                $"Lease selector '{instruction.Path}' returned null.");
     }
 
     private static IReadOnlyList<ResourcePoolRequirement> NormalizeLeaseRequest(

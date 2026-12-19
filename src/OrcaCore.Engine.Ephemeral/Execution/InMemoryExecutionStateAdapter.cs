@@ -258,13 +258,21 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                         execution,
                         fiber,
                         instance.State);
-                    var matched = StructuredInvocationCache.Invoke(condition, conditionState) as bool? ??
-                        throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.DefinitionException(
-                            $"Compiled condition '{instruction.Path}' did not return a Boolean value.");
-                    var target = matched
-                        ? instruction.NextInstructionId
-                        : instruction.AlternateInstructionId;
-                    activeExecution = MoveTo(execution, fiber, target, instruction);
+                    try
+                    {
+                        var matched = StructuredInvocationCache.Invoke(condition, conditionState) as bool? ??
+                            throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.DefinitionException(
+                                $"Compiled condition '{instruction.Path}' did not return a Boolean value.");
+                        var target = matched
+                            ? instruction.NextInstructionId
+                            : instruction.AlternateInstructionId;
+                        activeExecution = MoveTo(execution, fiber, target, instruction);
+                    }
+                    catch (TargetInvocationException error)
+                    {
+                        FailExecutionBoundary(execution, fiber, instruction, instance, error);
+                        return;
+                    }
                     break;
                 }
                 case CompiledInstructionKind.IfJoin:
@@ -313,15 +321,24 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                     }
 
                     StructuredSerializedValue? output = null;
-                    if (instruction.OutputSelector is { } outputSelector &&
-                        instruction.OutputType is { } outputType &&
-                        instruction.OutputSchemaIdentity is { } outputSchemaIdentity)
+                    string? outcomeName;
+                    try
                     {
-                        var projected = StructuredInvocationCache.Invoke(outputSelector, instance.State);
-                        output = codec.Serialize(projected, outputType, outputSchemaIdentity);
-                    }
+                        if (instruction.OutputSelector is { } outputSelector &&
+                            instruction.OutputType is { } outputType &&
+                            instruction.OutputSchemaIdentity is { } outputSchemaIdentity)
+                        {
+                            var projected = StructuredInvocationCache.Invoke(outputSelector, instance.State);
+                            output = codec.Serialize(projected, outputType, outputSchemaIdentity);
+                        }
 
-                    var outcomeName = instruction.ResolveOutcome(instance.State);
+                        outcomeName = instruction.ResolveOutcome(instance.State);
+                    }
+                    catch (TargetInvocationException error)
+                    {
+                        FailExecutionBoundary(execution, fiber, instruction, instance, error);
+                        return;
+                    }
                     var completed = FiberReducer.Complete(fiber);
                     var fibers = new Dictionary<FiberId, FiberRecord>(execution.Fibers)
                     {

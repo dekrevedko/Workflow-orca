@@ -125,7 +125,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             instruction.OutputType is { } outputType &&
             instruction.OutputSchemaIdentity is { } outputSchemaIdentity)
         {
-            var projected = StructuredInvocationCache.Invoke(outputSelector, state);
+            var projected = InvokeSelector(outputSelector, state);
             var serialized = codec.Serialize(projected, outputType, outputSchemaIdentity);
             output = new DurableWorkflowOutputState
             {

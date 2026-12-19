@@ -543,19 +543,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 $"ForEach parent state must be '{typeof(TState).FullName}'.");
         }
 
-        object? items;
-        try
-        {
-            items = StructuredInvocationCache.Invoke(
-                forEach.ItemSelector,
-                new ReadOnlyParentSnapshot<TState>(typedParent));
-        }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
-        {
-            throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                "ForEach item selection failed.",
-                exception.InnerException);
-        }
+        var items = InvokeSelector(
+            forEach.ItemSelector,
+            new ReadOnlyParentSnapshot<TState>(typedParent));
 
         items = ForEachSnapshotMaterializer.Materialize(items, forEach.ItemType);
         var partitionMethod = forEach.Partitioner.GetType().GetMethod("Partition") ??
@@ -580,17 +570,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             var input = Activator.CreateInstance(inputType, index, partitionItems) ??
                 throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
                     $"Could not create ForEach item input for index '{index}'.");
-            object? itemState;
-            try
-            {
-                itemState = StructuredInvocationCache.Invoke(forEach.ItemStateProjector, input);
-            }
-            catch (TargetInvocationException exception) when (exception.InnerException is not null)
-            {
-                throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                    $"ForEach item-state projection failed for index '{index}'.",
-                    exception.InnerException);
-            }
+            var itemState = InvokeSelector(forEach.ItemStateProjector, input);
 
             descriptors.Add(new ForEachItemDescriptor(
                 index,
@@ -629,22 +609,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         TState rootState,
         CompiledInstruction instruction)
     {
-        try
-        {
-            return StructuredInvocationCache.Invoke(
-                    instruction.Operation ??
-                        throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                            $"Compiled wait '{instruction.Path}' has no selector."),
-                    ResolveFiberState(execution, fiber, rootState)) as CorrelationId ??
-                throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                    $"Compiled wait '{instruction.Path}' did not return a CorrelationId.");
-        }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
-        {
+        return InvokeSelector(
+                instruction.Operation ??
+                    throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
+                        $"Compiled wait '{instruction.Path}' has no selector."),
+                ResolveFiberState(execution, fiber, rootState)) as CorrelationId ??
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                $"Compiled wait selector '{instruction.Path}' failed.",
-                exception.InnerException);
-        }
+                $"Compiled wait '{instruction.Path}' did not return a CorrelationId.");
     }
 
     private (CorrelationId CorrelationId, byte[] Payload) ResolvePublish(
@@ -653,34 +624,25 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         TState rootState,
         CompiledInstruction instruction)
     {
-        try
-        {
-            var fiberState = ResolveFiberState(execution, fiber, rootState);
-            var correlationId = StructuredInvocationCache.Invoke(
-                    instruction.PublishCorrelationSelector ??
-                        throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                            $"Compiled publish '{instruction.Path}' has no correlation selector."),
-                    fiberState) as CorrelationId ??
-                throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                    $"Compiled publish '{instruction.Path}' did not return a CorrelationId.");
-            if (instruction.PublishPayloadType is null)
-            {
-                return (correlationId, []);
-            }
-
-            var payload = StructuredInvocationCache.Invoke(
-                instruction.PublishPayloadSelector ??
+        var fiberState = ResolveFiberState(execution, fiber, rootState);
+        var correlationId = InvokeSelector(
+                instruction.PublishCorrelationSelector ??
                     throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                        $"Compiled publish '{instruction.Path}' has no payload selector."),
-                fiberState);
-            return (correlationId, CoreWorkflowValueCodec.Serialize(payload, instruction.PublishPayloadType));
-        }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
-        {
+                        $"Compiled publish '{instruction.Path}' has no correlation selector."),
+                fiberState) as CorrelationId ??
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                $"Compiled publish selector '{instruction.Path}' failed.",
-                exception.InnerException);
+                $"Compiled publish '{instruction.Path}' did not return a CorrelationId.");
+        if (instruction.PublishPayloadType is null)
+        {
+            return (correlationId, []);
         }
+
+        var payload = InvokeSelector(
+            instruction.PublishPayloadSelector ??
+                throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
+                    $"Compiled publish '{instruction.Path}' has no payload selector."),
+            fiberState);
+        return (correlationId, CoreWorkflowValueCodec.Serialize(payload, instruction.PublishPayloadType));
     }
 
     private CompiledBranchPlan ResolveBranch(
@@ -748,17 +710,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         var snapshot = StructuredInvocationCache.CreateBranchSnapshot(
             branch.Result.BranchStateType,
             localState ?? throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException("Branch state deserialized to null."));
-        object? result;
-        try
-        {
-            result = StructuredInvocationCache.Invoke(branch.Result.Projector, snapshot);
-        }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
-        {
-            throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                "Branch return projection failed.",
-                exception.InnerException);
-        }
+        var result = InvokeSelector(branch.Result.Projector, snapshot);
 
         return BranchResultMaterializer.Serialize(result, branch.Result.ResultType, plan.CompilerOptions.MaxSerializedResultBytes);
     }
