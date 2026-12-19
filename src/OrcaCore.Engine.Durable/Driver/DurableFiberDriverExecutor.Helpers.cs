@@ -1023,6 +1023,30 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             instruction,
             legacyRoot ? "WF-LEGACY-LIFECYCLE" : DiagnosticText(code),
             DiagnosticText(legacyRoot ? $"{unhandledRootType}: {message}" : message));
+        if (stepOperationId is not null && fiber.Id == execution.RootFiberId &&
+            context.Processor.UsesSerializedLeaseOwnership &&
+            FindActiveScopedLease(fiber, ownedObligations)?.LeasePhase is "Held" or "ReviewMarked")
+        {
+            // Persist the returned failure under the observed workflow version.
+            // The root remains runnable solely to finish the release. Marking
+            // it Failed here would publish a terminal projection immediately.
+            var returned = ClearResume(fiber) with { Failure = failure, AttemptInFlight = false };
+            execution = execution with
+            {
+                Fibers = new Dictionary<FiberId, FiberRecord>(execution.Fibers) { [fiber.Id] = returned }
+            };
+            RemoveConsumedObligation(ownedObligations, consumedWaitId);
+            var recorded = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
+                new DurableYieldCommand(CommandId.New(), context.InstanceId, context.TimeProvider.GetUtcNow(),
+                    $"{instruction.Path}:release-on-failure", BuildEnvelope(context, execution, state, ownedObligations))
+                {
+                    ExpectedStreamVersion = currentVersion,
+                    ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId)
+                }, commitCancellationToken)).ConfigureAwait(false);
+            if (recorded.Outcome != DurableCommandOutcome.Committed) return Conflict(recorded);
+            return await FinishLeaseFailureAsync(context, execution, returned, state, ownedObligations,
+                recorded.StreamVersion, commitCancellationToken).ConfigureAwait(false);
+        }
         if (fiber.OwningScopeId is { } scopeId &&
             execution.Scopes[scopeId] is { Kind: CompiledScopeKind.ForEach } forEachScope)
         {

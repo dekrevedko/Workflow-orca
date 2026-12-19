@@ -43,6 +43,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
         await context.Processor.RecoverCommittedScopeExitsAsync(context.InstanceId, ownedObligations,
             context.TimeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         var currentVersion = context.Aggregate.StreamVersion;
+        // A rejected protected root has returned. Complete its recorded exit
+        // before interpreting missing tickets as lost or admitting another body.
+        if (execution.Fibers[execution.RootFiberId] is
+            { Phase: FiberPhase.Runnable, Failure: not null } rejectedRoot)
+            return await FinishLeaseFailureAsync(context, execution, rejectedRoot, state, ownedObligations,
+                currentVersion, cancellationToken).ConfigureAwait(false);
         var leaseReconciliation = await ReconcileLeaseTicketsAsync(
             context,
             execution,
