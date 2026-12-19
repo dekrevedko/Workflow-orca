@@ -425,6 +425,32 @@ public sealed class KnownContractGaps(ScenarioDatabase database) : IClassFixture
         Assert.InRange(duplicates.Total, 4, long.MaxValue);
     }
 
+    [Fact(Skip = Issue + "132", SkipUnless = nameof(Enabled))]
+    public async Task ReminderSurvivesASmallClockCorrection()
+    {
+        using var budget = Scenario.Budget(15);
+        var ct = budget.Token;
+        var clock = new CorrectedClock();
+        using var host = Local(new Bench(), clock);
+        await host.StartAsync(ct);
+        var remind = host.Registry().Register(Ephemeral().Delay(TimeSpan.FromMilliseconds(300)).End(s => s.Value.Id).Build()).GetHandleOrThrow();
+
+        var reminder = (await remind.StartOrGetAsync("call back", StartIdempotencyKey.Create("reminder"), ct)).GetHandleOrThrow();
+        clock.SetBack(TimeSpan.FromMilliseconds(100));
+        Assert.Equal("call back", await reminder.WaitForOutputAsync(ct));
+        await host.StopAsync(CancellationToken.None);
+    }
+
+    // Timers keep their pace while the wall clock is set back, as after a time synchronization.
+    private sealed class CorrectedClock : TimeProvider
+    {
+        private long behind;
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow().AddTicks(-Interlocked.Read(ref behind));
+
+        public void SetBack(TimeSpan by) => Interlocked.Exchange(ref behind, by.Ticks);
+    }
+
     // Adds up one counter, optionally for a single workflow definition.
     private sealed class Tally : IDisposable
     {
@@ -462,11 +488,11 @@ public sealed class KnownContractGaps(ScenarioDatabase database) : IClassFixture
 
     private static Action<IServiceCollection> Steps(Bench bench) => services => services.AddSingleton(bench).AddTransient<Operate>();
 
-    private static IHost Local(Bench bench)
+    private static IHost Local(Bench bench, TimeProvider? clock = null)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();
-        builder.Services.AddSingleton(bench).AddTransient<Operate>().AddTransient<Pick>();
+        builder.Services.AddSingleton(bench).AddSingleton(clock ?? TimeProvider.System).AddTransient<Operate>().AddTransient<Pick>();
         builder.Services.AddOrcaCoreEphemeralEngine(new EphemeralEngineHostOptions
         {
             StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 4, StepThrottles = [] },
