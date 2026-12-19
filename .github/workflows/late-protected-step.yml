@@ -9,6 +9,8 @@ on:
       - 'verification/tla/durable-resource-grant-wake/**'
       - 'verification/tla/toolchain.json'
       - 'scripts/verification/**'
+      - 'tests/OrcaCore.ProviderCertification/PhysicalActivityProbe.cs'
+      - 'tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs'
       - 'openspec/specs/durable-runtime/**'
       - 'openspec/specs/management-and-querying/**'
       - 'openspec/specs/runtime-resource-governance/**'
@@ -33,6 +35,8 @@ on:
       - 'verification/tla/durable-resource-grant-wake/**'
       - 'verification/tla/toolchain.json'
       - 'scripts/verification/**'
+      - 'tests/OrcaCore.ProviderCertification/PhysicalActivityProbe.cs'
+      - 'tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs'
       - 'openspec/specs/durable-runtime/**'
       - 'openspec/specs/management-and-querying/**'
       - 'openspec/specs/runtime-resource-governance/**'
@@ -149,6 +153,22 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      - name: Verify loss of activity with and without a physical return
+        shell: pwsh
+        env:
+          PROVIDER: ${{ matrix.provider }}
+        run: |
+          $method = "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.$($env:PROVIDER)LostActivity"
+          dotnet run --project tests/OrcaCore.Hosting.Tests -c Release -- -explicit only -method $method -showLiveOutput -xml activity.xml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $cases = @(([xml](Get-Content -Raw activity.xml)).SelectNodes('//test'))
+          if ($cases.Count -ne 2) { throw 'Expected two activity loss cases' }
+          foreach ($schedule in 'Killed', 'LateReturn') {
+            $name = '{0}(schedule: \"{1}\")' -f $method, $schedule
+            if (@($cases | Where-Object { $_.name -ceq $name -and $_.result -ceq 'Pass' }).Count -ne 1) {
+              throw "Missing passing test $name"
+            }
+          }
       - name: Exercise trusted stop, fencing and unsafe empty lookup on SQL
         shell: pwsh
         env:
