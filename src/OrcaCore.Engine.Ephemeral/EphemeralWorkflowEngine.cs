@@ -173,12 +173,12 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         {
             instance.SignalCancellation();
             instance.Lifetime.TryBeginAbort();
-            await executionLane.RunAsync(instance.InstanceId, _ =>
+            await executionLane.RunControlAsync(instance.InstanceId, _ =>
             {
-                if (!LifecycleMachine.TerminalStatuses.Contains(instance.ToSnapshot().Status))
+                if (!instance.Lifetime.IsTerminal)
                     CommitSnapshot(instance.Terminate(timeProvider.GetUtcNow()));
-                return Task.CompletedTask;
-            }, CancellationToken.None).ConfigureAwait(false);
+                return true;
+            }).ConfigureAwait(false);
             // The start owns publication until its own error/acceptance decision.
             // Fencing cannot retire it while its return path still uses the unit.
         }
@@ -437,7 +437,12 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                 },
                 cancellationToken).ConfigureAwait(false);
 
-            if (HostLifetime.IsStopping) throw new EphemeralHostStoppingException();
+            if (HostLifetime.IsStopping)
+            {
+                if (instance is not null) await instance.Lifetime.ProvisionalReturn.ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                throw new EphemeralHostStoppingException();
+            }
             snapshot = instance is null
                 ? snapshot
                 : await yieldContinuationScheduler
@@ -644,30 +649,27 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
             var timerCompleted = false;
             try
             {
-                instanceRegistry.TryGet(timer.InstanceId, out var registeredInstance);
-                var snapshot = await executionLane.RunAsync(
+                var snapshot = await executionLane.RunAsync<EphemeralWorkflowInstanceSnapshot?>(
                         timer.InstanceId,
                         async laneCancellationToken =>
                         {
-                            if (registeredInstance is IWorkflowInstance instanceForToken)
-                            {
-                                using var linkedCancellation = instanceForToken.CreateLinkedExecutionToken(
-                                    instanceForToken.Lifetime.IsAccepted ? CancellationToken.None : laneCancellationToken);
-                                return CommitSnapshot(await timer.FireAsync(linkedCancellation.Token).ConfigureAwait(false));
-                            }
+                            var now = timeProvider.GetUtcNow();
+                            if (!timerService.TryBeginFiring(timer, now)) return null;
+                            if (timerInstance.Lifetime.WorkflowDeadline is { } deadline && now >= deadline)
+                                return CommitSnapshot(timerInstance.Timeout(deadline, now));
 
-                            return CommitSnapshot(await timer.FireAsync(laneCancellationToken).ConfigureAwait(false));
+                            using var linkedCancellation = timerInstance.CreateLinkedExecutionToken(
+                                timerInstance.Lifetime.IsAccepted ? CancellationToken.None : laneCancellationToken);
+                            return CommitSnapshot(await timer.FireAsync(now, linkedCancellation.Token).ConfigureAwait(false));
                         },
                         cancellationToken).ConfigureAwait(false);
 
+                if (snapshot is null) continue;
                 timerService.Complete(timer);
                 timerCompleted = true;
-                if (registeredInstance is IWorkflowInstance instance)
-                {
-                    snapshot = await yieldContinuationScheduler
-                        .ReadSnapshotOnLaneAsync(instance, timer.InstanceId, cancellationToken)
-                        .ConfigureAwait(false);
-                }
+                snapshot = await yieldContinuationScheduler
+                    .ReadSnapshotOnLaneAsync(timerInstance, timer.InstanceId, cancellationToken)
+                    .ConfigureAwait(false);
 
                 snapshots.Add(snapshot);
                 commandStopwatch.Stop();
@@ -702,6 +704,12 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
     internal async Task<EphemeralWorkflowInstanceSnapshot> RaiseEventCoreAsync<TState>(
         InstanceId instanceId,
         EventEnvelope envelope,
+        CancellationToken cancellationToken) =>
+        (await DeliverEventAsync<TState>(instanceId, envelope, cancellationToken).ConfigureAwait(false)).Snapshot;
+
+    internal async Task<(EphemeralWorkflowInstanceSnapshot Snapshot, bool Delivered)> DeliverEventAsync<TState>(
+        InstanceId instanceId,
+        EventEnvelope envelope,
         CancellationToken cancellationToken)
     {
         var commandStopwatch = Stopwatch.StartNew();
@@ -722,22 +730,30 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                 $"Workflow instance '{instanceId}' is not using state type '{typeof(TState).Name}'.");
         }
 
+        if (AuthoredInvocation.Contains(instance.Lifetime))
+            throw new WorkflowRoutingException("A workflow callback cannot route an event to its own active instance.");
+
         using var eventOwnership = instance.Lifetime.Own();
 
         var matchedWait = ((IWorkflowInstance)instance).GetPublishedSnapshot().ActiveWaits.FirstOrDefault(wait =>
             wait.EventContract.Equals(envelope.EventContract) &&
             wait.CorrelationId.Equals(envelope.CorrelationId));
 
-        var snapshot = await executionLane.RunAsync(
+        var (snapshot, delivered) = await executionLane.RunAsync(
                 instanceId,
                 async laneCancellationToken =>
                 {
+                    var now = timeProvider.GetUtcNow();
+                    if (instance.Lifetime.WorkflowDeadline is { } deadline && now >= deadline)
+                        return (CommitSnapshot(instance.Timeout(deadline, now)), false);
+
                     using var linkedCancellation = instance.CreateLinkedExecutionToken(laneCancellationToken);
-                    return CommitSnapshot(await instance
-                        .RaiseEventAsync(envelope, timeProvider.GetUtcNow(), linkedCancellation.Token)
-                        .ConfigureAwait(false));
+                    return (CommitSnapshot(await instance
+                        .RaiseEventAsync(envelope, now, linkedCancellation.Token)
+                        .ConfigureAwait(false)), true);
                 },
                 cancellationToken).ConfigureAwait(false);
+        if (!delivered) return (snapshot, false);
 
         snapshot = await yieldContinuationScheduler
             .ReadSnapshotOnLaneAsync(instance, instanceId, CancellationToken.None)
@@ -764,7 +780,7 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                 timeProvider.GetUtcNow() - matchedWait.RegisteredAt);
         }
 
-        return snapshot;
+        return (snapshot, true);
     }
 
     internal async Task<global::OrcaCore.WorkflowCancellationRequestStatus> RequestCancellationAsync(

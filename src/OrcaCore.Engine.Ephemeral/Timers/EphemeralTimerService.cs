@@ -30,7 +30,7 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
     internal ScheduledTimer Schedule(
         InstanceId instanceId,
         TimeSpan delay,
-        Func<CancellationToken, Task<EphemeralWorkflowInstanceSnapshot>> fireAsync,
+        Func<DateTimeOffset, CancellationToken, Task<EphemeralWorkflowInstanceSnapshot>> fireAsync,
         DateTimeOffset? absoluteDeadline = null)
     {
         ArgumentNullException.ThrowIfNull(fireAsync);
@@ -89,6 +89,22 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
             foreach (var timer in cancelled) claimedTimerTokens.Remove(timer.Token);
         }
         foreach (var timer in cancelled) timer.Dispose();
+    }
+
+    // A claim only authorizes queueing. UTC can move backwards, or a competing
+    // turn can cancel the position before the reader gets to it.
+    internal bool TryBeginFiring(ScheduledTimer timer, DateTimeOffset observedAt)
+    {
+        lock (gate)
+        {
+            if (disposed != 0 || !claimedTimerTokens.Contains(timer.Token)) return false;
+            if (observedAt >= timer.FireAt) return true;
+            claimedTimerTokens.Remove(timer.Token);
+            timer.WakeConsumed = false;
+        }
+
+        timer.Rearm(TimeSpan.FromMilliseconds(Math.Ceiling((timer.FireAt - observedAt).TotalMilliseconds)));
+        return false;
     }
 
     internal void Release(ScheduledTimer scheduledTimer)
@@ -254,7 +270,7 @@ internal sealed class ScheduledTimer(
     Guid token,
     InstanceId instanceId,
     DateTimeOffset fireAt,
-    Func<CancellationToken, Task<EphemeralWorkflowInstanceSnapshot>> fireAsync) : IDisposable
+    Func<DateTimeOffset, CancellationToken, Task<EphemeralWorkflowInstanceSnapshot>> fireAsync) : IDisposable
 {
     private ITimer? clockTimer;
     private TaskCompletionSource? dueSignal;
@@ -267,7 +283,7 @@ internal sealed class ScheduledTimer(
 
     internal DateTimeOffset FireAt { get; } = fireAt;
 
-    internal Func<CancellationToken, Task<EphemeralWorkflowInstanceSnapshot>> FireAsync { get; } = fireAsync;
+    internal Func<DateTimeOffset, CancellationToken, Task<EphemeralWorkflowInstanceSnapshot>> FireAsync { get; } = fireAsync;
 
     // A timer pump may already be inside its owner's interpreter. A detached
     // invocation must receive the same absolute wake without a second clock timer.

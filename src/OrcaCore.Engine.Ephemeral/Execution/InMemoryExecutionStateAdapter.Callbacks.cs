@@ -15,6 +15,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         var physical = Task.Run(() =>
         {
             using (lease)
+            using (new AuthoredInvocation(lifetime))
             {
                 var copy = (TState)CoreWorkflowValueCodec.Detach(source, typeof(TState))!;
                 var result = evaluate(copy);
@@ -31,7 +32,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
             onSnapshotCommitted(instance.Cancel(now));
         if (lifetime.IsTerminal)
         {
-            _ = ObserveLateAsync(physical);
+            lifetime.ObserveFencedInvocation(physical, CancellationToken.None);
             return default!;
         }
         return (await physical.ConfigureAwait(false)).Value;

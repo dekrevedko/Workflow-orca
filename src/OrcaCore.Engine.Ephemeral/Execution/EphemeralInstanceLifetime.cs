@@ -283,6 +283,29 @@ internal sealed class EphemeralInstanceLifetime(InstanceId instanceId)
         }
     }
 
+    // The reader can publish a provisional shutdown fence immediately. The
+    // start caller still owns the original invocation's return and any unrelated
+    // cancellation error. Join it outside the reader, before deciding the start.
+    internal Task ProvisionalReturn { get; private set; } = Task.CompletedTask;
+
+    internal void ObserveFencedInvocation(Task physical, CancellationToken executionToken)
+    {
+        if (!IsAccepted && host?.IsStopping == true)
+            ProvisionalReturn = ObserveAsync(propagateCancellation: true);
+        else
+            _ = ObserveAsync(propagateCancellation: false);
+
+        async Task ObserveAsync(bool propagateCancellation)
+        {
+            try { await physical.ConfigureAwait(false); }
+            catch (OperationCanceledException error) when (propagateCancellation && !IsStoppingCancellation(error, executionToken))
+            {
+                throw;
+            }
+            catch (Exception) { /* Fenced work cannot replace the elected outcome. */ }
+        }
+    }
+
     internal bool TryBeginAbort()
     {
         lock (gate)

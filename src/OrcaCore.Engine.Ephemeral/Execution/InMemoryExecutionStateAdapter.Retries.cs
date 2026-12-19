@@ -14,7 +14,6 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         int attempt,
         TimeSpan backoff)
     {
-        var obligationId = $"retry:{instruction.Id.Value}:{fiber.Id.Value}:{attempt}";
         var retryNotBefore = timeProvider.GetUtcNow().Add(backoff);
         var retryFiber = fiber with
         {
@@ -38,6 +37,17 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
                 InstanceTerminated: false);
         }
 
+        return BlockUntilRetry(state, retryFiber, instruction, instance, retryNotBefore);
+    }
+
+    private StepTransition BlockUntilRetry(
+        StructuredExecutionState state,
+        FiberRecord retryFiber,
+        CompiledInstruction instruction,
+        WorkflowInstance<TState> instance,
+        DateTimeOffset retryNotBefore)
+    {
+        var obligationId = $"retry:{instruction.Id.Value}:{retryFiber.Id.Value}:{retryFiber.RetryAttempt}";
         var blocked = FiberReducer.Block(
             retryFiber,
             FiberBlockedReason.Retry,
@@ -46,14 +56,14 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         {
             Fibers = new Dictionary<FiberId, FiberRecord>(state.Fibers)
             {
-                [fiber.Id] = blocked
+                [retryFiber.Id] = blocked
             },
             Scheduler = FiberScheduler.CompleteTurn(
                 state.Scheduler,
-                fiber.Id,
+                retryFiber.Id,
                 requeueSelected: false)
         };
-        _ = AwaitRetryAndResumeAsync(fiber.Id, obligationId, retryNotBefore, instance);
+        _ = AwaitRetryAndResumeAsync(retryFiber.Id, obligationId, retryNotBefore, instance);
         return new StepTransition(blockedState, InstanceTerminated: false);
     }
 
@@ -96,11 +106,19 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
                         return;
                     }
 
+                    // The delay only makes this position a candidate. Keep the
+                    // original absolute eligibility even across capacity waits.
+                    if (timeProvider.GetUtcNow() < retryNotBefore)
+                    {
+                        _ = AwaitRetryAndResumeAsync(fiberId, obligationId, retryNotBefore, instance);
+                        return;
+                    }
+
                     activeExecution = execution with
                     {
                         Fibers = new Dictionary<FiberId, FiberRecord>(execution.Fibers)
                         {
-                            [fiberId] = FiberReducer.Resume(blocked) with { RetryNotBefore = null }
+                            [fiberId] = FiberReducer.Resume(blocked)
                         },
                         Scheduler = FiberScheduler.EnqueueResumed(execution.Scheduler, [fiberId])
                     };

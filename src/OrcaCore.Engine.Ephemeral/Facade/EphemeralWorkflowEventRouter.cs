@@ -134,7 +134,8 @@ internal sealed class EphemeralWorkflowEventRouter(
             inboundEvent.OccurredAt,
             payloadBytes ?? [],
             inboundEvent.CausationEventId);
-        await binding!.Runtime!.RaiseEventAsync(instanceId, envelope, cancellationToken).ConfigureAwait(false);
+        if (!await binding!.Runtime!.RaiseEventAsync(instanceId, envelope, cancellationToken).ConfigureAwait(false))
+            return new EphemeralEventRouteResult(EphemeralEventRouteStatus.InstanceTerminal, instanceId);
         lock (gate)
         {
             accepted[(instanceId, inboundEvent.EventId.Value)] = fingerprint;

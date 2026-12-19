@@ -436,6 +436,9 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         }
 
         await using var ownedGovernanceLease = governanceLease;
+        if (fiber.RetryNotBefore is { } retryAt && timeProvider.GetUtcNow() < retryAt)
+            return BlockUntilRetry(state, fiber, instruction, instance, retryAt);
+
         irreversibleProgress++;
         var resumedEvent = resumedEvents.Remove(fiber.Id, out var envelope) ? envelope : null;
         var timedOut = 0;
@@ -485,6 +488,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 if (instance.IsCancellationRequested || instance.Lifetime.IsTerminal ||
                     decision is not null && decision.OnTimer() is null) return default!;
                 executionToken.ThrowIfCancellationRequested();
+                using var author = new AuthoredInvocation(instance.Lifetime);
                 return decision is null
                     ? await operation().ConfigureAwait(false)
                     : await decision.ObserveAsync(operation).ConfigureAwait(false);
@@ -500,7 +504,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             {
                 _ = timeoutCancellation.CancelAsync();
                 if (elected is not null) _ = ObserveLateAsync(elected);
-                _ = ObserveLateAsync(physical);
+                instance.Lifetime.ObserveFencedInvocation(physical, executionToken);
                 return false;
             }
             if (instance.IsCancellationRequested)

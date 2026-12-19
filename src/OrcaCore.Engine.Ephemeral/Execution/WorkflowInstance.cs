@@ -291,6 +291,9 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         DateTimeOffset processedAt,
         CancellationToken cancellationToken)
     {
+        if (Lifetime.WorkflowDeadline is { } deadline && processedAt >= deadline)
+            return Timeout(deadline, processedAt);
+
         var envelope = pendingEvents.FirstOrDefault(wait.Matches);
         if (envelope is null)
         {
@@ -742,6 +745,11 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         DateTimeOffset updatedAt,
         StructuredSerializedValue? output = null)
     {
+        if (Lifetime.WorkflowDeadline is { } deadline && updatedAt >= deadline)
+        {
+            Timeout(deadline, updatedAt);
+            return;
+        }
         lock (snapshotGate)
         {
             if (LifecycleMachine.TerminalStatuses.Contains(Status) || IsCancellationRequested) return;
@@ -781,6 +789,11 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
 
     internal void Fail(WorkflowErrorDetails errorDetails, FiberFailure? electedFailure = null)
     {
+        if (Lifetime.WorkflowDeadline is { } deadline && errorDetails.OccurredAt >= deadline)
+        {
+            Timeout(deadline, errorDetails.OccurredAt);
+            return;
+        }
         lock (snapshotGate)
         {
             if (IsCancellationRequested) return;
