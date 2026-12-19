@@ -12,9 +12,10 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
     private readonly object gate = new();
     private Func<InstanceId, CancellationToken, Task>? dispatchDueAsync;
     private readonly HashSet<InstanceId> dispatching = [];
+    private int activeDispatches;
     private int disposed;
 
-    internal bool IsDispatching { get { lock (gate) return dispatching.Count != 0; } }
+    internal bool IsDispatching { get { lock (gate) return activeDispatches != 0; } }
     internal global::OrcaCore.Hosting.EphemeralHostLifetime? HostLifetime { get; set; }
 
     internal void SetDueDispatcher(Func<InstanceId, CancellationToken, Task> dispatcher)
@@ -174,6 +175,7 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
         {
             if (signal is not null) signal.WakeConsumed = true;
             admitted = disposed == 0 && dispatchDueAsync is not null && dispatching.Add(owner);
+            if (admitted) activeDispatches++;
         }
         if (!admitted)
         {
@@ -199,11 +201,17 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
         {
             try
             {
+                // A successor can claim this owner while we restore one-shot wakeups.
+                // Count both dispatches until each finishes its own handoff.
                 lock (gate) dispatching.Remove(owner);
                 if (Volatile.Read(ref disposed) == 0 && RestoreWakeups(owner, failed)) SignalDue(owner);
             }
             catch (Exception) { HostLifetime?.Fault(); }
-            finally { ownership?.Dispose(); }
+            finally
+            {
+                lock (gate) activeDispatches--;
+                ownership?.Dispose();
+            }
         }
     }
 
