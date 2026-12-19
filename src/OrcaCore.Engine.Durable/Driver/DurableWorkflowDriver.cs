@@ -184,8 +184,13 @@ internal sealed class DurableWorkflowDriver(
                 // A locally registered, incompatible fingerprint remains a binding failure.
                 var driverOwned = aggregate.StartInputPayload is not null ||
                     (checkpointOption.HasValue && checkpointOption.Value.ContentType == DurableExecutionEnvelopeV2.ContentType);
-                if (mode == DurableDriveMode.Opportunistic || !driverOwned)
-                    return DurableSegmentResult.Suspended;
+                if (!driverOwned) return DurableSegmentResult.Suspended;
+                // A full host may opportunistically match a direct event for a
+                // version it cannot execute. Preserve recovery independently of
+                // an older, still leased continuation from a dead process.
+                if (mode == DurableDriveMode.Opportunistic)
+                    return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
+                        "An eligible reader is required for this workflow.", CommittedProgress: false);
                 if (aggregate.DefinitionId is { } id && aggregate.DefinitionVersion is { } version &&
                     catalog.Resolve(id, version) is null)
                     return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,

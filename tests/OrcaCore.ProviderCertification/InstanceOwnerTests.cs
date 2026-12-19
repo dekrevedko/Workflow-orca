@@ -1,6 +1,10 @@
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Engine.Durable;
+using OrcaCore.Engine.Durable.Definitions;
+using OrcaCore.Engine.Durable.Driver;
+using OrcaCore.Engine.Durable.Execution;
 using Xunit;
 using OrcaCore.Provider.Abstractions.ResourceGovernance;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
@@ -10,6 +14,47 @@ namespace OrcaCore.ProviderCertification;
 [Trait("AC", "AC-648")]
 public sealed class InMemoryInstanceOwnerTests
 {
+    [Fact]
+    public async Task UnboundInlineDriveCannotConsumeRecoveryBehindAnOlderClaim()
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        var token = TestContext.Current.CancellationToken;
+        var clock = ((IFencedTimerScheduler)provider.EventStore).InstanceAuthorityClock;
+        var now = DateTimeOffset.UtcNow;
+        clock.TestUtcNow = () => now;
+        DurableWorkflowRuntime Runtime() => new(new DurableCommandProcessor(provider.EventStore),
+            new DurableDefinitionRegistry(), TimeProvider.System, projectionStore: provider.ProjectionStore);
+        var registered = Runtime();
+        var contract = WorkflowEventContract.Create(EventName.Create("handoff"), new EventContractVersion(1));
+        var key = CorrelationId.Create("one");
+        var definition = Workflow.Durable<string>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(input => input).CompleteWithin(TimeSpan.FromMinutes(3))
+            .Wait(contract, _ => key).End().Build();
+        registered.RegisterDefinition(definition);
+        var id = (await registered.StartOrGetAsync<string, string>(Guid.NewGuid().ToString(),
+            definition.DefinitionId, definition.DefinitionVersion, "input", token)).InstanceId;
+        var request = new OutboxClaimRequest(100, now, TimeSpan.FromMinutes(5))
+            { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) };
+        var held = await provider.OutboxStore.ClaimAsync(request, token);
+        Assert.NotEmpty(held);
+        var message = DurableInboundEventNormalizer.Normalize(WorkflowInboundEvent.Create(contract,
+            EventId.Create(Guid.NewGuid().ToString()), key, null, now, new WorkflowEventRoute.Direct(id)));
+        await provider.InboxStore.AcceptAsync(new InboxAcceptance(message.Envelope, message.Fingerprint, now), token);
+        var snapshot = await provider.InboxStore.GetMatchSnapshotAsync(new InboxMatchRequest(id,
+            definition.DefinitionId, EventName.Create("handoff"), new EventContractVersion(1), key), token);
+        var match = await Runtime().RaiseFacadeEventAsync(id, message.Envelope, token, true,
+            message.Fingerprint, snapshot);
+        Assert.Equal(DurableCommandOutcome.Committed, match.Outcome);
+        now = now.AddSeconds(5);
+        var authority = (IInstanceAuthorityStore)provider.EventStore;
+        Assert.Contains(id.Value, await authority.DiscoverExpiredAsync(100, token));
+        await registered.DriveAsync(id, DurableDriveMode.RequiredShared, token);
+        Assert.Equal(WorkflowInstanceStatus.Completed, (await provider.ProjectionStore.GetAsync(id, token)).Value.Status);
+        foreach (var record in held)
+            Assert.True(await provider.OutboxStore.MarkAsync(record.OutboxRecordId, record.DispatchAttempt,
+                OutboxRecordState.Dispatched, token));
+    }
+
     [Fact]
     public void RestoredIncarnationRejectsOldSupervisorEvenWithSameActivityHistory()
     {

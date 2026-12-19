@@ -80,6 +80,53 @@ public sealed class OwnerBoundaryTests
         if (kind == "retry") Assert.Equal(2, Volatile.Read(ref calls));
     }
 
+    [Fact]
+    public async Task RetryEligibilitySurvivesCapacityWaitAndClockRollback()
+    {
+        var clock = new ShiftClock();
+        var waiting = Signal();
+        var entered = Signal();
+        var release = Signal();
+        var pool = TransientPoolName.Create("retry");
+        using var engine = new EphemeralWorkflowEngine(clock, new EphemeralWorkflowEngineOptions
+        {
+            GovernanceWaitStarting = () => waiting.TrySetResult(),
+            TransientPools = new Dictionary<string, int> { [pool.Value] = 1 }
+        });
+        using var registry = new EphemeralWorkflowDefinitionRegistry(engine);
+        var calls = 0;
+        var registered = registry.Register(Workflow.Ephemeral<int>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(x => x).Then(async ctx =>
+            {
+                if (ctx.State == 0)
+                {
+                    entered.TrySetResult();
+                    await release.Task.WaitAsync(Guard, Token);
+                }
+                else if (Interlocked.Increment(ref calls) == 1) throw new IOException();
+            }).WithRetry(2, Seconds(5)).WithTransientPool(pool).End(s => s.Value).Build()).GetHandleOrThrow();
+
+        var target = (await registered.StartOrGetAsync(1, StartIdempotencyKey.Create("retry"), Token)).GetHandleOrThrow();
+        var rival = registered.StartOrGetAsync(0, StartIdempotencyKey.Create("rival"), Token).AsTask();
+        try
+        {
+            await entered.Task.WaitAsync(Guard, Token);
+            clock.Advance(Seconds(5));
+            await waiting.Task.WaitAsync(Guard, Token);
+            clock.StepBack();
+        }
+        finally
+        {
+            release.TrySetResult();
+            await rival.WaitAsync(Guard, Token);
+        }
+        await clock.Rearmed.Task.WaitAsync(Guard, Token);
+        Assert.Equal(1, Volatile.Read(ref calls));
+        clock.Advance(Seconds(1));
+        Assert.Equal(1, await target.WaitForOutputAsync(Token).AsTask().WaitAsync(Guard, Token));
+        Assert.Equal(2, Volatile.Read(ref calls));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -105,10 +152,13 @@ public sealed class OwnerBoundaryTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task StopFencesAnUnacceptedInvocationBeforeItsPhysicalReturn(bool selector)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task StopFencesAnUnacceptedInvocationBeforeItsPhysicalReturn(bool selector, bool unrelatedError)
     {
+        var original = new OperationCanceledException("author cancellation", new CancellationToken(canceled: true));
         var entered = Signal();
         var fenced = Signal();
         using var release = new ManualResetEventSlim();
@@ -124,6 +174,7 @@ public sealed class OwnerBoundaryTests
         {
             entered.TrySetResult();
             if (!release.Wait(Seconds(15), Token)) throw new TimeoutException();
+            if (unrelatedError) throw original;
         }
         var root = Workflow.Ephemeral<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(x => x);
         var definition = selector
@@ -142,7 +193,14 @@ public sealed class OwnerBoundaryTests
         {
             release.Set();
         }
-        await Assert.ThrowsAsync<EphemeralHostStoppingException>(() => start.WaitAsync(Guard, Token));
+        // End wraps selector exceptions as workflow failures. Only an unrelated
+        // cancellation from an unconfigured first step escapes the start itself.
+        if (unrelatedError && !selector)
+        {
+            var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start.WaitAsync(Guard, Token));
+            Assert.Equal(original.CancellationToken, error.CancellationToken);
+        }
+        else await Assert.ThrowsAsync<EphemeralHostStoppingException>(() => start.WaitAsync(Guard, Token));
         Assert.IsType<EphemeralHostShutdownResult.Completed>(await engine.HostLifetime.StopAsync(Guard, Token));
     }
 
@@ -154,12 +212,16 @@ public sealed class OwnerBoundaryTests
         using var registry = new EphemeralWorkflowDefinitionRegistry(engine);
         var router = new EphemeralWorkflowEventRouter(engine, registry);
         var other = CorrelationId.Create("other");
+        var siblingDefinition = registry.Register(Workflow.Ephemeral<int>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(x => x).Wait(Ready, _ => other).End(s => s.Value).Build()).GetHandleOrThrow();
+        var sibling = (await siblingDefinition.StartOrGetAsync(2, StartIdempotencyKey.Create("sibling"), Token)).GetHandleOrThrow();
         Exception? error = null;
         var definition = Workflow.Ephemeral<int>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<int>(x => x).Parallel<int>(branches => branches
                 .Branch<int>(AuthoredBranchId.Create("a"), s => s.Value, branch =>
                     branch.Wait(Ready, _ => Key).Then(async ctx =>
                     {
+                        await router.RouteAsync(Event(sibling.InstanceId, other, clock), Token);
                         var next = Event(ctx.Execution.WorkflowInstanceId, other, clock);
                         error = await Record.ExceptionAsync(() =>
                             router.RouteAsync(next, Token).AsTask().WaitAsync(Seconds(2), Token));
@@ -172,6 +234,7 @@ public sealed class OwnerBoundaryTests
         var a = await router.RouteAsync(Event(handle.InstanceId, Key, clock), Token).AsTask().WaitAsync(Guard, Token);
         Assert.Equal(EphemeralEventRouteStatus.Accepted, a.Status);
         Assert.IsType<WorkflowRoutingException>(error);
+        Assert.Equal(2, await sibling.WaitForOutputAsync(Token).AsTask().WaitAsync(Guard, Token));
         var b = await router.RouteAsync(Event(handle.InstanceId, other, clock), Token).AsTask().WaitAsync(Guard, Token);
         Assert.Equal(EphemeralEventRouteStatus.Accepted, b.Status);
         Assert.Equal(1, await handle.WaitForOutputAsync(Token).AsTask().WaitAsync(Guard, Token));

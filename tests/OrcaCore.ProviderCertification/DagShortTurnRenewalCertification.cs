@@ -45,10 +45,23 @@ public static partial class DagRunCertification
         var rootJoined = NewSignal();
         var terminalCommitted = NewSignal();
         Guid target = default;
+        // The scheduler has a fake outbox, but independent expired-owner discovery
+        // can still register the child wait there. Only the worker can perform the
+        // remote join being tested. Keep every queue, renewal and join assertion.
+        void ObserveWaits(ProviderCommitBatch batch)
+        {
+            foreach (var wait in batch.Events.OfType<WorkflowWaitRegisteredEvent>())
+            {
+                if (wait.CorrelationId.Value == "short-turn-10") waits[0].TrySetResult(wait);
+                if (wait.CorrelationId.Value == "short-turn-11") waits[1].TrySetResult(wait);
+            }
+        }
+
         var schedulerProbe = new RenewalAdmissionProbe
         {
             AfterAppend = batch =>
             {
+                ObserveWaits(batch);
                 if (batch.DagRun?.Records.FirstOrDefault(record => record.Kind == DagRunRecordKindV1.Created) is { } created)
                     target = created.RunId;
                 if (batch.DagRun?.Records.Any(record => record.RunId == target && record.Kind == DagRunRecordKindV1.InputAdmitted &&
@@ -63,11 +76,7 @@ public static partial class DagRunCertification
         {
             AfterAppend = batch =>
             {
-                foreach (var wait in batch.Events.OfType<WorkflowWaitRegisteredEvent>())
-                {
-                    if (wait.CorrelationId.Value == "short-turn-10") waits[0].TrySetResult(wait);
-                    if (wait.CorrelationId.Value == "short-turn-11") waits[1].TrySetResult(wait);
-                }
+                ObserveWaits(batch);
                 if (batch.DagRun?.Records.Any(record => record.RunId == target && record.Kind == DagRunRecordKindV1.ChildJoined &&
                     record.ChangedNodes.Any(node => node.Ordinal == 0 && node.State == DagNodeStateV1.Succeeded)) == true)
                     rootJoined.TrySetResult();
