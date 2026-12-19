@@ -61,7 +61,11 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             provider.GetRequiredService<SerializedResourceGovernanceAggregate>()));
         services.AddOptions<DurableHostedServiceOptions>();
         services.TryAddSingleton(provider =>
-            new DurableDefinitionRegistry(copied.StructuredExecution, provider));
+            new DurableDefinitionRegistry(copied.StructuredExecution, provider)
+            {
+                InstallCatalog = () => provider.GetRequiredService<DurableWorkflowDefinitionRegistry>()
+                    .EnsureCatalogInstalled()
+            });
         AddDurableCommandServices(services);
         services.TryAddSingleton(provider => new DurableWorkflowRuntime(
             provider.GetRequiredService<DurableCommandProcessor>(),

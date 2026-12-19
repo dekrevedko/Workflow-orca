@@ -59,8 +59,9 @@ available for a compatible peer. Keep old definitions registered while they
 still have live work.
 
 PostgreSQL binds each workflow ID and version to the compiler's structural
-fingerprint in the shared schema. Starting a worker, requesting a staged handle or registering
-a new definition requires database access, even before the first start.
+fingerprint in the shared schema. Starting a worker, requesting a staged handle,
+resolving a child for DAG admission or recovery, and registering a new definition
+require database access, even before the first start.
 A conflicting batch fails as a unit with
 `WorkflowDefinitionRegistrationConflictException`. A direct registration
 returns a typed conflict. Deploy the original definition to resume existing
