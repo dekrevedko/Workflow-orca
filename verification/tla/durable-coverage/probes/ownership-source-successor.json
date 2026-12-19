@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "registries": {
+    "D01": "f9cd6932b0dbde06b143ab9326c536f41655bc3be4af6732f34c1d736a06047e",
+    "D02": "71be1d86d95950acf15a1b32b8403feea68a4a7bc773fc535e500491d2feb7ce",
+    "D03": "48c9e2ca43711721484249ce7e0abd61698acbdafaac692a841940e55c681943",
+    "D04": "bc1e1903e6fbe4f813e7a916d1024e29d763e3194b0f9834bf2bf8650fc3b927",
+    "D05": "3218b34aa7d715cc7659ddc4505b04919f0f53de25a5edbfeaac49763e2291e5",
+    "D06": "fa6cf6c1a6be7e80a2431a2c76ccdddae642c6a101340332b82718f5ab67ae5e"
+  },
+  "fixtures": {
+    "verification/tla/durable-coverage/probes/D01/expected-provider-json-tests.json": "c8349bcaba26b00165615cce3c2a664f57cb2fabfd066edfa757d410b9bb47e7",
+    "verification/tla/durable-coverage/probes/D01/expected-tests.json": "09944a165ec9f80eb6e74b38494d9271d1fd8005d603d5cd1ecced24ddb5b501",
+    "verification/tla/durable-coverage/probes/D02/expected-InMemory.json": "801b83e965a470391fd7cb9de05717361d13464a07f3b47246aa3568ab6c3ef8",
+    "verification/tla/durable-coverage/probes/D02/expected-PostgreSQL.json": "a3381f07f0c0e4331f4f7ea5cbcb63ac0cd02aeef0010b9a0df888d3643dc1e8",
+    "verification/tla/durable-coverage/probes/D02/expected-Recovery.json": "bb82a1cf27307337ded62b0e6c178575b6fed0f0c2c685ef2ade3665849a327b",
+    "verification/tla/durable-coverage/probes/D02/expected-SQLServer.json": "5b561f56f7813d6d5cfbe96771a0e29f79f7f46bceedb433cfdb1cad9836c6c6",
+    "verification/tla/durable-coverage/probes/D03/expected-InMemory.json": "6506872a91520e0728aa2186a7f2672411efe70ad59be047ad26d8b42b144120",
+    "verification/tla/durable-coverage/probes/D03/expected-PostgreSQL.json": "6f2c1857cb67ec3859e1f8da43329c7a6e4f242e1c46ae9fc7b9392815425956",
+    "verification/tla/durable-coverage/probes/D03/expected-Recovery.json": "bb82a1cf27307337ded62b0e6c178575b6fed0f0c2c685ef2ade3665849a327b",
+    "verification/tla/durable-coverage/probes/D03/expected-SQLServer.json": "194fbd613981abb98adeae7a761d15599ae6b33b14a3240d31e8afa4b6f3818b",
+    "verification/tla/durable-coverage/probes/D04/expected-process.json": "3206d0dd63a92cabb37880d1da8cf6ce03bd0e649b4d8c4a73860bafcf746816",
+    "verification/tla/durable-coverage/probes/D04/expected-runtime.json": "56c51ac242cc01f07d6f0990edf607028470bfbcf6f77808824b851724288fb9",
+    "verification/tla/durable-coverage/probes/D05/expected-Dispatcher.json": "051db6874882f397aa522d0fbe7a375df1110889b453c1054bc776906fecf711",
+    "verification/tla/durable-coverage/probes/D05/expected-Durable.json": "c467a9b033ccaecb9df3a0a8f5089a6c388d7069bc8d3bab3549ee036d034d37",
+    "verification/tla/durable-coverage/probes/D05/expected-PostgreSQL.json": "3c088b3b1d51f82f03191232a26f2bd926a7865c6e11a43d5b7bba8c97e08337",
+    "verification/tla/durable-coverage/probes/D05/expected-SQLServer.json": "88fe1fe2bdd000ac14305b28c1b73ce62f33eb265f70d10a6691fb0206631c1b",
+    "verification/tla/durable-coverage/probes/D06/expected-Bridge.json": "b0ddb0760b30a351bbd28d247701382f2b3195967666ed4a1a508020e6298b99",
+    "verification/tla/durable-coverage/probes/D06/expected-Durable.json": "e6f44218cfd85cd4f104a42a5e1de8d2fc4a40b1505b60d8c0da85e799f0b233",
+    "verification/tla/durable-coverage/probes/D06/expected-Hosting.json": "03f9c12a817fd83c3893c141a2a0bca4034fab1e8a2f8259372ba5f647ad77f6"
+  },
+  "replacements": {
+    "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableResumeMetadataTests.cs": {
+      "historical": "1f810221efb9a054308998065436fd597d2c4cc6663fd91f39e664380320ff8e",
+      "current": "d790333703e62fdbd964272f2d2b66e0642945c45f3d05b23a09086a6c139fae"
+    },
+    "tests/OrcaCore.ProviderCertification/DurableEventTimeoutCertification.cs": {
+      "historical": "798bc6326c9f8d350fd241d3b2da948fd65bf8db6ca477dad5b397d38c146807",
+      "current": "7784f06c7503eeacde5e3d186b6592bfd73183bbfafeb8143e878f9687e57173"
+    },
+    "tests/OrcaCore.ProviderCertification/DurableHandoffCertification.cs": {
+      "historical": "4e3c8cd117bbe5d68d91efca9f743dee3a54cfde9c592b9d9c53569e2ff3a59b",
+      "current": "58ff0f0325aae1c00764af93dc8b3d4e356c971d269292868ef02b21bc351b7b"
+    },
+    "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs": {
+      "historical": "fc4eb20b64a6803d241036a8177abb641b6f3f8f3070458bbc0c2eeddb65e440",
+      "current": "95ccb7358012406aae026895b4f242a842cbbf4e316e579ec6f0e4ad51a02be5"
+    },
+    "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs": {
+      "historical": "6b23fc10e25c19b945fd4d04361e1ea88b3f948a51bf80e155c0cb77af867a6f",
+      "current": "58fa4c2884840fd82ce0cde9843023c8582777c9d6fcb2cb1988f9c96b654297"
+    },
+    "tests/OrcaCore.ProviderCertification/DurableContinuationCertification.cs": {
+      "historical": "1ef2ed8b1d4a2c7f838b68953674e0d6dcada078826f2f64210db3bb65afde85",
+      "current": "98e6562394b40e51a6d632b6fc3543bc8fdbd96faa989aebeea99d518d7c9f8f"
+    },
+    "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.ContinuationLease.cs": {
+      "historical": "a3b6e1a0c31a25c6b701c12352e0501ed919683dbc37805f3377d0cfc09f3896",
+      "current": "b1131d6f26b2a0a8d5da44e52d5aa914e4ea40000f2296be57b114366605e584"
+    },
+    "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.cs": {
+      "historical": "4ed72727d0c0d3c20b0f1674efb74d44e8e8d0f39f89b9d0c1a2d907e9dd7d02",
+      "current": "e3737d74c758589c2595521406c5fa806e48065c3c0c2cb8b0d2517666975992"
+    },
+    "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs": {
+      "historical": "63f3506358829a40e8ac7c2ae94b2215a118afd80b2f456552e7e25984d0b7ad",
+      "current": "1e35d21fa85ae48b3a113e144066fbce9fff99b9056c3686d281737a88240816"
+    },
+    "tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.Scenarios.cs": {
+      "historical": "403413cc86cfd76c0764cab8f9bd605c1a4f26045587f6020a8547a76c161f59",
+      "current": "db3473e28ecf65c5ee01475d468ddd3693cc92cd35ef2287efa4a9beb4dbf25e"
+    },
+    "tests/OrcaCore.Engine.Durable.Tests/Support/DurableTestProvider.cs": {
+      "historical": "b63c4956498e87f810c4804e6ef4b22737715eb32c4fcba7d5710c4865c9bc6c",
+      "current": "5ac0993ca65f7c7dc7c134a26b0a5de440318131f41083776fb947486d979019"
+    },
+    "tests/OrcaCore.ProviderCertification/RuntimePositionCertification.cs": {
+      "historical": "1f0f51b03283c9fec5aed51cc5f0aee5c0adb9c87880f63bfef2b23836dd2e21",
+      "current": "48ae779ae9b2589172576eab447289f5e0ff53e19a32185e8bf3d9d1aa31130c"
+    },
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/DeadlineRetryScenarioHost.cs": {
+      "historical": "3f87b54e3a56ec79ea2d5bc41fceb844f61836421eb3bc634ff657359c5610a4",
+      "current": "99a71bf8d5f1f45b8d9dfa24fbc5fbd6f2bab7ef4ef4162e28a62baa20025ada"
+    },
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/DurableScenarioHarness.cs": {
+      "historical": "02d4cd118f228e92a1f3b16bdbc274d56adc1afadfc9109cef1be5e1e76e011a",
+      "current": "9eee3be2216682bb398be29ab201763b3ac2a142e73a18a8d61d2f5d949ee4e1"
+    },
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/LeaseAdmissionScenarioHost.cs": {
+      "historical": "53e585c8dbcda2ca5e7e265417968cda7b959cd0c2a8581f256932637ea48818",
+      "current": "9fba0df254ca886e7f9ea144e84d10b57d6e04bdbfe8b788c77af57ea9b1961f"
+    },
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/LeaseRecoveryScenarioHost.cs": {
+      "historical": "a50cfc83cb2eaa52f7746dd189260debac613e3c62340db6e33ea1c82ed4eda3",
+      "current": "38b96647fc983e5be24d270cb374a4d298eda16806b732b6c6e0fa23e1826be7"
+    },
+    "tests/OrcaCore.DeveloperSurface.Guards/FixtureDefinitions.cs": {
+      "historical": "e4f163b00397169a7e96b46ba9253301c72f4b07e455a486e5b33a37ae28f9f0",
+      "current": "bb289053ad4dedc3c7a58690471cc0476b144a1f15f9d523d71b77db3879525a"
+    },
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json": {
+      "historical": "88a5cede3deebd4e56f14aad03ee921997ead922164eff227505a23b0b1b2c5b",
+      "current": "b2a9ef7c198e8369771335cd696b46b67b9186d0f1fb97dabbf267450bd4762e"
+    },
+    "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs": {
+      "historical": "f38d928addf6b22dbe392da6ac44976b5da09656a197d56c8ff1413634d2726c",
+      "current": "d5f6298280775e6d76bcb790bdb1fb832e79d043aa1d60376b4c22ecadc75e94"
+    }
+  },
+  "additionalInputs": {
+    "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs": {
+      "sha256": "cfcfd2ab1c7ef76962a24eb6b289b314c076235e501f6ff6f72332cca6bbae48",
+      "fixtures": [
+        "verification/tla/durable-coverage/probes/D02/expected-InMemory.json",
+        "verification/tla/durable-coverage/probes/D02/expected-PostgreSQL.json",
+        "verification/tla/durable-coverage/probes/D02/expected-SQLServer.json",
+        "verification/tla/durable-coverage/probes/D03/expected-InMemory.json",
+        "verification/tla/durable-coverage/probes/D03/expected-PostgreSQL.json",
+        "verification/tla/durable-coverage/probes/D03/expected-SQLServer.json",
+        "verification/tla/durable-coverage/probes/D05/expected-PostgreSQL.json",
+        "verification/tla/durable-coverage/probes/D05/expected-SQLServer.json"
+      ]
+    }
+  }
+}

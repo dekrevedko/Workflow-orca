@@ -17,7 +17,8 @@ $expectedInputs=@{
 }
 $commands=@();$results=@()
 foreach ($suite in $registry.suites) {
-    $expectation=Get-Content (Join-Path $repo $suite.expectation) -Raw | ConvertFrom-Json
+    $expectation=(& python (Join-Path $repo 'verification/tla/durable-coverage/probes/ownership_inventory.py') $suite.expectation) | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0) { throw 'Current source inventory validation failed.' }
     if ($expectation.schemaVersion -ne 1 -or @($expectation.names).Count -ne $suite.count -or $expectation.expectedCount -ne $suite.count) { throw 'Wrong exact case inventory.' }
     $text=[IO.File]::ReadAllText((Join-Path $repo $expectation.sourceTestPath)).Replace("`r`n","`n").Replace("`r","`n")
     $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text))).ToLowerInvariant()
@@ -41,7 +42,7 @@ foreach ($suite in $registry.suites) {
     $commands+=[ordered]@{suite=$suite.id;stage='test';arguments=$arguments;nativeExit=$code}
     $summary=Assert-EphemeralTrx (Join-Path $directory 'runtime.trx') ([string[]]$expectation.names) $code
     if($summary.total -ne $suite.count -or $summary.extraPassed -ne 0){throw 'Exact suite count required; extra passing rows are not accepted'}
-    $results+=[ordered]@{id=$suite.id;passed=$summary.passed;expectation=$suite.expectation;expectationSha256=(Get-FileHash (Join-Path $repo $suite.expectation)).Hash.ToLowerInvariant();trxSha256=(Get-FileHash (Join-Path $directory 'runtime.trx')).Hash.ToLowerInvariant()}
+    $results+=[ordered]@{id=$suite.id;passed=$summary.passed;expectation=$suite.expectation;successorSha256=$expectation.successorSha256;expectationSha256=(Get-FileHash (Join-Path $repo $suite.expectation)).Hash.ToLowerInvariant();trxSha256=(Get-FileHash (Join-Path $directory 'runtime.trx')).Hash.ToLowerInvariant()}
     Write-Output "$($suite.id) passed its exact$($suite.count) names, with no skipped/empty credit."
 }
 if ((Assert-EphemeralRepositoryClean $repo) -cne $revision) { throw 'Frozen qualification source changed.' }
