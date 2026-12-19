@@ -72,6 +72,8 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             method.GetParameters()[1].ParameterType == typeof(DefinitionId));
 
     private readonly object gate = new();
+    private readonly object catalogGate = new();
+    internal Func<(Guid Id, int Version, string Fingerprint)[], (int Index, string Existing)?>? BindDefinitions { get; init; }
     private readonly Dictionary<DefinitionKey, Registration> registrations = [];
     private readonly Dictionary<string, StartBinding> starts = new(StringComparer.Ordinal);
     private readonly DurableWorkflowRuntime runtime;
@@ -240,7 +242,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                 new DefinitionHostCompatibilityFailure.MissingDurableResourcePools(missing));
         }
 
-        lock (gate)
+        lock (catalogGate)
         {
             if (registrations.TryGetValue(key, out var existing))
             {
@@ -258,6 +260,14 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                         fingerprint));
             }
 
+            if (BindDefinitions?.Invoke([(definitionId.Value, definitionVersion.Value, fingerprint.Value)]) is { } conflict)
+            {
+                OrcaCoreDurableDiagnostics.RecordRegistrationConflict();
+                return new WorkflowRegistrationResult<THandle>.Conflict(
+                    global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionRegistrationConflict(
+                        definitionId, definitionVersion, new DefinitionFingerprint(conflict.Existing), fingerprint));
+            }
+
             runtime.RegisterDefinition(publicDefinition);
             var handle = createHandle();
             registrations.Add(key, new Registration(handle!, fingerprint, stateType));
@@ -272,7 +282,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         Type stateType)
         where THandle : class
     {
-        lock (gate)
+        lock (catalogGate)
         {
             if (registrations.TryGetValue(
                     new DefinitionKey(definitionId, definitionVersion),
@@ -497,7 +507,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         }
 
         Registration registration;
-        lock (gate)
+        lock (catalogGate)
         {
             registration = registrations[new DefinitionKey(expectedId, expectedVersion)];
         }

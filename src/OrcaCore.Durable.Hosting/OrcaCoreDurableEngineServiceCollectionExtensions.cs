@@ -80,7 +80,10 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                 provider.GetRequiredService<DurableFacadeNotificationHub>(),
                 provider.GetRequiredService<TimeProvider>(),
                 copied.ResourcePools.Values.Select(pool => pool.Name),
-                provider.GetService<IWorkflowEventDispatcher>() is not null);
+                provider.GetService<IWorkflowEventDispatcher>() is not null)
+            {
+                BindDefinitions = provider.GetService<Func<(Guid Id, int Version, string Fingerprint)[], (int Index, string Existing)?>>()
+            };
             registry.InstallStagedBatch(
                 provider.GetServices<IDurableStagedWorkflowDefinition>());
             return registry;

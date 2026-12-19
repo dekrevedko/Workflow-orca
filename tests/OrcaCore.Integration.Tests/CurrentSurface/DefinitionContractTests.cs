@@ -1,10 +1,42 @@
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Hosting;
+using OrcaCore.Providers.InMemory;
 
 namespace OrcaCore.Integration.Tests.CurrentSurface;
 
 public sealed class DefinitionContractTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Issue82_StagedCatalogRejectsConflictingStateRolesBeforeDeduplication(bool durable)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var id = DefinitionId.New();
+        var v = DefinitionVersion.Initial;
+        if (durable)
+        {
+            services.AddOrcaCoreInMemoryDurableProvider();
+            services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions())
+                .AddWorkflow(Workflow.Durable<int>(id, v).Init<string>(int.Parse).End(s => s.Value).Build())
+                .AddWorkflow(Workflow.Durable<string>(id, v).Init<string>(x => x).End(s => int.Parse(s.Value)).Build());
+        }
+        else
+        {
+            services.AddOrcaCoreEphemeralEngine(new EphemeralEngineHostOptions
+            {
+                StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },
+                TransientPools = []
+            })
+                .AddWorkflow(Workflow.Ephemeral<int>(id, v).Init<string>(int.Parse).End(s => s.Value).Build())
+                .AddWorkflow(Workflow.Ephemeral<string>(id, v).Init<string>(x => x).End(s => int.Parse(s.Value)).Build());
+        }
+        using var provider = services.BuildServiceProvider();
+        Assert.Throws<WorkflowDefinitionRegistrationConflictException>(() =>
+            provider.GetRequiredService<IWorkflowDefinitionRegistry>());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

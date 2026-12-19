@@ -123,6 +123,13 @@ create index if not exists ix_orcacore_inbox_fanout_handoff_retry
         instance_id)
     where handoff_failure_count > 0;
 
+create table if not exists orcacore_definition_bindings (
+    definition_id uuid not null,
+    definition_version integer not null,
+    fingerprint text not null,
+    primary key (definition_id, definition_version)
+);
+
 create table if not exists orcacore_start_idempotency (
     idempotency_key text not null,
     constraint orcacore_start_identity exclude using hash (idempotency_key with =),

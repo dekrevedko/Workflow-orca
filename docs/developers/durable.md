@@ -54,9 +54,20 @@ instance handle.
 Use the same store and schema when replacing a worker. Install the compatible
 definition version and fingerprint with its step types before starting the
 replacement. Committed state, execution position, and pending continuations
-let it resume. An instance can park when the required version is missing.
-Keep old definitions registered while they still have live work, and give
-changes to step or projector behavior a new definition version.
+let it resume. A worker without the requested version leaves the continuation
+available for a compatible peer. Keep old definitions registered while they
+still have live work.
+
+PostgreSQL binds each workflow ID and version to the compiler's structural
+fingerprint in the shared schema. Resolving a staged registry or registering
+a new definition requires database access, even before the first start.
+A conflicting batch fails as a unit with
+`WorkflowDefinitionRegistrationConflictException`. A direct registration
+returns a typed conflict. Deploy the original definition to resume existing
+work and give the replacement a new version. Never edit the binding table
+to force a match. The structural check cannot identify changes inside
+step or projector code, or every swap in the roles of existing data types.
+Version those changes too.
 [Durable driver requirements](../specs/16-requirements-durable-driver.md) ·
 [PostgreSQL load and restore pilot](../../eng/qualification/PostgreSqlV1/README.md)
 
