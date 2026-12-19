@@ -80,6 +80,21 @@ internal sealed class DurableContinuationPump(
             return 0;
         }
 
+        try
+        {
+            return await AdvanceBatchAsync(records, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Parallel.ForEachAsync has joined all admitted groups. Only outstanding
+            // attempts can now be released, including groups never given a worker.
+            await Outbox.OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, records).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private async Task<int> AdvanceBatchAsync(IReadOnlyList<OutboxWrite> records, CancellationToken cancellationToken)
+    {
         var recordsByInstance = new Dictionary<InstanceId, List<OutboxWrite>>();
         foreach (var record in records)
         {

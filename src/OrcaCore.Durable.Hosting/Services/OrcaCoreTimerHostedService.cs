@@ -53,10 +53,13 @@ internal sealed class OrcaCoreTimerHostedService(
                     value.TimerClaimLeaseDuration),
                 stoppingToken)
             .ConfigureAwait(false);
-        foreach (var command in due)
+        var index = 0;
+        try
         {
-            try
+            for (; index < due.Count; index++)
             {
+                stoppingToken.ThrowIfCancellationRequested();
+                var command = due[index];
                 var result = await commandProcessor.ProcessAsync(command, stoppingToken).ConfigureAwait(false);
                 if (ShouldCompleteClaim(result.Outcome))
                 {
@@ -67,16 +70,20 @@ internal sealed class OrcaCoreTimerHostedService(
                     await scheduler.ReleaseAsync(command.TimerId, stoppingToken).ConfigureAwait(false);
                 }
             }
-            catch (OperationCanceledException)
+        }
+        catch
+        {
+            // Timer claims have no dispatch attempt. Never release the completed
+            // prefix or attempt release after this batch's lease has expired.
+            for (; index < due.Count && timeProvider.GetUtcNow() < now + value.TimerClaimLeaseDuration; index++)
             {
-                await scheduler.ReleaseAsync(command.TimerId, CancellationToken.None).ConfigureAwait(false);
-                throw;
+                try { await scheduler.ReleaseAsync(due[index].TimerId, CancellationToken.None).ConfigureAwait(false); }
+                catch (Exception error)
+                {
+                    logger.LogWarning(error, "Unable to release timer {TimerId} before shutdown.", due[index].TimerId);
+                }
             }
-            catch (Exception)
-            {
-                await scheduler.ReleaseAsync(command.TimerId, CancellationToken.None).ConfigureAwait(false);
-                throw;
-            }
+            throw;
         }
     }
 

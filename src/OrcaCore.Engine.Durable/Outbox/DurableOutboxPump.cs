@@ -79,111 +79,119 @@ internal sealed class DurableOutboxPump(
         var successes = 0;
         var retryableFailures = 0;
         var permanentFailures = 0;
-        foreach (var record in records)
+        var index = 0;
+        try
         {
-            if (string.Equals(record.Kind, OutboxKinds.Continue, StringComparison.Ordinal) ||
-                (!workflowEventLane && record.Kind == OutboxKinds.WorkflowEvent) ||
-                record.Kind is "dag-child-start-v1" or "dag-child-join-v1" or "dag-child-cancel-v1" or "dag-run-ready-v1" ||
-                dispatchRequest.KindSelector is { } selector && !selector.Matches(record.Kind))
+            for (; index < records.Count; index++)
             {
-                await outboxStore
-                    .ReleaseAsync(record.OutboxRecordId, record.DispatchAttempt, cancellationToken)
-                    .ConfigureAwait(false);
-                continue;
-            }
-
-            var dispatchStopwatch = Stopwatch.StartNew();
-            using var dispatchActivity =
-                OrcaCoreDurableDiagnostics.ActivitySource.StartActivity(
-                    OrcaCoreDiagnostics.OutboxDispatchActivity);
-            dispatchActivity?.SetTag(OrcaCoreDiagnostics.OutboxKindKey, record.Kind);
-            dispatchActivity?.SetTag(OrcaCoreDiagnostics.OutboxRecordIdKey, record.OutboxRecordId.ToString());
-            try
-            {
-                dispatchAttempts++;
-                var outcome = dispatcher is IDetailedOutboxMessageDispatcher detailedDispatcher
-                    ? await detailedDispatcher
-                        .DispatchDetailedAsync(record, cancellationToken)
-                        .ConfigureAwait(false)
-                    : new OutboxDispatchOutcome(
-                        await dispatcher.DispatchAsync(record, cancellationToken).ConfigureAwait(false));
-                if (outcome.Result == DispatchResult.PermanentFailure && outcome.FailureCode is null && record.Kind == DurableLifecycleOutbox.Kind)
-                    outcome = outcome with { FailureCode = DurableLifecycleOutbox.PermanentFailureCode, FailureDetail = outcome.FailureDetail ?? DurableLifecycleOutbox.PermanentFailureDetail };
-                var result = outcome.Result;
-                dispatchStopwatch.Stop();
-                dispatchActivity?.SetTag(OrcaCoreDiagnostics.OutboxResultKey, ToResultTag(result));
-                if (result is not DispatchResult.Success)
+                cancellationToken.ThrowIfCancellationRequested();
+                var record = records[index];
+                if (string.Equals(record.Kind, OutboxKinds.Continue, StringComparison.Ordinal) ||
+                    (!workflowEventLane && record.Kind == OutboxKinds.WorkflowEvent) ||
+                    record.Kind is "dag-child-start-v1" or "dag-child-join-v1" or "dag-child-cancel-v1" or "dag-run-ready-v1" ||
+                    dispatchRequest.KindSelector is { } selector && !selector.Matches(record.Kind))
                 {
-                    dispatchActivity?.SetStatus(ActivityStatusCode.Error, result.ToString());
+                    await outboxStore
+                        .ReleaseAsync(record.OutboxRecordId, record.DispatchAttempt, cancellationToken)
+                        .ConfigureAwait(false);
+                    continue;
                 }
 
-                switch (result)
+                var dispatchStopwatch = Stopwatch.StartNew();
+                using var dispatchActivity =
+                    OrcaCoreDurableDiagnostics.ActivitySource.StartActivity(
+                        OrcaCoreDiagnostics.OutboxDispatchActivity);
+                dispatchActivity?.SetTag(OrcaCoreDiagnostics.OutboxKindKey, record.Kind);
+                dispatchActivity?.SetTag(OrcaCoreDiagnostics.OutboxRecordIdKey, record.OutboxRecordId.ToString());
+                try
                 {
-                    case DispatchResult.Success:
-                        successes++;
-                        break;
-                    case DispatchResult.RetryableFailure:
-                        retryableFailures++;
-                        break;
-                    case DispatchResult.PermanentFailure:
-                        permanentFailures++;
-                        break;
-                }
+                    dispatchAttempts++;
+                    var outcome = dispatcher is IDetailedOutboxMessageDispatcher detailedDispatcher
+                        ? await detailedDispatcher
+                            .DispatchDetailedAsync(record, cancellationToken)
+                            .ConfigureAwait(false)
+                        : new OutboxDispatchOutcome(
+                            await dispatcher.DispatchAsync(record, cancellationToken).ConfigureAwait(false));
+                    if (outcome.Result == DispatchResult.PermanentFailure && outcome.FailureCode is null && record.Kind == DurableLifecycleOutbox.Kind)
+                        outcome = outcome with { FailureCode = DurableLifecycleOutbox.PermanentFailureCode, FailureDetail = outcome.FailureDetail ?? DurableLifecycleOutbox.PermanentFailureDetail };
+                    var result = outcome.Result;
+                    dispatchStopwatch.Stop();
+                    dispatchActivity?.SetTag(OrcaCoreDiagnostics.OutboxResultKey, ToResultTag(result));
+                    if (result is not DispatchResult.Success)
+                    {
+                        dispatchActivity?.SetStatus(ActivityStatusCode.Error, result.ToString());
+                    }
 
-                await ObserveDispatchCompletedAsync(
-                    record,
-                    result,
-                    dispatchStopwatch.Elapsed,
-                    null,
-                    cancellationToken)
-                    .ConfigureAwait(false);
-                bool applied;
-                if (result == DispatchResult.PermanentFailure && outcome.FailureCode is { } failureCode)
+                    switch (result)
+                    {
+                        case DispatchResult.Success:
+                            successes++;
+                            break;
+                        case DispatchResult.RetryableFailure:
+                            retryableFailures++;
+                            break;
+                        case DispatchResult.PermanentFailure:
+                            permanentFailures++;
+                            break;
+                    }
+
+                    await ObserveDispatchCompletedAsync(
+                        record,
+                        result,
+                        dispatchStopwatch.Elapsed,
+                        null,
+                        cancellationToken)
+                        .ConfigureAwait(false);
+                    bool applied;
+                    if (result == DispatchResult.PermanentFailure && outcome.FailureCode is { } failureCode)
+                    {
+                        applied = await outboxStore
+                            .MarkPoisonedAsync(
+                                record.OutboxRecordId,
+                                record.DispatchAttempt,
+                                failureCode,
+                                outcome.FailureDetail,
+                                cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        applied = await outboxStore
+                            .MarkAsync(record.OutboxRecordId, record.DispatchAttempt, ToState(result), cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    if (applied) dispatched++;
+                }
+                catch (OperationCanceledException)
                 {
-                    applied = await outboxStore
-                        .MarkPoisonedAsync(
-                            record.OutboxRecordId,
-                            record.DispatchAttempt,
-                            failureCode,
-                            outcome.FailureDetail,
-                            cancellationToken)
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    dispatchStopwatch.Stop();
+                    retryableFailures++;
+                    dispatchActivity?.SetTag(
+                        OrcaCoreDiagnostics.OutboxResultKey,
+                        OrcaCoreDiagnostics.RetryableDispatchResult);
+                    dispatchActivity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+                    dispatchActivity?.AddException(ex);
+                    await ObserveDispatchCompletedAsync(
+                        record,
+                        DispatchResult.RetryableFailure,
+                        dispatchStopwatch.Elapsed,
+                        ex,
+                        CancellationToken.None)
+                        .ConfigureAwait(false);
+                    await outboxStore
+                        .MarkAsync(record.OutboxRecordId, record.DispatchAttempt, OutboxRecordState.Retryable, CancellationToken.None)
                         .ConfigureAwait(false);
                 }
-                else
-                {
-                    applied = await outboxStore
-                        .MarkAsync(record.OutboxRecordId, record.DispatchAttempt, ToState(result), cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                if (applied) dispatched++;
             }
-            catch (OperationCanceledException)
-            {
-                await outboxStore
-                    .ReleaseAsync(record.OutboxRecordId, record.DispatchAttempt, CancellationToken.None)
-                    .ConfigureAwait(false);
-                throw;
-            }
-            catch (Exception ex)
-            {
-                dispatchStopwatch.Stop();
-                retryableFailures++;
-                dispatchActivity?.SetTag(
-                    OrcaCoreDiagnostics.OutboxResultKey,
-                    OrcaCoreDiagnostics.RetryableDispatchResult);
-                dispatchActivity?.SetStatus(ActivityStatusCode.Error, ex.Message);
-                dispatchActivity?.AddException(ex);
-                await ObserveDispatchCompletedAsync(
-                    record,
-                    DispatchResult.RetryableFailure,
-                    dispatchStopwatch.Elapsed,
-                    ex,
-                    CancellationToken.None)
-                    .ConfigureAwait(false);
-                await outboxStore
-                    .MarkAsync(record.OutboxRecordId, record.DispatchAttempt, OutboxRecordState.Retryable, CancellationToken.None)
-                    .ConfigureAwait(false);
-            }
+        }
+        catch
+        {
+            await OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, records.Skip(index)).ConfigureAwait(false);
+            throw;
         }
 
         activity?.SetTag(OrcaCoreDiagnostics.OutboxDispatchedCountKey, dispatched);
