@@ -53,6 +53,8 @@ internal sealed class OrcaCoreTimerHostedService(
                     value.TimerClaimLeaseDuration),
                 stoppingToken)
             .ConfigureAwait(false);
+        var leaseUntil = now + value.TimerClaimLeaseDuration;
+        List<Exception>? failures = null;
         var index = 0;
         try
         {
@@ -60,30 +62,45 @@ internal sealed class OrcaCoreTimerHostedService(
             {
                 stoppingToken.ThrowIfCancellationRequested();
                 var command = due[index];
-                var result = await commandProcessor.ProcessAsync(command, stoppingToken).ConfigureAwait(false);
-                if (ShouldCompleteClaim(result.Outcome))
+                try
                 {
-                    await scheduler.CompleteAsync(command.TimerId, stoppingToken).ConfigureAwait(false);
+                    var result = await commandProcessor.ProcessAsync(command, stoppingToken).ConfigureAwait(false);
+                    if (ShouldCompleteClaim(result.Outcome))
+                    {
+                        await scheduler.CompleteAsync(command.TimerId, stoppingToken).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await scheduler.ReleaseAsync(command.TimerId, stoppingToken).ConfigureAwait(false);
+                    }
                 }
-                else
+                catch (Exception error) when (!stoppingToken.IsCancellationRequested)
                 {
-                    await scheduler.ReleaseAsync(command.TimerId, stoppingToken).ConfigureAwait(false);
+                    // One rejected write must not make healthy timers wait for
+                    // a second sweep. Report errors to the host after the batch.
+                    (failures ??= []).Add(error);
+                    await ReleaseOutstandingAsync(index).ConfigureAwait(false);
                 }
             }
         }
-        catch
+        finally
         {
-            // Timer claims have no dispatch attempt. Never release the completed
-            // prefix or attempt release after this batch's lease has expired.
-            for (; index < due.Count && timeProvider.GetUtcNow() < now + value.TimerClaimLeaseDuration; index++)
+            for (; index < due.Count; index++)
+                await ReleaseOutstandingAsync(index).ConfigureAwait(false);
+        }
+        if (failures is not null) throw new AggregateException("Unable to process all due timers.", failures);
+
+        async Task ReleaseOutstandingAsync(int outstanding)
+        {
+            // Timer claims have no attempt token. Never release the settled
+            // prefix or clean up after this batch's lease has expired.
+            if (timeProvider.GetUtcNow() >= leaseUntil) return;
+            var id = due[outstanding].TimerId;
+            try { await scheduler.ReleaseAsync(id, CancellationToken.None).ConfigureAwait(false); }
+            catch (Exception error)
             {
-                try { await scheduler.ReleaseAsync(due[index].TimerId, CancellationToken.None).ConfigureAwait(false); }
-                catch (Exception error)
-                {
-                    logger.LogWarning(error, "Unable to release timer {TimerId} before shutdown.", due[index].TimerId);
-                }
+                logger.LogWarning(error, "Unable to release timer {TimerId}.", id);
             }
-            throw;
         }
     }
 

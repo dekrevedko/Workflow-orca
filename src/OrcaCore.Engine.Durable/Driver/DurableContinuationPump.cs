@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
@@ -80,9 +81,11 @@ internal sealed class DurableContinuationPump(
             return 0;
         }
 
+        var failures = new ConcurrentQueue<Exception>();
+        int processed;
         try
         {
-            return await AdvanceBatchAsync(records, cancellationToken).ConfigureAwait(false);
+            processed = await AdvanceBatchAsync(records, failures, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -91,43 +94,31 @@ internal sealed class DurableContinuationPump(
             await Outbox.OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, records).ConfigureAwait(false);
             throw;
         }
+        if (!failures.IsEmpty) throw new AggregateException("Unable to process all continuations.", failures);
+        return processed;
     }
 
-    private async Task<int> AdvanceBatchAsync(IReadOnlyList<OutboxWrite> records, CancellationToken cancellationToken)
+    private async Task<int> AdvanceBatchAsync(
+        IReadOnlyList<OutboxWrite> records,
+        ConcurrentQueue<Exception> failures,
+        CancellationToken cancellationToken)
     {
         var recordsByInstance = new Dictionary<InstanceId, List<OutboxWrite>>();
         foreach (var record in records)
         {
-            if (!string.Equals(record.Kind, OutboxKinds.Continue, StringComparison.Ordinal))
+            cancellationToken.ThrowIfCancellationRequested();
+            InstanceId? instance;
+            try { instance = await PrepareAsync(record).ConfigureAwait(false); }
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested)
             {
-                await outboxStore.ReleaseAsync(record.OutboxRecordId, record.DispatchAttempt, cancellationToken).ConfigureAwait(false);
+                await ReleaseFailedAsync([record], error).ConfigureAwait(false);
                 continue;
             }
-            DurableContinuationSignal signal;
-            try
-            {
-                signal = DurableContinuationSignal.Deserialize(record.Payload);
-            }
-            catch (JsonException)
-            {
-                // An unreadable signal can never advance anything; retrying it would loop.
-                await outboxStore
-                    .MarkAsync(record.OutboxRecordId, record.DispatchAttempt, OutboxRecordState.Poisoned, cancellationToken)
-                    .ConfigureAwait(false);
-                continue;
-            }
+            if (instance is null) continue;
 
-            if (signal.NotBefore is { } notBefore && notBefore > timeProvider.GetUtcNow())
+            if (!recordsByInstance.TryGetValue(instance, out var claims))
             {
-                await outboxStore.ReleaseAsync(record.OutboxRecordId, record.DispatchAttempt, cancellationToken).ConfigureAwait(false);
-                continue;
-            }
-
-            await ObserveContinuationStartedAsync(signal, cancellationToken).ConfigureAwait(false);
-
-            if (!recordsByInstance.TryGetValue(signal.InstanceId, out var claims))
-            {
-                recordsByInstance[signal.InstanceId] = claims = [];
+                recordsByInstance[instance] = claims = [];
             }
 
             claims.Add(record);
@@ -142,13 +133,60 @@ internal sealed class DurableContinuationPump(
                 MaxDegreeOfParallelism = maxDegreeOfParallelism,
                 CancellationToken = cancellationToken
             },
-            async (group, token) =>
+            async (group, _) =>
             {
-                var advanced = await AdvanceAsync(group.Key, group.Value, mode, token).ConfigureAwait(false);
-                Interlocked.Add(ref processed, advanced);
+                try
+                {
+                    // Only the caller owns cancellation. Parallel.ForEachAsync's
+                    // internal token also cancels when a different body faults.
+                    var advanced = await AdvanceAsync(group.Key, group.Value, mode, cancellationToken).ConfigureAwait(false);
+                    Interlocked.Add(ref processed, advanced);
+                }
+                catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+                {
+                    await ReleaseFailedAsync(group.Value, error).ConfigureAwait(false);
+                }
             })
             .ConfigureAwait(false);
         return processed;
+
+        async Task ReleaseFailedAsync(IReadOnlyList<OutboxWrite> claims, Exception error)
+        {
+            failures.Enqueue(error);
+            try { await Outbox.OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, claims).ConfigureAwait(false); }
+            catch (Exception cleanup) { failures.Enqueue(cleanup); }
+        }
+
+        async Task<InstanceId?> PrepareAsync(OutboxWrite record)
+        {
+            if (!string.Equals(record.Kind, OutboxKinds.Continue, StringComparison.Ordinal))
+            {
+                await outboxStore.ReleaseAsync(record.OutboxRecordId, record.DispatchAttempt, cancellationToken).ConfigureAwait(false);
+                return null;
+            }
+            DurableContinuationSignal signal;
+            try
+            {
+                signal = DurableContinuationSignal.Deserialize(record.Payload);
+            }
+            catch (JsonException)
+            {
+                // An unreadable signal can never advance anything; retrying it would loop.
+                await outboxStore
+                    .MarkAsync(record.OutboxRecordId, record.DispatchAttempt, OutboxRecordState.Poisoned, cancellationToken)
+                    .ConfigureAwait(false);
+                return null;
+            }
+
+            if (signal.NotBefore is { } notBefore && notBefore > timeProvider.GetUtcNow())
+            {
+                await outboxStore.ReleaseAsync(record.OutboxRecordId, record.DispatchAttempt, cancellationToken).ConfigureAwait(false);
+                return null;
+            }
+
+            await ObserveContinuationStartedAsync(signal, cancellationToken).ConfigureAwait(false);
+            return signal.InstanceId;
+        }
     }
 
     private async Task<int> AdvanceAsync(
