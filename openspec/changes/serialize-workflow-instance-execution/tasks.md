@@ -34,7 +34,7 @@
 - [x] 5.2 Commit dispatch coordinates and existing or fresh deadlines at the defined cuts. Reconcile results after conflict or lost acknowledgement. Preserve absolute workflow deadline through rollover and recovery.
 - [x] 5.3 Implement control intent, durable acknowledgement, live token signaling, missed-notification recovery, graceful drain, priority takeover and completion. Exercise cooperative, stalled, expired and forced cases across separate processes. Cover paused and killed workers without deadlines, activity expiry and renewal, exact receipts after revocation, substitution, delayed duplicates and lost acknowledgements.
 - [x] 5.4 Enforce exact governance intent, receipt, cancellation-before-grant, protected ambiguity and quarantine before workflow and parent publication. Test #77, #90, #98, #105, #127–#129 and #133 with a live submitter across takeover. Race cold multi-instance promotion and resize against control and deadline in both orders on both stores.
-- [ ] 5.5 Prove equivalent coverage before retiring redundant step entry or independent session ownership paths. Verify no writer, including reconciliation and maintenance, can bypass the new authority checks.
+- [x] 5.5 Prove equivalent coverage before retiring redundant step entry or independent session ownership paths. Verify no writer, including reconciliation and maintenance, can bypass the new authority checks.
 
 ## 6. Qualify and document the cutover
 
