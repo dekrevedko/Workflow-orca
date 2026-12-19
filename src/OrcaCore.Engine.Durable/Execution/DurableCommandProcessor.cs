@@ -698,7 +698,37 @@ internal sealed class DurableCommandProcessor
         ArgumentNullException.ThrowIfNull(command);
         return RunInLaneAsync(
             command.InstanceId,
-            aggregate => aggregate.DecideTimeout(command),
+            async (aggregate, token) =>
+            {
+                if (aggregate.IsTerminal || resourcePoolStore is not IScopedReservationCloser closer ||
+                    command.Envelope?.ContentType != DurableExecutionEnvelopeV2.ContentType)
+                    return aggregate.DecideTimeout(command);
+
+                // A durable, elapsed instance deadline remains due across a failed
+                // workflow append. Reuse the exact cancellation receipt on retry.
+                var envelope = DurableExecutionEnvelopeV2.Deserialize(command.Envelope.Payload);
+                var obligations = envelope.OwnedObligations.ToArray();
+                var cancelled = new List<DurableQueuedResourceCancellation>();
+                for (var i = 0; i < obligations.Length; i++)
+                {
+                    var row = obligations[i];
+                    if (row.Kind != DurableOwnedObligationKind.Resource ||
+                        row.LeasePhase is not ("Queued" or "PendingCommit") ||
+                        row.HolderKey is null || row.ProtectionToken is null) continue;
+                    if (!await closer.CancelQueuedAsync(
+                            new ResourcePoolReleaseRequest(command.InstanceId, row.HolderKey, command.RequestedAt),
+                            LeaseProtectionToken.Parse(row.ProtectionToken), token).ConfigureAwait(false)) continue;
+                    obligations[i] = row with { LeasePhase = nameof(Driver.DurableLeaseObligationPhase.CancelledBeforeGrant) };
+                    cancelled.Add(new DurableQueuedResourceCancellation(row.HolderKey, new FiberId(row.FiberId),
+                        row.ScopeId is null ? null : new ScopeId(row.ScopeId)));
+                }
+
+                return aggregate.DecideTimeout(cancelled.Count == 0 ? command : command with
+                {
+                    Envelope = envelope with { OwnedObligations = obligations },
+                    QueuedResourceCancellations = cancelled
+                });
+            },
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion);
     }

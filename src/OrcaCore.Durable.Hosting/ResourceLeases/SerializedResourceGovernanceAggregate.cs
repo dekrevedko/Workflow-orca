@@ -345,6 +345,42 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
     public Task<ResourcePoolReleaseResult> ReleaseAsync(ResourcePoolReleaseRequest request, CancellationToken cancellationToken) =>
         ReleaseAsync(request, null, cancellationToken);
 
+    async Task<bool> IScopedReservationCloser.CancelQueuedAsync(
+        ResourcePoolReleaseRequest request, LeaseProtectionToken token, CancellationToken cancellationToken)
+    {
+        await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+        var instance = request.HolderInstanceId;
+        var holder = request.HolderKey;
+        for (var retry = 0; retry < MaxConflictRetries; retry++)
+        {
+            var (version, state) = await LoadStateAsync(cancellationToken).ConfigureAwait(false);
+            // A promotion can win while the deadline worker is reading the queue.
+            // Never treat its grant as evidence of a never-entered body.
+            if (TicketsFor(state, instance, holder).Length != 0) return false;
+            var prior = state.ReleaseEvidence.SingleOrDefault(row => row.ProtectionToken == token.Value);
+            if (prior is not null)
+            {
+                if (prior.InstanceId != instance.ToString() || prior.HolderKey != holder)
+                    throw new InvalidOperationException("Queue cancellation receipt identifies another occurrence.");
+                return prior.ReleasedTickets.Length == 0;
+            }
+
+            var waiter = FindWaiter(state, instance, holder);
+            if (waiter is null || waiter.ProtectionToken != token.Value) return false;
+            var admissions = await ReadWaiterAdmissionsAsync(state, cancellationToken).ConfigureAwait(false);
+            if (!admissions.Tokens.Contains(token.Value)) return false;
+            var (next, _, granted) = ReleaseHolder(state, instance, holder, request.ReleasedAt,
+                null, admissions, version + 1, token.Value);
+            var checkpoints = admissions.ForPromotions(granted);
+            checkpoints[instance] = admissions.Versions[instance];
+            if (!await TryAppendAsync(version, "holder-released", next, cancellationToken, checkpoints)
+                    .ConfigureAwait(false)) continue;
+            QueuePromotions(admissions, granted);
+            return true;
+        }
+        throw SerializationFailure("queue cancellation");
+    }
+
     Task IScopedReservationCloser.CloseAsync(ResourcePoolReleaseRequest request, LeaseProtectionToken token,
         CancellationToken cancellationToken) => ReleaseAsync(request, token.Value, cancellationToken);
 

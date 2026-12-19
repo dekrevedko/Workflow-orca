@@ -363,30 +363,8 @@ internal static class DurableLifecycleCommandHandler
             workflowEvent is WorkflowResourcePoolReleasedEvent released &&
             command.PreserveResourceHolderKeys.Contains(released.HolderKey));
 
-        var alreadyReleased = events
-            .OfType<WorkflowResourcePoolReleasedEvent>()
-            .Select(workflowEvent => workflowEvent.HolderKey)
-            .ToHashSet(StringComparer.Ordinal);
-        foreach (var cancellation in command.QueuedResourceCancellations
-                     .Where(cancellation => !alreadyReleased.Contains(cancellation.HolderKey))
-                     .DistinctBy(cancellation => cancellation.HolderKey, StringComparer.Ordinal))
-        {
-            events.Add(new WorkflowResourcePoolReleasedEvent
-            {
-                EventId = EventId.Create(Guid.CreateVersion7().ToString()),
-                InstanceId = command.InstanceId,
-                CommandId = command.CommandId,
-                CausationId = DurableWorkflowAggregate.ToCausationId(command.CommandId),
-                OccurredAt = command.RequestedAt,
-                ParentInstanceId = aggregate.ParentInstanceId,
-                RootInstanceId = aggregate.RootInstanceId ?? aggregate.InstanceId,
-                HolderKey = cancellation.HolderKey,
-                Tickets = [],
-                FiberId = cancellation.FiberId,
-                ScopeId = cancellation.ScopeId
-            });
-        }
-
+        AddQueuedCancellations(events, aggregate, command.CommandId, command.InstanceId,
+            command.RequestedAt, command.QueuedResourceCancellations);
         events.Add(new WorkflowTerminalEvent
         {
             EventId = EventId.Create(Guid.CreateVersion7().ToString()),
@@ -516,6 +494,36 @@ internal static class DurableLifecycleCommandHandler
         return new DurableDecision(events, checkpoint, true);
     }
 
+    private static void AddQueuedCancellations(List<DurableWorkflowEvent> events, DurableWorkflowAggregate aggregate,
+        CommandId commandId, InstanceId instanceId, DateTimeOffset requestedAt,
+        IReadOnlyList<DurableQueuedResourceCancellation> cancellations)
+    {
+        if (cancellations.Count == 0) return;
+        var alreadyReleased = events
+            .OfType<WorkflowResourcePoolReleasedEvent>()
+            .Select(workflowEvent => workflowEvent.HolderKey)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var cancellation in cancellations
+                     .Where(cancellation => !alreadyReleased.Contains(cancellation.HolderKey))
+                     .DistinctBy(cancellation => cancellation.HolderKey, StringComparer.Ordinal))
+        {
+            events.Add(new WorkflowResourcePoolReleasedEvent
+            {
+                EventId = EventId.Create(Guid.CreateVersion7().ToString()),
+                InstanceId = instanceId,
+                CommandId = commandId,
+                CausationId = DurableWorkflowAggregate.ToCausationId(commandId),
+                OccurredAt = requestedAt,
+                ParentInstanceId = aggregate.ParentInstanceId,
+                RootInstanceId = aggregate.RootInstanceId ?? aggregate.InstanceId,
+                HolderKey = cancellation.HolderKey,
+                Tickets = [],
+                FiberId = cancellation.FiberId,
+                ScopeId = cancellation.ScopeId
+            });
+        }
+    }
+
     internal static DurableDecision Handle(DurableWorkflowAggregate aggregate, DurableTimeoutCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -536,6 +544,8 @@ internal static class DurableLifecycleCommandHandler
             events.RemoveAll(workflowEvent => workflowEvent is WorkflowResourcePoolReleasedEvent);
         }
         PreserveQuarantinedHolders(events, command.Envelope);
+        AddQueuedCancellations(events, aggregate, command.CommandId, command.InstanceId,
+            command.RequestedAt, command.QueuedResourceCancellations);
         events.Add(new WorkflowTerminalEvent
         {
             EventId = EventId.Create(Guid.CreateVersion7().ToString()),
