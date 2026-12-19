@@ -619,6 +619,36 @@ internal sealed class DagRunSqlStore(
         var ordinals = beforeVersion is null
             ? snapshot.Nodes.Select(n => n.Ordinal)
             : state.NewRecords.SelectMany(r => r.ChangedNodes.Select(n => n.Ordinal)).Distinct();
+#if !ORCACORE_POSTGRESQL_DAG_STORE
+        // An admitted root may wake thousands of dependants. SQL Server serializes
+        // both this transaction and its turn renewal on the workflow lock. Avoid
+        // one round trip per pending-to-ready transition under that lock.
+        if (beforeVersion.HasValue && state.NewRecords is [{ Kind: DagRunRecordKindV1.ChildJoined } join])
+        {
+            var ready = join.ChangedNodes
+                .Select(change => snapshot.Nodes[change.Ordinal])
+                .Where(node => node.State == DagNodeStateV1.Ready && node.ReadyAt == join.UpdatedAt &&
+                    node.FailureCode is null)
+                .Select(node => node.Ordinal).ToArray();
+            if (ready.Length > 1)
+            {
+                foreach (var chunk in ready.Chunk(512))
+                {
+                    var keys = Enumerable.Range(0, chunk.Length).Select(i => "n" + i.ToString(CultureInfo.InvariantCulture)).ToArray();
+                    var count = await ExecuteAsync(connection, transaction,
+                        $"update {Table("dag_run_nodes")} set state='Ready', ready_at=@readyAt, failure_code=NULL " +
+                        $"where run_id=@runId and state='Pending' and ordinal in (@{string.Join(",@", keys)})",
+                        cancellationToken, [("runId", snapshot.RunId), ("readyAt", join.UpdatedAt),
+                            .. keys.Select((name, index) => (name, (object?)chunk[index]))]).ConfigureAwait(false);
+                    if (count == chunk.Length) continue;
+                    // Preserve the normal full upsert if an index row is missing.
+                    foreach (var ordinal in chunk)
+                        await SaveNodeAsync(connection, transaction, state, ordinal, cancellationToken).ConfigureAwait(false);
+                }
+                ordinals = ordinals.Except(ready);
+            }
+        }
+#endif
         foreach (var ordinal in ordinals)
             await SaveNodeAsync(connection, transaction, state, ordinal, cancellationToken).ConfigureAwait(false);
         foreach (var row in state.Requests.Values.ToArray())
