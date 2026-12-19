@@ -1,0 +1,51 @@
+{
+  "source": "04d0f3fb8e95e8bad91e4312ffed04ec13a32299",
+  "version": "1.0.0-rc.2",
+  "manifestSha256": "e75b3e5652dc1e6d041f3e9cb5782c3733421372fd7b4702c51ec6627e6f64af",
+  "logSha256": "750fe30bd0b41fc06ae6e144a96b6b03229d09e9a5545bf39b1b79a2c9a33d60",
+  "receiptSha256": "3d59651050fcd2c743d39b4234570d65ab577ea4b48e076af53994f6c98faf83",
+  "host": [
+    "Host Microsoft Windows 10.0.26300 X64",
+    "Logical CPUs 32",
+    "Platform Microsoft Windows 11 Pro. CPU AMD Ryzen 9 9950X 16-Core Processor            . Physical memory KiB 64646640. Free KiB 23637096."
+  ],
+  "started": {
+    "stage": "start",
+    "minutes": 720,
+    "pid": 109084,
+    "runtime": "10.0.14",
+    "utc": "2026-12-18T23:25:03.3666791+00:00"
+  },
+  "finished": {
+    "stage": "passed",
+    "pid": 109084,
+    "window": 10665,
+    "effects": 511920,
+    "drainSeconds": 0.0049573,
+    "utc": "2026-12-19T11:25:04.5956915+00:00"
+  },
+  "windows": 10665,
+  "seconds": 43201.1965012,
+  "workflows": 511920,
+  "cancelledWaits": 42660,
+  "minThroughput": 11.63527570282701,
+  "maxTimerP95": 1.0694145,
+  "maxJoinP95": 0.1011819,
+  "memory": {
+    "workingSet": {
+      "first": 63279104,
+      "peak": 86876160,
+      "last": 80650240
+    },
+    "privateBytes": {
+      "first": 25477120,
+      "peak": 43859968,
+      "last": 42500096
+    },
+    "managedBytes": {
+      "first": 6121368,
+      "peak": 19297416,
+      "last": 18102784
+    }
+  }
+}
