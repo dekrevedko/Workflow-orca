@@ -837,12 +837,12 @@ public static class LeaseAdmissionScenarioHost
     }
 
     private static async Task ReplaceCheckpointAsync(
-        IWorkflowEventStore store,
+        DurableScenarioProvider store,
         CheckpointWrite checkpoint,
         DurableExecutionEnvelopeV2 envelope)
     {
-        var result = await store.AppendAsync(
-            new ProviderCommitBatch
+        var result = await global::OrcaCore.ProviderCertification.InstanceOwnerTests.AppendFixtureAsync(
+            store.NativeEvents, new ProviderCommitBatch
             {
                 StreamId = new WorkflowStreamId(checkpoint.InstanceId),
                 ExpectedVersion = checkpoint.StreamVersion,

@@ -4,9 +4,9 @@
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
     "physicalFiles": 682,
-    "physicalDeclarations": 2245,
+    "physicalDeclarations": 2246,
     "activeFiles": 526,
-    "activeDeclarations": 1557,
+    "activeDeclarations": 1558,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -3993,7 +3993,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceGovernanceCertificationTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 5
+      "declarations": 6
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceManagementTests.cs",

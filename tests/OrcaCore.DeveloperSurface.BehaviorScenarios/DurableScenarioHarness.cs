@@ -84,6 +84,10 @@ internal sealed class DurableScenarioProvider :
     private readonly IResourcePoolStore resourcePoolStore;
     private readonly IDurableResourceGovernanceStore governanceStore;
 
+    // Independent providers are isolated. Replacement hosts over the same
+    // provider must address the same persisted governance partition.
+    internal string Partition { get; } = $"scenario-{Guid.NewGuid():N}";
+    internal IWorkflowEventStore NativeEvents => eventStore;
     internal Action<ProviderCommitBatch>? AfterSuccessfulAppend { get; set; }
     internal Action? AfterContinuationClaim { get; set; }
 
@@ -113,7 +117,9 @@ internal sealed class DurableScenarioProvider :
     {
         target.AddSingleton<IWorkflowEventStore>(this);
         target.AddSingleton<IWorkflowInboxStore>(this);
-        target.AddSingleton<IWorkflowStartIdempotencyStore>(this);
+        // Keep the native companion port visible to the hosted authority resolver.
+        // Event, inbox and outbox operations still traverse the scenario barriers.
+        target.AddSingleton(startStore);
         target.AddSingleton<IWorkflowOutboxStore>(this);
         target.AddSingleton<IWorkflowProjectionStore>(this);
         target.AddSingleton<IWorkflowOperationalStore>(this);
@@ -456,7 +462,7 @@ internal sealed class DurableScenarioRuntime : IDisposable
             ResourcePools = new DurableResourcePoolOptions
             {
                 PartitionId = ResourceGovernancePartitionId.Create(
-                    partition ?? $"scenario-{Guid.NewGuid():N}"),
+                    partition ?? provider.Partition),
                 Pools = resourcePools?.ToArray() ?? []
             }
         });
