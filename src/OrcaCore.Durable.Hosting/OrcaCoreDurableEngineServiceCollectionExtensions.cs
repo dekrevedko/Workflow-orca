@@ -84,7 +84,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             {
                 BindDefinitions = provider.GetService<Func<(Guid Id, int Version, string Fingerprint)[], (int Index, string Existing)?>>()
             };
-            registry.InstallStagedBatch(
+            registry.StageCatalog(
                 provider.GetServices<IDurableStagedWorkflowDefinition>());
             return registry;
         });
@@ -367,8 +367,9 @@ public sealed class OrcaCoreDurableEngineBuilder
     }
 }
 
-internal sealed class OrcaCoreDurableWorkflowCatalogReadinessHostedService : IHostedService
+internal sealed class OrcaCoreDurableWorkflowCatalogReadinessHostedService : IHostedLifecycleService
 {
+    private readonly IWorkflowDefinitionRegistry registry;
     private readonly IDurableProviderRole providerRole;
     private readonly ILogger<OrcaCoreDurableWorkflowCatalogReadinessHostedService> logger;
     private readonly IHostEnvironment? environment;
@@ -379,11 +380,23 @@ internal sealed class OrcaCoreDurableWorkflowCatalogReadinessHostedService : IHo
         ILogger<OrcaCoreDurableWorkflowCatalogReadinessHostedService> logger,
         IHostEnvironment? environment = null)
     {
-        ArgumentNullException.ThrowIfNull(registry);
+        this.registry = registry ?? throw new ArgumentNullException(nameof(registry));
         this.providerRole = providerRole;
         this.logger = logger;
         this.environment = environment;
     }
+
+    // The lifecycle phase precedes every worker, even with concurrent starts.
+    public Task StartingAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        (registry as DurableWorkflowDefinitionRegistry)?.EnsureCatalogInstalled();
+        return Task.CompletedTask;
+    }
+
+    public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task StartAsync(CancellationToken cancellationToken)
     {

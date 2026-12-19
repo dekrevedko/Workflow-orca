@@ -4,6 +4,31 @@ namespace OrcaCore.Engine.Durable;
 
 internal sealed partial class DurableWorkflowDefinitionRegistry
 {
+    private IDurableStagedWorkflowDefinition[]? pendingCatalog;
+
+    // A provider can reject a binding. Do not run provider I/O from a service
+    // constructor before the host has even acquired its list of services.
+    internal void StageCatalog(IEnumerable<IDurableStagedWorkflowDefinition> definitions)
+    {
+        if (BindDefinitions is null) InstallStagedBatch(definitions);
+        else pendingCatalog = definitions.ToArray();
+    }
+
+    internal void EnsureCatalogInstalled()
+    {
+        lock (catalogGate)
+        {
+            if (pendingCatalog is not { } batch) return;
+            pendingCatalog = null; // Installation calls back through Register.
+            try { InstallStagedBatch(batch); }
+            catch
+            {
+                pendingCatalog = batch;
+                throw;
+            }
+        }
+    }
+
     internal void InstallStagedBatch(IEnumerable<IDurableStagedWorkflowDefinition> stagedDefinitions)
     {
         ArgumentNullException.ThrowIfNull(stagedDefinitions);

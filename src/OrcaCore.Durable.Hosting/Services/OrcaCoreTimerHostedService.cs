@@ -88,6 +88,8 @@ internal sealed class OrcaCoreTimerHostedService(
             for (; index < due.Count; index++)
                 await ReleaseOutstandingAsync(index).ConfigureAwait(false);
         }
+        // Preserve the provider exception and stack for a single failed claim.
+        if (failures is { Count: 1 }) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failures.Single());
         if (failures is not null) throw new AggregateException("Unable to process all due timers.", failures);
 
         async Task ReleaseOutstandingAsync(int outstanding)

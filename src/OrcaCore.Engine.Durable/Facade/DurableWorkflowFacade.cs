@@ -244,6 +244,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
 
         lock (catalogGate)
         {
+            EnsureCatalogInstalled();
             if (registrations.TryGetValue(key, out var existing))
             {
                 if (existing.Resolve<THandle>(fingerprint, stateType) is { } registered)
@@ -284,6 +285,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
     {
         lock (catalogGate)
         {
+            EnsureCatalogInstalled();
             if (registrations.TryGetValue(
                     new DefinitionKey(definitionId, definitionVersion),
                     out var registration) &&

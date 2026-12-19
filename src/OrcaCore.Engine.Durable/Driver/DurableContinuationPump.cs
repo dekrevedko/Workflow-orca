@@ -94,6 +94,8 @@ internal sealed class DurableContinuationPump(
             await Outbox.OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, records).ConfigureAwait(false);
             throw;
         }
+        // Preserve the provider exception and stack for a single failed claim.
+        if (failures is { Count: 1 }) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failures.Single());
         if (!failures.IsEmpty) throw new AggregateException("Unable to process all continuations.", failures);
         return processed;
     }
