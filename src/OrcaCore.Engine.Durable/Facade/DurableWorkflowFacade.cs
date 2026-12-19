@@ -546,14 +546,28 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
     {
         var snapshot = await GetProjectionAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false);
         var startedAt = await GetStartedAtAsync(binding, cancellationToken).ConfigureAwait(false);
-        var terminal = IsTerminal(snapshot.Status);
         CheckpointWrite? checkpoint = null;
         DurableExecutionEnvelopeV2? envelope = null;
-        if (snapshot.ActiveWaits.Count > 0)
+        while (snapshot.ActiveWaits.Count > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             checkpoint = await GetCheckpointAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false);
-            envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+            // A checkpoint may trail a projection after a non-checkpointing commit.
+            // A newer checkpoint cannot describe the waits in the earlier projection.
+            if (snapshot.StreamVersion is { } version && checkpoint.StreamVersion.Value <= version)
+                break;
+
+            var current = await GetProjectionAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false);
+            if (snapshot.StreamVersion is null && current.StreamVersion is null &&
+                current.Status == snapshot.Status && current.ActiveWaits.SequenceEqual(snapshot.ActiveWaits))
+                break; // Older projections have no revision. Verify the wait set around the read.
+            if (snapshot.StreamVersion is { } previous && current.StreamVersion <= previous)
+                throw new InvalidDataException("The durable projection trails its committed checkpoint.");
+            snapshot = current;
         }
+        if (snapshot.ActiveWaits.Count > 0)
+            envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint!.Payload);
+        var terminal = IsTerminal(snapshot.Status);
 
         return new global::OrcaCore.WorkflowInstanceSnapshot(
             snapshot.InstanceId,
@@ -840,7 +854,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             FailureProvenance.LocationFromCompilerPath(obligation.AuthoredPath),
             WorkflowEventContract.Create(
                 EventName.Create(wait.EventName),
-                new EventContractVersion(checkpointWait?.EventContractVersion ?? 1)),
+                new EventContractVersion(checkpointWait?.EventContractVersion ?? wait.EventContractVersion)),
             wait.CorrelationId,
             wait.RegisteredAt,
             deadline);

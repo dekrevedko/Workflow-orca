@@ -103,26 +103,35 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         var snapshots = new List<WorkflowProjectionSnapshot>();
+        // Read status and wait membership in one PostgreSQL statement snapshot.
+        // The route predicate selects instances. The join returns all their waits.
         await using var command = new NpgsqlCommand(
             """
-            select instance_id,
-                   parent_instance_id,
-                   root_instance_id,
-                   definition_id,
-                   definition_version,
-                   status,
-                   created_at,
-                   updated_at,
-                   error_summary,
-                   outcome_name,
-                   continue_as_new_generation,
-                   archived_at,
-                   last_active_at,
-                   is_stuck,
-                   stuck_detected_at,
-                   saga_audits,
-                   stream_version
+            select summary.instance_id,
+                   summary.parent_instance_id,
+                   summary.root_instance_id,
+                   summary.definition_id,
+                   summary.definition_version,
+                   summary.status,
+                   summary.created_at,
+                   summary.updated_at,
+                   summary.error_summary,
+                   summary.outcome_name,
+                   summary.continue_as_new_generation,
+                   summary.archived_at,
+                   summary.last_active_at,
+                   summary.is_stuck,
+                   summary.stuck_detected_at,
+                   summary.stream_version,
+                   active.wait_id,
+                   active.event_name,
+                   active.event_contract_version,
+                   active.correlation_id,
+                   active.registered_at,
+                   active.status,
+                   active.mode
             from orcacore_instance_projections summary
+            left join orcacore_active_wait_projections active on active.instance_id = summary.instance_id
             where (@instance_id is null or summary.instance_id = @instance_id)
               and (@definition_id is null or summary.definition_id = @definition_id)
               and ((@wait_event_name is null and @wait_event_contract_version is null and @wait_correlation_id is null) or exists (
@@ -132,7 +141,7 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
                     and wait.event_name = @wait_event_name
                     and (@wait_event_contract_version is null or wait.event_contract_version = @wait_event_contract_version)
                     and wait.correlation_id = @wait_correlation_id))
-            order by instance_id;
+            order by summary.instance_id, active.registered_at, active.wait_id;
             """,
             connection);
         AddNullableParameter(command, "instance_id", NpgsqlDbType.Uuid, instanceId?.Value);
@@ -146,41 +155,46 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
         AddNullableParameter(command, "wait_correlation_id", NpgsqlDbType.Text, correlationId?.Value);
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        List<WorkflowProjectionActiveWaitSnapshot> waits = [];
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            snapshots.Add(new WorkflowProjectionSnapshot
+            var rowId = InstanceId.Parse(reader.GetGuid(0).ToString());
+            if (snapshots.Count == 0 || !snapshots[^1].InstanceId.Equals(rowId))
             {
-                InstanceId = InstanceId.Parse(reader.GetGuid(0).ToString()),
-                ParentInstanceId = reader.IsDBNull(1) ? null : InstanceId.Parse(reader.GetGuid(1).ToString()),
-                RootInstanceId = reader.IsDBNull(2) ? null : InstanceId.Parse(reader.GetGuid(2).ToString()),
-                DefinitionId = DefinitionId.Parse(reader.GetGuid(3).ToString()),
-                DefinitionVersion = new DefinitionVersion(reader.GetInt32(4)),
-                Status = Enum.Parse<global::OrcaCore.WorkflowInstanceStatus>(reader.GetString(5)),
-                CreatedAt = reader.GetFieldValue<DateTimeOffset>(6),
-                UpdatedAt = reader.GetFieldValue<DateTimeOffset>(7),
-                ArchivedAt = reader.IsDBNull(11) ? null : reader.GetFieldValue<DateTimeOffset>(11),
-                LastActiveAt = reader.IsDBNull(12) ? null : reader.GetFieldValue<DateTimeOffset>(12),
-                IsStuck = reader.GetBoolean(13),
-                StuckDetectedAt = reader.IsDBNull(14) ? null : reader.GetFieldValue<DateTimeOffset>(14),
-                ErrorSummary = reader.IsDBNull(8) ? null : reader.GetString(8),
-                EndOutcomeName = reader.IsDBNull(9) ? null : reader.GetString(9),
-                ContinueAsNewGeneration = reader.GetInt32(10),
-                StreamVersion = reader.IsDBNull(16) ? null : reader.GetInt64(16)
-            });
-        }
+                waits = [];
+                snapshots.Add(new WorkflowProjectionSnapshot
+                {
+                    InstanceId = rowId,
+                    ParentInstanceId = reader.IsDBNull(1) ? null : InstanceId.Parse(reader.GetGuid(1).ToString()),
+                    RootInstanceId = reader.IsDBNull(2) ? null : InstanceId.Parse(reader.GetGuid(2).ToString()),
+                    DefinitionId = DefinitionId.Parse(reader.GetGuid(3).ToString()),
+                    DefinitionVersion = new DefinitionVersion(reader.GetInt32(4)),
+                    Status = Enum.Parse<global::OrcaCore.WorkflowInstanceStatus>(reader.GetString(5)),
+                    CreatedAt = reader.GetFieldValue<DateTimeOffset>(6),
+                    UpdatedAt = reader.GetFieldValue<DateTimeOffset>(7),
+                    ArchivedAt = reader.IsDBNull(11) ? null : reader.GetFieldValue<DateTimeOffset>(11),
+                    LastActiveAt = reader.IsDBNull(12) ? null : reader.GetFieldValue<DateTimeOffset>(12),
+                    IsStuck = reader.GetBoolean(13),
+                    StuckDetectedAt = reader.IsDBNull(14) ? null : reader.GetFieldValue<DateTimeOffset>(14),
+                    ErrorSummary = reader.IsDBNull(8) ? null : reader.GetString(8),
+                    EndOutcomeName = reader.IsDBNull(9) ? null : reader.GetString(9),
+                    ContinueAsNewGeneration = reader.GetInt32(10),
+                    StreamVersion = reader.IsDBNull(15) ? null : reader.GetInt64(15),
+                    ActiveWaits = waits
+                });
+            }
 
-        await reader.DisposeAsync().ConfigureAwait(false);
-        var activeWaits = await LoadActiveWaitsAsync(
-            connection,
-            snapshots.Select(snapshot => snapshot.InstanceId).ToArray(),
-            cancellationToken).ConfigureAwait(false);
-        for (var index = 0; index < snapshots.Count; index++)
-        {
-            var snapshot = snapshots[index];
-            snapshots[index] = snapshot with
+            if (reader.IsDBNull(16)) continue;
+            waits.Add(new WorkflowProjectionActiveWaitSnapshot
             {
-                ActiveWaits = activeWaits.TryGetValue(snapshot.InstanceId, out var waits) ? waits : []
-            };
+                WaitId = WaitId.Parse(reader.GetGuid(16).ToString()),
+                EventName = reader.GetString(17),
+                EventContractVersion = reader.GetInt32(18),
+                CorrelationId = CorrelationId.Create(reader.GetString(19)),
+                RegisteredAt = reader.GetFieldValue<DateTimeOffset>(20),
+                Status = reader.GetString(21),
+                Mode = reader.GetString(22)
+            });
         }
 
         return snapshots;
@@ -433,62 +447,6 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
         command.Parameters.AddWithValue("wait_id", waitId.Value);
 
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async Task<IReadOnlyDictionary<InstanceId, IReadOnlyList<WorkflowProjectionActiveWaitSnapshot>>> LoadActiveWaitsAsync(
-        NpgsqlConnection connection,
-        IReadOnlyList<InstanceId> instanceIds,
-        CancellationToken cancellationToken)
-    {
-        if (instanceIds.Count == 0)
-        {
-            return new Dictionary<InstanceId, IReadOnlyList<WorkflowProjectionActiveWaitSnapshot>>();
-        }
-
-        await using var command = new NpgsqlCommand(
-            """
-            select instance_id,
-                   wait_id,
-                   event_name,
-                   event_contract_version,
-                   correlation_id,
-                   registered_at,
-                   status,
-                   mode
-            from orcacore_active_wait_projections
-            where instance_id = any(@instance_ids)
-            order by instance_id, registered_at, wait_id;
-            """,
-            connection);
-        command.Parameters.Add("instance_ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid)
-            .Value = instanceIds.Select(instanceId => instanceId.Value).ToArray();
-
-        var waits = new Dictionary<InstanceId, List<WorkflowProjectionActiveWaitSnapshot>>();
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            var instanceId = InstanceId.Parse(reader.GetGuid(0).ToString());
-            if (!waits.TryGetValue(instanceId, out var instanceWaits))
-            {
-                instanceWaits = [];
-                waits.Add(instanceId, instanceWaits);
-            }
-
-            instanceWaits.Add(new WorkflowProjectionActiveWaitSnapshot
-            {
-                WaitId = WaitId.Parse(reader.GetGuid(1).ToString()),
-                EventName = reader.GetString(2),
-                EventContractVersion = reader.GetInt32(3),
-                CorrelationId = CorrelationId.Create(reader.GetString(4)),
-                RegisteredAt = reader.GetFieldValue<DateTimeOffset>(5),
-                Status = reader.GetString(6),
-                Mode = reader.GetString(7)
-            });
-        }
-
-        return waits.ToDictionary(
-            pair => pair.Key,
-            pair => (IReadOnlyList<WorkflowProjectionActiveWaitSnapshot>)pair.Value);
     }
 
     private static void AddNullableParameter(
