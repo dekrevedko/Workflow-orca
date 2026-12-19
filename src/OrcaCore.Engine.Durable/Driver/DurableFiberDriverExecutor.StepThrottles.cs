@@ -56,18 +56,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         Dictionary<StepThrottleOwner, DurableStepThrottleLease> grantedStepThrottles,
         CancellationToken cancellationToken)
     {
-        if (FindActiveScopedLease(fiber, ownedObligations) is not null && context.Processor.HasRunningStep(context.InstanceId))
-            return new NoRunnableResolution(execution, state, currentVersion, commands, LocalAdmissionBusy());
         var stepType = instruction.StepType ??
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
                 $"Blocked step throttle '{instruction.Path}' has no exact step type.");
         var owner = new StepThrottleOwner(context.InstanceId, fiber.Id);
-        using var admissionCancellation = FindActiveScopedLease(fiber, ownedObligations) is not null
-            ? context.Processor.TryEnterStep(context.InstanceId, cancellationToken)
-            : context.Processor.EnterStep(context.InstanceId, cancellationToken);
+        using var admissionCancellation = context.Processor.TryEnterStep(context.InstanceId, cancellationToken);
         if (admissionCancellation is null)
             return new NoRunnableResolution(execution, state, currentVersion, commands, LocalAdmissionBusy());
-        var lease = FindActiveScopedLease(fiber, ownedObligations) is not null && fiber.TimeoutDeadline is { } deadline
+        var lease = fiber.TimeoutDeadline is { } deadline
             ? await stepThrottles.EnterBeforeDeadlineAsync(stepType, deadline, context.TimeProvider, admissionCancellation.Token).ConfigureAwait(false)
             : await stepThrottles.EnterAsync(stepType, admissionCancellation.Token).ConfigureAwait(false);
         var retained = false;

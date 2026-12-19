@@ -223,7 +223,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         DurableStepThrottleLease stepThrottleLease,
         CancellationToken cancellationToken,
         Func<ValueTask<bool>>? authorizeEntry,
-        DurableCommandRuntime.StepCancellationScope? leasedStepCancellation)
+        DurableCommandRuntime.StepCancellationScope stepCancellation)
     {
         var committedExecution = execution;
         var committedFiber = fiber;
@@ -231,7 +231,6 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             CoreWorkflowValueCodec.Serialize(state, typeof(TState), out var detached));
         var attemptState = plan.DetachedAttemptState && fiber.OwningScopeId is null ? (TState)detached! : state;
         var insideLease = ResolveLeaseExecutionContext(fiber, ownedObligations) is not null;
-        DurableCommandRuntime.StepCancellationScope? stepCancellation = null;
         CancellationTokenSource? timeoutCancellation = null;
         ITimer? timeoutTimer = null;
         DurablePolicyWinnerSelector? decision = null;
@@ -242,11 +241,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         var timedOut = 0;
         try
         {
-            // Cancellation is an ordinary v1 instance capability, not an author-selected
-            // step decorator. Every dispatched business step therefore participates.
-            stepCancellation = leasedStepCancellation ?? context.Processor.EnterStep(context.InstanceId, cancellationToken);
-
-            var policyToken = stepCancellation?.Token ?? cancellationToken;
+            var policyToken = stepCancellation.Token;
             if (fiber.TimeoutDeadline is { } deadline)
             {
                 var remaining = deadline - context.TimeProvider.GetUtcNow();
@@ -272,7 +267,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         }
                     },
                     error => error is OperationCanceledException &&
-                        (cancellationToken.IsCancellationRequested || stepCancellation?.OperatorCancellationRequested == true));
+                        (cancellationToken.IsCancellationRequested || stepCancellation.OperatorCancellationRequested));
                 // Arm only after assignment: Change may synchronously deliver a callback.
                 timeoutTimer = context.TimeProvider.CreateTimer(
                     _ =>
@@ -296,7 +291,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
             try
             {
-                var executionTask = ExecuteStepAsync(
+                Task<ExecutedStep> InvokeAsync() => ExecuteStepAsync(
                     execution,
                     fiber,
                     instruction,
@@ -307,6 +302,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     decision,
                     policyToken,
                     authorizeEntry).AsTask();
+                // Arm the observer before a synchronous author prefix can block this driver.
+                var executionTask = decision is null ? InvokeAsync() : Task.Run(InvokeAsync, CancellationToken.None);
                 physicalCompletion = executionTask;
                 if (decision is not null)
                 {
@@ -375,7 +372,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     OperatorCancelled: false, AdmissionRetired: true);
             }
             catch (OperationCanceledException) when (
-                stepCancellation?.OperatorCancellationRequested == true &&
+                stepCancellation.OperatorCancellationRequested &&
                 !cancellationToken.IsCancellationRequested)
             {
                 return new PolicyExecutedStep(
@@ -419,29 +416,25 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             try { timeoutTimer?.Dispose(); }
             finally
             {
-                try
+                if (timeoutCancellation is { } source)
                 {
-                    if (timeoutCancellation is { } source)
+                    // Callback completion does not imply physical author return. The issued
+                    // token (including WaitHandle) belongs to that invocation until it settles.
+                    var settled = Task.WhenAll(cancellationWork ?? Task.CompletedTask, physicalCompletion ?? Task.CompletedTask);
+                    if (settled.IsCompleted)
                     {
-                        // Callback completion does not imply physical author return. The issued
-                        // token (including WaitHandle) belongs to that invocation until it settles.
-                        var settled = Task.WhenAll(cancellationWork ?? Task.CompletedTask, physicalCompletion ?? Task.CompletedTask);
-                        if (settled.IsCompleted)
+                        _ = settled.Exception;
+                        source.Dispose();
+                    }
+                    else
+                    {
+                        _ = settled.ContinueWith(completed =>
                         {
-                            _ = settled.Exception;
+                            _ = completed.Exception;
                             source.Dispose();
-                        }
-                        else
-                        {
-                            _ = settled.ContinueWith(completed =>
-                            {
-                                _ = completed.Exception;
-                                source.Dispose();
-                            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-                        }
+                        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
                     }
                 }
-                finally { if (leasedStepCancellation is null) stepCancellation?.Dispose(); }
             }
         }
     }

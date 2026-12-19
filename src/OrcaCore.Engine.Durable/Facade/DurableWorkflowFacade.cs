@@ -72,7 +72,6 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             method.GetParameters()[1].ParameterType == typeof(DefinitionId));
 
     private readonly object gate = new();
-    private readonly SemaphoreSlim startGate = new(1, 1);
     private readonly Dictionary<DefinitionKey, Registration> registrations = [];
     private readonly Dictionary<string, StartBinding> starts = new(StringComparer.Ordinal);
     private readonly DurableWorkflowRuntime runtime;
@@ -345,114 +344,108 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         var captured = DurableStartInput.Capture(input);
         var inputFingerprint = captured.Fingerprint;
 
-        await startGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        // The provider arbitrates same-key creation. Never hold a facade lock
+        // across driver execution, which can await arbitrary business work.
+        lock (gate)
         {
-            lock (gate)
+            if (starts.TryGetValue(idempotencyKey.Value, out var existing))
             {
-                if (starts.TryGetValue(idempotencyKey.Value, out var existing))
+                if (existing.DefinitionId.Equals(definitionId) &&
+                    existing.DefinitionVersion.Equals(definitionVersion) &&
+                    existing.DefinitionFingerprint.Equals(definitionFingerprint) &&
+                    existing.InputFingerprint.Equals(inputFingerprint))
                 {
-                    if (existing.DefinitionId.Equals(definitionId) &&
-                        existing.DefinitionVersion.Equals(definitionVersion) &&
-                        existing.DefinitionFingerprint.Equals(definitionFingerprint) &&
-                        existing.InputFingerprint.Equals(inputFingerprint))
-                    {
-                        return new StartCoreResult(
-                            new InstanceBinding(
-                                existing.InstanceId,
-                                existing.DefinitionId,
-                                existing.DefinitionVersion,
-                                existing.DefinitionFingerprint,
-                                stateType),
-                            true,
-                            null);
-                    }
-
                     return new StartCoreResult(
-                        null,
-                        false,
-                        global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.StartIdempotencyConflict(
-                            idempotencyKey,
+                        new InstanceBinding(
+                            existing.InstanceId,
                             existing.DefinitionId,
                             existing.DefinitionVersion,
                             existing.DefinitionFingerprint,
-                            existing.InputFingerprint,
-                            definitionId,
-                            definitionVersion,
-                            definitionFingerprint,
-                            inputFingerprint));
+                            stateType),
+                        true,
+                        null);
                 }
-            }
 
-            var task = (Task)StartRuntimeMethod
-                .MakeGenericMethod(stateType)
-                .Invoke(
-                    runtime,
-                    [
-                        idempotencyKey.Value,
-                        definitionId,
-                        definitionVersion,
-                        definitionFingerprint,
-                        captured,
-                        cancellationToken
-                    ])!;
-            await task.ConfigureAwait(false);
-            var result = (DurableFacadeStartResult)task.GetType().GetProperty("Result")!.GetValue(task)!;
-            if (result.ConflictingBinding is { } conflict)
-            {
                 return new StartCoreResult(
                     null,
                     false,
                     global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.StartIdempotencyConflict(
                         idempotencyKey,
-                        conflict.DefinitionId,
-                        conflict.DefinitionVersion,
-                        conflict.DefinitionFingerprint,
-                        conflict.InputFingerprint,
+                        existing.DefinitionId,
+                        existing.DefinitionVersion,
+                        existing.DefinitionFingerprint,
+                        existing.InputFingerprint,
                         definitionId,
                         definitionVersion,
                         definitionFingerprint,
                         inputFingerprint));
             }
+        }
 
-            if (result.ConflictingPendingIntent is { } pendingConflict)
-            {
-                return new StartCoreResult(
-                    null,
-                    false,
-                    global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter
-                        .PendingStartIdempotencyConflict(
-                            idempotencyKey,
-                            pendingConflict,
-                            definitionId,
-                            definitionVersion,
-                            definitionFingerprint,
-                            inputFingerprint));
-            }
-
-            var binding = new InstanceBinding(
-                result.InstanceId ?? throw new InvalidOperationException(
-                    "A successful durable start did not return an instance identity."),
-                definitionId,
-                definitionVersion,
-                definitionFingerprint,
-                stateType);
-            lock (gate)
-            {
-                starts[idempotencyKey.Value] = new StartBinding(
-                    result.InstanceId,
+        var task = (Task)StartRuntimeMethod
+            .MakeGenericMethod(stateType)
+            .Invoke(
+                runtime,
+                [
+                    idempotencyKey.Value,
                     definitionId,
                     definitionVersion,
                     definitionFingerprint,
-                    inputFingerprint);
-            }
-
-            return new StartCoreResult(binding, !result.Created, null);
-        }
-        finally
+                    captured,
+                    cancellationToken
+                ])!;
+        await task.ConfigureAwait(false);
+        var result = (DurableFacadeStartResult)task.GetType().GetProperty("Result")!.GetValue(task)!;
+        if (result.ConflictingBinding is { } conflict)
         {
-            startGate.Release();
+            return new StartCoreResult(
+                null,
+                false,
+                global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.StartIdempotencyConflict(
+                    idempotencyKey,
+                    conflict.DefinitionId,
+                    conflict.DefinitionVersion,
+                    conflict.DefinitionFingerprint,
+                    conflict.InputFingerprint,
+                    definitionId,
+                    definitionVersion,
+                    definitionFingerprint,
+                    inputFingerprint));
         }
+
+        if (result.ConflictingPendingIntent is { } pendingConflict)
+        {
+            return new StartCoreResult(
+                null,
+                false,
+                global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter
+                    .PendingStartIdempotencyConflict(
+                        idempotencyKey,
+                        pendingConflict,
+                        definitionId,
+                        definitionVersion,
+                        definitionFingerprint,
+                        inputFingerprint));
+        }
+
+        var binding = new InstanceBinding(
+            result.InstanceId ?? throw new InvalidOperationException(
+                "A successful durable start did not return an instance identity."),
+            definitionId,
+            definitionVersion,
+            definitionFingerprint,
+            stateType);
+        lock (gate)
+        {
+            starts[idempotencyKey.Value] = new StartBinding(
+                result.InstanceId,
+                definitionId,
+                definitionVersion,
+                definitionFingerprint,
+                inputFingerprint);
+        }
+
+        return new StartCoreResult(binding, !result.Created, null);
     }
 
     private async ValueTask<WorkflowInstanceHandle> GetInstanceAsync(

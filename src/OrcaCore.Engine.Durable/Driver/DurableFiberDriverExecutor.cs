@@ -780,7 +780,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     }
 
                     var dispatchLease = FindActiveScopedLease(fiber, ownedObligations);
-                    if (dispatchLease is not null && context.Processor.HasRunningStep(context.InstanceId)) return LocalAdmissionBusy();
+                    // Acquire before throttle or checkpoint mutation and hold through outcome commit.
+                    // A second local driver observes a busy instance, never a failed continuation.
+                    using var stepCancellation = context.Processor.TryEnterStep(context.InstanceId, cancellationToken);
+                    if (stepCancellation is null) return LocalAdmissionBusy();
                     DurableAdmissionWitnesses.Coordinate? dispatchCoordinate = dispatchLease is null ? null
                         : AdmissionCoordinate(execution, fiber, instruction, dispatchLease);
                     if (dispatchCoordinate is { } coordinate)
@@ -791,7 +794,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             return await CommitRecoveredAmbiguityAsync(context, execution, fiber, instruction, state,
                                 ownedObligations, dispatchLease, currentVersion, cancellationToken).ConfigureAwait(false);
                     }
-                    var expiredBeforeDispatch = dispatchLease is not null && fiber.TimeoutDeadline is { } originalDeadline && originalDeadline <= context.TimeProvider.GetUtcNow();
+                    var expiredBeforeDispatch = fiber.TimeoutDeadline is { } originalDeadline && originalDeadline <= context.TimeProvider.GetUtcNow();
                     var stepThrottleOwner = new StepThrottleOwner(context.InstanceId, fiber.Id);
                     var alreadyGranted = grantedStepThrottles.Remove(stepThrottleOwner, out var stepThrottleLease);
                     if (!expiredBeforeDispatch && !alreadyGranted && !stepThrottles.TryEnter(instruction.StepType, out stepThrottleLease))
@@ -834,10 +837,6 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     }
 
                     await using var ownedStepThrottleLease = stepThrottleLease;
-                    using var leasedStepCancellation = dispatchLease is not null && !expiredBeforeDispatch
-                        ? context.Processor.TryEnterStep(context.InstanceId, cancellationToken) : null;
-                    if (dispatchLease is not null && !expiredBeforeDispatch && leasedStepCancellation is null)
-                        return LocalAdmissionBusy();
                     DurableAdmissionWitnesses.Claim? dispatchClaim = null;
                     if (dispatchCoordinate is { } claimedCoordinate)
                     {
@@ -852,7 +851,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     DurableSegmentResult? rejectedEntry = null;
                     async ValueTask<bool> AuthorizePreparedEntryAsync()
                     {
-                        if (ownedDispatchClaim?.IsCurrent != true) return false;
+                        if (ownedDispatchClaim is null)
+                        {
+                            // Another invocation may have settled between our load and admission.
+                            var tail = await context.Processor.EventStore.LoadTailAsync(
+                                new WorkflowStreamId(context.InstanceId), currentVersion, cancellationToken).ConfigureAwait(false);
+                            return tail.Count == 0;
+                        }
+                        if (!ownedDispatchClaim.IsCurrent) return false;
                         rejectedEntry = await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,
                             dispatchLease!, currentVersion, cancellationToken).ConfigureAwait(false);
                         return rejectedEntry is null && ownedDispatchClaim.AuthorizeEntry();
@@ -869,8 +875,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         ownedObligations,
                         ownedStepThrottleLease!,
                         cancellationToken,
-                        ownedDispatchClaim is null ? null : AuthorizePreparedEntryAsync,
-                        leasedStepCancellation).ConfigureAwait(false);
+                        AuthorizePreparedEntryAsync,
+                        stepCancellation).ConfigureAwait(false);
                     if (executed.AdmissionRetired)
                         return rejectedEntry ?? new DurableSegmentResult(DurableSegmentOutcome.Conflict, "Local physical-entry authority was retired.");
                     execution = executed.Execution;
