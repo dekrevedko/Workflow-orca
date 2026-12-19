@@ -7,12 +7,13 @@ import uuid
 
 DIGESTS = {'PostgreSql': '09b689c3886cfebc4be682c404f27104721eda4a893e0bb65e64146e61f8f000',
            'SqlServer': '530f917a54e378bc4826fddbfb4f732f4c2e07f7301ed59d4d6d3902882e69bc'}
+PG_IDS = 'e6e17dd23eb94f6f47f3fff1ef4c498ae79fe6a70923be31f60630354f40b139'
 DIAGNOSTICS = {'PostgreSql': "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id.",
                'SqlServer': "Applied SQL Server migration '001_initial' has a different content digest."}
-# Independently reviewed native catalog semantics for the separately pinned 001 sources.
+# Native catalog semantics for SQL Server 001 and PostgreSQL 001 plus 002.
 # Generated SQL constraint names, namespace and unstable OIDs were normalized by the native
 # fixture; columns, constraints, ordered index membership and sequence ownership remain.
-CATALOGS = {'PostgreSql': '76ecd9ffb4ba9524a48c5ffdc1fbf2adc2a39ede9c93a51fcf064acfe905fbc2',
+CATALOGS = {'PostgreSql': '6fd3104dcb745ddf5a74612c6f08f4a52d1a16176aa120f2c84fd600ba65f811',
             'SqlServer': '874fd631ca51e97de6b1dcdec938be686dac13e8ec22e72ec6ef75c6711184cf'}
 
 
@@ -82,9 +83,11 @@ def validate_initialization_output(text, provider, name, require):
         before_j = [json.loads(r) for r in seed[journal]]
         bad_j = [json.loads(r) for r in rejected[journal]]
         after_j = [json.loads(r) for r in recovered[journal]]
-        require(len(before_j) == 1 and before_j[0]['migration_id'] == '001_initial' and before_j[0][digest_field] == DIGESTS[provider], 'P03 original journal mismatch')
+        expected = [('001_initial', DIGESTS[provider])] + ([] if sql else [('002_opaque_identifiers', PG_IDS)])
+        before_j, bad_j, after_j = [sorted(rows, key=lambda row: row['migration_id']) for rows in (before_j, bad_j, after_j)]
+        require([(r['migration_id'], r[digest_field]) for r in before_j] == expected, 'P03 original journal mismatch')
         expected_bad = dict(before_j[0], **{digest_field: data['badDigest']})
-        require(bad_j == [expected_bad] and after_j == before_j and all(seed[k] == rejected[k] for k in seed if k != journal),
+        require(bad_j == [expected_bad, *before_j[1:]] and after_j == before_j and all(seed[k] == rejected[k] for k in seed if k != journal),
                 'P03 failed initializer changed admitted work')
         origin, binding, seed_binding = data['seedOrigin'], data['binding'], data['seedBinding']
         instance = str(uuid.UUID(data['instance'])); start = str(uuid.UUID(data['startEvent']))
@@ -124,7 +127,10 @@ def validate_initialization_output(text, provider, name, require):
         require(hashlib.sha256(json.dumps(schema, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == CATALOGS[provider],
                 'P03 reviewed native catalog differs')
         journal = [json.loads(r) for r in data['journal']]
-        require(journal == [{'migration_id': '001_initial', 'content_digest' if sql else 'content_hash': DIGESTS[provider]}], 'P03 migration journal mismatch')
+        expected = [{'migration_id': '001_initial', 'content_digest' if sql else 'content_hash': DIGESTS[provider]}]
+        if not sql:
+            expected.append({'migration_id': '002_opaque_identifiers', 'content_hash': PG_IDS})
+        require(sorted(journal, key=lambda row: row['migration_id']) == expected, 'P03 migration journal mismatch')
         require(data['startsJoined'] is True and data['schemaControl'] == 'required index absent rejected, restored accepted', 'P03 cleanup/schema control mismatch')
         samples = [json.loads(r) for r in data['samples']]
         id_key, tag_key = ('session_id', 'program_name') if sql else ('pid', 'application_name')

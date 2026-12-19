@@ -403,7 +403,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Result<AppendEventsResult>.Success(new AppendEventsResult(new StreamVersion(nextVersion)));
         }
-        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+        catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation)
         {
             await RollbackQuietlyAsync(transaction, cancellationToken).ConfigureAwait(false);
             if (exception.ConstraintName == "orcacore_outbox_pkey")
@@ -578,7 +578,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     AcceptedAt = acceptance.AcceptedAt
                 });
         }
-        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+        catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation)
         {
             await RollbackQuietlyAsync(transaction, cancellationToken).ConfigureAwait(false);
             var raced = await GetByEventIdAsync(acceptance.Envelope.EventId, cancellationToken).ConfigureAwait(false);
@@ -699,12 +699,13 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 await using var target = new NpgsqlCommand(
                     """
                     insert into orcacore_inbox_fanout_targets (
-                        event_id, instance_id, state, route_key)
-                    values (@event_id, @instance_id, @state, @route_key);
+                        event_id, root_sequence, instance_id, state, route_key)
+                    values (@event_id, @root_sequence, @instance_id, @state, @route_key);
                     """,
                     connection,
                     transaction);
                 target.Parameters.AddWithValue("event_id", acceptance.Envelope.EventId.Value);
+                target.Parameters.AddWithValue("root_sequence", rootSequence);
                 target.Parameters.AddWithValue("instance_id", instanceId.Value);
                 target.Parameters.AddWithValue("state", InboxRecordState.Received.ToString());
                 target.Parameters.AddWithValue("route_key", InboxRouteStorageKey(route));
@@ -734,7 +735,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 DefinitionFanoutTargets = targetIds
             };
         }
-        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+        catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation)
         {
             await RollbackQuietlyAsync(transaction, cancellationToken).ConfigureAwait(false);
             var raced = await GetByEventIdAsync(acceptance.Envelope.EventId, cancellationToken).ConfigureAwait(false);
@@ -952,7 +953,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 });
         }
         catch (PostgresException exception) when (exception.SqlState is
-                   PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.SerializationFailure)
+                   PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation or PostgresErrorCodes.SerializationFailure)
         {
             await RollbackQuietlyAsync(transaction, cancellationToken).ConfigureAwait(false);
             var racedEvent = await GetByEventIdAsync(acceptance.Envelope.EventId, cancellationToken)

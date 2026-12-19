@@ -35,7 +35,7 @@ public sealed class PostgreSqlOwnershipTests
             await using var connection = new NpgsqlConnection(db.GetConnectionString());
             await connection.OpenAsync(ct);
             await using var check = new NpgsqlCommand("select count(*) from orcacore_schema_migrations", connection);
-            Assert.Equal(1L, await check.ExecuteScalarAsync(ct));
+            Assert.Equal(2L, await check.ExecuteScalarAsync(ct));
             foreach (var worker in workers)
             {
                 var handle = worker.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
@@ -88,6 +88,56 @@ public sealed class PostgreSqlOwnershipTests
             Assert.Equal(n, await started.WaitForOutputAsync(ct));
         }));
         await Task.WhenAll(a.StopAsync(ct), b.StopAsync(ct));
+    }
+
+    [Fact]
+    public async Task Issue86_LongIdentifiersRemainDistinctThroughRecoveryAndReplay()
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromMinutes(1));
+        var ct = limit.Token;
+        await using var db = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await db.StartAsync(ct);
+        var bytes = new byte[3072];
+        new Random(137).NextBytes(bytes);
+        var prefix = Convert.ToBase64String(bytes);
+        var flow = Workflow.Durable<string>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(s => s).Wait(Pay, s => CorrelationId.Create(s.Value)).End(s => s.Value).Build();
+        using var first = Worker(db, flow);
+        await first.StartAsync(ct);
+        var handle = first.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
+        var payments = new List<(string Input, StartIdempotencyKey Key, InstanceId Owner, EventId Event)>();
+        foreach (var length in new[] { 2048, 4096 })
+        foreach (var suffix in new[] { "A", "B" })
+        {
+            var input = prefix[..(length - 1)] + suffix;
+            var key = StartIdempotencyKey.Create(length == 2048 ? "short-" + suffix : input);
+            var invoice = (await handle.StartOrGetAsync(input, key, ct)).GetHandleOrThrow();
+            Assert.Equal(input, Assert.Single((await invoice.GetSnapshotAsync(ct)).ActiveWaits).CorrelationId.Value);
+            payments.Add((input, key, invoice.InstanceId, EventId.Create(prefix + length + suffix)));
+        }
+        Assert.Equal(4, payments.Select(p => p.Owner).Distinct().Count());
+        await first.StopAsync(ct);
+        using var next = Worker(db, flow);
+        await next.StartAsync(ct);
+        handle = next.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
+        var ingress = next.Services.GetRequiredService<IWorkflowEventIngress>();
+        var inbox = next.Services.GetRequiredService<IWorkflowInboxStore>();
+        foreach (var payment in payments)
+        {
+            var invoice = (await handle.StartOrGetAsync(payment.Input, payment.Key, ct)).GetHandleOrThrow();
+            Assert.Equal(payment.Owner, invoice.InstanceId);
+            var message = WorkflowInboundEvent.Create(Pay, payment.Event, CorrelationId.Create(payment.Input),
+                null, DateTimeOffset.UtcNow, new WorkflowEventRoute.Correlation(flow.DefinitionId));
+            Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(message, ct));
+            Assert.IsType<WorkflowEventAcceptanceResult.Duplicate>(await ingress.AcceptAsync(message, ct));
+            Assert.Equal(payment.Input, await invoice.WaitForOutputAsync(ct));
+            Assert.Equal(payment.Input, await invoice.GetStateAsync<string>(ct));
+            var stored = (await inbox.GetByEventIdAsync(payment.Event, ct)).Value;
+            Assert.Equal(InboxRecordState.Applied, stored.State);
+            Assert.Equal(payment.Owner, stored.InstanceId);
+        }
+        await next.StopAsync(ct);
     }
 
     private static IHost Worker<T>(PostgreSqlContainer db, DurableWorkflowDefinition<T, T> flow)
