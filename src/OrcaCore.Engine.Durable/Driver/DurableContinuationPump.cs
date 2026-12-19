@@ -49,6 +49,9 @@ internal sealed class DurableContinuationPump(
 
     private static TimeSpan MaximumFailureBackoff { get; } = TimeSpan.FromMinutes(1);
 
+    // Discovery and outbox claims are independent sources of work, but the
+    // configured continuation concurrency is a single worker budget per pump.
+    private readonly SemaphoreSlim workers = new(maxDegreeOfParallelism, maxDegreeOfParallelism);
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
     private readonly DurableAggregateLoader aggregateLoader = new(processor.EventStore);
     private readonly IDurableDriverObserver observer = observer ?? NullDurableDriverObserver.Instance;
@@ -146,11 +149,16 @@ internal sealed class DurableContinuationPump(
         {
             try
             {
-                if (!stop.IsCancellationRequested)
-                    await runtime.DriveAsync(InstanceId.Parse(id.ToString()), DurableDriveMode.RequiredShared,
-                        drain).ConfigureAwait(false);
+                await workers.WaitAsync(stop).ConfigureAwait(false);
+                try
+                {
+                    if (!stop.IsCancellationRequested)
+                        await runtime.DriveAsync(InstanceId.Parse(id.ToString()), DurableDriveMode.RequiredShared,
+                            drain).ConfigureAwait(false);
+                }
+                finally { workers.Release(); }
             }
-            catch (OperationCanceledException) when (drain.IsCancellationRequested) { }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested || drain.IsCancellationRequested) { }
             catch (Exception error) { report(error); }
         }
     }
@@ -196,8 +204,13 @@ internal sealed class DurableContinuationPump(
                 {
                     // Only the caller owns cancellation. Parallel.ForEachAsync's
                     // internal token also cancels when a different body faults.
-                    var advanced = await AdvanceAsync(group.Key, group.Value, mode, cancellationToken).ConfigureAwait(false);
-                    Interlocked.Add(ref processed, advanced);
+                    await workers.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        var advanced = await AdvanceAsync(group.Key, group.Value, mode, cancellationToken).ConfigureAwait(false);
+                        Interlocked.Add(ref processed, advanced);
+                    }
+                    finally { workers.Release(); }
                 }
                 catch (Exception error) when (!cancellationToken.IsCancellationRequested)
                 {

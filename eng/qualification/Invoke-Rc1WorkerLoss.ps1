@@ -113,7 +113,8 @@ try {
         $after = docker exec $container psql -U restore_role -d recovery -Atc $inventory
         if ($LASTEXITCODE -or $after -cne $before) { throw 'Restored authority inventory differs from source.' }
         if ($before -ceq '0') {
-            $historical = Get-ChildItem "$root/docs/releases/1.0.0-rc.*" -Filter build.json -File -Recurse |
+            $historical = Get-ChildItem "$root/docs/releases" -Filter '1.0.0-rc.*' -Directory |
+                ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Filter build.json -File -Recurse } |
                 Where-Object { (Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json).source -ceq $source }
             if (!$historical) { throw 'Only a recorded pre-ownership build may omit authority tables.' }
         }
