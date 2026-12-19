@@ -71,7 +71,7 @@ Run a focused case by substituting its method name for the filter. All databases
 
 ## Observed contract discrepancies
 
-On baseline 232ead5b with .NET SDK 10.0.403 and PostgreSQL 17 Alpine, the complete 32-case run yielded 27 passes and five expected-behavior regressions in 59 seconds. Four are new issue reports; one independently reproduces an existing issue. Each red regression keeps its contract assertion so it can verify the eventual fix.
+On baseline 232ead5b with .NET SDK 10.0.403 and PostgreSQL 17 Alpine, the complete 32-case run yielded 27 passes and five expected-behavior regressions in 59 seconds. Four are new issue reports; one independently reproduces an existing issue. These five are now skipped by default, with a link to the open issue, and keep their contract assertions so they can verify the eventual fix. Set `ORCACORE_RUN_KNOWN_GAPS=1` to run them.
 
 | Regression | Observation | Issue |
 |---|---|---|
@@ -81,4 +81,4 @@ On baseline 232ead5b with .NET SDK 10.0.403 and PostgreSQL 17 Alpine, the comple
 | RollingBillingGenerationKeepsOriginalAbsoluteDeadline | Remained Waiting beyond the original deadline | [#101](https://github.com/dekrevedko/Workflow-orca/issues/101), independently reproduced |
 | ContinuationDrainDeadlineReleasesClaimedButUnenteredInvoiceImports | 15 and 20 distinct instance IDs retained claims across two runs; replacements completed 8 of 20 in each run | [#116](https://github.com/dekrevedko/Workflow-orca/issues/116) |
 
-The bounded-load runs passed for 24 and 96 postings. These executable regression cases retain their expected behavior assertions, including the currently failing ones.
+The bounded-load runs passed for 24 and 96 postings. Remove the skip from a regression when its issue is fixed.

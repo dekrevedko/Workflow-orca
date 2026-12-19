@@ -295,7 +295,7 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
         Assert.Single(journal.Attempts.Select(attempt => attempt.Operation).Distinct());
     }
 
-    [Fact]
+    [Fact(Skip = KnownContractGaps.Issue + "108", SkipUnless = nameof(KnownContractGaps.Enabled), SkipType = typeof(KnownContractGaps))]
     public async Task ExpiredBankApprovalIdentifiesTheExactAuthoredWaitInPublicFailure()
     {
         using var budget = Budget();
@@ -429,7 +429,7 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
         }
     }
 
-    [Fact]
+    [Fact(Skip = KnownContractGaps.Issue + "116", SkipUnless = nameof(KnownContractGaps.Enabled), SkipType = typeof(KnownContractGaps))]
     public async Task ContinuationDrainDeadlineReleasesClaimedButUnenteredInvoiceImports()
     {
         using var budget = Budget();

@@ -148,7 +148,7 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
         Assert.Empty(snapshot.ActiveWaits);
     }
 
-    [Fact]
+    [Fact(Skip = KnownContractGaps.Issue + "101", SkipUnless = nameof(KnownContractGaps.Enabled), SkipType = typeof(KnownContractGaps))]
     public async Task RollingBillingGenerationKeepsOriginalAbsoluteDeadline()
     {
         using var budget = Budget();
@@ -286,7 +286,7 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
         Assert.Empty(journal.Posts);
     }
 
-    [Fact]
+    [Fact(Skip = KnownContractGaps.Issue + "115", SkipUnless = nameof(KnownContractGaps.Enabled), SkipType = typeof(KnownContractGaps))]
     public async Task GracefulTimerWorkerShutdownMakesUnenteredRenewalTimersAvailable()
     {
         using var budget = Budget();

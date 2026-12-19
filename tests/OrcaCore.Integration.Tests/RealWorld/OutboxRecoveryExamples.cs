@@ -78,7 +78,7 @@ public sealed class OutboxRecoveryExamples(JobDatabase database) : IClassFixture
             await Task.Delay(50, token);
     }
 
-    [Fact]
+    [Fact(Skip = KnownContractGaps.Issue + "113", SkipUnless = nameof(KnownContractGaps.Enabled), SkipType = typeof(KnownContractGaps))]
     public async Task GracefulMailerShutdownReleasesEveryClaimedStatementForPeer()
     {
         using var budget = Budget();

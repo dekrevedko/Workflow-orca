@@ -13,7 +13,7 @@ namespace OrcaCore.Integration.Tests.RealWorld;
 [Trait("Container", "PostgreSql")]
 public sealed class KnownContractGaps(ScenarioDatabase database) : IClassFixture<ScenarioDatabase>
 {
-    private const string Issue = "https://github.com/dekrevedko/Workflow-orca/issues/";
+    internal const string Issue = "https://github.com/dekrevedko/Workflow-orca/issues/";
     private static readonly WorkflowEventContract<string> Notice =
         WorkflowEventContract<string>.Create(EventName.Create("notice"), EventContractVersion.Initial);
     private static readonly ResourcePoolName Bay = ResourcePoolName.Create("bay");
