@@ -49,9 +49,15 @@ function Test-GeneratedHistory {
 
 Push-Location $root
 try {
+    $inputs = @(
+        'verification/engines', 'verification/tla', 'src', '.github/workflows/engine-verification.yml',
+        'Directory.Build.props', 'Directory.Packages.props', 'global.json',
+        'tests/OrcaCore.ProviderCertification', 'tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs',
+        'tests/OrcaCore.TestSupport', 'tests/OrcaCore.DeveloperSurface.BehaviorContracts'
+    )
     $info = [ordered]@{
         revision = git rev-parse HEAD
-        changes = @(git status --porcelain -- verification/engines verification/tla src)
+        changes = @(git status --porcelain -- $inputs)
         sdk = dotnet --version
         suite = $Suite
         extended = [bool]$Extended
