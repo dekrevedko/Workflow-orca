@@ -9,6 +9,7 @@ using OrcaCore.Engine.Durable.Definitions;
 using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Engine.Durable.Tests.Support;
+using OrcaCore.Providers.InMemory;
 using Xunit;
 
 namespace OrcaCore.Engine.Durable.Tests.Driver;
@@ -602,6 +603,92 @@ public sealed class DurableResumeMetadataTests
             if (queued != null) await Task.WhenAll(held, queued).WaitAsync(token);
             else await held.WaitAsync(token);
         }
+    }
+
+    [Theory]
+    [InlineData("publish")]
+    [InlineData("grant")]
+    [InlineData("queue")]
+    public async Task StructuralBoundary_PreservesPaymentUntilFirstBusinessStepAfterReplacement(string boundary)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new DurableTestStore();
+        using var provider = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var pools = provider.GetRequiredService<IResourcePoolStore>();
+        await pools.UpsertPoolAsync(new ResourcePoolDefinition("posting", 1, null), token);
+        var blocker = InstanceId.Parse(Guid.CreateVersion7().ToString());
+        if (boundary == "queue")
+            (await pools.AcquireAsync(new ResourcePoolAcquireRequest(blocker, "hold",
+                [new ResourcePoolRequirement("posting", 1)], Matched, null), token))
+                .Status.Should().Be(ResourcePoolAcquireStatus.Granted);
+
+        var recorder = new Recorder { Typed = true };
+        using var services = Services(recorder);
+        var wait = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(_ => new State()).Wait(Typed, _ => Correlation);
+        var outgoing = WorkflowEventContract.Create(EventName.Create("ack"), EventContractVersion.Initial);
+        var request = ResourceLeaseRequest.Create(ResourceLeaseRequirement.Require(ResourcePoolName.Create("posting")));
+        var definition = boundary == "publish"
+            ? wait.Publish(outgoing, _ => Correlation).Then<Capture>().Then<Following>().End().Build()
+            : wait.AcquireResources(request, scope => scope.Then<Capture>()).Then<Following>().End().Build();
+
+        DurableWorkflowRuntime Host()
+        {
+            var host = new DurableWorkflowRuntime(new DurableCommandProcessor(store, pools),
+                new DurableDefinitionRegistry(services), new Clock(Matched),
+                new DurableDriverBudget(1, TimeSpan.FromMinutes(1)), projectionStore: store);
+            host.RegisterDefinition(definition);
+            return host;
+        }
+
+        var first = Host();
+        var started = await first.StartOrGetAsync<string, State>("payment", definition.DefinitionId,
+            definition.DefinitionVersion, "input", token);
+        var id = started.InstanceId;
+        await Until(() => Active(store, id), first, id);
+        var payment = WorkflowInboundEvent<Payload>.Create(Typed, InputId, Correlation, CauseId, Original,
+            new WorkflowEventRoute.Direct(id), new Payload { Value = "2500" });
+        var ingress = new DurableWorkflowEventIngressCore(first, store, store, false);
+        (await ingress.AcceptAsync(payment, token)).Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
+
+        if (boundary == "publish")
+        {
+            await Until(async () => (await Events(store, id)).OfType<WorkflowStepCompletedEvent>().Any(), first, id);
+        }
+        else
+        {
+            await Until(async () => boundary == "queue"
+                ? (await pools.GetPoolAsync("posting", token)).Value.QueuedWaiters.Count == 1
+                : (await pools.GetPoolAsync("posting", token)).Value.AvailableCapacity == 0, first, id);
+            if (boundary == "queue")
+                (await pools.ReleaseAsync(new ResourcePoolReleaseRequest(blocker, "hold", Matched), token))
+                    .GrantedWaiters.Should().ContainSingle();
+        }
+        recorder.Attempts.Should().BeEmpty();
+        (await Events(store, id)).OfType<WorkflowResumeConsumedEvent>().Should().BeEmpty();
+        var cut = (await store.LoadCheckpointAsync(id, token)).Value;
+        var pending = cut.RuntimeState.PendingResumes.Should().ContainSingle().Subject;
+        var next = Host();
+        await Until(async () => (await store.GetAsync(id, token)).Value.Status == WorkflowInstanceStatus.Completed, next, id);
+        var seen = recorder.Seen.Should().ContainSingle().Subject;
+        seen.EventId.Should().Be(InputId);
+        seen.CausationEventId.Should().Be(CauseId);
+        seen.OccurredAt.Should().Be(Original.ToUniversalTime());
+        recorder.Value.Should().Be("2500");
+        recorder.Following.Should().Equal(false);
+        (await Events(store, id)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle().Which.WaitId.Should().Be(pending.WaitId);
+        (await new DurableWorkflowEventIngressCore(next, store, store, false).AcceptAsync(payment, token))
+            .Should().BeOfType<WorkflowEventAcceptanceResult.Duplicate>();
+        var pool = (await pools.GetPoolAsync("posting", token)).Value;
+        pool.AvailableCapacity.Should().Be(1);
+        pool.QueuedWaiters.Should().BeEmpty();
+        var sent = await store.ClaimAsync(new OutboxClaimRequest(10, Matched, TimeSpan.FromMinutes(1))
+            { KindSelector = OutboxKindSelector.Including(OutboxKinds.WorkflowEvent) }, token);
+        if (boundary == "publish")
+            global::OrcaCore.Engine.Durable.Outbox.DurableWorkflowOutboundEventCodec.Decode(
+                sent.Should().ContainSingle().Subject.Payload).CausationEventId.Should().Be(InputId.Value);
+        else
+            sent.Should().BeEmpty();
     }
 
     private sealed class ThrottleGate

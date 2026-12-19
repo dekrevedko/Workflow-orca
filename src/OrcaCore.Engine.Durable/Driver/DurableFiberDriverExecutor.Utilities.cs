@@ -10,7 +10,7 @@ namespace OrcaCore.Engine.Durable.Driver;
 
 internal sealed partial class DurableFiberDriverExecutor<TState>
 {
-    private static EventEnvelope? TakeResumedEvent(
+    private static EventEnvelope? ReadResumedEvent(
         CompiledWorkflowPlan plan,
         FiberRecord fiber,
         IReadOnlyList<DurableOwnedObligationState> ownedObligations,

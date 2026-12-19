@@ -189,7 +189,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                 quantumBudget.EndTurn();
             }
 
-            var resumedEvent = TakeResumedEvent(
+            var resumedEvent = ReadResumedEvent(
                 plan,
                 fiber,
                 ownedObligations,
@@ -295,9 +295,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         definitionId.Value.ToString(),
                         definitionVersion.Value,
                         resolved.Payload);
-                    fiber = ClearResume(fiber);
+                    // Publish reads causation but never supplies a step context (EV-022).
                     execution = CompleteStepTurn(execution, fiber, instruction);
-                    RemoveConsumedObligation(ownedObligations, consumedWaitId);
                     var published = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                         new DurableStepCompletedCommand(
                             CommandId.New(),
@@ -307,7 +306,6 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             BuildEnvelope(context, execution, state, ownedObligations))
                         {
                             ExpectedStreamVersion = currentVersion,
-                            ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),
                             OutboxRecords =
                             [
                                 new OutboxWrite(
@@ -479,8 +477,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     }
 
                     var wait = WaitId.Parse(lease.ObligationId);
+                    // The lease wait owns a separate obligation. Preserve the payment
+                    // envelope across admission, queueing and recovery until step entry.
                     var blocked = FiberReducer.Block(
-                        ClearResume(fiber),
+                        fiber,
                         FiberBlockedReason.Resource,
                         wait.ToString());
                     execution = execution with
@@ -513,7 +513,6 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             ScopeId = fiber.OwningScopeId,
                             Envelope = BuildEnvelope(context, execution, state, ownedObligations),
                             ExpectedStreamVersion = currentVersion,
-                            ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),
                             LeaseObligationId = lease.ObligationId,
                             LeaseProtectionToken = lease.ProtectionToken,
                             LeaseGeneration = checked((int)execution.ContinueAsNewGeneration),
@@ -593,7 +592,6 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     if (context.Processor.UsesSerializedLeaseOwnership && activationProof is null)
                         return new DurableSegmentResult(DurableSegmentOutcome.Conflict, "Reservation changed before scoped activation.");
                     ownedObligations[leaseIndex] = ActivateLease(lease, acquiredLeaseTickets);
-                    RemoveConsumedObligation(ownedObligations, consumedWaitId);
                     var advanced = FiberReducer.Resume(blocked) with
                     {
                         InstructionId = RequiredNext(instruction)
