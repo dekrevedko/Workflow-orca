@@ -636,7 +636,7 @@
     },
     {
       "path": "verification/tla/resource-coverage/R07-control-inventory.json",
-      "sha256": "305d45178e94f5ff1ef77a59e18b7410727fd26f53db65df4a58a88f0a38b272"
+      "sha256": "2ebbafcaa4d0819ed3adb303e8c46806b875b193d937bd4e0e4429963cb78d82"
     },
     {
       "path": "verification/tla/resource-coverage/probes/R06/prerelease-note-successor.json",

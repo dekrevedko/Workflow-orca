@@ -9,9 +9,9 @@ from prepare_resource_management_probes import build_probes, capture_tree, curre
 from test_resource_management_evidence import verify_legacy, verify_latest_read_cut, verify_detached, verify_integrity, verify_retry_hosted, verify_admission_and_age
 from test_resource_settlement_qualification import ROOT, NS, assert_trx, assert_compile
 
-RUNTIME_SHA = 'f923644e29b5da5c3f53dc8cf5bc8e3201eb8670e8569efc3fbf0baddb137fd2'
+RUNTIME_SHA = '68a8a2eeac3049a4db81d66a2abd2d1959b1b422683431e8fe26f563f32d7270'
 MODEL_SHA = '9ac3e6ca8ee26cae1c70e2928d5f49703762e300fe43b2f7d326cf3bc81c1c79'
-CONTROL_SHA = '305d45178e94f5ff1ef77a59e18b7410727fd26f53db65df4a58a88f0a38b272'
+CONTROL_SHA = '2ebbafcaa4d0819ed3adb303e8c46806b875b193d937bd4e0e4429963cb78d82'
 
 
 def sha(path):
