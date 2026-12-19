@@ -106,7 +106,10 @@ internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentSto
                     SqlServerStateDocumentStore.WorkflowStateKey, cancellationToken).ConfigureAwait(false);
                 if (payload is null) return;
                 current = isCurrent(SqlServerWorkflowStore.ReadSnapshot(payload));
-            }).ConfigureAwait(false);
+            },
+            // A lost compare-and-swap must commit any observed authority changes,
+            // but rewriting the entire unchanged history delays all other writers.
+            shouldSave: static result => result is ResourceGovernanceAppendResult.Committed).ConfigureAwait(false);
     }
 
     private static SqlServerResourceGovernanceStateEngine Restore(string? payload) =>

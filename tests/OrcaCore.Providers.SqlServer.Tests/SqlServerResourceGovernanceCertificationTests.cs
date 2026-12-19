@@ -143,6 +143,26 @@ public sealed class SqlServerResourceGovernanceCertificationTests :
         Assert.Equal(before, await ReadStoredRowAsync(token));
     }
 
+    [Fact]
+    public async Task LosingCompareAndSwapDoesNotRewriteTheCommittedHistory()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var partition = ResourceGovernancePartitionId.Create("losing-writer");
+        var first = CreateStore();
+        var rival = new SqlServerResourceGovernanceStore(await container.CreateDocumentsAsync(schema));
+        Assert.Equal(new ResourceGovernanceAppendResult.Committed(1),
+            await first.AppendAsync(partition, 0, [Record(1, "winner")], token));
+        var before = await ReadStoredRowAsync(token);
+
+        Assert.Equal(new ResourceGovernanceAppendResult.Conflict(1),
+            await rival.AppendAsync(partition, 0, [Record(1, "lost")], token));
+        Assert.Equal(before, await ReadStoredRowAsync(token));
+        Assert.Equal(new ResourceGovernanceAppendResult.Committed(2),
+            await rival.AppendAsync(partition, 1, [Record(2, "retry")], token));
+        Assert.Equal(before.Revision + 1, (await ReadStoredRowAsync(token)).Revision);
+        Assert.Equal("retry"u8.ToArray(), (await first.LoadLatestAsync(partition, token)).Record!.Payload.ToArray());
+    }
+
     private async Task RewriteStreamAsync(Action<JsonObject> change, CancellationToken token)
     {
         var document = JsonNode.Parse((await ReadStoredRowAsync(token)).Payload)!;

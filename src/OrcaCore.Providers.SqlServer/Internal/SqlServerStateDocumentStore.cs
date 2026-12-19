@@ -66,7 +66,8 @@ internal sealed class SqlServerStateDocumentStore
         CancellationToken cancellationToken,
         Func<SqlConnection, SqlTransaction, Task>? validate = null,
         Func<SqlConnection, SqlTransaction, Task>? beforeLock = null,
-        Func<SqlConnection, SqlTransaction, TResult, Task>? beforeCommit = null)
+        Func<SqlConnection, SqlTransaction, TResult, Task>? beforeCommit = null,
+        Func<TResult, bool>? shouldSave = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(stateKey);
         ArgumentNullException.ThrowIfNull(restore);
@@ -110,12 +111,15 @@ internal sealed class SqlServerStateDocumentStore
                 var state = restore(payload);
                 var result = await operation(state).ConfigureAwait(false);
                 if (beforeCommit is not null) await beforeCommit(connection, transaction, result).ConfigureAwait(false);
-                await SavePayloadAsync(
-                    connection,
-                    transaction,
-                    stateKey,
-                    capture(state),
-                    cancellationToken).ConfigureAwait(false);
+                if (shouldSave is null || shouldSave(result))
+                {
+                    await SavePayloadAsync(
+                        connection,
+                        transaction,
+                        stateKey,
+                        capture(state),
+                        cancellationToken).ConfigureAwait(false);
+                }
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return result;
             }).ConfigureAwait(false);
