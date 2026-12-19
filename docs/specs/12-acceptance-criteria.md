@@ -313,8 +313,8 @@ Closed are distinct from later Stopping cancellation/join.
 - **AC-314** *Retention-safe cleanup; public purge absent* — **[provider]** Provider cleanup
   never removes active instances, in-flight handling, lease obligations, or required tombstones;
   public `Archive`/`Purge` members and fixtures are absent. [DU-051, PR-022]
-- **AC-315** *Multi-node single mutator* — **[provider, advanced]** With multiple hosts able
-  to process one instance, only one committed execution path succeeds at a time. [DU-060]
+- **AC-315** *Multi-node single mutator* — **[provider]** With multiple hosts able
+  to process one instance, only one live grant authorizes dispatch and commit at a time. [DU-060]
 - **AC-316** *No critical persistence in shutdown hooks* — A host killed before deactivation
   hooks run loses nothing: transitions were committed at safe boundaries. [DU-021]
 
@@ -440,7 +440,7 @@ first-release evidence for AC-512…517.
   ticket/unit set once before branch/item return, merge, or parent resume. Retryable timeout,
   ambiguous submit, or recoverable host loss first retains same operation/token/tickets/capacity
   as `AmbiguousHeld`; no next in-process leased retry overlaps a still-running prior body, host-
-  loss retry may proceed, and success alone does not erase ambiguity. Ambiguous scope exit,
+  loss retry requires CR-018 proof, and success alone does not erase ambiguity. Ambiguous scope exit,
   exhaustion, cancellation, deadline, forced termination, or abandonment transfers to a
   capacity-reserving `Quarantined` state before progression; terminal status alone never frees it.
   Confirmed stop or an end-to-end protected-resource fence then permits exact release once. An isolated
@@ -877,3 +877,26 @@ Each assertion remains a source/package/native obligation, with both retention m
 - **AC-644** A cold process resumes an otherwise undeclared dynamic typed descriptor and rejects a distinct JSON-compatible nominal payload type with the same wire header before codec. Payloadless typed bytes, absent legacy dynamic proof, malformed/unknown tokens and authored-proof conflict fail closed; structural legacy exact-descriptor and no-payload/kernel controls remain. Nominal type rename/assembly compatibility and wire identity are qualified separately. [DR-063]
 - **AC-645** Entered-body failures with zero/positive backoff consume exactly once; inspect journal and reloaded pending state before timer firing, then verify null retry context, stable StepOperationId and next ordinal. Delay/admission/throttle controls retain the resume before eligible consumption; stale/repeated input cannot consume its successor. [DR-064]
 - **AC-646** Actual pre-change codec/provider JSON bytes, positive/negative source controls, exact no-skip/nonzero names and four real PostgreSQL/SQL Server cold-process schedules accompany the tested source/API/package cut. No old-reader/rolling/rename/native/hosted/external approval claim follows from an unexecuted lane or same-session agent review. [DR-065]
+
+## Execution ownership acceptance
+
+- **AC-647** Hold a one-attempt invocation across duplicate wakes and key replay. Require
+  one body, one correct outcome, unrelated progress and no poison or budget charge.
+- **AC-648** [provider] Pause A, transfer at the same version to B, resume A and reject stale writes,
+  releases and receipts for B. Reverse the order and retain A's earlier committed result.
+  Repeat across both relational stores, restart, restore and backward clock movement.
+- **AC-649** Cancel at time 4, expire the step at 5 and the workflow at 6. Check live
+  rollback, takeover, terminal election during cleanup and physical settlement separately.
+  Repeat with prior final failure, scheduled retry, no deadline and forced termination.
+- **AC-650** [provider] Inject loss before and after dispatch, effects, result, receipt and publication.
+  Crash after authorization before entry and expire the attempt or withhold protected
+  evidence. Zero invocations are possible. Compare live, paused and dead workers, protected
+  quarantine and late exact returns.
+- **AC-651** [provider] Race cold FIFO grant with stop and deadline in both orders. Reject stale timer
+  reschedule, claim acknowledgements and releases. Check early wake and sealed shutdown.
+- **AC-652** [provider] Prove grant, control and wake checks with failing negative controls. Run the
+  provider, public, package and load matrix in the ownership verification requirement.
+
+- **AC-653** Commit a retry at time 4, eligible at 5, restart and wait for capacity until
+  time 20. With a three-unit budget no deadline exists before admission. The deadline is 23.
+  Skew local clocks and verify provider time decides durable admission and expiry.

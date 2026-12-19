@@ -231,3 +231,21 @@ rooting, suppression or broader support claim is allowed. Existing published
 preview.3 evidence remains historical proof for that release, not new-source
 qualification. Steps must await external process/I/O work before returning;
 unjoined child work is outside settlement. Root disposal still requires host join.
+
+## Ownership timing and qualification
+
+Initial internal budgets for qualification are a 30 s execution and activity window,
+execution renewal by a responsive reader at intervals of at most 10 s, independent activity
+renewal within 10 s only by the observing supervisor under MG-010, missed-control polling within 1 s,
+control-only takeover eligible after 5 s without acknowledgement and expiry discovery
+every 5 s. A forced request may fence at the next serialized decision. Use at most 64
+decisions per turn or the existing smaller limit. Bound database lock waits to 5 s and
+transactions to 10 s, retrying transient conflicts outside the turn. Preserve existing
+public options. These are proposed implementation budgets, subject to measured tuning
+and repeat review before qualification. They do not promise response time during outages.
+
+Use provider time after exclusion and local TimeProvider for ephemeral decisions and
+test scheduling. A backward clock cannot revive a retired epoch. Progress assumes advancing
+clocks, bounded lock holders, available storage and a compatible scheduled worker. Compare
+renewal load, admission throughput, fairness, cold recovery, hot keys, unrelated latency,
+deadline and cancellation delivery, failover and drain against the same baseline workloads.

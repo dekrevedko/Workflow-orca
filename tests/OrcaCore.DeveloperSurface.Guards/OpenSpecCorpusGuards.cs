@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "f1299144e94cb82643545e54312dcf08ac4decb60cea88895d739803bdea1b52";
+        "c9c970d0571e8eeb19fb910a80802a304c38ff3d5212b577c0e80edee53a6081";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -380,9 +380,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "6f5f5bc5b3d31fbac2918c0ab090aaaa3320a203c24324c4f636e334038d3536";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 68;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 69;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "c792cf204930893f5e9a8426868049fea49a262fa80dc39b7f83fb85f19d2e7e";
+        "5ced35af900789475be318fa5e86da782cc16e37d633ebf9f21bb3996ca2a5c0";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -522,6 +522,8 @@ public sealed partial class OpenSpecCorpusGuards
                 "574f50008ed69d52b14a03300ea13394495657ac77b6e5e9d31b3da51ab9290e"),
             ("openspec/changes/reconcile-openspec-change-history/artifacts/engine-integration-openspec-provenance-2026-12-12.md",
                 "88b41d7336a91675b90ff3f8bf8e672edef0d2e6289baf0e8b0f1808e228b93e"),
+            ("openspec/changes/serialize-workflow-instance-execution/artifacts/pending-openspec-provenance-2026-12-19.md",
+                "f1299144e94cb82643545e54312dcf08ac4decb60cea88895d739803bdea1b52"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -2621,7 +2623,8 @@ public sealed partial class OpenSpecCorpusGuards
         (numbered[0].Index + numbered[0].Length).Should().BeLessThan(nextSection);
         Sha256(numbered[0].Value).Should().Be(RuntimeViewNumberedProposalSha256,
             "proposal status, signatures, successful-null and failure policy must remain durable after freeze");
-        var boundary = Regex.Matches(matrix,
+        var boundary = Regex.Matches(OpenSpec24History.BeforeOwnership(
+                "docs/specs/17-selected-mode-capability-matrix.md", matrix),
             @"Implementation package boundaries use exact type-safe internal friends[\s\S]*?(?=Phase 0 packs)");
         boundary.Should().ContainSingle("doc 17 section 17.5 explicitly disposes of both friend grants");
         Sha256(boundary[0].Value.TrimEnd()).Should().Be(RuntimeViewNumberedBoundarySha256);
@@ -5160,6 +5163,17 @@ public sealed partial class OpenSpecCorpusGuards
         return requirements.ToArray();
     }
 
+    private static ProvenanceRow ClassifyInstanceOwnership(string root, DeltaRequirement requirement)
+    {
+        var relative = $"openspec/specs/{requirement.Capability}/spec.md";
+        var live = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, relative)));
+        _ = OpenSpec24History.BeforeOwnership(relative, live);
+        var blocks = ReadRequirementBlocks(live.Split('\n'), relative, false);
+        var current = blocks.Single(item => item.Requirement == requirement.Requirement);
+        current.Block.Should().Be(requirement.Block, "the reviewed ownership delta must match the live requirement");
+        return CreateProvenanceRow(requirement, ProvenanceState.Synchronized, current.Block);
+    }
+
     private static void ValidateChangeToCanonicalProvenance(
         string root,
         IEnumerable<string> canonicalCapabilityDirectories,
@@ -5184,7 +5198,9 @@ public sealed partial class OpenSpecCorpusGuards
         var fidelity = ReadFidelityContract(root);
         var previous = PriorValueFidelityCanonical(root, beforeObservation, fidelity);
         var rows = activeDeltaRequirements
-            .Select(requirement => requirement.Change is DagObserverChange or DurableStateQueryChange
+            .Select(requirement => requirement.Change == "serialize-workflow-instance-execution"
+                ? ClassifyInstanceOwnership(root, requirement)
+                : requirement.Change is DagObserverChange or DurableStateQueryChange
                 ? ClassifyProvenance(canonicalRequirements, requirement)
                 : AfterAmendment(canonicalRequirements, beforeDagObserver, requirement,
                     requirement.Change == SqlSupportChange

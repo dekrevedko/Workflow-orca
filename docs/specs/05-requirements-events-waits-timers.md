@@ -256,3 +256,14 @@ remain owned and joined. Successor ownership precedes predecessor release. After
 Completed, late sealed trampolines only check the gate and return, without user/DI
 access, rearming or commits. This changes no durable acceptance/reminder guarantee.
 The timing and handoff tests are AC-547/548/550/552, not wall-clock sleeps.
+
+## Owner handoff for EV-032, EV-050, EV-050a, EV-051 and EV-052
+
+Acceptance, timer claims and notifications SHALL convey no execution authority. Only the
+owner consumes the exact obligation, checking deadline, generation, wait and route revision
+under serialization. Preserve distinct deliveries, match/timeout exclusion and the original
+workflow wake through rollover. Coalesce only redundant readiness hints. Early callbacks
+rearm the exact wake. Hold settlement through restoration and successor admission.
+Transfer a still-needed workflow deadline to tracked control-only shutdown work before
+sealing ephemeral producers. Durable suspension, runnable commits and pending dispositions
+must leave a recoverable obligation independent of a busy observation or missed notification.

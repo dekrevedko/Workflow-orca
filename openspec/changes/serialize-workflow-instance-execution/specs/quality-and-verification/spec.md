@@ -10,7 +10,7 @@ Verification SHALL cover a common decision model, public application traces in b
 #### Scenario: Old and new owners have the same stream version
 - **WHEN** the former process loses authority with an append in transit, the successor acquires without changing the version and the old process resumes
 - **THEN** each relational provider SHALL demonstrate stale rejection for mutation, governance, renewal and release and separately the opposite schedule where a previous commit survives takeover
-- **AND** a negative control omitting the epoch check SHALL fail the distinguishing schedule
+- **AND** a separate same-boot reacquisition fixture SHALL hold all other predicates current, admit the stale write only with the epoch check removed and reject it with the check intact
 
 #### Scenario: Control, timeout and recovery interact
 - **WHEN** exercising remote cancellation, termination, early and late wakes, blocked physical work, takeover and lost responses
@@ -28,7 +28,7 @@ Verification SHALL cover a common decision model, public application traces in b
 
 #### Scenario: Cold governance and advanced ports contend
 - **WHEN** two hosts race stop and deadline with multi-instance release or resize in both orders
-- **THEN** tests SHALL show FIFO and full reservation recovery, including a failing control omitting the waiter control check
+- **THEN** tests SHALL show FIFO and full reservation recovery, including a control in which omitting both waiter control revision and outstanding intent admits a reservation that the intact gate rejects
 - **AND** distinct tests SHALL reject mismatched partition configuration and same-worker legacy unfenced claim writes
 
 #### Scenario: Ownership is qualified for deployment

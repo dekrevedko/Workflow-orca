@@ -178,3 +178,13 @@ Normative sources:
 - Fixed `Parallel` requires whole-set reservation.
 - Root-only flattening or staging is a general equivalence.
 - Compile-time peak computability derives the capability boundary.
+
+## Instance election
+
+For each instance, compare a final election already recorded, workflow expiry, termination,
+accepted cancellation, step expiry and the matching outcome in descending priority. Ignore
+stale dispatches. A structural wait elects at most one match or timeout under the same
+higher priority controls. Grant validation and the resulting durable write share one
+serialization point. Distinguish the election from its publication and from physical
+return. The execution grant, activity evidence, delivery claim and business resource
+token each have independent lifetimes and authorize different operations.

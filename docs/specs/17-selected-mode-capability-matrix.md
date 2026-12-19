@@ -401,7 +401,7 @@ a retry to physically overlap a token-ignoring late attempt, but only one attemp
 commit authority. The late body's per-step throttle and transient-pool capacity remain occupied
 until the physical body actually returns. A leased attempt is stricter: no overlapping in-process
 retry starts while its prior body remains active; host-loss recovery may retry under the same
-persisted lease obligation. Compile/build guards cover both mutable reference state and
+persisted lease obligation only with CR-018 stop or fencing evidence. Compile/build guards cover both mutable reference state and
 immutable/value-state replacement.
 
 One `StepOperationId` identifies one logical visit to one step. It remains unchanged across
@@ -415,7 +415,7 @@ host-loss replay reuses the full coordinate and may redispatch physically withou
 the dispatch was observed to start or after an external effect/lost response but before outcome
 commit. Only a committed retry transition increments the coordinate. If recovery observes that
 the persisted attempt deadline
-already expired, it records that same attempt as timed out without dispatch and then either commits
+already expired and no higher priority decision applies under CR-030, it records that same attempt as timed out without dispatch and then either commits
 the next retry coordinate or exhausts the existing budget. With `maxAttempts == 1`, uncertain
 redispatch therefore remains attempt one and never invents attempt two. `AttemptNumber` is
 diagnostic and never an external idempotency key. Named external-effect adapters are certified to
@@ -689,10 +689,11 @@ any other location is rejected eagerly at the fluent call with `WorkflowDefiniti
 containing the one `SFE-AUTH-DECORATOR-001` diagnostic; this is not a C# compile-time error.
 `maxAttempts` includes the initial policy attempt.
 `WithStepTimeout` establishes one absolute deadline before dispatch. Durable mode commits it with
-the attempt coordinate; ephemeral mode retains it only for the in-memory run. If that deadline is
-reached before a winning result, the attempt's copy is fenced and discarded. A committed retry
-transition gets a new `AttemptNumber` and deadline while retaining `StepOperationId`; uncertain
-host-loss redispatch retains the existing number/deadline and does not consume retry budget. After
+the attempt coordinate; ephemeral mode retains it only for the in-memory run. Subject to CR-030,
+expiry fences and discards the copy. Durable elections use provider time under exclusion.
+A committed retry gets a new `AttemptNumber` and eligibility while retaining `StepOperationId`.
+A fresh deadline begins only after backoff and capacity admission at dispatch. Uncertain
+host-loss redispatch retains the existing number/deadline and does not consume retry budget. When timeout wins on
 the final allowed attempt, the step fails with `StepAttemptTimeoutException`. Durable attempt
 coordinates, deadlines, and late-result fencing survive host replacement.
 
@@ -1112,7 +1113,7 @@ timeout, ambiguous submit, or recovered in-flight attempt moves `Held`/`ReviewMa
 `AmbiguousHeld`, preserves the same `StepOperationId`, protection token, ticket identities,
 pool units, provider generations, fiber/scope occurrence, and reserved capacity, and retries under
 that obligation. No overlapping retry starts while the prior in-process leased body still runs;
-host-loss recovery may retry because the old local execution is gone. A successful retry does not
+host-loss recovery requires CR-018 proof before retry. A successful retry does not
 erase the recorded ambiguity.
 
 Normal completion without ambiguity, definite pre-effect failure, and causally proven
@@ -1785,7 +1786,7 @@ Every authored delegate other than an ephemeral lambda business-step body is det
 side-effect-free. Durable `Init`, conditions, selectors, input/output projectors, merges, and
 `End` output selectors may be invoked more than once before their result wins a commit. OrcaCore
 guarantees one committed normalized result and no delegate re-invocation after that commit, not
-exactly-once delegate invocation. Durable business steps are at-least-once and use
+exactly-once delegate invocation. Durable business steps may repeat under DU-056 and use
 `StepOperationId` for external idempotency.
 
 The complete first-release workflow compiler/runtime diagnostic catalog is below. Every entry has
@@ -2428,7 +2429,8 @@ dependencies remain inside their provider package.
 
 Implementation package boundaries use exact type-safe internal friends so the package split never
 forces compiler, execution-kernel, concrete engine, provider, or hosted-loop types into exported
-metadata. The complete product-friend set is:
+metadata. The first eight of fourteen product grants are listed here. The DAG runtime and five
+provider grants below complete the list.
 
 - `OrcaCore -> OrcaCore.Core`, `OrcaCore.Engine.Ephemeral`, and `OrcaCore.Engine.Durable` for
   compile-checked application-owned internal authoring/runtime contracts; these access grants do
@@ -2455,12 +2457,19 @@ such bridge.
 These CLR access grants do not create reverse package dependencies or public application/provider
 SPIs. Exact owning white-box test friends are `OrcaCore.Core.Tests`,
 `OrcaCore.Engine.Ephemeral.Tests`, `OrcaCore.Engine.Durable.Tests`, `OrcaCore.Hosting.Tests`,
-`OrcaCore.Providers.PostgreSql.Tests`, and `OrcaCore.Providers.SqlServer.Tests`. The only
-cross-package test friend remains
+`OrcaCore.Providers.PostgreSql.Tests`, and `OrcaCore.Providers.SqlServer.Tests`. The original
+cross-package test friend is
 `OrcaCore.Engine.Durable -> OrcaCore.ProviderCertification` for the four internal post-commit
 barrier types. Acceptance, behavior-scenario, compile-fixture, and integration assemblies receive
-no friend access. Every other friend is forbidden; a future product or test friend requires a
-reviewed matrix amendment first.
+no friend access.
+
+For the instance ownership amendment, OrcaCore.Provider.Abstractions grants internal access
+only to OrcaCore.Engine.Durable, OrcaCore.Durable.Hosting, OrcaCore.Providers.InMemory,
+OrcaCore.Providers.PostgreSql and OrcaCore.Providers.SqlServer for the private execution
+authority, claim and disposition protocols, and OrcaCore.ProviderCertification for
+the corresponding provider tests. Enforce the exact friend list. No new package reference,
+public port, application capability, DAG access to these protocols or reverse dependency is
+authorized. Every other friend is forbidden. Further grants require reviewed amendment.
 
 Phase 0 packs every manifest entry at exact verification version `0.0.0-phase0` into repository-local
 feed `artifacts/phase0-packages`. Clean fixtures use only `PackageReference` and that feed: no
@@ -2604,7 +2613,7 @@ on redelivery. When that terminal report proves protected work stopped, the work
 Kubernetes Job UID, `StepOperationId`, `LeaseProtectionToken`, and terminality before lexical
 release. An invalid or unproven report preserves ambiguity/quarantine. A trusted reconciler stops
 protected work and confirms the generic lease token.
-OrcaCore guarantees stable identity, at-least-once invocation, event deduplication, and exact
+OrcaCore guarantees stable identity, invocation subject to DU-056, event deduplication, and exact
 lease accounting; it does not claim exactly-once external API calls or external fence
 enforcement.
 
@@ -3502,3 +3511,12 @@ The amendment, exact predecessor/successor edits, eight post-gate stages and
 independent verdict are owned by `repair-ephemeral-continuation-commit-boundaries`.
 Finite proof and current compiled evidence are recorded under E06; they add no
 unbounded, durable or native-support claim.
+
+## Ownership amendment to the selected-mode matrix
+
+Both modes require CR-030 and CR-040–044. Ephemeral authority is local. Durable requires
+DU-022/060, including recovery and callback-only deployments. The public authoring
+declaration and package topology are unchanged. Internal grant, receipt and claim handles
+never reach authored code. Legacy advanced unfenced timer operations fail explicitly on
+the new schema (document 10). This is a behavioral compatibility break for consumers
+using those ports. Use fenced hosting after draining the old deployment.

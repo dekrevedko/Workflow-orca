@@ -41,7 +41,7 @@ Durable execution SHALL use a hybrid event-sourced model:
 - **Hot memory is a disposable cache** of stream + projections.
 
 Rationale: this satisfies crash safety, restart-safe dedup, queryable metadata, durable wait
-ownership, DAG lineage, history-pressure control, and future multi-node ownership
+ownership, DAG lineage, history-pressure control, and execution ownership
 better than mutable-snapshot-only persistence, while checkpoints avoid pure-replay costs.
 
 ### DU-011 Command → events write path
@@ -78,9 +78,11 @@ Critical persistence and runtime-owned outbound-record creation SHALL happen at 
 suspension/eviction — never in shutdown or deactivation hooks (best-effort cleanup only).
 
 ### DU-022 Serialized execution across processes
-The per-instance serialized guarantee (CR-040) SHALL hold across process restarts and
-concurrent hosts, enforced minimally by expected-version (optimistic) append; an optional
-lease/ownership layer MAY strengthen it for multi-node (DU-060).
+Each advancement SHALL require a live DU-060 grant. The provider SHALL check boot, epoch,
+expiry, control revision, pending intents, generation, position, workflow and attempt deadlines,
+exact dispatch or obligation and expected stream version under the same exclusion as mutation.
+A delayed write after takeover fails even if the version is unchanged. An already serialized
+commit stands. Reconcile an unknown reply by exact decision identity before any reentry.
 
 ## 6.4 Inbox / outbox
 
@@ -206,16 +208,19 @@ EV-012; it does not depend on or observe whether progression happened inline.
 A durable business-step context SHALL expose one runtime-created `StepOperationId` for its
 logical visit and a separate positive `AttemptNumber`. `AttemptNumber` is the ordinal of one
 durable retry-policy attempt, not a count of physical CLR invocations. Before the first physical
-invocation of that attempt, the runtime SHALL commit or deterministically derive the operation ID,
+invocation of that attempt, the runtime SHALL commit the operation ID,
 attempt ordinal, any absolute attempt deadline, and the in-flight dispatch marker. If a host is lost before a winning transition
-commits, recovery re-invokes the same attempt coordinate without consuming another `maxAttempts`
+commits, recovery checks controls, deadlines, the journal and protected stop evidence first.
+Permitted redispatch uses a fresh physical ID and the same attempt coordinate without consuming another `maxAttempts`
 slot or resetting its deadline. Only a committed retry transition after a retryable failure or
 timeout advances `AttemptNumber`; consequently `maxAttempts = 1` still permits at-least-once crash
 replay of attempt one but permits no second policy attempt. The operation ID survives retry,
 timeout reconciliation, replay, expected-version conflict, process replacement, and competing
 drivers; a new loop visit, item, branch, or continue-as-new generation receives a new ID.
 Application adapters MAY use that ID to implement idempotent create-or-observe calls. OrcaCore
-guarantees stable identity and at-least-once invocation, not exactly-once external effects.
+guarantees stable identity. At-least-once invocation assumes continued eligibility, recovery
+and any required stop evidence. A fenced dispatch can expire before entry. Effects may be
+absent or repeated.
 
 An external watcher reports a normalized event through the ordinary typed event-delivery
 surface and reuses one caller-stable `EventId` for redelivery of the same logical report.
@@ -224,23 +229,27 @@ Inbox deduplication and DU-055 progression apply regardless of which host accept
 and job-system policy types are deferred; no v1 runtime facade or protocol placeholder exposes
 them. Kubernetes/AWS/job integration belongs to an outward companion project (PR-005, JS-003).
 
-## 6.8 Multi-node direction (advanced)
+## 6.8 Durable host distribution
 
 ### DU-060 Ownership model
-Single-host correctness relies on optimistic append (DU-022). "Multi-node execution" here
-means concurrent multi-mutator execution of **one** logical instance across hosts; when
-introduced it SHALL define explicit per-instance ownership (time-bound leases or partition
-ownership) preserving one-logical-mutator across hosts, with tests for duplicate-activation
-defense. Until then, single-instance multi-node execution is out of scope and SHALL be
-documented as such.
+Create one authority record per store incarnation and stream InstanceId. Bind the governance
+partition immutably and reject incompatible writers. Every acquisition, including same-host
+reacquisition, increments an unreusable epoch. Compare revision and authoritative provider
+time after locking. Expiry is exclusive. Persist a time floor or retire the epoch before
+reporting expiry. Never revive on clock rollback, compaction, rollover or release. Isolate
+old writers and establish a fresh store incarnation on restore.
 
-Amendment (R14, spec 16 DR-035): **independent-instance distribution** — multiple hosts
-running the same durable lane driver against one store, distributing work across *distinct*
-instances via claim-based pumps (timers, outbox, continuation) with expected-version append
-as the cross-process guard — is permitted and is NOT the out-of-scope case above. It carries
-no per-instance ownership; hot single-instance contention across hosts is resolved by
-conflict-retry, not ownership. Cluster-wide single activation of one instance remains the
-Orleans host's territory.
+Renew only a responsive owner observing controls. Uncertain authority stops dispatch and
+signals local attempts. Never hold provider locks over user work. Persist recovery wakes and
+scan abandoned in-flight work independently of pump claims. Cold waits release the grant.
+Distribution is per instance and allows concurrent unrelated workflows. One shared InMemory
+store provides only development scope.
+
+For DU-020/021/030–032/053–056, compatible start replay, callback-only ingress and outbox
+delivery preserve their distinct atomic identities. No claim authorizes execution. Durable
+acceptance includes the routing or start obligation. A definition-less host leaves a wake
+for a compatible peer. The current owner verifies the exact staged definition and plan at
+first lookup before entering business code, including cold and DAG child activation.
 
 ## 6.9 Durable inspection
 

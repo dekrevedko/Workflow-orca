@@ -291,3 +291,10 @@ unjoined-process guarantee is introduced; all existing deferred entries remain.
 The existing preview.3 release/native evidence is unchanged. Task 3 owns behavior-
 first source, codec/baselines, stored durable-byte witnesses, package consumer,
 six native cells, full lanes and ReSharper. Push/PR/merge/release remain later gates.
+
+## Instance ownership scope
+
+CR-040 and DU-060 select fenced instance execution in the durable lane host. The Orleans
+host remains optional. Cross-host ephemeral recovery, arbitrary user-code preemption,
+live schema migration and exactly-once external effects remain outside this contract.
+Qualification and support decisions are separate from contract adoption.

@@ -479,3 +479,11 @@ bounded diagnostic identity/provenance policies remain. True aggregates carry
 ordered detached causes, and late timeout/cancel losers do not replace the elected
 failure. A passive settlement receipt emits no new post-Completed diagnostic and
 does not turn retirement-cleanup diagnostics into physical work. See MG-070/071.
+
+## Execution owner evidence
+
+Measure grants, renewals, expired takeovers, stale rejections, lock waits, wake backlog,
+control delivery, election, physical return and disposition latency separately. Distinguish
+unknown activity from confirmed death. Correlate decisions and dispatches in bounded
+diagnostics without payloads or identities in metric dimensions. A lost notification
+must be observable without becoming a workflow failure.

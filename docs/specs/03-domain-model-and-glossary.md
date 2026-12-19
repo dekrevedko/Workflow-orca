@@ -422,3 +422,13 @@ The 2026-10-25 catalogue amendment makes the existing sealed product strong-stri
   not substitute for physical proof. MG-070/071 and CR-014/016 govern this amendment.
 
 **Workflow value representation.** A boundary captures the fixed-codec bytes for the declared type. A faithful detached value re-encodes to exactly those bytes, including ordered collections. Application equality and unencoded CLR members do not define this representation.
+
+## Instance execution authority
+
+A turn is one bounded, non-reentrant decision interval for one workflow. A local activation
+identifies a live reader, including its incarnation. A durable execution grant binds a store
+incarnation and workflow stream InstanceId to a boot identity and an increasing epoch.
+Generation, partition settings and definition version do not subdivide the key. A physical
+dispatch identifies one invocation under that grant. Its activity record and return receipt
+carry evidence only. A resource ticket reserves business capacity. A queue claim assigns
+delivery work. Neither confers permission to advance a workflow. See CR-040, DU-060 and DR-035.

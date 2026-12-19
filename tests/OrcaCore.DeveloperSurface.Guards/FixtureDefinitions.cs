@@ -80,22 +80,53 @@ internal static class OpenSpec24History
             throw new InvalidDataException($"Unexpected OpenSpec content at {path}: {actual}, expected {expected}.");
     }
 
+    // The migration's predecessor checks require its exact input. Verify both sides
+    // of each later edit. The ownership rows themselves are read from the live specs.
+    private sealed record Undo(int Start, int Length, string Previous);
+    private sealed record Amendment(string Current, string Original, Undo[] Edits);
+    private static readonly Lazy<Dictionary<string, Amendment>> Amendments = new(() =>
+    {
+        const string name = "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/instance-owner-canonical.json";
+        var text = ReadLive(Path.Combine(Root, name));
+        Verify(name, text, "2ff8bd5b26040a4eec884f7d7216048b736ed27a026cdce026ac293a52ac4ac4");
+        return JsonSerializer.Deserialize<Dictionary<string, Amendment>>(text)!;
+    });
+
+    internal static string BeforeOwnership(string path, string live)
+    {
+        if (!Amendments.Value.TryGetValue(path, out var amendment)) return live;
+        Verify(path, live, amendment.Current);
+        foreach (var edit in amendment.Edits)
+            live = live.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.Previous);
+        Verify(path, live, amendment.Original);
+        return live;
+    }
+
     internal static string ReadAllText(string path)
     {
-        if (Path.GetFileName(path) != "spec.md") return File.ReadAllText(path);
+        if (Path.GetFileName(path) != "spec.md")
+        {
+            var documentPath = Path.GetRelativePath(Root, path).Replace('\\', '/');
+            if (Amendments.Value.ContainsKey(documentPath))
+                return BeforeOwnership(documentPath, ReadLive(path));
+            return File.ReadAllText(path);
+        }
         var relative = Path.GetRelativePath(Root, path).Replace('\\', '/');
         return Documents.Value.TryGetValue(relative, out var document)
-            ? Reconstruct(relative, document, ReadLive(path))
-            : File.ReadAllText(path);
+            ? Reconstruct(relative, document, BeforeOwnership(relative, ReadLive(path)))
+            : BeforeOwnership(relative, ReadLive(path));
     }
 
     internal static byte[] ReadAllBytes(string path)
     {
         var relative = Path.GetRelativePath(Root, path).Replace('\\', '/');
-        if (!Documents.Value.TryGetValue(relative, out var document)) return File.ReadAllBytes(path);
+        if (!Documents.Value.TryGetValue(relative, out var document))
+            return Amendments.Value.ContainsKey(relative)
+                ? System.Text.Encoding.UTF8.GetBytes(BeforeOwnership(relative, ReadLive(path)))
+                : File.ReadAllBytes(path);
         var bytes = File.ReadAllBytes(path);
         var live = new System.Text.UTF8Encoding(false, true).GetString(bytes);
-        return System.Text.Encoding.UTF8.GetBytes(Reconstruct(relative, document, live));
+        return System.Text.Encoding.UTF8.GetBytes(Reconstruct(relative, document, BeforeOwnership(relative, live.ReplaceLineEndings("\n"))));
     }
 
     private static string ReadLive(string path) =>
@@ -136,7 +167,7 @@ internal static class OpenSpec24History
     {
         foreach (var (path, document) in Documents.Value)
         {
-            var live = ReadLive(Path.Combine(Root, path));
+            var live = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
             var prior = Reconstruct(path, document, live);
             // A retained historical document must never be accepted in place of the live spec.
             Xunit.Assert.Throws<InvalidDataException>(() => Reconstruct(path, document, prior));
@@ -145,6 +176,7 @@ internal static class OpenSpec24History
                 var capability = path.Split('/')[4];
                 var canonical = File.ReadAllText(Path.Combine(Root, "openspec", "specs", capability, "spec.md"))
                     .ReplaceLineEndings("\n");
+                canonical = BeforeOwnership($"openspec/specs/{capability}/spec.md", canonical);
                 if (Requirement(canonical, edit.Heading) != Requirement(live, edit.Heading))
                     throw new InvalidDataException($"Superseded delta diverged from its approved successor in {path}");
             }

@@ -2,41 +2,10 @@
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
   "recordCount": 312,
-  "recordBytes": 81596,
-  "recordSha256": "d09a02c240e97353e2382d7c6f5a4b2e03aa850c1d3f138030a80b7fd78f1bf0",
-  "semanticApprovalEligible": false,
-  "pendingCanonicalOperations": [
-    {
-      "capability": "durable-persistence-and-outbox",
-      "count": 4,
-      "turnsGreenChange": "serialize-workflow-instance-execution",
-      "turnsGreenTask": "1.4"
-    },
-    {
-      "capability": "durable-runtime",
-      "count": 5,
-      "turnsGreenChange": "serialize-workflow-instance-execution",
-      "turnsGreenTask": "1.4"
-    },
-    {
-      "capability": "management-and-querying",
-      "count": 2,
-      "turnsGreenChange": "serialize-workflow-instance-execution",
-      "turnsGreenTask": "1.4"
-    },
-    {
-      "capability": "quality-and-verification",
-      "count": 1,
-      "turnsGreenChange": "serialize-workflow-instance-execution",
-      "turnsGreenTask": "1.4"
-    },
-    {
-      "capability": "state-driven-runtime",
-      "count": 3,
-      "turnsGreenChange": "serialize-workflow-instance-execution",
-      "turnsGreenTask": "1.4"
-    }
-  ],
+  "recordBytes": 82362,
+  "recordSha256": "199e38bfb5a7fe6fd4601f4872cd8847b0974447e84eb6ea7eb4e78566a50911",
+  "semanticApprovalEligible": true,
+  "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -276,8 +245,8 @@
   "capabilityDirectoryCount": 82,
   "capabilityDirectoryBytes": 6665,
   "capabilityDirectorySha256": "ea26847fba65eacb8e68a1b20678941cb667424e8ca15a49a51d8f073387700e",
-  "artifactPath": "openspec/changes/serialize-workflow-instance-execution/artifacts/pending-openspec-provenance-2026-12-19.md",
-  "artifactNormalizedSha256": "f1299144e94cb82643545e54312dcf08ac4decb60cea88895d739803bdea1b52",
+  "artifactPath": "openspec/changes/serialize-workflow-instance-execution/artifacts/sync-openspec-provenance-2026-12-19.md",
+  "artifactNormalizedSha256": "c9c970d0571e8eeb19fb910a80802a304c38ff3d5212b577c0e80edee53a6081",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

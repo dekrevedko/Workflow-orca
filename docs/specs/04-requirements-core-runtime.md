@@ -280,20 +280,21 @@ definite cleanup or quarantine without waiting forever for token-ignoring bodies
 
 `WithStepTimeout` SHALL establish one absolute deadline before dispatch for a retry-policy attempt
 coordinate, including any uncertain host-loss redispatch under that coordinate. Durable mode SHALL
-persist that deadline; ephemeral mode SHALL retain it only for the in-memory run. Reaching the
+persist that deadline; ephemeral mode SHALL retain it only for the in-memory run. Subject to CR-030, reaching the
 deadline before a winning result wins the timeout race, fences and discards that attempt copy,
 and reports `StepAttemptTimeoutException`; a remaining retry
-keeps `StepOperationId`, commits the next `AttemptNumber`, and receives a new deadline. A timed-out
+keeps `StepOperationId`, commits the next `AttemptNumber`, and receives a new deadline only at dispatch admission. A timed-out
 body may
 continue physically if it ignores its token, retaining its physical step-throttle/transient slot
-until return, but it has no commit authority. Timeout uses runtime timers and `TimeProvider`, is
-not defined by Polly, and never proves protected external work stopped.
+until return, but it has no commit authority. Local scheduling uses runtime timers and `TimeProvider`. Durable elections use provider time
+under exclusion. Polly does not decide timeout. Timeout never proves external work stopped.
 
 Inside a durable lease scope, a timeout/ambiguous submit/recovered in-flight attempt moves the
 live lexical obligation to capacity-reserving `AmbiguousHeld` while retaining the same
 `StepOperationId`, `LeaseProtectionToken`, exact tickets, and units. A later retry SHALL NOT start
 in the same process until a token-ignoring prior body returns; host-loss recovery MAY redispatch
-the same attempt coordinate and identities because the old process body is gone. Retry success alone SHALL NOT erase
+the same attempt coordinate and identities only with trusted proof of return, process death
+or a resource fence excluding stale protected action under the retained token. Retry success alone SHALL NOT erase
 ambiguity. Ambiguous exit, exhaustion, cancellation, workflow deadline, forced termination, or
 abandonment transfers to `Quarantined` before progression, and only trusted stop/fence proof may
 release it.
@@ -309,7 +310,7 @@ count of physical CLR dispatches. Durable mode SHALL commit the operation ID, at
 optional absolute attempt deadline, and in-flight dispatch marker before dispatch. Uncertain
 host-loss replay reuses that same coordinate and deadline and MAY physically redispatch without consuming another attempt;
 only a committed retry transition increments the coordinate. If the persisted attempt deadline
-has expired during recovery, the runtime records that same attempt as timed out before dispatch
+has expired during recovery and no higher priority decision applies under CR-030, the runtime records that same attempt as timed out before dispatch
 and either commits the next retry coordinate or exhausts the existing budget. This remains true
 when `maxAttempts == 1`: uncertain redispatch reuses attempt one and never creates attempt two.
 Ephemeral mode uses the same public shape without claiming crash survival. `AttemptNumber` remains
@@ -351,12 +352,21 @@ The public `WorkflowInstanceStatus` set in both modes SHALL be `Pending`, `Runni
 `Completed`, `Failed`, `TimedOut`, `Cancelled`, and `Terminated` are immutable terminal states;
 v1 never reopens them. `Paused` and `Parked` are not first-release public statuses.
 
+At the serialized decision point both modes SHALL honor a prior final election through
+cleanup, then a due workflow deadline, termination, an accepted graceful request, a due
+step deadline and an eligible result, in that order. Equality is due. Cancellation suppresses
+an unelected step timeout even if overdue, and suppresses an already scheduled retry.
+A prior elected final failure stands. From `CancellationRequested` the permitted final
+transitions are `Cancelled`, `Terminated` and `TimedOut` (workflow deadline only).
+Retain the absolute workflow wake until final election. Persist any pending final decision
+with its exact cleanup intent before publishing one terminal status, fact and notice.
+
 ### CR-031 Terminal behavior is precise
 The behaviors of the terminal paths are:
 
 - **Cancellation request (graceful, both modes).** `RequestCancellationAsync` commits
   `CancellationRequested` when work remains, signals in-flight steps via `CancellationToken`,
-  cancels active runtime waits/timers, and eventually commits `Cancelled` once definite cleanup
+  cancels ordinary waits and timers, and subject to CR-030 and MG-010 commits `Cancelled` once definite cleanup
   or required `AmbiguousHeld -> Quarantined` lease transfer is recorded before progression.
   Repeated requests are idempotent.
 - **Terminate (forced, both modes).** Immediate operator stop: no cooperative wait for
@@ -398,25 +408,28 @@ observable.
 For a given `InstanceId`, committed state transitions SHALL appear in a single serial order.
 Concurrent commands/events/branch completions racing on one instance SHALL resolve into an
 outcome equivalent to some valid sequential ordering. This guarantee holds in both modes and
-across all features.
+across all features. Only the current owner selects fibers, authorizes dispatch and accepts outcomes.
+There may be no owner while idle. Owner identity is independent of thread affinity.
 
 ### CR-041 Enforcement layering
-- Ephemeral / single host: per-instance serialization primitive (lock or mailbox).
-- Durable: optimistic concurrency on the persisted version/epoch as the minimum
-  cross-provider correctness boundary (expected-version append in the event-driven core).
-- Future multi-node: optional per-instance execution lease layered on top.
-The enforcement mechanism is an implementation choice; the observable guarantee is not.
+Ephemeral execution SHALL use one process-local reader per active instance with atomic
+enqueue and retirement. Keep state and physical settlement pins alive across idle handoff.
+Durable execution SHALL additionally require provider-fenced ownership and expected
+version on advancement (DU-022). Neither reader may await user code or user cancellation
+callbacks while holding the decision turn. Control and return work SHALL remain serviceable
+when ordinary queues or dispatch slots are full. Yield after a bounded quantum.
 
 ### CR-042 Non-reentrancy by default
 While an instance is executing, new commands/events for the same instance SHALL be queued,
 retried, or rejected per explicit policy — never interleaved. Reentrancy, if ever offered,
-is a separate advanced feature.
+is a separate advanced feature. Control, deadline and return turns SHALL remain serviceable while
+a detached invocation is active. No other unfenced business invocation may enter that instance.
 
 ### CR-043 Atomic transitions
 Each accepted mutation SHALL commit atomically. Every attempt operates on a codec-detached copy;
 failed, timed-out, fenced, or late attempts MUST NOT partially advance observable state. Only
-one successful attempt owns the winning state/position commit. Concurrency conflicts SHALL
-produce retry, no-op, or rejection per explicit policy. After a crash, recovery restores the
+one successful attempt owns the winning state/position commit. A version conflict SHALL reload and revalidate the prepared decision without repeating author
+code solely due to the conflict. A stale owner must leave the driver. After a crash, recovery restores the
 last committed state plus the persisted operation/attempt coordinate and optional attempt
 deadline; an uncertain dispatch is replayed under CR-019 without inventing another retry attempt.
 

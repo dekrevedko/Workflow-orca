@@ -406,3 +406,30 @@ Ordinary relational mutations read live registrations and any exact identity the
 Maintenance scans bounded pages past protected poison and active claims, then rechecks expiry and
 ownership before removing eligible rows. Expired registrations occupy no live slots.
 [Provider admission requirement](../../openspec/specs/durable-persistence-and-outbox/spec.md#requirement-dag-observer-admission-is-bounded-per-run)
+
+## Execution authority and provider transactions (DU-022/060, DR-035/038)
+
+Use a fresh schema with a protocol version, digest validation and indexed expiry discovery.
+Reject incompatible workers before admission, including callback-only and maintenance
+writers. Run PostgreSQL and experimental SQL Server proof schedules separately. InMemory
+serializes only within a shared development store. Restore requires writer isolation and
+a new store incarnation. No live upgrade or mixed protocol is supported.
+
+Each transaction SHALL acquire the applicable keys in this order.
+
+1. Shared route, start binding and fanout keys in canonical order.
+2. All affected instance authorities sorted by stream key.
+3. Workflow records in key order.
+4. Governance partition and then exact claim and receipt records.
+
+Discover affected keys before acquiring mutation locks. Release and restart if any earlier
+key, partition revision, ticket generation, membership or affected FIFO prefix changes.
+Apply this order to release, renewal, promotion, resize, reconciliation and management.
+Condition every workflow decision in the transaction making it durable. A preliminary
+read or separate session cannot authorize the write. Release no capacity by elapsed time.
+
+Timers, continuations and outbox records SHALL use distinct unexpired claim attempts for
+disposition. Reject advanced unfenced scheduling, claim, completion and release on the new
+schema, including ITimerScheduler.ScheduleAsync upserts that clear claims. Never infer the
+latest handle from TimerId. Interrupted drains release unfinished attempts conditionally
+or leave each discoverable after bounded expiry. A busy signal cannot retire the last wake.
