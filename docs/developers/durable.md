@@ -80,14 +80,20 @@ correlation per job and send one direct event per job with a distinct stable
 event ID. At most one job can park on the shared recall key.
 [Wait ownership examples](../../tests/OrcaCore.Integration.Tests/CurrentSurface/WaitOwnershipTests.cs)
 
-## Upgrade a PostgreSQL worker fleet
+## Cut over to the new PostgreSQL schema
 
-Migration `002_opaque_identifiers` preserves the original text keys and changes
-their indexes. It links each fanout target to its root acceptance sequence.
-Stop old writers before the upgrade. Old binaries omit the new required
-sequence when inserting fanout targets. Back up the store, allow time for
-index rebuilds and verify both migration journal entries before serving traffic.
-A rollback to an older writer requires restoring a compatible store.
+Use a fresh schema for this candidate. The initial schema keeps full text
+identifiers, indexes them by hash with equality rechecks, and links each
+fanout target to its root acceptance sequence. A worker opening the earlier
+`001_initial` journal will reject its digest before processing work.
+Never rewrite that journal to bypass the check.
+
+Follow the [cutover checklist](../v1-acceptance-checklist.md). Drain and
+fence the previous deployment with its original binaries, preserve its backup
+and verify the new schema before switching traffic. Keep a single worker
+version per store. Restore backups with the exact build that wrote them.
+Allow one additional non-pooled PostgreSQL session per worker for step
+ownership. Session locks require a stable backend connection.
 
 ## Handle delivery and failures
 

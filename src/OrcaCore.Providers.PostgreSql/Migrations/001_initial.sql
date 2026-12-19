@@ -37,7 +37,10 @@ create table if not exists orcacore_checkpoints (
 create sequence if not exists orcacore_inbox_delivery_sequence;
 
 create table if not exists orcacore_inbox (
-    event_id text primary key,
+    -- Exclusion rechecks text equality on hash collisions. No opaque key
+    -- needs to fit into a single B-tree entry.
+    event_id text not null,
+    constraint orcacore_inbox_event_identity exclude using hash (event_id with =),
     instance_id uuid null,
     envelope_fingerprint text not null,
     state text not null,
@@ -56,7 +59,7 @@ create table if not exists orcacore_inbox (
     payload_content_type text null,
     payload bytea null,
     route_key text null,
-    acceptance_sequence bigint not null default nextval('orcacore_inbox_delivery_sequence'),
+    acceptance_sequence bigint primary key default nextval('orcacore_inbox_delivery_sequence'),
     accepted_at timestamp with time zone not null default '1970-01-01 00:00:00+00',
     poison_code text null,
     poison_detail text null,
@@ -68,26 +71,28 @@ alter sequence orcacore_inbox_delivery_sequence
     owned by orcacore_inbox.acceptance_sequence;
 
 create index if not exists ix_orcacore_inbox_pending_route_order
-    on orcacore_inbox (route_key, state, acceptance_sequence, event_id);
+    on orcacore_inbox using hash (route_key);
 
 create index if not exists ix_orcacore_inbox_received_order
-    on orcacore_inbox (state, acceptance_sequence, event_id)
+    on orcacore_inbox (state, acceptance_sequence)
     include (handoff_failure_count, handoff_retry_not_before);
 
 create index if not exists ix_orcacore_inbox_handoff_retry
-    on orcacore_inbox (state, handoff_retry_not_before, acceptance_sequence, event_id)
+    on orcacore_inbox (state, handoff_retry_not_before, acceptance_sequence)
     where handoff_failure_count > 0;
 
 create index if not exists ix_orcacore_inbox_pending_start
-    on orcacore_inbox (route_kind, start_idempotency_key, state, acceptance_sequence, event_id);
+    on orcacore_inbox using hash (start_idempotency_key);
 
 create table if not exists orcacore_inbox_routes (
-    route_key text primary key,
+    route_key text not null,
+    constraint orcacore_route_identity exclude using hash (route_key with =),
     revision bigint not null
 );
 
 create table if not exists orcacore_inbox_fanout_targets (
-    event_id text not null references orcacore_inbox(event_id),
+    event_id text not null,
+    root_sequence bigint not null references orcacore_inbox(acceptance_sequence),
     instance_id uuid not null,
     state text not null,
     route_key text not null,
@@ -96,15 +101,18 @@ create table if not exists orcacore_inbox_fanout_targets (
     poison_detail text null,
     handoff_failure_count integer not null default 0,
     handoff_retry_not_before timestamp with time zone null,
-    primary key (event_id, instance_id),
+    primary key (root_sequence, instance_id),
     unique (acceptance_sequence)
 );
 
+create index if not exists ix_orcacore_fanout_event
+    on orcacore_inbox_fanout_targets using hash (event_id);
+
 create index if not exists ix_orcacore_inbox_fanout_pending_route_order
-    on orcacore_inbox_fanout_targets (route_key, state, acceptance_sequence, event_id, instance_id);
+    on orcacore_inbox_fanout_targets using hash (route_key);
 
 create index if not exists ix_orcacore_inbox_fanout_received_order
-    on orcacore_inbox_fanout_targets (state, acceptance_sequence, event_id, instance_id)
+    on orcacore_inbox_fanout_targets (state, acceptance_sequence, instance_id)
     include (handoff_failure_count, handoff_retry_not_before);
 
 create index if not exists ix_orcacore_inbox_fanout_handoff_retry
@@ -112,12 +120,12 @@ create index if not exists ix_orcacore_inbox_fanout_handoff_retry
         state,
         handoff_retry_not_before,
         acceptance_sequence,
-        event_id,
         instance_id)
     where handoff_failure_count > 0;
 
 create table if not exists orcacore_start_idempotency (
-    idempotency_key text primary key,
+    idempotency_key text not null,
+    constraint orcacore_start_identity exclude using hash (idempotency_key with =),
     instance_id uuid not null,
     definition_id uuid not null,
     definition_version integer not null,
@@ -126,7 +134,8 @@ create table if not exists orcacore_start_idempotency (
 );
 
 create table if not exists orcacore_pending_start_intents (
-    start_idempotency_key text primary key,
+    start_idempotency_key text not null,
+    constraint orcacore_intent_identity exclude using hash (start_idempotency_key with =),
     definition_id uuid not null,
     definition_version integer not null,
     workflow_input_content_type text not null,
@@ -198,7 +207,7 @@ create table if not exists orcacore_active_wait_projections (
 );
 
 create index if not exists ix_orcacore_active_wait_lookup
-    on orcacore_active_wait_projections (event_name, event_contract_version, correlation_id);
+    on orcacore_active_wait_projections using hash (correlation_id);
 
 create table if not exists orcacore_timers (
     timer_id uuid primary key,

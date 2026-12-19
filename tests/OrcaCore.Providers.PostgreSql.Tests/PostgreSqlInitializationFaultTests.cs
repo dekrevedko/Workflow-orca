@@ -13,8 +13,7 @@ namespace OrcaCore.Providers.PostgreSql.Tests;
 [Trait(Traits.Container, "PostgreSql")]
 public sealed class PostgreSqlInitializationFaultTests
 {
-    private const string OpaqueDigest = "e6e17dd23eb94f6f47f3fff1ef4c498ae79fe6a70923be31f60630354f40b139";
-    private const string ReviewedDigest = "09b689c3886cfebc4be682c404f27104721eda4a893e0bb65e64146e61f8f000";
+    private const string ReviewedDigest = "6095b55e32842a712a9870e9822ea7b37dc3efd39e8a8f7f00bd40f6cfd0d202";
     [Fact]
     public async Task AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork()
     {
@@ -22,7 +21,7 @@ public sealed class PostgreSqlInitializationFaultTests
         deadline.CancelAfter(TimeSpan.FromMinutes(2)); var token = deadline.Token;
         await using var database = Database(); await database.StartAsync(token);
         var connectionString = database.GetConnectionString();
-        var expected = PostgreSqlWorkflowStoreMigrations.All[0];
+        var expected = Assert.Single(PostgreSqlWorkflowStoreMigrations.All);
         Assert.Equal("001_initial", expected.MigrationId);
         Assert.Equal(ReviewedDigest, expected.ContentHash);
         async Task<SortedDictionary<string, string[]>> Frame()
@@ -134,11 +133,9 @@ public sealed class PostgreSqlInitializationFaultTests
             SchemaEqual(expected, actual);
             await SchemaControl(controller, schema, expected, token);
             var journal = await RowsAsync(controller, "select migration_id,content_hash from p03_target.orcacore_schema_migrations", schema, token);
-            var hashes = journal.Select(row => JsonSerializer.Deserialize<JsonElement>(row)).ToDictionary(
-                item => item.GetProperty("migration_id").GetString()!, item => item.GetProperty("content_hash").GetString());
-            Assert.Equal(2, hashes.Count);
-            Assert.Equal(ReviewedDigest, hashes["001_initial"]);
-            Assert.Equal(OpaqueDigest, hashes["002_opaque_identifiers"]);
+            var migration = JsonSerializer.Deserialize<JsonElement>(Assert.Single(journal));
+            Assert.Equal("001_initial", migration.GetProperty("migration_id").GetString());
+            Assert.Equal(ReviewedDigest, migration.GetProperty("content_hash").GetString());
             var cold = await ColdUsableAsync(s => s.AddOrcaCorePostgreSqlDurableProvider(new(database.GetConnectionString(), schema)), token);
             Emit(new { provider = "PostgreSql", schedule, holder, namespaceId, samples, nativeErrors, journal, schema = actual,
                 reference = expected, cold, startsJoined = true, schemaControl = "required index absent rejected, restored accepted" });
@@ -175,9 +172,8 @@ public sealed class PostgreSqlInitializationFaultTests
 
     private static void AssertDeclarations(SortedDictionary<string, string[]> catalog)
     {
-        var migrations = PostgreSqlWorkflowStoreMigrations.All;
-        Assert.Equal(new[] { ReviewedDigest, OpaqueDigest }, migrations.Select(m => m.ContentHash));
-        var sql = string.Join("\n", migrations.Select(m => m.Sql));
+        var sql = Assert.Single(PostgreSqlWorkflowStoreMigrations.All).Sql;
+        Assert.Equal(ReviewedDigest, Assert.Single(PostgreSqlWorkflowStoreMigrations.All).ContentHash);
         var tables = Regex.Matches(sql, @"create table if not exists (\w+)", RegexOptions.IgnoreCase).Select(m => m.Groups[1].Value)
             .Concat(["orcacore_schema_migrations", "orcacore_resource_pools", "orcacore_resource_tickets", "orcacore_resource_waiters", "orcacore_resource_expired_tickets", "orcacore_resource_audit"]).Order().ToArray();
         var indexes = Regex.Matches(sql, @"create (?:unique )?index if not exists (\w+)", RegexOptions.IgnoreCase).Select(m => m.Groups[1].Value)

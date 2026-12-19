@@ -986,34 +986,35 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
 
 
     [Fact]
-    public async Task Issue86_UpgradesJournaledRoutesAndFanoutWithoutChangingTheirIdentities()
+    public async Task Issue86_RejectsTheEarlierJournalWithoutModifyingItsPendingRoute()
     {
+        const string previousDigest = "09b689c3886cfebc4be682c404f27104721eda4a893e0bb65e64146e61f8f000";
         var token = TestContext.Current.CancellationToken;
         await using var connection = new NpgsqlConnection(container.GetConnectionString());
         await connection.OpenAsync(token);
-        await using var create = new NpgsqlCommand("create schema upgrade; set search_path to upgrade", connection);
+        await using var create = new NpgsqlCommand("create schema previous; set search_path to previous", connection);
         await create.ExecuteNonQueryAsync(token);
-        var initial = PostgreSqlWorkflowStoreMigrations.All[0];
-        await global::OrcaCore.Providers.PostgreSql.Internal.RelationalMigrationRunner.ApplyAsync(connection, PostgreSqlWorkflowStoreMigrations.Journal, [initial], token);
-        await using var seed = new NpgsqlCommand(
-            """
-            insert into orcacore_inbox(event_id, envelope_fingerprint, state)
-                values ('old', 'original', 'Received');
-            insert into orcacore_inbox_fanout_targets(event_id, instance_id, state, route_key)
-                values ('old', '92383900-72d1-4859-a677-f148b93cdeda', 'Received', 'old-route');
-            insert into orcacore_inbox_routes(route_key, revision) values ('old-route', 72);
+        var journal = PostgreSqlWorkflowStoreMigrations.Journal;
+        await using var seed = new NpgsqlCommand(journal.EnsureJournalSql + "; " + """
+            insert into orcacore_schema_migrations (migration_id, content_hash, applied_at)
+                values ('001_initial', @digest, now());
+            create table orcacore_inbox_routes (route_key text primary key, revision bigint not null);
+            insert into orcacore_inbox_routes values ('old-route', 72);
             """, connection);
+        seed.Parameters.AddWithValue("digest", previousDigest);
         await seed.ExecuteNonQueryAsync(token);
-        await global::OrcaCore.Providers.PostgreSql.Internal.RelationalMigrationRunner.ApplyAsync(connection, PostgreSqlWorkflowStoreMigrations.Journal,
-            PostgreSqlWorkflowStoreMigrations.All, token);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            global::OrcaCore.Providers.PostgreSql.Internal.RelationalMigrationRunner.ApplyAsync(
+                connection, journal, PostgreSqlWorkflowStoreMigrations.All, token));
+        Assert.Contains("content has changed", error.Message, StringComparison.Ordinal);
         await using var read = new NpgsqlCommand(
             """
-            select r.revision from orcacore_inbox_fanout_targets t
-            join orcacore_inbox i on i.acceptance_sequence=t.root_sequence and i.event_id=t.event_id
-            join orcacore_inbox_routes r on t.route_key=r.route_key
-            where i.event_id='old' and i.envelope_fingerprint='original' and t.state='Received'
-              and t.instance_id='92383900-72d1-4859-a677-f148b93cdeda'
+            select revision from orcacore_inbox_routes where route_key='old-route'
+                and (select content_hash from orcacore_schema_migrations) = @digest
+                and to_regclass('previous.orcacore_inbox') is null
             """, connection);
+        read.Parameters.AddWithValue("digest", previousDigest);
         Assert.Equal(72L, await read.ExecuteScalarAsync(token));
     }
 
@@ -1032,11 +1033,12 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
             "select pg_get_serial_sequence('orcacore_inbox', 'acceptance_sequence');");
 
         initialMigrationId.Should().Be("001_initial");
-        migrationCount.Should().Be(2);
-        PostgreSqlWorkflowStoreMigrations.All.Select(m => m.MigrationId).Should()
-            .Equal("001_initial", "002_opaque_identifiers");
+        migrationCount.Should().Be(1,
+            "the unreleased provider must create its complete schema without compatibility migrations");
+        PostgreSqlWorkflowStoreMigrations.All.Should().ContainSingle()
+            .Which.MigrationId.Should().Be("001_initial");
         migrationContentHash.Should().Be(
-            PostgreSqlWorkflowStoreMigrations.All[0].ContentHash,
+            PostgreSqlWorkflowStoreMigrations.All.Single().ContentHash,
             "the journal must identify the exact canonical migration content, not only its reused id");
         inboxDeliverySequence.Should().EndWith("orcacore_inbox_delivery_sequence",
             "dropping the owning inbox table must also remove its greenfield delivery sequence");

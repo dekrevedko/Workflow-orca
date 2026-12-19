@@ -34,8 +34,9 @@ public sealed class PostgreSqlOwnershipTests
             await Task.WhenAll(workers.Select(w => w.StartAsync(ct)));
             await using var connection = new NpgsqlConnection(db.GetConnectionString());
             await connection.OpenAsync(ct);
-            await using var check = new NpgsqlCommand("select count(*) from orcacore_schema_migrations", connection);
-            Assert.Equal(2L, await check.ExecuteScalarAsync(ct));
+            await using var check = new NpgsqlCommand(
+                "select string_agg(migration_id, ',' order by migration_id) from orcacore_schema_migrations", connection);
+            Assert.Equal("001_initial", await check.ExecuteScalarAsync(ct));
             foreach (var worker in workers)
             {
                 var handle = worker.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
