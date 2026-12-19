@@ -36,6 +36,8 @@ small-business transactions and worker replacement](../../docs/developers/real-w
 The database jobs use disposable PostgreSQL 17 containers. To select only the
 console workflows, use `--filter "FullyQualifiedName~RealWorld.WorkflowExamplesTests"`.
 
+The [durable recovery and contention suite](../../docs/developers/real-world-recovery.md) adds real transaction faults, timer and outbox handoffs, retry recovery, and multi-worker load. Its focused run includes tracked red regression tests.
+
 ## Recoverable provisional sources
 
 The project file excludes 115 provisional `[Fact]`/`[Theory]` declarations
