@@ -5,6 +5,35 @@ This is a source review and integration test map. It supplements the
 predate these changes. Each test class below is part of the active
 [application integration suite](../../../../tests/OrcaCore.Integration.Tests/CurrentSurface).
 
+## Why these defects escaped
+
+Three recurring design choices explain several reports each.
+
+1. **The decision and its evidence had different scopes.** A stream version
+   protects one instance. Two invoices with the same correlation can both
+   read an empty subscription set and append successfully to different
+   streams. The shared route must participate in the same commit. A similar
+   mismatch let process-local dictionaries stand in for worker ownership.
+   The regression needs a second writer and an observation between read and
+   commit. Restart alone would miss this race.
+2. **One flag represented multiple points in time.** Retry eligibility,
+   physical step entry, deadline expiry and proof of physical return are
+   distinct facts. A timed-out body can still be writing. The tests keep
+   that body alive, attempt competing work and then let it return. They
+   check both the visible outcome and the capacity that remains unavailable.
+   A successful timeout assertion by itself would miss double admission.
+3. **A convenient representation lost required information.** A set of
+   schemas loses roles, a summary loses nested failure locations and a JSON
+   round trip can omit the same field twice. Compare distinct inputs, query
+   through independent APIs and reopen persisted results. A successful
+   round trip alone cannot establish that different values stay distinct.
+
+These boundaries also limit what the tests prove. The two-host cancellation
+test uses separate service providers and PostgreSQL sessions in one process.
+The package worker-loss drill exercises process death. A clean run of either
+cannot explain the earlier [handoff timeout](handoff.json). Keep the two-host
+invoice drain and the worker-loss drill as separate checks.
+
 ## Which component owns each decision?
 
 | Reports | Design gap and repair | Integration evidence |
@@ -14,22 +43,45 @@ predate these changes. Each test class below is part of the active
 | #83 | Schema collection had separate traversals for fixed branches and dynamic items. The compiler now walks both recursively using the same nested instructions as lowering. | `ItemPublicationTests` checks dispatch from plain, conditional and leased bodies and the location of a rejected serializer. |
 | #84 | A per-instance stream version cannot serialize a subscription shared across instances. Capture the route revision before checking the projection. The append compares both revisions. A racing writer forces a reload. | `WaitOwnershipTests` races eight invoices on both stores. `DurableResumeMetadataTests` deterministically inserts a competitor after an empty ownership read. |
 | #85 | A committed start outlived a thrown registration error. Commit the failure at the observed position before returning ambiguity. A stale observation must reload. A rejected sibling set cannot leave one branch parked. | `WaitOwnershipTests` delivers a second payment before key replay, then checks the failed owner and pending inbox. |
-| #86 | PostgreSQL B-tree keys included arbitrary text and expanded routes. Migration 002 retains the text, uses hash exclusion constraints with full equality, and references the numeric root acceptance sequence from fanout targets. | `PostgreSqlOwnershipTests` uses high-entropy keys sharing long prefixes. Provider certification also upgrades an existing 001 target and checks its route revision. |
+| #86 | PostgreSQL B-tree keys included arbitrary text and expanded routes. The initial schema retains the text, uses hash exclusion constraints with full equality, and references the numeric root acceptance sequence from fanout targets. | `PostgreSqlOwnershipTests` uses high-entropy keys sharing long prefixes. Provider certification rejects the earlier journal digest and verifies that the pending route survives unchanged. |
 | #87 | A process-local initialization gate cannot serialize DDL from other workers. Every schema owner takes the same transaction-scoped PostgreSQL lock. The journal and migration changes publish together. | `PostgreSqlOwnershipTests` boots three workers twice. Native initialization tests require both blocked workers to become ready and reject journal drift. |
 | #89 | Waiting for a start-key lock could invalidate the earlier event lookup. Recheck the event under that lock before classifying the binding. | `PostgreSqlOwnershipTests` races eight pairs, replays both envelopes and exercises an incompatible start with a distinct event. |
 | #91 | A human-readable summary cannot represent ordered causes, item indices or arbitrary code punctuation. Read the matching version of the failed root checkpoint through the existing failure mapper. Retain summary fallback for older or pre-checkpoint failures. | `FailureBoundaryTests` verifies snapshot, output query and output exception before and after reopening. |
 | #92, #95, #111 | Root and item execution disagreed on business exceptions and cancellation. Classify at the author call, preserve domain codes, and keep engine cancellation separate. Replace invalid diagnostic characters before durable failure serialization. | `FailureBoundaryTests` covers returned and thrown errors, unexpected I/O, locally cancelled operations, NUL and malformed UTF-16. |
 | #101, #102 | Rollover preserved the deadline field while replay deleted its timer. Timer state now distinguishes instance and generation lifetime. A matched root resume is consumed atomically with replacement. Live descendants and leases still prevent rollover. | `GenerationBoundaryTests` checks idle expiry after replacement, repeated direct approval, and delayed rollover. |
 | #120 | Snapshot membership and active subscription ownership are separate. An already targeted copy is consumed in the registration append without parking. EV-011 still prohibits two parked owners of the same key. | `WaitOwnershipTests` inserts a newer exclusive subscriber before two earlier recipients reach the wait, then checks replay and a separate correlation delivery. |
+| #88, #93, #97, #99, #100, #103 | The start facade serialized unrelated work, yet a concurrent driver could reenter a single attempt. Separate per-instance admission from the step throttle. Recheck stream position at physical entry and elect a timeout independently of a synchronous prefix. | `DurableDispatchTests` covers key replay, unrelated starts, throttle contention, duplicate entry and synchronous stalls. |
+| #90 | An in-process step dictionary cannot establish that a remote worker has stopped. The PostgreSQL provider holds an instance advisory lock on a worker session. The active worker watches committed request status and signals the specific attempt. Cancellation finalization waits for the owner to return or the session to disappear. | `RemoteCancellationTests` checks two independent service providers and a local control with real transactions, then simulates loss of the lock session. |
+| #94, #118 | A deadline queued behind a running body cannot interrupt it. Both engines apply the earlier workflow or attempt deadline to the active body. The ephemeral interpreter also checks the workflow deadline between instructions. | `DeadlineDispatchTests` checks cooperative cancellation, chains, loops, item entry, repeated hosts and terminal state after physical return. |
+| #96, #117 | A sleeping retry previously consumed its attempt timeout before admission. Persist eligibility separately from the attempt deadline, and give freshly admitted timed work a dispatch turn. | `DurableDispatchTests` records retry times and item order. |
+| #98 | Only a pending leased retry needs the previous body to stop before another attempt. Fence an exhausted timeout immediately and retain ambiguous capacity. An empty throttle owns no transferable slot. | `DeadlineDispatchTests` blocks a leased body past the timeout, checks the next invoice cannot enter, then verifies the late result is fenced. |
+| #104, #107, #108 | A worker missing a version cannot declare that a different version is invalid. A parked diagnostic belongs to operations, and a timed-out wait retains its authored location. | `ColdRecoveryTests` exercises version handoff, operational projection reads and reopened wait failures. |
+| #105 | Terminal cleanup lacked evidence to distinguish structural waits from potentially active protected work. On cancellation, match the exact compiled plan, lease, blocked fiber, wait and successor. Release only a held wait scope that cannot contain a step. | `LeaseCancellationTests` reopens the owner on PostgreSQL and reuses the single slot. |
+| #106, #109, #110 | The interpreter let application exceptions escape into infrastructure retry. Classify rejected dynamic pools and selector exceptions at their instruction, using the item reducer for independent outcomes. | `StructuralFailureTests` exercises conditions before and after suspension, output and item projections, item limits and a three-item settlement. The rollback tests inject a clock fault to retain precommit recovery coverage. |
+| #112, #119 | Long logical deadlines exceeded the platform timer range. A single dispatcher also let one suspended workflow block another. Cap each wake while retaining the absolute deadline and coalesce automatic dispatch per instance. | `DeadlineDispatchTests` arms 90-day timers and blocks a sibling. `EphemeralTimerTests` advances a controlled clock through the intermediate wake. |
+| #113, #115, #116 | The worker claimed a batch but only the current record had cleanup. The batch owner now releases unfinished work. Outbox release checks the dispatch attempt. The timer worker limits cleanup to the outstanding suffix during its claim lease. | `BatchDrainTests` checks claimed rows at shutdown and all twelve outputs on a replacement PostgreSQL worker for each lane. |
+| #114 | Re-encoding cannot detect fields omitted both times. Reject unannotated public fields during JIT shape discovery and reject value tuples in generated contracts. Validate inbound wait shapes without adding their schema to persisted fingerprints. | `FieldContractTests` covers input, state, events, items, branch results, output, and distinct start facts with an included field. |
 
 ## Compatibility and release checks
 
+- The PostgreSQL worker uses one additional private, non-pooled connection for
+  session locks. It polls committed cancellation status every 100 ms while
+  steps are active. Deploy workers together. Older workers cannot participate in
+  this coordination. A lost connection can fence an attempt, but cannot prove
+  that external work stopped. Use idempotent side effects and honor the issued
+  token before committing application transactions.
+- Timer release still identifies a claim by timer ID. There is no provider
+  attempt token at this boundary. Cleanup stops at the original lease deadline.
+- Use properties or explicitly included fields in contracts. The reflection
+  check needs untrimmed fields. Native generated metadata cannot discover
+  ordinary fields that the trimmer already removed. Do not use unannotated
+  fields in native payloads.
 - The #82 guard prevents local reuse of incompatible type roles. A changed
   deployment must still increment the definition version. The older persisted
   schema set cannot attest which CLR type occupied every role.
-- The PostgreSQL migration requires coordinated worker replacement. Older
-  fanout writers omit the new root sequence. Follow the
-  [upgrade procedure](../../../developers/durable.md#upgrade-a-postgresql-worker-fleet).
+- PostgreSQL requires a [fresh schema](../../../developers/durable.md#cut-over-to-the-new-postgresql-schema).
+  The proposed automatic upgrade was rejected by the greenfield schema guard.
+  Same-build restore and the previous deployment remain separate.
 - Keep the original sources, failed trials and checksums. Qualify a single
   combined archive after the remaining fixes. Throughput, p95 and restore
   duration are advisory for 1.0. Restore, drain and correctness remain required.

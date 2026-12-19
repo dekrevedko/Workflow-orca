@@ -5,12 +5,12 @@
     {
       "id": "OrcaCore",
       "project": "src/OrcaCore.Abstractions/OrcaCore.csproj",
-      "sourceSha256": "f8f48a85c79a85b67ff19a9be70d2545fda00b7e7ef533562b3cd0cabcad9b2f"
+      "sourceSha256": "618fc11b6b367ae680844ccc234a99e5ce2e8af21c30d1063a4808c340d253e7"
     },
     {
       "id": "OrcaCore.Core",
       "project": "src/OrcaCore.Core/OrcaCore.Core.csproj",
-      "sourceSha256": "d6228c1cb18b126ac2a86feb5a4f02a996b16f4fa36187ddb98c8dbb44895576"
+      "sourceSha256": "6d65232f56d24a7926b8a019787e277f19ac997677de8612b37edba6461abeae"
     },
     {
       "id": "OrcaCore.Dag",
@@ -25,17 +25,17 @@
     {
       "id": "OrcaCore.Durable.Hosting",
       "project": "src/OrcaCore.Durable.Hosting/OrcaCore.Durable.Hosting.csproj",
-      "sourceSha256": "c465970b807b7b95ddf7d29a617583bd00bd007c558d40968d1e536cdcb55067"
+      "sourceSha256": "46978a6ef27be3cacba00f8c48857ee4f4f28b9ee189640cdbe66829c71d59e6"
     },
     {
       "id": "OrcaCore.Engine.Durable",
       "project": "src/OrcaCore.Engine.Durable/OrcaCore.Engine.Durable.csproj",
-      "sourceSha256": "52340db5e72e67b4513e93204fb8368dc537b2dd6382a88f36a0da5855eea7c2"
+      "sourceSha256": "0277dd829b883f87b84afb50e2e8bc5a6af279e24422e45d17fa22fa6471ec41"
     },
     {
       "id": "OrcaCore.Engine.Ephemeral",
       "project": "src/OrcaCore.Engine.Ephemeral/OrcaCore.Engine.Ephemeral.csproj",
-      "sourceSha256": "e4c5b620563672dae41b4df064348586fc00ddbc8ff6da7771405fddb433e527"
+      "sourceSha256": "e552f1a3e1fd6dc8b10764672552e8a0b5f88a6802c6f14932fce1e9afec7e1c"
     },
     {
       "id": "OrcaCore.Provider.Abstractions",
@@ -50,7 +50,7 @@
     {
       "id": "OrcaCore.Providers.PostgreSql",
       "project": "src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj",
-      "sourceSha256": "6077a8475840a496fe71fde55b2354a5672563093c3ab5304ea796b7c9b51faa"
+      "sourceSha256": "f6c62b52fe24d83271854dbab781caa497f617859cd8d4e170551bb979d2c30a"
     },
     {
       "id": "OrcaCore.Providers.SqlServer",

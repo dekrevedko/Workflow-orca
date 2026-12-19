@@ -1,5 +1,10 @@
 # 1.0 issue review, 18 December 2026
 
+The [19 December engineering review](architecture-review.md) extends this
+historical triage through #120. The combined local integration suite passed 95
+cases, including an issue-labelled regression for each report from #80 through
+#120. The archive and endurance results below belong to the earlier revision.
+
 **Hold the combined release.** The review covers the 17 issues open on
 [the repository](https://github.com/dekrevedko/Workflow-orca/issues) at review
 time. The thirteen new reports were filed against master `c5adfd01`. The source ranges cited in #80–89 and #91–92 are still present byte for byte in the
