@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.ProviderCertification;
 using OrcaCore.Providers.SqlServer.Internal;
@@ -31,6 +32,37 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
         var peer = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
         await InstanceOwnerTests.VerifyBlockedRenewalAsync((IWorkflowEventStore)CreateTimerScheduler(),
             peer, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-648")]
+    public async Task DeadlockVictimReloadsTheCommittedEpochBeforeRetry()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await InstanceOwnerTests.VerifyDeadlockRecoveryAsync((IWorkflowEventStore)CreateTimerScheduler(),
+            async (id, update) =>
+            {
+                // Hold S while the provider holds U. Each then needs a lock
+                // incompatible with the other. SQL Server must abort the provider.
+                await using var peer = new SqlConnection(container.ConnectionString);
+                await peer.OpenAsync(ct);
+                await using var transaction = (SqlTransaction)await peer.BeginTransactionAsync(ct);
+                var table = SqlServerSchema.QuoteSchema(schema) + ".orcacore_instance_authority";
+                await using var read = new SqlCommand($"set deadlock_priority high; select payload from {table} " +
+                    "with (holdlock, rowlock) where instance_id=@id", peer, transaction);
+                read.Parameters.AddWithValue("@id", id);
+                Assert.NotNull(await read.ExecuteScalarAsync(ct));
+                await using var upgrade = new SqlCommand($"select payload from {table} " +
+                    "with (updlock, rowlock) where instance_id=@id", peer, transaction);
+                upgrade.Parameters.AddWithValue("@id", id);
+                Task<object?>? competing = null;
+                var error = await Assert.ThrowsAsync<SqlException>(() =>
+                    update(() => competing = upgrade.ExecuteScalarAsync(ct)));
+                Assert.Equal(1205, error.Number);
+                Assert.NotNull(competing);
+                Assert.NotNull(await competing);
+                await transaction.CommitAsync(ct);
+            }, ct);
     }
 
     [Fact]

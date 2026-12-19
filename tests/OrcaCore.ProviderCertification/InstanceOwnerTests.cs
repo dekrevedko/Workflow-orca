@@ -204,6 +204,41 @@ public static class InstanceOwnerTests
             Assert.Equal(version, (await peer.LoadCheckpointAsync(instance, token)).Value.StreamVersion.Value);
     }
 
+    public static async Task VerifyDeadlockRecoveryAsync(IWorkflowEventStore store,
+        Func<Guid, Func<Action, Task>, Task> abortUpdate, CancellationToken token)
+    {
+        var authority = Assert.IsAssignableFrom<IInstanceAuthorityStore>(store);
+        var clock = Assert.IsAssignableFrom<IFencedTimerScheduler>(store).InstanceAuthorityClock;
+        var original = clock.TestUtcNow;
+        var now = DateTimeOffset.UtcNow;
+        var id = Guid.NewGuid();
+        clock.TestUtcNow = () => now;
+        try
+        {
+            var old = Assert.IsType<ExecutionGrant>(await authority.UpdateAuthorityAsync(id,
+                (row, time) => row.Take(Guid.NewGuid(), "holder", time, InstanceControl.None), token));
+            now = now.AddSeconds(30);
+            var boot = Guid.NewGuid();
+            await abortUpdate(id, async collide => await authority.UpdateAuthorityAsync(id, (row, time) =>
+            {
+                var staged = Assert.IsType<ExecutionGrant>(row.Take(boot, "holder", time, InstanceControl.None));
+                Assert.Equal(old.Epoch + 1, staged.Epoch);
+                collide();
+                return staged;
+            }, token));
+            var acquired = Assert.IsType<ExecutionGrant>(await authority.UpdateAuthorityAsync(id, (row, time) =>
+            {
+                Assert.Equal(old, row.Current);
+                Assert.Equal(old.Epoch, row.Epoch);
+                return row.Take(boot, "holder", time, InstanceControl.None);
+            }, token));
+            Assert.Equal(old.Epoch + 1, acquired.Epoch);
+            Assert.False(await authority.UpdateAuthorityAsync(id, (row, time) => row.Release(old, time, false), token));
+            Assert.True(await authority.UpdateAuthorityAsync(id, (row, time) => row.Release(acquired, time, false), token));
+        }
+        finally { clock.TestUtcNow = original; }
+    }
+
     public static async Task VerifyBlockedRenewalAsync(IWorkflowEventStore holder,
         IWorkflowEventStore requester, CancellationToken token)
     {
