@@ -76,8 +76,9 @@ package job was cancelled during testing. It is excluded from promotion.
   in AC-323 still require a single external outbox record.
 - Inspecting a candidate lease while already owning the local execution slot
   prevented the competing owner from entering. Inspect first, acquire the
-  execution slot, then claim and revalidate. The collision test pauses the
-  original settlement append to separate its writes from the competing drive.
+  execution slot, then claim and revalidate. The collision test advances the wall clock
+  to the deadline before delivering the original timer. This isolates the
+  competing drive without blocking a transaction.
 - A retry timer proves eligibility. It cannot prove that an earlier worker
   returned. Keep an acknowledgment for delayed protected retries, check it
   before admission and retain ambiguity after a host change. A provider error

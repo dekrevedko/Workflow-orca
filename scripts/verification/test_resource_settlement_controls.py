@@ -25,7 +25,7 @@ def mutate(name, source):
         # Expiry now checks both the instance scope and the admission claim.
         # Model an expired settlement that ignores both live owners.
         source = replace_once(source, 'using var stepCancellation = context.Processor.TryEnterStep(context.InstanceId, cancellationToken);',
-            'using var stepCancellation = context.Processor.TryEnterStep(fiber.TimeoutDeadline is { } expiry && expiry <= context.TimeProvider.GetUtcNow() ? InstanceId.New() : context.InstanceId, cancellationToken);')
+            'using var stepCancellation = context.Processor.TryEnterStep(fiber.TimeoutDeadline is { } expiry && expiry <= context.TimeProvider.GetUtcNow() ? InstanceId.Parse(Guid.NewGuid().ToString()) : context.InstanceId, cancellationToken);')
         return replace_once(source, 'if (dispatchCoordinate is { } claimedCoordinate)',
             'if (!expiredBeforeDispatch && dispatchCoordinate is { } claimedCoordinate)')
     if name == 'PreEntryProviderErrorSwallowed':
@@ -135,7 +135,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     registry=ROOT/'verification/tla/resource-coverage/R05-runtime-inventory.json'
-    assert sha(registry.read_bytes()) == 'cc6f77b2e4cf0e71127e3a0cb3364ec151f40ce8bb22862a5ec1922fdf3bb624'
+    assert sha(registry.read_bytes()) == '29a61f140926cd6cad209e391fdca8fafce00dc19d2d09eae99189f4de395e2e'
     for entry in (json.loads(registry.read_text(encoding='utf-8'))['sourceInputs'] + json.loads(registry.read_text(encoding='utf-8'))['bookkeepingInputs']):
         assert sha((ROOT/entry['path']).read_bytes()) == entry['sha256'], entry['path']
     originals={name:(ROOT/name).read_bytes() for name in {entry[1] for entry in CASES}}

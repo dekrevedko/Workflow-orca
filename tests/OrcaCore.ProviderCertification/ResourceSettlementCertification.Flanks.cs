@@ -144,11 +144,6 @@ public static partial class ResourceSettlementCertification
             if (!tagged.Value || result != DurableAdmissionWitnesses.Observation.Ready || Interlocked.Exchange(ref once, 1) != 0) return;
             observed.TrySetResult((coordinate, w)); release.Wait(f.Ct);
         };
-        // The exhausted original is allowed to settle at D. Pause only its
-        // append so the stale driver's effects can be measured independently.
-        var settle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        first.Before = (batch, ct) => batch.Events.OfType<WorkflowStepFailedEvent>().Any()
-            ? settle.Task.WaitAsync(ct) : Task.CompletedTask;
         var duplicate = f.Actor(first.CommandRuntime);
         var duplicateRun = Task.Run(async () => { tagged.Value = true; return await duplicate.Runtime.DriveAsync(f.Owner, DurableDriveMode.Required, f.Ct); }, f.Ct);
         f.Tasks.Add(duplicateRun);
@@ -160,7 +155,11 @@ public static partial class ResourceSettlementCertification
             await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R05.OriginalClaimsBeforeDeadline: original physical task must enter while duplicate holds its old snapshot");
             Assert.NotNull(f.FirstAuthorTask); Assert.False(f.FirstAuthorTask.IsCompleted);
             var g = (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version;
-            f.Clock.Advance(Timeout); await AwaitSignalAsync(f, f.TimeoutObserved.Task, running, "R05.OriginalDeadlineCancellation: actual original invocation sees its finite deadline");
+            // Reach D before the owner's timer callback is delivered. This gives
+            // the stale driver the first opportunity to try an expired settlement
+            // without blocking either actor inside a commit lane.
+            f.Clock.TimeProvider.AdjustTime(f.Deadline1);
+            Assert.False(f.TimeoutObserved.Task.IsCompleted);
             release.Set(); var result = await duplicateRun;
             await f.ObserveAsync("duplicate-resumed-at-D-original-physical-task-still-incomplete");
             Assert.True(result.Outcome == DurableSegmentOutcome.BudgetExhausted && !result.CommittedProgress &&
@@ -168,7 +167,7 @@ public static partial class ResourceSettlementCertification
                 f.OwnerCalls == 1 && !f.FirstAuthorTask.IsCompleted,
                 "R05.ExpiredLocalClaimCannotCommit: stale Ready at D cannot publish timeout/retry or enter while the actual local author still owns the claim");
             Assert.Empty(f.RetryProposals);
-            settle.TrySetResult();
+            f.Clock.Advance(Timeout); await AwaitSignalAsync(f, f.TimeoutObserved.Task, running, "R05.OriginalDeadlineCancellation: actual original invocation sees its finite deadline");
             await QueueRivalAsync(f); f.FirstReturn.TrySetResult(); await running;
             await f.FirstAuthorTask.WaitAsync(f.Ct);
             Assert.Equal(WorkflowInstanceStatus.Failed, (await f.CheckpointAsync()).Status);
@@ -177,7 +176,7 @@ public static partial class ResourceSettlementCertification
         }
         finally
         {
-            release.Set(); settle.TrySetResult(); f.FirstReturn.TrySetResult();
+            release.Set(); f.FirstReturn.TrySetResult();
             first.CommandRuntime.Admissions.AfterInspect = null;
             try { await duplicateRun; } catch (Exception) { }
         }
