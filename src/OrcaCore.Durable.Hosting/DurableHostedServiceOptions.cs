@@ -47,7 +47,9 @@ internal sealed class DurableHostedServiceOptions
     /// Gets or sets how long an in-flight continuation batch may keep committing after a stop
     /// request before it is cancelled (DR-033 graceful drain).
     /// </summary>
-    public TimeSpan ContinuationDrainTimeout { get; set; } = TimeSpan.FromSeconds(30);
+    // Leave five seconds of the default 30-second generic host stop budget
+    // for interrupted bodies to return and for the pump to release claims.
+    public TimeSpan ContinuationDrainTimeout { get; set; } = TimeSpan.FromSeconds(25);
 
     /// <summary>
     /// Gets or sets the maximum number of instances advanced concurrently by one continuation pump.

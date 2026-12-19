@@ -40,6 +40,11 @@ overload is permitted.
 4. **Start-or-deliver** — exact `DefinitionId`, `DefinitionVersion`, `StartIdempotencyKey`, and
    fixed-codec workflow input distinct from the event payload.
 
+Fanout does not relax EV-011. At most one target may already be parked on
+the shared key. Other targets can consume their independently buffered
+copies when they reach a matching wait. An already targeted copy does not
+require a new active registration, even if a later instance now owns the key.
+
 An empty fanout snapshot is valid. Instances created later are excluded. Start-or-deliver SHALL
 atomically reserve or reuse a compatible pending start intent and reject incompatible bindings
 before any inbox ownership is created.

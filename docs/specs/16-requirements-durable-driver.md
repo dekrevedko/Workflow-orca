@@ -557,7 +557,7 @@ before processing. Applications have no public worker-policy override.
 | Continuation pump | Up to 8 instances concurrently per pump, 100 records per claim, 1 s polling interval |
 | Timer sweep | Up to 100 records per claim, 1 s polling interval |
 | Continuation and timer claim leases | 5 min each. After worker loss, a claim can remain unavailable until its lease expires. |
-| Continuation drain | 30 s after a stop request |
+| Continuation drain | Up to 25 s from application shutdown or pump stop, whichever comes first. The default 30 s host shutdown budget leaves 5 s for interrupted steps and claim cleanup. Shorter host deadlines can require lease recovery. |
 | Repeated drive failure (DR-036) | Park at 5 failures, with exponential retry backoff starting at 1 s and capped at 1 min |
 | Ordinary segment | `MaxCommandsPerSegment = 256` and `MaxSegmentDuration = 30s` |
 | Shared turn for a batch with multiple instances | At most 32 commands and 1 s. The immediate dispatch turn after admission allows one command. |

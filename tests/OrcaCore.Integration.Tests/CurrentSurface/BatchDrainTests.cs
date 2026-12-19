@@ -43,7 +43,10 @@ public sealed class BatchDrainTests
         IHost Worker(Handler handler)
         {
             var builder = Host.CreateEmptyApplicationBuilder(null);
-            builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(50));
+            // Exercise the default host deadline for continuations. Claim cleanup
+            // must finish before the host disposes storage.
+            if (lane != "continue")
+                builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(50));
             builder.Services.AddSingleton(handler).AddSingleton<IWorkflowEventDispatcher>(handler)
                 .AddSingleton<IMessageDispatcher, Lifecycle>();
             builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(connectionString, "public"));
