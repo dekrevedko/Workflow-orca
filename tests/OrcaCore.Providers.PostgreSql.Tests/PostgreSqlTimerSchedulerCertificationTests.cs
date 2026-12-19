@@ -34,6 +34,25 @@ public sealed class PostgreSqlTimerSchedulerCertificationTests : TimerSchedulerC
         await container.DisposeAsync();
     }
 
+    [Fact]
+    [Trait("AC", "AC-648")]
+    public async Task CompetingStoresRejectExpiredExecutionAuthority()
+    {
+        await using var peer = new PostgreSqlWorkflowStore(container.GetConnectionString());
+        await peer.InitializeAsync(TestContext.Current.CancellationToken);
+        await InstanceOwnerTests.VerifyStoreAsync((IWorkflowEventStore)CreateTimerScheduler(),
+            TestContext.Current.CancellationToken, peer);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-651")]
+    public async Task ReplacementRejectsStaleTimerAndContinuationDisposition()
+    {
+        await using var peer = new PostgreSqlWorkflowStore(container.GetConnectionString());
+        await peer.InitializeAsync(TestContext.Current.CancellationToken);
+        await VerifyCompetingStoresAsync(CreateTimerScheduler(), peer, TestContext.Current.CancellationToken);
+    }
+
     protected override ITimerScheduler CreateTimerScheduler()
     {
         return store ?? throw new InvalidOperationException("PostgreSQL timer scheduler is not initialized.");

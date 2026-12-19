@@ -51,6 +51,7 @@ public static class DurableContinuationCertification
             string name, ConcurrentQueue<Observation> calls, int budget, int threshold)
         {
             Fixture = fixture;
+            EventStoreCertificationTests.SetClaimClock(fixture.OutboxStore, clock.GetUtcNow);
             Services = new ServiceCollection().AddSingleton(new Counter(name, calls)).AddTransient<CountingStep>()
                 .AddTransient<FollowingStep>().BuildServiceProvider();
             Port = new DurableHandoffPortProbe(fixture)
@@ -66,7 +67,8 @@ public static class DurableContinuationCertification
                 Appends.Enqueue((batch, result));
                 return result;
             };
-            Processor = new DurableCommandProcessor(Port);
+            Processor = new DurableCommandProcessor(new DurableCommandRuntime(Port)
+                { AuthorityPort = (IInstanceAuthorityStore)fixture.EventStore });
             Runtime = new DurableWorkflowRuntime(Processor, new DurableDefinitionRegistry(Services), clock,
                 new DurableDriverBudget(budget, TimeSpan.FromSeconds(30)), projectionStore: fixture.ProjectionStore);
             Runtime.RegisterDefinition(definition);
@@ -128,7 +130,6 @@ public static class DurableContinuationCertification
         var changed = schedule is Schedule.ChangedPositionPark or Schedule.ChangedPositionBackoff;
         var threshold = schedule is Schedule.ChangedPositionPark or Schedule.SamePositionPark ? 1 : 3;
         var initialized = Workflow.Durable<string>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(value => value);
-        if (tailChanged) initialized.CompleteWithin(TimeSpan.FromMinutes(10));
         var first = initialized.Then<CountingStep>();
         var definition = fault ? first.Then<FollowingStep>().End().Build() : first.End().Build();
         Actor New(string name, int budget = 20)
@@ -257,6 +258,8 @@ public static class DurableContinuationCertification
                 clock.Now = clock.Now.AddSeconds(4);
                 if (!ownProgress) (await b.Fixture.OutboxStore.ClaimAsync(Request(), token)).Should().BeEmpty();
                 IReadOnlyList<DurableEvent>? winning = null;
+                if (!fault || changed || tailChanged || bookkeeping)
+                    await InstanceOwnerTests.ExpireOwnerAsync(a.Fixture.EventStore, id, token);
                 if (!fault || changed)
                 {
                     clock.Now = clock.Now.AddSeconds(1);
@@ -270,6 +273,14 @@ public static class DurableContinuationCertification
                 }
                 if (tailChanged)
                 {
+                    // A workflow deadline would now commit the terminal position.
+                    // Schedule a non-terminal wake only after A has prepared its result.
+                    (await b.Processor.ProcessAsync(new ScheduleTimerCommand
+                    {
+                        CommandId = CommandId.New(), InstanceId = id, RequestedAt = clock.Now,
+                        TimerId = new TimerId(Guid.CreateVersion7()), FireAt = clock.Now,
+                        WakeupName = "D03-position-wake"
+                    }, token)).Outcome.Should().Be(DurableCommandOutcome.Committed);
                     var timer = (await History()).OfType<WorkflowTimerScheduledEvent>().Single();
                     clock.Now = timer.FireAt;
                     (await b.Processor.ProcessAsync(new FireTimerCommand
@@ -361,7 +372,13 @@ public static class DurableContinuationCertification
                 a.Outbox.Marks.Should().HaveCount(seedSignals.Count).And.OnlyContain(m => !m.Applied && m.Attempt == 1);
                 var actual = a.Appends.Single(x => ReferenceEquals(x.Batch, prepared)).Result;
                 actual.IsFailure.Should().BeTrue("[D03.cas] prepared old-owner completion must lose CAS");
-                actual.Error.Message.Should().Be(EventStoreConflict.ExpectedVersionMismatch(expected, new StreamVersion(winning!.Count)).Error.Message);
+                var versionConflict = EventStoreConflict.ExpectedVersionMismatch(expected, new StreamVersion(winning!.Count)).Error.Message;
+                actual.Error.Message.Should().BeOneOf(versionConflict, InstanceAuthority.Conflict().Error.Message);
+                // A fresh epoch must not inherit A's physical dispatch. Remove
+                // that evidence only in the control isolating the stream CAS.
+                var currentOwner = await InstanceOwnerTests.AppendFixtureAsync(seed.Fixture.EventStore,
+                    prepared with { OwnerDecision = null }, token);
+                currentOwner.Error.Message.Should().Be(versionConflict);
                 (await seed.Fixture.OutboxStore.GetStateAsync(loserSignal, token)).HasValue.Should().BeFalse();
                 (await History()).Select(e => e.EventId).Should().Equal(winning.Select(e => e.EventId));
                 calls.Should().HaveCount(2).And.OnlyContain(c => c.Operation == fiber.LogicalOperationKey && c.Attempt == 1);
@@ -389,7 +406,9 @@ public static class DurableContinuationCertification
                 {
                     release.TrySetResult();
                     (await original).Should().Be(a.Outbox.Marks.Count(m => m.Applied));
-                    a.Outbox.Marks.Single(m => m.Id == target).Applied.Should().BeTrue();
+                    a.Outbox.Marks.Single(m => m.Id == target).Applied.Should().BeFalse();
+                    (await b.Pump.PumpOnceAsync(Request(), token)).Should().Be(b.Outbox.Marks.Count(m => m.Applied));
+                    b.Outbox.Marks.Should().ContainSingle(m => m.Id == target && m.Attempt == 2 && m.Applied);
                 }
                 else
                 {

@@ -97,9 +97,11 @@ internal sealed class DurableStepThrottleCoordinator
     }
 
     internal async ValueTask<DurableStepThrottleLease?> EnterBeforeDeadlineAsync(
-        Type stepType, DateTimeOffset deadline, TimeProvider timeProvider, CancellationToken cancellationToken)
+        Type stepType, DateTimeOffset deadline, TimeProvider timeProvider, CancellationToken cancellationToken,
+        Func<ValueTask<DateTimeOffset>>? readClock = null)
     {
-        if (deadline <= timeProvider.GetUtcNow()) return null;
+        ValueTask<DateTimeOffset> NowAsync() => readClock?.Invoke() ?? ValueTask.FromResult(timeProvider.GetUtcNow());
+        if (deadline <= await NowAsync().ConfigureAwait(false)) return null;
         using var waitStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var entering = EnterAsync(stepType, waitStop.Token).AsTask();
         var transferred = false;
@@ -108,12 +110,12 @@ internal sealed class DurableStepThrottleCoordinator
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var remaining = deadline - timeProvider.GetUtcNow();
+                var remaining = deadline - await NowAsync().ConfigureAwait(false);
                 if (remaining <= TimeSpan.Zero) return null;
                 if (entering.IsCompleted)
                 {
                     var lease = await entering.ConfigureAwait(false);
-                    if (deadline <= timeProvider.GetUtcNow()) return null;
+                    if (deadline <= await NowAsync().ConfigureAwait(false)) return null;
                     transferred = true; return lease;
                 }
                 using var tickStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -236,17 +238,17 @@ internal sealed class DurableStepThrottleLease : IAsyncDisposable
         return ValueTask.CompletedTask;
     }
 
-    internal void RetainUntil(Task physicalAttempt)
+    internal Task RetainUntil(Task physicalAttempt)
     {
         ArgumentNullException.ThrowIfNull(physicalAttempt);
         // Empty is shared by every unthrottled invocation. It owns no slot to transfer.
-        if (throttle is null) return;
+        if (throttle is null) return physicalAttempt;
         if (Interlocked.CompareExchange(ref transferred, 1, 0) != 0)
         {
             throw new InvalidOperationException("Step-throttle lease ownership was already transferred.");
         }
 
-        _ = ReleaseAfterAsync(physicalAttempt);
+        return ReleaseAfterAsync(physicalAttempt);
     }
 
     private async Task ReleaseAfterAsync(Task physicalAttempt)

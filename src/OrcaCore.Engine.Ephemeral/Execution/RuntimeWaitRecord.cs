@@ -94,7 +94,20 @@ internal sealed class RuntimeWaitRecord
 
     internal bool TimeoutCommitted { get; private set; }
 
-    internal void MarkTimeoutCommitted() => TimeoutCommitted = true;
+    internal void MarkTimeoutCommitted()
+    {
+        TimeoutCommitted = true;
+        // The losing event arm is irrevocable at this cut. Its reservation cannot
+        // remain live through the next dispatch or be released again by a late tail.
+        DischargeCorrelation();
+    }
+
+    internal void DischargeCorrelation()
+    {
+        var release = ReleaseCorrelation;
+        ReleaseCorrelation = null;
+        release?.Invoke();
+    }
 
     internal void MarkEventCommitted() => EventCommitted = true;
 

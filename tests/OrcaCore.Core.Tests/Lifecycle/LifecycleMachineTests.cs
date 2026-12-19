@@ -18,6 +18,7 @@ public sealed class LifecycleMachineTests
     [InlineData(WorkflowInstanceStatus.Running, (int)LifecycleTrigger.Terminate, WorkflowInstanceStatus.Terminated)]
     [InlineData(WorkflowInstanceStatus.Waiting, (int)LifecycleTrigger.Terminate, WorkflowInstanceStatus.Terminated)]
     [InlineData(WorkflowInstanceStatus.CancellationRequested, (int)LifecycleTrigger.Cancel, WorkflowInstanceStatus.Cancelled)]
+    [InlineData(WorkflowInstanceStatus.CancellationRequested, (int)LifecycleTrigger.Timeout, WorkflowInstanceStatus.TimedOut)]
     [InlineData(WorkflowInstanceStatus.CancellationRequested, (int)LifecycleTrigger.Terminate, WorkflowInstanceStatus.Terminated)]
     public void Fire_LegalTransitions_ReturnTargetStatus(
         WorkflowInstanceStatus current,

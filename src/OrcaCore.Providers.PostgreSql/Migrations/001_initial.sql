@@ -223,6 +223,7 @@ create table if not exists orcacore_timers (
     fire_at timestamp with time zone not null,
     wakeup_name text not null,
     claimed boolean not null default false,
+    claim_attempt uuid null,
     claimed_until timestamp with time zone null
 );
 
@@ -376,3 +377,17 @@ create unique index if not exists ix_orcacore_outbox_live_observer
     on orcacore_outbox (dag_run_owner,recipient_host_id,dag_run_subscription_id)
     where observer_version is not null and state in ('Pending','Retryable','Claimed');
 create index if not exists ix_orcacore_outbox_dag_observer on orcacore_outbox (dag_run_owner,dag_run_subscription_id,recipient_host_id);
+
+create table if not exists orcacore_execution_store (
+    singleton boolean primary key check (singleton),
+    incarnation uuid not null,
+    protocol integer not null check (protocol = 1)
+);
+insert into orcacore_execution_store values (true, gen_random_uuid(), 1) on conflict do nothing;
+create table if not exists orcacore_instance_authority (
+    instance_id uuid primary key,
+    recover_at timestamp with time zone null,
+    payload text null
+);
+create index if not exists ix_orcacore_instance_recovery
+    on orcacore_instance_authority(recover_at,instance_id) where recover_at is not null;

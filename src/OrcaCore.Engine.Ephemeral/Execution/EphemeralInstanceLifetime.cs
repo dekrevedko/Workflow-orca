@@ -36,6 +36,7 @@ internal sealed class EphemeralInstanceLifetime(InstanceId instanceId)
     private EphemeralHostLifetime.Lease? activeOwner;
 
     internal InstanceId InstanceId => instanceId;
+    internal DateTimeOffset? WorkflowDeadline { get; set; }
     internal bool IsAccepted { get { lock (gate) return accepted; } }
     internal bool IsPhysicallySettled { get { lock (gate) return accepted && terminal && owned == 0 && !retired; } }
     internal bool IsEligible { get { lock (gate) return IsPhysicallySettled && pins == 0; } }

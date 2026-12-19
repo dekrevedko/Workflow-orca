@@ -71,11 +71,12 @@ public static class CompanionReplayCertification
             Assert.Equal(instance, handle.InstanceId);
             clock.Advance(RetryDelay);
             var timers = replacement.GetRequiredService<ITimerScheduler>();
-            var due = Assert.Single(await timers.ClaimDueAsync(new TimerClaimRequest(clock.Now, 10, clock.Now, TimeSpan.FromMinutes(1)), token));
-            Assert.Equal(retry, due.TimerId);
-            var outcome = await replacement.GetRequiredService<DurableCommandProcessor>().ProcessAsync(due, token);
+            ((IFencedTimerScheduler)timers).InstanceAuthorityClock.TestUtcNow = () => clock.Now;
+            var due = Assert.Single(await DurableTimerDelivery.ClaimAsync(timers, 10, TimeSpan.FromMinutes(1), token));
+            Assert.Equal(retry, due.Command.TimerId);
+            var outcome = await replacement.GetRequiredService<DurableCommandProcessor>().ProcessAsync(due.Command, token);
             Assert.Equal(DurableCommandOutcome.Committed, outcome.Outcome);
-            await timers.CompleteAsync(due.TimerId, token);
+            Assert.True(await due.CompleteAsync(token));
 
             if (!early)
             {

@@ -12,19 +12,21 @@ namespace OrcaCore.Integration.Tests.CurrentSurface;
 public sealed class ActivitySessionRecoveryTests
 {
     [Fact]
-    public async Task Issue90_ReplacingAnIdleLockSessionDoesNotFailAnUnrelatedStart()
+    public async Task Issue90_IdleProviderSessionLossAllowsSameKeyRecoveryForAnUnrelatedStart()
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        limit.CancelAfter(TimeSpan.FromSeconds(40));
+        limit.CancelAfter(TimeSpan.FromMinutes(2));
         var ct = limit.Token;
         await using var db = new PostgreSqlBuilder("postgres:17-alpine").Build();
         await db.StartAsync(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(40));
         var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<int>(i => i).Then<Post>().End(s => s.Value).Build();
         var post = new Post();
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>().AddSingleton(post);
-        builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
+        var worker = new NpgsqlConnectionStringBuilder(db.GetConnectionString()) { ApplicationName = "idle-owner" };
+        builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(worker.ConnectionString, "public"));
         builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions()).AddWorkflow(flow);
         using var host = builder.Build();
         await host.StartAsync(ct);
@@ -35,19 +37,40 @@ public sealed class ActivitySessionRecoveryTests
             Assert.Equal(1, await first.WaitForOutputAsync(ct));
             await using var observer = new NpgsqlConnection(db.GetConnectionString());
             await observer.OpenAsync(ct);
-            await using var kill = new NpgsqlCommand("""
-                select pg_terminate_backend(pid, 3000)
-                from pg_stat_activity where datname = current_database()
-                  and state = 'idle' and query like 'select pg_advisory_unlock(%orcacore-step:%'
+            await using var returned = new NpgsqlCommand("""
+                select count(*) from orcacore_instance_authority, jsonb_each(payload::jsonb -> 'Activity') activity
+                where instance_id = @id and activity.value ->> 'Returned' is not null
                 """, observer);
-            Assert.True((bool?)await kill.ExecuteScalarAsync(ct));
+            returned.Parameters.AddWithValue("id", first.InstanceId.Value);
+            Assert.Equal(1L, await returned.ExecuteScalarAsync(ct));
+            await KillProviderSessionAsync(observer, worker.ApplicationName!, ct);
+            // A lost pooled session can surface on the next database operation.
+            // Reuse the same public key after a lost response to detect any replay.
             var key = StartIdempotencyKey.Create("two");
-            var second = (await handle.StartOrGetAsync(2, key, ct)).GetHandleOrThrow();
-            Assert.Equal(2, await second.WaitForOutputAsync(ct));
-            Assert.Equal(second.InstanceId, (await handle.StartOrGetAsync(2, key, ct)).GetHandleOrThrow().InstanceId);
+            async Task VerifySecondAsync()
+            {
+                var second = (await handle.StartOrGetAsync(2, key, ct)).GetHandleOrThrow();
+                Assert.Equal(2, await second.WaitForOutputAsync(ct));
+                Assert.Equal(second.InstanceId, (await handle.StartOrGetAsync(2, key, ct)).GetHandleOrThrow().InstanceId);
+            }
+            try { await VerifySecondAsync(); }
+            catch (NpgsqlException error) when (error.IsTransient) { await VerifySecondAsync(); }
             Assert.Equal(2, post.Entries);
         }
         finally { await host.StopAsync(ct); }
+    }
+
+    private static async Task KillProviderSessionAsync(NpgsqlConnection observer, string worker, CancellationToken ct)
+    {
+        // Select one real backend in the provider pool, never the observer.
+        await using var kill = new NpgsqlCommand("""
+            select pg_terminate_backend(pid, 3000) from pg_stat_activity
+            where datname = current_database() and application_name = @worker and state = 'idle'
+            order by state_change desc limit 1
+            """, observer);
+        kill.Parameters.AddWithValue("worker", worker);
+        while (await kill.ExecuteScalarAsync(ct) is not true)
+            await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, ct);
     }
 
     private sealed class Post : IStep<int>

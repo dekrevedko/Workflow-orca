@@ -166,11 +166,12 @@ public static class CompanionDeadlineCertification
     private static async Task FireOnlyDueAsync(IServiceProvider services, TimerId expected, DateTimeOffset now, CancellationToken token)
     {
         var timers = services.GetRequiredService<ITimerScheduler>();
-        var due = Assert.Single(await timers.ClaimDueAsync(new TimerClaimRequest(now, 10, now, TimeSpan.FromMinutes(1)), token));
-        Assert.Equal(expected, due.TimerId);
-        var fired = await services.GetRequiredService<DurableCommandProcessor>().ProcessAsync(due, token);
+        ((IFencedTimerScheduler)timers).InstanceAuthorityClock.TestUtcNow = () => now;
+        var due = Assert.Single(await DurableTimerDelivery.ClaimAsync(timers, 10, TimeSpan.FromMinutes(1), token));
+        Assert.Equal(expected, due.Command.TimerId);
+        var fired = await services.GetRequiredService<DurableCommandProcessor>().ProcessAsync(due.Command, token);
         Assert.Equal(DurableCommandOutcome.Committed, fired.Outcome);
-        await timers.CompleteAsync(due.TimerId, token);
+        Assert.True(await due.CompleteAsync(token));
     }
 
     private static ValueTask<WorkflowEventAcceptanceResult> PublishAsync(IServiceProvider services, JobApi api, InstanceId instance,

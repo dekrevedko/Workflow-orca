@@ -35,20 +35,30 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
 
         // Start the budget when shutdown begins, even if other hosted
         // services are still stopping. Keep the provider alive for cleanup.
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(
+        using var trigger = CancellationTokenSource.CreateLinkedTokenSource(
             serviceStop, lifetime?.ApplicationStopping ?? CancellationToken.None);
+        using var stop = new CancellationTokenSource();
         var stoppingToken = stop.Token;
         using var drainCancellation = new CancellationTokenSource();
         ITimer? drainTimer = null;
+        Task recovery = Task.CompletedTask;
         try
         {
-            using var stopRegistration = stoppingToken.Register(() =>
+            // Arm before waking a suspended loop. Cancellation can otherwise run the
+            // loop's finally inline and dispose the registration before it has fired.
+            using var stopRegistration = trigger.Token.Register(() =>
+            {
                 drainTimer = timeProvider.CreateTimer(
                     _ => drainCancellation.Cancel(),
                     null,
                     value.ContinuationDrainTimeout,
-                    Timeout.InfiniteTimeSpan));
+                    Timeout.InfiniteTimeSpan);
+                stop.Cancel();
+            });
 
+            recovery = pump.RecoverExpiredAsync(value.ContinuationPumpBatchSize, TimeSpan.FromSeconds(5),
+                error => logger.LogWarning(error, "Expired workflow activation recovery failed."),
+                stoppingToken, drainCancellation.Token);
             await failureBoundary
                 .RunAsync(
                     _ => RunOnceAsync(value, stoppingToken, drainCancellation.Token),
@@ -68,7 +78,14 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
         }
         finally
         {
-            drainTimer?.Dispose();
+            await stop.CancelAsync().ConfigureAwait(false);
+            try
+            {
+                await recovery.ConfigureAwait(false);
+                if (drainTimer is not null)
+                    await pump.DrainPhysicalAsync(drainCancellation.Token).ConfigureAwait(false);
+            }
+            finally { drainTimer?.Dispose(); }
         }
     }
 

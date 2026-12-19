@@ -107,14 +107,10 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
             var path = Path.Combine(directory, "admitted.json");
             await File.WriteAllTextAsync(path + ".tmp", JsonSerializer.Serialize(admission), token);
             File.Move(path + ".tmp", path);
-            if (provider == "PostgreSql")
-            {
-                // The worker can return from the step before an already-issued
-                // external request arrives. Its process still owns that request.
-                while (!File.Exists(Path.Combine(directory, "return-step")))
-                    await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, token);
-            }
-            else await submission;
+            // The worker can return from the step before an already-issued
+            // external request arrives. Its process still owns that request.
+            while (!File.Exists(Path.Combine(directory, "return-step")))
+                await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, token);
         });
         var definition = Definition();
         // A bounded drive can stop before user admission. A fresh facade re-drives the same key.
@@ -123,13 +119,19 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
             await using var host = await HostAsync(provider, connection, step, definition, token);
             var handle = host.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference);
             var started = (await handle.StartOrGetAsync(1, StartIdempotencyKey.Create("owner"), token)).GetHandleOrThrow();
-            if (entered is not null) Assert.Equal(entered.Instance, started.InstanceId.Value);
+            if (entered is not null)
+            {
+                Assert.Equal(entered.Instance, started.InstanceId.Value);
+                // A forced stop can release the drive before the physical body returns.
+                // Keep the real provider alive through the late return acknowledgement.
+                var store = host.GetRequiredService<IWorkflowEventStore>();
+                while (!await ProviderCertification.PhysicalActivityProbe.HasReturnedAsync(
+                    store, entered.Instance, entered.Operation, entered.Attempt, token))
+                    await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, token);
+            }
         } while (entered is null);
-        if (provider == "PostgreSql")
-        {
-            await File.WriteAllTextAsync(Path.Combine(directory, "step-returned"), "", token);
-            await submission!;
-        }
+        await File.WriteAllTextAsync(Path.Combine(directory, "step-returned"), "", token);
+        await submission!;
         await File.WriteAllTextAsync(Path.Combine(directory, "returned.json"), JsonSerializer.Serialize(entered), token);
     }
 

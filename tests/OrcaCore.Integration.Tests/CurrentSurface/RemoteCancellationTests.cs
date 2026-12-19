@@ -14,13 +14,21 @@ public sealed class RemoteCancellationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Issue90_LiveOwnerRollsBackBeforeCancellationFinalizes(bool remote)
+    public Task Issue90_LiveOwnerRollsBackBeforeCancellationFinalizes(bool remote) =>
+        CancelDuringPostAsync(remote, loseSession: false);
+
+    [Fact]
+    public Task Issue90_LostDatabaseSessionDoesNotBlockReplacementFinalization() =>
+        CancelDuringPostAsync(remote: true, loseSession: true);
+
+    private static async Task CancelDuringPostAsync(bool remote, bool loseSession)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        limit.CancelAfter(TimeSpan.FromSeconds(65));
+        limit.CancelAfter(TimeSpan.FromMinutes(2));
         var ct = limit.Token;
         await using var db = new PostgreSqlBuilder("postgres:17-alpine").Build();
         await db.StartAsync(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(65));
         var connection = db.GetConnectionString();
         await using var observer = new NpgsqlConnection(connection);
         await observer.OpenAsync(ct);
@@ -36,23 +44,24 @@ public sealed class RemoteCancellationTests
             .ForEach<int, int, int>(_ => new[] { 1, 2, 3, 4, 5, 6 }, ForEachOptions.Create(6, 1),
                 i => i.Item, b => b.Then<Post>().Return(s => s.Value))
             .WhenAll((s, _) => s.Value).End(s => s.Value).Build();
-        IHost Worker(Post post)
+        IHost Worker(Post post, string name)
         {
             var builder = Host.CreateEmptyApplicationBuilder(null);
             builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>().AddSingleton(post);
-            builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(connection, "public"));
+            var worker = new NpgsqlConnectionStringBuilder(connection) { ApplicationName = name };
+            builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(worker.ConnectionString, "public"));
             builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions()).AddWorkflow(flow);
             return builder.Build();
         }
 
         var live = new Post(connection);
-        using var first = Worker(live);
+        using var first = Worker(live, "posting-owner");
         await first.StartAsync(ct);
         var handle = first.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
         var started = Task.Run(async () => await handle.StartOrGetAsync(0, StartIdempotencyKey.Create("invoices"), ct), ct);
         var id = await live.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
         var other = new Post(connection);
-        using var second = remote ? Worker(other) : null;
+        using var second = remote ? Worker(other, "posting-replacement") : null;
         try
         {
             if (second is not null) await second.StartAsync(ct);
@@ -62,10 +71,29 @@ public sealed class RemoteCancellationTests
             Assert.Equal(WorkflowCancellationRequestStatus.Requested, await target.RequestCancellationAsync(ct));
             await live.Signalled.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
             Assert.Equal(WorkflowInstanceStatus.CancellationRequested, (await target.GetSnapshotAsync(ct)).Status);
+            if (loseSession)
+            {
+                // A provider session dies while the step still holds an
+                // uncommitted transaction. Its durable activity must still drain.
+                await KillBlockedObservationAsync(observer, connection, id, ct);
+                await using var active = new NpgsqlCommand("""
+                    select count(*) from orcacore_instance_authority, jsonb_each(payload::jsonb -> 'Activity') activity
+                    where instance_id = @id and activity.value ->> 'Returned' is null
+                    """, observer);
+                active.Parameters.AddWithValue("id", id.Value);
+                Assert.Equal(1L, await active.ExecuteScalarAsync(ct));
+            }
             Assert.Equal(WorkflowCancellationRequestStatus.AlreadyRequested, await target.RequestCancellationAsync(ct));
+            Assert.Equal(WorkflowInstanceStatus.CancellationRequested, (await target.GetSnapshotAsync(ct)).Status);
             live.Release.TrySetResult();
             await live.RolledBack.Task.WaitAsync(ct);
-            await started.WaitAsync(ct);
+            // Losing activity observation may surface an infrastructure failure
+            // to the original caller. The replacement still owns the drain.
+            try { await started.WaitAsync(ct); }
+            catch (InvalidOperationException error) when (loseSession && error.InnerException is NpgsqlException)
+            {
+                Assert.Equal("Step activity observation failed.", error.Message);
+            }
             while ((await target.GetSnapshotAsync(ct)).Status == WorkflowInstanceStatus.CancellationRequested)
                 await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, ct);
             Assert.Equal(WorkflowInstanceStatus.Cancelled, (await target.GetSnapshotAsync(ct)).Status);
@@ -82,40 +110,25 @@ public sealed class RemoteCancellationTests
         }
     }
 
-    [Fact]
-    public async Task Issue90_LostDatabaseSessionDoesNotBlockReplacementFinalization()
+    private static async Task KillBlockedObservationAsync(NpgsqlConnection observer, string connection,
+        InstanceId id, CancellationToken ct)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        limit.CancelAfter(TimeSpan.FromSeconds(40));
-        var ct = limit.Token;
-        await using var db = new PostgreSqlBuilder("postgres:17-alpine").Build();
-        await db.StartAsync(ct);
-        var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
-            .Init<int>(i => i).Delay(TimeSpan.FromHours(1)).End(s => s.Value).Build();
-        var builder = Host.CreateEmptyApplicationBuilder(null);
-        builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>();
-        builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
-        builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions()).AddWorkflow(flow);
-        using var host = builder.Build();
-        await host.StartAsync(ct);
-        var handle = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
-        var target = (await handle.StartOrGetAsync(1, StartIdempotencyKey.Create("lost"), ct)).GetHandleOrThrow();
-        // Model an owner that loses its database session before it can acknowledge the request.
-        var options = new NpgsqlConnectionStringBuilder(db.GetConnectionString()) { Pooling = false };
-        await using (var owner = new NpgsqlConnection(options.ConnectionString))
-        {
-            await owner.OpenAsync(ct);
-            await using var hold = new NpgsqlCommand(
-                "select pg_advisory_lock(hashtextextended(current_schema() || ':orcacore-step:' || @id::text, 1))", owner);
-            hold.Parameters.AddWithValue("id", target.InstanceId.Value);
-            await hold.ExecuteNonQueryAsync(ct);
-            Assert.Equal(WorkflowCancellationRequestStatus.Requested, await target.RequestCancellationAsync(ct));
-            Assert.Equal(WorkflowInstanceStatus.CancellationRequested, (await target.GetSnapshotAsync(ct)).Status);
-        }
-        while ((await target.GetSnapshotAsync(ct)).Status == WorkflowInstanceStatus.CancellationRequested)
-            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, ct);
-        Assert.Equal(WorkflowInstanceStatus.Cancelled, (await target.GetSnapshotAsync(ct)).Status);
-        await host.StopAsync(ct);
+        await using var blocker = new NpgsqlConnection(connection);
+        await blocker.OpenAsync(ct);
+        await using var tx = await blocker.BeginTransactionAsync(ct);
+        await using var hold = new NpgsqlCommand(
+            "select instance_id from orcacore_instance_authority where instance_id = @id for update", blocker, tx);
+        hold.Parameters.AddWithValue("id", id.Value);
+        Assert.Equal(id.Value, await hold.ExecuteScalarAsync(ct));
+        await using var kill = new NpgsqlCommand("""
+            select pg_terminate_backend(pid, 3000) from pg_stat_activity
+            where datname = current_database() and application_name = 'posting-owner'
+              and wait_event_type = 'Lock' and query like '%orcacore_instance_authority%'
+            limit 1
+            """, observer);
+        while (await kill.ExecuteScalarAsync(ct) is not true)
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, ct);
+        await tx.RollbackAsync(ct);
     }
 
     private sealed class Post(string connection) : IStep<int>

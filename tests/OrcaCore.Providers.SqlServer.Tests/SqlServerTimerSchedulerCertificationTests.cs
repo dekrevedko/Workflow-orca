@@ -12,6 +12,7 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
 {
     private readonly SqlServerContainerFixture container;
     private SqlServerWorkflowStore? store;
+    private readonly string schema = SqlServerContainerFixture.CreateSchemaName();
 
     public SqlServerTimerSchedulerCertificationTests(SqlServerContainerFixture container)
     {
@@ -19,9 +20,26 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
     }
 
     public async ValueTask InitializeAsync() =>
-        store = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(), TimeProvider.System);
+        store = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    [Fact]
+    [Trait("AC", "AC-648")]
+    public async Task CompetingStoresRejectExpiredExecutionAuthority()
+    {
+        var peer = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
+        await InstanceOwnerTests.VerifyStoreAsync((IWorkflowEventStore)CreateTimerScheduler(),
+            TestContext.Current.CancellationToken, peer);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-651")]
+    public async Task ReplacementRejectsStaleTimerAndContinuationDisposition()
+    {
+        var peer = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
+        await VerifyCompetingStoresAsync(CreateTimerScheduler(), peer, TestContext.Current.CancellationToken);
+    }
 
     protected override ITimerScheduler CreateTimerScheduler() =>
         store ?? throw new InvalidOperationException("SQL Server timer scheduler is not initialized.");

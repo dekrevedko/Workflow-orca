@@ -100,6 +100,61 @@ internal sealed class DurableContinuationPump(
         return processed;
     }
 
+    internal Task DrainPhysicalAsync(CancellationToken token) => processor.Runtime.DrainPhysicalAsync(token);
+
+    // Independent of the continuation outbox. Losing a notification or a worker after
+    // taking the epoch must not require a fresh user request to discover that stream.
+    internal async Task RecoverExpiredAsync(int limit, TimeSpan interval, Action<Exception> report,
+        CancellationToken stop, CancellationToken drain)
+    {
+        if (processor.Runtime.Authority is not { } authority) return;
+        var active = new Dictionary<Guid, Task>();
+        Guid? cursor = null;
+        using var timer = new PeriodicTimer(interval, timeProvider);
+        try
+        {
+            do
+            {
+                foreach (var id in active.Where(entry => entry.Value.IsCompleted).Select(entry => entry.Key).ToArray())
+                    active.Remove(id);
+                if (active.Count >= maxDegreeOfParallelism) continue;
+                try
+                {
+                    // Advance over incompatible partitions and repeated failures as well
+                    // as successful drives. Never let the same failed prefix starve peers.
+                    var candidates = await authority.DiscoverExpiredAsync(limit + active.Count, stop, cursor).ConfigureAwait(false);
+                    if (candidates.Count == 0 && cursor.HasValue)
+                    {
+                        cursor = null;
+                        candidates = await authority.DiscoverExpiredAsync(limit + active.Count, stop).ConfigureAwait(false);
+                    }
+                    foreach (var id in candidates)
+                    {
+                        if (stop.IsCancellationRequested || active.Count >= maxDegreeOfParallelism) break;
+                        cursor = id;
+                        if (!active.ContainsKey(id))
+                            active.Add(id, Task.Run(() => RecoverOneAsync(id), CancellationToken.None));
+                    }
+                }
+                catch (Exception error) when (!stop.IsCancellationRequested) { report(error); }
+            } while (await timer.WaitForNextTickAsync(stop).ConfigureAwait(false));
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        finally { await Task.WhenAll(active.Values).ConfigureAwait(false); }
+
+        async Task RecoverOneAsync(Guid id)
+        {
+            try
+            {
+                if (!stop.IsCancellationRequested)
+                    await runtime.DriveAsync(InstanceId.Parse(id.ToString()), DurableDriveMode.RequiredShared,
+                        drain).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (drain.IsCancellationRequested) { }
+            catch (Exception error) { report(error); }
+        }
+    }
+
     private async Task<int> AdvanceBatchAsync(
         IReadOnlyList<OutboxWrite> records,
         ConcurrentQueue<Exception> failures,

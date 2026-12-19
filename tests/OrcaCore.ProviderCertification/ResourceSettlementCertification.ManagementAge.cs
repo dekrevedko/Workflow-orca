@@ -54,6 +54,7 @@ public static partial class ResourceSettlementCertification
             f.Clock.Advance(Timeout); await AwaitSignalAsync(f, f.TimeoutObserved.Task, running, "R07.AgePhysicalChildCancelled:");
             await QueueRivalAsync(f); f.FirstReturn.TrySetResult();
             await AwaitSignalAsync(f, failed.Task, running, "R07.AgeNativeFailedChildCut:");
+            await InstanceOwnerTests.ExpireOwnerAsync(f.EventStore, f.Owner, f.Ct);
             reachedFailedCut = true;
             Assert.True(entered.Task.IsCompletedSuccessfully, "R07.AgeFirstEntryNativeWitness:"); var firstEntry = await entered.Task;
             Assert.NotEqual("Quarantined", firstEntry.PriorPhase);
@@ -190,7 +191,7 @@ public static partial class ResourceSettlementCertification
 
     private static async Task ManagementPublishRawPayloadAsync(Fixture f, CheckpointWrite checkpoint, byte[] payload)
     {
-        Assert.True((await f.EventStore.AppendAsync(new ProviderCommitBatch
+        Assert.True((await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
         {
             StreamId = new(f.Owner), ExpectedVersion = checkpoint.StreamVersion,
             Events = [new WorkflowExecutionPositionChangedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()),

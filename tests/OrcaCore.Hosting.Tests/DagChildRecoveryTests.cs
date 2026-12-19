@@ -97,7 +97,7 @@ public sealed partial class DagChildRecoveryTests
         // completion facts, outbox join, output bytes and workflow role stay valid.
         var foreignSchema = output with { SchemaIdentity = output.SchemaIdentity + ":wrong" };
         var changed = checkpoint with { Payload = (envelope with { Output = foreignSchema }).Serialize() };
-        (await store.AppendAsync(new ProviderCommitBatch
+        (await ProviderCertification.InstanceOwnerTests.AppendFixtureAsync(store, new ProviderCommitBatch
         {
             StreamId = new(child), ExpectedVersion = checkpoint.StreamVersion, Checkpoint = changed
         }, token)).IsSuccess.Should().BeTrue();

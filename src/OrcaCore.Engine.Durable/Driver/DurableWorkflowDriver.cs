@@ -49,6 +49,39 @@ internal sealed class DurableWorkflowDriver(
         DurableDriveFailureCursor? failureCursor,
         CancellationToken cancellationToken)
     {
+        if (processor.Runtime.Authority is null)
+            return await DriveOwnedAsync(instanceId, mode, failureCursor, cancellationToken).ConfigureAwait(false);
+
+        await using var owner = await DurableInstanceOwner.TryTakeAsync(processor.Runtime,
+            instanceId, InstanceControl.None, cancellationToken).ConfigureAwait(false);
+        if (owner is null)
+            return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
+                "A live activation owns the workflow.", CommittedProgress: false);
+        owner.Retry = true;
+        var result = await DurableInstanceOwner.WithinAsync(owner, async () =>
+        {
+            // Reconstruct a stop whose registering worker died before the workflow append.
+            if (owner.Grant.Control != InstanceControl.None)
+            {
+                var now = await processor.Runtime.Authority.UtcNowAsync(cancellationToken).ConfigureAwait(false);
+                var stop = owner.Grant.Control == InstanceControl.Termination
+                    ? await processor.ProcessAsync(new TerminateWorkflowCommand
+                        { CommandId = CommandId.New(), InstanceId = instanceId, RequestedAt = now }, cancellationToken).ConfigureAwait(false)
+                    : await processor.ProcessAsync(new CancelWorkflowCommand
+                        { CommandId = CommandId.New(), InstanceId = instanceId, RequestedAt = now }, cancellationToken).ConfigureAwait(false);
+                if (stop.Outcome == DurableCommandOutcome.Conflict)
+                    return new DurableSegmentResult(DurableSegmentOutcome.Conflict, stop.Message);
+            }
+            return await DriveOwnedAsync(instanceId, mode, failureCursor, cancellationToken).ConfigureAwait(false);
+        }).ConfigureAwait(false);
+        owner.Retry = result.Outcome == DurableSegmentOutcome.Conflict ||
+            result.Outcome == DurableSegmentOutcome.BudgetExhausted && !result.CommittedProgress;
+        return result;
+    }
+
+    private async Task<DurableSegmentResult> DriveOwnedAsync(InstanceId instanceId, DurableDriveMode mode,
+        DurableDriveFailureCursor? failureCursor, CancellationToken cancellationToken)
+    {
         failureCursor ??= new DurableDriveFailureCursor();
         var conflictRetries = 0;
         DurableLoadedExecutionState? previousUnreconciled = null;
@@ -56,6 +89,8 @@ internal sealed class DurableWorkflowDriver(
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            if (DurableInstanceOwner.For(instanceId)?.Retired == true)
+                return new DurableSegmentResult(DurableSegmentOutcome.Conflict, "Owner retired.");
             var loaded = await aggregateLoader.LoadExecutionStateAsync(instanceId, cancellationToken).ConfigureAwait(false);
             var checkpointOption = loaded.Checkpoint;
             var aggregate = loaded.Aggregate;
@@ -79,7 +114,12 @@ internal sealed class DurableWorkflowDriver(
 
             if (aggregate.Status == WorkflowStatus.CancellationRequested)
             {
-                if (await processor.HasRunningStepAsync(instanceId, cancellationToken).ConfigureAwait(false))
+                var deadline = checkpointOption.HasValue && checkpointOption.Value.ContentType == DurableExecutionEnvelopeV2.ContentType
+                    ? DurableExecutionEnvelopeV2.Deserialize(checkpointOption.Value.Payload).WorkflowDeadline
+                    : null;
+                var pending = await processor.HasRunningStepAsync(instanceId, cancellationToken).ConfigureAwait(false);
+                var now = await processor.DecisionTimeAsync(timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                if (pending && !(deadline <= now))
                 {
                     // The persisted request owns the logical race, but cooperative user code
                     // still has the physical step. Keep the continuation claim retryable.
@@ -91,8 +131,9 @@ internal sealed class DurableWorkflowDriver(
 
                 var cancelled = await processor.FinalizeCancellationAsync(
                     instanceId,
-                    timeProvider.GetUtcNow(),
-                    cancellationToken).ConfigureAwait(false);
+                    now,
+                    cancellationToken,
+                    physicalReturnPending: pending).ConfigureAwait(false);
                 return cancelled.Outcome is DurableCommandOutcome.Committed or DurableCommandOutcome.NoOp
                     ? DurableSegmentResult.Terminal
                     : new DurableSegmentResult(

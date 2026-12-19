@@ -134,6 +134,7 @@ public static partial class ResourceWakeCertification
         Assert.Equal(InboxRecordState.Received, (await f.InboxStore.GetByEventIdAsync(e1.EventId, f.Ct)).Value.State);
         Assert.Equal(prepared.ExpectedVersion, await f.VersionAsync());
         f.Clock.Now = f.Deadline;
+        await InstanceOwnerTests.ExpireOwnerAsync(f.EventStore, f.Instance, f.Ct);
         var owner = new Port(f) { Inner = f.EventStore }; await f.Runtime(f.Actor(owner), owner).DriveAsync(f.Instance, f.Ct);
         var terminal = await f.CheckpointAsync(); var terminalW = await f.VersionAsync(); var terminalG = await f.Governance.LoadLatestAsync(f.Partition, f.Ct);
         Assert.Equal(WorkflowInstanceStatus.TimedOut, terminal.Status);

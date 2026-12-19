@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
@@ -20,6 +21,15 @@ internal static class DurableScopedReservationRecovery
         WorkflowInstanceStatus.Completed or WorkflowInstanceStatus.Failed or WorkflowInstanceStatus.Cancelled or
         WorkflowInstanceStatus.Terminated or WorkflowInstanceStatus.TimedOut;
 
+    internal static bool NeedsSettlement(CheckpointWrite checkpoint, DurableExecutionEnvelopeV2 envelope) =>
+        envelope.OwnedObligations.Any(obligation => IsStoppedReservation(checkpoint, envelope, obligation));
+
+    private static bool IsStoppedReservation(CheckpointWrite checkpoint, DurableExecutionEnvelopeV2 envelope,
+        DurableOwnedObligationState obligation) =>
+        IsPendingReservation(obligation) && (IsTerminal(checkpoint) || !envelope.Fibers.Any(f =>
+            f.FiberId == obligation.FiberId &&
+            f.Phase is not (DurableFiberPhase.Completed or DurableFiberPhase.Failed or DurableFiberPhase.Cancelled)));
+
     // A stopped owner can no longer activate its pending lease. Governance is authoritative
     // about whether it had already reserved capacity when the owner stopped.
     internal static async Task<StreamVersion> SettleAsync(IWorkflowEventStore events, IResourcePoolStore pools,
@@ -32,13 +42,8 @@ internal static class DurableScopedReservationRecovery
         var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
         foreach (var obligation in envelope.OwnedObligations)
         {
-            if (obligation.ProtectionToken is null || obligation.HolderKey is null ||
-                obligation.Kind != DurableOwnedObligationKind.Resource ||
-                obligation.LeasePhase is not (nameof(DurableLeaseObligationPhase.Queued) or nameof(DurableLeaseObligationPhase.PendingCommit)))
-                continue;
-            if (!IsTerminal(checkpoint) && envelope.Fibers.Any(f => f.FiberId == obligation.FiberId &&
-                    f.Phase is not (DurableFiberPhase.Completed or DurableFiberPhase.Failed or DurableFiberPhase.Cancelled)))
-                continue;
+            if (!IsStoppedReservation(checkpoint, envelope, obligation) ||
+                obligation.ProtectionToken is null || obligation.HolderKey is null) continue;
 
             var token = LeaseProtectionToken.Parse(obligation.ProtectionToken);
             await CloseAsync(closer, checkpoint.InstanceId, obligation.HolderKey, token, now, cancellationToken).ConfigureAwait(false);
@@ -82,7 +87,8 @@ internal static class DurableScopedReservationRecovery
                     ScopeId = obligation.ScopeId is null ? null : new ScopeId(obligation.ScopeId), Tickets = receipt.ReleasedTickets
                 }
             });
-            var batch = new DurableCommitMaterializer().CreateBatch(checkpoint.InstanceId, version, decision, aggregate, null);
+            var batch = new DurableCommitMaterializer().CreateBatch(checkpoint.InstanceId, version, decision, aggregate, null)
+                with { OwnerCleanupPending = NeedsSettlement(checkpoint, updated) };
             var result = await events.AppendAsync(batch, cancellationToken).ConfigureAwait(false);
             if (result.IsFailure)
             {
@@ -193,33 +199,65 @@ internal static class DurableScopedReservationRecovery
             .Select(ticket => (ticket.HolderInstanceId, ticket.HolderKey)).ToHashSet();
         var outstanding = granted.Concat(configured.SelectMany(pool => pool.QueuedWaiters)
             .Select(waiter => (waiter.HolderInstanceId, waiter.HolderKey))).ToHashSet();
-        // Start from workflows as well as pool owners: a close can precede the first reservation.
+        // Candidate discovery confers no execution rights. A stale or damaged row
+        // cannot prevent unrelated stopped reservations from being reconciled.
+        ExceptionDispatchInfo? failure = null;
         foreach (var workflow in await projections.ListLeaseRecoveryCandidatesAsync(cancellationToken).ConfigureAwait(false))
         {
-            var current = await events.LoadCheckpointAsync(workflow.InstanceId, cancellationToken).ConfigureAwait(false);
-            if (!current.HasValue || current.Value.ContentType != DurableExecutionEnvelopeV2.ContentType) continue;
-            var checkpoint = current.Value;
-            await SettleAsync(events, pools, checkpoint, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
-            foreach (var obligation in envelope.OwnedObligations)
+            cancellationToken.ThrowIfCancellationRequested();
+            try { await SweepOneAsync(workflow.InstanceId).ConfigureAwait(false); }
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested)
             {
-                if (obligation.Kind != DurableOwnedObligationKind.Resource || obligation.ProtectionToken is null ||
-                    obligation.HolderKey is null) continue;
-                if (obligation.LeasePhase is (nameof(DurableLeaseObligationPhase.Released) or nameof(DurableLeaseObligationPhase.CancelledBeforeGrant)) &&
-                    outstanding.Contains((workflow.InstanceId, obligation.HolderKey)))
-                    await CloseAsync(closer, workflow.InstanceId, obligation.HolderKey, LeaseProtectionToken.Parse(obligation.ProtectionToken),
-                        clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                failure ??= ExceptionDispatchInfo.Capture(error);
+            }
+        }
+        failure?.Throw();
 
+        bool NeedsClose(InstanceId id, DurableOwnedObligationState obligation) =>
+            obligation.Kind == DurableOwnedObligationKind.Resource && obligation.ProtectionToken is not null &&
+            obligation.HolderKey is not null &&
+            obligation.LeasePhase is (nameof(DurableLeaseObligationPhase.Released) or nameof(DurableLeaseObligationPhase.CancelledBeforeGrant)) &&
+            outstanding.Contains((id, obligation.HolderKey));
+
+        async Task SweepOneAsync(InstanceId id)
+        {
+            var current = await events.LoadCheckpointAsync(id, cancellationToken).ConfigureAwait(false);
+            if (!current.HasValue || current.Value.ContentType != DurableExecutionEnvelopeV2.ContentType) return;
+            var checkpoint = current.Value;
+            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+            if (NeedsSettlement(checkpoint, envelope) || envelope.OwnedObligations.Any(o => NeedsClose(id, o)))
+            {
+                // Take a grant only for discovered cleanup. Reload under it before
+                // touching governance. A busy owner's durable obligation stays due.
+                await using var owner = processor.Runtime.Authority is null ? null :
+                    await DurableInstanceOwner.TryTakeAsync(processor.Runtime, id, InstanceControl.None, cancellationToken)
+                        .ConfigureAwait(false);
+                if (processor.Runtime.Authority is not null && owner is null) return;
+                // Preserve an active workflow's retry obligation even if the discovered
+                // cleanup disappeared during handoff. Terminal release uses the receipt bit.
+                if (owner is not null) owner.Retry = true;
+                await DurableInstanceOwner.WithinAsync(owner, async () =>
+                {
+                    var latest = await events.LoadCheckpointAsync(id, cancellationToken).ConfigureAwait(false);
+                    if (!latest.HasValue || latest.Value.ContentType != DurableExecutionEnvelopeV2.ContentType ||
+                        latest.Value.StreamVersion != checkpoint.StreamVersion) return false;
+                    var position = latest.Value;
+                    var state = DurableExecutionEnvelopeV2.Deserialize(position.Payload);
+                    var now = await processor.DecisionTimeAsync(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                    await SettleAsync(events, pools, position, now, cancellationToken).ConfigureAwait(false);
+                    foreach (var obligation in state.OwnedObligations.Where(o => NeedsClose(id, o)))
+                        await CloseAsync(closer, id, obligation.HolderKey!, LeaseProtectionToken.Parse(obligation.ProtectionToken!),
+                            now, cancellationToken).ConfigureAwait(false);
+                    return true;
+                }).ConfigureAwait(false);
+                return;
             }
 
             if (checkpoint.Status != WorkflowInstanceStatus.Waiting ||
-                envelope.WorkflowDeadline is { } observedDeadline && observedDeadline <= clock.GetUtcNow()) continue;
-
+                envelope.WorkflowDeadline is { } observedDeadline && observedDeadline <= clock.GetUtcNow()) return;
             foreach (var obligation in envelope.OwnedObligations)
             {
-                if (!IsPendingReservation(obligation) ||
-                    !granted.Contains((workflow.InstanceId, obligation.HolderKey!))) continue;
-
+                if (!IsPendingReservation(obligation) || !granted.Contains((id, obligation.HolderKey!))) continue;
                 var owner = ReadOwner(checkpoint, envelope, obligation);
                 if (await TryAdoptAsync(checkpoint, envelope, obligation, owner, processor, clock, cancellationToken)
                         .ConfigureAwait(false)) break;

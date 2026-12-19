@@ -49,9 +49,9 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         var obligationId = expectedBlock.ObligationId;
         GovernanceLease? lease = null;
         Exception? releaseFailure = null;
+        using var instanceCancellation = instance.CreateLinkedExecutionToken(CancellationToken.None);
         try
         {
-            using var instanceCancellation = instance.CreateLinkedExecutionToken(CancellationToken.None);
             using var waitingCancellation = CancellationTokenSource.CreateLinkedTokenSource(
                 instanceCancellation.Token, instance.Lifetime.TerminalCancellation);
             lease = await governance.EnterStepAsync(
@@ -112,14 +112,15 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         }
         catch (Exception exception)
         {
-            HandleBackgroundResumeFailure(
-                instance,
-                fiberId,
-                $"{obligationId}:resume",
-                exception);
+            await yieldContinuationScheduler.OnReaderAsync(instance, () =>
+                HandleBackgroundResumeFailure(instance, fiberId, $"{obligationId}:resume", exception)).ConfigureAwait(false);
         }
         finally
         {
+            // A forced stop can retire the queued item before asynchronous linked
+            // cancellation reaches it. Deliver the signal before disposing its source.
+            if (instance.Status is WorkflowInstanceStatus.Cancelled or WorkflowInstanceStatus.Terminated or WorkflowInstanceStatus.TimedOut)
+                await instance.Lifetime.DispatchCancellation(instanceCancellation).ConfigureAwait(false);
             try
             {
                 if (lease is not null)
@@ -133,11 +134,8 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
             }
             if (releaseFailure is { } failure)
             {
-                HandleBackgroundResumeFailure(
-                    instance,
-                    fiberId,
-                    $"{obligationId}:release",
-                    failure);
+                await yieldContinuationScheduler.OnReaderAsync(instance, () =>
+                    HandleBackgroundResumeFailure(instance, fiberId, $"{obligationId}:release", failure)).ConfigureAwait(false);
             }
         }
     }

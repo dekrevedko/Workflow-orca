@@ -54,7 +54,7 @@ public static class DurableCreationTimeCertification
                     var old = JsonSerializer.SerializeToNode(checkpoint.RuntimeState, json)!.AsObject();
                     old.Remove("createdAt"); old.Remove("updatedAt");
                     var replaced = checkpoint with { RuntimeState = old.Deserialize<WorkflowRuntimeCheckpointState>(json)! };
-                    (await first.Events.AppendAsync(new ProviderCommitBatch
+                    (await InstanceOwnerTests.AppendFixtureAsync(first.Events, new ProviderCommitBatch
                     {
                         StreamId = new(id), ExpectedVersion = checkpoint.StreamVersion, Checkpoint = replaced
                     }, token)).IsSuccess.Should().BeTrue();

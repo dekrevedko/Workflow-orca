@@ -1,3 +1,4 @@
+using OrcaCore.Abstractions.Providers;
 using System.Text.Json;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Provider.Abstractions.ResourceGovernance;
@@ -54,9 +55,8 @@ internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentSto
         long expectedVersion,
         IReadOnlyList<ResourceGovernanceRecord> records,
         CancellationToken cancellationToken = default) =>
-        await ExecuteAsync(
-            engine => engine.AppendAsync(partitionId, expectedVersion, records, cancellationToken).AsTask(),
-            cancellationToken).ConfigureAwait(false);
+        await AppendGuardedAsync(partitionId, expectedVersion, records, null, cancellationToken, [], null)
+            .ConfigureAwait(false);
 
     public async ValueTask<ResourceGovernanceAppendResult> AppendIfCurrentAsync(
         ResourceGovernancePartitionId partitionId, long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records,
@@ -68,7 +68,7 @@ internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentSto
         return await AppendGuardedAsync(partitionId, expectedVersion, records,
             state => checkpoints.All(pair => state.Checkpoints.Any(checkpoint =>
                 checkpoint.InstanceId.Equals(pair.Key) && checkpoint.StreamVersion.Value == pair.Value)),
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken, checkpoints.Keys, null).ConfigureAwait(false);
     }
 
     public ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
@@ -76,36 +76,38 @@ internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentSto
         InstanceId instanceId, long workflowVersion, CancellationToken cancellationToken = default) =>
         AppendGuardedAsync(partitionId, expectedVersion, records,
             state => state.Streams.Any(stream => stream.InstanceId.Equals(instanceId) && stream.Events.Count == workflowVersion),
-            cancellationToken);
+            cancellationToken, [], instanceId);
 
     private async ValueTask<ResourceGovernanceAppendResult> AppendGuardedAsync(
         ResourceGovernancePartitionId partitionId, long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records,
-        Func<SqlServerWorkflowStateEngine.StateSnapshot, bool> isCurrent, CancellationToken cancellationToken)
+        Func<SqlServerWorkflowStateEngine.StateSnapshot, bool>? isCurrent, CancellationToken cancellationToken,
+        IEnumerable<InstanceId> candidates, InstanceId? confirmation)
     {
-        var current = false;
+        var current = isCurrent is null;
+        var authority = new RelationalInstanceAuthority(_ => throw new NotSupportedException(),
+            SqlServerSchema.QuoteSchema(documents.Schema) + ".", false, new());
+        var fence = new GovernanceFence(partitionId.Value, candidates, confirmation);
         return await documents.ExecuteAsync<SqlServerResourceGovernanceStateEngine, ResourceGovernanceAppendResult>(
             SqlServerStateDocumentStore.ResourceGovernanceStateKey, Restore,
             async engine => current
                 ? await engine.AppendAsync(partitionId, expectedVersion, records, cancellationToken).ConfigureAwait(false)
                 : new ResourceGovernanceAppendResult.Conflict((await engine.LoadAsync(partitionId, cancellationToken).ConfigureAwait(false)).Version),
-            Capture, cancellationToken, async (connection, transaction) =>
+            Capture, cancellationToken,
+            validate: async (connection, transaction) =>
             {
+                if (current)
+                    current = await fence.ValidateAsync(authority, connection, transaction, cancellationToken).ConfigureAwait(false);
+            },
+            beforeLock: async (connection, transaction) =>
+            {
+                await fence.LockAsync(authority, connection, transaction, cancellationToken).ConfigureAwait(false);
+                if (isCurrent is null) return;
                 var payload = await documents.LoadPayloadAsync(connection, transaction,
                     SqlServerStateDocumentStore.WorkflowStateKey, cancellationToken).ConfigureAwait(false);
                 if (payload is null) return;
                 current = isCurrent(SqlServerWorkflowStore.ReadSnapshot(payload));
             }).ConfigureAwait(false);
     }
-
-    private Task<TResult> ExecuteAsync<TResult>(
-        Func<SqlServerResourceGovernanceStateEngine, Task<TResult>> operation,
-        CancellationToken cancellationToken) =>
-        documents.ExecuteAsync(
-            SqlServerStateDocumentStore.ResourceGovernanceStateKey,
-            Restore,
-            operation,
-            Capture,
-            cancellationToken);
 
     private static SqlServerResourceGovernanceStateEngine Restore(string? payload) =>
         payload is null

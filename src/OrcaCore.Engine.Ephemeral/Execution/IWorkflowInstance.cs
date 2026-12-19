@@ -24,6 +24,8 @@ internal interface IWorkflowInstance
 
     void PublishState();
 
+    EphemeralWorkflowInstanceSnapshot Timeout(DateTimeOffset deadline, DateTimeOffset observedAt);
+
     EphemeralWorkflowInstanceSnapshot Cancel(DateTimeOffset updatedAt);
 
     EphemeralWorkflowInstanceSnapshot Terminate(DateTimeOffset updatedAt);

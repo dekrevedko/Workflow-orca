@@ -7,8 +7,18 @@ namespace OrcaCore.Engine.Durable.Execution;
 
 internal sealed class DurableStartService(DurableCommandProcessor commandProcessor)
 {
-    private readonly SemaphoreSlim gate = new(1, 1);
-    private readonly Dictionary<string, StartedWorkflowIdempotencyRecord> startedInstances = [];
+    // Serialize only equal start keys. An unrelated start must not wait for a
+    // blocked provider append. The durable binding still arbitrates other hosts.
+    private readonly Lock gate = new();
+    private readonly Dictionary<string, Admission> admissions = new(StringComparer.Ordinal);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, StartedWorkflowIdempotencyRecord>
+        startedInstances = new(StringComparer.Ordinal);
+
+    private sealed class Admission
+    {
+        internal SemaphoreSlim Permit { get; } = new(1, 1);
+        internal int Users;
+    }
 
     internal async Task<StartOrGetResult> StartOrGetAsync(
         StartOrGetRequest request,
@@ -16,9 +26,18 @@ internal sealed class DurableStartService(DurableCommandProcessor commandProcess
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        Admission entry;
+        lock (gate)
+        {
+            if (!admissions.TryGetValue(request.IdempotencyKey, out entry!))
+                admissions.Add(request.IdempotencyKey, entry = new Admission());
+            entry.Users++;
+        }
+        var admitted = false;
         try
         {
+            await entry.Permit.WaitAsync(cancellationToken).ConfigureAwait(false);
+            admitted = true;
             if (startedInstances.TryGetValue(request.IdempotencyKey, out var existing))
             {
                 return Matches(existing, request)
@@ -68,12 +87,20 @@ internal sealed class DurableStartService(DurableCommandProcessor commandProcess
                     $"StartOrGet could not start workflow for key '{request.IdempotencyKey}': {result.Message}");
             }
 
-            startedInstances.Add(request.IdempotencyKey, ToRecord(request, instanceId));
+            startedInstances[request.IdempotencyKey] = ToRecord(request, instanceId);
             return StartOrGetResult.NewlyCreated(instanceId);
         }
         finally
         {
-            gate.Release();
+            if (admitted) entry.Permit.Release();
+            lock (gate)
+            {
+                if (--entry.Users == 0)
+                {
+                    admissions.Remove(request.IdempotencyKey);
+                    entry.Permit.Dispose();
+                }
+            }
         }
     }
 

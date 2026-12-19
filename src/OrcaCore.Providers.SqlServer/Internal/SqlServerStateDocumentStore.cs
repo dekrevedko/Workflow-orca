@@ -64,7 +64,9 @@ internal sealed class SqlServerStateDocumentStore
         Func<TState, Task<TResult>> operation,
         Func<TState, string> capture,
         CancellationToken cancellationToken,
-        Func<SqlConnection, SqlTransaction, Task>? validate = null)
+        Func<SqlConnection, SqlTransaction, Task>? validate = null,
+        Func<SqlConnection, SqlTransaction, Task>? beforeLock = null,
+        Func<SqlConnection, SqlTransaction, TResult, Task>? beforeCommit = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(stateKey);
         ArgumentNullException.ThrowIfNull(restore);
@@ -72,6 +74,8 @@ internal sealed class SqlServerStateDocumentStore
         ArgumentNullException.ThrowIfNull(capture);
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cancellationToken = budget.Token;
         var connection = new SqlConnection(ConnectionString);
         return await SqlServerWriteLifetime.ExecuteAsync(
             connection,
@@ -83,6 +87,14 @@ internal sealed class SqlServerStateDocumentStore
             },
             async transaction =>
             {
+                budget.CancelAfter(TimeSpan.FromSeconds(10));
+                await using (var bounds = connection.CreateCommand())
+                {
+                    bounds.Transaction = transaction;
+                    bounds.CommandText = "set lock_timeout 5000";
+                    await bounds.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                }
+                if (beforeLock is not null) await beforeLock(connection, transaction).ConfigureAwait(false);
                 await SqlServerSchema.AcquireTransactionLockAsync(
                     connection,
                     transaction,
@@ -97,6 +109,7 @@ internal sealed class SqlServerStateDocumentStore
                     cancellationToken).ConfigureAwait(false);
                 var state = restore(payload);
                 var result = await operation(state).ConfigureAwait(false);
+                if (beforeCommit is not null) await beforeCommit(connection, transaction, result).ConfigureAwait(false);
                 await SavePayloadAsync(
                     connection,
                     transaction,

@@ -75,6 +75,7 @@ internal sealed class DurableTestStore :
     private readonly IWorkflowOutboxStore outboxStore;
     private readonly IWorkflowProjectionStore projectionStore;
     private readonly ITimerScheduler timerScheduler;
+    internal ITimerScheduler TimerScheduler => timerScheduler;
     private readonly IMessageDispatcher dispatcher;
 
     internal DurableTestStore(TimeProvider? timeProvider = null)

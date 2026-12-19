@@ -23,9 +23,13 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
     IWorkflowEventStore? workflows = null,
     TimeProvider? clock = null,
     IDurableResourceLeaseCertificationGate? promotionGate = null,
-    ScopedReservationPromotionQueue? promotionQueue = null) :
+    ScopedReservationPromotionQueue? promotionQueue = null,
+    IInstanceAuthorityStore? authorityPort = null) :
     IResourcePoolStore, IScopedReservationCloser, IDurableResourceLeaseOwnershipStore
 {
+    string IDurableResourceLeaseOwnershipStore.Partition => options.PartitionId.Value;
+    IInstanceAuthorityStore? IDurableResourceLeaseOwnershipStore.Authority => authorityPort ?? workflows as IInstanceAuthorityStore;
+
     private const int MaxConflictRetries = 32;
     private const string StateCommitted = "state-committed";
     private static readonly JsonSerializerOptions RecoveryJson = new()
@@ -367,14 +371,20 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
 
             var waiter = FindWaiter(state, instance, holder);
             if (waiter is null || waiter.ProtectionToken != token.Value) return false;
-            var admissions = await ReadWaiterAdmissionsAsync(state, cancellationToken).ConfigureAwait(false);
+            var admissions = await ReadWaiterAdmissionsAsync(state, cancellationToken, instance).ConfigureAwait(false);
             if (!admissions.Tokens.Contains(token.Value)) return false;
             var (next, _, granted) = ReleaseHolder(state, instance, holder, request.ReleasedAt,
                 null, admissions, version + 1, token.Value);
             var checkpoints = admissions.ForPromotions(granted);
             checkpoints[instance] = admissions.Versions[instance];
-            if (!await TryAppendAsync(version, "holder-released", next, cancellationToken, checkpoints)
-                    .ConfigureAwait(false)) continue;
+            var priorWithdrawal = GovernanceFence.Withdrawal.Value;
+            try
+            {
+                GovernanceFence.Withdrawal.Value = instance.Value;
+                if (!await TryAppendAsync(version, "holder-released", next, cancellationToken, checkpoints)
+                        .ConfigureAwait(false)) continue;
+            }
+            finally { GovernanceFence.Withdrawal.Value = priorWithdrawal; }
             QueuePromotions(admissions, granted);
             return true;
         }
@@ -730,17 +740,22 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         }
     }
 
-    private Task<AdmissionRead> ReadWaiterAdmissionsAsync(GovernanceDocument state, CancellationToken cancellationToken) =>
+    private Task<AdmissionRead> ReadWaiterAdmissionsAsync(GovernanceDocument state, CancellationToken cancellationToken,
+        InstanceId? withdrawal = null) =>
         ReadAdmissionsAsync(state.Waiters.Where(w => w.ProtectionToken is not null)
-            .Select(w => (InstanceId.Parse(w.InstanceId), w.HolderKey, w.ProtectionToken)), cancellationToken);
+            .Select(w => (InstanceId.Parse(w.InstanceId), w.HolderKey, w.ProtectionToken)), cancellationToken, withdrawal);
 
     private async Task<AdmissionRead> ReadAdmissionsAsync(IEnumerable<(InstanceId Instance, string Holder, string? Token)> candidates,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, InstanceId? withdrawal = null)
     {
         var result = new AdmissionRead([], [], workflows is not null);
         if (workflows is null) return result;
         foreach (var group in candidates.Where(c => c.Token is not null).GroupBy(c => c.Instance))
         {
+            if (!group.Key.Equals(withdrawal) && (authorityPort ?? workflows as IInstanceAuthorityStore) is { } authority &&
+                !await authority.UpdateAuthorityAsync(group.Key.Value,
+                    (row, now) => row.CanReserve(options.PartitionId.Value, now), cancellationToken).ConfigureAwait(false))
+                continue;
             var current = await workflows.LoadCheckpointAsync(group.Key, cancellationToken).ConfigureAwait(false);
             if (!current.HasValue || current.Value.ContentType != DurableExecutionEnvelopeV2.ContentType ||
                 (DurableScopedReservationRecovery.IsTerminal(current.Value) || current.Value.Status == WorkflowInstanceStatus.CancellationRequested)) continue;

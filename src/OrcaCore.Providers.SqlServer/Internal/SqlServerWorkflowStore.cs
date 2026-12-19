@@ -15,7 +15,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
     IWorkflowProjectionStore,
     IWorkflowOperationalStore,
     IWorkflowProviderMaintenanceStore,
-    ITimerScheduler
+    IFencedTimerScheduler
 {
     public Task<Option<CheckpointWrite>> LoadCheckpointAsync(
         InstanceId instanceId,
@@ -168,12 +168,12 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
     public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(
         int maxCount,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ClaimAsync(maxCount, cancellationToken), cancellationToken);
+        ExecuteClaimAsync(engine => engine.ClaimAsync(maxCount, cancellationToken), cancellationToken);
 
     public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(
         OutboxClaimRequest request,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ClaimAsync(request, cancellationToken), cancellationToken);
+        ExecuteClaimAsync(engine => engine.ClaimAsync(request, cancellationToken), cancellationToken);
 
     public Task<Option<OutboxRecordState>> GetStateAsync(
         OutboxRecordId outboxRecordId,
@@ -190,7 +190,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         int dispatchAttempt,
         OutboxRecordState state,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.MarkAsync(outboxRecordId, dispatchAttempt, state, cancellationToken), cancellationToken);
+        ExecuteClaimAsync(engine => engine.MarkAsync(outboxRecordId, dispatchAttempt, state, cancellationToken), cancellationToken);
 
     public Task<bool> MarkPoisonedAsync(
         OutboxRecordId outboxRecordId,
@@ -198,13 +198,13 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         string code,
         string? detail,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.MarkPoisonedAsync(outboxRecordId, dispatchAttempt, code, detail, cancellationToken), cancellationToken);
+        ExecuteClaimAsync(engine => engine.MarkPoisonedAsync(outboxRecordId, dispatchAttempt, code, detail, cancellationToken), cancellationToken);
 
     public Task<bool> ReleaseAsync(
         OutboxRecordId outboxRecordId,
         int dispatchAttempt,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ReleaseAsync(outboxRecordId, dispatchAttempt, cancellationToken), cancellationToken);
+        ExecuteClaimAsync(engine => engine.ReleaseAsync(outboxRecordId, dispatchAttempt, cancellationToken), cancellationToken);
 
     public Task ApplyAsync(
         IReadOnlyList<ProjectionWrite> operations,
@@ -244,25 +244,40 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         CancellationToken cancellationToken) =>
         ReadAsync(engine => engine.ListLeaseRecoveryCandidatesAsync(cancellationToken), cancellationToken);
 
-    public Task ScheduleAsync(TimerScheduleRequest request, CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ScheduleAsync(request, cancellationToken), cancellationToken);
+    public InstanceAuthorityClock InstanceAuthorityClock { get; } = new();
 
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        DateTimeOffset dueAtOrBefore,
-        int maxCount,
-        CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ClaimDueAsync(dueAtOrBefore, maxCount, cancellationToken), cancellationToken);
+    public Task<IReadOnlyList<TimerClaim>> ClaimTimersAsync(
+        int maxCount, TimeSpan leaseDuration, CancellationToken token) =>
+        ExecuteClaimAsync(engine => engine.ClaimTimersAsync(maxCount, leaseDuration, token), token);
 
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        TimerClaimRequest request,
-        CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ClaimDueAsync(request, cancellationToken), cancellationToken);
+    public Task<bool> SettleTimerAsync(TimerClaim claim, bool complete, CancellationToken token) =>
+        ExecuteClaimAsync(engine => engine.SettleTimerAsync(claim, complete, token), token);
 
-    public Task CompleteAsync(TimerId timerId, CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.CompleteAsync(timerId, cancellationToken), cancellationToken);
-
-    public Task ReleaseAsync(TimerId timerId, CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ReleaseAsync(timerId, cancellationToken), cancellationToken);
+    // Capture the transaction after the workflow lock, sample time after loading
+    // the document, and apply the claim before releasing the same exclusion.
+    private Task<TResult> ExecuteClaimAsync<TResult>(
+        Func<SqlServerWorkflowStateEngine, Task<TResult>> operation, CancellationToken token)
+    {
+        Func<Task<DateTimeOffset>> readClock = null!;
+        return documents.ExecuteAsync(
+            SqlServerStateDocumentStore.WorkflowStateKey, Restore,
+            async engine =>
+            {
+                engine.ClaimTime = InstanceAuthorityClock.TestUtcNow?.Invoke() ?? await readClock().ConfigureAwait(false);
+                return await operation(engine).ConfigureAwait(false);
+            }, Capture, token,
+            (connection, transaction) =>
+            {
+                readClock = async () =>
+                {
+                    await using var command = connection.CreateCommand();
+                    command.Transaction = transaction;
+                    command.CommandText = "select todatetimeoffset(sysutcdatetime(), '+00:00')";
+                    return (DateTimeOffset)(await command.ExecuteScalarAsync(token).ConfigureAwait(false))!;
+                };
+                return Task.CompletedTask;
+            });
+    }
 
     public async Task RefreshStuckStateAsync(
         WorkflowOperatorStatisticsRequest request,
@@ -283,12 +298,37 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
     public Task<WorkflowProviderMaintenanceResult> ArchiveForMaintenanceAsync(
         WorkflowProviderMaintenanceRequest request,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ArchiveForMaintenanceAsync(request, cancellationToken), cancellationToken);
+        MaintainAsync(request, false, cancellationToken);
 
     public Task<WorkflowProviderMaintenanceResult> PurgeForMaintenanceAsync(
         WorkflowProviderMaintenanceRequest request,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.PurgeForMaintenanceAsync(request, cancellationToken), cancellationToken);
+        MaintainAsync(request, true, cancellationToken);
+
+    private Task<WorkflowProviderMaintenanceResult> MaintainAsync(WorkflowProviderMaintenanceRequest request,
+        bool purge, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        InstanceAuthority? row = null;
+        var allowed = false;
+        return documents.ExecuteAsync(SqlServerStateDocumentStore.WorkflowStateKey, Restore,
+            engine => !allowed
+                ? Task.FromResult(new WorkflowProviderMaintenanceResult(WorkflowProviderMaintenanceDisposition.Rejected,
+                    WorkflowProviderMaintenanceBlocker.ActiveInstance))
+                : purge ? engine.PurgeForMaintenanceAsync(request, token) : engine.ArchiveForMaintenanceAsync(request, token),
+            Capture, token, beforeLock: async (connection, transaction) =>
+            {
+                var (locked, now) = await Authority.LockAsync(connection, transaction, request.InstanceId.Value, token)
+                    .ConfigureAwait(false);
+                row = locked;
+                allowed = row.CanMaintain(now);
+            }, beforeCommit: async (connection, transaction, result) =>
+            {
+                if (result.Disposition != WorkflowProviderMaintenanceDisposition.Purged) return;
+                row!.Retire();
+                await Authority.SaveAsync(connection, transaction, row, token).ConfigureAwait(false);
+            });
+    }
 
     private Task<TResult> ExecuteAsync<TResult>(
         Func<SqlServerWorkflowStateEngine, Task<TResult>> operation,

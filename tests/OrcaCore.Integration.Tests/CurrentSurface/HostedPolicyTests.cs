@@ -18,22 +18,22 @@ public sealed class HostedPolicyTests
         limit.CancelAfter(TimeSpan.FromSeconds(30));
         var ct = limit.Token;
         var continuation = new TaskCompletionSource<OutboxClaimRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var timer = new TaskCompletionSource<TimerClaimRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timer = new TaskCompletionSource<(int MaxCount, TimeSpan LeaseDuration)>(TaskCreationOptions.RunContinuationsAsynchronously);
         var sweep = new TaskCompletionSource<WorkflowOperatorStatisticsRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddOrcaCoreInMemoryDurableProvider();
         Observe<IWorkflowOutboxStore>(builder.Services, request =>
         {
-            if (request is OutboxClaimRequest claim && claim.KindSelector?.Include?.Contains(OutboxKinds.Continue) == true)
+            if (request is [OutboxClaimRequest claim, ..] && claim.KindSelector?.Include?.Contains(OutboxKinds.Continue) == true)
                 continuation.TrySetResult(claim);
         });
         Observe<ITimerScheduler>(builder.Services, request =>
         {
-            if (request is TimerClaimRequest claim) timer.TrySetResult(claim);
+            if (request is [int maxCount, TimeSpan duration, CancellationToken]) timer.TrySetResult((maxCount, duration));
         });
         Observe<IWorkflowOperationalStore>(builder.Services, request =>
         {
-            if (request is WorkflowOperatorStatisticsRequest statistics) sweep.TrySetResult(statistics);
+            if (request is [WorkflowOperatorStatisticsRequest statistics, ..]) sweep.TrySetResult(statistics);
         });
         var invalid = new DurableEngineHostOptions
         {
@@ -132,26 +132,32 @@ public sealed class HostedPolicyTests
     }
 
     // Observe the provider requests from actual workers without reaching into internal options.
-    private static void Observe<T>(IServiceCollection services, Action<object?> observe) where T : class
+    private static void Observe<T>(IServiceCollection services, Action<object?[]> observe) where T : class
     {
         var factory = services.Single(d => d.ServiceType == typeof(T)).ImplementationFactory!;
         services.AddSingleton<T>(provider =>
         {
-            var instance = DispatchProxy.Create<T, RequestObserver>();
-            var proxy = (RequestObserver)(object)instance;
-            proxy.Target = factory(provider);
+            var target = factory(provider);
+            // Preserve the provider's fenced scheduler capability without granting
+            // this public-surface test assembly a friend reference.
+            var port = typeof(T) == typeof(ITimerScheduler)
+                ? target.GetType().GetInterfaces().Single(type => type.GetInterfaces().Contains(typeof(T)))
+                : typeof(T);
+            var instance = DispatchProxy.Create(port, typeof(RequestObserver));
+            var proxy = (RequestObserver)instance;
+            proxy.Target = target;
             proxy.Observe = observe;
-            return instance;
+            return (T)instance;
         });
     }
 
     public class RequestObserver : DispatchProxy
     {
         internal object Target { get; set; } = null!;
-        internal Action<object?> Observe { get; set; } = null!;
+        internal Action<object?[]> Observe { get; set; } = null!;
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
-            if (args is { Length: > 0 }) Observe(args[0]);
+            if (args is { Length: > 0 }) Observe(args);
             return method!.Invoke(Target, args);
         }
     }

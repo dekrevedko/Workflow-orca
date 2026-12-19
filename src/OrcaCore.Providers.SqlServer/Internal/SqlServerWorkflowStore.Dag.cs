@@ -17,10 +17,13 @@ internal sealed partial class SqlServerWorkflowStore
     private async Task<Result<AppendEventsResult>> AppendWorkflowAsync(ProviderCommitBatch batch,
         CancellationToken cancellationToken)
     {
+        InstanceAuthority? authority = null;
+        var admitted = false;
         try
         {
             return await documents.ExecuteAsync(SqlServerStateDocumentStore.WorkflowStateKey, Restore,
-                engine => engine.AppendAsync(batch, cancellationToken), Capture, cancellationToken,
+                engine => admitted ? engine.AppendAsync(batch, cancellationToken) : Task.FromResult(InstanceAuthority.Conflict()),
+                Capture, cancellationToken,
                 async (connection, transaction) =>
                 {
                     await using var command = connection.CreateCommand();
@@ -30,6 +33,20 @@ internal sealed partial class SqlServerWorkflowStore
                     command.Parameters.Add(new SqlParameter("@id", batch.StreamId.InstanceId.Value));
                     if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null)
                         throw new DagAggregateCollisionException();
+                    var (row, now) = await Authority.LockAsync(connection, transaction,
+                        batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false);
+                    authority = row;
+                    admitted = row.Allows(batch, now);
+                },
+                beforeLock: async (connection, transaction) =>
+                {
+                    _ = await Authority.LockAsync(connection, transaction,
+                        batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false);
+                },
+                beforeCommit: async (connection, transaction, result) =>
+                {
+                    if (result.IsSuccess) authority!.Committed(batch);
+                    await Authority.SaveAsync(connection, transaction, authority!, cancellationToken).ConfigureAwait(false);
                 }).ConfigureAwait(false);
         }
         catch (DagAggregateCollisionException)

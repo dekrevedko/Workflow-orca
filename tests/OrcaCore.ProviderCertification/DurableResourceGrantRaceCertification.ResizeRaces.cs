@@ -118,7 +118,9 @@ public static partial class DurableResourceGrantRaceCertification
         var successor = Assert.Single(final.HeldTickets, t => t.HolderInstanceId.Equals(follower));
         if (schedule == ResizeRace.OwnerCancels)
         {
-            Assert.Equal(2, reads);
+            // The retry rejects the stopped head at its control record before
+            // fetching the now ineligible checkpoint a second time.
+            Assert.Equal(1, reads);
             Assert.Equal(1, applied.Snapshot.QueuedRequestCount);
             Assert.Equal(queued.QueuedWaiters[0].WaiterId, Assert.Single(final.QueuedWaiters).WaiterId);
             Assert.Equal(held.TicketId, Assert.Single(final.HeldTickets, t => t.HolderInstanceId.Equals(blocker)).TicketId);

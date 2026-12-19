@@ -22,7 +22,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (DeadlineExpired())
+        if (await DeadlineExpiredAsync().ConfigureAwait(false))
         {
             return await TimeoutBeforeStateAsync().ConfigureAwait(false);
         }
@@ -35,7 +35,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 throw new InvalidOperationException($"Init at '{instruction.Path}' has no input type.");
             input = context.Serializer.Deserialize(new SerializedPayload(contentType, payload), inputType);
             cancellationToken.ThrowIfCancellationRequested();
-            if (DeadlineExpired())
+            if (await DeadlineExpiredAsync().ConfigureAwait(false))
             {
                 return await TimeoutBeforeStateAsync().ConfigureAwait(false);
             }
@@ -45,15 +45,18 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         Exception? failure = null;
         try
         {
-            state = (TState)CoreWorkflowValueCodec.Detach(instruction.CreateInitialState<TState>(input), typeof(TState))!;
+            state = await SelectAsync(context, execution,
+                () => (TState)CoreWorkflowValueCodec.Detach(instruction.CreateInitialState<TState>(input), typeof(TState))!,
+                cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception error) when (error is not (OutOfMemoryException or StackOverflowException or AccessViolationException))
+        catch (Exception error) when (error is not (OutOfMemoryException or StackOverflowException or AccessViolationException
+            or SelectorStopped or SelectorObservationFailed) && !cancellationToken.IsCancellationRequested)
         {
             failure = error;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var now = context.TimeProvider.GetUtcNow();
+        var now = await DecisionTimeAsync(context, cancellationToken).ConfigureAwait(false);
         if (execution.WorkflowDeadline <= now)
         {
             return await TimeoutBeforeStateAsync().ConfigureAwait(false);
@@ -72,7 +75,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         return new InitializationResult(null, default!, ownedObligations,
             failed.Outcome == DurableCommandOutcome.Committed ? DurableSegmentResult.Terminal : Conflict(failed));
 
-        bool DeadlineExpired() => execution.WorkflowDeadline is { } deadline && deadline <= context.TimeProvider.GetUtcNow();
+        async ValueTask<bool> DeadlineExpiredAsync() => execution.WorkflowDeadline is { } deadline &&
+            deadline <= await DecisionTimeAsync(context, cancellationToken).ConfigureAwait(false);
 
         async ValueTask<InitializationResult> TimeoutBeforeStateAsync()
         {

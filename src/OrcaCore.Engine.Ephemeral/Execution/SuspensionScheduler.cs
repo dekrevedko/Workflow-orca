@@ -34,16 +34,17 @@ internal sealed class SuspensionScheduler<TState>(
         return timer;
     }
 
-    internal void RegisterWorkflowDeadline(
+    internal ScheduledTimer RegisterWorkflowDeadline(
         WorkflowInstance<TState> instance,
         DateTimeOffset deadline)
     {
         ArgumentNullException.ThrowIfNull(instance);
         var remaining = deadline - timeProvider.GetUtcNow();
-        timerService.Schedule(
+        return timerService.Schedule(
             instance.InstanceId,
             remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero,
-            _ => Task.FromResult(instance.Timeout(deadline, timeProvider.GetUtcNow())));
+            _ => Task.FromResult(instance.Timeout(deadline, timeProvider.GetUtcNow())),
+            deadline);
     }
 
     internal void RegisterStructuredWaitTimeout(

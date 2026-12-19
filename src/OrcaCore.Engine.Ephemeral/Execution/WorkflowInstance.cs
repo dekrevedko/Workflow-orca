@@ -5,6 +5,7 @@ using OrcaCore.Core.Definitions;
 using OrcaCore.Core.Execution;
 using OrcaCore.Core.Lifecycle;
 using OrcaCore.Core.Internal;
+using OrcaCore.Engine.Ephemeral.Diagnostics;
 
 namespace OrcaCore.Engine.Ephemeral.Execution;
 
@@ -207,7 +208,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
             try { CommitWaitEvent(predecessor.Wait, predecessor.Event); }
             catch
             {
-                wait.ReleaseCorrelation?.Invoke();
+                wait.DischargeCorrelation();
                 throw;
             }
         }
@@ -223,7 +224,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         ArgumentNullException.ThrowIfNull(wait);
         if (activeWaits.Remove(wait))
         {
-            wait.ReleaseCorrelation?.Invoke();
+            wait.DischargeCorrelation();
             wait.CancelLoser();
         }
 
@@ -442,10 +443,10 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         }
         finally
         {
-            if (wait.TimeoutCommitted) wait.ReleaseCorrelation?.Invoke();
+            if (wait.TimeoutCommitted) wait.DischargeCorrelation();
         }
 
-        if (!wait.TimeoutCommitted) wait.ReleaseCorrelation?.Invoke();
+        if (!wait.TimeoutCommitted) wait.DischargeCorrelation();
         if (Status == global::OrcaCore.WorkflowInstanceStatus.Running && (activeWaits.Count > 0 || activeTimers.Count > 0))
         {
             Status = global::OrcaCore.WorkflowInstanceStatus.Waiting;
@@ -502,7 +503,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         finally
         {
             currentDelivery = previousDelivery;
-            if (wait.EventCommitted) wait.ReleaseCorrelation?.Invoke();
+            if (wait.EventCommitted) wait.DischargeCorrelation();
         }
 
         if (Status == global::OrcaCore.WorkflowInstanceStatus.Running && (activeWaits.Count > 0 || activeTimers.Count > 0))
@@ -656,7 +657,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         foreach (var wait in activeWaits.Where(wait => wait.BranchId == branchId).ToArray())
         {
             activeWaits.Remove(wait);
-            wait.ReleaseCorrelation?.Invoke();
+            wait.DischargeCorrelation();
             wait.CancelLoser();
         }
 
@@ -698,6 +699,10 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
             });
         }
     }
+
+    // While the reader is supervising an attempt, either the invocation or a
+    // control turn can elect workflow expiry before the normal result path runs.
+    internal OrcaCoreEphemeralDiagnostics.StepObservation? SupervisedStep { private get; set; }
 
     internal void StartStep(string stepPath, DateTimeOffset startedAt, TimeSpan? expectedTimeout)
     {
@@ -753,7 +758,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         Lifetime.SignalTerminal();
     }
 
-    internal EphemeralWorkflowInstanceSnapshot Timeout(
+    public EphemeralWorkflowInstanceSnapshot Timeout(
         DateTimeOffset deadline,
         DateTimeOffset observedAt)
     {
@@ -762,8 +767,10 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
             return ToSnapshot();
         }
 
-        SignalCancellation();
         var exception = global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WorkflowDeadline(deadline);
+        // Publish the logical outcome and close the span before waking output observers.
+        SupervisedStep?.Complete(exception);
+        SignalCancellation();
         ApplyTerminalTrigger(LifecycleTrigger.Timeout, observedAt, new WorkflowErrorDetails(
             exception.Code,
             exception.Message,
@@ -832,7 +839,8 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
 
             UpdatedAt = requestedAt;
             CurrentStatusEnteredAt = requestedAt;
-            ToSnapshot();
+            // The facade projects the request flag over the immutable published snapshot.
+            // Only the reader may enumerate active waits and other live collections.
         }
 
         SignalCancellation();
@@ -1022,9 +1030,10 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
     private void ClearRuntimeWork()
     {
         Lifetime.SignalTerminal();
+        if (currentDelivery is { Wait.EventCommitted: true } delivery) delivery.Wait.DischargeCorrelation();
         foreach (var wait in activeWaits)
         {
-            wait.ReleaseCorrelation?.Invoke();
+            wait.DischargeCorrelation();
             wait.CancelLoser();
         }
 

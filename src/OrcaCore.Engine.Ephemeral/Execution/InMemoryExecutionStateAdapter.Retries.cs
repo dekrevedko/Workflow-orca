@@ -115,11 +115,8 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         }
         catch (Exception exception)
         {
-            HandleBackgroundResumeFailure(
-                instance,
-                fiberId,
-                $"{obligationId}:resume",
-                exception);
+            await yieldContinuationScheduler.OnReaderAsync(instance, () =>
+                HandleBackgroundResumeFailure(instance, fiberId, $"{obligationId}:resume", exception)).ConfigureAwait(false);
         }
     }
 }

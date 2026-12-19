@@ -71,6 +71,7 @@ public sealed class FakeWorkflowEventStore :
     private readonly ConcurrentDictionary<string, StartedWorkflowIdempotencyRecord> startIdempotency =
         new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<OutboxRecordId, FakeOutboxRecord> outbox = [];
+    public Func<DateTimeOffset> ClaimClock { get; set; } = () => DateTimeOffset.UtcNow;
     private readonly ConcurrentDictionary<InstanceId, CheckpointWrite> checkpoints = [];
     private readonly ConcurrentDictionary<WorkflowStreamId, List<DurableWorkflowEvent>> streams = [];
     private readonly ConcurrentDictionary<InstanceId, ProjectionWorkflowInstanceSnapshot> projectedSummaries = [];
@@ -523,7 +524,7 @@ public sealed class FakeWorkflowEventStore :
     public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(int maxCount, CancellationToken cancellationToken)
     {
         return ClaimAsync(
-            new OutboxClaimRequest(maxCount, DateTimeOffset.UtcNow, DefaultLeaseDuration),
+            new OutboxClaimRequest(maxCount, default, DefaultLeaseDuration),
             cancellationToken);
     }
 
@@ -538,8 +539,9 @@ public sealed class FakeWorkflowEventStore :
 
         lock (gate)
         {
+            var now = ClaimClock();
             var claimable = outbox.Values
-                .Where(record => IsOutboxClaimable(record, request.ClaimedAt))
+                .Where(record => IsOutboxClaimable(record, now))
                 .Where(record => request.KindSelector is null || request.KindSelector.Matches(record.Write.Kind))
                 .Take(request.MaxCount)
                 .ToArray();
@@ -556,7 +558,7 @@ public sealed class FakeWorkflowEventStore :
                 {
                     Write = write,
                     State = OutboxRecordState.Claimed,
-                    ClaimedUntil = request.ClaimedAt.Add(request.LeaseDuration)
+                    ClaimedUntil = now.Add(request.LeaseDuration)
                 };
                 claimed[index] = write;
             }
@@ -601,9 +603,7 @@ public sealed class FakeWorkflowEventStore :
 
         lock (gate)
         {
-            if (outbox.TryGetValue(outboxRecordId, out var record) &&
-                record.State == OutboxRecordState.Claimed &&
-                dispatchAttempt > 0 && record.Write.DispatchAttempt == dispatchAttempt)
+            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
                 outbox[outboxRecordId] = record with
                 {
@@ -623,9 +623,7 @@ public sealed class FakeWorkflowEventStore :
 
         lock (gate)
         {
-            if (outbox.TryGetValue(outboxRecordId, out var record) &&
-                record.State == OutboxRecordState.Claimed &&
-                dispatchAttempt > 0 && record.Write.DispatchAttempt == dispatchAttempt)
+            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
                 outbox[outboxRecordId] = record with
                 {
@@ -662,9 +660,7 @@ public sealed class FakeWorkflowEventStore :
 
         lock (gate)
         {
-            if (outbox.TryGetValue(outboxRecordId, out var record) &&
-                record.State == OutboxRecordState.Claimed &&
-                dispatchAttempt > 0 && record.Write.DispatchAttempt == dispatchAttempt)
+            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
                 outbox[outboxRecordId] = record with
                 {
@@ -777,6 +773,16 @@ public sealed class FakeWorkflowEventStore :
                 ContinuationRetryNotBefore = checkpoint.RuntimeState.ContinuationRetryNotBefore
             }
         };
+    }
+
+    private FakeOutboxRecord? CurrentClaim(OutboxRecordId id, int attempt)
+    {
+        if (attempt <= 0 || !outbox.TryGetValue(id, out var record) ||
+            record.State != OutboxRecordState.Claimed || record.Write.DispatchAttempt != attempt)
+            return null;
+        if (record.ClaimedUntil > ClaimClock()) return record;
+        outbox[id] = record with { ClaimedUntil = null };
+        return null;
     }
 
     private static bool IsOutboxClaimable(FakeOutboxRecord record, DateTimeOffset claimedAt)

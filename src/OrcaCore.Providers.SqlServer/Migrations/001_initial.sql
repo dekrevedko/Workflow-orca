@@ -144,3 +144,23 @@ create table {{schema}}.[dag_run_subscriptions] (
 create index ix_dag_run_subscriptions_expiry on {{schema}}.[dag_run_subscriptions] (lease_expires_at,run_id);
 create index ix_dag_run_subscriptions_run on {{schema}}.[dag_run_subscriptions] (run_id,recipient_host_id);
 end;
+
+if object_id(N'{{schema}}.[orcacore_execution_store]', N'U') is null
+begin
+    create table {{schema}}.[orcacore_execution_store] (
+        singleton bit not null primary key check (singleton = 1),
+        incarnation uniqueidentifier not null,
+        protocol int not null check (protocol = 1)
+    );
+    insert into {{schema}}.[orcacore_execution_store] values (1, newid(), 1);
+end;
+if object_id(N'{{schema}}.[orcacore_instance_authority]', N'U') is null
+begin
+    create table {{schema}}.[orcacore_instance_authority] (
+        instance_id uniqueidentifier not null primary key,
+        recover_at datetimeoffset(7) null,
+        payload nvarchar(max) null
+    );
+    create index ix_orcacore_instance_recovery on {{schema}}.[orcacore_instance_authority]
+        (recover_at, instance_id) where recover_at is not null;
+end;

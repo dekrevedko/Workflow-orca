@@ -20,7 +20,7 @@ internal sealed partial class InMemoryWorkflowProvider :
     IWorkflowProjectionStore,
     IWorkflowOperationalStore,
     IWorkflowProviderMaintenanceStore,
-    ITimerScheduler,
+    IFencedTimerScheduler,
     IMessageDispatcher
 {
     private static readonly TimeSpan DefaultLeaseDuration = TimeSpan.FromMinutes(5);
@@ -39,7 +39,7 @@ internal sealed partial class InMemoryWorkflowProvider :
     private readonly Dictionary<InstanceId, WorkflowProjectionSnapshot> summaries = [];
     private readonly Dictionary<InstanceId, CheckpointWrite> checkpoints = [];
     private readonly Dictionary<WorkflowStreamId, List<DurableWorkflowEvent>> streams = [];
-    private readonly Dictionary<TimerId, InMemoryTimerSchedule> timers = [];
+    private readonly Dictionary<TimerId, StoredTimerSchedule> timers = [];
     private readonly TimeProvider timeProvider;
 
     internal T WithCurrentCheckpoints<T>(IReadOnlyDictionary<InstanceId, long> expected, Func<bool, T> operation)
@@ -155,6 +155,9 @@ internal sealed partial class InMemoryWorkflowProvider :
             {
                 return Task.FromResult(EventStoreConflict.StartIdempotencyKeyAlreadyExists(incompatiblePendingStart));
             }
+            if (!StoredTimerSchedule.CanSchedule(timers, batch))
+                return Task.FromResult(InstanceAuthority.Conflict());
+
             if (batch.OutboxRecords.Count > 0)
             {
                 var newIds = new HashSet<OutboxRecordId>();
@@ -168,6 +171,10 @@ internal sealed partial class InMemoryWorkflowProvider :
                 }
             }
 
+            var managed = authorities.TryGetValue(batch.StreamId.InstanceId.Value, out var authority);
+            if (managed ? !authority!.Allows(batch, ClaimNow()) : batch.Owner is not null)
+                return Task.FromResult(InstanceAuthority.Conflict());
+            authority?.Committed(batch);
             var stream = existingStream ?? GetStream(batch.StreamId);
             stream.AddRange(batch.Events);
             ApplyInboxOperations(batch.StreamId.InstanceId, batch.InboxOperations);
@@ -186,7 +193,7 @@ internal sealed partial class InMemoryWorkflowProvider :
             ApplyProjectionOperations(batch.ProjectionOperations);
             foreach (var timer in batch.TimerSchedules)
             {
-                timers[timer.TimerId] = new InMemoryTimerSchedule(timer, ClaimedUntil: null);
+                timers[timer.TimerId] = new StoredTimerSchedule(timer, ClaimedUntil: null);
             }
 
             if (batch.Checkpoint is { } checkpoint)
@@ -893,7 +900,7 @@ internal sealed partial class InMemoryWorkflowProvider :
     public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(int maxCount, CancellationToken cancellationToken)
     {
         return ClaimAsync(
-            new OutboxClaimRequest(maxCount, timeProvider.GetUtcNow(), DefaultLeaseDuration),
+            new OutboxClaimRequest(maxCount, default, DefaultLeaseDuration),
             cancellationToken);
     }
 
@@ -909,8 +916,10 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         lock (gate)
         {
+            var now = ClaimNow();
+            var until = now.Add(request.LeaseDuration);
             var claimed = outbox.Values
-                .Where(record => IsOutboxClaimable(record, request.ClaimedAt))
+                .Where(record => IsOutboxClaimable(record, now))
                 .Where(record => request.KindSelector is null || request.KindSelector.Matches(record.Write.Kind))
                 .Where(record => record.Write.Kind != "dag-run-ready-v1" || record.Write.RecipientHostId is null || record.Write.RecipientHostId == request.RecipientHostId)
                 .Take(request.MaxCount)
@@ -926,7 +935,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 {
                     Write = stored.Write with { DispatchAttempt = record.DispatchAttempt },
                     State = OutboxRecordState.Claimed,
-                    ClaimedUntil = request.ClaimedAt.Add(request.LeaseDuration)
+                    ClaimedUntil = until
                 };
             }
 
@@ -979,9 +988,7 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         lock (gate)
         {
-            if (outbox.TryGetValue(outboxRecordId, out var record) &&
-                record.State == OutboxRecordState.Claimed &&
-                dispatchAttempt > 0 && record.Write.DispatchAttempt == dispatchAttempt)
+            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
                 outbox[outboxRecordId] = record with
                 {
@@ -1008,9 +1015,7 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         lock (gate)
         {
-            if (outbox.TryGetValue(outboxRecordId, out var record) &&
-                record.State == OutboxRecordState.Claimed &&
-                dispatchAttempt > 0 && record.Write.DispatchAttempt == dispatchAttempt)
+            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
                 outbox[outboxRecordId] = record with
                 {
@@ -1033,9 +1038,7 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         lock (gate)
         {
-            if (outbox.TryGetValue(outboxRecordId, out var record) &&
-                record.State == OutboxRecordState.Claimed &&
-                dispatchAttempt > 0 && record.Write.DispatchAttempt == dispatchAttempt)
+            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
                 outbox[outboxRecordId] = record with
                 {
@@ -1143,95 +1146,21 @@ internal sealed partial class InMemoryWorkflowProvider :
         }
     }
 
-    /// <inheritdoc />
-    public Task ScheduleAsync(TimerScheduleRequest request, CancellationToken cancellationToken)
+    public InstanceAuthorityClock InstanceAuthorityClock { get; } = new();
+
+    public Task<IReadOnlyList<TimerClaim>> ClaimTimersAsync(
+        int maxCount, TimeSpan leaseDuration, CancellationToken token)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        cancellationToken.ThrowIfCancellationRequested();
-
+        token.ThrowIfCancellationRequested();
         lock (gate)
-        {
-            timers[request.TimerId] = new InMemoryTimerSchedule(request, ClaimedUntil: null);
-        }
-
-        return Task.CompletedTask;
+            return Task.FromResult(StoredTimerSchedule.Claim(timers, ClaimNow(), maxCount, leaseDuration));
     }
 
-    /// <inheritdoc />
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        DateTimeOffset dueAtOrBefore,
-        int maxCount,
-        CancellationToken cancellationToken)
+    public Task<bool> SettleTimerAsync(TimerClaim claim, bool complete, CancellationToken token)
     {
-        return ClaimDueAsync(
-            new TimerClaimRequest(dueAtOrBefore, maxCount, dueAtOrBefore, DefaultLeaseDuration),
-            cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        TimerClaimRequest request,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentOutOfRangeException.ThrowIfNegative(request.MaxCount);
-        ThrowIfInvalidLease(request.LeaseDuration);
-        cancellationToken.ThrowIfCancellationRequested();
-
+        token.ThrowIfCancellationRequested();
         lock (gate)
-        {
-            var due = timers.Values
-                .Where(timer => timer.Request.FireAt <= request.DueAtOrBefore &&
-                    (timer.ClaimedUntil is null || timer.ClaimedUntil <= request.ClaimedAt))
-                .OrderBy(timer => timer.Request.FireAt)
-                .ThenBy(timer => timer.Request.TimerId.Value)
-                .Take(request.MaxCount)
-                .ToArray();
-            foreach (var timer in due)
-            {
-                timers[timer.Request.TimerId] = timer with
-                {
-                    ClaimedUntil = request.ClaimedAt.Add(request.LeaseDuration)
-                };
-            }
-
-            return Task.FromResult<IReadOnlyList<FireTimerCommand>>(due.Select(timer => new FireTimerCommand
-            {
-                CommandId = timer.Request.CommandId,
-                InstanceId = timer.Request.InstanceId,
-                RequestedAt = request.ClaimedAt,
-                TimerId = timer.Request.TimerId
-            }).ToArray());
-        }
-    }
-
-    /// <inheritdoc />
-    public Task CompleteAsync(TimerId timerId, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (gate)
-        {
-            timers.Remove(timerId);
-        }
-
-        return Task.CompletedTask;
-    }
-
-    /// <inheritdoc />
-    public Task ReleaseAsync(TimerId timerId, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (gate)
-        {
-            if (timers.TryGetValue(timerId, out var timer))
-            {
-                timers[timerId] = timer with { ClaimedUntil = null };
-            }
-        }
-
-        return Task.CompletedTask;
+            return Task.FromResult(StoredTimerSchedule.Settle(timers, ClaimNow(), claim, complete));
     }
 
     /// <inheritdoc />
@@ -1381,7 +1310,8 @@ internal sealed partial class InMemoryWorkflowProvider :
                     WorkflowProviderMaintenanceDisposition.NotFound));
             }
 
-            if (IsActive(request.InstanceId))
+            if (IsActive(request.InstanceId) ||
+                authorities.TryGetValue(request.InstanceId.Value, out var row) && !row.CanMaintain(ClaimNow()))
             {
                 return Task.FromResult(Rejected(WorkflowProviderMaintenanceBlocker.ActiveInstance));
             }
@@ -1416,6 +1346,12 @@ internal sealed partial class InMemoryWorkflowProvider :
                 return Task.FromResult(Rejected(blocker));
             }
 
+            if (authorities.TryGetValue(request.InstanceId.Value, out var row))
+            {
+                if (!row.CanMaintain(ClaimNow()))
+                    return Task.FromResult(Rejected(WorkflowProviderMaintenanceBlocker.ActiveInstance));
+                row.Retire();
+            }
             DeleteInstanceData(request.InstanceId);
             return Task.FromResult(new WorkflowProviderMaintenanceResult(
                 WorkflowProviderMaintenanceDisposition.Purged));
@@ -1970,6 +1906,19 @@ internal sealed partial class InMemoryWorkflowProvider :
         }
     }
 
+    private DateTimeOffset ClaimNow() => InstanceAuthorityClock.TestUtcNow?.Invoke() ?? timeProvider.GetUtcNow();
+
+    private StoredOutboxRecord? CurrentClaim(OutboxRecordId id, int attempt)
+    {
+        if (attempt <= 0 || !outbox.TryGetValue(id, out var record) ||
+            record.State != OutboxRecordState.Claimed || record.Write.DispatchAttempt != attempt)
+            return null;
+        if (record.ClaimedUntil > ClaimNow()) return record;
+        // Retire the expired lease permanently. A later clock rollback cannot restore it.
+        outbox[id] = record with { ClaimedUntil = null };
+        return null;
+    }
+
     private static bool IsOutboxClaimable(StoredOutboxRecord record, DateTimeOffset claimedAt)
     {
         return record.State is OutboxRecordState.Pending or OutboxRecordState.Retryable ||
@@ -1985,5 +1934,4 @@ internal sealed partial class InMemoryWorkflowProvider :
         }
     }
 
-    private sealed record InMemoryTimerSchedule(TimerScheduleRequest Request, DateTimeOffset? ClaimedUntil);
 }

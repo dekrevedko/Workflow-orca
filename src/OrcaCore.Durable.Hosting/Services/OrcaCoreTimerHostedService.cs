@@ -39,21 +39,12 @@ internal sealed class OrcaCoreTimerHostedService(
         }
     }
 
-    private async Task RunOnceAsync(
+    internal async Task<int> RunOnceAsync(
         DurableHostedServiceOptions value,
         CancellationToken stoppingToken)
     {
-        var now = timeProvider.GetUtcNow();
-        var due = await scheduler
-            .ClaimDueAsync(
-                new TimerClaimRequest(
-                    now,
-                    value.TimerSweepBatchSize,
-                    now,
-                    value.TimerClaimLeaseDuration),
-                stoppingToken)
-            .ConfigureAwait(false);
-        var leaseUntil = now + value.TimerClaimLeaseDuration;
+        var due = await DurableTimerDelivery.ClaimAsync(scheduler, value.TimerSweepBatchSize,
+            value.TimerClaimLeaseDuration, stoppingToken).ConfigureAwait(false);
         List<Exception>? failures = null;
         var index = 0;
         try
@@ -61,17 +52,19 @@ internal sealed class OrcaCoreTimerHostedService(
             for (; index < due.Count; index++)
             {
                 stoppingToken.ThrowIfCancellationRequested();
-                var command = due[index];
+                var delivery = due[index];
+                var command = delivery.Command;
                 try
                 {
                     var result = await commandProcessor.ProcessAsync(command, stoppingToken).ConfigureAwait(false);
                     if (ShouldCompleteClaim(result.Outcome))
                     {
-                        await scheduler.CompleteAsync(command.TimerId, stoppingToken).ConfigureAwait(false);
+                        if (await delivery.CompleteAsync(stoppingToken).ConfigureAwait(false))
+                            logger.LogDebug("Completed timer {TimerId} for workflow {InstanceId}.", command.TimerId, command.InstanceId);
                     }
                     else
                     {
-                        await scheduler.ReleaseAsync(command.TimerId, stoppingToken).ConfigureAwait(false);
+                        await delivery.ReleaseAsync(stoppingToken).ConfigureAwait(false);
                     }
                 }
                 catch (Exception error) when (!stoppingToken.IsCancellationRequested)
@@ -92,16 +85,15 @@ internal sealed class OrcaCoreTimerHostedService(
         if (failures is { Count: 1 }) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failures.Single());
         if (failures is not null) throw new AggregateException("Unable to process all due timers.", failures);
 
+        return due.Count;
+
         async Task ReleaseOutstandingAsync(int outstanding)
         {
-            // Timer claims have no attempt token. Never release the settled
-            // prefix or clean up after this batch's lease has expired.
-            if (timeProvider.GetUtcNow() >= leaseUntil) return;
-            var id = due[outstanding].TimerId;
-            try { await scheduler.ReleaseAsync(id, CancellationToken.None).ConfigureAwait(false); }
+            var delivery = due[outstanding];
+            try { await delivery.ReleaseAsync(CancellationToken.None).ConfigureAwait(false); }
             catch (Exception error)
             {
-                logger.LogWarning(error, "Unable to release timer {TimerId}.", id);
+                logger.LogWarning(error, "Unable to release timer {TimerId}.", delivery.Command.TimerId);
             }
         }
     }

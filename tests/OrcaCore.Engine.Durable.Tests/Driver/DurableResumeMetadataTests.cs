@@ -72,9 +72,9 @@ public sealed class DurableResumeMetadataTests
     public async Task RolloverConsumesOnlyMatchedApprovalAndRetainsOriginalTimer()
     {
         var token = TestContext.Current.CancellationToken;
-        using var store = new DurableTestStore();
-        using var services = Services(new Recorder());
         var clock = new Clock(Matched);
+        using var store = new DurableTestStore(clock);
+        using var services = Services(new Recorder());
         var runtime = Runtime(store, services, clock);
         var flow = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(_ => new State()).CompleteWithin(TimeSpan.FromMinutes(5))
@@ -96,8 +96,8 @@ public sealed class DurableResumeMetadataTests
         after.PendingResumes.Should().BeEmpty();
         after.ActiveTimers.Single().Should().BeEquivalentTo(timer);
         clock.Now = Matched.AddMinutes(5);
-        var due = await store.ClaimDueAsync(new TimerClaimRequest(clock.Now, 10, clock.Now, TimeSpan.FromMinutes(1)), token);
-        due.Single().TimerId.Should().Be(timer.TimerId);
+        var due = await DurableTimerDelivery.ClaimAsync(store.TimerScheduler, 10, TimeSpan.FromMinutes(1), token);
+        due.Single().Command.TimerId.Should().Be(timer.TimerId);
     }
 
     [Theory]
@@ -203,10 +203,10 @@ public sealed class DurableResumeMetadataTests
     public async Task EnteredRetry_ConsumesBeforeParkingAndKeepsOperationIdentity(bool dynamic, int seconds)
     {
         var token = TestContext.Current.CancellationToken;
-        using var store = new DurableTestStore();
+        var clock = new Clock(Matched);
+        using var store = new DurableTestStore(clock);
         var recorder = new Recorder { Typed = true, FailFirst = true };
         using var services = Services(recorder);
-        var clock = new Clock(Matched);
         var runtime = Runtime(store, services, clock);
         var builder = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State());
         var definition = (dynamic ? builder.Then<DynamicWait>() : builder.Wait(Typed, _ => Correlation))
@@ -240,12 +240,12 @@ public sealed class DurableResumeMetadataTests
             checkpoint.RuntimeState.ActiveTimers.Should().ContainSingle();
             recorder.Attempts.Should().HaveCount(1);
             clock.Now = clock.Now.AddSeconds(seconds);
-            var due = await store.ClaimDueAsync(new TimerClaimRequest(clock.Now, 10, clock.Now, TimeSpan.FromMinutes(1)), token);
+            var due = await DurableTimerDelivery.ClaimAsync(store.TimerScheduler, 10, TimeSpan.FromMinutes(1), token);
             due.Should().ContainSingle();
             foreach (var fire in due)
             {
-                (await new DurableCommandProcessor(store).ProcessAsync(fire, token)).Outcome.Should().Be(DurableCommandOutcome.Committed);
-                await store.CompleteAsync(fire.TimerId, token);
+                (await new DurableCommandProcessor(store).ProcessAsync(fire.Command, token)).Outcome.Should().Be(DurableCommandOutcome.Committed);
+                (await fire.CompleteAsync(token)).Should().BeTrue();
             }
         }
         using var replacementServices = Services(recorder);
@@ -433,10 +433,10 @@ public sealed class DurableResumeMetadataTests
     public async Task OrdinaryDelay_PreservesPendingMetadataUntilItsEligibleConsumer(bool dynamic)
     {
         var token = TestContext.Current.CancellationToken;
-        using var store = new DurableTestStore();
+        var clock = new Clock(Matched);
+        using var store = new DurableTestStore(clock);
         var recorder = new Recorder { Typed = true };
         using var services = Services(recorder);
-        var clock = new Clock(Matched);
         var runtime = Runtime(store, services, clock);
         var builder = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State());
         var definition = (dynamic ? builder.Then<DynamicWait>() : builder.Wait(Typed, _ => Correlation))
@@ -454,12 +454,12 @@ public sealed class DurableResumeMetadataTests
         (await Events(store, begun.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().BeEmpty();
         recorder.Seen.Should().BeEmpty();
         clock.Now = clock.Now.AddMinutes(1);
-        var due = await store.ClaimDueAsync(new TimerClaimRequest(clock.Now, 10, clock.Now, TimeSpan.FromMinutes(1)), token);
+        var due = await DurableTimerDelivery.ClaimAsync(store.TimerScheduler, 10, TimeSpan.FromMinutes(1), token);
         due.Should().ContainSingle();
         foreach (var fire in due)
         {
-            await new DurableCommandProcessor(store).ProcessAsync(fire, token);
-            await store.CompleteAsync(fire.TimerId, token);
+            await new DurableCommandProcessor(store).ProcessAsync(fire.Command, token);
+            (await fire.CompleteAsync(token)).Should().BeTrue();
         }
         using var replacementServices = Services(recorder);
         var cold = Runtime(store, replacementServices, clock);

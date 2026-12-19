@@ -29,7 +29,8 @@ public static class DurableHandoffCertification
             .End().Build();
         DurableWorkflowRuntime Runtime(IProviderCertificationFixture actor, IWorkflowEventStore? store = null)
         {
-            var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(store ?? actor.EventStore), new DurableDefinitionRegistry(), TimeProvider.System,
+            var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(new DurableCommandRuntime(store ?? actor.EventStore)
+            { AuthorityPort = actor.EventStore as IInstanceAuthorityStore }), new DurableDefinitionRegistry(), TimeProvider.System,
                 projectionStore: actor.ProjectionStore);
             runtime.RegisterDefinition(definition);
             return runtime;
@@ -88,9 +89,27 @@ public static class DurableHandoffCertification
         OutboxRecordId losingId;
         try
         {
-            a = Runtime(firstFixture, first).RaiseFacadeEventAsync(id, normalized.Envelope, token, false, normalized.Fingerprint, snapshotA);
+            // Both read the same route and version. Prepare the losing packet first.
+            // The second owner can enter only after the first grant actually expires.
+            Task<DurableCommandResult> PrepareA() => Runtime(firstFixture, first)
+                .RaiseFacadeEventAsync(id, normalized.Envelope, token, false, normalized.Fingerprint, snapshotA);
+            Task<DurableCommandResult> PrepareB() => Runtime(secondFixture, second)
+                .RaiseFacadeEventAsync(id, normalized.Envelope, token, false, normalized.Fingerprint, snapshotB);
+            if (cut == Cut.BeforeMatchApply)
+            {
+                a = PrepareA();
+                await enteredA.Task.WaitAsync(token);
+                await InstanceOwnerTests.ExpireOwnerAsync(firstFixture.EventStore, id, token);
+                b = PrepareB();
+            }
+            else
+            {
+                b = PrepareB();
+                await enteredB.Task.WaitAsync(token);
+                await InstanceOwnerTests.ExpireOwnerAsync(secondFixture.EventStore, id, token);
+                a = PrepareA();
+            }
             var batchA = await enteredA.Task.WaitAsync(token);
-            b = Runtime(secondFixture, second).RaiseFacadeEventAsync(id, normalized.Envelope, token, false, normalized.Fingerprint, snapshotB);
             var batchB = await enteredB.Task.WaitAsync(token);
             batchA.ExpectedVersion.Should().Be(seededVersion, "D02 known seeded version");
             batchB.ExpectedVersion.Should().Be(seededVersion, "D02 independent common read");
@@ -185,6 +204,7 @@ public static class DurableHandoffCertification
             try
             {
                 var batch = await entered.Task.WaitAsync(token);
+                await InstanceOwnerTests.ExpireOwnerAsync(heldFixture.EventStore, id, token);
                 recovered = await Recover();
                 recovered.Should().Be(1, "D02 exact pending match continuation drives fresh recovery");
                 (await fixture.OutboxStore.GetStateAsync(winningId, token)).Value.Should().Be(OutboxRecordState.Dispatched);
@@ -195,8 +215,8 @@ public static class DurableHandoffCertification
                 batch.InboxRouteMutations.Should().BeEmpty();
                 var conflict = staleResult!.Value;
                 conflict.IsFailure.Should().BeTrue("D02 stale resume must lose provider CAS");
-                conflict.Error.Message.Should().Be(EventStoreConflict.ExpectedVersionMismatch(batch.ExpectedVersion,
-                    new StreamVersion(committed.Count)).Error.Message);
+                conflict.Error.Message.Should().BeOneOf(InstanceAuthority.Conflict().Error.Message,
+                    EventStoreConflict.ExpectedVersionMismatch(batch.ExpectedVersion, new StreamVersion(committed.Count)).Error.Message);
                 (await History()).Select(e => e.EventId).Should().Equal(committed.Select(e => e.EventId));
             }
             finally { release.TrySetResult(); await stale; }
@@ -229,7 +249,8 @@ public static class DurableHandoffCertification
             .Init<string>(input => input).Wait(contract, _ => correlation).End().Build();
         DurableWorkflowRuntime Runtime(IWorkflowEventStore store)
         {
-            var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(store), new DurableDefinitionRegistry(),
+            var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(new DurableCommandRuntime(store)
+            { AuthorityPort = fixture.EventStore as IInstanceAuthorityStore }), new DurableDefinitionRegistry(),
                 TimeProvider.System, projectionStore: fixture.ProjectionStore);
             runtime.RegisterDefinition(definition);
             return runtime;

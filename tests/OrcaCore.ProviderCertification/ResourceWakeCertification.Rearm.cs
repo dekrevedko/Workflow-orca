@@ -36,6 +36,7 @@ public static partial class ResourceWakeCertification
         var stale = await AwaitPreparedAsync(ready.Task, losing, f.Ct);
         AssertQueuedResume(f, stale);
         Assert.Empty(stale.InboxOperations); Assert.Empty(stale.InboxRouteMutations);
+        await InstanceOwnerTests.ExpireOwnerAsync(f.EventStore, f.Instance, f.Ct);
         var winnerPort = new Port(f) { Inner = f.EventStore };
         await f.Runtime(f.Actor(winnerPort), winnerPort).DriveAsync(f.Instance, f.Ct);
         var rearm = Assert.Single(winnerPort.Returned, row => row.Result.IsSuccess && row.Batch.Events.OfType<WorkflowResourcePoolQueuedEvent>().Any()).Batch;

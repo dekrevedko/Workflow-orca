@@ -4,6 +4,19 @@ namespace OrcaCore.Engine.Ephemeral.Execution;
 internal sealed class YieldContinuationScheduler(
     InstanceExecutionLane executionLane)
 {
+    internal Task CheckpointAsync(IWorkflowInstance instance) =>
+        executionLane.CheckpointAsync(instance);
+
+    internal Task OnReaderAsync(IWorkflowInstance instance, Action action) =>
+        executionLane.RunAsync(instance.InstanceId, _ =>
+        {
+            if (!instance.Lifetime.IsTerminal) action();
+            return Task.CompletedTask;
+        }, CancellationToken.None);
+
+    internal Task ObserveInvocationAsync(IWorkflowInstance instance, Task result) =>
+        executionLane.ObserveInvocationAsync(instance, result);
+
     internal async Task<EphemeralWorkflowInstanceSnapshot> ReadSnapshotOnLaneAsync(
         IWorkflowInstance instance,
         InstanceId instanceId,

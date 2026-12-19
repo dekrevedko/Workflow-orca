@@ -56,7 +56,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                         .ToArray()
                 }, provider.GetRequiredService<IWorkflowEventStore>(), provider.GetRequiredService<TimeProvider>(),
                 provider.GetService<IDurableResourceLeaseCertificationGate>(),
-                provider.GetRequiredService<ScopedReservationPromotionQueue>()));
+                provider.GetRequiredService<ScopedReservationPromotionQueue>(), ResolveAuthority(provider)));
         services.Replace(ServiceDescriptor.Singleton<IResourcePoolStore>(provider =>
             provider.GetRequiredService<SerializedResourceGovernanceAggregate>()));
         services.AddOptions<DurableHostedServiceOptions>();
@@ -66,7 +66,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                 InstallCatalog = () => provider.GetRequiredService<DurableWorkflowDefinitionRegistry>()
                     .EnsureCatalogInstalled()
             });
-        AddDurableCommandServices(services);
+        AddDurableCommandServices(services, copied.PartitionId.Value);
         services.TryAddSingleton(provider => new DurableWorkflowRuntime(
             provider.GetRequiredService<DurableCommandProcessor>(),
             provider.GetRequiredService<DurableDefinitionRegistry>(),
@@ -166,6 +166,13 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
         return services;
     }
 
+    private static IInstanceAuthorityStore ResolveAuthority(IServiceProvider provider) =>
+        provider.GetRequiredService<IWorkflowEventStore>() as IInstanceAuthorityStore
+        ?? provider.GetService<IWorkflowStartIdempotencyStore>() as IInstanceAuthorityStore
+        ?? provider.GetService<IWorkflowOutboxStore>() as IInstanceAuthorityStore
+        ?? provider.GetService<IWorkflowInboxStore>() as IInstanceAuthorityStore
+        ?? throw new NotSupportedException("Durable execution requires a provider with instance authority.");
+
     private static void AddCommonServices(IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
@@ -173,7 +180,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
         services.TryAddSingleton(typeof(ILogger<>), typeof(Logger<>));
     }
 
-    private static void AddDurableCommandServices(IServiceCollection services)
+    private static void AddDurableCommandServices(IServiceCollection services, string? partition = null)
     {
         services.TryAddSingleton(provider => new DurableFacadeNotificationHub(
             provider.GetService<IHostApplicationLifetime>()?.ApplicationStopping ?? CancellationToken.None));
@@ -188,11 +195,19 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             provider.GetRequiredService<DurableRuntimeTelemetryObserver>());
         services.TryAddSingleton(provider => new DurableCommandRuntime(
             provider.GetRequiredService<IWorkflowEventStore>(),
-            provider.GetService<IResourcePoolStore>()));
+            provider.GetService<IResourcePoolStore>())
+        {
+            Partition = partition,
+            // An event-store decorator must not silently disable distributed fencing.
+            AuthorityPort = ResolveAuthority(provider)
+        });
         services.TryAddSingleton(provider => new DurableCommandProcessor(
             provider.GetRequiredService<DurableCommandRuntime>(),
             provider.GetRequiredService<IWorkflowRuntimeObserver>())
         {
+            // Host clocks schedule observations. The provider decides durable deadlines,
+            // even when an application has replaced TimeProvider for its own code.
+            DeadlineClock = TimeProvider.System,
             Definitions = provider.GetService<DurableDefinitionRegistry>(),
             TryEnterActivity = provider.GetService<Func<InstanceId, Action<Exception?>, CancellationToken, ValueTask<IAsyncDisposable?>>>(),
             LeaseCertificationGate = provider.GetService<IDurableResourceLeaseCertificationGate>() ?? NullDurableResourceLeaseCertificationGate.Instance

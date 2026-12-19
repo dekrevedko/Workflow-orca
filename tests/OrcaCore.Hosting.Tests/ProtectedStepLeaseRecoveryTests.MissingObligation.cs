@@ -181,6 +181,14 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
                 Assert.False(File.Exists(entries), $"Physical protected step entered after {marker.Path}, seed PID {marker.Pid}.");
                 var current = await JournalAsync(observer, owner, token);
                 Assert.Equal(journal.Select(e => e.EventId), current.Take(journal.Count).Select(e => e.EventId));
+                // Process exit alone does not retire the grant. Redrive from a
+                // fresh facade until provider time reaches its recovery boundary.
+                if (reopen == 0 && current.Count == journal.Count)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(500), TimeProvider.System, token);
+                    reopen--;
+                    continue;
+                }
                 var parked = Assert.IsType<WorkflowParkedEvent>(Assert.Single(current.Skip(journal.Count)));
                 Assert.Equal(DurableParkReason.Poison, parked.Reason);
                 Assert.Equal(checkpoint.StreamVersion, parked.PositionStreamVersion);

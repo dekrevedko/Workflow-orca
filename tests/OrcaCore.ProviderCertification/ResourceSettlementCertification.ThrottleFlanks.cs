@@ -20,21 +20,36 @@ public static partial class ResourceSettlementCertification
         Assert.Equal(1, Assert.Single(actor.Definitions.StepThrottleSnapshots).ActiveSlots);
         var blocked = new TaskCompletionSource<NativeCut>(TaskCreationOptions.RunContinuationsAsynchronously);
         var granted = new TaskCompletionSource<NativeCut>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var admitted = new TaskCompletionSource<NativeCut>(TaskCreationOptions.RunContinuationsAsynchronously);
         var resumeGrant = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); f.Finally.Add(() => resumeGrant.TrySetResult());
         actor.After = async (cut, ct) =>
         {
             if (cut.Batch.Checkpoint is not { } cp || cp.InstanceId.Equals(f.Owner)) return;
             if (cp.LastStepPath?.EndsWith(":step-throttle-wait", StringComparison.Ordinal) == true) blocked.TrySetResult(cut);
-            if (cp.LastStepPath?.EndsWith(":step-throttle-granted", StringComparison.Ordinal) == true && f.Schedule is Case.TransferredThrottleExpiresBeforeEntry or Case.TransferredThrottleTerminatedBeforeEntry && granted.TrySetResult(cut))
+            if (cp.LastStepPath?.EndsWith(":step-throttle-granted", StringComparison.Ordinal) == true)
+                granted.TrySetResult(cut);
+            if (cp.LastStepPath?.EndsWith(":attempt-admission", StringComparison.Ordinal) == true &&
+                f.Schedule is Case.TransferredThrottleExpiresBeforeEntry or Case.TransferredThrottleTerminatedBeforeEntry &&
+                admitted.TrySetResult(cut))
                 await resumeGrant.Task.WaitAsync(ct);
         };
         var targetRun = actor.Runtime.StartOrGetAsync<string, State>(f.Partition.Value + "-throttle-target", f.RivalDefinition.DefinitionId, f.RivalDefinition.DefinitionVersion, "target", f.Ct); f.Tasks.Add(targetRun);
-        await AwaitSignalAsync(f, blocked.Task, targetRun, "R05.ThrottleTargetBlocked: target must commit its original attempt then block on actual physical capacity");
+        await AwaitSignalAsync(f, blocked.Task, targetRun, "R05.ThrottleTargetBlocked: target must persist its wait for real capacity before admission");
         var cut = await blocked.Task; var target = cut.Batch.Checkpoint!.InstanceId;
-        var admitted = DurableExecutionEnvelopeV2.Deserialize(cut.Batch.Checkpoint.Payload);
-        var targetLease = Assert.Single(admitted.OwnedObligations, row => row.Kind == DurableOwnedObligationKind.Resource);
-        var targetFiber = Assert.Single(admitted.Fibers, row => row.AttemptInFlight);
-        Assert.Equal("Held", targetLease.LeasePhase); Assert.Equal(1, targetFiber.RetryAttempt); Assert.Equal(f.Clock.Now + Timeout, targetFiber.TimeoutDeadline);
+        var waiting = DurableExecutionEnvelopeV2.Deserialize(cut.Batch.Checkpoint.Payload);
+        var targetLease = Assert.Single(waiting.OwnedObligations, row => row.Kind == DurableOwnedObligationKind.Resource);
+        var targetFiber = Assert.Single(waiting.Fibers, row => row.FiberId == targetLease.FiberId);
+        Assert.Equal("Held", targetLease.LeasePhase);
+        Assert.Equal(DurableFiberPhase.Blocked, targetFiber.Phase);
+        Assert.StartsWith("step-throttle:", targetFiber.Blocked!.ObligationId, StringComparison.Ordinal);
+        Assert.False(targetFiber.AttemptInFlight);
+        Assert.Null(targetFiber.TimeoutDeadline);
+        if (f.Schedule == Case.BlockedThrottleExpiresBeforePhysicalReturn)
+        {
+            Assert.Equal(f.Clock.Now + Timeout, waiting.WorkflowDeadline);
+            Assert.NotNull(waiting.WorkflowDeadlineTimerId);
+            Assert.Equal(waiting.WorkflowDeadline, Assert.Single(cut.Batch.Checkpoint.RuntimeState.ActiveTimers).FireAt);
+        }
         var targetTickets = (await f.Pools.ListPoolsAsync(f.Ct)).SelectMany(pool => pool.HeldTickets).Where(row => row.HolderInstanceId.Equals(target)).OrderBy(row => row.PoolName).ToArray();
         Assert.Equal(new[] { ("X",1), ("Y",2) }, targetTickets.Select(row => (row.PoolName, row.Count)));
         Assert.NotEqual(targetTickets[0].ProviderGeneration, targetTickets[1].ProviderGeneration);
@@ -47,13 +62,28 @@ public static partial class ResourceSettlementCertification
         await RecordAsync("target-actually-waiting-A-physical-task-active");
         if (f.Schedule is Case.TransferredThrottleExpiresBeforeEntry or Case.TransferredThrottleTerminatedBeforeEntry)
         {
+            f.Clock.Advance(TimeSpan.FromSeconds(5));
             f.FirstReturn.TrySetResult(); await ownerRun;
             await AwaitSignalAsync(f, granted.Task, targetRun, "R05.ActualTransferredPermit: target must take a real permit and commit its granted native W before D");
             var actualGrant = await granted.Task; Assert.True(actualGrant.W > cut.W);
             Assert.Equal(1, Assert.Single(actor.Definitions.StepThrottleSnapshots).ActiveSlots);
-            var atGrant = DurableExecutionEnvelopeV2.Deserialize((await f.EventStore.LoadCheckpointAsync(target, f.Ct)).Value.Payload);
-            var original = Assert.Single(atGrant.Fibers, row => row.AttemptInFlight);
-            Assert.Equal((targetFiber.LogicalOperationKey, 1, targetFiber.TimeoutDeadline), (original.LogicalOperationKey, original.RetryAttempt, original.TimeoutDeadline));
+            var atGrant = DurableExecutionEnvelopeV2.Deserialize(actualGrant.Batch.Checkpoint!.Payload);
+            var pending = Assert.Single(atGrant.Fibers, row => row.FiberId == targetFiber.FiberId);
+            Assert.False(pending.AttemptInFlight);
+            Assert.Null(pending.TimeoutDeadline);
+            await AwaitSignalAsync(f, admitted.Task, targetRun,
+                "R05.TransferredAdmission: reserve the permit before committing an absolute deadline");
+            var admission = await admitted.Task;
+            Assert.True(admission.W > actualGrant.W);
+            var position = DurableExecutionEnvelopeV2.Deserialize((await f.EventStore.LoadCheckpointAsync(target, f.Ct)).Value.Payload);
+            targetFiber = Assert.Single(position.Fibers, row => row.AttemptInFlight);
+            Assert.Equal(pending.FiberId, targetFiber.FiberId);
+            Assert.False(string.IsNullOrEmpty(targetFiber.LogicalOperationKey));
+            Assert.Equal(1, targetFiber.RetryAttempt);
+            Assert.Equal(f.Clock.Now + Timeout, targetFiber.TimeoutDeadline);
+            Assert.Equal(1, Assert.Single(actor.Definitions.StepThrottleSnapshots).ActiveSlots);
+            Assert.Equal(0, f.RivalCalls);
+            await RecordAsync("target-admitted-after-physical-permit-transfer");
         }
         if (f.Schedule == Case.TransferredThrottleTerminatedBeforeEntry)
         {
@@ -64,11 +94,26 @@ public static partial class ResourceSettlementCertification
         else f.Clock.Advance(Timeout);
         resumeGrant.TrySetResult(); await targetRun;
         var expired = (await f.EventStore.LoadCheckpointAsync(target, f.Ct)).Value;
-        Assert.Equal(f.Schedule == Case.TransferredThrottleTerminatedBeforeEntry ? WorkflowInstanceStatus.Terminated : WorkflowInstanceStatus.Failed, expired.Status);
+        Assert.Equal(f.Schedule switch
+        {
+            Case.BlockedThrottleExpiresBeforePhysicalReturn => WorkflowInstanceStatus.TimedOut,
+            Case.TransferredThrottleTerminatedBeforeEntry => WorkflowInstanceStatus.Terminated,
+            _ => WorkflowInstanceStatus.Failed
+        }, expired.Status);
         var failed = DurableExecutionEnvelopeV2.Deserialize(expired.Payload);
-        var failedFiber = Assert.Single(failed.Fibers, row => row.LogicalOperationKey == targetFiber.LogicalOperationKey);
-        if (f.Schedule != Case.TransferredThrottleTerminatedBeforeEntry) Assert.Equal("WF-STEP-TIMEOUT", failedFiber.Failure!.Code);
-        Assert.Equal((targetFiber.LogicalOperationKey, 1, targetFiber.TimeoutDeadline), (failedFiber.LogicalOperationKey, failedFiber.RetryAttempt, failedFiber.TimeoutDeadline));
+        var failedFiber = Assert.Single(failed.Fibers, row => row.FiberId == targetFiber.FiberId);
+        if (f.Schedule == Case.BlockedThrottleExpiresBeforePhysicalReturn)
+        {
+            Assert.Contains("WF-DEADLINE-EXCEEDED", expired.ErrorSummary, StringComparison.Ordinal);
+            Assert.False(granted.Task.IsCompleted);
+            Assert.False(failedFiber.AttemptInFlight);
+            Assert.Null(failedFiber.TimeoutDeadline);
+            Assert.Empty(expired.RuntimeState.ActiveTimers);
+        }
+        if (f.Schedule == Case.TransferredThrottleExpiresBeforeEntry)
+            Assert.Equal("WF-STEP-TIMEOUT", failedFiber.Failure!.Code);
+        Assert.Equal((targetFiber.LogicalOperationKey, targetFiber.RetryAttempt, targetFiber.TimeoutDeadline),
+            (failedFiber.LogicalOperationKey, failedFiber.RetryAttempt, failedFiber.TimeoutDeadline));
         var quarantined = Assert.Single(failed.OwnedObligations, row => row.ProtectionToken == targetLease.ProtectionToken);
         Assert.Equal("Quarantined", quarantined.LeasePhase); AssertSameObligation(f, targetLease, quarantined);
         Assert.Equal(targetTickets, (await f.Pools.ListPoolsAsync(f.Ct)).SelectMany(pool => pool.HeldTickets).Where(row => row.HolderInstanceId.Equals(target)).OrderBy(row => row.PoolName));

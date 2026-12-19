@@ -34,6 +34,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         }
         catch (TargetInvocationException exception) when (exception.InnerException is not null)
         {
+            if (scope.Kind == CompiledScopeKind.ForEach) throw;
             throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.DefinitionException(
                 "Branch return projection failed.", exception.InnerException);
         }

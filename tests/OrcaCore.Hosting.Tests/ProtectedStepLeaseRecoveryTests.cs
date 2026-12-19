@@ -61,7 +61,10 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
         {
             await using var worker = new OwnerProcess(provider, database.GetConnectionString(), directory.FullName);
             var a = await worker.AtGateAsync(token);
-            await RunOverlapAsync(provider, database.GetConnectionString(), schedule, wakePath, resource, worker, a, token);
+            if (schedule is "Killed" or "LateReturn")
+                await RecoverActivityAsync(provider, database.GetConnectionString(), resource, worker, a, schedule == "Killed", token);
+            else
+                await RunOverlapAsync(provider, database.GetConnectionString(), schedule, wakePath, resource, worker, a, token);
         }
         finally
         {
@@ -173,23 +176,20 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
 
         var instance = await handle.GetInstanceAsync(owner, token);
         Assert.Equal(WorkflowCancellationRequestStatus.Requested, await instance.RequestCancellationAsync(token));
-        if (provider == "PostgreSql")
-        {
-            // The live activity lock prevents cancellation from finalizing.
-            // Returning the step releases that lock but cannot recall a submit
-            // already in flight to the external resource.
-            Assert.Equal(WorkflowInstanceStatus.CancellationRequested, (await CheckpointAsync(host, owner, token)).Status);
-            Assert.Empty((await JournalAsync(host, owner, token)).OfType<WorkflowTerminalEvent>());
-            var pending = (await pools.GetPoolAsync(Pool.Value, token)).Value;
-            Assert.Equal(original, Assert.Single(pending.HeldTickets));
-            Assert.Equal(waiting.WaiterId, Assert.Single(pending.QueuedWaiters).WaiterId);
-            Assert.False((await pools.GetReleaseEvidenceAsync(occurrence, token)).HasValue);
-            Assert.Empty(await resource.ReadAsync(token));
-            await worker.ReturnStepAsync(token);
-            // This fixture deliberately runs without background pumps.
-            if ((await CheckpointAsync(host, owner, token)).Status == WorkflowInstanceStatus.CancellationRequested)
-                Assert.Equal(WorkflowCancellationRequestStatus.AlreadyRequested, await instance.RequestCancellationAsync(token));
-        }
+        // The recorded physical activity prevents cancellation from finalizing.
+        // Recording the step return cannot recall a submission
+        // already in flight to the external resource.
+        Assert.Equal(WorkflowInstanceStatus.CancellationRequested, (await CheckpointAsync(host, owner, token)).Status);
+        Assert.Empty((await JournalAsync(host, owner, token)).OfType<WorkflowTerminalEvent>());
+        var pending = (await pools.GetPoolAsync(Pool.Value, token)).Value;
+        Assert.Equal(original, Assert.Single(pending.HeldTickets));
+        Assert.Equal(waiting.WaiterId, Assert.Single(pending.QueuedWaiters).WaiterId);
+        Assert.False((await pools.GetReleaseEvidenceAsync(occurrence, token)).HasValue);
+        Assert.Empty(await resource.ReadAsync(token));
+        await worker.ReturnStepAsync(token);
+        // This fixture deliberately runs without background pumps.
+        if ((await CheckpointAsync(host, owner, token)).Status == WorkflowInstanceStatus.CancellationRequested)
+            Assert.Equal(WorkflowCancellationRequestStatus.AlreadyRequested, await instance.RequestCancellationAsync(token));
         var cancelled = await CheckpointAsync(host, owner, token);
         Assert.Equal(WorkflowInstanceStatus.Cancelled, cancelled.Status);
         var journal = await JournalAsync(host, owner, token);
@@ -507,7 +507,7 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
         Assert.Equal(1, emptyPool.AvailableCapacity);
         var firstBody = await activeB.Task;
         Assert.All(bodyEntries, entry => Assert.Equal(firstBody, entry));
-        if (!competing) Assert.Single(bodyEntries);
+        Assert.Single(bodyEntries);
         var finalJobs = await resource.ReadAsync(token);
         Assert.DoesNotContain(finalJobs, job => job.Active);
         AssertJob(firstBody, Assert.Single(finalJobs, job => job.Lease == firstBody.Lease), true, false);

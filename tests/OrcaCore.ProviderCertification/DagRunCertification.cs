@@ -230,7 +230,9 @@ public static partial class DagRunCertification
             await pump.StopAsync(CancellationToken.None);
         }
 
-        var expired = await outbox.ClaimAsync(new OutboxClaimRequest(batchSize, DateTimeOffset.UtcNow.AddHours(1), TimeSpan.FromSeconds(5))
+        var afterExpiry = DateTimeOffset.UtcNow.AddHours(1);
+        InstanceOwnerTests.AdvanceClaimClock(store, TimeSpan.FromHours(1));
+        var expired = await outbox.ClaimAsync(new OutboxClaimRequest(batchSize, afterExpiry, TimeSpan.FromSeconds(5))
             { KindSelector = OutboxKindSelector.Including("dag-child-start-v1") }, token);
         expired.Select(write => write.OutboxRecordId).Should().BeEquivalentTo(retained.Select(item => item.Start.OutboxRecordId),
             "deferred records remain recoverable after the claim expires");
@@ -519,6 +521,7 @@ public static partial class DagRunCertification
     public static async Task ObserverCleanupAsync(IWorkflowEventStore store, IWorkflowOutboxStore outbox,
         Func<DateTimeOffset> now, Action<TimeSpan> advance, CancellationToken token)
     {
+        ((IFencedTimerScheduler)store).InstanceAuthorityClock.TestUtcNow = now;
         var start = Initial();
         (await store.AppendAsync(Creation(start), token)).IsSuccess.Should().BeTrue();
         var host = Guid.NewGuid();

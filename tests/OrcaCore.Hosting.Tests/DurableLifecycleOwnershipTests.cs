@@ -10,6 +10,8 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using LogLevel = Microsoft.Extensions.Logging.LogLevel;
+using ILogger = Microsoft.Extensions.Logging.ILogger<OrcaCore.Hosting.Services.OrcaCoreTimerHostedService>;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -84,7 +86,9 @@ public static class DurableLifecycleOwnershipCertification
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(60)); var token = deadline.Token;
-        var clock = new Clock();
+        // Keep this retired-timer fixture due under the real provider clock.
+        // The host's simulated wall time is no longer an authority for timer claims.
+        var clock = new Clock(scenario == Scenario.TerminalCleanup ? 2020 : 2032);
         var contract = WorkflowEventContract.Create(EventName.Create("D06-resume"), EventContractVersion.Initial);
         var correlation = CorrelationId.Create("D06-one");
         var initial = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State { Value = 7 });
@@ -253,7 +257,7 @@ public static class DurableLifecycleOwnershipCertification
         finally { await timerService.StopAsync(token); }
         var delivered = b.Timers.Claims.Should().ContainSingle().Which;
         delivered.InstanceId.Should().Be(id); delivered.TimerId.Should().Be(timer.TimerId);
-        (await ((ITimerScheduler)other).ClaimDueAsync(clock.GetUtcNow(), 100, token)).Should().BeEmpty();
+        (await a.TimerService().RunOnceAsync(new DurableHostedServiceOptions(), token)).Should().Be(0);
         _ = await a.Ingress.AcceptAsync(unmatched, token); // Original inbox identity is deduplicated.
         var freshMatch = WorkflowInboundEvent.Create(contract, EventId.Create(Guid.NewGuid().ToString()), correlation, null,
             clock.GetUtcNow(), new WorkflowEventRoute.Direct(id));
@@ -384,9 +388,9 @@ public static class DurableLifecycleOwnershipCertification
             finally { recorder.Returned.TrySetResult(); }
         }
     }
-    private sealed class Clock : TimeProvider
+    private sealed class Clock(int year) : TimeProvider
     {
-        internal readonly FakeTimeProvider Inner = new(new DateTimeOffset(2032, 1, 2, 3, 4, 5, TimeSpan.Zero));
+        internal readonly FakeTimeProvider Inner = new(new DateTimeOffset(year, 1, 2, 3, 4, 5, TimeSpan.Zero));
         internal TaskCompletionSource Draining { get; } = NewSignal();
         private int holdUtcRead;
         internal TaskCompletionSource UtcReadEntered { get; } = NewSignal();
@@ -409,7 +413,7 @@ public static class DurableLifecycleOwnershipCertification
         internal readonly Recorder Recorder = new();
         internal readonly Port Port;
         internal readonly OutboxPort Outbox;
-        internal readonly TimerPort Timers;
+        internal readonly TimerLog Timers = new();
         internal readonly IWorkflowDefinitionRegistry Facade;
         internal IWorkflowEventIngress Ingress => services.GetRequiredService<IWorkflowEventIngress>();
         internal bool HasInternalDispatcher => services.GetService<IMessageDispatcher>() is not null;
@@ -420,14 +424,13 @@ public static class DurableLifecycleOwnershipCertification
             var registrations = createProvider();
             var eventDescriptor = registrations.Single(v => v.ServiceType == typeof(IWorkflowEventStore));
             var outboxDescriptor = registrations.Single(v => v.ServiceType == typeof(IWorkflowOutboxStore));
-            var timerDescriptor = registrations.Single(v => v.ServiceType == typeof(ITimerScheduler));
             object Original(ServiceDescriptor descriptor, IServiceProvider provider) => descriptor.ImplementationInstance ?? descriptor.ImplementationFactory!(provider);
             registrations.Replace(ServiceDescriptor.Singleton<IWorkflowEventStore>(sp =>
             {
                 var actual = (IWorkflowEventStore)Original(eventDescriptor, sp); return new Port(actual) { Inner = actual };
             }));
             registrations.Replace(ServiceDescriptor.Singleton<IWorkflowOutboxStore>(sp => new OutboxPort((IWorkflowOutboxStore)Original(outboxDescriptor, sp))));
-            registrations.Replace(ServiceDescriptor.Singleton<ITimerScheduler>(sp => new TimerPort((ITimerScheduler)Original(timerDescriptor, sp))));
+            registrations.AddSingleton<ILogger>(Timers);
             registrations.AddSingleton<TimeProvider>(clock); registrations.AddSingleton(Recorder); registrations.AddTransient<Body>();
             registrations.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
@@ -437,7 +440,6 @@ public static class DurableLifecycleOwnershipCertification
             registrations.Configure<DurableHostedServiceOptions>(v => { v.ContinuationDrainTimeout = TimeSpan.FromSeconds(5); v.ContinuationPumpInterval = TimeSpan.FromSeconds(1); });
             services = registrations.BuildServiceProvider();
             Port = (Port)services.GetRequiredService<IWorkflowEventStore>(); Outbox = (OutboxPort)services.GetRequiredService<IWorkflowOutboxStore>();
-            Timers = (TimerPort)services.GetRequiredService<ITimerScheduler>();
             Facade = services.GetRequiredService<IWorkflowDefinitionRegistry>();
         }
         internal async Task InitializeAsync(CancellationToken token)
@@ -493,22 +495,23 @@ public static class DurableLifecycleOwnershipCertification
     public Task RecordHandoffFailureAsync(InboxRecordIdentity id, InboxRecordState state, int count, int max, DateTimeOffset retry, string code, string? detail, CancellationToken token) =>
         ((IWorkflowInboxStore)store).RecordHandoffFailureAsync(id, state, count, max, retry, code, detail, token);
     }
-    private sealed class TimerPort(ITimerScheduler scheduler) : ITimerScheduler
+    // Observe successful fenced settlement without replacing the real provider port.
+    private sealed class TimerLog : ILogger
     {
         internal TaskCompletionSource<TimerId> Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal ConcurrentQueue<FireTimerCommand> Claims { get; } = new();
-        public Task ScheduleAsync(TimerScheduleRequest request, CancellationToken token) => scheduler.ScheduleAsync(request, token);
-        public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(DateTimeOffset due, int count, CancellationToken token) =>
-            ClaimDueAsync(new TimerClaimRequest(due, count, due, TimeSpan.FromMinutes(1)), token);
-        public async Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(TimerClaimRequest request, CancellationToken token)
+        internal ConcurrentQueue<(TimerId TimerId, InstanceId InstanceId)> Claims { get; } = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel level, Microsoft.Extensions.Logging.EventId eventId, TState state,
+            Exception? error, Func<TState, Exception?, string> formatter)
         {
-            var rows = await scheduler.ClaimDueAsync(request, token);
-            foreach (var row in rows) Claims.Enqueue(row);
-            return rows;
+            if (level != LogLevel.Debug || state is not IEnumerable<KeyValuePair<string, object?>> fields) return;
+            var values = fields.ToDictionary();
+            if (values.GetValueOrDefault("TimerId") is not TimerId timer ||
+                values.GetValueOrDefault("InstanceId") is not InstanceId instance) return;
+            Claims.Enqueue((timer, instance));
+            Completed.TrySetResult(timer);
         }
-        public async Task CompleteAsync(TimerId id, CancellationToken token)
-        { await scheduler.CompleteAsync(id, token); Completed.TrySetResult(id); }
-        public Task ReleaseAsync(TimerId id, CancellationToken token) => scheduler.ReleaseAsync(id, token);
     }
     private sealed class OutboxPort(IWorkflowOutboxStore store) : IWorkflowOutboxStore
     {

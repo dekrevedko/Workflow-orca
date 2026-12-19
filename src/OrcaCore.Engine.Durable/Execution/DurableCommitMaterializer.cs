@@ -14,6 +14,12 @@ using WorkflowStatus = global::OrcaCore.WorkflowInstanceStatus;
 
 internal sealed class DurableCommitMaterializer
 {
+    // A returned protected root failure is elected before the exact ticket
+    // release. Its runnable position owns only the outstanding cleanup.
+    internal static bool HasPendingFailure(DurableExecutionEnvelopeV2 envelope) =>
+        envelope.Fibers.Any(fiber => fiber.FiberId == envelope.RootFiberId &&
+            fiber.Phase == DurableFiberPhase.Runnable && fiber.Failure is not null && !fiber.AttemptInFlight);
+
     internal ProviderCommitBatch CreateBatch(
         InstanceId instanceId,
         StreamVersion expectedVersion,
@@ -26,12 +32,25 @@ internal sealed class DurableCommitMaterializer
         ArgumentNullException.ThrowIfNull(aggregate);
 
         var projectionOperations = aggregate.CreateProjectionWrites(decision.Events, decision.Checkpoint);
+        var position = decision.Checkpoint is { ContentType: DurableExecutionEnvelopeV2.ContentType } checkpoint
+            ? DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload) : null;
         return new ProviderCommitBatch
         {
+            Owner = DurableInstanceOwner.For(instanceId)?.Grant,
             StreamId = new WorkflowStreamId(instanceId),
             ExpectedVersion = expectedVersion,
             Events = decision.Events,
             Checkpoint = decision.Checkpoint,
+            OwnerDeadline = position?.WorkflowDeadline,
+            // Only the matching compensation append can acknowledge a stopped reservation.
+            OwnerCleanupPending = position is not null &&
+                DurableScopedReservationRecovery.NeedsSettlement(decision.Checkpoint!, position) ? true : null,
+            OwnerDecision = DurableInstanceOwner.For(instanceId)?.Decision,
+            OwnerFailureElected = position is not null && HasPendingFailure(position),
+            OwnerCurrentAttempts = position?.Fibers
+                .Where(fiber => fiber.AttemptInFlight && fiber.LogicalOperationKey is not null)
+                .ToDictionary(fiber => fiber.LogicalOperationKey!, fiber => new AttemptPosition(
+                    position.ContinueAsNewGeneration, Math.Max(1, fiber.RetryAttempt), fiber.TimeoutDeadline), StringComparer.Ordinal),
             InboxOperations = CreateInboxOperations(inboxDelivery, decision),
             InboxRouteMutations = inboxDelivery?.Match?.RouteRevisions
                 .Select(revision => new InboxRouteMutation(revision.Route, revision.Revision))
@@ -67,6 +86,7 @@ internal sealed class DurableCommitMaterializer
     {
         return new ProviderCommitBatch
         {
+            Owner = DurableInstanceOwner.For(instanceId)?.Grant,
             StreamId = new WorkflowStreamId(instanceId),
             ExpectedVersion = expectedVersion,
             InboxOperations =

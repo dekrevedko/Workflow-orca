@@ -48,7 +48,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 $"Compiled ContinueAsNew '{instruction.Path}' has no typed state selector.");
         }
 
-        state = stateSelector(state);
+        state = await SelectAsync(context, execution, () => stateSelector(state), cancellationToken).ConfigureAwait(false);
         var nextGeneration = checked(execution.ContinueAsNewGeneration + 1);
         var workflowDeadline = execution.WorkflowDeadline;
         var workflowDeadlineTimerId = execution.WorkflowDeadlineTimerId;
@@ -125,7 +125,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             instruction.OutputType is { } outputType &&
             instruction.OutputSchemaIdentity is { } outputSchemaIdentity)
         {
-            var projected = InvokeSelector(outputSelector, state);
+            var projected = await SelectAsync(context, execution,
+                () => InvokeSelector(outputSelector, state), cancellationToken).ConfigureAwait(false);
             var serialized = codec.Serialize(projected, outputType, outputSchemaIdentity);
             output = new DurableWorkflowOutputState
             {
@@ -144,7 +145,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             },
             Scheduler = FiberScheduler.RemoveRunnable(execution.Scheduler, [fiber.Id])
         };
-        var outcomeName = instruction.ResolveOutcome(state);
+        var outcomeName = await SelectAsync(context, execution,
+            () => instruction.ResolveOutcome(state), cancellationToken).ConfigureAwait(false);
         RemoveConsumedObligation(ownedObligations, consumedWaitId);
         var occurredAt = context.TimeProvider.GetUtcNow();
         var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations, occurredAt);

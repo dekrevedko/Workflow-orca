@@ -3376,7 +3376,7 @@ public sealed partial class OpenSpecCorpusGuards
         ],
             "every non-review mention must remain in its reviewed negative or dated-history owner");
 
-        var semanticAppendix = NormalizeLineEndings(File.ReadAllText(Path.Combine(
+        var semanticAppendix = NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(
             root, "docs", "specs", "18-semantic-appendix.md")));
         var excludedClaimsStart = semanticAppendix.IndexOf(
             DeliberatelyExcludedClaimsHeading, StringComparison.Ordinal);

@@ -5,7 +5,7 @@ namespace OrcaCore.Providers.SqlServer.Internal;
 
 internal sealed class SqlServerSchema(string connectionString, string schema)
 {
-    private const int ApplicationLockTimeoutMilliseconds = 60_000;
+    private const int ApplicationLockTimeoutMilliseconds = 5_000;
     private const int ApplicationLockResourceMaxLength = 255;
     private const int MigrationIdentifierMaxLength = 200;
     private const int MigrationCommandTimeoutSeconds = 120;

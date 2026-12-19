@@ -162,11 +162,9 @@ internal sealed class DurableOutboxPump(
                     }
                     if (applied) dispatched++;
                 }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex)
+                // A transport can cancel just one send. Only the batch token
+                // terminates delivery of the other independently leased records.
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                 {
                     dispatchStopwatch.Stop();
                     retryableFailures++;

@@ -1,0 +1,119 @@
+using System.Data;
+using System.Data.Common;
+using System.Text.Json;
+
+namespace OrcaCore.Abstractions.Providers;
+
+// All SQL identifiers come from provider-owned constants or the provider's quoted schema.
+// The state transition is shared with InMemory. The lock and the workflow append share a transaction.
+internal sealed class RelationalInstanceAuthority(
+    Func<CancellationToken, ValueTask<DbConnection>> open,
+    string prefix,
+    bool postgres,
+    InstanceAuthorityClock clock)
+{
+    private readonly string table = prefix + "orcacore_instance_authority";
+    private readonly string store = prefix + "orcacore_execution_store";
+    private string NowSql => postgres ? "clock_timestamp()" : "sysdatetimeoffset()";
+
+    private static DbCommand Command(DbConnection connection, DbTransaction? transaction, string sql,
+        params (string Key, object? Value)[] args)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandTimeout = 5;
+        command.CommandText = sql;
+        foreach (var (key, value) in args)
+        {
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = key;
+            parameter.Value = value ?? DBNull.Value;
+            if (value is null) parameter.DbType = DbType.DateTimeOffset;
+            command.Parameters.Add(parameter);
+        }
+        return command;
+    }
+
+    internal async ValueTask<DateTimeOffset> TimeAsync(DbConnection connection, DbTransaction? transaction, CancellationToken token)
+    {
+        if (clock.TestUtcNow is { } test) return test();
+        await using var command = Command(connection, transaction, "select " + NowSql);
+        var value = await command.ExecuteScalarAsync(token).ConfigureAwait(false);
+        return value is DateTime utc ? new DateTimeOffset(utc, TimeSpan.Zero) : ((DateTimeOffset)value!).ToUniversalTime();
+    }
+
+    internal async ValueTask<DateTimeOffset> UtcNowAsync(CancellationToken token)
+    {
+        await using var connection = await open(token).ConfigureAwait(false);
+        return await TimeAsync(connection, null, token).ConfigureAwait(false);
+    }
+
+    internal async ValueTask<IReadOnlyList<Guid>> DiscoverAsync(int limit, CancellationToken token, Guid? after)
+    {
+        await using var connection = await open(token).ConfigureAwait(false);
+        var now = await TimeAsync(connection, null, token).ConfigureAwait(false);
+        var query = postgres
+            ? $"select instance_id from {table} where recover_at <= @now and instance_id > @after " +
+              "order by instance_id limit @limit for update skip locked"
+            : $"select top (@limit) instance_id from {table} with (readpast,readcommittedlock) " +
+              "where recover_at <= @now and instance_id > @after order by instance_id";
+        await using var command = Command(connection, null, query, ("now", now), ("limit", limit),
+            ("after", after ?? Guid.Empty));
+        await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
+        var instances = new List<Guid>();
+        while (await reader.ReadAsync(token).ConfigureAwait(false)) instances.Add(reader.GetGuid(0));
+        return instances;
+    }
+
+    internal async ValueTask<T> UpdateAsync<T>(Guid instance, Func<InstanceAuthority, DateTimeOffset, T> apply, CancellationToken token)
+    {
+        await using var connection = await open(token).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, token).ConfigureAwait(false);
+        var (row, now) = await LockAsync(connection, transaction, instance, token).ConfigureAwait(false);
+        var result = apply(row, now);
+        await SaveAsync(connection, transaction, row, token).ConfigureAwait(false);
+        await transaction.CommitAsync(token).ConfigureAwait(false);
+        return result;
+    }
+
+    internal async ValueTask<(InstanceAuthority Row, DateTimeOffset Now)> LockAsync(
+        DbConnection connection, DbTransaction transaction, Guid instance, CancellationToken token)
+    {
+        var claim = postgres
+            ? $"insert into {table} (instance_id) values (@id) on conflict do nothing"
+            : $"if not exists (select 1 from {table} with (updlock,holdlock) where instance_id=@id) " +
+              $"insert into {table} (instance_id) values (@id)";
+        await using (var insert = Command(connection, transaction, claim, ("id", instance)))
+            await insert.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+        var source = postgres ? table : table + " with (updlock,holdlock)";
+        var sql = $"select payload, (select incarnation from {store} where protocol=1) from {source} where instance_id=@id" +
+                  (postgres ? " for update" : "");
+        InstanceAuthority row;
+        await using (var read = Command(connection, transaction, sql, ("id", instance)))
+        await using (var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false))
+        {
+            if (!await reader.ReadAsync(token).ConfigureAwait(false))
+                throw new InvalidOperationException("Missing instance authority.");
+            if (reader.IsDBNull(1)) throw new InvalidDataException("Unsupported workflow ownership protocol.");
+            var incarnation = reader.GetGuid(1);
+            row = reader.IsDBNull(0)
+                ? new InstanceAuthority { Instance = instance, Store = incarnation }
+                : JsonSerializer.Deserialize(reader.GetString(0), InstanceAuthorityJson.Default.InstanceAuthority)
+                  ?? throw new InvalidDataException("Invalid execution authority.");
+            if (row.Store != incarnation || row.Instance != instance)
+                throw new InvalidDataException("Wrong execution store incarnation or workflow stream.");
+        }
+        return (row, await TimeAsync(connection, transaction, token).ConfigureAwait(false));
+    }
+
+    internal async ValueTask SaveAsync(DbConnection connection, DbTransaction transaction, InstanceAuthority row,
+        CancellationToken token)
+    {
+        await using var save = Command(connection, transaction,
+            $"update {table} set payload=@payload, recover_at=@wake where instance_id=@id",
+            ("payload", JsonSerializer.Serialize(row, InstanceAuthorityJson.Default.InstanceAuthority)),
+            ("wake", row.RecoverAt?.ToUniversalTime()), ("id", row.Instance));
+        if (await save.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
+            throw new InvalidOperationException("Execution authority changed during the transaction.");
+    }
+}

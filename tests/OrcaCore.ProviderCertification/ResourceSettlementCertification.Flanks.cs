@@ -151,6 +151,11 @@ public static partial class ResourceSettlementCertification
         {
             await AwaitSignalAsync(f, observed.Task, duplicateRun, "R05.DuplicateObservedReady: the paused duplicate must positively observe the original ready coordinate");
             var before = await observed.Task; Assert.Equal(f.Owner, before.Coordinate.Instance); Assert.Equal(await f.VersionAsync(), before.W);
+            var busy = await first.Runtime.DriveAsync(f.Owner, DurableDriveMode.Required, f.Ct);
+            Assert.Equal(DurableSegmentOutcome.BudgetExhausted, busy.Outcome);
+            Assert.False(busy.CommittedProgress);
+            Assert.Equal(0, f.OwnerCalls);
+            await InstanceOwnerTests.ExpireOwnerAsync(f.EventStore, f.Owner, f.Ct);
             var running = first.Runtime.DriveAsync(f.Owner, DurableDriveMode.Required, f.Ct); f.Tasks.Add(running);
             await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R05.OriginalClaimsBeforeDeadline: original physical task must enter while duplicate holds its old snapshot");
             Assert.NotNull(f.FirstAuthorTask); Assert.False(f.FirstAuthorTask.IsCompleted);

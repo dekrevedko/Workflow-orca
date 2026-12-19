@@ -255,8 +255,9 @@ public static partial class ResourceSettlementCertification
             var before = await f.VersionAsync(); Assert.Equal(before, stale!.ExpectedVersion);
             var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
             var state = JsonSerializer.Deserialize<State>(envelope.StatePayload)!; state.Value = 314159;
+            await InstanceOwnerTests.ExpireOwnerAsync(f.EventStore, f.Owner, f.Ct);
             var independent = envelope with { StatePayload = JsonSerializer.SerializeToUtf8Bytes(state) };
-            Assert.True((await f.EventStore.AppendAsync(new ProviderCommitBatch
+            Assert.True((await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
             {
                 StreamId = new(f.Owner), ExpectedVersion = before,
                 Events = [new WorkflowExecutionPositionChangedEvent { EventId = sentinel, InstanceId = f.Owner, CommandId = CommandId.New(),

@@ -1,177 +1,107 @@
-using System.Data;
-using System.Text.Json;
 using Npgsql;
 using NpgsqlTypes;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
-using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
-using OrcaCore.Abstractions.Serialization;
-using OrcaCore.Providers.PostgreSql.Internal;
 
 namespace OrcaCore.Providers.PostgreSql;
 
-internal sealed class PostgreSqlTimerScheduler(NpgsqlDataSource dataSource)
+internal sealed class PostgreSqlTimerScheduler(NpgsqlDataSource dataSource, InstanceAuthorityClock clock)
 {
-    private static readonly TimeSpan DefaultLeaseDuration = TimeSpan.FromMinutes(5);
-
-    public async Task ScheduleAsync(TimerScheduleRequest request, CancellationToken cancellationToken)
+    internal async Task<IReadOnlyList<TimerClaim>> ClaimTimersAsync(
+        int maxCount, TimeSpan leaseDuration, CancellationToken token)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        ArgumentOutOfRangeException.ThrowIfNegative(maxCount);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leaseDuration, TimeSpan.Zero);
+        await using var connection = await dataSource.OpenConnectionAsync(token).ConfigureAwait(false);
         await using var command = new NpgsqlCommand(
             """
-            insert into orcacore_timers (
-                timer_id,
-                instance_id,
-                command_id,
-                fire_at,
-                wakeup_name,
-                claimed,
-                claimed_until)
-            values (
-                @timer_id,
-                @instance_id,
-                @command_id,
-                @fire_at,
-                @wakeup_name,
-                false,
-                null)
-            on conflict (timer_id) do update set
-                instance_id = excluded.instance_id,
-                command_id = excluded.command_id,
-                fire_at = excluded.fire_at,
-                wakeup_name = excluded.wakeup_name,
-                claimed = false,
-                claimed_until = null;
-            """,
-            connection);
-        command.Parameters.AddWithValue("timer_id", request.TimerId.Value);
-        command.Parameters.AddWithValue("instance_id", request.InstanceId.Value);
-        command.Parameters.AddWithValue("command_id", request.CommandId.Value);
-        command.Parameters.AddWithValue("fire_at", request.FireAt);
-        command.Parameters.AddWithValue("wakeup_name", request.WakeupName);
-
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        DateTimeOffset dueAtOrBefore,
-        int maxCount,
-        CancellationToken cancellationToken)
-    {
-        return await ClaimDueAsync(
-            new TimerClaimRequest(dueAtOrBefore, maxCount, dueAtOrBefore, DefaultLeaseDuration),
-            cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        TimerClaimRequest request,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentOutOfRangeException.ThrowIfNegative(request.MaxCount);
-        ThrowIfInvalidLease(request.LeaseDuration);
-
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection
-            .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
-            .ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            update orcacore_timers
-            set
-                claimed = true,
-                claimed_until = @claimed_until
-            where timer_id in (
-                select timer_id
+            with locked as materialized (
+                select timer_id, fire_at, claimed_until
                 from orcacore_timers
-                where fire_at <= @due_at
-                  and (claimed = false or claimed_until is null or claimed_until <= @claimed_at)
+                where fire_at <= coalesce(@test_now, statement_timestamp())
+                  and (claimed_until is null or claimed_until <= coalesce(@test_now, statement_timestamp()))
                 order by fire_at, timer_id
                 for update skip locked
                 limit @max_count
+            ), sampled as materialized (
+                select *, coalesce(@test_now, clock_timestamp()) as sampled_at from locked
             )
-            returning timer_id, instance_id, command_id;
-            """,
-            connection,
-            transaction);
-        command.Parameters.AddWithValue("due_at", request.DueAtOrBefore);
-        command.Parameters.AddWithValue("claimed_at", request.ClaimedAt);
-        command.Parameters.AddWithValue("claimed_until", request.ClaimedAt.Add(request.LeaseDuration));
-        command.Parameters.AddWithValue("max_count", request.MaxCount);
-
-        var commands = new List<FireTimerCommand>();
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            update orcacore_timers t set claimed = true, claim_attempt = gen_random_uuid(),
+                claimed_until = s.sampled_at + @duration
+            from sampled s
+            where t.timer_id = s.timer_id and s.fire_at <= s.sampled_at
+              and (s.claimed_until is null or s.claimed_until <= s.sampled_at)
+            returning t.timer_id, t.instance_id, t.command_id, s.sampled_at, t.claim_attempt;
+            """, connection);
+        command.Parameters.Add("test_now", NpgsqlDbType.TimestampTz).Value = (object?)clock.TestUtcNow?.Invoke() ?? DBNull.Value;
+        command.Parameters.AddWithValue("max_count", maxCount);
+        command.Parameters.AddWithValue("duration", leaseDuration);
+        var claims = new List<TimerClaim>();
+        await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
+        while (await reader.ReadAsync(token).ConfigureAwait(false))
         {
-            commands.Add(new FireTimerCommand
+            claims.Add(new TimerClaim(new FireTimerCommand
             {
                 TimerId = new TimerId(reader.GetGuid(0)),
                 InstanceId = InstanceId.Parse(reader.GetGuid(1).ToString()),
                 CommandId = new CommandId(reader.GetGuid(2)),
-                RequestedAt = request.ClaimedAt
-            });
+                RequestedAt = reader.GetFieldValue<DateTimeOffset>(3)
+            }, reader.GetGuid(4)));
         }
-
-        await reader.DisposeAsync().ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return commands;
+        return claims;
     }
 
-    /// <inheritdoc />
-    public async Task CompleteAsync(TimerId timerId, CancellationToken cancellationToken)
+    internal async Task<bool> SettleTimerAsync(TimerClaim claim, bool complete, CancellationToken token)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await dataSource.OpenConnectionAsync(token).ConfigureAwait(false);
+        // Only the matching attempt can lock this row. A failed expiry check
+        // retires the attempt permanently without deleting the pending timer.
         await using var command = new NpgsqlCommand(
             """
-            delete from orcacore_timers
-            where timer_id = @timer_id;
-            """,
-            connection);
-        command.Parameters.AddWithValue("timer_id", timerId.Value);
-
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            with locked as materialized (
+                select timer_id, claimed_until from orcacore_timers
+                where timer_id = @timer_id and instance_id = @instance_id and command_id = @command_id
+                  and claimed and claim_attempt = @attempt
+                for update
+            ), decision as materialized (
+                select timer_id, coalesce(claimed_until > coalesce(@test_now, clock_timestamp()), false) as live from locked
+            ), completed as (
+                delete from orcacore_timers t using decision d
+                where t.timer_id = d.timer_id and @complete and d.live
+                returning true as applied
+            ), released as (
+                update orcacore_timers t set claimed = false, claimed_until = null, claim_attempt = null
+                from decision d where t.timer_id = d.timer_id and not (@complete and d.live)
+                returning d.live as applied
+            )
+            select applied from completed union all select applied from released;
+            """, connection);
+        command.Parameters.Add("test_now", NpgsqlDbType.TimestampTz).Value = (object?)clock.TestUtcNow?.Invoke() ?? DBNull.Value;
+        command.Parameters.AddWithValue("timer_id", claim.Command.TimerId.Value);
+        command.Parameters.AddWithValue("instance_id", claim.Command.InstanceId.Value);
+        command.Parameters.AddWithValue("command_id", claim.Command.CommandId.Value);
+        command.Parameters.AddWithValue("attempt", claim.Attempt);
+        command.Parameters.AddWithValue("complete", complete);
+        return await command.ExecuteScalarAsync(token).ConfigureAwait(false) is true;
     }
 
-    /// <inheritdoc />
-    public async Task ReleaseAsync(TimerId timerId, CancellationToken cancellationToken)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            update orcacore_timers
-            set
-                claimed = false,
-                claimed_until = null
-            where timer_id = @timer_id;
-            """,
-            connection);
-        command.Parameters.AddWithValue("timer_id", timerId.Value);
-
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-
-    internal static async Task UpsertTimerSchedulesAsync(
+    internal static async Task<bool> TryUpsertTimerSchedulesAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
-        IEnumerable<TimerScheduleRequest> requests,
+        ProviderCommitBatch batch,
         CancellationToken cancellationToken)
     {
-        foreach (var request in requests)
+        foreach (var request in batch.TimerSchedules.OrderBy(timer => timer.TimerId.Value))
         {
-            await UpsertTimerScheduleAsync(connection, transaction, request, cancellationToken)
-                .ConfigureAwait(false);
+            if (!batch.StreamId.InstanceId.Equals(request.InstanceId) ||
+                !await TryUpsertTimerScheduleAsync(connection, transaction, request, cancellationToken).ConfigureAwait(false))
+                return false;
         }
+        return true;
     }
 
-    private static async Task UpsertTimerScheduleAsync(
+    private static async Task<bool> TryUpsertTimerScheduleAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         TimerScheduleRequest request,
@@ -196,12 +126,13 @@ internal sealed class PostgreSqlTimerScheduler(NpgsqlDataSource dataSource)
                 false,
                 null)
             on conflict (timer_id) do update set
-                instance_id = excluded.instance_id,
                 command_id = excluded.command_id,
                 fire_at = excluded.fire_at,
                 wakeup_name = excluded.wakeup_name,
                 claimed = false,
-                claimed_until = null;
+                claim_attempt = null,
+                claimed_until = null
+            where orcacore_timers.instance_id = excluded.instance_id;
             """,
             connection,
             transaction);
@@ -211,14 +142,6 @@ internal sealed class PostgreSqlTimerScheduler(NpgsqlDataSource dataSource)
         command.Parameters.AddWithValue("fire_at", request.FireAt);
         command.Parameters.AddWithValue("wakeup_name", request.WakeupName);
 
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private static void ThrowIfInvalidLease(TimeSpan leaseDuration)
-    {
-        if (leaseDuration <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(leaseDuration), leaseDuration, "Lease duration must be positive.");
-        }
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
 }

@@ -1,4 +1,5 @@
 using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Providers;
 using OrcaCore.Provider.Abstractions.ResourceGovernance;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
@@ -54,7 +55,8 @@ internal sealed class InMemoryResourceGovernanceStore(InMemoryWorkflowProvider? 
         cancellationToken.ThrowIfCancellationRequested();
         if (checkpoints.Count == 0) return AppendAsync(partitionId, expectedVersion, records, cancellationToken);
         return (workflows ?? throw new InvalidOperationException("Missing workflow checkpoint store.")).WithCurrentCheckpoints(
-            checkpoints, current => AppendWhenCurrent(current, partitionId, expectedVersion, records, cancellationToken));
+            checkpoints, current => workflows.WithGovernanceFence(new GovernanceFence(partitionId.Value, checkpoints.Keys),
+                allowed => AppendWhenCurrent(current && allowed, partitionId, expectedVersion, records, cancellationToken)));
     }
 
     public ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
@@ -64,14 +66,15 @@ internal sealed class InMemoryResourceGovernanceStore(InMemoryWorkflowProvider? 
         cancellationToken.ThrowIfCancellationRequested();
         return (workflows ?? throw new InvalidOperationException("Missing workflow event store.")).WithCurrentWorkflowHead(
             instanceId, workflowVersion,
-            current => AppendWhenCurrent(current, partitionId, expectedVersion, records, cancellationToken));
+            current => workflows.WithGovernanceFence(new GovernanceFence(partitionId.Value, [], instanceId),
+                allowed => AppendWhenCurrent(current && allowed, partitionId, expectedVersion, records, cancellationToken)));
     }
 
     private ValueTask<ResourceGovernanceAppendResult> AppendWhenCurrent(
         bool current, ResourceGovernancePartitionId partitionId, long expectedVersion,
         IReadOnlyList<ResourceGovernanceRecord> records, CancellationToken cancellationToken)
     {
-        if (current) return AppendAsync(partitionId, expectedVersion, records, cancellationToken);
+        if (current) return AppendCore(partitionId, expectedVersion, records, cancellationToken);
         lock (gate)
         {
             var version = streams.TryGetValue(partitionId.Value, out var stream) ? stream.Count : 0;
@@ -87,6 +90,15 @@ internal sealed class InMemoryResourceGovernanceStore(InMemoryWorkflowProvider? 
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(partitionId);
+        if (workflows is null || GovernanceFence.Owner.Value is null)
+            return AppendCore(partitionId, expectedVersion, records, cancellationToken);
+        return workflows.WithGovernanceFence(new GovernanceFence(partitionId.Value, []),
+            allowed => AppendWhenCurrent(allowed, partitionId, expectedVersion, records, cancellationToken));
+    }
+
+    private ValueTask<ResourceGovernanceAppendResult> AppendCore(ResourceGovernancePartitionId partitionId,
+        long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records, CancellationToken cancellationToken)
+    {
         ArgumentOutOfRangeException.ThrowIfNegative(expectedVersion);
         ArgumentNullException.ThrowIfNull(records);
         cancellationToken.ThrowIfCancellationRequested();

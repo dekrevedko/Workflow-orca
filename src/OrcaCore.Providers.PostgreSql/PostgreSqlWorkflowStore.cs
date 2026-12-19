@@ -25,7 +25,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
     IWorkflowProjectionStore,
     IWorkflowOperationalStore,
     IWorkflowProviderMaintenanceStore,
-    ITimerScheduler,
+    IFencedTimerScheduler,
     IAsyncDisposable
 {
     private const long StartIdempotencyAdvisoryLockHashSeed = 0;
@@ -86,7 +86,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         this.options = options ?? new PostgreSqlWorkflowStoreOptions();
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.options.StartIntentConflictRetryLimit);
         projectionStore = new PostgreSqlProjectionStore(dataSource);
-        timerScheduler = new PostgreSqlTimerScheduler(dataSource);
+        timerScheduler = new PostgreSqlTimerScheduler(dataSource, InstanceAuthorityClock);
         retentionStore = new PostgreSqlWorkflowRetentionStore(dataSource);
     }
 
@@ -205,6 +205,12 @@ internal sealed partial class PostgreSqlWorkflowStore :
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
             .ConfigureAwait(false);
 
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(10));
+        cancellationToken = budget.Token;
+        await using (var bounds = new NpgsqlCommand("set local lock_timeout='5s'", connection, transaction))
+            await bounds.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
         try
         {
             await using (var identityLock = new NpgsqlCommand(
@@ -295,6 +301,16 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
                     return EventStoreConflict.StartIdempotencyKeyAlreadyExists(startWrite.IdempotencyKey);
                 }
+            }
+
+            var (authority, electionTime) = await Authority.LockAsync(connection, transaction,
+                batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false);
+            if (!authority.Allows(batch, electionTime))
+            {
+                // Even expiry rejection must survive a subsequent clock rollback.
+                await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return InstanceAuthority.Conflict();
             }
 
             var actualVersion = await LoadActualVersionAsync(
@@ -390,16 +406,18 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     batch.ProjectionOperations,
                     cancellationToken)
                 .ConfigureAwait(false);
-            await PostgreSqlTimerScheduler.UpsertTimerSchedulesAsync(
-                    connection,
-                    transaction,
-                    batch.TimerSchedules,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            if (!await PostgreSqlTimerScheduler.TryUpsertTimerSchedulesAsync(
+                    connection, transaction, batch, cancellationToken).ConfigureAwait(false))
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return InstanceAuthority.Conflict();
+            }
 
             await options
                 .InvokeBeforeCommitAsync(CreateAppendContext(batch, new StreamVersion(nextVersion)), cancellationToken)
                 .ConfigureAwait(false);
+            authority.Committed(batch);
+            await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Result<AppendEventsResult>.Success(new AppendEventsResult(new StreamVersion(nextVersion)));
         }
@@ -1870,7 +1888,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         return await ClaimAsync(
             connection,
-            new OutboxClaimRequest(maxCount, timeProvider.GetUtcNow(), DefaultLeaseDuration),
+            new OutboxClaimRequest(maxCount, default, DefaultLeaseDuration),
             cancellationToken)
             .ConfigureAwait(false);
     }
@@ -1884,7 +1902,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         return await ClaimAsync(connection, request, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<IReadOnlyList<OutboxWrite>> ClaimAsync(
+    private async Task<IReadOnlyList<OutboxWrite>> ClaimAsync(
         NpgsqlConnection connection,
         OutboxClaimRequest request,
         CancellationToken cancellationToken)
@@ -1922,7 +1940,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         };
         var eligible = $"""
             (state in (@pending, @retryable)
-                or (state = @claimed and (claimed_until is null or claimed_until <= @claimed_at))){kindPredicate}
+                or (state = @claimed and (claimed_until is null or claimed_until <= coalesce(@test_now, statement_timestamp())))){kindPredicate}
             """;
         // The continuation pump groups signals by instance. Give each available instance
         // a first turn before taking duplicates from a busy chain. Lock the base rows,
@@ -1940,7 +1958,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
               where {eligible} and not exists (
                   select 1 from orcacore_outbox active
                   where active.state = @claimed and active.kind = any(@kinds)
-                    and active.claimed_until > @claimed_at
+                    and active.claimed_until > coalesce(@test_now, statement_timestamp())
                     and active.instance_id = candidate.instance_id
               )
               order by ranked.turn, candidate.outbox_record_id
@@ -1956,24 +1974,27 @@ internal sealed partial class PostgreSqlWorkflowStore :
               """;
         await using var command = new NpgsqlCommand(
             $"""
-            update orcacore_outbox
-            set
-                state = @claimed,
-                dispatch_attempt = dispatch_attempt + 1,
-                claimed_until = @claimed_until
-            where outbox_record_id in (
+            with locked as materialized (
                 {candidates}
                 limit @max_count
+            ), sampled as materialized (
+                select outbox_record_id, coalesce(@test_now, clock_timestamp()) as sampled_at from locked
             )
-            returning outbox_record_id, kind, payload, dispatch_attempt, dag_run_owner, recipient_host_id, dag_run_subscription_id;
+            update orcacore_outbox o set state = @claimed,
+                dispatch_attempt = dispatch_attempt + 1,
+                claimed_until = s.sampled_at + @duration
+            from sampled s
+            where o.outbox_record_id = s.outbox_record_id
+              and (o.state <> @claimed or o.claimed_until is null or o.claimed_until <= s.sampled_at)
+            returning o.outbox_record_id, kind, payload, dispatch_attempt, dag_run_owner, recipient_host_id, dag_run_subscription_id;
             """,
             connection,
             transaction);
+        command.Parameters.Add("test_now", NpgsqlDbType.TimestampTz).Value = (object?)InstanceAuthorityClock.TestUtcNow?.Invoke() ?? DBNull.Value;
         command.Parameters.AddWithValue("claimed", OutboxRecordState.Claimed.ToString());
         command.Parameters.AddWithValue("pending", OutboxRecordState.Pending.ToString());
         command.Parameters.AddWithValue("retryable", OutboxRecordState.Retryable.ToString());
-        command.Parameters.AddWithValue("claimed_at", request.ClaimedAt);
-        command.Parameters.AddWithValue("claimed_until", request.ClaimedAt.Add(request.LeaseDuration));
+        command.Parameters.AddWithValue("duration", request.LeaseDuration);
         command.Parameters.AddWithValue("max_count", request.MaxCount);
         command.Parameters.Add(new NpgsqlParameter("recipient_host_id", NpgsqlTypes.NpgsqlDbType.Uuid) { Value = request.RecipientHostId is { } recipient ? recipient : DBNull.Value });
         if (request.KindSelector is { } selector)
@@ -2055,54 +2076,56 @@ internal sealed partial class PostgreSqlWorkflowStore :
     }
 
     /// <inheritdoc />
-    public async Task<bool> MarkAsync(
-        OutboxRecordId outboxRecordId,
-        int dispatchAttempt,
-        OutboxRecordState state,
-        CancellationToken cancellationToken)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            update orcacore_outbox
-            set
-                state = @state,
-                claimed_until = case
-                    when @state = @claimed then claimed_until
-                    else null
-                end
-            where outbox_record_id = @outbox_record_id
-              and state = @claimed and dispatch_attempt = @attempt and @attempt > 0;
-            """,
-            connection);
-        command.Parameters.AddWithValue("outbox_record_id", outboxRecordId.Value);
-        command.Parameters.AddWithValue("state", state.ToString());
-        command.Parameters.AddWithValue("claimed", OutboxRecordState.Claimed.ToString());
+    public Task<bool> MarkAsync(OutboxRecordId outboxRecordId, int dispatchAttempt,
+        OutboxRecordState state, CancellationToken cancellationToken) =>
+        SettleOutboxAsync(outboxRecordId, dispatchAttempt, state, null, null, cancellationToken);
 
-        command.Parameters.AddWithValue("attempt", dispatchAttempt);
-        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    /// <inheritdoc />
+    public Task<bool> MarkPoisonedAsync(OutboxRecordId outboxRecordId, int dispatchAttempt,
+        string code, string? detail, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        return SettleOutboxAsync(outboxRecordId, dispatchAttempt, OutboxRecordState.Poisoned,
+            code, detail, cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<bool> ReleaseAsync(OutboxRecordId outboxRecordId, int dispatchAttempt, CancellationToken cancellationToken)
+    public Task<bool> ReleaseAsync(OutboxRecordId outboxRecordId, int dispatchAttempt,
+        CancellationToken cancellationToken) =>
+        SettleOutboxAsync(outboxRecordId, dispatchAttempt, OutboxRecordState.Retryable, null, null, cancellationToken);
+
+    private async Task<bool> SettleOutboxAsync(OutboxRecordId id, int attempt, OutboxRecordState state,
+        string? code, string? detail, CancellationToken token)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await dataSource.OpenConnectionAsync(token).ConfigureAwait(false);
+        // Sample after the row lock, including when another transaction made
+        // this statement wait. An expired attempt cannot revive on clock rollback.
         await using var command = new NpgsqlCommand(
             """
-            update orcacore_outbox
-            set
-                state = @retryable,
-                claimed_until = null
-            where outbox_record_id = @outbox_record_id
-              and state = @claimed and dispatch_attempt = @attempt and @attempt > 0;
-            """,
-            connection);
-        command.Parameters.AddWithValue("outbox_record_id", outboxRecordId.Value);
-        command.Parameters.AddWithValue("retryable", OutboxRecordState.Retryable.ToString());
+            with locked as materialized (
+                select outbox_record_id, claimed_until from orcacore_outbox
+                where outbox_record_id = @id and state = @claimed
+                  and dispatch_attempt = @attempt and @attempt > 0
+                for update
+            ), decision as materialized (
+                select outbox_record_id, coalesce(claimed_until > coalesce(@test_now, clock_timestamp()), false) as live from locked
+            )
+            update orcacore_outbox o set
+                state = case when d.live then @state else o.state end,
+                claimed_until = case when d.live and @state = @claimed then o.claimed_until else null end,
+                poison_code = case when d.live then @code else o.poison_code end,
+                poison_detail = case when d.live then @detail else o.poison_detail end
+            from decision d where o.outbox_record_id = d.outbox_record_id
+            returning d.live;
+            """, connection);
+        command.Parameters.AddWithValue("id", id.Value);
+        command.Parameters.AddWithValue("attempt", attempt);
+        command.Parameters.AddWithValue("state", state.ToString());
+        command.Parameters.Add("test_now", NpgsqlDbType.TimestampTz).Value = (object?)InstanceAuthorityClock.TestUtcNow?.Invoke() ?? DBNull.Value;
         command.Parameters.AddWithValue("claimed", OutboxRecordState.Claimed.ToString());
-
-        command.Parameters.AddWithValue("attempt", dispatchAttempt);
-        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+        command.Parameters.Add("code", NpgsqlDbType.Text).Value = (object?)code ?? DBNull.Value;
+        command.Parameters.Add("detail", NpgsqlDbType.Text).Value = (object?)detail ?? DBNull.Value;
+        return await command.ExecuteScalarAsync(token).ConfigureAwait(false) is true;
     }
 
     /// <inheritdoc />
@@ -2144,40 +2167,14 @@ internal sealed partial class PostgreSqlWorkflowStore :
         CancellationToken cancellationToken) =>
         projectionStore.ListLeaseRecoveryCandidatesAsync(cancellationToken);
 
-    /// <inheritdoc />
-    public Task ScheduleAsync(TimerScheduleRequest request, CancellationToken cancellationToken)
-    {
-        return timerScheduler.ScheduleAsync(request, cancellationToken);
-    }
+    public InstanceAuthorityClock InstanceAuthorityClock { get; } = new();
 
-    /// <inheritdoc />
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        DateTimeOffset dueAtOrBefore,
-        int maxCount,
-        CancellationToken cancellationToken)
-    {
-        return timerScheduler.ClaimDueAsync(dueAtOrBefore, maxCount, cancellationToken);
-    }
+    public Task<IReadOnlyList<TimerClaim>> ClaimTimersAsync(
+        int maxCount, TimeSpan leaseDuration, CancellationToken token) =>
+        timerScheduler.ClaimTimersAsync(maxCount, leaseDuration, token);
 
-    /// <inheritdoc />
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        TimerClaimRequest request,
-        CancellationToken cancellationToken)
-    {
-        return timerScheduler.ClaimDueAsync(request, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task CompleteAsync(TimerId timerId, CancellationToken cancellationToken)
-    {
-        return timerScheduler.CompleteAsync(timerId, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task ReleaseAsync(TimerId timerId, CancellationToken cancellationToken)
-    {
-        return timerScheduler.ReleaseAsync(timerId, cancellationToken);
-    }
+    public Task<bool> SettleTimerAsync(TimerClaim claim, bool complete, CancellationToken token) =>
+        timerScheduler.SettleTimerAsync(claim, complete, token);
 
     public Task<WorkflowProviderMaintenanceResult> ArchiveForMaintenanceAsync(
         WorkflowProviderMaintenanceRequest request,
@@ -2816,38 +2813,6 @@ internal sealed partial class PostgreSqlWorkflowStore :
         command.Parameters.Add("definition_fingerprint", NpgsqlDbType.Text).Value =
             (object?)started?.DefinitionFingerprint ?? DBNull.Value;
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task<bool> MarkPoisonedAsync(
-        OutboxRecordId outboxRecordId,
-        int dispatchAttempt,
-        string code,
-        string? detail,
-        CancellationToken cancellationToken)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(code);
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            update orcacore_outbox
-            set
-                state = @poisoned,
-                claimed_until = null,
-                poison_code = @poison_code,
-                poison_detail = @poison_detail
-            where outbox_record_id = @outbox_record_id
-              and state = @claimed and dispatch_attempt = @attempt and @attempt > 0;
-            """,
-            connection);
-        command.Parameters.AddWithValue("outbox_record_id", outboxRecordId.Value);
-        command.Parameters.AddWithValue("poisoned", OutboxRecordState.Poisoned.ToString());
-        command.Parameters.AddWithValue("claimed", OutboxRecordState.Claimed.ToString());
-        command.Parameters.AddWithValue("poison_code", code);
-        command.Parameters.Add("poison_detail", NpgsqlDbType.Text).Value = (object?)detail ?? DBNull.Value;
-
-        command.Parameters.AddWithValue("attempt", dispatchAttempt);
-        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
 
     private static async Task MarkStartIntentMaterializedAsync(

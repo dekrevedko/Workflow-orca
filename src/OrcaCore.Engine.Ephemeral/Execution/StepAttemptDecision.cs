@@ -1,7 +1,11 @@
+using OrcaCore.Core.Concurrency;
+
 namespace OrcaCore.Engine.Ephemeral.Execution;
 
 /// <summary>Elects at the runtime observation boundary, before physical ownership is released.</summary>
-internal sealed class StepAttemptDecision(TimeProvider clock, DateTimeOffset deadline, Action timedOut)
+internal sealed class StepAttemptDecision(
+    TimeProvider clock, DateTimeOffset deadline, Action timedOut,
+    Func<bool>? cancellationRequested = null, DateTimeOffset? workflowDeadline = null)
 {
     private readonly object gate = new();
     private readonly TaskCompletionSource<bool> decision = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -46,13 +50,16 @@ internal sealed class StepAttemptDecision(TimeProvider clock, DateTimeOffset dea
         {
             if (winner != 0) return winner == 1;
             var now = clock.GetUtcNow();
-            var expired = now >= deadline;
-            if (!resultAvailable && !expired)
+            var election = InstanceDecisionOrder.Elect(false, now >= workflowDeadline, false,
+                cancellationRequested?.Invoke() == true, now >= deadline);
+            resultWon = election is InstanceDecision.Result or InstanceDecision.Cancel;
+            if (!resultAvailable && resultWon)
             {
-                remaining = deadline - now;
+                // A pending cancellation suppresses the step alarm. Preserve the absolute
+                // workflow wake while the body is still rolling back.
+                remaining = (election == InstanceDecision.Cancel ? workflowDeadline : deadline) - now;
                 return false;
             }
-            resultWon = !expired;
             winner = resultWon ? 1 : 2;
         }
         if (!resultWon) timedOut();

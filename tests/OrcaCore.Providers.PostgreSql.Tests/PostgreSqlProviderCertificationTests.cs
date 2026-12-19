@@ -1308,10 +1308,10 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
         await store.AppendAsync(
             Batch(instanceId, StreamVersion.Empty) with { TimerSchedules = [timer] },
             TestContext.Current.CancellationToken);
-        var claimed = await store.ClaimDueAsync(Timestamp(10), 10, TestContext.Current.CancellationToken);
+        var claimed = await TimerSchedulerCertificationTests.ClaimForCertificationAsync(store, TestContext.Current.CancellationToken);
 
         claimed.Should().ContainSingle()
-            .Which.TimerId.Should().Be(timer.TimerId);
+            .Which.Command.TimerId.Should().Be(timer.TimerId);
     }
 
     [Fact]
@@ -1332,7 +1332,7 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
         await store.AppendAsync(
             Batch(instanceId, new StreamVersion(1)) with { TimerSchedules = [timer] },
             TestContext.Current.CancellationToken);
-        var claimed = await store.ClaimDueAsync(Timestamp(10), 10, TestContext.Current.CancellationToken);
+        var claimed = await TimerSchedulerCertificationTests.ClaimForCertificationAsync(store, TestContext.Current.CancellationToken);
 
         claimed.Should().BeEmpty();
     }
@@ -1398,21 +1398,22 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
             FireAt = Timestamp(10),
             WakeupName = "approval-timeout"
         };
-        await store.ScheduleAsync(request, TestContext.Current.CancellationToken);
+        await store.AppendAsync(Batch(request.InstanceId, StreamVersion.Empty) with { TimerSchedules = [request] },
+            TestContext.Current.CancellationToken);
 
-        var claimed = await store.ClaimDueAsync(Timestamp(10), 10, TestContext.Current.CancellationToken);
+        var claimed = await TimerSchedulerCertificationTests.ClaimForCertificationAsync(store, TestContext.Current.CancellationToken);
         var leasedCount = await ScalarAsync<long>(
             "select count(*) from orcacore_timers where timer_id = @instance_id;",
             InstanceId.Parse(request.TimerId.Value.ToString()));
-        var secondClaim = await store.ClaimDueAsync(Timestamp(10), 10, TestContext.Current.CancellationToken);
+        var secondClaim = await TimerSchedulerCertificationTests.ClaimForCertificationAsync(store, TestContext.Current.CancellationToken);
 
-        await store.CompleteAsync(request.TimerId, TestContext.Current.CancellationToken);
+        Assert.True(await claimed.Single().CompleteAsync(TestContext.Current.CancellationToken));
         var completedCount = await ScalarAsync<long>(
             "select count(*) from orcacore_timers where timer_id = @instance_id;",
             InstanceId.Parse(request.TimerId.Value.ToString()));
 
         claimed.Should().ContainSingle()
-            .Which.TimerId.Should().Be(request.TimerId);
+            .Which.Command.TimerId.Should().Be(request.TimerId);
         leasedCount.Should().Be(1);
         secondClaim.Should().BeEmpty();
         completedCount.Should().Be(0);

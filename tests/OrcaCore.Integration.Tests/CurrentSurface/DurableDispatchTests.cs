@@ -22,6 +22,7 @@ public sealed class DurableDispatchTests
     public Task Issue99_BlockedStartDoesNotBlockUnrelatedStartOrCompletedReplay() => ExerciseAsync(99);
 
     [Fact]
+    [Trait("AC", "AC-647")]
     public Task Issue103_SlowHealthyStepDoesNotReenterOrRecordPumpFailures() => ExerciseAsync(103);
 
     [Fact]

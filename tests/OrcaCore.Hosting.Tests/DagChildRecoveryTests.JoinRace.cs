@@ -115,6 +115,7 @@ public sealed partial class DagChildRecoveryTests
         cancels.Should().HaveCount(loseAcknowledgement ? 1 : 2);
         var recorder = new RecordingChildHandler(handler);
         var pump = new DurableDagChildPump(outbox, recorder);
+        ProviderCertification.InstanceOwnerTests.AdvanceClaimClock(events, poll.LeaseDuration);
         var delivered = await pump.PumpOnceAsync(poll with { ClaimedAt = poll.ClaimedAt + poll.LeaseDuration }, token);
         var notice = recorder.Handled.Should().ContainSingle().Which;
         notice.Kind.Should().Be("dag-child-join-v1");
@@ -236,11 +237,12 @@ public sealed partial class DagChildRecoveryTests
         var checkpoint = (await events.LoadCheckpointAsync(child, token)).Value;
         var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
         var changed = envelope with { Output = envelope.Output! with { Payload = "43"u8.ToArray() } };
-        (await events.AppendAsync(new ProviderCommitBatch
+        (await ProviderCertification.InstanceOwnerTests.AppendFixtureAsync(events, new ProviderCommitBatch
         {
             StreamId = new(child), ExpectedVersion = checkpoint.StreamVersion,
             Checkpoint = checkpoint with { Payload = changed.Serialize() }
         }, token)).IsSuccess.Should().BeTrue();
+        ProviderCertification.InstanceOwnerTests.AdvanceClaimClock(events, poll.LeaseDuration);
         (await pump.PumpOnceAsync(poll with { ClaimedAt = poll.ClaimedAt + poll.LeaseDuration }, token)).Should().Be(0);
         var disposition = (await outbox.GetDispatchSnapshotAsync(original.OutboxRecordId, token)).Value;
         disposition.State.Should().Be(OutboxRecordState.Poisoned);

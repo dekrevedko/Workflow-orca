@@ -46,11 +46,16 @@ public sealed class DurableInMemoryApplicationJourneyTests
         {
             await reached.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
             var committed = (await b.StartOrGetAsync(new JourneyInput(1), key, token)).GetHandleOrThrow();
-            var wait = (await committed.GetSnapshotAsync(token)).ActiveWaits.Single();
+            // A compatible replay may return the durable binding. It cannot execute
+            // a second copy of the selector to manufacture a wait before the owner.
+            Volatile.Read(ref calls).Should().Be(1);
+            (await committed.GetSnapshotAsync(token)).ActiveWaits.Should().BeEmpty();
             resume.Set();
             var replay = (await slow).GetHandleOrThrow();
             replay.InstanceId.Should().Be(committed.InstanceId);
+            var wait = (await committed.GetSnapshotAsync(token)).ActiveWaits.Single();
             (await replay.GetSnapshotAsync(token)).ActiveWaits.Single().WaitId.Should().Be(wait.WaitId);
+            Volatile.Read(ref calls).Should().Be(1);
 
             var different = async () => await b.StartOrGetAsync(
                 new JourneyInput(2), StartIdempotencyKey.Create("competing-instance"), token);

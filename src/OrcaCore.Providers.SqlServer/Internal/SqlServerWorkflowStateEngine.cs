@@ -20,7 +20,6 @@ internal sealed class SqlServerWorkflowStateEngine :
     IWorkflowProjectionStore,
     IWorkflowOperationalStore,
     IWorkflowProviderMaintenanceStore,
-    ITimerScheduler,
     IMessageDispatcher
 {
     private static readonly TimeSpan DefaultLeaseDuration = TimeSpan.FromMinutes(5);
@@ -53,8 +52,11 @@ internal sealed class SqlServerWorkflowStateEngine :
     private readonly Dictionary<InstanceId, WorkflowProjectionSnapshot> summaries = [];
     private readonly Dictionary<InstanceId, CheckpointWrite> checkpoints = [];
     private readonly Dictionary<WorkflowStreamId, List<DurableWorkflowEvent>> streams = [];
-    private readonly Dictionary<TimerId, InMemoryTimerSchedule> timers = [];
+    private readonly Dictionary<TimerId, StoredTimerSchedule> timers = [];
     private readonly TimeProvider timeProvider;
+    internal DateTimeOffset? ClaimTime { private get; set; }
+    private DateTimeOffset GetClaimTime() => ClaimTime ??
+        throw new InvalidOperationException("Claim operations require a serialized provider timestamp.");
 
     /// <summary>
     /// Initializes an empty SQL Server workflow transition state.
@@ -171,7 +173,7 @@ internal sealed class SqlServerWorkflowStateEngine :
         IReadOnlyList<WorkflowProjectionSnapshot> Summaries,
         IReadOnlyList<CheckpointWrite> Checkpoints,
         IReadOnlyList<WorkflowStreamState> Streams,
-        IReadOnlyList<InMemoryTimerSchedule> Timers);
+        IReadOnlyList<StoredTimerSchedule> Timers);
 
     internal sealed record RouteRevisionState(InboxRouteKey Route, long Revision);
 
@@ -272,6 +274,9 @@ internal sealed class SqlServerWorkflowStateEngine :
             {
                 return Task.FromResult(EventStoreConflict.StartIdempotencyKeyAlreadyExists(incompatiblePendingStart));
             }
+            if (!StoredTimerSchedule.CanSchedule(timers, batch))
+                return Task.FromResult(InstanceAuthority.Conflict());
+
             if (batch.OutboxRecords.Count > 0)
             {
                 var newIds = new HashSet<OutboxRecordId>();
@@ -303,7 +308,7 @@ internal sealed class SqlServerWorkflowStateEngine :
             ApplyProjectionOperations(batch.ProjectionOperations);
             foreach (var timer in batch.TimerSchedules)
             {
-                timers[timer.TimerId] = new InMemoryTimerSchedule(timer, ClaimedUntil: null);
+                timers[timer.TimerId] = new StoredTimerSchedule(timer, ClaimedUntil: null);
             }
 
             if (batch.Checkpoint is { } checkpoint)
@@ -1010,7 +1015,7 @@ internal sealed class SqlServerWorkflowStateEngine :
     public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(int maxCount, CancellationToken cancellationToken)
     {
         return ClaimAsync(
-            new OutboxClaimRequest(maxCount, timeProvider.GetUtcNow(), DefaultLeaseDuration),
+            new OutboxClaimRequest(maxCount, default, DefaultLeaseDuration),
             cancellationToken);
     }
 
@@ -1026,8 +1031,10 @@ internal sealed class SqlServerWorkflowStateEngine :
 
         lock (gate)
         {
+            var now = GetClaimTime();
+            var until = now.Add(request.LeaseDuration);
             var claimed = outbox.Values
-                .Where(record => IsOutboxClaimable(record, request.ClaimedAt))
+                .Where(record => IsOutboxClaimable(record, now))
                 .Where(record => request.KindSelector is null || request.KindSelector.Matches(record.Write.Kind))
                 .Where(record => record.Write.Kind != "dag-run-ready-v1" || record.Write.RecipientHostId is null || record.Write.RecipientHostId == request.RecipientHostId)
                 .Take(request.MaxCount)
@@ -1042,7 +1049,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                 {
                     Write = record,
                     State = OutboxRecordState.Claimed,
-                    ClaimedUntil = request.ClaimedAt.Add(request.LeaseDuration)
+                    ClaimedUntil = until
                 };
             }
 
@@ -1095,9 +1102,7 @@ internal sealed class SqlServerWorkflowStateEngine :
 
         lock (gate)
         {
-            if (outbox.TryGetValue(outboxRecordId, out var record) &&
-                record.State == OutboxRecordState.Claimed &&
-                dispatchAttempt > 0 && record.Write.DispatchAttempt == dispatchAttempt)
+            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
                 outbox[outboxRecordId] = record with
                 {
@@ -1124,9 +1129,7 @@ internal sealed class SqlServerWorkflowStateEngine :
 
         lock (gate)
         {
-            if (outbox.TryGetValue(outboxRecordId, out var record) &&
-                record.State == OutboxRecordState.Claimed &&
-                dispatchAttempt > 0 && record.Write.DispatchAttempt == dispatchAttempt)
+            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
                 outbox[outboxRecordId] = record with
                 {
@@ -1149,9 +1152,7 @@ internal sealed class SqlServerWorkflowStateEngine :
 
         lock (gate)
         {
-            if (outbox.TryGetValue(outboxRecordId, out var record) &&
-                record.State == OutboxRecordState.Claimed &&
-                dispatchAttempt > 0 && record.Write.DispatchAttempt == dispatchAttempt)
+            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
                 outbox[outboxRecordId] = record with
                 {
@@ -1259,95 +1260,19 @@ internal sealed class SqlServerWorkflowStateEngine :
         }
     }
 
-    /// <inheritdoc />
-    public Task ScheduleAsync(TimerScheduleRequest request, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<TimerClaim>> ClaimTimersAsync(
+        int maxCount, TimeSpan leaseDuration, CancellationToken token)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        cancellationToken.ThrowIfCancellationRequested();
-
+        token.ThrowIfCancellationRequested();
         lock (gate)
-        {
-            timers[request.TimerId] = new InMemoryTimerSchedule(request, ClaimedUntil: null);
-        }
-
-        return Task.CompletedTask;
+            return Task.FromResult(StoredTimerSchedule.Claim(timers, GetClaimTime(), maxCount, leaseDuration));
     }
 
-    /// <inheritdoc />
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        DateTimeOffset dueAtOrBefore,
-        int maxCount,
-        CancellationToken cancellationToken)
+    public Task<bool> SettleTimerAsync(TimerClaim claim, bool complete, CancellationToken token)
     {
-        return ClaimDueAsync(
-            new TimerClaimRequest(dueAtOrBefore, maxCount, dueAtOrBefore, DefaultLeaseDuration),
-            cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        TimerClaimRequest request,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentOutOfRangeException.ThrowIfNegative(request.MaxCount);
-        ThrowIfInvalidLease(request.LeaseDuration);
-        cancellationToken.ThrowIfCancellationRequested();
-
+        token.ThrowIfCancellationRequested();
         lock (gate)
-        {
-            var due = timers.Values
-                .Where(timer => timer.Request.FireAt <= request.DueAtOrBefore &&
-                    (timer.ClaimedUntil is null || timer.ClaimedUntil <= request.ClaimedAt))
-                .OrderBy(timer => timer.Request.FireAt)
-                .ThenBy(timer => timer.Request.TimerId.Value)
-                .Take(request.MaxCount)
-                .ToArray();
-            foreach (var timer in due)
-            {
-                timers[timer.Request.TimerId] = timer with
-                {
-                    ClaimedUntil = request.ClaimedAt.Add(request.LeaseDuration)
-                };
-            }
-
-            return Task.FromResult<IReadOnlyList<FireTimerCommand>>(due.Select(timer => new FireTimerCommand
-            {
-                CommandId = timer.Request.CommandId,
-                InstanceId = timer.Request.InstanceId,
-                RequestedAt = request.ClaimedAt,
-                TimerId = timer.Request.TimerId
-            }).ToArray());
-        }
-    }
-
-    /// <inheritdoc />
-    public Task CompleteAsync(TimerId timerId, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (gate)
-        {
-            timers.Remove(timerId);
-        }
-
-        return Task.CompletedTask;
-    }
-
-    /// <inheritdoc />
-    public Task ReleaseAsync(TimerId timerId, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (gate)
-        {
-            if (timers.TryGetValue(timerId, out var timer))
-            {
-                timers[timerId] = timer with { ClaimedUntil = null };
-            }
-        }
-
-        return Task.CompletedTask;
+            return Task.FromResult(StoredTimerSchedule.Settle(timers, GetClaimTime(), claim, complete));
     }
 
     /// <inheritdoc />
@@ -2074,6 +1999,17 @@ internal sealed class SqlServerWorkflowStateEngine :
         }
     }
 
+    private StoredOutboxRecord? CurrentClaim(OutboxRecordId id, int attempt)
+    {
+        if (attempt <= 0 || !outbox.TryGetValue(id, out var record) ||
+            record.State != OutboxRecordState.Claimed || record.Write.DispatchAttempt != attempt)
+            return null;
+        if (record.ClaimedUntil > GetClaimTime()) return record;
+        // Retire the expired lease permanently. A later clock rollback cannot restore it.
+        outbox[id] = record with { ClaimedUntil = null };
+        return null;
+    }
+
     private static bool IsOutboxClaimable(StoredOutboxRecord record, DateTimeOffset claimedAt)
     {
         return record.State is OutboxRecordState.Pending or OutboxRecordState.Retryable ||
@@ -2089,5 +2025,4 @@ internal sealed class SqlServerWorkflowStateEngine :
         }
     }
 
-    internal sealed record InMemoryTimerSchedule(TimerScheduleRequest Request, DateTimeOffset? ClaimedUntil);
 }

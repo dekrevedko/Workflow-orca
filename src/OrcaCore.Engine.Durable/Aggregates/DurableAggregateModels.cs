@@ -32,6 +32,8 @@ internal sealed record DurableDecision
 
     internal bool HasScopedReservation { get; init; }
 
+    internal string? DeferredReason { get; init; }
+
     internal IReadOnlyList<InboxWrite> InboxOperations { get; }
 
     internal IReadOnlyList<InboxRouteMutation> InboxRouteMutations { get; }

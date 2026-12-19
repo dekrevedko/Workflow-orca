@@ -12,6 +12,13 @@ namespace OrcaCore.Abstractions.Providers;
 /// </summary>
 public sealed record ProviderCommitBatch
 {
+    [JsonIgnore] internal bool? OwnerCleanupPending { get; init; }
+    [JsonIgnore] internal ExecutionGrant? Owner { get; init; }
+    [JsonIgnore] internal DateTimeOffset? OwnerDeadline { get; init; }
+    [JsonIgnore] internal bool OwnerFailureElected { get; init; }
+    [JsonIgnore] internal DispatchDecision? OwnerDecision { get; init; }
+    [JsonIgnore] internal IReadOnlyDictionary<string, AttemptPosition>? OwnerCurrentAttempts { get; init; }
+
     /// <summary>Gets the separate, versioned DAG aggregate append, absent for workflow streams.</summary>
     public global::OrcaCore.Abstractions.Providers.Dag.DagRunAppendV1? DagRun { get; init; }
 
