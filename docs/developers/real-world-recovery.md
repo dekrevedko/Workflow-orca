@@ -67,7 +67,26 @@ The tests require Docker and the SDK pinned by global.json. From the repository 
 dotnet test tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj --filter "FullyQualifiedName~TransactionRecoveryExamples|FullyQualifiedName~PaymentRecoveryExamples|FullyQualifiedName~DeadlineRecoveryExamples|FullyQualifiedName~OutboxRecoveryExamples"
 ```
 
-Run a focused case by substituting its method name for the filter. All databases are disposable and the data and dispatch destinations are synthetic. The worker hosts are independently constructed within the integration-test process, not separate operating-system processes. Compressed time intervals allow the tests to finish in a development environment. The workloads exercise bounded contention rather than production-capacity qualification.
+Run a focused case by substituting its method name for the filter. All databases are disposable and the data and dispatch destinations are synthetic. The four classes in the command above construct their worker hosts within the integration-test process. The clearing cases below launch separate operating-system processes. All workloads use bounded development-scale contention.
+
+## Interbank clearing after repeated process crashes
+
+Run the [four clearing cases](../../tests/OrcaCore.Integration.Tests/RealWorld/ClearingCrashExamples.cs) with Docker and the .NET 10 SDK on PATH.
+
+```powershell
+dotnet test tests/OrcaCore.Integration.Tests -c Release --filter "FullyQualifiedName~RecoverInterbankClearingAfterRepeatedCrashes"
+```
+
+Each bank owns a PostgreSQL workflow schema. Both banks write to the same [clearing ledger](../../tests/OrcaCore.Integration.Tests/RealWorld/ClearingLedger.cs). A batch has 16 sequential slices of 1,000 merchant payments. A single SQL transaction commits the slice receipt and payments together. At slices 2, 7 and 12 the banks also update two clearing accounts in opposite order. A separate connection records each PostgreSQL deadlock victim (SQLSTATE `40P01`) after rollback.
+
+The parent starts one worker process per bank. After each crash it launches either one or two replacements per bank. Two replacements compete for the same bank's workflow. The explicit `ClearingWorker` method is a child entry point launched by the test. Each child exits abruptly when both banks reach the selected boundary, without stopping the workflow host. The database stays online. Each replacement wave advances the injected workflow clock by six minutes to model downtime beyond the previous five-minute claim leases. The tests do not measure wall-clock recovery latency.
+
+| First stop at slice 5 | Second stop at slice 10 | Committed slices per bank after each stop | Payments after recovery |
+| --- | --- | --- | --- |
+| Transaction open | SQL committed before step return | 4 then 10 | 32,000 |
+| SQL committed before step return | Transaction open | 5 then 9 | 32,000 |
+
+After each stop the parent checks every committed payment, both clearing balances, operation identities and deadlock evidence. Interrupted slices must replay with their original operation ID and attempt 1. With one worker per bank, each deadlock victim must also reach attempt 2. With competing workers, another physical invocation can commit before the failed attempt wins the workflow transition (see [#130](https://github.com/dekrevedko/Workflow-orca/issues/130)). Fresh hosts reopen the original instance IDs and check completed status and outputs of 16,000 and 32,000 cents.
 
 ## Observed contract discrepancies
 
