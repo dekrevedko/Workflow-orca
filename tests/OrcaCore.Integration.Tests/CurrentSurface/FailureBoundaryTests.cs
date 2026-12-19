@@ -92,6 +92,7 @@ public sealed class FailureBoundaryTests
     [Theory]
     [InlineData("nul")]
     [InlineData("surrogate")]
+    [InlineData("blank")]
     public Task Issue111_DiagnosticTextCannotBreakTerminalPersistence(string mode) => RootAsync(mode);
 
     private static async Task RootAsync(string mode)
@@ -115,7 +116,8 @@ public sealed class FailureBoundaryTests
         {
             var error = await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(async () => await instance.WaitForOutputAsync(ct));
             Assert.Equal("WF-STEP-UNHANDLED", error.Failure?.Code);
-            Assert.Equal("bad \uFFFD row", error.Failure?.Message);
+            Assert.Equal(mode == "blank" ? "The step failed without an exception message." : "bad \uFFFD row",
+                error.Failure?.Message);
             Assert.Equal(WorkflowInstanceStatus.Failed, (await instance.GetSnapshotAsync(ct)).Status);
         }
         await host.StopAsync(ct);
@@ -147,6 +149,7 @@ public sealed class FailureBoundaryTests
                     case "return": return ValueTask.FromResult<StepResult>(new StepResult.Failed(new Rejection(context.State)));
                     case "throw": throw new Rejection(context.State);
                     case "io": throw new IOException("lost connection");
+                    case "blank": throw new IOException("  ");
                     case "nul": throw new IOException("bad \0 row");
                     case "surrogate": throw new IOException("bad \uD800 row");
                     case "local" when attempt == 1:

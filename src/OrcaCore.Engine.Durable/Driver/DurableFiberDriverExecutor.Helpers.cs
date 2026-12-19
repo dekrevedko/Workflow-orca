@@ -187,10 +187,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
     }
 
     private sealed class AuthoredStepException(Exception error) : Exception(error.Message, error);
-    private sealed class UnhandledStepException(string message) : OrcaCoreException("WF-STEP-UNHANDLED", message);
+    private sealed class UnhandledStepException(Exception error) : OrcaCoreException("WF-STEP-UNHANDLED", error.Message)
+    {
+        internal string TypeName { get; } = error.GetType().Name;
+    }
 
     private static StepResult.Failed BusinessFailure(Exception error) =>
-        new(error as OrcaCoreException ?? new UnhandledStepException(error.Message));
+        new(error as OrcaCoreException ?? new UnhandledStepException(error));
 
     private object ResolveStep(CompiledInstruction instruction)
     {
@@ -291,6 +294,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
             try
             {
+                // A provider verdict may still fail before author entry. Do not
+                // convert that infrastructure failure into a business timeout.
+                var entryConfirmed = false;
+                async ValueTask<bool> ConfirmEntryAsync()
+                {
+                    if (authorizeEntry is not null && !await authorizeEntry().ConfigureAwait(false)) return false;
+                    Volatile.Write(ref entryConfirmed, true);
+                    return true;
+                }
                 Task<ExecutedStep> InvokeAsync() => ExecuteStepAsync(
                     execution,
                     fiber,
@@ -301,7 +313,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     ownedObligations,
                     decision,
                     policyToken,
-                    authorizeEntry).AsTask();
+                    ConfirmEntryAsync).AsTask();
                 // Arm the observer before a synchronous author prefix can block this driver.
                 var executionTask = decision is null ? InvokeAsync() : Task.Run(InvokeAsync, CancellationToken.None);
                 physicalCompletion = executionTask;
@@ -313,7 +325,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                             Math.Max(1, fiber.RetryAttempt) < retry.MaxAttempts &&
                             fiber.TimeoutDeadline is { } stepDeadline &&
                             (execution.WorkflowDeadline is null || stepDeadline < execution.WorkflowDeadline);
-                        if (!insideLease || !retryPending)
+                        if (!insideLease || (!retryPending && Volatile.Read(ref entryConfirmed)))
                         {
                             stepThrottleLease.RetainUntil(executionTask);
                             ObserveLateAttempt(executionTask);
@@ -328,8 +340,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                             {
                                 // Late author failures cannot replace the logical timeout. Pre-entry
                                 // provider validation/verdicts still reach their typed handlers.
-                                // The logical timeout owns the transition. The physical body is awaited
-                                // only to enforce the no-overlap leased retry rule.
+                                // A leased retry must also wait for physical return.
                             }
                         }
 
@@ -915,6 +926,22 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         return execution with { Fibers = fibers };
     }
 
+    private bool IsTerminalPublicationTail(CompiledInstruction publication)
+    {
+        // Conservative proof for a straight-line tail. A branch, loop or new
+        // scope can still reach a consumer, so never speculate across it.
+        var current = publication;
+        for (var remaining = plan.Instructions.Count; remaining > 0 && current.NextInstructionId is { } next; remaining--)
+        {
+            current = plan.GetInstruction(next);
+            if (current.Kind is CompiledInstructionKind.End or CompiledInstructionKind.BranchReturn)
+                return true;
+            if (current.Kind is not (CompiledInstructionKind.Delay or CompiledInstructionKind.Publish))
+                return false;
+        }
+        return false;
+    }
+
     private static InstructionId RequiredNext(CompiledInstruction instruction)
     {
         return instruction.NextInstructionId ??
@@ -981,15 +1008,21 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         CancellationToken commitCancellationToken,
         StepOperationId? stepOperationId = null,
         int? stepAttemptNumber = null,
-        bool beforeFirstCheckpoint = false)
+        bool beforeFirstCheckpoint = false,
+        string? unhandledRootType = null)
     {
+        // AC-626 pins the original root exception bytes. The committed failure
+        // summary carries the public classification. Item and branch reducers
+        // use the business code directly, including before the parent merges.
+        if (string.IsNullOrWhiteSpace(message)) message = "The step failed without an exception message.";
+        var legacyRoot = unhandledRootType is not null && fiber.OwningScopeId is null;
         var failure = FailureProvenance.Create(
             plan,
             execution,
             fiber,
             instruction,
-            DiagnosticText(code),
-            DiagnosticText(message));
+            legacyRoot ? "WF-LEGACY-LIFECYCLE" : DiagnosticText(code),
+            DiagnosticText(legacyRoot ? $"{unhandledRootType}: {message}" : message));
         if (fiber.OwningScopeId is { } scopeId &&
             execution.Scopes[scopeId] is { Kind: CompiledScopeKind.ForEach } forEachScope)
         {
@@ -1043,7 +1076,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 context.InstanceId,
                 failedAt,
                 instruction.Path,
-                $"{failure.Code}: {failure.Message}",
+                legacyRoot ? $"{code}: {DiagnosticText(message)}" : $"{failure.Code}: {failure.Message}",
                 beforeFirstCheckpoint ? null : BuildEnvelope(context, execution, state, ownedObligations))
             {
                 ExpectedStreamVersion = currentVersion,
@@ -1304,7 +1337,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
             fibers[fiberId] = FiberReducer.Resume(fiber) with
             {
-                ResumeFromWaitId = obligation.ObligationId
+                // A pool notification is consumed by acquisition, independently
+                // of an authored event carried through a queued lease.
+                ResumeFromWaitId = obligation.Kind == DurableOwnedObligationKind.Resource
+                    ? fiber.ResumeFromWaitId : obligation.ObligationId
             };
             ownedObligations[index] = obligation.ProtectionToken is not null
                 ? obligation

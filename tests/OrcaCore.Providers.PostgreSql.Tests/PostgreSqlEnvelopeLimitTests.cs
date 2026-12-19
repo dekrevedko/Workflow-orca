@@ -78,7 +78,9 @@ public sealed class PostgreSqlEnvelopeLimitTests
                 Assert.Equal(id, (await keys.GetStartedAsync(key.Value, ct)).Value.InstanceId);
                 var snapshot = await instance.GetSnapshotAsync(ct);
                 Assert.Equal(WorkflowInstanceStatus.Waiting, snapshot.Status);
-                Assert.Equal("SFE-LIMIT-010", snapshot.Failure?.Code);
+                Assert.Null(snapshot.Failure);
+                var projections = worker.Services.GetRequiredService<IWorkflowProjectionStore>();
+                Assert.StartsWith("SFE-LIMIT-010:", (await projections.GetAsync(id, ct)).Value.ErrorSummary, StringComparison.Ordinal);
                 Assert.Null(snapshot.Outcome);
                 var checkpoint = await store.LoadCheckpointAsync(id, ct);
                 Assert.Equal(i is 1 or 2, checkpoint.HasValue);

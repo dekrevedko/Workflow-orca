@@ -856,7 +856,16 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                     throw new InvalidDataException("Terminal checkpoint belongs to another instance.");
                 var root = envelope.Fibers.Single(fiber => fiber.FiberId == envelope.RootFiberId);
                 if (root is { Phase: DurableFiberPhase.Failed, Failure: { } failure })
+                {
+                    // New unhandled root failures retain the legacy checkpoint slice.
+                    // Only a matching committed summary may supply their public code.
+                    const string unhandled = "WF-STEP-UNHANDLED: ";
+                    if (failure is { Code: "WF-LEGACY-LIFECYCLE", OccurrenceKind: "root", Causes.Count: 0 } &&
+                        snapshot.ErrorSummary is { } summary && summary.StartsWith(unhandled, StringComparison.Ordinal) &&
+                        failure.Message.EndsWith(": " + summary[unhandled.Length..], StringComparison.Ordinal))
+                        failure = failure with { Code = "WF-STEP-UNHANDLED", Message = summary[unhandled.Length..] };
                     return Core.Authoring.AuthoringContracts.Failure(Driver.DurableFiberEnvelopeMapper.FromEnvelopeFailure(failure));
+                }
             }
         }
 

@@ -28,10 +28,11 @@ public static partial class ResourceSettlementCertification
         {
             await running;
             var checkpoint = await f.CheckpointAsync(); var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
-            var retry = Assert.Single(envelope.Fibers, row => row.AttemptInFlight);
+            var retry = Assert.Single(envelope.Fibers, row => row.RetryAttempt == 2);
+            Assert.False(retry.AttemptInFlight);
             Assert.Equal(2, retry.RetryAttempt); Assert.Equal(f.Operation, retry.LogicalOperationKey);
             var timer = Assert.Single((await f.HistoryAsync()).OfType<WorkflowTimerScheduledEvent>());
-            Assert.Equal(f.Clock.Now.AddSeconds(5), timer.FireAt); Assert.Equal(timer.FireAt + Timeout, retry.TimeoutDeadline);
+            Assert.Equal(f.Clock.Now.AddSeconds(5), timer.FireAt); Assert.Null(retry.TimeoutDeadline); Assert.Equal(timer.FireAt, retry.RetryNotBefore);
             Assert.Equal("Held", Assert.Single(envelope.OwnedObligations, row => row.ProtectionToken == f.Lease.ProtectionToken).LeasePhase);
             f.Clock.Advance(TimeSpan.FromSeconds(5));
             Assert.Equal(DurableCommandOutcome.Committed, (await first.Processor.ProcessAsync(new FireTimerCommand
@@ -143,6 +144,11 @@ public static partial class ResourceSettlementCertification
             if (!tagged.Value || result != DurableAdmissionWitnesses.Observation.Ready || Interlocked.Exchange(ref once, 1) != 0) return;
             observed.TrySetResult((coordinate, w)); release.Wait(f.Ct);
         };
+        // The exhausted original is allowed to settle at D. Pause only its
+        // append so the stale driver's effects can be measured independently.
+        var settle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        first.Before = (batch, ct) => batch.Events.OfType<WorkflowStepFailedEvent>().Any()
+            ? settle.Task.WaitAsync(ct) : Task.CompletedTask;
         var duplicate = f.Actor(first.CommandRuntime);
         var duplicateRun = Task.Run(async () => { tagged.Value = true; return await duplicate.Runtime.DriveAsync(f.Owner, DurableDriveMode.Required, f.Ct); }, f.Ct);
         f.Tasks.Add(duplicateRun);
@@ -162,14 +168,17 @@ public static partial class ResourceSettlementCertification
                 f.OwnerCalls == 1 && !f.FirstAuthorTask.IsCompleted,
                 "R05.ExpiredLocalClaimCannotCommit: stale Ready at D cannot publish timeout/retry or enter while the actual local author still owns the claim");
             Assert.Empty(f.RetryProposals);
+            settle.TrySetResult();
             await QueueRivalAsync(f); f.FirstReturn.TrySetResult(); await running;
+            await f.FirstAuthorTask.WaitAsync(f.Ct);
             Assert.Equal(WorkflowInstanceStatus.Failed, (await f.CheckpointAsync()).Status);
             Assert.Single((await f.HistoryAsync()).OfType<WorkflowStepFailedEvent>());
             await AssertQuarantinedAsync(f); await FinishAndConfirmAsync(f);
         }
         finally
         {
-            release.Set(); first.CommandRuntime.Admissions.AfterInspect = null;
+            release.Set(); settle.TrySetResult(); f.FirstReturn.TrySetResult();
+            first.CommandRuntime.Admissions.AfterInspect = null;
             try { await duplicateRun; } catch (Exception) { }
         }
     }

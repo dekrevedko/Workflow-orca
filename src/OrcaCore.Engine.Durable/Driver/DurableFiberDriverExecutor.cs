@@ -293,7 +293,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             definitionId.Value.ToString(),
                             definitionVersion.Value,
                             resolved.Payload);
-                        // Publish reads causation but never supplies a step context (EV-022).
+                        // Publication reads causation, but a later business step owns
+                        // delivery. Retire the resume here only for a proven terminal tail.
+                        var retire = consumedWaitId is not null && IsTerminalPublicationTail(instruction);
+                        if (retire)
+                        {
+                            fiber = ClearResume(fiber);
+                            RemoveConsumedObligation(ownedObligations, consumedWaitId);
+                        }
                         execution = CompleteStepTurn(execution, fiber, instruction);
                         var published = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                             new DurableStepCompletedCommand(
@@ -304,6 +311,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 BuildEnvelope(context, execution, state, ownedObligations))
                             {
                                 ExpectedStreamVersion = currentVersion,
+                                ConsumedResumeWaitIds = retire ? ConsumedWaitIds(consumedWaitId) : [],
                                 OutboxRecords =
                                 [
                                     new OutboxWrite(
@@ -481,10 +489,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         }
 
                         var wait = WaitId.Parse(lease.ObligationId);
-                        // The lease wait owns a separate obligation. Preserve the payment
-                        // envelope across admission, queueing and recovery until step entry.
+                        // The resource wake belongs to the lexical lease. A preceding
+                        // business resume on the same fiber still belongs to its next step.
+                        var wake = context.Aggregate.WaitState.PendingResumes.Any(p => p.WaitId.Equals(wait));
                         var blocked = FiberReducer.Block(
-                            fiber,
+                            consumedWaitId == wait ? ClearResume(fiber) : fiber,
                             FiberBlockedReason.Resource,
                             wait.ToString());
                         execution = execution with
@@ -517,6 +526,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 ScopeId = fiber.OwningScopeId,
                                 Envelope = BuildEnvelope(context, execution, state, ownedObligations),
                                 ExpectedStreamVersion = currentVersion,
+                                ConsumedResumeWaitIds = wake ? [wait] : [],
                                 LeaseObligationId = lease.ObligationId,
                                 LeaseProtectionToken = lease.ProtectionToken,
                                 LeaseGeneration = checked((int)execution.ContinueAsNewGeneration),
@@ -755,6 +765,20 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     requeueSelected: true)
                             };
                             var admissionLease = FindActiveScopedLease(admittedFiber, ownedObligations);
+                            // A delayed retry has two different facts to preserve. The wake
+                            // starts its clock, but cannot prove the previous owner returned.
+                            if (fiber.RetryAttempt > 1 && admissionLease?.LeasePhase is "Held" or "ReviewMarked")
+                            {
+                                var prior = context.Processor.Admissions.Inspect(
+                                    AdmissionCoordinate(execution, fiber, instruction, admissionLease), currentVersion);
+                                if (prior == DurableAdmissionWitnesses.Observation.Busy) return LocalAdmissionBusy();
+                                if (prior == DurableAdmissionWitnesses.Observation.Missing)
+                                {
+                                    var index = ownedObligations.IndexOf(admissionLease);
+                                    admissionLease = admissionLease with { LeasePhase = nameof(DurableLeaseObligationPhase.AmbiguousHeld) };
+                                    ownedObligations[index] = admissionLease;
+                                }
+                            }
                             using var freshAdmission = admissionLease?.LeasePhase is "Held" or "ReviewMarked"
                                 ? context.Processor.Admissions.Begin(AdmissionCoordinate(execution, admittedFiber, instruction, admissionLease), currentVersion)
                                 : null;
@@ -788,6 +812,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         }
 
                         var dispatchLease = FindActiveScopedLease(fiber, ownedObligations);
+                        DurableAdmissionWitnesses.Coordinate? dispatchCoordinate = dispatchLease is null ? null
+                            : AdmissionCoordinate(execution, fiber, instruction, dispatchLease);
+                        // Inspection grants no ownership. Recheck by claiming after taking
+                        // both execution scopes, before the author can run.
+                        var observedAdmission = dispatchCoordinate is { } coordinate
+                            ? context.Processor.Admissions.Inspect(coordinate, currentVersion)
+                            : (DurableAdmissionWitnesses.Observation?)null;
+                        if (observedAdmission == DurableAdmissionWitnesses.Observation.Busy) return LocalAdmissionBusy();
                         // Acquire before throttle or checkpoint mutation and hold through outcome commit.
                         // A second local driver observes a busy instance, never a failed continuation.
                         using var stepCancellation = context.Processor.TryEnterStep(context.InstanceId, cancellationToken);
@@ -796,16 +828,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         await using var activity = register is null ? null :
                             await register(context.InstanceId, stepCancellation.SignalActivity, cancellationToken).ConfigureAwait(false);
                         if (register is not null && activity is null) return LocalAdmissionBusy();
-                        DurableAdmissionWitnesses.Coordinate? dispatchCoordinate = dispatchLease is null ? null
-                            : AdmissionCoordinate(execution, fiber, instruction, dispatchLease);
-                        if (dispatchCoordinate is { } coordinate)
-                        {
-                            var observedAdmission = context.Processor.Admissions.Inspect(coordinate, currentVersion);
-                            if (observedAdmission == DurableAdmissionWitnesses.Observation.Busy) return LocalAdmissionBusy();
-                            if (observedAdmission == DurableAdmissionWitnesses.Observation.Missing && (dispatchLease!.LeasePhase is "Held" or "ReviewMarked"))
-                                return await CommitRecoveredAmbiguityAsync(context, execution, fiber, instruction, state,
-                                    ownedObligations, dispatchLease, currentVersion, cancellationToken).ConfigureAwait(false);
-                        }
+                        if (observedAdmission == DurableAdmissionWitnesses.Observation.Missing &&
+                            dispatchLease!.LeasePhase is "Held" or "ReviewMarked")
+                            return await CommitRecoveredAmbiguityAsync(context, execution, fiber, instruction, state,
+                                ownedObligations, dispatchLease, currentVersion, cancellationToken).ConfigureAwait(false);
                         var expiredBeforeDispatch = fiber.TimeoutDeadline is { } originalDeadline && originalDeadline <= context.TimeProvider.GetUtcNow();
                         var stepThrottleOwner = new StepThrottleOwner(context.InstanceId, fiber.Id);
                         var alreadyGranted = grantedStepThrottles.Remove(stepThrottleOwner, out var stepThrottleLease);
@@ -1008,7 +1034,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                             : null
                                     };
                                     RemoveConsumedObligation(ownedObligations, consumedWaitId);
-                                    var retryLease = deferAdmission ? null : FindActiveScopedLease(retryFiber, ownedObligations);
+                                    var retryLease = FindActiveScopedLease(retryFiber, ownedObligations);
                                     using var retryAdmission = retryLease?.LeasePhase is "Held" or "ReviewMarked"
                                         ? context.Processor.Admissions.Begin(AdmissionCoordinate(execution, retryFiber, instruction, retryLease), currentVersion) : null;
                                     if ((retryLease?.LeasePhase is "Held" or "ReviewMarked") && retryAdmission is null) return LocalAdmissionBusy();
@@ -1096,7 +1122,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 return await CommitInstructionFailureAsync(
                                     context, execution, fiber, instruction, state, ownedObligations, currentVersion,
                                     consumedWaitId, failed.Error.Code, failed.Error.Message, commitCancellationToken,
-                                    stepOperationId, stepAttemptNumber).ConfigureAwait(false);
+                                    stepOperationId, stepAttemptNumber,
+                                    unhandledRootType: (failed.Error as UnhandledStepException)?.TypeName).ConfigureAwait(false);
                             }
                             case var waitResult when StepResultWaitAccessor.TryGetWait(
                                 waitResult,
