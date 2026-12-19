@@ -1431,7 +1431,9 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         var granted = new List<WaiterDocument>();
         foreach (var waiter in working.Waiters)
         {
-            if (waiter.ProtectionToken is { } token && !admissions.Allows(token)) continue;
+            // A stop or expiry makes the request ineligible, not withdrawn.
+            // Its exact owner must remove it before any follower can reserve.
+            if (waiter.ProtectionToken is { } token && !admissions.Allows(token)) break;
             var requirements = waiter.Requirements
                 .Select(requirement => new ResourcePoolRequirement(requirement.PoolName, requirement.Units))
                 .ToArray();
@@ -1449,7 +1451,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                     : LeaseProtectionToken.Parse(waiter.ProtectionToken)
             };
             if (waiterRequest.ProtectionToken is { } pendingToken && admissions.CheckOwner &&
-                (!admissions.Owners.TryGetValue(pendingToken.Value, out var selectedOwner) || !RequestMatchesProof(waiterRequest, selectedOwner))) continue;
+                (!admissions.Owners.TryGetValue(pendingToken.Value, out var selectedOwner) || !RequestMatchesProof(waiterRequest, selectedOwner))) break;
             if (!CanGrant(working, requirements))
             {
                 break;

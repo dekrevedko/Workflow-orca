@@ -156,9 +156,16 @@ internal sealed partial class InstanceAuthority
         return true;
     }
 
-    internal bool CanReserve(string partition, DateTimeOffset now) =>
-        (Partition is null || Partition == partition) && !Terminal && !PendingFailure &&
-        Control == InstanceControl.None && !(WorkflowDeadline <= Observe(now));
+    internal bool CanReserve(string partition, DateTimeOffset now)
+    {
+        if (Purged || Terminal || PendingFailure || Partition is not null && Partition != partition) return false;
+        now = Observe(now);
+        if (Control == InstanceControl.None && !(WorkflowDeadline <= now)) return true;
+        // Cold promotion cannot withdraw a stopped FIFO head. Persist a wake
+        // for its owner even when this detached reservation is rejected.
+        SignalReservation();
+        return false;
+    }
 
     internal void SignalReservation()
     {
