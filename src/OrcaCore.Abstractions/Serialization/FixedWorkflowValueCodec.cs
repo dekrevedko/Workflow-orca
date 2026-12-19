@@ -31,8 +31,11 @@ internal static class FixedWorkflowValueCodec
 
     internal static bool IsSupportedDeclaredType(Type declaredType)
     {
-        if (!IsSupportedDeclaredShape(declaredType)) return false;
-        try { _ = global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.ResolveContract(declaredType); }
+        try
+        {
+            if (!IsSupportedDeclaredShape(declaredType)) return false;
+            _ = global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.ResolveContract(declaredType);
+        }
         catch (global::OrcaCore.Internal.WorkflowJsonContractException) { return false; }
         return true;
     }
@@ -144,6 +147,11 @@ internal static class FixedWorkflowValueCodec
             if (IsCollectionLike(type)) return false;
             if (IsLeafType(type) || type == typeof(global::OrcaCore.WorkflowFailure) ||
                 type == typeof(global::OrcaCore.FailureOccurrence) || type == typeof(global::OrcaCore.AuthoredLocation)) return true;
+            // Tuple fields are absent even from generated JSON member lists.
+            if (type.IsValueType && type.IsGenericType && typeof(System.Runtime.CompilerServices.ITuple).IsAssignableFrom(type))
+                throw OmittedField(type, "Item1");
+            if (global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.DynamicCodeEnabled)
+                ValidatePublicFields(type);
             System.Text.Json.Serialization.Metadata.JsonTypeInfo info;
             try { info = options.GetTypeInfo(type); }
             catch (NotSupportedException) { return true; } // ResolveContract supplies SFE-TYPE-003; never discover missing members.
@@ -216,6 +224,7 @@ internal static class FixedWorkflowValueCodec
                 return true;
             }
 
+            ValidatePublicFields(declaredType);
             foreach (var derivedType in declaredType
                          .GetCustomAttributes<JsonDerivedTypeAttribute>(inherit: false)
                          .Select(attribute => attribute.DerivedType))
@@ -265,6 +274,21 @@ internal static class FixedWorkflowValueCodec
             activeTypes.Remove(declaredType);
         }
     }
+
+    // Comparing two encodings cannot detect a member that was omitted both times.
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("JIT workflow field discovery needs untrimmed member metadata.")]
+    private static void ValidatePublicFields(Type type)
+    {
+        foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public))
+        {
+            if (!field.IsDefined(typeof(JsonIncludeAttribute), inherit: false) &&
+                field.GetCustomAttribute<JsonIgnoreAttribute>(inherit: false)?.Condition != JsonIgnoreCondition.Always)
+                throw OmittedField(type, field.Name);
+        }
+    }
+
+    private static global::OrcaCore.Internal.WorkflowJsonContractException OmittedField(Type type, string member) =>
+        new("SFE-TYPE-002", $"Public field '{type.FullName}.{member}' is omitted by {Format}. Use a property or [JsonInclude].");
 
     private static bool HasOnlyProductOwnedConverter(MemberInfo member, Type owningType)
     {
