@@ -40,8 +40,9 @@ public sealed class PostgreSqlTimerSchedulerCertificationTests : TimerSchedulerC
     {
         await using var peer = new PostgreSqlWorkflowStore(container.GetConnectionString());
         await peer.InitializeAsync(TestContext.Current.CancellationToken);
+        await using var dataSource = Npgsql.NpgsqlDataSource.Create(container.GetConnectionString());
         await InstanceOwnerTests.VerifyStoreAsync((IWorkflowEventStore)CreateTimerScheduler(),
-            TestContext.Current.CancellationToken, peer);
+            TestContext.Current.CancellationToken, peer, new PostgreSqlResourceGovernanceStore(dataSource));
     }
 
     [Fact]

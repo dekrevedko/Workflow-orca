@@ -41,6 +41,7 @@ internal sealed partial class InstanceAuthority
     public DateTimeOffset Until { get; set; }
     public DateTimeOffset Floor { get; set; }
     public DateTimeOffset? RecoverAt { get; set; }
+    public bool DrivePending { get; set; }
     public DateTimeOffset? WorkflowDeadline { get; set; }
     public InstanceControl Control { get; set; }
     public Dictionary<string, AttemptPosition>? Attempts { get; set; }
@@ -64,7 +65,7 @@ internal sealed partial class InstanceAuthority
 
     internal DateTimeOffset Observe(DateTimeOffset now) => Floor = now > Floor ? now : Floor;
 
-    internal ExecutionGrant? Take(Guid boot, string partition, DateTimeOffset now, InstanceControl request)
+    internal ExecutionGrant? Take(Guid boot, string partition, DateTimeOffset now, InstanceControl request, bool driving = false)
     {
         if (Partition is not null && !string.Equals(Partition, partition, StringComparison.Ordinal))
             throw new InvalidOperationException("The workflow belongs to another governance partition.");
@@ -78,6 +79,10 @@ internal sealed partial class InstanceAuthority
             ControlRevision = checked(ControlRevision + 1);
             Control = request;
         }
+        // Only a driver taking responsibility for a fresh read may consume this wake.
+        // A cold promotion may race its last empty read. A callback or maintenance
+        // command borrowing the key must also preserve an expired owner's duty.
+        DrivePending = !driving && !Terminal && (DrivePending || RecoverAt is not null || Current is not null);
         Partition ??= partition;
         Epoch = checked(Epoch + 1);
         Until = now + Window;
@@ -87,6 +92,7 @@ internal sealed partial class InstanceAuthority
     }
 
     internal bool Owns(ExecutionGrant grant, DateTimeOffset now) =>
+        grant.Store == Store && grant.Instance == Instance &&
         Observe(now) < Until && !(AcknowledgeBy <= Floor) && Current is { } live && live.Store == grant.Store &&
         live.Instance == grant.Instance && live.Boot == grant.Boot && live.Epoch == grant.Epoch &&
         grant.ControlRevision == ControlRevision;
@@ -103,8 +109,8 @@ internal sealed partial class InstanceAuthority
     {
         if (!Owns(grant, now) || Current != grant) return false;
         Current = null;
-        RecoverAt = CleanupPending || !Terminal && (retry || Control != InstanceControl.None)
-            ? Floor.AddSeconds(1) : null;
+        RecoverAt = DrivePending && !Terminal ? Floor :
+            CleanupPending || !Terminal && (retry || Control != InstanceControl.None) ? Floor.AddSeconds(1) : null;
         return true;
     }
 
@@ -132,6 +138,7 @@ internal sealed partial class InstanceAuthority
 
     internal bool ObserveActivity(PhysicalDispatch dispatch, DateTimeOffset now)
     {
+        if (dispatch.Grant.Store != Store || dispatch.Grant.Instance != Instance) return false;
         now = Observe(now);
         if (!Activity.TryGetValue(dispatch.Id, out var row) || row.Dispatch != dispatch ||
             row.Returned is not null || row.Until <= now) return false;
@@ -155,7 +162,9 @@ internal sealed partial class InstanceAuthority
 
     internal void SignalReservation()
     {
-        if (Epoch != 0 && Current is null && !Terminal) RecoverAt = Floor;
+        if (Epoch == 0 || Terminal || Purged) return;
+        DrivePending = true;
+        if (Current is null) RecoverAt = Floor;
     }
 
     internal bool IsActive(DateTimeOffset now)
@@ -192,6 +201,11 @@ internal sealed partial class InstanceAuthority
 
     internal void Committed(ProviderCommitBatch batch)
     {
+        // A dead pump's live delivery claim can exclude newer records for this
+        // instance longer than the workflow deadline. Persist a separate reader
+        // wake in the same transaction. Discovery never steals or acks the claim.
+        if (Epoch != 0 && !Terminal && batch.OutboxRecords.Any(record => record.Kind == OutboxKinds.Continue))
+            DrivePending = true;
         if (batch.OwnerCurrentAttempts is { } current)
         {
             Attempts = new(current, StringComparer.Ordinal);
@@ -217,6 +231,7 @@ internal sealed partial class InstanceAuthority
         {
             AcknowledgeBy = null;
             Terminal = true;
+            DrivePending = false;
             Control = InstanceControl.None;
             RecoverAt = CleanupPending ? Floor : null;
         }

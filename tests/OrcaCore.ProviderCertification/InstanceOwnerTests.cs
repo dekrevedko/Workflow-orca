@@ -2,6 +2,8 @@ using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using Xunit;
+using OrcaCore.Provider.Abstractions.ResourceGovernance;
+using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
 namespace OrcaCore.ProviderCertification;
 
@@ -9,11 +11,32 @@ namespace OrcaCore.ProviderCertification;
 public sealed class InMemoryInstanceOwnerTests
 {
     [Fact]
+    public void RestoredIncarnationRejectsOldSupervisorEvenWithSameActivityHistory()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var row = new InstanceAuthority { Store = Guid.NewGuid(), Instance = Guid.NewGuid() };
+        var grant = Assert.IsType<ExecutionGrant>(row.Take(Guid.NewGuid(), "ledger", now, InstanceControl.None));
+        var dispatch = new PhysicalDispatch(Guid.NewGuid(), grant, 0, "charge", 1, true);
+        Assert.True(row.Admit(dispatch, now));
+        var restored = System.Text.Json.JsonSerializer.Deserialize(
+            System.Text.Json.JsonSerializer.Serialize(row, InstanceAuthorityJson.Default.InstanceAuthority),
+            InstanceAuthorityJson.Default.InstanceAuthority)!;
+        restored.Store = Guid.NewGuid();
+        Assert.False(restored.Owns(grant, now));
+        Assert.False(restored.ObserveActivity(dispatch, now));
+        Assert.False(restored.RecordReturn(dispatch, now));
+        restored.Current = null;
+        var replacement = Assert.IsType<ExecutionGrant>(restored.Take(grant.Boot, "ledger", now, InstanceControl.None));
+        Assert.False(restored.Admit(dispatch with { Id = Guid.NewGuid(), Grant = replacement }, now));
+    }
+
+    [Fact]
     [Trait("AC", "AC-650")]
     public async Task SharedDevelopmentStoreRejectsOldOwner()
     {
         using var provider = InMemoryProviderPorts.Create();
-        await InstanceOwnerTests.VerifyStoreAsync(provider.EventStore, TestContext.Current.CancellationToken);
+        await InstanceOwnerTests.VerifyStoreAsync(provider.EventStore, TestContext.Current.CancellationToken,
+            governance: provider.ResourceGovernanceStore);
     }
 
 }
@@ -79,7 +102,8 @@ public static class InstanceOwnerTests
         time.TestUtcNow = () => target;
     }
 
-    public static async Task VerifyStoreAsync(IWorkflowEventStore store, CancellationToken token, IWorkflowEventStore? peer = null)
+    public static async Task VerifyStoreAsync(IWorkflowEventStore store, CancellationToken token,
+        IWorkflowEventStore? peer = null, IDurableResourceGovernanceStore? governance = null)
     {
         peer ??= store;
         var first = Assert.IsAssignableFrom<IInstanceAuthorityStore>(store);
@@ -95,6 +119,52 @@ public static class InstanceOwnerTests
         var boot = Guid.NewGuid();
         try
         {
+            // A promotion can commit after the driver's final empty read but before release.
+            // An unrelated command that briefly takes the key must not consume that wake.
+            var waiter = Guid.NewGuid();
+            var reader = Assert.IsType<ExecutionGrant>(await first.UpdateAuthorityAsync(waiter,
+                (row, time) => row.Take(boot, "ledger", time, InstanceControl.None), token));
+            await second.UpdateAuthorityAsync(waiter, (row, _) => { row.SignalReservation(); return true; }, token);
+            Assert.True(await first.UpdateAuthorityAsync(waiter,
+                (row, time) => row.Release(reader, time, false), token));
+            var command = Assert.IsType<ExecutionGrant>(await second.UpdateAuthorityAsync(waiter,
+                (row, time) => row.Take(boot, "ledger", time, InstanceControl.None), token));
+            Assert.True(await second.UpdateAuthorityAsync(waiter,
+                (row, time) => row.Release(command, time, false), token));
+            now = now.AddSeconds(2);
+            Assert.Contains(waiter, await first.DiscoverExpiredAsync(1024, token));
+            var driver = Assert.IsType<ExecutionGrant>(await first.UpdateAuthorityAsync(waiter,
+                (row, time) => row.Take(boot, "ledger", time, InstanceControl.None, driving: true), token));
+            Assert.True(await first.UpdateAuthorityAsync(waiter,
+                (row, time) => row.Release(driver, time, false), token));
+            Assert.DoesNotContain(waiter, await first.DiscoverExpiredAsync(1024, token));
+
+            // The previous process can die while holding its five-minute delivery
+            // claim. A later runnable boundary still needs a path to a reader before
+            // the three-minute workflow deadline, without revoking that claim.
+            var workflow = InstanceId.Parse(waiter.ToString());
+            var position = new ProviderCommitBatch
+            {
+                StreamId = new(workflow), ExpectedVersion = StreamVersion.Empty,
+                Events = [new WorkflowStartedEvent
+                {
+                    EventId = EventId.Create(Guid.NewGuid().ToString("N")), InstanceId = workflow,
+                    CommandId = CommandId.New(), CausationId = CausationId.New(), OccurredAt = now,
+                    DefinitionId = DefinitionId.New(), DefinitionVersion = DefinitionVersion.Initial
+                }],
+                OutboxRecords = [new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, [7])]
+            };
+            var writer = Assert.IsType<ExecutionGrant>(await first.UpdateAuthorityAsync(waiter,
+                (row, time) => row.Take(boot, "ledger", time, InstanceControl.None, driving: true), token));
+            Assert.True((await store.AppendAsync(position with { Owner = writer }, token)).IsSuccess);
+            var claim = new OutboxClaimRequest(1, now, TimeSpan.FromMinutes(5))
+                { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) };
+            Assert.Single(await ((IWorkflowOutboxStore)peer).ClaimAsync(claim, token));
+            Assert.True(await first.UpdateAuthorityAsync(waiter, (row, time) => row.Release(writer, time, false), token));
+            now = now.AddSeconds(5);
+            Assert.Contains(waiter, await second.DiscoverExpiredAsync(1024, token));
+            Assert.Empty(await ((IWorkflowOutboxStore)store).ClaimAsync(claim with { ClaimedAt = now }, token));
+
             var old = Assert.IsType<ExecutionGrant>(await first.UpdateAuthorityAsync(id,
                 (row, time) => row.Take(boot, "ledger", time, InstanceControl.None), token));
             Assert.Null(await second.UpdateAuthorityAsync(id,
@@ -123,6 +193,26 @@ public static class InstanceOwnerTests
             var current = Assert.IsType<ExecutionGrant>(await second.UpdateAuthorityAsync(id,
                 (row, time) => row.Take(boot, "ledger", time, InstanceControl.None), token));
             Assert.Equal(old with { Epoch = old.Epoch + 1 }, current);
+            if (governance is not null)
+            {
+                var partition = ResourceGovernancePartitionId.Create("ledger");
+                var bytes = "{}"u8.ToArray();
+                var record = ResourceGovernanceRecord.FromPersisted(1, ResourceGovernanceRecord.V1Format, bytes,
+                    Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)));
+                var previous = GovernanceFence.Owner.Value;
+                try
+                {
+                    GovernanceFence.Owner.Value = old;
+                    Assert.IsType<ResourceGovernanceAppendResult.Conflict>(
+                        await governance.AppendAsync(partition, 0, [record], token));
+                    Assert.Equal(0, (await governance.LoadLatestAsync(partition, token)).Version);
+                    GovernanceFence.Owner.Value = current;
+                    Assert.IsType<ResourceGovernanceAppendResult.Committed>(
+                        await governance.AppendAsync(partition, 0, [record], token));
+                    Assert.Equal(1, (await governance.LoadLatestAsync(partition, token)).Version);
+                }
+                finally { GovernanceFence.Owner.Value = previous; }
+            }
             Assert.False(await first.UpdateAuthorityAsync(id, (row, time) => row.Release(old, time, false), token));
             Assert.False((await store.AppendAsync(batch, token)).IsSuccess);
             Assert.False((await store.AppendAsync(batch with { Owner = null }, token)).IsSuccess);

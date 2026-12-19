@@ -30,7 +30,8 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
     {
         var peer = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
         await InstanceOwnerTests.VerifyStoreAsync((IWorkflowEventStore)CreateTimerScheduler(),
-            TestContext.Current.CancellationToken, peer);
+            TestContext.Current.CancellationToken, peer,
+            new SqlServerResourceGovernanceStore(await container.CreateDocumentsAsync(schema)));
     }
 
     [Fact]

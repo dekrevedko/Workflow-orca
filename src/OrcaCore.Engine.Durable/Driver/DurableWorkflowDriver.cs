@@ -53,7 +53,7 @@ internal sealed class DurableWorkflowDriver(
             return await DriveOwnedAsync(instanceId, mode, failureCursor, cancellationToken).ConfigureAwait(false);
 
         await using var owner = await DurableInstanceOwner.TryTakeAsync(processor.Runtime,
-            instanceId, InstanceControl.None, cancellationToken).ConfigureAwait(false);
+            instanceId, InstanceControl.None, cancellationToken, driving: true).ConfigureAwait(false);
         if (owner is null)
             return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
                 "A live activation owns the workflow.", CommittedProgress: false);
