@@ -115,6 +115,7 @@ internal static partial class DefinitionCompiler
                     requiredTypes.Add((forEach.ItemType, $"{nodePath}/item"));
                     requiredTypes.Add((forEach.ItemStateType, $"{nodePath}/item-state"));
                     requiredTypes.Add((forEach.ResultType, $"{nodePath}/result"));
+                    CollectBranchInstructionTypes(forEach.Body, $"{nodePath}/item", requiredTypes);
                     break;
             }
         }
@@ -129,47 +130,7 @@ internal static partial class DefinitionCompiler
         {
             var branchPath = $"{path}/branches/{branch.BranchId}";
             requiredTypes.Add((branch.BranchStateType, $"{branchPath}/state"));
-            for (var index = 0; index < branch.Instructions.Count; index++)
-            {
-                if (branch.Instructions[index] is BranchPublishAuthoringInstruction publish &&
-                    publish.PayloadType is not null)
-                {
-                    requiredTypes.Add((publish.PayloadType, $"{branchPath}/{index}/payload"));
-                    continue;
-                }
-
-                if (branch.Instructions[index] is BranchIfAuthoringInstruction conditional)
-                {
-                    CollectBranchInstructionTypes(
-                        conditional.Then,
-                        $"{branchPath}/{index}/then",
-                        requiredTypes);
-                    CollectBranchInstructionTypes(
-                        conditional.Else,
-                        $"{branchPath}/{index}/else",
-                        requiredTypes);
-                    continue;
-                }
-
-                if (branch.Instructions[index] is BranchResourceLeaseAuthoringInstruction lease)
-                {
-                    CollectBranchInstructionTypes(
-                        lease.Body,
-                        $"{branchPath}/{index}/lease",
-                        requiredTypes);
-                    continue;
-                }
-
-                if (branch.Instructions[index] is not BranchStructuredScopeAuthoringInstruction nested)
-                {
-                    continue;
-                }
-
-                var nestedPath = $"{branchPath}/{index}";
-                requiredTypes.Add((nested.ParentStateType, $"{nestedPath}/parent-state"));
-                requiredTypes.Add((nested.ResultType, $"{nestedPath}/result"));
-                CollectBranchTypes(nested.Branches, nestedPath, requiredTypes);
-            }
+            CollectBranchInstructionTypes(branch.Instructions, branchPath, requiredTypes);
         }
     }
 
