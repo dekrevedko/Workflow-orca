@@ -10,7 +10,7 @@ dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj -- --lis
 dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj -- --real-world delivery-proof
 ```
 
-The `--` separates application arguments from `dotnet run` arguments. [Program.cs](../../samples/OrcaCore.Examples/Program.cs) also accepts `--real-world` alone to run all 24 console workflows. The [real-world guide](real-world.md) maps each name to its source and covers the separate enterprise and small-business PostgreSQL jobs.
+The `--` separates application arguments from `dotnet run` arguments. [Program.cs](../../samples/OrcaCore.Examples/Program.cs) also accepts `--real-world` alone to run all 24 console workflows. The [real-world guide](real-world.md) maps each name to its source and covers the separate enterprise and small-business PostgreSQL jobs. The [combined journeys](real-world-journeys.md) mix events, retries, deadlines, shared capacity and DAG failures.
 
 ## Typed ephemeral workflow
 
@@ -30,7 +30,7 @@ The `--structured` mode in [StructuredExample.cs](../../samples/OrcaCore.Example
 
 - A fixed ephemeral parallel join applies double and increment branches to `4`, yielding `[8, 5]`.
 - An ephemeral outcome join deliberately fails one branch. It retains the successful `[4]`, counts one failure, and sets `NeedsReview` through a conditional. The failure is expected in this example.
-- A durable `ForEach` maps `[3, 1, 2]` to `[30, 10, 20]`. The merge preserves input order even though up to two items may run concurrently.
+- A durable `ForEach` maps `[3, 1, 2]` to `[30, 10, 20]`. The merge preserves input order. Up to two items can be in progress at once, but their step bodies take turns.
 
 When adapting the fan-out, keep its configured maximum item count and concurrency in mind. The example allows at most three items and uses a host limit of two concurrent execution paths. Use `WhenAllOutcomes` when the parent needs to inspect individual failures. Do not assume that the success-only join handles failures in the same way. Its durable provider is also process-local in-memory storage.
 

@@ -38,6 +38,9 @@ console workflows, use `--filter "FullyQualifiedName~RealWorld.WorkflowExamplesT
 
 The [durable recovery and contention suite](../../docs/developers/real-world-recovery.md) adds real transaction faults, timer and outbox handoffs, retry recovery, and multi-worker load. Its focused run includes tracked red regression tests.
 
+The [combined journeys](../../docs/developers/real-world-journeys.md) add 25 scenarios for events, load, in-process work and DAG runs. The same folder holds
+`KnownContractGaps`, which is skipped by default. Set `ORCACORE_RUN_KNOWN_GAPS=1` to check whether a listed defect is fixed.
+
 ## Recoverable provisional sources
 
 The project file excludes 115 provisional `[Fact]`/`[Theory]` declarations
