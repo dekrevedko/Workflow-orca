@@ -90,7 +90,10 @@ public sealed class EphemeralWorkflowRef<TInput>
         DefinitionId = definition.DefinitionId;
         DefinitionVersion = definition.DefinitionVersion;
         DefinitionFingerprint = definition.DefinitionFingerprint;
+        RuntimeStateType = definition.RuntimeStateType;
     }
+
+    internal Type RuntimeStateType { get; }
 
     public WorkflowMode Mode { get; }
 
@@ -110,7 +113,10 @@ public sealed class EphemeralWorkflowRef<TInput, TOutput>
         DefinitionId = definition.DefinitionId;
         DefinitionVersion = definition.DefinitionVersion;
         DefinitionFingerprint = definition.DefinitionFingerprint;
+        RuntimeStateType = definition.RuntimeStateType;
     }
+
+    internal Type RuntimeStateType { get; }
 
     public WorkflowMode Mode { get; }
 
@@ -204,7 +210,10 @@ public sealed class DurableWorkflowRef<TInput>
         DefinitionId = definition.DefinitionId;
         DefinitionVersion = definition.DefinitionVersion;
         DefinitionFingerprint = definition.DefinitionFingerprint;
+        RuntimeStateType = definition.RuntimeStateType;
     }
+
+    internal Type RuntimeStateType { get; }
 
     public WorkflowMode Mode { get; }
 
@@ -224,7 +233,10 @@ public sealed class DurableWorkflowRef<TInput, TOutput>
         DefinitionId = definition.DefinitionId;
         DefinitionVersion = definition.DefinitionVersion;
         DefinitionFingerprint = definition.DefinitionFingerprint;
+        RuntimeStateType = definition.RuntimeStateType;
     }
+
+    internal Type RuntimeStateType { get; }
 
     public WorkflowMode Mode { get; }
 

@@ -95,7 +95,8 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
         return GetRequiredHandleCore<EphemeralDefinitionHandle<TInput>>(
             reference.DefinitionId,
             reference.DefinitionVersion,
-            reference.DefinitionFingerprint);
+            reference.DefinitionFingerprint,
+            reference.RuntimeStateType);
     }
 
     public EphemeralDefinitionHandle<TInput, TOutput> GetRequiredHandle<TInput, TOutput>(
@@ -105,7 +106,8 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
         return GetRequiredHandleCore<EphemeralDefinitionHandle<TInput, TOutput>>(
             reference.DefinitionId,
             reference.DefinitionVersion,
-            reference.DefinitionFingerprint);
+            reference.DefinitionFingerprint,
+            reference.RuntimeStateType);
     }
 
     public DurableDefinitionHandle<TInput> GetRequiredHandle<TInput>(
@@ -115,7 +117,8 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
         return GetRequiredHandleCore<DurableDefinitionHandle<TInput>>(
             reference.DefinitionId,
             reference.DefinitionVersion,
-            reference.DefinitionFingerprint);
+            reference.DefinitionFingerprint,
+            reference.RuntimeStateType);
     }
 
     public DurableDefinitionHandle<TInput, TOutput> GetRequiredHandle<TInput, TOutput>(
@@ -125,7 +128,8 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
         return GetRequiredHandleCore<DurableDefinitionHandle<TInput, TOutput>>(
             reference.DefinitionId,
             reference.DefinitionVersion,
-            reference.DefinitionFingerprint);
+            reference.DefinitionFingerprint,
+            reference.RuntimeStateType);
     }
 
     internal IReadOnlyList<InstanceBinding> ListInstances() =>
@@ -146,6 +150,7 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
         object runtimeDefinition,
         Type stateType,
         Func<THandle> createHandle)
+        where THandle : class
     {
         var typedRuntime = EphemeralDefinitionRuntime.Bind(engine, runtimeDefinition);
         var key = new DefinitionKey(definitionId, definitionVersion);
@@ -161,8 +166,8 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
             using var registrationOwnership = engine.HostLifetime.AdmitStart();
             if (registrations.TryGetValue(key, out var existing))
             {
-                return existing.Fingerprint.Equals(fingerprint)
-                    ? new WorkflowRegistrationResult<THandle>.Registered((THandle)existing.Handle)
+                return existing.Resolve<THandle>(fingerprint, stateType) is { } registered
+                    ? new WorkflowRegistrationResult<THandle>.Registered(registered)
                     : new WorkflowRegistrationResult<THandle>.Conflict(
                         FacadeValueFactory.RegistrationConflict(
                             definitionId,
@@ -184,15 +189,16 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
     private THandle GetRequiredHandleCore<THandle>(
         DefinitionId definitionId,
         DefinitionVersion definitionVersion,
-        DefinitionFingerprint definitionFingerprint)
+        DefinitionFingerprint definitionFingerprint,
+        Type stateType)
+        where THandle : class
     {
         lock (gate)
         {
             if (registrations.TryGetValue(
                     new DefinitionKey(definitionId, definitionVersion),
                     out var registration) &&
-                registration.Fingerprint.Equals(definitionFingerprint) &&
-                registration.Handle is THandle handle)
+                registration.Resolve<THandle>(definitionFingerprint, stateType) is { } handle)
             {
                 return handle;
             }
@@ -528,7 +534,14 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
         DefinitionFingerprint Fingerprint,
         Type StateType,
         object RuntimeDefinition,
-        IEphemeralDefinitionRuntime Runtime);
+        IEphemeralDefinitionRuntime Runtime)
+    {
+        // Persisted fingerprints describe schemas. A local binding must also preserve their roles.
+        internal THandle? Resolve<THandle>(DefinitionFingerprint fingerprint, Type stateType)
+            where THandle : class =>
+            StateType == stateType && Fingerprint.Equals(fingerprint) ? Handle as THandle : null;
+    }
+
     private sealed record StartCoreResult(
         InstanceBinding? Instance,
         bool WasExisting,
