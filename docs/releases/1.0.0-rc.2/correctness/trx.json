@@ -1,0 +1,172 @@
+[
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/Hosting/runtime.trx",
+    "project": "orcacore.hosting.tests.dll",
+    "passed": 167,
+    "total": 167,
+    "failed": 0,
+    "sha256": "850a38397f4af3ab2d2a214c1fa490b1bfded9ea31dc315a94f5b21fb9874208"
+  },
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/runneradmin_runnervm8z2it_2026-12-19_14_25_41_net10.0.trx",
+    "project": "orcacore.core.tests.dll",
+    "passed": 410,
+    "total": 410,
+    "failed": 0,
+    "sha256": "288311b9d8f5cbf00e7e99b34c9297069957414bc239d2aefd08b29561105836"
+  },
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/runneradmin_runnervm8z2it_2026-12-19_14_25_54_net10.0.trx",
+    "project": "orcacore.engine.ephemeral.tests.dll",
+    "passed": 693,
+    "total": 693,
+    "failed": 0,
+    "sha256": "0832aba01cff0e4703626254cd3102b7c2ae8ba4daea7ef2d6eb5732412c0ba3"
+  },
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/runneradmin_runnervm8z2it_2026-12-19_14_26_10_net10.0.trx",
+    "project": "orcacore.engine.durable.tests.dll",
+    "passed": 331,
+    "total": 331,
+    "failed": 0,
+    "sha256": "ab7063d9a3daabcbc0bcdf0233d06bf85164421ce0507ce5a6d10d463bdca10d"
+  },
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/runneradmin_runnervm8z2it_2026-12-19_14_26_25_net10.0.trx",
+    "project": "orcacore.acceptance.tests.dll",
+    "passed": 44,
+    "total": 44,
+    "failed": 0,
+    "sha256": "dd417d7730ee2f4e1ba0575150160c05c1dc0a7ef5d6a7f6d8cac1dfb0d72570"
+  },
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/runneradmin_runnervm8z2it_2026-12-19_14_26_38_net10.0.trx",
+    "project": "orcacore.providercertification.dll",
+    "passed": 330,
+    "total": 332,
+    "failed": 0,
+    "sha256": "f1caf8d16bcd7b48e8125a562b7ccc06ca396357d0ac6eca7aacaf8dcf550ea8"
+  },
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/runneradmin_runnervm8z2it_2026-12-19_14_33_28_net10.0.trx",
+    "project": "orcacore.developersurface.guards.dll",
+    "passed": 329,
+    "total": 329,
+    "failed": 0,
+    "sha256": "5cf297e36cdfc96aba8d72ca6ce4058839d188f945732ac9765ccd253e55a658"
+  },
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/runneradmin_runnervm8z2it_2026-12-19_14_37_49_net10.0.trx",
+    "project": "orcacore.core.tests.dll",
+    "passed": 20,
+    "total": 20,
+    "failed": 0,
+    "sha256": "25740fb426002e4991989791f375df50b2433604c24111875d0728afc1383e08"
+  },
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/runneradmin_runnervm8z2it_2026-12-19_14_37_53_net10.0.trx",
+    "project": "orcacore.core.tests.dll",
+    "passed": 26,
+    "total": 26,
+    "failed": 0,
+    "sha256": "651ab065a7d73e12ede4660192b7d7a4756a988d1724af013cdc85adbf169b95"
+  },
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/runneradmin_runnervm8z2it_2026-12-19_14_37_56_net10.0.trx",
+    "project": "orcacore.engine.ephemeral.tests.dll",
+    "passed": 37,
+    "total": 37,
+    "failed": 0,
+    "sha256": "028d05a2b37bee2b6c9efd8a565219a1d576a840942b7f557db65c2d4faffffb"
+  },
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/runneradmin_runnervm8z2it_2026-12-19_14_38_00_net10.0.trx",
+    "project": "orcacore.engine.durable.tests.dll",
+    "passed": 1,
+    "total": 1,
+    "failed": 0,
+    "sha256": "4306b51c34189a60ed763d61d9021faed0942b45f9b702f7d8291bf4695039a3"
+  },
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/runneradmin_runnervm8z2it_2026-12-19_14_38_04_net10.0.trx",
+    "project": "orcacore.core.tests.dll",
+    "passed": 28,
+    "total": 28,
+    "failed": 0,
+    "sha256": "3392dc1f54415bd48de7017c9b446fed2c74dc172ac45ef9b0448111c965e06a"
+  },
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/runneradmin_runnervm8z2it_2026-12-19_14_38_07_net10.0.trx",
+    "project": "orcacore.engine.ephemeral.tests.dll",
+    "passed": 1,
+    "total": 1,
+    "failed": 0,
+    "sha256": "d63ebf2f20153cadc7c8148911feeefe20695f309be359e9d606ddcfbb314c20"
+  },
+  {
+    "artifact": 17314526944,
+    "name": "unit-results",
+    "file": "TestResults/runneradmin_runnervm8z2it_2026-12-19_14_38_11_net10.0.trx",
+    "project": "orcacore.engine.durable.tests.dll",
+    "passed": 1,
+    "total": 1,
+    "failed": 0,
+    "sha256": "230318116fae487d5b91d4f1d867c167d2b4c05f6d1a1fab3f9b94b6fc1c64bc"
+  },
+  {
+    "artifact": 17314722015,
+    "name": "provider-results",
+    "file": "TestResults/_ip-10-0-128-35_2026-12-19_14_24_51_net10.0.trx",
+    "project": "orcacore.providers.postgresql.tests.dll",
+    "passed": 378,
+    "total": 381,
+    "failed": 0,
+    "sha256": "c0d6110490f2354f8ba9027ce9e9f49f300067266c8c70076bde2761c68dbc5d"
+  },
+  {
+    "artifact": 17314722015,
+    "name": "provider-results",
+    "file": "TestResults/_ip-10-0-128-35_2026-12-19_14_31_29_net10.0.trx",
+    "project": "orcacore.providers.sqlserver.tests.dll",
+    "passed": 384,
+    "total": 387,
+    "failed": 0,
+    "sha256": "0a8865bbf5180494a05a7d94bd2ec9f435485b01840a527856b53901157b3b80"
+  },
+  {
+    "artifact": 17314722015,
+    "name": "provider-results",
+    "file": "TestResults/_ip-10-0-128-35_2026-12-19_14_41_17_net10.0.trx",
+    "project": "orcacore.integration.tests.dll",
+    "passed": 96,
+    "total": 96,
+    "failed": 0,
+    "sha256": "e0c7c60ddc41cead38fcbdd5eb3ad07ed384380ed32e86acb3bac2bb0674c179"
+  }
+]
