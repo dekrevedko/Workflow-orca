@@ -92,10 +92,25 @@ internal sealed class DurableCommandRuntime
         internal bool OperatorCancellationRequested =>
             Volatile.Read(ref operatorCancellationRequested) != 0;
 
+        private Exception? activityFailure;
+
+        internal void SignalActivity(Exception? failure)
+        {
+            if (failure is not null) Interlocked.CompareExchange(ref activityFailure, failure, null);
+            RequestOperatorCancellation();
+        }
+
+        internal void RequireActivity()
+        {
+            if (Volatile.Read(ref activityFailure) is { } error)
+                throw new InvalidOperationException("Step activity observation failed.", error);
+        }
+
         internal void RequestOperatorCancellation()
         {
-            Interlocked.Exchange(ref operatorCancellationRequested, 1);
-            _ = cancellation.CancelAsync();
+            if (Interlocked.Exchange(ref operatorCancellationRequested, 1) != 0) return;
+            try { _ = cancellation.CancelAsync(); }
+            catch (ObjectDisposedException) when (Volatile.Read(ref disposed) != 0) { }
         }
 
         public void Dispose()

@@ -792,6 +792,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         // A second local driver observes a busy instance, never a failed continuation.
                         using var stepCancellation = context.Processor.TryEnterStep(context.InstanceId, cancellationToken);
                         if (stepCancellation is null) return LocalAdmissionBusy();
+                        var register = context.Processor.TryEnterActivity;
+                        await using var activity = register is null ? null :
+                            await register(context.InstanceId, stepCancellation.SignalActivity, cancellationToken).ConfigureAwait(false);
+                        if (register is not null && activity is null) return LocalAdmissionBusy();
                         DurableAdmissionWitnesses.Coordinate? dispatchCoordinate = dispatchLease is null ? null
                             : AdmissionCoordinate(execution, fiber, instruction, dispatchLease);
                         if (dispatchCoordinate is { } coordinate)
@@ -859,12 +863,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         DurableSegmentResult? rejectedEntry = null;
                         async ValueTask<bool> AuthorizePreparedEntryAsync()
                         {
-                            if (ownedDispatchClaim is null)
+                            if (ownedDispatchClaim is null || activity is not null)
                             {
-                                // Another invocation may have settled between our load and admission.
+                                // Cancellation or settlement may precede the activity registration.
                                 var tail = await context.Processor.EventStore.LoadTailAsync(
                                     new WorkflowStreamId(context.InstanceId), currentVersion, cancellationToken).ConfigureAwait(false);
-                                return tail.Count == 0;
+                                if (tail.Count != 0) return false;
+                                if (ownedDispatchClaim is null) return true;
                             }
                             if (!ownedDispatchClaim.IsCurrent) return false;
                             rejectedEntry = await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,
@@ -885,6 +890,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             cancellationToken,
                             AuthorizePreparedEntryAsync,
                             stepCancellation).ConfigureAwait(false);
+                        stepCancellation.RequireActivity();
                         if (executed.AdmissionRetired)
                             return rejectedEntry ?? new DurableSegmentResult(DurableSegmentOutcome.Conflict, "Local physical-entry authority was retired.");
                         execution = executed.Execution;

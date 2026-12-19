@@ -79,7 +79,7 @@ internal sealed class DurableWorkflowDriver(
 
             if (aggregate.Status == WorkflowStatus.CancellationRequested)
             {
-                if (processor.HasRunningStep(instanceId))
+                if (await processor.HasRunningStepAsync(instanceId, cancellationToken).ConfigureAwait(false))
                 {
                     // The persisted request owns the logical race, but cooperative user code
                     // still has the physical step. Keep the continuation claim retryable.

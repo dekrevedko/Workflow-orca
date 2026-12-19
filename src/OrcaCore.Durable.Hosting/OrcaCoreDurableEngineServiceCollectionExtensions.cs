@@ -187,6 +187,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             provider.GetRequiredService<IWorkflowRuntimeObserver>())
         {
             Definitions = provider.GetService<DurableDefinitionRegistry>(),
+            TryEnterActivity = provider.GetService<Func<InstanceId, Action<Exception?>, CancellationToken, ValueTask<IAsyncDisposable?>>>(),
             LeaseCertificationGate = provider.GetService<IDurableResourceLeaseCertificationGate>() ?? NullDurableResourceLeaseCertificationGate.Instance
         });
     }

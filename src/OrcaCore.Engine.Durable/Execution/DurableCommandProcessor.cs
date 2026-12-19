@@ -78,8 +78,17 @@ internal sealed class DurableCommandProcessor
     internal DurableCommandRuntime.StepCancellationScope? TryEnterStep(InstanceId instanceId, CancellationToken cancellationToken) =>
         runtime.TryEnterStep(instanceId, cancellationToken);
 
-    internal bool HasRunningStep(InstanceId instanceId) =>
-        runtime.HasRunningStep(instanceId);
+    // Optional provider coordination. A null registration means another host
+    // owns physical execution. Admission must still revalidate the stream.
+    internal Func<InstanceId, Action<Exception?>, CancellationToken, ValueTask<IAsyncDisposable?>>? TryEnterActivity { get; init; }
+
+    internal async ValueTask<bool> HasRunningStepAsync(InstanceId instanceId, CancellationToken token)
+    {
+        if (runtime.HasRunningStep(instanceId)) return true;
+        if (TryEnterActivity is null) return false;
+        await using var probe = await TryEnterActivity(instanceId, static _ => { }, token).ConfigureAwait(false);
+        return probe is null;
+    }
 
     internal async Task ValidateResourcePoolsAsync(
         IReadOnlyList<ResourcePoolRequirement> requirements,
@@ -591,7 +600,7 @@ internal sealed class DurableCommandProcessor
                     DurableLifecycleDisposition.CancellationAlreadyRequested)
             {
                 runtime.RequestStepCancellation(command.InstanceId);
-                if (!runtime.HasRunningStep(command.InstanceId))
+                if (!await HasRunningStepAsync(command.InstanceId, cancellationToken).ConfigureAwait(false))
                 {
                     // Waits, timers, and replacement-host recovery have no
                     // cooperative body to await. Preserve the committed request disposition
