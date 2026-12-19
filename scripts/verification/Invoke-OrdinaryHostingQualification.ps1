@@ -12,7 +12,8 @@ if((Get-Location).Path -cne $repo){throw 'Run from the repository root'}
 $source=Assert-EphemeralRepositoryClean $repo
 $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,$repo))
 $fixturePath=Join-Path $repo 'verification/tla/durable-coverage/probes/D07/expected-HostingOrdinary.json'
-if((Get-LfSha256 $fixturePath) -cne '554c6db13825918201a57c1f6d220ac26f2f5e66e7e2564eeba7ef50554b5528'){throw 'Exact reviewed Hosting inventory changed'}
+$predecessorSha = Get-LfSha256 $fixturePath
+if($predecessorSha -cne '554c6db13825918201a57c1f6d220ac26f2f5e66e7e2564eeba7ef50554b5528'){throw 'Exact reviewed Hosting inventory changed'}
 $fixture=Get-Content $fixturePath -Raw | ConvertFrom-Json
 if($fixture.schemaVersion -ne 1 -or $fixture.fullCount -ne 177 -or $fixture.nonDockerCount -ne 167 -or $fixture.dockerCount -ne 10){throw 'Unknown ordinary Hosting inventory'}
 if(@($fixture.names).Count -ne 177 -or @($fixture.nonDockerNames).Count -ne 167 -or @($fixture.dockerNames).Count -ne 10 -or @($fixture.excludedExplicitNames).Count -ne 60 -or @($fixture.excludedExplicitMethods).Count -ne 23){throw 'Incomplete exact inventory'}
@@ -23,12 +24,50 @@ if($all.Count -ne 177 -or $nonDocker.Count -ne 167 -or $docker.Count -ne 10 -or 
 $union=[Collections.Generic.HashSet[string]]::new($nonDocker,[StringComparer]::Ordinal)
 $union.UnionWith($docker)
 if(!$union.SetEquals($all)){throw 'Ordinary routing leaves missing cases'}
-foreach($input in $fixture.sourceInputs){
+# D07's 177 ordinary identities and partition stay fixed. Change only the
+# reviewed source digests and explicitly route the four new process rows away.
+$successorPath = Join-Path $repo 'verification/tla/durable-coverage/probes/D07/hosting-ownership-successor.json'
+$successorSha = Get-LfSha256 $successorPath
+if ($successorSha -cne 'd0d69c9d3a30f0c8c360aabe6aa4d4b54db080ee1b0cf4456ca0f4d0b0ba6bc6') {
+    throw 'Unreviewed Hosting ownership projection.'
+}
+$successor = Get-Content $successorPath -Raw | ConvertFrom-Json
+if ($successor.schemaVersion -ne 1 -or $successor.predecessorSha256 -cne $predecessorSha -or
+    @($fixture.sourceInputs).Count -ne 65 -or @($successor.replacements).Count -ne 15 -or
+    @($successor.additions).Count -ne 5 -or @($successor.explicitAdditions).Count -ne 2) {
+    throw 'Unknown Hosting source or explicit process inventory.'
+}
+$paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+foreach ($change in $successor.replacements) {
+    $old = @($fixture.sourceInputs | Where-Object { $_.path -ceq $change.path })
+    if ($old.Count -ne 1 -or $old[0].sha256 -cne $change.predecessorSha256 -or !$paths.Add($change.path)) {
+        throw "Ambiguous Hosting source successor for $($change.path)"
+    }
+    $old[0].sha256 = $change.sha256
+}
+$paths.Clear()
+foreach($input in ($fixture.sourceInputs + $successor.additions)){
+    if (!$paths.Add($input.path)) { throw "Duplicate Hosting input: $($input.path)" }
     $text=[IO.File]::ReadAllText((Join-Path $repo $input.path)).Replace("`r`n","`n")
     $sha=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text))).ToLowerInvariant()
     if($sha -cne $input.sha256){throw "Unreviewed Hosting contributing source: $($input.path)"}
 }
-$filters=@($fixture.excludedExplicitMethods | ForEach-Object { 'FullyQualifiedName!='+$_ })
+$excludedRows = [Collections.Generic.HashSet[string]]::new([string[]]$fixture.excludedExplicitNames,[StringComparer]::Ordinal)
+$excludedMethods = [Collections.Generic.HashSet[string]]::new([string[]]$fixture.excludedExplicitMethods,[StringComparer]::Ordinal)
+foreach ($group in $successor.explicitAdditions) {
+    if (!$excludedMethods.Add($group.method) -or @($group.names).Count -ne 2) {
+        throw "Invalid explicit method: $($group.method)"
+    }
+    foreach ($row in $group.names) {
+        if (!$row.StartsWith($group.method+'(', [StringComparison]::Ordinal) -or !$excludedRows.Add($row)) {
+            throw "Invalid explicit case: $row"
+        }
+    }
+}
+if ($excludedRows.Count -ne 64 -or $excludedMethods.Count -ne 25 -or $all.Overlaps($excludedRows)) {
+    throw 'Explicit Hosting cases must remain disjoint from the ordinary inventory.'
+}
+$filters=@($excludedMethods | ForEach-Object { 'FullyQualifiedName!='+$_ })
 if($Lane -ceq 'NonDocker'){$filters+=@('RequiresDocker!=true');$expected=[string[]]$fixture.nonDockerNames}
 elseif($Lane -ceq 'Docker'){$filters+=@('RequiresDocker=true');$expected=[string[]]$fixture.dockerNames}
 else{$expected=[string[]]$fixture.names}
@@ -47,5 +86,5 @@ $commands+=[ordered]@{stage='test';nativeExit=$code;arguments=$args}
 $summary=Assert-EphemeralTrx (Join-Path $output 'runtime.trx') $expected $code
 if($summary.total -ne $expected.Count -or $summary.extraPassed -ne 0){throw 'Extra ordinary or hidden explicit rows are not accepted'}
 if((Assert-EphemeralRepositoryClean $repo) -cne $source){throw 'Frozen source changed'}
-[ordered]@{status='passed';sourceRevision=$source;sourceTree=(& git rev-parse 'HEAD^{tree}').Trim();lane=$Lane;total=$expected.Count;names=$expected;excludedExplicitRows=60;native=$commands;fixtureSha256=(Get-FileHash $fixturePath).Hash.ToLowerInvariant();trxSha256=(Get-FileHash (Join-Path $output 'runtime.trx')).Hash.ToLowerInvariant()} | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $output 'qualification.json') -Encoding utf8NoBOM
+[ordered]@{status='passed';sourceRevision=$source;sourceTree=(& git rev-parse 'HEAD^{tree}').Trim();lane=$Lane;total=$expected.Count;names=$expected;excludedExplicitRows=$excludedRows.Count;ownershipProjectionSha256=$successorSha;native=$commands;fixtureSha256=(Get-FileHash $fixturePath).Hash.ToLowerInvariant();trxSha256=(Get-FileHash (Join-Path $output 'runtime.trx')).Hash.ToLowerInvariant()} | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $output 'qualification.json') -Encoding utf8NoBOM
 Write-Output "$Lane ordinary Hosting qualified exactly $($expected.Count) rows, with no explicit or skipped credit."

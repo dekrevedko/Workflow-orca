@@ -136,6 +136,23 @@ if([regex]::Matches($workflow,'(?m)^\s+if:').Count -ne 3 -or
 if([regex]::Matches($workflow,'(?ms)if: always\(\)\s+uses: actions/upload-artifact@v4').Count -ne 2 -or
    [regex]::Matches($workflow,'include-hidden-files: true').Count -ne 2){throw 'Both jobs must retain hidden evidence on failure.'}
 $negative=@()
+$ownershipInput = 'verification/tla/ephemeral-coverage/ownership-name-successor.json'
+if ($files -cnotcontains $ownershipInput) { throw 'Missing reviewed ownership test-name projection.' }
+foreach ($eventIndex in @(0,1)) {
+    # Either maintained glob routes the new projection. Remove both from just one event.
+    $bad = $workflow
+    foreach ($glob in @('verification/tla/ephemeral-*/**','verification/tla/ephemeral-coverage/**')) {
+        $needle = "      - '$glob'" + ([char]10)
+        $occurrences = [regex]::Matches($bad, [regex]::Escape($needle))
+        if ($occurrences.Count -ne 2) { throw 'Both events must bind the complete ephemeral evidence directory.' }
+        $bad = $bad.Remove($occurrences[$eventIndex].Index, $needle.Length)
+    }
+    try { Assert-EphemeralEventCoverage $bad @($ownershipInput); throw 'Missing ownership projection trigger accepted.' }
+    catch [IO.InvalidDataException] {
+        if (!$_.Exception.Message.StartsWith('[Routing.Uncovered]', [StringComparison]::Ordinal)) { throw }
+        $negative += @{ name=('MissingOwnershipProjection-'+@('pull_request','push')[$eventIndex]); rejected=$true; message=$_.Exception.Message }
+    }
+}
 foreach($eventIndex in @(0,1)) {
     $needle="      - 'src/OrcaCore.Core/**'"
     $occurrences=[regex]::Matches($workflow,[regex]::Escape($needle))

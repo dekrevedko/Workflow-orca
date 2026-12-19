@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "core": {
+    "predecessorSha256": "8215a9219f618915c2256e04af11545958902e780e3ccebd526ff62f9a21dedc",
+    "additions": [
+      "OrcaCore.Core.Tests.Concurrency.InstanceDecisionTests.AllConcurrentControlsHaveOneWinner",
+      "OrcaCore.Core.Tests.Concurrency.InstanceDecisionTests.ModelOwnershipAcrossEqualVersionHandoff",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.CancellationBetweenPublicationAndFirstPermitRetiresTheIdleLane",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.FullOrdinaryMailboxReservesControlsAndBoundsConsecutiveControlTurns",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.LateCallbackWithRetiredReaderContextCanSignalItsSuccessor",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.OldReferenceRetriesAgainstSuccessorWithoutLosingOrDuplicatingWork",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.ReaderLeavesTheSubmitterStackAndRestoresEachCallersOwnContext",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.SameReaderWaitFailsBeforeItCanQueue(viaAnotherKey: False)",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.SameReaderWaitFailsBeforeItCanQueue(viaAnotherKey: True)",
+      "OrcaCore.Core.Tests.Concurrency.InstanceOwnershipModelTests.DroppingOnlyTheRecoveryWakeStrandsUnpublishedWork",
+      "OrcaCore.Core.Tests.Concurrency.InstanceOwnershipModelTests.EveryFairExecutionPreservesTheWinnerAndCanSettle(lateReturnsOnly: False)",
+      "OrcaCore.Core.Tests.Concurrency.InstanceOwnershipModelTests.EveryFairExecutionPreservesTheWinnerAndCanSettle(lateReturnsOnly: True)",
+      "OrcaCore.Core.Tests.Concurrency.InstanceOwnershipModelTests.RemovingOnlyTheEpochCheckAdmitsAnOldEqualVersionResult",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_LegalTransitions_ReturnTargetStatus(current: CancellationRequested, triggerValue: 9, expected: TimedOut)"
+    ],
+    "count": 424,
+    "namesSha256": "033f4bac97b918307784363226cbad67a9cb6ddec82c86a37e503bf7c1151f4c"
+  },
+  "ephemeral": {
+    "predecessorSha256": "78831f89b19f24a66e85ba439717c69b05a22c99cd71038ecafcd629a2cc412d",
+    "additions": [
+      "OrcaCore.Engine.Ephemeral.Tests.Diagnostics.WorkflowDeadlineObservationTests.WorkflowDeadlineReportsOnceBeforeOutputEvenWhilePhysicalStepIsBlocked(pendingCancellation: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Diagnostics.WorkflowDeadlineObservationTests.WorkflowDeadlineReportsOnceBeforeOutputEvenWhilePhysicalStepIsBlocked(pendingCancellation: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.ContinuationCommitTests.CommittedTimeout_ReleasesRouteBeforeContinuationAndCannotEraseSuccessor",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.BlockedBodyCannotDelayControlOrFakeSettlement(action: \"cancel\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.BlockedBodyCannotDelayControlOrFakeSettlement(action: \"stop\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.BlockedBodyCannotDelayControlOrFakeSettlement(action: \"terminate\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.ControlFencesABlockedOutputSelector(action: \"deadline\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.ControlFencesABlockedOutputSelector(action: \"stop\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.ControlFencesABlockedOutputSelector(action: \"terminate\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.Issue109_ThrowingReturnSettlesOnlyItsItem",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.SaturatedOrdinaryQueueAllowsKeyReplayAndIndependentProgress(terminate: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.SaturatedOrdinaryQueueAllowsKeyReplayAndIndependentProgress(terminate: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.WorkArrivingDuringEvictionBelongsToTheSuccessor",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.AuthoredSelfRoutingIsRejectedBeforeAdmissionAndExternalDeliveryStillSucceeds",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.RetryEligibilitySurvivesCapacityWaitAndClockRollback",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.StopFencesAnUnacceptedInvocationBeforeItsPhysicalReturn(selector: False, unrelatedError: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.StopFencesAnUnacceptedInvocationBeforeItsPhysicalReturn(selector: False, unrelatedError: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.StopFencesAnUnacceptedInvocationBeforeItsPhysicalReturn(selector: True, unrelatedError: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.StopFencesAnUnacceptedInvocationBeforeItsPhysicalReturn(selector: True, unrelatedError: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.UtcRollbackWhileDueWorkIsQueuedRearmsTheSamePosition(kind: \"deadline\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.UtcRollbackWhileDueWorkIsQueuedRearmsTheSamePosition(kind: \"delay\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.UtcRollbackWhileDueWorkIsQueuedRearmsTheSamePosition(kind: \"retry\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.UtcRollbackWhileDueWorkIsQueuedRearmsTheSamePosition(kind: \"wait\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.WorkflowExpiryPrecedesOrdinaryWaitWork(routeFirst: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.WorkflowExpiryPrecedesOrdinaryWaitWork(routeFirst: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.CancellationPreservesFinalFailureAndWithdrawsPendingRetry(budget: 1)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.CancellationPreservesFinalFailureAndWithdrawsPendingRetry(budget: 2)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.CapacityWaitDoesNotSpendTheRetryBudget"
+    ],
+    "count": 721,
+    "namesSha256": "a54ccc807c273af0b8aded6729bff9f09bb97cbe7558659be1c15f59db1bb15e"
+  }
+}

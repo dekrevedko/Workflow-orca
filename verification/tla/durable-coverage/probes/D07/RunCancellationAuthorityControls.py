@@ -31,19 +31,44 @@ prefix = 'OrcaCore.Engine.Ephemeral.Tests.Execution.ContinuationCommitTests.Canc
 names = {prefix + '(hostGate: False)', prefix + '(hostGate: True)'}
 counter_keys = set('total executed passed failed error timeout aborted inconclusive passedButRunAborted notRunnable notExecuted disconnected warning completed inProgress pending'.split())
 base = 'src/OrcaCore.Engine.Ephemeral/'
+adapter = 'Execution/InMemoryExecutionStateAdapter.cs'
+callbacks = 'Execution/InMemoryExecutionStateAdapter.Callbacks.cs'
+workflow = 'Execution/WorkflowInstance.cs'
+
+# The reader now checks a logical request both on callback return and again
+# before dispatch. A single removed check can leave an equivalent program.
+def omit_callback_election(call, only_fault=False):
+    predicate = 'if (!lifetime.IsTerminal && instance.IsCancellationRequested)'
+    guard = '(!skipElection || physical.IsCompletedSuccessfully)' if only_fault else '!skipElection'
+    return [
+        (callbacks, 'Func<TState, TResult> evaluate)', 'Func<TState, TResult> evaluate, bool skipElection = false)'),
+        (callbacks, predicate, predicate[:-1] + ' && ' + guard + ')'),
+        (adapter, call + ').ConfigureAwait(false);', call + ', skipElection: true).ConfigureAwait(false);'),
+    ]
+
+end_call = 'return (projectedOutput, instruction.ResolveOutcome(copy));\n                        }'
 cases = [
-    ('ignore-logical-request', 'Execution/InMemoryExecutionStateAdapter.cs',
-     '            if (instance.IsCancellationRequested) return;', '', ['Expected following to be 0', 'found 1']),
-    ('allow-business-completion', 'Execution/WorkflowInstance.cs',
-     'if (LifecycleMachine.TerminalStatuses.Contains(Status) || IsCancellationRequested) return;',
-     'if (LifecycleMachine.TerminalStatuses.Contains(Status)) return;', ['WorkflowInstanceStatus.Cancelled', 'WorkflowInstanceStatus.Completed']),
-    ('allow-business-failure', 'Execution/WorkflowInstance.cs',
-     '            if (IsCancellationRequested) return;', '', ['WorkflowInstanceStatus.Cancelled', 'WorkflowInstanceStatus.Failed']),
-    ('apply-cancel-after-terminal', 'EphemeralWorkflowEngine.cs',
-     '                    if (LifecycleMachine.TerminalStatuses.Contains(current.Status))\n                        return Task.FromResult((Applied: false, Snapshot: current));',
-     '', ["WorkflowLifecycleException", "Lifecycle trigger 'Cancel'", "status 'Terminated'"]),
+    ('ignore-logical-request', [
+        *omit_callback_election('did not return a Boolean value.")'),
+        (adapter, '            if (instance.IsCancellationRequested) return;', ''),
+        (adapter, 'if (instance.IsCancellationRequested || instance.Lifetime.IsTerminal ||',
+                  'if (instance.Lifetime.IsTerminal ||'),
+    ], ['Expected following to be 0', 'found 1']),
+    ('allow-business-completion', [
+        *omit_callback_election(end_call),
+        (workflow, 'if (LifecycleMachine.TerminalStatuses.Contains(Status) || IsCancellationRequested) return;',
+                   'if (LifecycleMachine.TerminalStatuses.Contains(Status)) return;'),
+    ], ['Assert.Throws() Failure', 'No exception was thrown', 'WorkflowOutputUnavailableException']),
+    ('allow-business-failure', [
+        *omit_callback_election(end_call, only_fault=True),
+        (workflow, '            if (IsCancellationRequested) return;', ''),
+    ], ['WorkflowInstanceStatus.Cancelled', 'WorkflowInstanceStatus.Failed']),
+    ('apply-cancel-after-terminal', [
+        ('EphemeralWorkflowEngine.cs', 'InstanceDecisionOrder.Elect(instance.Lifetime.IsTerminal,',
+         'InstanceDecisionOrder.Elect(false,'),
+    ], ["WorkflowLifecycleException", "Lifecycle trigger 'Cancel'", "status 'Terminated'"]),
 ]
-inputs = sorted({test_path, *[base + row[1] for row in cases]})
+inputs = sorted({test_path, *[base + edit[0] for _, edits, _ in cases for edit in edits]})
 record = dict(status='incomplete', sourceRevision=source, sourceTree=tree, controlCount=4,
               scope='four D07 cancellation controls, separate from the forty durable controls',
               sourceInputs=[dict(path=p, sha256=sha((repo/p).read_bytes())) for p in inputs],
@@ -97,20 +122,26 @@ def run(name, expected_failure, markers=()):
 
 try:
     record['records'].append(run('positive-before', False))
-    for name, relative, old, new, markers in cases:
-        path = repo/base/relative
-        before = path.read_bytes()
-        if before.startswith(b'\xef\xbb\xbf') or b'\r' in before:
-            raise RuntimeError('Mutation inputs must retain reviewed UTF-8/LF bytes')
-        text = before.decode('utf-8')
-        if text.count(old) != 1:
-            raise RuntimeError('Mutation anchor drift: ' + name)
+    for name, edits, markers in cases:
+        paths = sorted({base + relative for relative, _, _ in edits})
+        before = {path: (repo/path).read_bytes() for path in paths}
+        after = dict(before)
+        for relative, old, new in edits:
+            path = base + relative
+            if before[path].startswith(b'\xef\xbb\xbf') or b'\r' in before[path]:
+                raise RuntimeError('Mutation inputs must retain reviewed UTF-8/LF bytes')
+            text = after[path].decode('utf-8')
+            if text.count(old) != 1:
+                raise RuntimeError(f'Mutation anchor drift: {name} {path} {old}')
+            after[path] = text.replace(old, new).encode('utf-8')
         folder = output/name
         folder.mkdir()
         try:
-            after = text.replace(old, new).encode('utf-8')
-            path.write_bytes(after)
-            patch = git('diff', '--binary', 'HEAD', '--', base + relative)
+            for path in paths:
+                if before[path] == after[path]:
+                    raise RuntimeError('Empty source mutation for ' + path)
+                (repo/path).write_bytes(after[path])
+            patch = git('diff', '--binary', 'HEAD', '--', *paths)
             if not patch:
                 raise RuntimeError('Empty source mutation')
             (folder/'source.patch').write_bytes(patch)
@@ -120,14 +151,15 @@ try:
             if reverse.returncode:
                 raise RuntimeError('Native patch reverse check failed')
             result = run(name, True, markers)
-            result.update(path=base+relative, beforeSha256=sha(before), afterSha256=sha(after),
-                          patchSha256=sha(patch), patchReverseCheckExit=reverse.returncode)
+            result.update(files=[dict(path=p, beforeSha256=sha(before[p]), afterSha256=sha(after[p])) for p in paths],
+                          patchSha256=sha(patch))
             write(folder/'result.json', result)
             record['records'].append(result)
             print(name + ': exact intended failure and adjacent host pass', flush=True)
         finally:
-            path.write_bytes(before)
-            if path.read_bytes() != before:
+            for path in paths:
+                (repo/path).write_bytes(before[path])
+            if any((repo/p).read_bytes() != before[p] for p in paths):
                 raise RuntimeError('Source byte restoration failed')
     record['records'].append(run('positive-after', False))
     if git('status', '--porcelain=v1', '-z') or git('rev-parse', 'HEAD').decode().strip() != source:
