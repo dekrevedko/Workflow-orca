@@ -1,4 +1,6 @@
+using System.Data.Common;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Runtime.InteropServices;
 using System.Text;
 using AwesomeAssertions;
@@ -122,6 +124,55 @@ public abstract class ResourceGovernanceStoreCertificationTests
         {
             backing.Array![backing.Offset] = (byte)'X';
         }
+    }
+
+    protected async Task VerifyRejectedUnknownWorkflowAsync(DbConnection connection, string schemaPrefix)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var store = Assert.IsAssignableFrom<ICheckpointGuardedResourceGovernanceStore>(CreateStore());
+        var partition = ResourceGovernancePartitionId.Create("missing-workflow-authority");
+        var head = InstanceId.Parse(Guid.CreateVersion7().ToString());
+        var checkpoint = InstanceId.Parse(Guid.CreateVersion7().ToString());
+        var rejected = new ResourceGovernanceAppendResult.Conflict(0);
+        Assert.Equal(rejected, await store.AppendIfWorkflowHeadCurrentAsync(partition, 0,
+            [Record(1, "missing-head")], head, 1, token));
+        Assert.Equal(rejected, await store.AppendIfCurrentAsync(partition, 0,
+            [Record(1, "missing-checkpoint")], new Dictionary<InstanceId, long> { [checkpoint] = 1 }, token));
+        Assert.Equal(0, (await store.LoadLatestAsync(partition, token)).Version);
+
+        // Restore checks every persisted authority identity, even when the
+        // first governance request failed before validating an execution grant.
+        await connection.OpenAsync(token);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            select a.instance_id, a.payload, a.recover_at, s.incarnation
+            from {schemaPrefix}orcacore_instance_authority a cross join {schemaPrefix}orcacore_execution_store s
+            where s.protocol=1 and a.instance_id in (@head, @checkpoint)
+            """;
+        foreach (var (name, id) in new[] { ("head", head), ("checkpoint", checkpoint) })
+        {
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = name;
+            parameter.Value = id.Value;
+            command.Parameters.Add(parameter);
+        }
+
+        var missing = new HashSet<Guid> { head.Value, checkpoint.Value };
+        await using var reader = await command.ExecuteReaderAsync(token);
+        while (await reader.ReadAsync(token))
+        {
+            var id = reader.GetGuid(0);
+            Assert.True(missing.Remove(id));
+            Assert.False(reader.IsDBNull(1), $"Uninitialized authority for {id} would prevent restore.");
+            Assert.True(reader.IsDBNull(2));
+            using var payload = JsonDocument.Parse(reader.GetString(1));
+            var row = payload.RootElement;
+            Assert.Equal(id, row.GetProperty("Instance").GetGuid());
+            Assert.Equal(reader.GetGuid(3), row.GetProperty("Store").GetGuid());
+            Assert.Equal(0, row.GetProperty("Epoch").GetInt64());
+            Assert.Equal(JsonValueKind.Null, row.GetProperty("Current").ValueKind);
+        }
+        Assert.Empty(missing);
     }
 
     protected internal static ResourceGovernanceRecord Record(long sequence, string payload)

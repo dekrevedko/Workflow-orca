@@ -17,6 +17,16 @@ public sealed class PostgreSqlResourceGovernanceCertificationTests(PostgreSqlRes
         new PostgreSqlResourceGovernanceStore(database.DataSource);
 
     [Fact]
+    [Trait("AC", "AC-650")]
+    public async Task RejectedUnknownWorkflowPreservesRestorableIdentity()
+    {
+        await using var workflow = new PostgreSqlWorkflowStore(database.ConnectionString);
+        await workflow.InitializeAsync(TestContext.Current.CancellationToken);
+        await using var connection = database.DataSource.CreateConnection();
+        await VerifyRejectedUnknownWorkflowAsync(connection, "");
+    }
+
+    [Fact]
     public async Task AbsentPartitionAndStoredZeroVersionBothHaveAnEmptyHead()
     {
         var token = TestContext.Current.CancellationToken;

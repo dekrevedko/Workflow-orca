@@ -34,6 +34,14 @@ public sealed class SqlServerResourceGovernanceCertificationTests :
         store ?? throw new InvalidOperationException("SQL Server resource-governance store is not initialized.");
 
     [Fact]
+    [Trait("AC", "AC-650")]
+    public async Task RejectedUnknownWorkflowPreservesRestorableIdentity()
+    {
+        await using var connection = new SqlConnection(container.ConnectionString);
+        await VerifyRejectedUnknownWorkflowAsync(connection, $"[{schema}].");
+    }
+
+    [Fact]
     public async Task ReadingEmptyOrPopulatedHeadDoesNotCreateOrRewriteTheStateDocument()
     {
         var token = TestContext.Current.CancellationToken;
