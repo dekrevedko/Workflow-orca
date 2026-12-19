@@ -5,6 +5,7 @@ using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Providers.InMemory;
+using OrcaCore.ProviderCertification;
 using State = OrcaCore.Abstractions.Providers.OutboxRecordState;
 
 namespace OrcaCore.Verification;
@@ -126,16 +127,19 @@ internal static class Differential
 
         async Task Timer(DateTimeOffset at, bool expected)
         {
-            var rows = await timers.ClaimDueAsync(new TimerClaimRequest(at, 2, at, lease), token);
+            CertificationClaimAdapter.SetProviderTime(outbox, at);
+            var rows = await CertificationClaimAdapter.ClaimTimersAsync(timers, 2, lease, token);
             if (rows.Count != (expected ? 1 : 0) || expected &&
-                (rows[0].TimerId != new TimerId(id) || rows[0].CommandId != new CommandId(id)))
+                (rows[0].Command.TimerId != new TimerId(id) || rows[0].Command.CommandId != new CommandId(id)))
                 throw new InvalidDataException($"Timer at {at} expected={expected}");
             trace.Add($"timer {rows.Count}");
-            if (expected) await timers.CompleteAsync(rows[0].TimerId, token);
+            if (expected && !await rows[0].CompleteAsync(token))
+                throw new InvalidDataException("Current timer claim failed to settle.");
         }
 
         async Task Claim(DateTimeOffset at, int attempt)
         {
+            CertificationClaimAdapter.SetProviderTime(outbox, at);
             var rows = await outbox.ClaimAsync(new OutboxClaimRequest(2, at, lease)
                 { KindSelector = OutboxKindSelector.Including(OutboxKinds.WorkflowEvent) }, token);
             if (rows.Count != (attempt == 0 ? 0 : 1) || attempt > 0 &&

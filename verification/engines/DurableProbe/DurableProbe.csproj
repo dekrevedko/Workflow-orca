@@ -5,6 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../ContinuationRace.cs" />
+    <ProjectReference Include="../../../tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj"
+                      ExcludeAssets="build;buildTransitive" />
     <PackageVersion Include="Microsoft.Coyote" Version="1.7.11" />
     <PackageReference Include="Microsoft.Coyote" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />

@@ -129,23 +129,25 @@ internal static class DurableRecovery
         await RestartAsync(RestartPoint.AfterRetryScheduled).ConfigureAwait(false);
 
         clock.Now = expectedFireAt.AddTicks(-1);
-        var early = await timerStore.ClaimDueAsync(
-            new TimerClaimRequest(clock.Now, 2, clock.Now, TimeSpan.FromMinutes(1)), CancellationToken.None)
+        var early = await DurableTimerDelivery.ClaimAsync(
+            timerStore, 2, TimeSpan.FromMinutes(1), CancellationToken.None)
             .ConfigureAwait(false);
         Expect(early.Count == 0, "retry timer was claimable before its due time");
 
         clock.Now = expectedFireAt;
         if (!omitTimer)
         {
-            var due = await timerStore.ClaimDueAsync(
-                new TimerClaimRequest(clock.Now, 2, clock.Now, TimeSpan.FromMinutes(1)), CancellationToken.None)
+            var due = await DurableTimerDelivery.ClaimAsync(
+                timerStore, 2, TimeSpan.FromMinutes(1), CancellationToken.None)
                 .ConfigureAwait(false);
             Expect(due.Count == 1, "the persisted retry timer was not claimable at its due time");
-            var fired = due.Single();
+            var delivery = due.Single();
+            var fired = delivery.Command;
             Expect(fired.TimerId.Equals(scheduled[0].TimerId), "claimed retry timer did not match the scheduled timer ID");
             Expect((await current.Processor.ProcessAsync(fired, CancellationToken.None).ConfigureAwait(false)).Outcome
                 == DurableCommandOutcome.Committed, "retry timer firing did not commit");
-            await timerStore.CompleteAsync(fired.TimerId, CancellationToken.None).ConfigureAwait(false);
+            Expect(await delivery.CompleteAsync(CancellationToken.None).ConfigureAwait(false),
+                "retry timer claim did not settle");
         }
         await current.Engine.DriveAsync(instanceId, CancellationToken.None).ConfigureAwait(false);
         var afterRetry = await instance.GetSnapshotAsync().ConfigureAwait(false);

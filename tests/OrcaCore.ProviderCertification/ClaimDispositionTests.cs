@@ -67,3 +67,19 @@ public sealed class ClaimDispositionTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 }
+
+// The verification executables exercise the same test seam and exact claim
+// capability as the provider tests, without adding production assembly friends.
+public static class CertificationClaimAdapter
+{
+    public static void SetProviderTime(IWorkflowOutboxStore store, DateTimeOffset now) =>
+        EventStoreCertificationTests.SetClaimClock(store, () => now);
+
+    public static async Task<IReadOnlyList<(FireTimerCommand Command, Func<CancellationToken, Task<bool>> CompleteAsync)>>
+        ClaimTimersAsync(ITimerScheduler scheduler, int count, TimeSpan lease, CancellationToken token)
+    {
+        var deliveries = await Engine.Durable.Execution.DurableTimerDelivery.ClaimAsync(scheduler, count, lease, token);
+        return deliveries.Select(delivery =>
+            (delivery.Command, (Func<CancellationToken, Task<bool>>)delivery.CompleteAsync)).ToArray();
+    }
+}

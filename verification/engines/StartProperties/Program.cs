@@ -17,6 +17,13 @@ if (args is ["--schedule"])
 {
     if (!RewritingEngine.IsAssemblyRewritten(typeof(Program).Assembly))
         throw new InvalidOperationException("Missing probe rewrite");
+    return BindingRace.Explore();
+}
+
+if (args is ["--schedule-runtime"])
+{
+    if (!RewritingEngine.IsAssemblyRewritten(typeof(Program).Assembly))
+        throw new InvalidOperationException("Missing probe rewrite");
     int overlap = 0;
     using var engine = TestingEngine.Create(Configuration.Create().WithTestingIterations(100)
         .WithRandomGeneratorSeed(31).WithPartiallyControlledConcurrencyAllowed(false), async () =>
