@@ -25,21 +25,7 @@ internal sealed class PostgreSqlStepActivity(string connectionString) : IAsyncDi
             ObjectDisposedException.ThrowIf(disposed, this);
             // PostgreSQL session locks are reentrant on the same connection.
             if (active.ContainsKey(instance.Value)) return null;
-            if (session is null)
-            {
-                var options = new NpgsqlConnectionStringBuilder(connectionString)
-                {
-                    Multiplexing = false, Pooling = false, Enlist = false
-                };
-                session = new NpgsqlConnection(options.ConnectionString);
-                await session.OpenAsync(token).ConfigureAwait(false);
-            }
-            // Do not cancel a sent lock command. A lost acknowledgement must
-            // retire the session before any of its locks can be used again.
-            await using var cmd = new NpgsqlCommand($"select pg_try_advisory_lock({Key})", session);
-            cmd.Parameters.AddWithValue("id", instance.Value);
-            if (await cmd.ExecuteScalarAsync(CancellationToken.None).ConfigureAwait(false) is not true)
-                return null;
+            if (!await TryAcquireAsync(instance.Value, token).ConfigureAwait(false)) return null;
             var registration = new Registration(this, instance.Value, signal);
             active.Add(instance.Value, registration);
             monitor ??= MonitorAsync(stopping.Token);
@@ -51,6 +37,39 @@ internal sealed class PostgreSqlStepActivity(string connectionString) : IAsyncDi
             throw;
         }
         finally { gate.Release(); }
+    }
+
+    private async ValueTask<bool> TryAcquireAsync(Guid id, CancellationToken token)
+    {
+        if (session is not null)
+        {
+            try { return await TryLockAsync(session, id).ConfigureAwait(false); }
+            catch (NpgsqlException error) when (error.IsTransient && active.Count == 0 && !token.IsCancellationRequested)
+            {
+                // A backend can disappear between steps. Retire it before the
+                // single fresh attempt. Never replace a live owner's session.
+                await RetireAsync(error).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+            }
+        }
+
+        var options = new NpgsqlConnectionStringBuilder(connectionString)
+        {
+            Multiplexing = false, Pooling = false, Enlist = false
+        };
+        session = new NpgsqlConnection(options.ConnectionString);
+        await session.OpenAsync(token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        return await TryLockAsync(session, id).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<bool> TryLockAsync(NpgsqlConnection connection, Guid id)
+    {
+        // Do not cancel a sent lock command. A lost acknowledgement must
+        // retire the session before any of its locks can be used again.
+        await using var cmd = new NpgsqlCommand($"select pg_try_advisory_lock({Key})", connection);
+        cmd.Parameters.AddWithValue("id", id);
+        return await cmd.ExecuteScalarAsync(CancellationToken.None).ConfigureAwait(false) is true;
     }
 
     private async Task MonitorAsync(CancellationToken token)
