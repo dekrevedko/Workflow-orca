@@ -1,11 +1,42 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 297,
-  "recordBytes": 78291,
-  "recordSha256": "227ec1562df2297dd8792074d6babae2644c220160fbba75be33e36770883f37",
-  "semanticApprovalEligible": true,
-  "pendingCanonicalOperations": [],
+  "recordCount": 312,
+  "recordBytes": 81596,
+  "recordSha256": "d09a02c240e97353e2382d7c6f5a4b2e03aa850c1d3f138030a80b7fd78f1bf0",
+  "semanticApprovalEligible": false,
+  "pendingCanonicalOperations": [
+    {
+      "capability": "durable-persistence-and-outbox",
+      "count": 4,
+      "turnsGreenChange": "serialize-workflow-instance-execution",
+      "turnsGreenTask": "1.4"
+    },
+    {
+      "capability": "durable-runtime",
+      "count": 5,
+      "turnsGreenChange": "serialize-workflow-instance-execution",
+      "turnsGreenTask": "1.4"
+    },
+    {
+      "capability": "management-and-querying",
+      "count": 2,
+      "turnsGreenChange": "serialize-workflow-instance-execution",
+      "turnsGreenTask": "1.4"
+    },
+    {
+      "capability": "quality-and-verification",
+      "count": 1,
+      "turnsGreenChange": "serialize-workflow-instance-execution",
+      "turnsGreenTask": "1.4"
+    },
+    {
+      "capability": "state-driven-runtime",
+      "count": 3,
+      "turnsGreenChange": "serialize-workflow-instance-execution",
+      "turnsGreenTask": "1.4"
+    }
+  ],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -242,11 +273,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 77,
-  "capabilityDirectoryBytes": 6238,
-  "capabilityDirectorySha256": "c71a5c7e1e7a8735f38c4f6c568bc03257012d166326a847e60eef09d129dfaa",
-  "artifactPath": "openspec/changes/reconcile-openspec-change-history/artifacts/engine-integration-openspec-provenance-2026-12-12.md",
-  "artifactNormalizedSha256": "88b41d7336a91675b90ff3f8bf8e672edef0d2e6289baf0e8b0f1808e228b93e",
+  "capabilityDirectoryCount": 82,
+  "capabilityDirectoryBytes": 6665,
+  "capabilityDirectorySha256": "ea26847fba65eacb8e68a1b20678941cb667424e8ca15a49a51d8f073387700e",
+  "artifactPath": "openspec/changes/serialize-workflow-instance-execution/artifacts/pending-openspec-provenance-2026-12-19.md",
+  "artifactNormalizedSha256": "f1299144e94cb82643545e54312dcf08ac4decb60cea88895d739803bdea1b52",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

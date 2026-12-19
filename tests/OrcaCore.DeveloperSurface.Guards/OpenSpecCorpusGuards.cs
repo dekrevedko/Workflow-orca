@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "88b41d7336a91675b90ff3f8bf8e672edef0d2e6289baf0e8b0f1808e228b93e";
+        "f1299144e94cb82643545e54312dcf08ac4decb60cea88895d739803bdea1b52";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -380,9 +380,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "6f5f5bc5b3d31fbac2918c0ab090aaaa3320a203c24324c4f636e334038d3536";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 67;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 68;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "cea8896131bb2fe3ffe0d5d982b60637f7f38f2739a0172bea79d278545b9a6b";
+        "c792cf204930893f5e9a8426868049fea49a262fa80dc39b7f83fb85f19d2e7e";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -520,6 +520,8 @@ public sealed partial class OpenSpecCorpusGuards
                 "cae132f415df262eb3c6456bb65eb028fbc666bd22a72d1c254cb24b08681845"),
             ("openspec/changes/add-engine-verification-pilots/artifacts/verification-openspec-provenance-2026-12-11.md",
                 "574f50008ed69d52b14a03300ea13394495657ac77b6e5e9d31b3da51ab9290e"),
+            ("openspec/changes/reconcile-openspec-change-history/artifacts/engine-integration-openspec-provenance-2026-12-12.md",
+                "88b41d7336a91675b90ff3f8bf8e672edef0d2e6289baf0e8b0f1808e228b93e"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
