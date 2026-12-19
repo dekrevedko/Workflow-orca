@@ -6,6 +6,8 @@ namespace OrcaCore.Engine.Durable.Aggregates;
 
 internal sealed class DurableTimerState
 {
+    internal const string WorkflowDeadlineWakeup = "workflow-deadline";
+
     private readonly List<DurableActiveTimer> activeTimers;
 
     private DurableTimerState(IEnumerable<DurableActiveTimer> activeTimers)
@@ -71,6 +73,12 @@ internal sealed class DurableTimerState
                 ScopeId = timer.ScopeId
             })
             .ToArray();
+    }
+
+    // A workflow deadline belongs to the instance. Delay, retry and wait timers belong to one generation.
+    internal void ClearGeneration()
+    {
+        activeTimers.RemoveAll(timer => timer.WakeupName != WorkflowDeadlineWakeup);
     }
 
     internal void Clear()

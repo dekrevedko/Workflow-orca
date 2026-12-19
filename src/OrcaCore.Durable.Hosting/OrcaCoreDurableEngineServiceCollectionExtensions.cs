@@ -61,7 +61,11 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             provider.GetRequiredService<SerializedResourceGovernanceAggregate>()));
         services.AddOptions<DurableHostedServiceOptions>();
         services.TryAddSingleton(provider =>
-            new DurableDefinitionRegistry(copied.StructuredExecution, provider));
+            new DurableDefinitionRegistry(copied.StructuredExecution, provider)
+            {
+                InstallCatalog = () => provider.GetRequiredService<DurableWorkflowDefinitionRegistry>()
+                    .EnsureCatalogInstalled()
+            });
         AddDurableCommandServices(services);
         services.TryAddSingleton(provider => new DurableWorkflowRuntime(
             provider.GetRequiredService<DurableCommandProcessor>(),
@@ -80,8 +84,11 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                 provider.GetRequiredService<DurableFacadeNotificationHub>(),
                 provider.GetRequiredService<TimeProvider>(),
                 copied.ResourcePools.Values.Select(pool => pool.Name),
-                provider.GetService<IWorkflowEventDispatcher>() is not null);
-            registry.InstallStagedBatch(
+                provider.GetService<IWorkflowEventDispatcher>() is not null)
+            {
+                BindDefinitions = provider.GetService<Func<(Guid Id, int Version, string Fingerprint)[], (int Index, string Existing)?>>()
+            };
+            registry.StageCatalog(
                 provider.GetServices<IDurableStagedWorkflowDefinition>());
             return registry;
         });
@@ -185,7 +192,11 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
         services.TryAddSingleton(provider => new DurableCommandProcessor(
             provider.GetRequiredService<DurableCommandRuntime>(),
             provider.GetRequiredService<IWorkflowRuntimeObserver>())
-        { LeaseCertificationGate = provider.GetService<IDurableResourceLeaseCertificationGate>() ?? NullDurableResourceLeaseCertificationGate.Instance });
+        {
+            Definitions = provider.GetService<DurableDefinitionRegistry>(),
+            TryEnterActivity = provider.GetService<Func<InstanceId, Action<Exception?>, CancellationToken, ValueTask<IAsyncDisposable?>>>(),
+            LeaseCertificationGate = provider.GetService<IDurableResourceLeaseCertificationGate>() ?? NullDurableResourceLeaseCertificationGate.Instance
+        });
     }
 
     private static void AddProgressionLoops(IServiceCollection services)
@@ -360,8 +371,9 @@ public sealed class OrcaCoreDurableEngineBuilder
     }
 }
 
-internal sealed class OrcaCoreDurableWorkflowCatalogReadinessHostedService : IHostedService
+internal sealed class OrcaCoreDurableWorkflowCatalogReadinessHostedService : IHostedLifecycleService
 {
+    private readonly IWorkflowDefinitionRegistry registry;
     private readonly IDurableProviderRole providerRole;
     private readonly ILogger<OrcaCoreDurableWorkflowCatalogReadinessHostedService> logger;
     private readonly IHostEnvironment? environment;
@@ -372,11 +384,23 @@ internal sealed class OrcaCoreDurableWorkflowCatalogReadinessHostedService : IHo
         ILogger<OrcaCoreDurableWorkflowCatalogReadinessHostedService> logger,
         IHostEnvironment? environment = null)
     {
-        ArgumentNullException.ThrowIfNull(registry);
+        this.registry = registry ?? throw new ArgumentNullException(nameof(registry));
         this.providerRole = providerRole;
         this.logger = logger;
         this.environment = environment;
     }
+
+    // The lifecycle phase precedes every worker, even with concurrent starts.
+    public Task StartingAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        (registry as DurableWorkflowDefinitionRegistry)?.EnsureCatalogInstalled();
+        return Task.CompletedTask;
+    }
+
+    public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task StartAsync(CancellationToken cancellationToken)
     {

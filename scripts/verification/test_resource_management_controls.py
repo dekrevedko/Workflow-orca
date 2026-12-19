@@ -10,8 +10,8 @@ from test_resource_settlement_qualification import ROOT, NS, COUNTERS, assert_tr
 from test_resource_management_qualification import check_inventory, RUNTIME_SHA
 
 # Frozen after the combined implementation review; draft data is not qualification.
-INVENTORY_SHA = '305d45178e94f5ff1ef77a59e18b7410727fd26f53db65df4a58a88f0a38b272'
-QUALIFIER_SHA = '39aef06742bb7852960d1007ea4a97f67bc90bf602ec7357fc5d71b1274d907c'
+INVENTORY_SHA = '2ebbafcaa4d0819ed3adb303e8c46806b875b193d937bd4e0e4429963cb78d82'
+QUALIFIER_SHA = '637b629c90c177f092c3bcdf8c30aaf74f6fe396fd4fa9bfd7587532db4f1b81'
 
 
 def sha(path):

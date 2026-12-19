@@ -1,5 +1,6 @@
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Engine.Durable.Diagnostics;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Engine.Durable.Internal;
 
@@ -388,7 +389,7 @@ internal sealed class DurableWorkflowEventIngressCore(
         return commit.Disposition switch
         {
             InboxAcceptanceCommitDisposition.Accepted => new WorkflowEventAcceptanceResult.Accepted(),
-            InboxAcceptanceCommitDisposition.Duplicate => new WorkflowEventAcceptanceResult.Duplicate(),
+            InboxAcceptanceCommitDisposition.Duplicate => Duplicate(),
             InboxAcceptanceCommitDisposition.Conflict =>
                 new WorkflowEventAcceptanceResult.Rejected(new WorkflowEventAcceptanceRejection.EventConflict()),
             InboxAcceptanceCommitDisposition.DirectInstanceNotFound =>
@@ -413,8 +414,16 @@ internal sealed class DurableWorkflowEventIngressCore(
 
     private static WorkflowEventAcceptanceResult ClassifyExisting(InboxRecord existing, string fingerprint) =>
         string.Equals(existing.EnvelopeFingerprint, fingerprint, StringComparison.Ordinal)
-            ? new WorkflowEventAcceptanceResult.Duplicate()
+            ? Duplicate()
             : new WorkflowEventAcceptanceResult.Rejected(new WorkflowEventAcceptanceRejection.EventConflict());
+
+    // Both a prior lookup and a competing provider commit can establish
+    // duplicate ownership, before any attempt at inline delivery.
+    private static WorkflowEventAcceptanceResult Duplicate()
+    {
+        OrcaCoreDurableDiagnostics.RecordInboxDuplicate();
+        return new WorkflowEventAcceptanceResult.Duplicate();
+    }
 
     private static bool IsTerminal(WorkflowInstanceStatus status) =>
         status is WorkflowInstanceStatus.Completed or WorkflowInstanceStatus.Failed or

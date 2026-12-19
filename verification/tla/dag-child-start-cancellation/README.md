@@ -22,14 +22,14 @@ The overlap tests keep the continuation driver alive while a separate process de
 - **After attempt admission.** Pause in the named step's service factory, before the driver receives the step object. The authored body has yet to enter.
 - **After body entry.** Pause inside the authored body immediately after it records entry. The body has yet to change the proposed state or return a result.
 
-The cancellation worker releases the pause only after it reads A's cancelled terminal event. An entry marker and a separate marker immediately before the step returns `Completed` identify physical execution. The child journal, checkpoint and parent join independently identify what the runtime committed. [Overlap schedules](../../../tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ChildStartOverlap.cs)
+The cancellation worker reads the committed cancellation request before releasing the driver. On PostgreSQL the driver still owns the activity lock, so the child stays `CancellationRequested` until that owner exits. SQL Server records terminal cancellation before the release. Both providers must leave the parent waiting for the authoritative join. [Overlap schedules](../../../tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ChildStartOverlap.cs)
 
-| Pause point | Body entries when SQL cancellation committed | Body entries after release | Durable result |
+| Pause point | Body entries when cancellation was requested | Body entries after release | Durable result |
 |---|---:|---:|---|
-| After attempt admission, before body entry | 0 | 1 | A remained cancelled |
-| Inside the body | 1 | 1 | A remained cancelled |
+| In the service factory before the final version check | 0 | 0 | A cancelled |
+| Inside the body | 1 | 1 | A cancelled |
 
-On PostgreSQL 17 and SQL Server 2022, the step reached its success return in both cases. Its proposed state was 8. A fresh read after the driver exited still showed state 7, no output, zero committed step completions, and the same ordered child event IDs and identical checkpoint payload bytes observed after cancellation. B had no child stream or checkpoint. The parent waited for A's single cancelled join. Replaying the original notices preserved the result. Physical entry is observable even when the workflow records no successful step. [Step invocation](../../../src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Helpers.cs) / [Version-checked completion](../../../src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs)
+The final stream-version check rejects the stale dispatch after service resolution. A body already running can still return `Completed` and propose state 8. Both paths must preserve state 7, no output and zero durable step completions. The tests check the exact journal prefix, the single terminal event, identical checkpoint payload bytes and a single parent join. Replaying the original notices must preserve both journals. [Step invocation](../../../src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Helpers.cs) / [Version check](../../../src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs)
 
 ## Model bounds and checks
 
@@ -40,7 +40,7 @@ The model holds the original start notice until recovery, so the *cancellation h
 | `Source` | Full bounded safety search and eventual settlement under weakly fair progress. Checks one A start, B's exclusion, A's admission until join, an authoritative join before parent termination, and no new attempt admission after child cancellation, and preservation of the winning cancellation against stale success. |
 | `BodyAfterBarrier`, `ContinuationFirst`, `CancellationFirst` | Reachability traces for entry after the parent barrier and both fully acknowledged recovery orders. |
 | `CancellationInBody` | The witness reaches settlement with A cancelled after the body entered. The SQL case also observes the late `Completed` return. |
-| `LateBodyEntry` | The attempt is durably admitted, child cancellation wins, and the worker then enters the body. |
+| `LateBodyEntry` | The model permits entry after cancellation for an admitted attempt. It abstracts the final version check and the PostgreSQL activity lock. This witness does not predict late entry at the service factory gate. |
 | `EarlyParent`, `StaleAdmission`, `DuplicateChild`, `DriveCancelled`, `StaleSuccess` | Injected faults must violate the named invariant for premature parent terminality, admission of B after closure, a second child start, a new attempt after child cancellation, or a stale success overwriting cancellation. |
 
 The source search exhausted 174 distinct states. Five reachability probes and five injected faults produced their designated counterexamples. All advancing actions are bounded. Progress assumes a replacement with the definition installed can eventually reclaim notices, an eligible action can run, and the test body can settle. The model has no repeated crashes, external side-effect ledger, or unbounded business step. [TLA+ module](DagChildStartCancellation.tla) / [TLC profiles](profiles.json)

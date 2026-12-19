@@ -203,10 +203,13 @@ def run_controls(evidence, output):
                     row = json.loads(data['samples'][0]); row['resource_description'] += 'other'; data['samples'][0] = json.dumps(row)
                 reject('different SQL application resources', lambda t: edit_initialization(t, different_resource, schema_schedule), 'P03 native SQL resource mismatch')
             else:
-                def unrelated_pg_log(data):
-                    loser = next(e for e in data['nativeErrors'] if e['outcome'] == 'NativeFailure')
-                    loser['failure']['lines'] = [loser['tag'] + ' ' + str(loser['failure']['pid']) + ' STATEMENT:  select 1']
-                reject('PG error log unrelated to claimed DDL', lambda t: edit_initialization(t, unrelated_pg_log, schema_schedule), 'P03 native PG error attribution mismatch')
+                def unrelated_pg_waiter(data):
+                    rows = sorted(map(json.loads, data['samples']), key=lambda row: row['application_name'])
+                    rows[1]['blockers'] = rows[0]['blockers']
+                    data['samples'] = list(map(json.dumps, rows))
+                reject('PG follower bypassed schema owner', lambda t: edit_initialization(t, unrelated_pg_waiter, schema_schedule), 'P03 native PG barrier mismatch')
+                reject('PG initializer failed', lambda t: edit_initialization(t, lambda d: d['nativeErrors'][0].update(
+                    ready=False, outcome='NativeFailure'), schema_schedule), 'P03 first-start outcomes mismatch')
             reject('native starts unjoined', lambda t: edit_initialization(t, lambda d: d.update(startsJoined=False), schema_schedule), 'P03 cleanup/schema control mismatch')
             def foreign_waiter(data):
                 row = json.loads(data['samples'][0]); row['program_name' if provider == 'SqlServer' else 'application_name'] = 'unrelated'; data['samples'][0] = json.dumps(row)

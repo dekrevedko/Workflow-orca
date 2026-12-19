@@ -288,9 +288,14 @@ internal sealed class DurableResourceLeaseRecovery(
     internal static bool CanCloseQuarantinedLease(
         InstanceId instanceId, DurableOwnedObligationState obligation,
         IReadOnlyList<ResourcePoolTicket> workflowTickets, ResourcePoolReleaseEvidence receipt)
+        => obligation.LeasePhase == nameof(DurableLeaseObligationPhase.Quarantined) &&
+           MatchesRelease(instanceId, obligation, workflowTickets, receipt);
+
+    internal static bool MatchesRelease(
+        InstanceId instanceId, DurableOwnedObligationState obligation,
+        IReadOnlyList<ResourcePoolTicket> workflowTickets, ResourcePoolReleaseEvidence receipt)
     {
-        if (obligation.LeasePhase != nameof(DurableLeaseObligationPhase.Quarantined) ||
-            !instanceId.Equals(receipt.HolderInstanceId) ||
+        if (!instanceId.Equals(receipt.HolderInstanceId) ||
             !string.Equals(obligation.HolderKey, receipt.HolderKey, StringComparison.Ordinal) ||
             !string.Equals(obligation.ProtectionToken, receipt.ProtectionToken?.Value, StringComparison.Ordinal))
         {

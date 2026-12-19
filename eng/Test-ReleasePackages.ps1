@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)]
-    [ValidatePattern('^\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*$')]
+    [ValidatePattern('\A(?:1\.0\.0|\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)\z')]
     [string] $Version,
     [Parameter(Mandatory)]
     [ValidatePattern('^[0-9a-f]{40}$')]
@@ -41,6 +41,12 @@ foreach ($package in $packages) {
         $reader = [IO.StreamReader]::new($entries[0].Open())
         try { [xml]$nuspec = $reader.ReadToEnd() } finally { $reader.Dispose() }
         $metadata = $nuspec.package.metadata
+        if ($Version -ceq '1.0.0') {
+            $guides = @($archive.Entries | Where-Object FullName -CEQ 'README.md')
+            if ($metadata.readme -cne 'README.md' -or $guides.Count -ne 1 -or $guides[0].Length -eq 0) {
+                throw "Stable package requires a README.md: $($package.Name)"
+            }
+        }
         $entry = $contract.packages | Where-Object id -CEQ $metadata.id
         if ($entry.supportTier -ceq 'Experimental' -and $metadata.description -notmatch '\bexperimental\b') {
             throw "The experimental support tier is missing from the package description for $($metadata.id)."

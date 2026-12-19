@@ -5,14 +5,14 @@ import json
 import re
 import uuid
 
-DIGESTS = {'PostgreSql': '09b689c3886cfebc4be682c404f27104721eda4a893e0bb65e64146e61f8f000',
+DIGESTS = {'PostgreSql': 'f91e22ecf56cea704ad46c237756567c01499b3c06dca322c1471f5343c42633',
            'SqlServer': '530f917a54e378bc4826fddbfb4f732f4c2e07f7301ed59d4d6d3902882e69bc'}
 DIAGNOSTICS = {'PostgreSql': "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id.",
                'SqlServer': "Applied SQL Server migration '001_initial' has a different content digest."}
 # Independently reviewed native catalog semantics for the separately pinned 001 sources.
 # Generated SQL constraint names, namespace and unstable OIDs were normalized by the native
 # fixture; columns, constraints, ordered index membership and sequence ownership remain.
-CATALOGS = {'PostgreSql': '76ecd9ffb4ba9524a48c5ffdc1fbf2adc2a39ede9c93a51fcf064acfe905fbc2',
+CATALOGS = {'PostgreSql': 'b6992367974d75c886dc7fc10400fa5699af26e764f6974703931ae5f43d5ae5',
             'SqlServer': '874fd631ca51e97de6b1dcdec938be686dac13e8ec22e72ec6ef75c6711184cf'}
 
 
@@ -119,7 +119,7 @@ def validate_initialization_output(text, provider, name, require):
         schema, reference = data['schema'], data['reference']
         require(schema == reference and all(isinstance(v, list) for v in schema.values()), 'P03 native schema/reference mismatch')
         required = {'tables', 'columns', 'indexes', 'index_columns', 'identity', 'checks', 'foreign_keys'} if sql else {'tables', 'columns', 'constraints', 'indexes', 'sequences'}
-        require(set(schema) == required and len(schema['tables']) == (8 if sql else 27) and len(schema['columns']) > 40 and
+        require(set(schema) == required and len(schema['tables']) == (8 if sql else 28) and len(schema['columns']) > 40 and
                 len(schema['indexes']) >= (7 if sql else 28), 'P03 incomplete native schema')
         require(hashlib.sha256(json.dumps(schema, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == CATALOGS[provider],
                 'P03 reviewed native catalog differs')
@@ -141,28 +141,16 @@ def validate_initialization_output(text, provider, name, require):
             require(all(b == data['holder'] or blockers.get(b) == data['holder'] for b in blockers.values()), 'P03 native SQL blocker chain mismatch')
         else:
             target = 'orcacore_schema_migrations' if schedule == 'JournalCreation' else 'orcacore_events'
-            require(len({s['virtualtransaction'] for s in samples}) == 2 and all(s['virtualtransaction'] and s['xact_start'] and
-                    s['wait_event'] == 'advisory' and 'create table if not exists ' + target in s['query'] and
-                    data['holder'] in [int(v) for v in re.findall(r'\d+', s['blockers'])] for s in samples), 'P03 native PG barrier mismatch')
+            leader, follower = sorted(samples, key=lambda row: row[tag_key])
+            require(len({s['virtualtransaction'] for s in samples}) == 2 and
+                    all(s['virtualtransaction'] and s['xact_start'] and s['wait_event'] == 'advisory' for s in samples) and
+                    'create table if not exists ' + target in leader['query'].lower() and
+                    "pg_advisory_xact_lock(hashtext('OrcaCore:bootstrap'), hashtext(current_schema()))" in follower['query'] and
+                    leader['blockers'] == '{' + str(data['holder']) + '}' and
+                    follower['blockers'] == '{' + str(leader['pid']) + '}', 'P03 native PG barrier mismatch')
             outcomes = data['nativeErrors']
-            require(len(outcomes) == 2 and {e['tag'] for e in outcomes} == {s[tag_key] for s in samples} and any(e['outcome'] == 'Ready' for e in outcomes), 'P03 first-start outcomes mismatch')
-            for e in outcomes:
-                require(e['ready'] is (e['outcome'] == 'Ready'), 'P03 first-start readiness mismatch')
-                if e['outcome'] != 'Ready':
-                    failure = e['failure']; stmt = failure['statement']
-                    require(e['outcome'] == 'NativeFailure' and e['sqlState'] == '23505' and failure['pid'] > 0 and
-                            e['tag'] + ' ' + str(failure['pid']) + ' STATEMENT:  ' + stmt in failure['lines'] and
-                            e['tag'] + ' ' + str(failure['pid']) + ' ERROR:  ' + e['sqlState'] + ': ' + e['messageText'] in failure['lines'] and
-                            e['tag'] + ' ' + str(failure['pid']) + ' DETAIL:  ' + e['detail'] in failure['lines'], 'P03 native PG error attribution mismatch')
-                    if e['constraintName'] == 'orcacore_schema_migrations_pkey':
-                        require(e['schemaName'] == 'p03_target' and e['tableName'] == 'orcacore_schema_migrations' and
-                                e['detail'] == 'Key (migration_id)=(001_initial) already exists.' and stmt.lower().startswith('insert into orcacore_schema_migrations '), 'P03 native PG journal loser mismatch')
-                    else:
-                        require(e['constraintName'] in ['pg_type_typname_nsp_index', 'pg_class_relname_nsp_index'], 'P03 unclassified native PG loser')
-                        obj = re.match(r'^create table if not exists (orcacore_schema_migrations|orcacore_events) \(', stmt, re.I)
-                        columns, table = ('typname, typnamespace', 'pg_type') if e['constraintName'] == 'pg_type_typname_nsp_index' else ('relname, relnamespace', 'pg_class')
-                        require(obj is not None and e['schemaName'] == 'pg_catalog' and e['tableName'] == table and
-                                e['detail'] == f"Key ({columns})=({obj[1]}, {data['namespaceId']}) already exists.", 'P03 native PG catalog loser mismatch')
+            require(len(outcomes) == 2 and {e['tag'] for e in outcomes} == {s[tag_key] for s in samples} and
+                    all(e['outcome'] == 'Ready' and e['ready'] is True for e in outcomes), 'P03 first-start outcomes mismatch')
         cold = data['cold']
         require(all(type(cold[key]) is int for key in ['effects', 'evaluationsAfterTerminalRetry', 'version']) and
                 cold['ready'] is True and cold['coldReaderReady'] is True and cold['input'] == 41 and cold['output'] == 42 and

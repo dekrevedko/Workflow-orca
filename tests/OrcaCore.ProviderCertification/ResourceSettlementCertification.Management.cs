@@ -86,8 +86,8 @@ public static partial class ResourceSettlementCertification
         Assert.Equal(f.Original.Select(row => row with { ReviewMarked = false }), current.Select(row => row with { ReviewMarked = false }));
         Assert.True(current.Single(row => row.PoolName == "X").ReviewMarked);
         Assert.False(current.Single(row => row.PoolName == "Y").ReviewMarked);
-        var observed = await ReadManagementAsync(f, reader, token, "R07-active-current-review-and-membership");
-        AssertManagementGroup(observed, current, "R07.FullOriginalGroupDisplayed:");
+        await ReadManagementAsync(f, reader, token, "R07-active-current-review-and-membership",
+            reviewedGroup: (current, "R07.FullOriginalGroupDisplayed:"));
         Assert.All(first.Tickets, row => Assert.False(row.ReviewMarked));
         Assert.Null(await reader.GetRequiredService<IDurableResourceLeaseDiagnostics>().GetAsync(LeaseProtectionToken.Parse("R07-unknown"), f.Ct));
         Assert.Empty(events.FullReads);
@@ -112,7 +112,8 @@ public static partial class ResourceSettlementCertification
 
     private static async Task<DurableResourceLeaseObligationSnapshot> ReadManagementAsync(Fixture f, ServiceProvider root,
         LeaseProtectionToken token, string phase, DurableResourceLeaseObligationStatus? expectedStatus = null,
-        bool expectedOutstanding = true, ConfirmationEventView? observedEvents = null)
+        bool expectedOutstanding = true, ConfirmationEventView? observedEvents = null,
+        (IReadOnlyList<ResourcePoolTicket> Tickets, string Marker)? reviewedGroup = null)
     {
         var w = await f.VersionAsync(); var cp = (await f.CheckpointAsync()).Payload;
         var g = await f.Governance.LoadLatestAsync(f.Partition, f.Ct); var payload = g.Record!.Payload.ToArray();
@@ -136,8 +137,14 @@ public static partial class ResourceSettlementCertification
         Assert.Equal(envelope.PlanBinding.DefinitionVersion, get.DefinitionVersion);
         Assert.Equal(envelope.ContinueAsNewGeneration, get.Generation);
         Assert.Equal(lease.FiberId, get.FiberOccurrence); Assert.Equal(lease.ScopeId ?? "root", get.ScopeOccurrence);
+        if (reviewedGroup is { } reviewed)
+        {
+            Assert.Equal("Held", lease.LeasePhase); // Only the governance ticket changed.
+            AssertManagementGroup(get, reviewed.Tickets, reviewed.Marker);
+            expectedStatus = DurableResourceLeaseObligationStatus.ReviewMarked;
+        }
         Assert.True((expectedStatus ?? Enum.Parse<DurableResourceLeaseObligationStatus>(lease.LeasePhase!)) == get.Status,
-            (expectedStatus.HasValue ? "R07.NativeGReservationVisible:" : "R07.ObservedPhaseMatches:") + phase);
+            (expectedStatus == DurableResourceLeaseObligationStatus.PendingCommit ? "R07.NativeGReservationVisible:" : "R07.ObservedPhaseMatches:") + phase);
         Assert.Equal(lease.AcceptedConfirmationId, get.AcceptedConfirmationId?.Value);
         Assert.Equal(w, await f.VersionAsync()); Assert.Equal(cp, (await f.CheckpointAsync()).Payload);
         Assert.Equal(g.Version, (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version);

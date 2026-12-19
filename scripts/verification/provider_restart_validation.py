@@ -10,7 +10,7 @@ import uuid
 INSPECT_FORMAT = '{"id":{{json .Id}},"image":{{json .Image}},"state":{{json .State}},"restartCount":{{json .RestartCount}},"mounts":{{json .Mounts}},"ports":{{json .NetworkSettings.Ports}},"bindings":{{json .HostConfig.PortBindings}},"networks":{{json .NetworkSettings.Networks}},"entrypoint":{{json (index .Config "Entrypoint")}},"command":{{json (index .Config "Cmd")}}}'
 
 PG_COMPONENTS = set('''dag_run_events dag_run_lease_requests dag_run_nodes dag_run_operations dag_run_subscriptions dag_runs
-orcacore_active_wait_projections orcacore_checkpoints orcacore_events orcacore_history_projections orcacore_inbox
+orcacore_active_wait_projections orcacore_checkpoints orcacore_definition_bindings orcacore_events orcacore_history_projections orcacore_inbox
 orcacore_inbox_fanout_targets orcacore_inbox_routes orcacore_instance_projections orcacore_outbox orcacore_pending_start_intents
 orcacore_resource_audit orcacore_resource_expired_tickets orcacore_resource_governance_records orcacore_resource_governance_streams
 orcacore_resource_pools orcacore_resource_tickets orcacore_resource_waiters orcacore_schema_migrations orcacore_start_idempotency
@@ -317,6 +317,11 @@ def validate_restart_output(text, provider, require):
     # Bind actual native START and terminal records to original submitted identity and input.
     binding = seed['startIdempotencyOperations'][0]
     require(binding['instanceId'] == instance and binding['inputFingerprint'] == hashlib.sha256(b'41').hexdigest().upper(), 'P04 original start binding mismatch')
+    if not sql:
+        registered = dict(definition_id=binding['definitionId'], definition_version=binding['definitionVersion'],
+                          fingerprint=binding['definitionFingerprint'])
+        require(all(rows(frame, 'orcacore_definition_bindings') == [registered] for frame in frames),
+                'P04 original registered definition changed during restart')
     def selected_work(frame, ident):
         if sql:
             streams = [r for r in rows(frame, 'doc:workflow:streams') if r['instanceId'] == ident]

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       package-version:
-        description: Prerelease package version to qualify
+        description: Prerelease version or 1.0.0 (requires run-ci or existing-release)
         type: string
         default: 0.0.0-phase0
       run-ci:
@@ -68,6 +68,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      - name: Require full CI or a published release for stable qualification
+        if: env.PACKAGE_VERSION == '1.0.0' && env.EXISTING_RELEASE != 'true'
+        shell: pwsh
+        run: |
+          if ($env:EXISTING_FEED -cne 'orcacore-packages' -or '${{ needs.ci.result }}' -cne 'success') {
+            throw 'Select run-ci so all six cells use the original stable CI archive.'
+          }
       - name: Download and verify existing immutable release assets
         if: env.EXISTING_RELEASE == 'true'
         shell: pwsh
@@ -78,7 +85,7 @@ jobs:
           if ($env:EXISTING_FEED) { throw 'Existing-release qualification cannot also build or consume a CI feed' }
           $tag = "v$env:PACKAGE_VERSION"
           $release = & gh release view $tag --json tagName,isDraft,isPrerelease | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0 -or $release.tagName -cne $tag -or $release.isDraft -or -not $release.isPrerelease) { throw 'Expected an existing published prerelease' }
+          if ($LASTEXITCODE -ne 0 -or $release.tagName -cne $tag -or $release.isDraft -or $release.isPrerelease -eq ($env:PACKAGE_VERSION -ceq '1.0.0')) { throw 'Expected a published release in the requested channel' }
           & gh release download $tag --dir artifacts/native-candidate-feed --pattern '*.nupkg' --pattern SHA256SUMS
           if ($LASTEXITCODE -ne 0) { throw 'Cannot download release assets' }
           $sourceCommit = & git rev-parse "$tag^{commit}"
@@ -143,9 +150,11 @@ jobs:
       - name: Negative gate controls
         run: python -B -X utf8 -m unittest discover -s tools/ephemeral-native-assessment/support_v2 -p 'test_*gate.py'
       - name: Publish and execute native package consumers
+        env:
+          PACKAGE_VERSION: ${{ inputs.package-version }}
         shell: pwsh
         run: |
-          python -B -X utf8 tools/ephemeral-native-assessment/support_v2/run_support.py --repository "${{ github.workspace }}" --feed "${{ runner.temp }}/issue-13-feed" --work "${{ runner.temp }}/issue-13-work" --output "${{ runner.temp }}/issue-13-evidence" --flavor "${{ matrix.flavor }}" --package-version "${{ inputs.package-version }}"
+          python -B -X utf8 tools/ephemeral-native-assessment/support_v2/run_support.py --repository "${{ github.workspace }}" --feed "${{ runner.temp }}/issue-13-feed" --work "${{ runner.temp }}/issue-13-work" --output "${{ runner.temp }}/issue-13-evidence" --flavor "${{ matrix.flavor }}" --package-version "$env:PACKAGE_VERSION"
           if ($LASTEXITCODE -ne 0) { throw 'Native support evidence is incomplete, failed or unclassified' }
       - uses: actions/upload-artifact@v4
         if: always()
@@ -183,6 +192,8 @@ jobs:
           pattern: issue-13-*
           path: evidence
       - id: gate
+        env:
+          PACKAGE_VERSION: ${{ inputs.package-version }}
         run: |
-          python -B -X utf8 tools/ephemeral-native-assessment/support_v2/support_gate.py --package-version "${{ inputs.package-version }}" evidence
+          python -B -X utf8 tools/ephemeral-native-assessment/support_v2/support_gate.py --package-version "$PACKAGE_VERSION" evidence
           echo 'qualified=true' >> "$GITHUB_OUTPUT"

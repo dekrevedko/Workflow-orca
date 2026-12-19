@@ -375,6 +375,8 @@ internal sealed record DurableTimeoutCommand(
 {
     public StreamVersion? ExpectedStreamVersion { get; init; }
 
+    public IReadOnlyList<DurableQueuedResourceCancellation> QueuedResourceCancellations { get; init; } = [];
+
     public bool PreserveOwnership { get; init; }
 }
 

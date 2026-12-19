@@ -267,8 +267,9 @@ public sealed class ResourceGrantAuthorityTests
                     {
                         if (Interlocked.Increment(ref attempts) != 1) return true;
                         firstThrow.TrySetResult();
-                        throw new NotSupportedException("retry this timer continuation once");
-                    }, yes => yes.Then(_ => ValueTask.CompletedTask)).Return(_ => "control")))
+                        host.Fault.FailNextRead();
+                        return false;
+                    }, yes => yes.Then(_ => ValueTask.CompletedTask), no => no.Delay(TimeSpan.FromSeconds(1))).Return(_ => "control")))
             .WhenAll((parent, _) => parent.Value)
             .Wait(Resume, _ => CorrelationId.Create("finish")).End(_ => "done").Build();
         var victim = (await host.Start(definition, "victim").WaitAsync(Guard, Token)).GetHandleOrThrow();
@@ -373,6 +374,7 @@ public sealed class ResourceGrantAuthorityTests
         private readonly ServiceProvider services;
         private readonly List<Task<WorkflowStartResult<WorkflowInstanceHandle<string>>>> starts = [];
         private readonly string capacity;
+        internal PrecommitFaultClock Fault { get; }
         internal FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 27, 0, 0, 0, TimeSpan.Zero));
         internal Probe Probe { get; } = new();
         internal Channel<bool> FailedGrant { get; } = Channel.CreateUnbounded<bool>();
@@ -390,7 +392,7 @@ public sealed class ResourceGrantAuthorityTests
             this.capacity = capacity;
             services = new ServiceCollection().AddSingleton(Probe).AddTransient<A>().AddTransient<B>().BuildServiceProvider();
             Lane = new InstanceExecutionLane(onWorkItemEnqueued: enqueued);
-            Engine = new EphemeralWorkflowEngine(Clock, new EphemeralWorkflowEngineOptions
+            Engine = new EphemeralWorkflowEngine(Fault = new PrecommitFaultClock(Clock), new EphemeralWorkflowEngineOptions
             {
                 StepThrottles = capacity == "throttle" ? new Dictionary<Type, int> { [typeof(A)] = 1, [typeof(B)] = 1 } : new Dictionary<Type, int>(),
                 TransientPools = capacity == "pool" ? new Dictionary<string, int> { [Pool.Value] = 1 } : new Dictionary<string, int>(),

@@ -64,6 +64,8 @@ internal sealed class DurableCommandProcessor
         startIdempotencyStore = eventStore as IWorkflowStartIdempotencyStore;
     }
 
+    internal Definitions.DurableDefinitionRegistry? Definitions { get; init; }
+
     internal int ActiveLaneCount => runtime.ActiveLaneCount;
 
     internal DurableAdmissionWitnesses Admissions => runtime.Admissions;
@@ -73,16 +75,20 @@ internal sealed class DurableCommandProcessor
     internal IDurableResourceLeaseCertificationGate LeaseCertificationGate { get; init; } =
         NullDurableResourceLeaseCertificationGate.Instance;
 
-    internal DurableCommandRuntime.StepCancellationScope EnterStep(
-        InstanceId instanceId,
-        CancellationToken cancellationToken) =>
-        runtime.EnterStep(instanceId, cancellationToken);
-
     internal DurableCommandRuntime.StepCancellationScope? TryEnterStep(InstanceId instanceId, CancellationToken cancellationToken) =>
         runtime.TryEnterStep(instanceId, cancellationToken);
 
-    internal bool HasRunningStep(InstanceId instanceId) =>
-        runtime.HasRunningStep(instanceId);
+    // Optional provider coordination. A null registration means another host
+    // owns physical execution. Admission must still revalidate the stream.
+    internal Func<InstanceId, Action<Exception?>, CancellationToken, ValueTask<IAsyncDisposable?>>? TryEnterActivity { get; init; }
+
+    internal async ValueTask<bool> HasRunningStepAsync(InstanceId instanceId, CancellationToken token)
+    {
+        if (runtime.HasRunningStep(instanceId)) return true;
+        if (TryEnterActivity is null) return false;
+        await using var probe = await TryEnterActivity(instanceId, static _ => { }, token).ConfigureAwait(false);
+        return probe is null;
+    }
 
     internal async Task ValidateResourcePoolsAsync(
         IReadOnlyList<ResourcePoolRequirement> requirements,
@@ -594,7 +600,7 @@ internal sealed class DurableCommandProcessor
                     DurableLifecycleDisposition.CancellationAlreadyRequested)
             {
                 runtime.RequestStepCancellation(command.InstanceId);
-                if (!runtime.HasRunningStep(command.InstanceId))
+                if (!await HasRunningStepAsync(command.InstanceId, cancellationToken).ConfigureAwait(false))
                 {
                     // Waits, timers, and replacement-host recovery have no
                     // cooperative body to await. Preserve the committed request disposition
@@ -692,7 +698,37 @@ internal sealed class DurableCommandProcessor
         ArgumentNullException.ThrowIfNull(command);
         return RunInLaneAsync(
             command.InstanceId,
-            aggregate => aggregate.DecideTimeout(command),
+            async (aggregate, token) =>
+            {
+                if (aggregate.IsTerminal || resourcePoolStore is not IScopedReservationCloser closer ||
+                    command.Envelope?.ContentType != DurableExecutionEnvelopeV2.ContentType)
+                    return aggregate.DecideTimeout(command);
+
+                // A durable, elapsed instance deadline remains due across a failed
+                // workflow append. Reuse the exact cancellation receipt on retry.
+                var envelope = DurableExecutionEnvelopeV2.Deserialize(command.Envelope.Payload);
+                var obligations = envelope.OwnedObligations.ToArray();
+                var cancelled = new List<DurableQueuedResourceCancellation>();
+                for (var i = 0; i < obligations.Length; i++)
+                {
+                    var row = obligations[i];
+                    if (row.Kind != DurableOwnedObligationKind.Resource ||
+                        row.LeasePhase is not ("Queued" or "PendingCommit") ||
+                        row.HolderKey is null || row.ProtectionToken is null) continue;
+                    if (!await closer.CancelQueuedAsync(
+                            new ResourcePoolReleaseRequest(command.InstanceId, row.HolderKey, command.RequestedAt),
+                            LeaseProtectionToken.Parse(row.ProtectionToken), token).ConfigureAwait(false)) continue;
+                    obligations[i] = row with { LeasePhase = nameof(Driver.DurableLeaseObligationPhase.CancelledBeforeGrant) };
+                    cancelled.Add(new DurableQueuedResourceCancellation(row.HolderKey, new FiberId(row.FiberId),
+                        row.ScopeId is null ? null : new ScopeId(row.ScopeId)));
+                }
+
+                return aggregate.DecideTimeout(cancelled.Count == 0 ? command : command with
+                {
+                    Envelope = envelope with { OwnedObligations = obligations },
+                    QueuedResourceCancellations = cancelled
+                });
+            },
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion);
     }
@@ -744,12 +780,18 @@ internal sealed class DurableCommandProcessor
 
     public Task<DurableCommandResult> ProcessAsync(
         ContinueAsNewCommand command,
+        CancellationToken cancellationToken) =>
+        ProcessAsync(command, null, cancellationToken);
+
+    internal Task<DurableCommandResult> ProcessAsync(
+        ContinueAsNewCommand command,
+        WaitId? consumedWaitId,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
         return RunInLaneAsync(
             command.InstanceId,
-            aggregate => aggregate.DecideContinueAsNew(command),
+            aggregate => aggregate.DecideContinueAsNew(command, consumedWaitId),
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion);
     }
@@ -812,6 +854,8 @@ internal sealed class DurableCommandProcessor
         }
 
         var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
+        var binding = envelope.PlanBinding;
+        var executor = Definitions?.ResolveExecutor(binding.DefinitionId, binding.DefinitionVersion, binding.PlanFingerprint);
         var preserveHolderKeys = new HashSet<string>(StringComparer.Ordinal);
         var queuedCancellations = new List<DurableQueuedResourceCancellation>();
         var obligations = envelope.OwnedObligations
@@ -839,6 +883,13 @@ internal sealed class DurableCommandProcessor
                     // Governance decides whether reservation or cancellation won.
                     return obligation;
                 }
+
+                if (status == WorkflowStatus.Cancelled && executor?.IsWaitOnlyLease(envelope, obligation) == true)
+                    return obligation with
+                    {
+                        LeasePhase = nameof(Driver.DurableLeaseObligationPhase.Released),
+                        AcceptedConfirmationId = null
+                    };
 
                 if (obligation.LeasePhase is
                     nameof(Driver.DurableLeaseObligationPhase.Held) or
@@ -948,7 +999,9 @@ internal sealed class DurableCommandProcessor
                     commandType,
                     stopwatch,
                     activity,
-                    IsInboxDuplicate(inboxState),
+                    // A matched record is internal work on an accepted envelope.
+                    // Losing that race is not another inbound delivery.
+                    inboxDelivery?.Match is null && IsInboxDuplicate(inboxState),
                     cancellationToken).ConfigureAwait(false);
             }
 

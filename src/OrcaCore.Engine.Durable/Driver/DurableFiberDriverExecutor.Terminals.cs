@@ -19,10 +19,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         FiberRecord fiber,
         CompiledInstruction instruction,
         List<DurableOwnedObligationState> ownedObligations,
+        WaitId? consumedWaitId,
         StreamVersion currentVersion,
         CancellationToken cancellationToken)
     {
-        if (!IsQuiescentRootRollover(execution, fiber, ownedObligations))
+        if (!IsQuiescentRootRollover(execution, fiber, ownedObligations, consumedWaitId))
         {
             var rejected = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 new DurableFailCommand(
@@ -75,6 +76,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 Envelope = BuildEnvelope(context, execution, state, []),
                 ExpectedStreamVersion = currentVersion
             },
+            consumedWaitId,
             cancellationToken)).ConfigureAwait(false);
         return rollover.Outcome == DurableCommandOutcome.Committed
             ? DurableSegmentResult.ContinuedAsNew
@@ -123,7 +125,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             instruction.OutputType is { } outputType &&
             instruction.OutputSchemaIdentity is { } outputSchemaIdentity)
         {
-            var projected = StructuredInvocationCache.Invoke(outputSelector, state);
+            var projected = InvokeSelector(outputSelector, state);
             var serialized = codec.Serialize(projected, outputType, outputSchemaIdentity);
             output = new DurableWorkflowOutputState
             {

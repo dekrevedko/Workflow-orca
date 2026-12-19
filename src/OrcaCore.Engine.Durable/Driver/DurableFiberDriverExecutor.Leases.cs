@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Reflection;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
@@ -12,6 +11,32 @@ namespace OrcaCore.Engine.Durable.Driver;
 
 internal sealed partial class DurableFiberDriverExecutor<TState>
 {
+    public bool IsWaitOnlyLease(DurableExecutionEnvelopeV2 envelope, DurableOwnedObligationState lease)
+    {
+        var binding = envelope.PlanBinding;
+        if (binding.CompilerFormatVersion != plan.FormatVersion || binding.CompilerProfileId != plan.CompilerProfileId ||
+            binding.PlanFingerprint != plan.Fingerprint || lease.AuthoredPath is not { } path ||
+            lease.ProtectionToken is null || lease.LeasePhase is not (
+                nameof(DurableLeaseObligationPhase.Held) or nameof(DurableLeaseObligationPhase.ReviewMarked)))
+            return false;
+
+        // A wait alone is insufficient evidence. Match the owner and the exact
+        // compiled scope and rule out any possible protected step in that scope.
+        var owner = envelope.Fibers.SingleOrDefault(f => f.FiberId == lease.FiberId);
+        if (owner is not { AttemptInFlight: false, Blocked.Reason: DurableFiberBlockedReason.Wait } ||
+            owner.OwningScopeId != lease.ScopeId) return false;
+        var wait = envelope.OwnedObligations.SingleOrDefault(o => o.Kind == DurableOwnedObligationKind.Wait &&
+            o.ObligationId == owner.Blocked.ObligationId && o.FiberId == lease.FiberId && o.ScopeId == lease.ScopeId);
+        if (wait is null) return false;
+        var body = path + "/lease/";
+        return plan.Instructions.Any(i => i.Kind == CompiledInstructionKind.AcquireResources && i.Path == path) &&
+            plan.Instructions.Any(i => i.Id.Value == wait.InstructionId && i.Kind == CompiledInstructionKind.Wait &&
+                i.Path == wait.AuthoredPath && i.NextInstructionId?.Value == owner.InstructionId &&
+                i.Path.StartsWith(body, StringComparison.Ordinal)) &&
+            !plan.Instructions.Any(i => i.Kind == CompiledInstructionKind.Step &&
+                i.Path.StartsWith(body, StringComparison.Ordinal));
+    }
+
     private global::OrcaCore.ResourceLeaseRequest ResolveLeaseRequest(
         StructuredExecutionState execution,
         FiberRecord fiber,
@@ -27,18 +52,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
                 $"Compiled lease '{instruction.Path}' has no request.");
         var state = ResolveFiberState(execution, fiber, rootState);
-        try
-        {
-            return StructuredInvocationCache.Invoke(selector, state) as global::OrcaCore.ResourceLeaseRequest ??
-                throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                    $"Lease selector '{instruction.Path}' returned null.");
-        }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
-        {
+        return InvokeSelector(selector, state) as global::OrcaCore.ResourceLeaseRequest ??
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                $"Lease selector '{instruction.Path}' failed.",
-                exception.InnerException);
-        }
+                $"Lease selector '{instruction.Path}' returned null.");
     }
 
     private static IReadOnlyList<ResourcePoolRequirement> NormalizeLeaseRequest(

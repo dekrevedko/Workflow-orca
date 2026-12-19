@@ -39,7 +39,10 @@ public static partial class ResourceSettlementCertification
             f.Clock.Advance(Timeout); await AwaitSignalAsync(f, f.TimeoutObserved.Task, running, "R06.LiveChildTimeout");
             await QueueRivalAsync(f); f.FirstReturn.TrySetResult();
             await AwaitSignalAsync(f, failed.Task, running, "R06.LiveChildNativeQuarantine");
-            Assert.True(f.FirstAuthorTask!.IsCompleted); Assert.Equal(0, f.LiveCalls);
+            // Logical exhaustion can precede physical return. Join the author
+            // before supplying trusted evidence that protected work has stopped.
+            await f.FirstAuthorTask!.WaitAsync(f.Ct);
+            Assert.True(f.FirstAuthorTask.IsCompleted); Assert.Equal(0, f.LiveCalls);
             var checkpoint = await f.CheckpointAsync(); var token = LeaseProtectionToken.Parse(f.Lease.ProtectionToken!);
             Assert.NotEqual(WorkflowInstanceStatus.Completed, checkpoint.Status);
             Assert.Equal("Quarantined", ConfirmationLease(checkpoint, token).LeasePhase);

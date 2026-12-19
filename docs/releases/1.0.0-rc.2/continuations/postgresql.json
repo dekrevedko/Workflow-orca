@@ -1,0 +1,93 @@
+{
+  "run": 50222380925,
+  "attempt": 1,
+  "workflowSource": "27e4ff19eaa01bda170fa782c3b4b13c71a1f6cf",
+  "packageSource": "d32820813b2adf1eaa140938d0fd5164adc19a3f",
+  "feedArtifact": 17193388784,
+  "runs": [
+    {
+      "os": "windows-2025",
+      "restoreJobs": 4,
+      "artifact": 17198060119,
+      "logSha256": "134037074d3218c2a25c14fecf63500cc128159bb0a7e45e16b97d8ba51771c3",
+      "minutes": 0,
+      "measured": 48,
+      "windows": 1,
+      "elapsed": 28.0038988,
+      "minThroughput": 1.7143810155018082,
+      "maxDagP95": 6.9919616,
+      "maxOrdinaryP95": 2.1217414,
+      "restore": 6.7995505
+    },
+    {
+      "os": "windows-2025",
+      "restoreJobs": 4,
+      "artifact": 17198060119,
+      "logSha256": "32ec5bf523a4d73afa9439067d773a8b00326373b039b501a66b9bff7648768e",
+      "minutes": 0,
+      "measured": 48,
+      "windows": 1,
+      "elapsed": 28.0018317,
+      "minThroughput": 1.7144855498228715,
+      "maxDagP95": 6.9942025,
+      "maxOrdinaryP95": 3.1370461,
+      "restore": 7.315594
+    },
+    {
+      "os": "windows-2025",
+      "restoreJobs": 4,
+      "artifact": 17198060119,
+      "logSha256": "fc66707b830ee689c6374392631cdeffd28fa92e4eaf2bd961414962894b9f67",
+      "minutes": 60,
+      "measured": 5424,
+      "windows": 113,
+      "elapsed": 3631.2045343,
+      "minThroughput": 1.4114984806630355,
+      "maxDagP95": 9.8006042,
+      "maxOrdinaryP95": 4.2066715,
+      "restore": 19.647438
+    },
+    {
+      "os": "ubuntu-24.04",
+      "restoreJobs": 4,
+      "artifact": 17196139962,
+      "logSha256": "f1d68c1c502e119ccb1086b0673cf1e0e6ae9ae06d7406f25983b8ffb7732e94",
+      "minutes": 0,
+      "measured": 48,
+      "windows": 1,
+      "elapsed": 27.996365,
+      "minThroughput": 1.7148729909150924,
+      "maxDagP95": 6.877811,
+      "maxOrdinaryP95": 2.1800714,
+      "restore": 7.039911
+    },
+    {
+      "os": "ubuntu-24.04",
+      "restoreJobs": 4,
+      "artifact": 17196139962,
+      "logSha256": "81b877780ca7d788b454e1a5e2c83f9f06496f95e89198f8f08948f814bbf6e5",
+      "minutes": 0,
+      "measured": 48,
+      "windows": 1,
+      "elapsed": 31.9988508,
+      "minThroughput": 1.5002712443526314,
+      "maxDagP95": 7.9852559,
+      "maxOrdinaryP95": 3.1914072,
+      "restore": 7.017323
+    },
+    {
+      "os": "ubuntu-24.04",
+      "restoreJobs": 4,
+      "artifact": 17196139962,
+      "logSha256": "51ef098123bf317fd70a7938c2a3a065c22f6b629655f3fcee23694c2c27176e",
+      "minutes": 60,
+      "measured": 5808,
+      "windows": 121,
+      "elapsed": 3608.3436689,
+      "minThroughput": 1.3704236749871692,
+      "maxDagP95": 8.6544622,
+      "maxOrdinaryP95": 3.3767664,
+      "restore": 12.5206877
+    }
+  ]
+}

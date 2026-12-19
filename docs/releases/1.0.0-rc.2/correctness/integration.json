@@ -1,0 +1,141 @@
+{
+  "source": "6d444cb586c8da8c01faaa320afc47044aaef2e0",
+  "artifact": 17314722015,
+  "trxSha256": "e0c7c60ddc41cead38fcbdd5eb3ad07ed384380ed32e86acb3bac2bb0674c179",
+  "passed": 96,
+  "tests": {
+    "80": [
+      "PaymentDeliveryTests.Issue80_PaymentSurvivesImmediateAndQueuedGrant"
+    ],
+    "81": [
+      "PaymentDeliveryTests.Issue81_PaymentSurvivesAcknowledgementAndRestart"
+    ],
+    "82": [
+      "DefinitionContractTests.Issue82_DurableRegistryRejectsRoleSwapAndPreservesOriginalBinding",
+      "DefinitionContractTests.Issue82_EphemeralRegistryRejectsRoleSwapAndPreservesOriginalBinding"
+    ],
+    "83": [
+      "ItemPublicationTests.Issue83_DispatchesTypedReceiptDefinedOnlyInsideItem",
+      "ItemPublicationTests.Issue83_UnsupportedItemPayloadReportsItsNestedLocation"
+    ],
+    "84": [
+      "WaitOwnershipTests.Issue84_ConcurrentInvoicesHaveOnePayee",
+      "WaitOwnershipTests.Issue84_ConcurrentInvoicesHaveOnePayeeAfterRestart"
+    ],
+    "85": [
+      "WaitOwnershipTests.Issue85_RejectedInvoiceCannotSubscribeAfterOwnerCompletes",
+      "WaitOwnershipTests.Issue85_RejectedInvoiceRemainsFailedAfterRestart"
+    ],
+    "86": [
+      "PostgreSqlOwnershipTests.Issue86_LongIdentifiersRemainDistinctThroughRecoveryAndReplay"
+    ],
+    "87": [
+      "PostgreSqlOwnershipTests.Issue87_FreshAndWarmWorkersConvergeOnOneJournal"
+    ],
+    "88": [
+      "DurableDispatchTests.Issue88_ReplayDuringBusinessStepRecoversSameOwner"
+    ],
+    "89": [
+      "PostgreSqlOwnershipTests.Issue89_LosingEnvelopeKeepsEventConflictAcrossReplay"
+    ],
+    "90": [
+      "RemoteCancellationTests.Issue90_LiveOwnerRollsBackBeforeCancellationFinalizes",
+      "RemoteCancellationTests.Issue90_LostDatabaseSessionDoesNotBlockReplacementFinalization"
+    ],
+    "91": [
+      "FailureBoundaryTests.Issue91_ColdTerminalReadRetainsExactOrderedCauses"
+    ],
+    "92": [
+      "FailureBoundaryTests.Issue92_OrderedMergeClassifiesBusinessAndUnexpectedFailures"
+    ],
+    "93": [
+      "DurableDispatchTests.Issue93_BlockedItemOutlivesContinuationBackoffWithoutPoison"
+    ],
+    "94": [
+      "DeadlineDispatchTests.Issue94_WorkflowDeadlineCancelsActiveBody"
+    ],
+    "95": [
+      "FailureBoundaryTests.Issue95_ApplicationCancellationConsumesOneRetry"
+    ],
+    "96": [
+      "DurableDispatchTests.Issue96_FixedDelayEndsBeforeRetryAttemptStarts"
+    ],
+    "97": [
+      "DurableDispatchTests.Issue97_SynchronousPrefixDoesNotHoldLogicalTimeout"
+    ],
+    "98": [
+      "DeadlineDispatchTests.Issue98_LastLeasedTimeoutFencesLateBodyAndRetainsCapacity"
+    ],
+    "99": [
+      "DurableDispatchTests.Issue99_BlockedStartDoesNotBlockUnrelatedStartOrCompletedReplay"
+    ],
+    "100": [
+      "DurableDispatchTests.Issue100_OneThrottleSlotCannotChangeTimeoutToWaiting"
+    ],
+    "101": [
+      "GenerationBoundaryTests.Issue101_ReplacementHostExpiresIdleSecondPageWithoutFurtherInput"
+    ],
+    "102": [
+      "GenerationBoundaryTests.Issue102_RootConsumesApprovalOnRollover"
+    ],
+    "103": [
+      "DurableDispatchTests.Issue103_SlowHealthyStepDoesNotReenterOrRecordPumpFailures"
+    ],
+    "104": [
+      "ColdRecoveryTests.Issue104_OldWorkerLeavesNewVersionRunnableForOwner"
+    ],
+    "105": [
+      "LeaseCancellationTests.Issue105_CancelWaitOnlyLeaseReleasesCapacityToNextInvoice"
+    ],
+    "106": [
+      "StructuralFailureTests.Issue106_MissingDynamicPoolFailsOnlyRequestingItem",
+      "StructuralFailureTests.Issue106_RootRejectionKeepsTypedDetailsAndSettlesTheKey"
+    ],
+    "107": [
+      "ColdRecoveryTests.Issue107_HistoricalParkDiagnosticStaysOnOperationalProjection"
+    ],
+    "108": [
+      "ColdRecoveryTests.Issue108_ExpiredWaitKeepsItsOriginalLocationAcrossReplacement"
+    ],
+    "109": [
+      "StructuralFailureTests.Issue109_DurableStructuralFailureCommitsAtItsInstruction",
+      "StructuralFailureTests.Issue109_ThrowingReturnFailsOnlyRequestingItem"
+    ],
+    "110": [
+      "StructuralFailureTests.Issue110_EphemeralSelectorFailureSettlesAcrossSuspension"
+    ],
+    "111": [
+      "FailureBoundaryTests.Issue111_DiagnosticTextCannotBreakTerminalPersistence"
+    ],
+    "112": [
+      "DeadlineDispatchTests.Issue112_LongTimersCanBeArmedAndShortWorkCompletes"
+    ],
+    "113": [
+      "BatchDrainTests.Issue113_InterruptedNotificationBatchIsImmediatelyClaimable"
+    ],
+    "114": [
+      "FieldContractTests.Issue114_InboundPayloadCannotCollapseBeforeEventIdentityCheck",
+      "FieldContractTests.Issue114_IncludedFieldSurvivesAndDistinguishesStartFacts",
+      "FieldContractTests.Issue114_RejectsUnencodedMembersBeforeOwnership"
+    ],
+    "115": [
+      "BatchDrainTests.Issue115_InterruptedRenewalBatchIsImmediatelyClaimable"
+    ],
+    "116": [
+      "BatchDrainTests.Issue116_InterruptedImportsReleaseUnenteredGroups"
+    ],
+    "117": [
+      "DurableDispatchTests.Issue117_RecoveredSiblingsEachEnterOnFirstAttempt"
+    ],
+    "118": [
+      "DeadlineDispatchTests.Issue118_CompleteWithinCoversActiveSteps"
+    ],
+    "119": [
+      "DeadlineDispatchTests.Issue119_SlowTimerCannotBlockAnotherInstancesWakeup"
+    ],
+    "120": [
+      "WaitOwnershipTests.Issue120_BoundFanoutCopiesSurviveLaterExclusiveWait",
+      "WaitOwnershipTests.Issue120_PostgreSqlFanoutDoesNotCompeteWithNewSubscriber"
+    ]
+  }
+}

@@ -10,6 +10,7 @@ namespace OrcaCore.Engine.Durable.Execution;
 // Serialized by the governance partition alongside acquire, promotion and release.
 internal interface IScopedReservationCloser
 {
+    Task<bool> CancelQueuedAsync(ResourcePoolReleaseRequest request, LeaseProtectionToken token, CancellationToken cancellationToken);
     Task CloseAsync(ResourcePoolReleaseRequest request, LeaseProtectionToken token, CancellationToken cancellationToken);
 }
 

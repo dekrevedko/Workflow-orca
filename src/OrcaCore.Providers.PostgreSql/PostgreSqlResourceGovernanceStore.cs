@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using Compact = OrcaCore.Providers.PostgreSql.PostgreSqlCompactGovernancePayload;
 using OrcaCore.Abstractions.Ids;
 using Npgsql;
 using NpgsqlTypes;
@@ -15,6 +17,13 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
     private readonly SemaphoreSlim initializeGate = new(1, 1);
     private int initialized;
 
+    // Each cache is bounded to one immutable entry. SQL rechecks the actual
+    // anchor bytes in the same statement as the selected head, even on a hit.
+    private sealed record AnchorSnapshot(byte[] Digest, byte[] Bytes);
+    private sealed record HeadSnapshot(byte[] Stored, byte[] Anchor, ResourceGovernanceRecord Record);
+    private AnchorSnapshot? lastAnchor;
+    private HeadSnapshot? lastHead;
+
     internal Task InitializeAsync(CancellationToken cancellationToken) =>
         EnsureInitializedAsync(cancellationToken);
 
@@ -26,9 +35,11 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
         ArgumentNullException.ThrowIfNull(partitionId);
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        var cached = Volatile.Read(ref lastAnchor);
         await using var command = new NpgsqlCommand(
             """
-            select s.version, r.sequence, r.format_id, r.payload, r.checksum, a.payload
+            select s.version, r.sequence, r.format_id, r.payload, r.checksum, a.format_id,
+                   case when a.format_id = @compact and sha256(a.payload) = @digest then null else a.payload end
             from orcacore_resource_governance_streams s
             left join lateral (
                 select sequence, format_id, payload, checksum
@@ -38,24 +49,62 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
                 limit 1
             ) r on true
             left join orcacore_resource_governance_records a
-              on r.format_id = @shared and a.partition_id = s.partition_id
-             and a.sequence = r.sequence - ((r.sequence - 1) % @group_size)
-             and a.format_id = @full
+              on a.partition_id = s.partition_id
+             and a.sequence = r.sequence - ((r.sequence - 1) % case when r.format_id = @compact
+                                                                   then @compact_size else @group_size end)
+             and ((r.format_id = @shared and a.format_id = @full)
+                  or (r.format_id = @compact and a.format_id = @compact and a.sequence <> r.sequence))
             where s.partition_id = @partition_id
             """, connection);
         command.Parameters.AddWithValue("partition_id", NpgsqlDbType.Text, partitionId.Value);
         command.Parameters.AddWithValue("shared", PostgreSqlGovernancePayload.Shared);
         command.Parameters.AddWithValue("full", ResourceGovernanceRecord.V1Format);
         command.Parameters.AddWithValue("group_size", PostgreSqlGovernancePayload.GroupSize);
+        command.Parameters.AddWithValue("compact_size", Compact.GroupSize);
+        AddAnchorParameters(command, cached);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             return ResourceGovernanceHead.Create(partitionId, 0, null);
         }
 
-        return ResourceGovernanceHead.Create(
-            partitionId, reader.GetInt64(0), reader.IsDBNull(1) ? null :
-                ReadRecord(reader, reader.IsDBNull(5) ? null : reader.GetFieldValue<byte[]>(5)));
+        var version = reader.GetInt64(0);
+        if (reader.IsDBNull(1)) return ResourceGovernanceHead.Create(partitionId, version, null);
+        var anchor = ReadAnchor(reader, 5, cached);
+        var sequence = reader.GetInt64(1);
+        var format = reader.GetString(2);
+        var stored = reader.GetFieldValue<byte[]>(3);
+        var checksum = reader.GetString(4);
+        var prior = Volatile.Read(ref lastHead);
+        if (format == Compact.Format && anchor is not null && prior is not null &&
+            ReferenceEquals(prior.Anchor, anchor) && prior.Record.Sequence == sequence &&
+            prior.Record.Checksum == checksum && stored.AsSpan().SequenceEqual(prior.Stored))
+            return ResourceGovernanceHead.Create(partitionId, version, prior.Record);
+
+        var record = Decode(sequence, format, stored, checksum, anchor);
+        var head = ResourceGovernanceHead.Create(partitionId, version, record);
+        if (format == Compact.Format && anchor is not null)
+            Volatile.Write(ref lastHead, new HeadSnapshot(stored, anchor, record));
+        return head;
+    }
+
+    private static void AddAnchorParameters(NpgsqlCommand command, AnchorSnapshot? cached)
+    {
+        command.Parameters.AddWithValue("compact", NpgsqlDbType.Text, Compact.Format);
+        command.Parameters.AddWithValue("digest", NpgsqlDbType.Bytea, cached?.Digest ?? []);
+    }
+
+    private byte[]? ReadAnchor(NpgsqlDataReader reader, int column, AnchorSnapshot? cached)
+    {
+        if (reader.IsDBNull(column)) return null;
+        if (reader.GetString(column) != Compact.Format) return reader.GetFieldValue<byte[]>(column + 1);
+        if (reader.IsDBNull(column + 1))
+            return cached?.Bytes ?? throw new InvalidDataException("Missing compact governance anchor.");
+
+        var stored = reader.GetFieldValue<byte[]>(column + 1);
+        var bytes = Compact.DecodeAnchor(stored);
+        Volatile.Write(ref lastAnchor, new AnchorSnapshot(SHA256.HashData(stored), bytes));
+        return bytes;
     }
 
     /// <inheritdoc />
@@ -80,24 +129,32 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
         command.Parameters.AddWithValue("partition_id", NpgsqlDbType.Text, partitionId.Value);
         long version = 0;
         byte[]? anchor = null;
+        byte[]? compactAnchor = null;
         var records = new List<ResourceGovernanceRecord>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             version = reader.GetInt64(0);
             if (reader.IsDBNull(1)) continue;
-            var record = ReadRecord(reader, anchor);
-            if (PostgreSqlGovernancePayload.Anchor(record.Sequence) == record.Sequence)
-                anchor = record.Payload.ToArray();
+            var sequence = reader.GetInt64(1);
+            var format = reader.GetString(2);
+            var record = Decode(sequence, format, reader.GetFieldValue<byte[]>(3), reader.GetString(4),
+                format == Compact.Format ? compactAnchor : anchor);
+            if (PostgreSqlGovernancePayload.Anchor(sequence) == sequence)
+                anchor = format == ResourceGovernanceRecord.V1Format ? record.Payload.ToArray() : null;
+            if (Compact.Anchor(sequence) == sequence)
+                compactAnchor = format == Compact.Format ? record.Payload.ToArray() : null;
             records.Add(record);
         }
 
         return ResourceGovernanceStream.Create(version, records);
     }
 
-    private static ResourceGovernanceRecord ReadRecord(NpgsqlDataReader reader, byte[]? anchor) =>
-        PostgreSqlGovernancePayload.Decode(
-            reader.GetInt64(1), reader.GetString(2), reader.GetFieldValue<byte[]>(3), reader.GetString(4), anchor);
+    private static ResourceGovernanceRecord Decode(long sequence, string format, byte[] stored, string checksum, byte[]? anchor) =>
+        format == Compact.Format
+            ? ResourceGovernanceRecord.FromPersisted(sequence, ResourceGovernanceRecord.V1Format,
+                Compact.Decode(sequence, stored, anchor), checksum)
+            : PostgreSqlGovernancePayload.Decode(sequence, format, stored, checksum, anchor);
 
     /// <inheritdoc />
     public ValueTask<ResourceGovernanceAppendResult> AppendAsync(
@@ -175,16 +232,23 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
 
         long actualVersion;
         byte[]? anchor;
+        bool compact;
+        var cached = Volatile.Read(ref lastAnchor);
         var anchorSequence = PostgreSqlGovernancePayload.Anchor(copied[0].Sequence);
         await using (var lockHead = new NpgsqlCommand(
                          """
-                         select version, (
-                             select payload from orcacore_resource_governance_records
-                             where partition_id = @partition_id and sequence = @anchor and format_id = @full
-                         )
-                         from orcacore_resource_governance_streams
-                         where partition_id = @partition_id
-                         for update
+                         select s.version, a.format_id,
+                                case when a.format_id = @compact and sha256(a.payload) = @digest then null else a.payload end
+                         from orcacore_resource_governance_streams s
+                         left join lateral (
+                             select format_id, payload from orcacore_resource_governance_records
+                             where partition_id = s.partition_id
+                               and ((sequence = @compact_anchor and format_id = @compact)
+                                 or (sequence = @anchor and format_id = @full))
+                             order by sequence limit 1
+                         ) a on true
+                         where s.partition_id = @partition_id
+                         for update of s
                          """,
                          connection,
                          transaction))
@@ -193,13 +257,16 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
                 "partition_id",
                 NpgsqlDbType.Text,
                 partitionId.Value);
+            AddAnchorParameters(lockHead, cached);
+            lockHead.Parameters.AddWithValue("compact_anchor", Compact.Anchor(copied[0].Sequence));
             lockHead.Parameters.AddWithValue("anchor", anchorSequence);
             lockHead.Parameters.AddWithValue("full", ResourceGovernanceRecord.V1Format);
             await using var reader = await lockHead.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                 throw new InvalidDataException("Missing governance stream head.");
             actualVersion = reader.GetInt64(0);
-            anchor = reader.IsDBNull(1) ? null : reader.GetFieldValue<byte[]>(1);
+            compact = !reader.IsDBNull(1) && reader.GetString(1) == Compact.Format;
+            anchor = actualVersion == expectedVersion ? ReadAnchor(reader, 1, cached) : null;
         }
 
         if (actualVersion != expectedVersion)
@@ -245,12 +312,20 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
             insert.Parameters.AddWithValue("sequence", NpgsqlDbType.Bigint, record.Sequence);
             var payload = record.Payload;
             byte[]? packed = null;
-            if (PostgreSqlGovernancePayload.Anchor(record.Sequence) == record.Sequence)
+            if (Compact.Anchor(record.Sequence) == record.Sequence)
+            {
+                anchor = payload.ToArray();
+                packed = Compact.CompressAnchor(payload.Span);
+                compact = packed is not null;
+            }
+            else if (compact && anchor is not null)
+                packed = Compact.Pack(anchor, payload.Span);
+            else if (PostgreSqlGovernancePayload.Anchor(record.Sequence) == record.Sequence)
                 anchor = payload.ToArray();
             else if (anchor is not null)
                 packed = PostgreSqlGovernancePayload.Pack(anchor, payload.Span);
             insert.Parameters.AddWithValue("format_id", NpgsqlDbType.Text,
-                packed is null ? record.FormatId : PostgreSqlGovernancePayload.Shared);
+                packed is null ? record.FormatId : compact ? Compact.Format : PostgreSqlGovernancePayload.Shared);
             insert.Parameters.AddWithValue("payload", NpgsqlDbType.Bytea, packed is null ? payload : packed.AsMemory());
             insert.Parameters.AddWithValue("checksum", NpgsqlDbType.Text, record.Checksum);
             await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -296,6 +371,8 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
             await using var connection = await dataSource
                 .OpenConnectionAsync(cancellationToken)
                 .ConfigureAwait(false);
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            await Internal.RelationalMigrationRunner.LockSchemaAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
             await using var command = new NpgsqlCommand(
                 """
                 create table if not exists orcacore_resource_governance_streams (
@@ -313,8 +390,9 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
                     primary key (partition_id, sequence)
                 );
                 """,
-                connection);
+                connection, transaction);
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             Volatile.Write(ref initialized, 1);
         }
         finally

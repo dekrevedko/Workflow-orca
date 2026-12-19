@@ -32,6 +32,7 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry
                 if (registrations.TryGetValue(key, out var existing))
                 {
                     if (existing.Fingerprint.Equals(definition.DefinitionFingerprint) &&
+                        existing.StateType == definition.RuntimeStateType &&
                         definition.HandleType.IsInstanceOfType(existing.Handle))
                     {
                         continue;
@@ -43,6 +44,7 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry
                 if (candidates.TryGetValue(key, out var earlier))
                 {
                     if (earlier.DefinitionFingerprint.Equals(definition.DefinitionFingerprint) &&
+                        earlier.RuntimeStateType == definition.RuntimeStateType &&
                         earlier.HandleType == definition.HandleType)
                     {
                         continue;

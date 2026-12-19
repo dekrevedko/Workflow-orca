@@ -1,0 +1,14 @@
+{
+  "durable": {
+    "logSha256": "47ad0b459105749a4c0431ecb09740d80fd68fe77abb510f19c2cecd5f8ab910",
+    "completedWindows": 63
+  },
+  "ephemeral": {
+    "logSha256": "cab9aa312b45198e110b36cff7fc531f641fdb7b36212279b1ab00d9454e7d48",
+    "completedWindows": 791
+  },
+  "source": "4230913289738b97e0ac62497df549825fd5cb88",
+  "requestedMinutes": 360,
+  "reason": "Stopped by request to restart at 720 minutes. Neither interrupted run qualifies.",
+  "stoppedAt": "2026-12-15T22:45:36-08:00"
+}

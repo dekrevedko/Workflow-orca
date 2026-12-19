@@ -233,7 +233,7 @@ jobs:
       - name: Pack exact current packages
         shell: pwsh
         run: ./tests/OrcaCore.DeveloperSurface.Guards/pack-exact-package-feed.ps1 -OutputDirectory artifacts/p06-binding-packages -NoBuild
-      - name: Verify missing-binding park and compatible cold continuation
+      - name: Verify missing-binding deferral and compatible cold continuation
         run: >-
           python scripts/verification/provider_binding_qualification.py
           --repo . --feed artifacts/p06-binding-packages

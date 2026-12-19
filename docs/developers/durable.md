@@ -54,11 +54,84 @@ instance handle.
 Use the same store and schema when replacing a worker. Install the compatible
 definition version and fingerprint with its step types before starting the
 replacement. Committed state, execution position, and pending continuations
-let it resume. An instance can park when the required version is missing.
-Keep old definitions registered while they still have live work, and give
-changes to step or projector behavior a new definition version.
+let it resume. A worker without the requested version leaves the continuation
+available for a compatible peer. Keep old definitions registered while they
+still have live work.
+
+PostgreSQL binds each workflow ID and version to the compiler's structural
+fingerprint in the shared schema. Starting a worker, requesting a staged handle,
+resolving a child for DAG admission or recovery, and registering a new definition
+require database access, even before the first start.
+A conflicting batch fails as a unit with
+`WorkflowDefinitionRegistrationConflictException`. A direct registration
+returns a typed conflict. Deploy the original definition to resume existing
+work and give the replacement a new version. Never edit the binding table
+to force a match. The structural check cannot identify changes inside
+step or projector code, or every swap in the roles of existing data types.
+Version those changes too.
 [Durable driver requirements](../specs/16-requirements-durable-driver.md) ·
 [PostgreSQL load and restore pilot](../../eng/qualification/PostgreSqlV1/README.md)
+
+## Size a worker and plan shutdown
+
+The RC2 public host options are `StructuredExecution` and `ResourcePools`.
+The path limit applies within an instance. Lowering it to two still allows
+eight different instances to run in the same continuation pump.
+[Host policy tests](../../tests/OrcaCore.Integration.Tests/CurrentSurface/HostedPolicyTests.cs)
+exercise the running host. These fixed settings supersede the old override
+instructions for applications using the public surface in document 17.
+The [numbered specification edits](../releases/1.0.0-rc.2/claims/proposed-spec-reconciliation.patch)
+are proposed for separate review.
+
+| Policy | v1 setting |
+| --- | --- |
+| Continuation pump | Up to 8 instances concurrently per pump, 100 records per claim, 1 s polling interval |
+| Timer sweep | Up to 100 records per claim, 1 s polling interval |
+| Continuation and timer claim leases | 5 min each. After worker loss, a claim can remain unavailable until its lease expires. |
+| Continuation drain | Up to 25 s from application shutdown or pump stop, whichever comes first. The default 30 s host shutdown budget leaves 5 s for interrupted steps and claim cleanup. Shorter host deadlines can require lease recovery. |
+| Repeated drive failure (DR-036) | Park at 5 failures, with exponential retry backoff starting at 1 s and capped at 1 min |
+| Ordinary segment | `MaxCommandsPerSegment = 256` and `MaxSegmentDuration = 30s` |
+| Shared turn for a batch with multiple instances | At most 32 commands and 1 s. The immediate dispatch turn after admission allows one command. |
+| Stuck detection | Sweep every minute after five minutes of inactivity. This signals an operational condition and does not shorten execution deadlines. |
+
+Keep the database and dispatcher available through shutdown. Allow additional
+time if external calls take longer to acknowledge cancellation. Forced process
+termination can leave claims unavailable until their leases expire.
+
+## Choose a wait route
+
+Only one active wait may own a definition, event contract and correlation
+tuple, even across versions. Give each outstanding invoice its own correlation.
+If a start reports `AmbiguousWaitRegistrationException`, replay its exact key
+and input to retrieve the failed instance. The rejected subscription stays
+closed when the other owner finishes.
+
+`DefinitionFanout` takes a snapshot of current nonterminal instances. Each
+target receives an independently buffered copy that requires a matching event
+contract **and** correlation. Acceptance alone says nothing about consumption.
+Two jobs can each consume their copy when they later reach a matching wait,
+even if a newer job now owns the live subscription. That newer job is excluded
+from the original snapshot and receives no copy on redelivery.
+
+For a recall that must wake several already parked jobs, use a unique
+correlation per job and send one direct event per job with a distinct stable
+event ID. At most one job can park on the shared recall key.
+[Wait ownership examples](../../tests/OrcaCore.Integration.Tests/CurrentSurface/WaitOwnershipTests.cs)
+
+## Cut over to the new PostgreSQL schema
+
+Use a fresh schema for this candidate. The initial schema keeps full text
+identifiers, indexes them by hash with equality rechecks, and links each
+fanout target to its root acceptance sequence. A worker opening the earlier
+`001_initial` journal will reject its digest before processing work.
+Never rewrite that journal to bypass the check.
+
+Follow the [cutover checklist](../v1-acceptance-checklist.md). Drain and
+fence the previous deployment with its original binaries, preserve its backup
+and verify the new schema before switching traffic. Keep a single worker
+version per store. Restore backups with the exact build that wrote them.
+Allow one additional non-pooled PostgreSQL session per worker for step
+ownership. Session locks require a stable backend connection.
 
 ## Handle delivery and failures
 

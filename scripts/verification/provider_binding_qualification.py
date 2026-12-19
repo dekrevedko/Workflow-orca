@@ -1,4 +1,4 @@
-"""P06 current-package missing-binding park, real PostgreSQL and public ports only.
+"""P06 current-package missing-binding deferral, real PostgreSQL and public ports only.
 
 The controller independently reads native rows after a real claim is committed.
 It never writes product tables. This complements the separate preview cutover.
@@ -47,7 +47,7 @@ def write(path, value):
 PRODUCTS = {'OrcaCore', 'OrcaCore.Core', 'OrcaCore.Durable.Hosting', 'OrcaCore.Engine.Durable',
             'OrcaCore.Provider.Abstractions', 'OrcaCore.Providers.PostgreSql', 'OrcaCore.Runtime.Protocol'}
 RELATIONS = set('''dag_run_events dag_run_lease_requests dag_run_nodes dag_run_operations dag_run_subscriptions dag_runs
-orcacore_active_wait_projections orcacore_checkpoints orcacore_events orcacore_history_projections orcacore_inbox
+orcacore_active_wait_projections orcacore_checkpoints orcacore_definition_bindings orcacore_events orcacore_history_projections orcacore_inbox
 orcacore_inbox_fanout_targets orcacore_inbox_routes orcacore_instance_projections orcacore_outbox orcacore_pending_start_intents
 orcacore_resource_audit orcacore_resource_expired_tickets orcacore_resource_governance_records orcacore_resource_governance_streams
 orcacore_resource_pools orcacore_resource_tickets orcacore_resource_waiters orcacore_schema_migrations orcacore_start_idempotency
@@ -400,6 +400,9 @@ def verify_case(proof):
             'original checkpoint/seed instance identity')
     require(binding['definitionId'] == start['definitionId'] and binding['definitionVersion'] == start['definitionVersion'] and
             binding['planFingerprint'] == start['definitionFingerprint'], 'original checkpoint/start descriptor binding')
+    registration = dict(definition_id=start['definitionId'], definition_version=start['definitionVersion'],
+                        fingerprint=start['definitionFingerprint'])
+    require(before['orcacore_definition_bindings'] == [registration], 'original registered definition binding')
     require(json.loads(base64.b64decode(start['inputPayload'])) == input_value and
             all(r['state'] == 'Dispatched' for r in before['orcacore_outbox']), 'original typed start and drained outbox')
     original_version = only(before['orcacore_stream_heads'], 'original stream head')['stream_version']
@@ -467,39 +470,28 @@ def verify_case(proof):
     require(any(r['Phase'] == 'init' for r in ledger_before) and sum(r['Phase'] == 'enter' for r in ledger_before) == 1 and
             all(r['Phase'] in {'init','enter'} and r['Pid'] == proof['seed']['Pid'] and r['Nonce'] == proof['seed']['Nonce'] for r in ledger_before), 'seed author ledger')
     if proof['arm'] == 'missing':
-        verify_park(proof, start, binding, checkpoint, ledger_before, ledger_after)
+        verify_deferral(proof, start, binding, ledger_before, ledger_after)
     else:
         verify_compatible(proof, mp, ledger_before, ledger_after)
 
 
-def verify_park(proof, start, binding, checkpoint, ledger_before, ledger_after):
-    claimed = proof['claimed']; final = proof['final']; instance = proof['instance']; continuation = proof['continuation']
-    version = only(claimed['orcacore_stream_heads'], 'claimed stream head')['stream_version']+1
-    park = event_after(claimed, final, 'WorkflowParkedEvent', instance, version); p = park['payload']
-    summary = ("Definition '"+start['definitionId']+"' version '"+str(start['definitionVersion'])+"' fingerprint '"+binding['planFingerprint']+
-               "' bound at start is not registered on this host (DU-040); register the exact binding, then explicitly re-arm the instance.")
-    require(p['reason'] == 1 and p['failedAttemptCount'] == 1 and p['positionStreamVersion'] == checkpoint['stream_version'] and
-            p['errorSummary'] == summary, 'exact VersionBinding park and original descriptor/checkpoint')
-    expected = copy.deepcopy(claimed)
-    expected['orcacore_events'].append(park); expected['orcacore_stream_heads'][0]['stream_version'] = version
-    projection = expected['orcacore_instance_projections'][0]
-    projection.update(status='Waiting', stream_version=version, error_summary=summary, updated_at=park['occurred_at'], last_active_at=park['occurred_at'])
-    inbox = only(expected['orcacore_inbox'], 'park inbox')
-    inbox.update(state='Poisoned', poison_code='definition-binding-unavailable', poison_detail=summary)
-    only([r for r in expected['orcacore_inbox_routes'] if r['route_key'] == inbox['route_key']], 'poison direct route')['revision'] += 1
-    original_outbox = {r['outbox_record_id'] for r in claimed['orcacore_outbox']}
-    only([r for r in expected['orcacore_outbox'] if r['outbox_record_id'] == continuation], 'parked continuation').update(state='Poisoned', claimed_until=None)
-    added = only([r for r in final['orcacore_outbox'] if r['outbox_record_id'] not in original_outbox], 'park lifecycle')
-    lifecycle(added, 'InstanceParked', park, projection); expected['orcacore_outbox'].append(added)
-    rows_equal(final, expected, 'park exact frame')
+def verify_deferral(proof, start, binding, ledger_before, ledger_after):
+    continuation = proof['continuation']
+    marks = [e for e in proof['workerEvents'] if e['Kind'] in {'mark','mark-poisoned','release'} and e['Value']['Id'] == continuation]
+    # The periodic pump can tick again before shutdown. Every claim must be
+    # returned intact, with consecutive attempts and no lost disposition.
+    require(marks and all(e['Kind'] == 'mark' and e['Value'] ==
+            dict(Id=continuation, Attempt=n, State='Retryable', Applied=True)
+            for n,e in enumerate(marks, 1)), 'missing binding retries each claim exactly once')
+    expected = copy.deepcopy(proof['claimed'])
+    row = only([r for r in expected['orcacore_outbox'] if r['outbox_record_id'] == continuation], 'deferred continuation')
+    row.update(state='Retryable', dispatch_attempt=len(marks), claimed_until=None)
+    rows_equal(proof['final'], expected, 'deferred exact frame')
     require(ledger_after == ledger_before, 'missing binding executes no author callback')
     missing = [r['Value'] for r in proof['workerEvents'] if r['Kind'] == 'missing-reference']
     require(len(missing) == 1 and missing[0]['Code'] == 'WF-DEFINITION-NOT-REGISTERED' and
             missing[0]['DefinitionId'] == start['definitionId'] and missing[0]['DefinitionVersion'] == start['definitionVersion'] and
             missing[0]['DefinitionFingerprint']['Value'] == binding['planFingerprint'], 'actual empty catalog exact reference failure')
-    terminal = [r for r in proof['workerEvents'] if r['Kind'] in {'mark','mark-poisoned','release'} and r['Value']['Id'] == continuation]
-    require(len(terminal) == 1 and terminal[0]['Kind'] == 'mark' and terminal[0]['Value'] ==
-            dict(Id=continuation, Attempt=1, State='Poisoned', Applied=True), 'one successful poison MarkAsync and no retry/release/dispatch')
 
 
 def verify_compatible(proof, match, ledger_before, ledger_after):
@@ -560,11 +552,13 @@ def negative_controls(runs, packages, dll, consumer):
         else: raise AssertionError('survived artifact control '+name)
         verify_case(positive)
     rejected('missing-claim', lambda p:p.update(claim=None), 'actual committed claim evidence')
-    rejected('wrong-park-reason', lambda p:next(r for r in p['final']['orcacore_events'] if r['event_type']=='WorkflowParkedEvent')['payload'].update(reason=0), 'exact VersionBinding park')
-    rejected('wrong-binding', lambda p:next(r for r in p['final']['orcacore_events'] if r['event_type']=='WorkflowParkedEvent')['payload'].update(errorSummary='foreign binding'), 'exact VersionBinding park')
-    rejected('missing-route-revision', lambda p:next(r for r in p['final']['orcacore_inbox_routes'] if r['route_key'].startswith('direct|')).update(revision=3), 'park exact frame orcacore_inbox_routes')
-    rejected('unpoisoned-inbox', lambda p:p['final']['orcacore_inbox'][0].update(state='Applied'), 'park exact frame orcacore_inbox')
-    rejected('checkpoint-write', lambda p:p['final']['orcacore_checkpoints'][0].update(runtime_state={}), 'park exact frame orcacore_checkpoints')
+    rejected('unexpected-park', lambda p:p['final']['orcacore_events'].append(dict(event_type='WorkflowParkedEvent')), 'deferred exact frame orcacore_events')
+    rejected('wrong-binding', lambda p:p['final']['orcacore_definition_bindings'][0].update(fingerprint='foreign'), 'deferred exact frame orcacore_definition_bindings')
+    rejected('wrong-route-revision', lambda p:next(r for r in p['final']['orcacore_inbox_routes'] if r['route_key'].startswith('direct|')).update(revision=-1), 'deferred exact frame orcacore_inbox_routes')
+    rejected('poisoned-inbox', lambda p:p['final']['orcacore_inbox'][0].update(state='Poisoned'), 'deferred exact frame orcacore_inbox')
+    rejected('checkpoint-write', lambda p:p['final']['orcacore_checkpoints'][0].update(runtime_state={}), 'deferred exact frame orcacore_checkpoints')
+    rejected('lost-retry', lambda p:next(r for r in p['final']['orcacore_outbox'] if r['outbox_record_id']==p['continuation']).update(state='Dispatched'), 'deferred exact frame orcacore_outbox')
+    rejected('false-retry', lambda p:next(e['Value'] for e in p['workerEvents'] if e['Kind']=='mark' and e['Value']['Id']==p['continuation']).update(Applied=False), 'missing binding retries each claim exactly once')
     rejected('duplicate-author-entry', lambda p:p.update(ledgerAfter=p['ledgerAfter']+canonical(dict(Phase='resume',Pid=p['worker']['Pid']))+'\n'), 'missing binding executes no author callback')
     compatible = only([r for r in runs if r['arm'] == 'compatible'], 'compatible positive control')
     rejected('compatible-lost-continue', lambda p:p['final'].update(orcacore_outbox=[r for r in p['final']['orcacore_outbox'] if r['outbox_record_id']!=p['continuation']]), 'compatible preserves and settles original outbox continue', compatible)
@@ -627,8 +621,7 @@ def execute_cases(dll, packages, consumer, out):
             require(dt.datetime.now(dt.timezone.utc) < instant(claim['ClaimedAt'])+dt.timedelta(minutes=4), 'release claim well inside actual five-minute lease')
             gate.write_text('release', encoding='ascii')
             if arm == 'missing':
-                settled = wait_frame(database, schema, folder/'settled-poll.json', lambda f:
-                    any(r['outbox_record_id'] == continuation and r['state'] == 'Poisoned' for r in f['orcacore_outbox']))
+                worker.until('mark')
             else:
                 worker.send('output'); worker.until('output')
                 settled = wait_frame(database, schema, folder/'settled-poll.json', lambda f:
@@ -668,7 +661,7 @@ def execute_cases(dll, packages, consumer, out):
         except BaseException as error: errors.append(error)
         if errors: raise BaseExceptionGroup('native cleanup failures', ([primary] if primary else [])+errors)
     write(out/'qualification.json', dict(schemaVersion=1, decision='passed', arms=[r['arm'] for r in runs],
-        controls=controls, scope='Current-package PostgreSQL continuation missing-binding park and compatible cold typed-output flank; no preview migration or release credit'))
+        controls=controls, scope='Current-package PostgreSQL continuation missing-binding deferral and compatible cold typed-output flank; no preview migration or release credit'))
 
 
 def main():

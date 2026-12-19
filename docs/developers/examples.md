@@ -1,6 +1,6 @@
 # Run and adapt the examples
 
-The [examples project](../../samples/OrcaCore.Examples/) exercises public workflow and hosting APIs in a console application. Run these commands from the repository root with the SDK selected by [global.json](../../global.json). Each command builds the project as needed. Press Ctrl+C to request cancellation.
+The examples below use source project references, not a restored release package. For released package installation use [RC1 installation](../packages.md#install-in-another-project). The [examples project](../../samples/OrcaCore.Examples/) exercises public workflow and hosting APIs in a console application. Run these commands from the repository root with the SDK selected by [global.json](../../global.json). Each command builds the project as needed. Press Ctrl+C to request cancellation.
 
 ```powershell
 dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj

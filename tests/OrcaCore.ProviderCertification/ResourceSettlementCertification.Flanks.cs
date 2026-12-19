@@ -28,10 +28,11 @@ public static partial class ResourceSettlementCertification
         {
             await running;
             var checkpoint = await f.CheckpointAsync(); var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
-            var retry = Assert.Single(envelope.Fibers, row => row.AttemptInFlight);
+            var retry = Assert.Single(envelope.Fibers, row => row.RetryAttempt == 2);
+            Assert.False(retry.AttemptInFlight);
             Assert.Equal(2, retry.RetryAttempt); Assert.Equal(f.Operation, retry.LogicalOperationKey);
             var timer = Assert.Single((await f.HistoryAsync()).OfType<WorkflowTimerScheduledEvent>());
-            Assert.Equal(f.Clock.Now.AddSeconds(5), timer.FireAt); Assert.Equal(timer.FireAt + Timeout, retry.TimeoutDeadline);
+            Assert.Equal(f.Clock.Now.AddSeconds(5), timer.FireAt); Assert.Null(retry.TimeoutDeadline); Assert.Equal(timer.FireAt, retry.RetryNotBefore);
             Assert.Equal("Held", Assert.Single(envelope.OwnedObligations, row => row.ProtectionToken == f.Lease.ProtectionToken).LeasePhase);
             f.Clock.Advance(TimeSpan.FromSeconds(5));
             Assert.Equal(DurableCommandOutcome.Committed, (await first.Processor.ProcessAsync(new FireTimerCommand
@@ -154,7 +155,11 @@ public static partial class ResourceSettlementCertification
             await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R05.OriginalClaimsBeforeDeadline: original physical task must enter while duplicate holds its old snapshot");
             Assert.NotNull(f.FirstAuthorTask); Assert.False(f.FirstAuthorTask.IsCompleted);
             var g = (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version;
-            f.Clock.Advance(Timeout); await AwaitSignalAsync(f, f.TimeoutObserved.Task, running, "R05.OriginalDeadlineCancellation: actual original invocation sees its finite deadline");
+            // Reach D before the owner's timer callback is delivered. This gives
+            // the stale driver the first opportunity to try an expired settlement
+            // without blocking either actor inside a commit lane.
+            f.Clock.TimeProvider.AdjustTime(f.Deadline1);
+            Assert.False(f.TimeoutObserved.Task.IsCompleted);
             release.Set(); var result = await duplicateRun;
             await f.ObserveAsync("duplicate-resumed-at-D-original-physical-task-still-incomplete");
             Assert.True(result.Outcome == DurableSegmentOutcome.BudgetExhausted && !result.CommittedProgress &&
@@ -162,14 +167,17 @@ public static partial class ResourceSettlementCertification
                 f.OwnerCalls == 1 && !f.FirstAuthorTask.IsCompleted,
                 "R05.ExpiredLocalClaimCannotCommit: stale Ready at D cannot publish timeout/retry or enter while the actual local author still owns the claim");
             Assert.Empty(f.RetryProposals);
+            f.Clock.Advance(Timeout); await AwaitSignalAsync(f, f.TimeoutObserved.Task, running, "R05.OriginalDeadlineCancellation: actual original invocation sees its finite deadline");
             await QueueRivalAsync(f); f.FirstReturn.TrySetResult(); await running;
+            await f.FirstAuthorTask.WaitAsync(f.Ct);
             Assert.Equal(WorkflowInstanceStatus.Failed, (await f.CheckpointAsync()).Status);
             Assert.Single((await f.HistoryAsync()).OfType<WorkflowStepFailedEvent>());
             await AssertQuarantinedAsync(f); await FinishAndConfirmAsync(f);
         }
         finally
         {
-            release.Set(); first.CommandRuntime.Admissions.AfterInspect = null;
+            release.Set(); f.FirstReturn.TrySetResult();
+            first.CommandRuntime.Admissions.AfterInspect = null;
             try { await duplicateRun; } catch (Exception) { }
         }
     }

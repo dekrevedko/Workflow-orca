@@ -12,7 +12,8 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from run_assessment import host_identity, command, diagnostics, child, native_closure
-from support_gate import AOT_IDS, NATIVE_CASES, LEGACY_CASES, SELECTED, GROUPS, SUBCASES, BOUNDARY, validate_cell
+from support_gate import (AOT_IDS, NATIVE_CASES, LEGACY_CASES, SELECTED, GROUPS, SUBCASES, BOUNDARY,
+                          package_version as validate_package_version, validate_cell)
 
 
 def digest(data):
@@ -45,6 +46,7 @@ def runtime_features(stdout):
 
 
 def materialize(repo, app, kind, package_version="0.0.0-phase0"):
+    validate_package_version(package_version)
     app.mkdir(parents=True)
     if kind == "journey":
         for path in (repo / "tools/ephemeral-native-assessment/consumer").glob("*"):
@@ -98,7 +100,7 @@ if (args.Single() != "native-missing-install" &&
 
 
 def run(args):
-    version = args.package_version
+    version = validate_package_version(args.package_version)
     repo, feed, work, output = [p.resolve() for p in (args.repository, args.feed, args.work, args.output)]
     if work.exists() or output.is_relative_to(work) or repo.is_relative_to(work) or work == repo:
         raise ValueError("Use a fresh owned work directory outside source/evidence")
@@ -288,8 +290,7 @@ if __name__ == "__main__":
     for name in ("repository", "feed", "work", "output"):
         parser.add_argument("--" + name, required=True, type=Path)
     parser.add_argument("--flavor", choices=("jit", "trimmed", "aot"), required=True)
-    from support_gate import package_version
-    parser.add_argument("--package-version", type=package_version, default="0.0.0-phase0")
+    parser.add_argument("--package-version", type=validate_package_version, default="0.0.0-phase0")
     parser.add_argument("--preflight", action="store_true", help="Local development only; cannot satisfy native host gate")
     arguments = parser.parse_args()
     # Disposable work is removed by the workflow's explicit owned-path cleanup after

@@ -1,4 +1,4 @@
-# Replay the worker-loss scenario or operator drill with the exact RC1 feed on an isolated server.
+# Replay the worker-loss scenario or operator drill with a pinned feed on an isolated server.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string] $PackageDirectory,
@@ -8,28 +8,40 @@ param(
     [switch] $LocalAlerts,
     [switch] $Optimized,
     [switch] $Rebuild,
-    [string] $Image = 'postgres:17.10-alpine'
+    [string] $Image = 'postgres:17.10-alpine',
+    [ValidateSet('1.0.0-rc.1', '1.0.0-rc.2', '1.0.0', IgnoreCase = $false)][string] $Version = '1.0.0-rc.1',
+    [string] $ReleaseRecordDirectory
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $feed = (Resolve-Path -LiteralPath $PackageDirectory).Path
-$version = '1.0.0-rc.1'
-$record = "$root/docs/releases/1.0.0-rc.1"
-if ($LocalAlerts -and !($OperatorDrill -and $Optimized)) { throw 'Local alerts require the optimized operator drill.' }
-if ($Optimized -and $Rebuild) { throw 'Select a single RC1 build.' }
-if ($Rebuild) { $record += '/rebuild' }
-if ($Optimized) { $record += '/optimized' }
-$source = (Get-Content "$record/build.json" -Raw | ConvertFrom-Json).source
-& "$root/eng/Test-ReleasePackages.ps1" -Version $version -SourceCommit $source -PackageDirectory $feed
+if ($LocalAlerts -and !($OperatorDrill -and ($Optimized -or $Version -cne '1.0.0-rc.1'))) {
+    throw 'Local alerts require the optimized RC1, RC2 or stable operator drill.'
+}
+if ($Version -cne '1.0.0-rc.1') {
+    if ($Optimized -or $Rebuild -or [string]::IsNullOrWhiteSpace($ReleaseRecordDirectory)) {
+        throw "Version $Version requires -ReleaseRecordDirectory without RC1 build selectors."
+    }
+    $record = (Resolve-Path -LiteralPath $ReleaseRecordDirectory).Path
+} else {
+    if ($ReleaseRecordDirectory) { throw 'RC1 qualification uses the checked-in build record.' }
+    if ($Optimized -and $Rebuild) { throw 'Select a single RC1 build.' }
+    $record = "$root/docs/releases/1.0.0-rc.1"
+    if ($Rebuild) { $record += '/rebuild' }
+    if ($Optimized) { $record += '/optimized' }
+}
+$source = (Get-Content -LiteralPath "$record/build.json" -Raw | ConvertFrom-Json).source
+if ($source -isnot [string] -or $source -cnotmatch '\A[0-9a-f]{40}\z') { throw 'The build record must specify an exact source commit.' }
+& "$root/eng/Test-ReleasePackages.ps1" -Version $Version -SourceCommit $source -PackageDirectory $feed
 $approved = "$record/SHA256SUMS"
 $checksums = Get-Content -LiteralPath $approved
-if (Compare-Object $checksums (Get-Content "$feed/SHA256SUMS") -CaseSensitive) { throw 'Wrong build.' }
+if (Compare-Object $checksums (Get-Content -LiteralPath "$feed/SHA256SUMS") -CaseSensitive) { throw 'Wrong build.' }
 $work = (New-Item -ItemType Directory -Path $EvidenceDirectory).FullName
 $sample = Join-Path $PSScriptRoot 'PostgreSqlPreview4'
 $scenario = if ($OperatorDrill) { "$PSScriptRoot/Rc1Operator" } else { $sample }
 Copy-Item "$scenario/*.cs", "$root/global.json" -Destination $work
-(Get-Content "$sample/Pilot.csproj" -Raw).Replace('0.1.0-preview.4', $version) | Set-Content "$work/Pilot.csproj"
+(Get-Content "$sample/Pilot.csproj" -Raw).Replace('0.1.0-preview.4', $Version) | Set-Content "$work/Pilot.csproj"
 $escaped = [Security.SecurityElement]::Escape($feed)
 @"
 <configuration>

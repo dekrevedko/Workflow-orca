@@ -163,7 +163,12 @@ public static partial class ResourceSettlementCertification
         var state = JsonSerializer.Deserialize<State>(DurableExecutionEnvelopeV2.Deserialize(final.Payload).StatePayload)!;
         Assert.Equal(new[] { "failed:failure:WF-STEP-TIMEOUT", "sibling:success:ok" }, state.Outcomes);
         Assert.True(state.AfterMerge); Assert.Equal(1, f.MergeCalls); Assert.Equal(1, f.AfterMergeCalls);
-        await AssertQuarantinedAsync(f); await FinishAndConfirmAsync(f);
+        await AssertQuarantinedAsync(f);
+        // A failed branch may publish quarantine while its timed-out body is still returning.
+        // The confirmer must join that exact task before attesting that physical work stopped.
+        Assert.NotNull(f.FirstAuthorTask);
+        await f.FirstAuthorTask.WaitAsync(f.Ct);
+        await FinishAndConfirmAsync(f);
     }
 
     private static async Task LexicalAsync(Fixture f)

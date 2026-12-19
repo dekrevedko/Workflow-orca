@@ -5865,11 +5865,26 @@ public sealed partial class OpenSpecCorpusGuards
         return document.RootElement.Clone();
     }
 
+    // Reverse the publication update only for exact documents, then check the entire prior chain.
+    private static readonly Dictionary<string, string> PublishedRc1Hashes = new(StringComparer.Ordinal)
+    {
+        ["README.md"] = "5035c991cc0d69cd5647979d19b0f0737b5102896986a1285e1a44b65ec53825",
+        ["docs/README.md"] = "6d41ce2576d8b75c9acaa498d45a6abe761b12e096726616b53517397d067469",
+        ["docs/packages.md"] = "878621fe8947553ec75efee29e3c9c7469f9d2c14e03563ecc9dbdb5de98e21d",
+        ["docs/production-readiness.md"] = "118ef988f8d2466a4b6bb1560115e72b709bf71806fd34d0dbc675745b0cb2c1"
+    };
+
+    private static string BeforeRc1Publication(string root, string path, string current) =>
+        PublishedRc1Hashes.TryGetValue(path, out var hash) && Sha256(current) == hash
+            ? DagFacadeApprovedHistory.TextAt(root, "6252c359b2d4d34c03bea1de8214d326d73dfbfb", path)
+            : current;
+
     private const string Rc1ReadmeSha256 =
         "ae6f8d8941f2f6771fd1fdc8566c77e35c8ca95daa3acc1bd7fc8115a200e969";
 
     private static string BeforeV1ReleaseStatus(string root, string path, string current)
     {
+        current = BeforeRc1Publication(root, path, current);
         // Earlier projections can already have removed this update.
         if (path == "README.md" && Sha256(current) == Rc1ReadmeSha256)
             current = DagFacadeApprovedHistory.TextAt(root, "461d5ed2902c2424968c2b3864326f9f5244d669", path);
@@ -5904,17 +5919,23 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static void ValidateV1ReleaseStatus(string root)
     {
-        Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(root, "README.md"))))
+        foreach (var (path, hash) in PublishedRc1Hashes)
+            Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))))
+                .Should().Be(hash, $"the RC1 publication update for {path} is pinned");
+
+        string Prior(string path) => BeforeRc1Publication(root, path,
+            NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))));
+        Sha256(Prior("README.md"))
             .Should().Be(Rc1ReadmeSha256, "the RC1 guide must match the reviewed update");
         foreach (var row in ReadPreview4ReleaseStatusEdits(root).EnumerateObject())
         {
-            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, row.Name)));
+            var current = Prior(row.Name);
             ValidateReleaseStatusEdits(current, row.Value);
         }
 
         foreach (var row in ReadV1ReleaseStatusEdits(root).EnumerateObject())
         {
-            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, row.Name)));
+            var current = Prior(row.Name);
             ValidateReleaseStatusEdits(BeforePreview4ReleaseStatus(root, row.Name, current), row.Value);
         }
     }

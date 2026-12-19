@@ -1,0 +1,122 @@
+{
+  "source": "04d0f3fb8e95e8bad91e4312ffed04ec13a32299",
+  "manifestSha256": "e75b3e5652dc1e6d041f3e9cb5782c3733421372fd7b4702c51ec6627e6f64af",
+  "projects": {
+    "port": {
+      "programSha256": "60a5b2f4a71b9531ff2a50548b567b362326c580218acf71e4af8cbed959e4cc",
+      "projectSha256": "c1326935ffeb575105a895bdb4523ac99188ee268b82ad1d5f6fc1be87b65b2f",
+      "packages": [
+        "orcacore.1.0.0-rc.2.nupkg",
+        "orcacore.core.1.0.0-rc.2.nupkg",
+        "orcacore.durable.hosting.1.0.0-rc.2.nupkg",
+        "orcacore.engine.durable.1.0.0-rc.2.nupkg",
+        "orcacore.engine.ephemeral.1.0.0-rc.2.nupkg",
+        "orcacore.provider.abstractions.1.0.0-rc.2.nupkg",
+        "orcacore.providers.inmemory.1.0.0-rc.2.nupkg",
+        "orcacore.providers.postgresql.1.0.0-rc.2.nupkg",
+        "orcacore.runtime.protocol.1.0.0-rc.2.nupkg"
+      ]
+    },
+    "pgport": {
+      "programSha256": "3df9c25f908defbf0304e38817a407fea56d39fff99107b241d4d495081c7db3",
+      "projectSha256": "1b5778cf2d04e2a886f8f42d9c809d5ac7bacceb453bcc1ee12b2e5dbdf98ba3",
+      "packages": [
+        "orcacore.1.0.0-rc.2.nupkg",
+        "orcacore.core.1.0.0-rc.2.nupkg",
+        "orcacore.durable.hosting.1.0.0-rc.2.nupkg",
+        "orcacore.engine.durable.1.0.0-rc.2.nupkg",
+        "orcacore.engine.ephemeral.1.0.0-rc.2.nupkg",
+        "orcacore.provider.abstractions.1.0.0-rc.2.nupkg",
+        "orcacore.providers.inmemory.1.0.0-rc.2.nupkg",
+        "orcacore.providers.postgresql.1.0.0-rc.2.nupkg",
+        "orcacore.runtime.protocol.1.0.0-rc.2.nupkg"
+      ]
+    },
+    "models": {
+      "programSha256": "2f64c4f3a6a99a1faf484ebbad2545d79f40f540bc642f8d4a3de99e19d30fad",
+      "projectSha256": "c1326935ffeb575105a895bdb4523ac99188ee268b82ad1d5f6fc1be87b65b2f",
+      "packages": [
+        "orcacore.1.0.0-rc.2.nupkg",
+        "orcacore.core.1.0.0-rc.2.nupkg",
+        "orcacore.durable.hosting.1.0.0-rc.2.nupkg",
+        "orcacore.engine.durable.1.0.0-rc.2.nupkg",
+        "orcacore.engine.ephemeral.1.0.0-rc.2.nupkg",
+        "orcacore.provider.abstractions.1.0.0-rc.2.nupkg",
+        "orcacore.providers.inmemory.1.0.0-rc.2.nupkg",
+        "orcacore.providers.postgresql.1.0.0-rc.2.nupkg",
+        "orcacore.runtime.protocol.1.0.0-rc.2.nupkg"
+      ]
+    },
+    "zones": {
+      "programSha256": "9e41bebab7c0dc51f27315604838b3dbb9dc019fd795169b844c94b0d7995d05",
+      "projectSha256": "c1326935ffeb575105a895bdb4523ac99188ee268b82ad1d5f6fc1be87b65b2f",
+      "packages": [
+        "orcacore.1.0.0-rc.2.nupkg",
+        "orcacore.core.1.0.0-rc.2.nupkg",
+        "orcacore.durable.hosting.1.0.0-rc.2.nupkg",
+        "orcacore.engine.durable.1.0.0-rc.2.nupkg",
+        "orcacore.engine.ephemeral.1.0.0-rc.2.nupkg",
+        "orcacore.provider.abstractions.1.0.0-rc.2.nupkg",
+        "orcacore.providers.inmemory.1.0.0-rc.2.nupkg",
+        "orcacore.providers.postgresql.1.0.0-rc.2.nupkg",
+        "orcacore.runtime.protocol.1.0.0-rc.2.nupkg"
+      ]
+    }
+  },
+  "port": {
+    "logSha256": "a0fdc1b198d52cef69d0332524a4936039b8b92ed23ee9f4b31a44270099a6db",
+    "results": [
+      "NotSupportedException Unpaired UTF-16 surrogate in a workflow value for orcacore-json-v1.",
+      "NotSupportedException Unpaired UTF-16 surrogate in a workflow value for orcacore-json-v1.",
+      "value FFFD Accepted False 01a28b09-c673-7ba9-9571-dfae1b6dedda",
+      "value D83D Conflict",
+      "value 3144773 Accepted",
+      "value 3144773 Accepted",
+      "value 12 Conflict",
+      "key=True status=Waiting",
+      "cancel=Requested status=Cancelled"
+    ]
+  },
+  "pgport": {
+    "logSha256": "452fcc6f9391f26b825be46996d0e9b31c9cb3534cd807be317dd5d5501c0d46",
+    "results": [
+      "START 0 Waiting",
+      "START 1 Waiting",
+      "START 2 Waiting",
+      "START 3 Waiting",
+      "START 4 Waiting",
+      "before grows=2 pass=0",
+      "AFTER 0 Waiting code=SFE-LIMIT-010 parked=1 retries=0 cp=False",
+      "CANCEL 0 Requested Cancelled",
+      "AFTER 1 Waiting code=SFE-LIMIT-010 parked=1 retries=0 cp=True",
+      "CANCEL 1 Requested Cancelled",
+      "AFTER 2 Waiting code=SFE-LIMIT-010 parked=1 retries=0 cp=True",
+      "CANCEL 2 Requested Cancelled",
+      "AFTER 3 Waiting code=SFE-LIMIT-010 parked=1 retries=0 cp=False",
+      "CANCEL 3 Requested Cancelled",
+      "AFTER 4 Waiting code=SFE-LIMIT-010 parked=1 retries=0 cp=False",
+      "CANCEL 4 Requested Cancelled",
+      "after grows=2 pass=0"
+    ]
+  },
+  "modelsAndZones": {
+    "logSha256": "904b12c2fdf39079d59e88edcff2802338066f60a027a122fa912296adc0cef8",
+    "results": [
+      "reflection \"\\uFFFD\"",
+      "reflection \"\\uD83D\\uDE00\"",
+      "reflection rejected=16 shape= OK",
+      "generated \"\\uFFFD\"",
+      "generated \"\\uD83D\\uDE00\"",
+      "generated rejected=17 shape=SFE-TYPE-002 OK",
+      "write America/Los_Angeles 0 01a28b0a-210f-7076-a75c-670fc9462ad3 2024-01-15T12:00:00.0000000-08:00",
+      "write America/Los_Angeles 1 01a28b0a-220a-709a-80bc-a53c76ea6363 2024-01-15T20:00:00.0000000Z",
+      "write America/Los_Angeles 2 01a28b0a-2222-7b58-a01a-f745163d8327 2024-01-15T12:00:00.0000000-08:00",
+      "read America/Los_Angeles 0 01a28b0a-210f-7076-a75c-670fc9462ad3 2024-01-15T12:00:00.0000000-08:00",
+      "read America/Los_Angeles 1 01a28b0a-220a-709a-80bc-a53c76ea6363 2024-01-15T20:00:00.0000000Z",
+      "read America/Los_Angeles 2 01a28b0a-2222-7b58-a01a-f745163d8327 2024-01-15T12:00:00.0000000-08:00",
+      "read UTC 0 01a28b0a-210f-7076-a75c-670fc9462ad3 InvalidDataException",
+      "utc UTC 1 01a28b0a-220a-709a-80bc-a53c76ea6363 2024-01-15T20:00:00.0000000Z",
+      "utc UTC 2 01a28b0a-2222-7b58-a01a-f745163d8327 2024-01-15T12:00:00.0000000-08:00"
+    ]
+  }
+}

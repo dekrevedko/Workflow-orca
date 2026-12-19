@@ -8,10 +8,15 @@ namespace OrcaCore.Engine.Ephemeral.Execution;
 
 internal sealed partial class InMemoryExecutionStateAdapter<TState>
 {
-    private static async Task<TResult> InvokeBusinessStepAsync<TResult>(Func<Task<TResult>> operation)
+    private static async Task<TResult> InvokeBusinessStepAsync<TResult>(
+        Func<Task<TResult>> operation, CancellationToken executionToken, bool normalizeLocalCancellation)
     {
         try { return await operation().ConfigureAwait(false); }
-        catch (Exception error) when (error is not OperationCanceledException)
+        // Before acceptance an unconfigured root cancellation still aborts start.
+        // Inside a policy or an accepted continuation a cancelled local operation
+        // is a business failure while the engine's attempt remains active.
+        catch (Exception error) when (error is not OperationCanceledException ||
+            (normalizeLocalCancellation && !executionToken.IsCancellationRequested))
         {
             throw new BusinessStepException(error);
         }

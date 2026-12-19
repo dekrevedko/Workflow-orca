@@ -1,0 +1,88 @@
+{
+  "archive": "OrcaCore-1.0.0-rc.2-9d3909c4.zip",
+  "archiveSha256": "726931d5691f308b1d323da21e7f2cb1d836714100339041b5519866551956d4",
+  "candidate": {
+    "source": "9d3909c418ffea70a92fc10ee1c45ff74da4f146",
+    "logSha256": "87400391385c8841a3dbbe66d2304e657a0c6556a3b612abfdfd3002573873d5",
+    "passed": true,
+    "samples": 27504,
+    "elapsed": 21600.9423612,
+    "throughputMisses": [],
+    "dagLatencyMisses": [],
+    "ordinaryLatencyMisses": [],
+    "allMisses": [],
+    "minThroughput": 0.9240235674520937,
+    "maxDagP95": 17.003425,
+    "maxOrdinaryP95": 7.5502647,
+    "database": {
+      "databaseBytes": 1987221171,
+      "governanceBytes": 648216576,
+      "compression": "zstd:1"
+    },
+    "backup": {
+      "milliseconds": 7832.1245,
+      "bytes": 708604547,
+      "sha256": "db995cde21306df60345f95fa53ad5186bddeb3412cb8ec0e7667f4b2dc8445d"
+    },
+    "restore": 35.7153189,
+    "archive": 24.1720554,
+    "drain": {
+      "effects": 27532,
+      "dispatchAttempts": 27533,
+      "reservations": 0,
+      "queued": 0,
+      "outstanding": 0,
+      "externalOutboxBacklog": 0,
+      "activeInstances": 0,
+      "activeDags": 0
+    }
+  },
+  "reference": {
+    "source": "2445b2847fb98e89d832fc1c7d14eeeaada6b870",
+    "logSha256": "60464a5704535311c837f60caf7bc1251a0de3ef5e4528940b32e9fb6ef8e6d2",
+    "passed": false,
+    "elapsed": 21665.1789351,
+    "samples": 16848,
+    "minThroughput": 0.421186024518065,
+    "maxDagP95": 28.8576538,
+    "maxOrdinaryP95": 10.4704384,
+    "database": {
+      "databaseBytes": 2534119091,
+      "governanceBytes": 1703985152,
+      "compression": "zstd:1"
+    },
+    "archive": 58.0455345,
+    "restore": 70.7973512
+  },
+  "referenceBreaches": 39,
+  "pairedProfile": {
+    "inputSha256": "cd904257bb3f5a3995866a6aa9306a098bc2bd807acaa5ff3648773a51ec9990",
+    "stateSha256": "e0bac058dea602a2f3f134af67e6a7ab9e6b19d05c4ed6c126fbcddf07b984fc",
+    "measurementsPerMode": 25,
+    "medians": {
+      "RC1": {
+        "elapsed": 34.0738,
+        "allocated": 20929248
+      },
+      "RC2-cold": {
+        "elapsed": 22.5566,
+        "allocated": 26813312
+      },
+      "RC2-warm": {
+        "elapsed": 3.132,
+        "allocated": 7580696
+      }
+    }
+  },
+  "checks": {
+    "hosting": 177,
+    "governance": 107,
+    "faultControls": 43,
+    "infrastructure": 329,
+    "workerLoss": 20,
+    "shortRestoreSeconds": [
+      7.0706166,
+      8.0307164
+    ]
+  }
+}

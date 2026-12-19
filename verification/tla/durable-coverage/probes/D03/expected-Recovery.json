@@ -22,8 +22,8 @@
     "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.CallbackOnlyAcceptance_CommitsHandoffAndCompetingDefinitionOwnersResumeOnce",
     "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.CallbackOnlyStartOrDeliver_PersistsDistinctInputThenColdOwnerMaterializesOnce",
     "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.CheckpointPlusTail_RehydratesWithoutGenesisReplay",
-    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.ContinuationPump_RequiresExactBindingAndPoisonsTheOwnedInboxEvent(registerFingerprintDrift: False)",
-    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.ContinuationPump_RequiresExactBindingAndPoisonsTheOwnedInboxEvent(registerFingerprintDrift: True)",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.ContinuationPump_DefersMissingVersionAndRejectsStructuralDrift(registerFingerprintDrift: False)",
+    "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.ContinuationPump_DefersMissingVersionAndRejectsStructuralDrift(registerFingerprintDrift: True)",
     "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.DefinitionFanout_SnapshotsAllCurrentVersionsAndColdOwnerAppliesEachTargetOnce",
     "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.FailedInlineConsumption_IsLaterAppliedWithoutBrokerResubmission(throwProviderFailure: False)",
     "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.FailedInlineConsumption_IsLaterAppliedWithoutBrokerResubmission(throwProviderFailure: True)",
@@ -34,7 +34,7 @@
     "OrcaCore.Engine.Durable.Tests.Recovery.DurableRecoveryTests.WaitingInstance_RehydrateAfterRestart_RemainsResumable"
   ],
   "sourceTestPath": "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableRecoveryTests.cs",
-  "sourceTestSha256": "1218229f2c0e998da34807583473b530abac90feb91d90bee97e7b2c8c4dde42",
+  "sourceTestSha256": "1453fe23098206899e3fcb6d61af90c9b002516f6de708cc9e0e4cae2686b35a",
   "sourceInputs": [
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/Events/DurableCoherentLoadTests.cs",
@@ -42,7 +42,7 @@
     },
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableRecoveryTests.cs",
-      "sha256": "1218229f2c0e998da34807583473b530abac90feb91d90bee97e7b2c8c4dde42"
+      "sha256": "1453fe23098206899e3fcb6d61af90c9b002516f6de708cc9e0e4cae2686b35a"
     }
   ]
 }

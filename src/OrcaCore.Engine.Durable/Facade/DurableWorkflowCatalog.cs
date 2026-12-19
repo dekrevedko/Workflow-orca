@@ -4,6 +4,31 @@ namespace OrcaCore.Engine.Durable;
 
 internal sealed partial class DurableWorkflowDefinitionRegistry
 {
+    private IDurableStagedWorkflowDefinition[]? pendingCatalog;
+
+    // A provider can reject a binding. Do not run provider I/O from a service
+    // constructor before the host has even acquired its list of services.
+    internal void StageCatalog(IEnumerable<IDurableStagedWorkflowDefinition> definitions)
+    {
+        if (BindDefinitions is null) InstallStagedBatch(definitions);
+        else pendingCatalog = definitions.ToArray();
+    }
+
+    internal void EnsureCatalogInstalled()
+    {
+        lock (catalogGate)
+        {
+            if (pendingCatalog is not { } batch) return;
+            pendingCatalog = null; // Installation calls back through Register.
+            try { InstallStagedBatch(batch); }
+            catch
+            {
+                pendingCatalog = batch;
+                throw;
+            }
+        }
+    }
+
     internal void InstallStagedBatch(IEnumerable<IDurableStagedWorkflowDefinition> stagedDefinitions)
     {
         ArgumentNullException.ThrowIfNull(stagedDefinitions);
@@ -15,7 +40,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
                 nameof(stagedDefinitions));
         }
 
-        lock (gate)
+        lock (catalogGate)
         {
             var candidates = new Dictionary<DefinitionKey, IDurableStagedWorkflowDefinition>();
             foreach (var definition in staged)
@@ -37,6 +62,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
                 if (registrations.TryGetValue(key, out var existing))
                 {
                     if (existing.Fingerprint.Equals(definition.DefinitionFingerprint) &&
+                        existing.StateType == definition.RuntimeStateType &&
                         definition.HandleType.IsInstanceOfType(existing.Handle))
                     {
                         continue;
@@ -48,6 +74,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
                 if (candidates.TryGetValue(key, out var earlier))
                 {
                     if (earlier.DefinitionFingerprint.Equals(definition.DefinitionFingerprint) &&
+                        earlier.RuntimeStateType == definition.RuntimeStateType &&
                         earlier.HandleType == definition.HandleType)
                     {
                         continue;
@@ -59,7 +86,12 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
                 candidates.Add(key, definition);
             }
 
-            foreach (var definition in candidates.Values)
+            var batch = candidates.Values.ToArray();
+            if (BindDefinitions?.Invoke(batch.Select(d =>
+                    (d.DefinitionId.Value, d.DefinitionVersion.Value, d.DefinitionFingerprint.Value)).ToArray()) is { } conflict)
+                throw StagedRegistrationConflict(batch[conflict.Index], new DefinitionFingerprint(conflict.Existing));
+
+            foreach (var definition in batch)
             {
                 definition.Install(this);
             }
@@ -94,6 +126,7 @@ internal interface IDurableStagedWorkflowDefinition
     DefinitionVersion DefinitionVersion { get; }
     DefinitionFingerprint DefinitionFingerprint { get; }
     Type HandleType { get; }
+    Type RuntimeStateType { get; }
     object RuntimeDefinition { get; }
     void Install(DurableWorkflowDefinitionRegistry registry);
 }
@@ -112,6 +145,7 @@ internal sealed class DurableStagedWorkflowDefinition<TInput> : IDurableStagedWo
     public DefinitionVersion DefinitionVersion => definition.DefinitionVersion;
     public DefinitionFingerprint DefinitionFingerprint => definition.DefinitionFingerprint;
     public Type HandleType => typeof(DurableDefinitionHandle<TInput>);
+    public Type RuntimeStateType => global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.RuntimeStateType(definition);
     public object RuntimeDefinition { get; }
 
     public void Install(DurableWorkflowDefinitionRegistry registry) =>
@@ -132,6 +166,7 @@ internal sealed class DurableStagedWorkflowDefinition<TInput, TOutput> : IDurabl
     public DefinitionVersion DefinitionVersion => definition.DefinitionVersion;
     public DefinitionFingerprint DefinitionFingerprint => definition.DefinitionFingerprint;
     public Type HandleType => typeof(DurableDefinitionHandle<TInput, TOutput>);
+    public Type RuntimeStateType => global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.RuntimeStateType(definition);
     public object RuntimeDefinition { get; }
 
     public void Install(DurableWorkflowDefinitionRegistry registry) =>

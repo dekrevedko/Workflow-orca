@@ -31,8 +31,11 @@ internal static class FixedWorkflowValueCodec
 
     internal static bool IsSupportedDeclaredType(Type declaredType)
     {
-        if (!IsSupportedDeclaredShape(declaredType)) return false;
-        try { _ = global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.ResolveContract(declaredType); }
+        try
+        {
+            if (!IsSupportedDeclaredShape(declaredType)) return false;
+            _ = global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.ResolveContract(declaredType);
+        }
         catch (global::OrcaCore.Internal.WorkflowJsonContractException) { return false; }
         return true;
     }
@@ -144,6 +147,14 @@ internal static class FixedWorkflowValueCodec
             if (IsCollectionLike(type)) return false;
             if (IsLeafType(type) || type == typeof(global::OrcaCore.WorkflowFailure) ||
                 type == typeof(global::OrcaCore.FailureOccurrence) || type == typeof(global::OrcaCore.AuthoredLocation)) return true;
+            // Tuple fields are absent even from generated JSON member lists.
+            if (type.IsValueType && type.IsGenericType && typeof(System.Runtime.CompilerServices.ITuple).IsAssignableFrom(type))
+                throw OmittedField(type, "Item1");
+            // A trimmed JIT can generate code even when reflection metadata
+            // has been removed. Only inspect fields when both features exist.
+            if (JsonSerializer.IsReflectionEnabledByDefault &&
+                global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.DynamicCodeEnabled)
+                _ = DeclaredJsonMembers(type);
             System.Text.Json.Serialization.Metadata.JsonTypeInfo info;
             try { info = options.GetTypeInfo(type); }
             catch (NotSupportedException) { return true; } // ResolveContract supplies SFE-TYPE-003; never discover missing members.
@@ -216,6 +227,7 @@ internal static class FixedWorkflowValueCodec
                 return true;
             }
 
+            var members = DeclaredJsonMembers(declaredType);
             foreach (var derivedType in declaredType
                          .GetCustomAttributes<JsonDerivedTypeAttribute>(inherit: false)
                          .Select(attribute => attribute.DerivedType))
@@ -226,33 +238,10 @@ internal static class FixedWorkflowValueCodec
                 }
             }
 
-            foreach (var property in declaredType.GetProperties(
-                         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            foreach (var (member, memberType) in members)
             {
-                if (!IsSerializedProperty(property))
-                {
-                    continue;
-                }
-
-                if (!HasOnlyProductOwnedConverter(property, declaredType) ||
-                    !IsSupportedDeclaredType(property.PropertyType, activeTypes))
-                {
-                    return false;
-                }
-            }
-
-            foreach (var field in declaredType.GetFields(
-                         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
-            {
-                if (field.GetCustomAttribute<JsonIncludeAttribute>(inherit: false) is null ||
-                    field.GetCustomAttribute<JsonIgnoreAttribute>(inherit: false)?.Condition ==
-                    JsonIgnoreCondition.Always)
-                {
-                    continue;
-                }
-
-                if (!HasOnlyProductOwnedConverter(field, declaredType) ||
-                    !IsSupportedDeclaredType(field.FieldType, activeTypes))
+                if (!HasOnlyProductOwnedConverter(member, declaredType) ||
+                    !IsSupportedDeclaredType(memberType, activeTypes))
                 {
                     return false;
                 }
@@ -265,6 +254,52 @@ internal static class FixedWorkflowValueCodec
             activeTypes.Remove(declaredType);
         }
     }
+
+    // Compare the declared contract before serialization. Byte replay cannot
+    // expose a member lost on both writes. Walk each level for private includes
+    // and hidden members, collapsing only real overrides (including ignored ones).
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("JIT workflow member discovery needs untrimmed member metadata.")]
+    private static List<(MemberInfo Member, Type Type)> DeclaredJsonMembers(Type type)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public |
+            BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        var members = new List<(MemberInfo, Type)>();
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var getters = new HashSet<MethodInfo>();
+        for (var owner = type; owner is not null && owner != typeof(object); owner = owner.BaseType)
+        {
+            foreach (var property in owner.GetProperties(flags))
+            {
+                if (property.GetMethod is { IsVirtual: true } getter && !getters.Add(getter.GetBaseDefinition()))
+                    continue;
+                if (IsSerializedProperty(property)) Add(property, property.PropertyType);
+            }
+
+            foreach (var field in owner.GetFields(flags))
+            {
+                if (field.GetCustomAttribute<JsonIgnoreAttribute>(inherit: false)?.Condition == JsonIgnoreCondition.Always)
+                    continue;
+                if (field.IsDefined(typeof(JsonIncludeAttribute), inherit: false))
+                    Add(field, field.FieldType);
+                else if (field.IsPublic)
+                    throw OmittedField(owner, field.Name);
+            }
+        }
+
+        return members;
+
+        void Add(MemberInfo member, Type memberType)
+        {
+            var name = member.GetCustomAttribute<JsonPropertyNameAttribute>(inherit: false)?.Name ?? member.Name;
+            if (!names.Add(name))
+                throw new global::OrcaCore.Internal.WorkflowJsonContractException("SFE-TYPE-002",
+                    $"Members of '{type.FullName}' share JSON name '{name}'. Assign distinct names with [JsonPropertyName].");
+            members.Add((member, memberType));
+        }
+    }
+
+    private static global::OrcaCore.Internal.WorkflowJsonContractException OmittedField(Type type, string member) =>
+        new("SFE-TYPE-002", $"Public field '{type.FullName}.{member}' is omitted by {Format}. Use a property or [JsonInclude].");
 
     private static bool HasOnlyProductOwnedConverter(MemberInfo member, Type owningType)
     {
@@ -290,6 +325,34 @@ internal static class FixedWorkflowValueCodec
 
         return property.GetMethod?.IsPublic == true ||
                property.GetCustomAttribute<JsonIncludeAttribute>(inherit: false) is not null;
+    }
+
+    // Preserve ordinal identity when values cross a UTF-8 storage or JSON boundary.
+    internal static bool IsWellFormedUtf16(ReadOnlySpan<char> text)
+    {
+        while (true)
+        {
+            var i = text.IndexOfAnyInRange('\uD800', '\uDFFF');
+            if (i < 0) return true;
+            if (i + 1 >= text.Length || !char.IsSurrogatePair(text[i], text[i + 1])) return false;
+            text = text[(i + 2)..];
+        }
+    }
+
+    // System.Text.Json replaces unpaired surrogates before byte replay can see them.
+    // Reject them before serialization, including strings used as dictionary keys.
+    private static void ValidateText(string? text)
+    {
+        if (text is not null && !IsWellFormedUtf16(text))
+            throw new NotSupportedException($"Unpaired UTF-16 surrogate in a workflow value for {Format}.");
+    }
+
+    private static void ValidateTextLeaf(object value)
+    {
+        if (value is string text) ValidateText(text);
+        else if (value is Uri uri) ValidateText(uri.OriginalString);
+        else if (value is char character && char.IsSurrogate(character))
+            throw new NotSupportedException($"A surrogate cannot round-trip as a single character through {Format}.");
     }
 
     private static void ValidateGraph(
@@ -318,6 +381,8 @@ internal static class FixedWorkflowValueCodec
 
         if (value is global::OrcaCore.FailureOccurrence occurrence)
         {
+            if (occurrence is global::OrcaCore.FailureOccurrence.Branch branch)
+                ValidateText(branch.BranchId.Value);
             if (occurrence is not (
                     global::OrcaCore.FailureOccurrence.Root or
                     global::OrcaCore.FailureOccurrence.Branch or
@@ -403,6 +468,7 @@ internal static class FixedWorkflowValueCodec
 
         if (IsLeafType(runtimeType) || !inspectProperties)
         {
+            ValidateTextLeaf(value);
             return;
         }
 
@@ -568,6 +634,9 @@ internal static class FixedWorkflowValueCodec
 
         try
         {
+            ValidateText(failure.Code);
+            ValidateText(failure.Message);
+            ValidateText(failure.ExceptionType);
             ValidateGraph(
                 failure.AuthoredLocation,
                 typeof(global::OrcaCore.AuthoredLocation),
@@ -600,7 +669,10 @@ internal static class FixedWorkflowValueCodec
             property.Get = owner =>
             {
                 var value = getter(owner);
-                if (value is not null && (!leaf || value.GetType() != valueType))
+                if (value is null) return null;
+                if (leaf && value.GetType() == valueType)
+                    ValidateTextLeaf(value);
+                else
                     ValidateGraph(value, declaredType, new HashSet<object>(ReferenceEqualityComparer.Instance), inspectProperties: false);
                 return value;
             };

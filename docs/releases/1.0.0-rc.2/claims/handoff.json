@@ -1,0 +1,102 @@
+{
+  "source": "04d0f3fb8e95e8bad91e4312ffed04ec13a32299",
+  "rounds": [
+    {
+      "trials": 9,
+      "passed": 8,
+      "failed": 1,
+      "diagnostic": false,
+      "trialsSha256": "67f9409d6c38736cb943cbe7c76b7b0cfbb99a1a58381d2cacf20c44baa1aea3"
+    },
+    {
+      "trials": 35,
+      "passed": 35,
+      "failed": 0,
+      "diagnostic": true,
+      "trialsSha256": "5d09cabb14b880c4421ae59236f17acf3d6a4b4bc9bb92b5bd182ebe9f693b66"
+    },
+    {
+      "trials": 100,
+      "passed": 100,
+      "failed": 0,
+      "diagnostic": true,
+      "trialsSha256": "aa63c2314820a86d0fdf6ffb3ceb8bdff0e7771bb5bb8f9b4c74c8c502eb57a8"
+    },
+    {
+      "trials": 20,
+      "passed": 20,
+      "failed": 0,
+      "diagnostic": false,
+      "trialsSha256": "c3e52a2242dc85bfc762460d88a3314b6e18d3e39a4190a7b4bee981f2770dc0"
+    }
+  ],
+  "failure": {
+    "receipt": {
+      "source": "04d0f3fb8e95e8bad91e4312ffed04ec13a32299",
+      "image": "sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4",
+      "server": "17.10",
+      "trial": 9,
+      "elapsedMs": 425736,
+      "passed": false,
+      "logSha256": "B154AAF9E5D431B0924FCFD19B4908ED543BB5316B02022468ECC4EF5DC748B8"
+    },
+    "stages": [
+      {
+        "stage": "competing",
+        "observations": {
+          "schema": "orca_pilot_a2f6d447ef6d41b9b581ad42d1b3b9b6",
+          "originalPid": 100324,
+          "survivorPid": 37968,
+          "runs": [
+            {
+              "Number": 40,
+              "runId": "01a28b0c-94a7-7708-9d3a-dbe2cd8de4e8",
+              "child": "1d2989ae-d858-fd80-7f4a-5e33313a6c40"
+            },
+            {
+              "Number": 41,
+              "runId": "01a28b0c-a81f-7a0c-89de-b68c25d25693",
+              "child": "d8990c11-5bff-0232-d802-461c219aba8f"
+            },
+            {
+              "Number": 42,
+              "runId": "01a28b0c-a820-70df-872a-97473723770f",
+              "child": "c83256da-330e-894f-4327-fca3cf27f1ac"
+            }
+          ],
+          "reserved": 1,
+          "queued": 2,
+          "Wait": "01a28b0c-a573-790a-93c5-d653df6db040",
+          "Ticket": "01a28b0ca4d57883b72fa658d772054c",
+          "ProviderGeneration": 1
+        }
+      },
+      {
+        "stage": "crash-reopened",
+        "observations": {
+          "stoppedPid": 100324,
+          "survivorPid": 37968,
+          "runId": "01a28b0c-94a7-7708-9d3a-dbe2cd8de4e8",
+          "child": "1d2989ae-d858-fd80-7f4a-5e33313a6c40",
+          "Wait": "01a28b0c-a573-790a-93c5-d653df6db040",
+          "Ticket": "01a28b0ca4d57883b72fa658d772054c",
+          "ProviderGeneration": 1,
+          "reserved": 1,
+          "queued": 2
+        }
+      },
+      {
+        "stage": "survivor-completed",
+        "observations": {
+          "runId": "01a28b0c-94a7-7708-9d3a-dbe2cd8de4e8",
+          "child": "1d2989ae-d858-fd80-7f4a-5e33313a6c40",
+          "Number": 42,
+          "EnteredPid": 100324,
+          "ResumedPid": 37968,
+          "crashToTerminalMs": 10064.5927
+        }
+      }
+    ],
+    "exception": "Unhandled exception. System.TimeoutException: Pilot timed out awaiting one protected child waiting with an exact held ticket."
+  }
+}

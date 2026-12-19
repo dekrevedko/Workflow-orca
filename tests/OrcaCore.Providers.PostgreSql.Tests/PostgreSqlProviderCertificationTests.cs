@@ -986,6 +986,39 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
 
 
     [Fact]
+    public async Task Issue86_RejectsTheEarlierJournalWithoutModifyingItsPendingRoute()
+    {
+        const string previousDigest = "09b689c3886cfebc4be682c404f27104721eda4a893e0bb65e64146e61f8f000";
+        var token = TestContext.Current.CancellationToken;
+        await using var connection = new NpgsqlConnection(container.GetConnectionString());
+        await connection.OpenAsync(token);
+        await using var create = new NpgsqlCommand("create schema previous; set search_path to previous", connection);
+        await create.ExecuteNonQueryAsync(token);
+        var journal = PostgreSqlWorkflowStoreMigrations.Journal;
+        await using var seed = new NpgsqlCommand(journal.EnsureJournalSql + "; " + """
+            insert into orcacore_schema_migrations (migration_id, content_hash, applied_at)
+                values ('001_initial', @digest, now());
+            create table orcacore_inbox_routes (route_key text primary key, revision bigint not null);
+            insert into orcacore_inbox_routes values ('old-route', 72);
+            """, connection);
+        seed.Parameters.AddWithValue("digest", previousDigest);
+        await seed.ExecuteNonQueryAsync(token);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            global::OrcaCore.Providers.PostgreSql.Internal.RelationalMigrationRunner.ApplyAsync(
+                connection, journal, PostgreSqlWorkflowStoreMigrations.All, token));
+        Assert.Contains("content has changed", error.Message, StringComparison.Ordinal);
+        await using var read = new NpgsqlCommand(
+            """
+            select revision from orcacore_inbox_routes where route_key='old-route'
+                and (select content_hash from orcacore_schema_migrations) = @digest
+                and to_regclass('previous.orcacore_inbox') is null
+            """, connection);
+        read.Parameters.AddWithValue("digest", previousDigest);
+        Assert.Equal(72L, await read.ExecuteScalarAsync(token));
+    }
+
+    [Fact]
     public async Task InitializeAsync_AppliesRelationalSqlMigrations()
     {
         var initialMigrationId = await ScalarAsync<string>(

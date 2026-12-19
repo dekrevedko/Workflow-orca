@@ -72,6 +72,9 @@ internal sealed class DagRunSqlStore(
         await using var outbox = Command(connection, transaction,
             "select (kind='dag-run-ready-v1' and recipient_host_id is not null),state,count(*) from orcacore_outbox " +
             "where kind in ('dag-child-start-v1','dag-child-join-v1','dag-child-cancel-v1','dag-run-ready-v1') " +
+            // Only these four states contribute to a gauge. Let PostgreSQL use
+            // its state index instead of grouping all settled dispatch history.
+            "and state in ('Pending','Retryable','Claimed','Poisoned') " +
             "group by (kind='dag-run-ready-v1' and recipient_host_id is not null),state");
         await using var rows = await outbox.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await rows.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -93,10 +96,15 @@ internal sealed class DagRunSqlStore(
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
-        await ExecuteAsync(connection, transaction,
-            $"update {Table("dag_runs")} set is_stuck=case when state in ('Running','CancellationRequested','IntegrityFault') " +
+        // A PostgreSQL UPDATE creates a new row version even when the value
+        // stays the same. Compare in the statement so both setting and clearing
+        // a flag remain atomic with the original eligibility check.
+        var flag = "case when state in ('Running','CancellationRequested','IntegrityFault') " +
             $"and last_progress_at<=@cutoff and exists (select 1 from {Table("dag_run_nodes")} n where n.run_id={Table("dag_runs")}.run_id and n.state='Ready') " +
-            $"then {(sqlServer ? "1" : "true")} else {(sqlServer ? "0" : "false")} end",
+            $"then {(sqlServer ? "1" : "true")} else {(sqlServer ? "0" : "false")} end";
+        var filter = sqlServer ? "" : $" where is_stuck <> ({flag})";
+        await ExecuteAsync(connection, transaction,
+            $"update {Table("dag_runs")} set is_stuck={flag}{filter}",
             cancellationToken, ("cutoff", request.ObservedAt.Subtract(request.StuckThreshold))).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }

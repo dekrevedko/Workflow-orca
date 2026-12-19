@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "sourceTestPath": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableResumeMetadataTests.cs",
-  "sourceTestSha256": "f994e0fb857c0046321f66f306b36c19f002550b28c11d92772cfb9d82bc3f5b",
-  "expectedCount": 46,
+  "sourceTestSha256": "1f810221efb9a054308998065436fd597d2c4cc6663fd91f39e664380320ff8e",
+  "expectedCount": 51,
   "names": [
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.ActualOldWriterBytes_ReplayMatchedTailOrMaterializedPendingWithoutInventingOriginalFields(label: \"dynamic\", materialized: False)",
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.ActualOldWriterBytes_ReplayMatchedTailOrMaterializedPendingWithoutInventingOriginalFields(label: \"dynamic\", materialized: True)",
@@ -13,6 +13,7 @@
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.EnteredRetry_ConsumesBeforeParkingAndKeepsOperationIdentity(dynamic: False, seconds: 60)",
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.EnteredRetry_ConsumesBeforeParkingAndKeepsOperationIdentity(dynamic: True, seconds: 0)",
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.EnteredRetry_ConsumesBeforeParkingAndKeepsOperationIdentity(dynamic: True, seconds: 60)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.Issue84_OwnerCommittedAfterEmptyProjectionReadFencesStaleRegistration",
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.KernelMatchWithoutInboundEnvelope_UsesRegisteredWaitAndStoredMatchTime",
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.OrdinaryDelay_PreservesPendingMetadataUntilItsEligibleConsumer(dynamic: False)",
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.OrdinaryDelay_PreservesPendingMetadataUntilItsEligibleConsumer(dynamic: True)",
@@ -48,6 +49,10 @@
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.Publication_UsesConsumedEventIdentityRatherThanItsOriginalCause(hasCause: True)",
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.QueuedThrottle_PreservesExactPendingMetadataUntilActualDispatch(dynamic: False)",
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.QueuedThrottle_PreservesExactPendingMetadataUntilActualDispatch(dynamic: True)",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.RolloverConsumesOnlyMatchedApprovalAndRetainsOriginalTimer",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.StructuralBoundary_PreservesPaymentUntilFirstBusinessStepAfterReplacement(boundary: \"grant\")",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.StructuralBoundary_PreservesPaymentUntilFirstBusinessStepAfterReplacement(boundary: \"publish\")",
+    "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.StructuralBoundary_PreservesPaymentUntilFirstBusinessStepAfterReplacement(boundary: \"queue\")",
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.TypedBytesOnPayloadlessWait_DoNotAuthorizeEvenTheirActualInboundType(dynamic: False)",
     "OrcaCore.Engine.Durable.Tests.Driver.DurableResumeMetadataTests.TypedBytesOnPayloadlessWait_DoNotAuthorizeEvenTheirActualInboundType(dynamic: True)"
   ]

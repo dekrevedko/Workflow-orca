@@ -540,8 +540,8 @@
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs",
       "edits": [
         {
-          "before": "                            LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined),\n                            LeaseQuarantinedAt = releasedAt\n",
-          "after": "                            LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined)\n"
+          "before": "                                LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined),\n                                LeaseQuarantinedAt = releasedAt\n",
+          "after": "                                LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined)\n"
         }
       ],
       "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",

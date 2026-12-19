@@ -109,13 +109,13 @@ public static partial class ResourceSettlementCertification
             var view = new ManagementReceiptView(f.Pools, ownerToken)
             { PoolSample = pools.Select(pool => pool with { HeldTickets = pool.HeldTickets.Select(row => row.TicketId == y.TicketId ? foreign : row).ToArray() }).ToArray() };
             await using var observedReader = ManagementRoot(f, services, events, queryPools: view);
-            var get = await ReadManagementAsync(f, observedReader, ownerToken, "R07-foreign-current-ticket-" + field, observedEvents: events);
-            AssertManagementGroup(get, marked, "R07.ImmutableTicketMatchOwnsReviewMark:" + field);
+            await ReadManagementAsync(f, observedReader, ownerToken, "R07-foreign-current-ticket-" + field,
+                observedEvents: events, reviewedGroup: (marked, "R07.ImmutableTicketMatchOwnsReviewMark:" + field));
             Assert.Equal(2, view.PoolSampleReads);
             TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R07-foreign-current-ticket-consumed", field, originalY = y, foreign, view.PoolSampleReads }));
         }
-        AssertManagementGroup(await ReadManagementAsync(f, reader, ownerToken, "R07-genuine-current-ticket-view-restored"), marked,
-            "R07.GenuineCurrentTicketMarksRestored:");
+        await ReadManagementAsync(f, reader, ownerToken, "R07-genuine-current-ticket-view-restored",
+            reviewedGroup: (marked, "R07.GenuineCurrentTicketMarksRestored:"));
 
         var beforeLoss = await f.CheckpointAsync(); var beforeG = await f.Governance.LoadLatestAsync(f.Partition, f.Ct);
         var release = await f.Pools.ReleaseAsync(new(f.Owner, f.Lease.HolderKey!, f.Clock.Now), f.Ct);

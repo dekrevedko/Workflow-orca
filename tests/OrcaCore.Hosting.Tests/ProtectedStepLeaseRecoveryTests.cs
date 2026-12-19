@@ -173,6 +173,23 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
 
         var instance = await handle.GetInstanceAsync(owner, token);
         Assert.Equal(WorkflowCancellationRequestStatus.Requested, await instance.RequestCancellationAsync(token));
+        if (provider == "PostgreSql")
+        {
+            // The live activity lock prevents cancellation from finalizing.
+            // Returning the step releases that lock but cannot recall a submit
+            // already in flight to the external resource.
+            Assert.Equal(WorkflowInstanceStatus.CancellationRequested, (await CheckpointAsync(host, owner, token)).Status);
+            Assert.Empty((await JournalAsync(host, owner, token)).OfType<WorkflowTerminalEvent>());
+            var pending = (await pools.GetPoolAsync(Pool.Value, token)).Value;
+            Assert.Equal(original, Assert.Single(pending.HeldTickets));
+            Assert.Equal(waiting.WaiterId, Assert.Single(pending.QueuedWaiters).WaiterId);
+            Assert.False((await pools.GetReleaseEvidenceAsync(occurrence, token)).HasValue);
+            Assert.Empty(await resource.ReadAsync(token));
+            await worker.ReturnStepAsync(token);
+            // This fixture deliberately runs without background pumps.
+            if ((await CheckpointAsync(host, owner, token)).Status == WorkflowInstanceStatus.CancellationRequested)
+                Assert.Equal(WorkflowCancellationRequestStatus.AlreadyRequested, await instance.RequestCancellationAsync(token));
+        }
         var cancelled = await CheckpointAsync(host, owner, token);
         Assert.Equal(WorkflowInstanceStatus.Cancelled, cancelled.Status);
         var journal = await JournalAsync(host, owner, token);

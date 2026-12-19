@@ -1,4 +1,4 @@
-name: Publish prerelease
+name: Publish OrcaCore
 
 on:
   push:
@@ -6,21 +6,26 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Prerelease NuGet version (for example 0.1.0-preview.1)"
+        description: "Prerelease version or approved 1.0.0"
         required: true
         type: string
+      promotion-sha256:
+        description: "Stable only. SHA-256 of the approved promotion.json on master"
+        required: false
+        type: string
+        default: ""
       source-commit:
-        description: "Exact commit already in master to build for a full release"
+        description: "Optional master commit for a prerelease build only"
         required: false
         type: string
         default: ""
       nuget-only:
-        description: "Publish an existing GitHub prerelease to NuGet.org without rebuilding it"
+        description: "Publish an existing GitHub release to NuGet.org without rebuilding it"
         required: false
         default: false
         type: boolean
       github-packages-only:
-        description: "Publish an existing GitHub prerelease to GitHub Packages without rebuilding it"
+        description: "Publish an existing GitHub release to GitHub Packages without rebuilding it"
         required: false
         default: false
         type: boolean
@@ -43,7 +48,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Require a prerelease version
+      - name: Validate release channel, source and stable approval
         id: version
         shell: pwsh
         env:
@@ -52,6 +57,7 @@ jobs:
           NUGET_ONLY: ${{ inputs.nuget-only }}
           GITHUB_PACKAGES_ONLY: ${{ inputs.github-packages-only }}
           SOURCE_REF: ${{ github.ref }}
+          PROMOTION_SHA256: ${{ inputs.promotion-sha256 }}
           REQUESTED_SOURCE: ${{ inputs.source-commit || '' }}
         run: |
           $ErrorActionPreference = 'Stop'
@@ -62,10 +68,14 @@ jobs:
             throw 'Existing-release publication must run from master.'
           }
           if ($env:RELEASE_TAG) { $env:PACKAGE_VERSION = $env:RELEASE_TAG.Substring(1) }
-          if ($env:PACKAGE_VERSION -cnotmatch '^\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*$') {
-            throw 'This implementation only publishes prerelease versions.'
-          }
           $source = $env:GITHUB_SHA
+          if ($env:PACKAGE_VERSION -ceq '1.0.0') {
+            if ($env:REQUESTED_SOURCE) { throw 'Stable promotion takes its source from the approved build record.' }
+            $source = & python -B eng/stable/promote.py validate
+            if ($LASTEXITCODE -ne 0 -or $source -cnotmatch '^[a-f0-9]{40}$') { throw 'Stable approval failed.' }
+          } elseif ($env:PROMOTION_SHA256 -or $env:PACKAGE_VERSION -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*\z') {
+            throw 'Expected a prerelease or approved 1.0.0.'
+          }
           if ($env:REQUESTED_SOURCE) {
             if ($env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:SOURCE_REF -cne 'refs/heads/master' -or
                 $env:NUGET_ONLY -eq 'true' -or $env:GITHUB_PACKAGES_ONLY -eq 'true' -or
@@ -83,7 +93,7 @@ jobs:
 
   ci:
     needs: validate
-    if: ${{ !inputs.nuget-only && !inputs.github-packages-only }}
+    if: ${{ needs.validate.outputs.version != '1.0.0' && !inputs.nuget-only && !inputs.github-packages-only }}
     uses: ./.github/workflows/ci.yml
     with:
       package-version: ${{ needs.validate.outputs.version }}
@@ -91,7 +101,7 @@ jobs:
 
   native:
     needs: [validate, ci]
-    if: ${{ !inputs.nuget-only && !inputs.github-packages-only }}
+    if: ${{ needs.validate.outputs.version != '1.0.0' && !inputs.nuget-only && !inputs.github-packages-only }}
     uses: ./.github/workflows/ephemeral-native-support.yml
     with:
       package-version: ${{ needs.validate.outputs.version }}
@@ -100,7 +110,7 @@ jobs:
 
   publish:
     needs: [validate, ci, native]
-    if: ${{ always() && !cancelled() && needs.ci.result == 'success' && needs.native.result == 'success' && needs.native.outputs.qualified == 'true' }}
+    if: ${{ always() && !cancelled() && needs.validate.outputs.version != '1.0.0' && needs.ci.result == 'success' && needs.native.result == 'success' && needs.native.outputs.qualified == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -154,6 +164,40 @@ jobs:
             --target "$SOURCE_COMMIT" --prerelease --title "OrcaCore $PACKAGE_VERSION" \
             --notes-file "$notes" --generate-notes
 
+  promote:
+    name: Promote the approved stable archive without rebuilding
+    needs: validate
+    if: ${{ needs.validate.outputs.version == '1.0.0' && !inputs.nuget-only && !inputs.github-packages-only }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      PACKAGE_VERSION: ${{ needs.validate.outputs.version }}
+      SOURCE_COMMIT: ${{ needs.validate.outputs.source-commit }}
+      PROMOTION_SHA256: ${{ inputs.promotion-sha256 }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch the original CI archive and verify qualification
+        run: python -B eng/stable/promote.py download
+      - name: Check every package against the approved source and manifest
+        shell: pwsh
+        run: ./eng/Test-ReleasePackages.ps1 -Version $env:PACKAGE_VERSION -SourceCommit $env:SOURCE_COMMIT -PackageDirectory packages
+      - name: Create the stable GitHub release
+        run: |
+          set -euo pipefail
+          if git show-ref --verify --quiet refs/tags/v1.0.0; then
+            echo "Stable tag already exists. Verify it before any registry dispatch." >&2
+            exit 1
+          fi
+          gh release create v1.0.0 packages/*.nupkg packages/SHA256SUMS \
+            --target "$SOURCE_COMMIT" --latest --title "OrcaCore 1.0.0" \
+            --notes-file docs/releases/1.0.0/release-notes.md
+
   nuget:
     name: Publish and verify NuGet.org packages
     needs: [validate, ci, publish]
@@ -181,6 +225,7 @@ jobs:
         id: release
         shell: pwsh
         env:
+          PROMOTION_SHA256: ${{ inputs.promotion-sha256 }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PACKAGE_VERSION: ${{ needs.validate.outputs.version }}
@@ -189,16 +234,22 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:NUGET_USER)) {
             throw 'Set repository variable NUGET_USER and create the NuGet.org trusted publishing policy. See docs/nuget-publishing.md.'
           }
+          $stable = $env:PACKAGE_VERSION -ceq '1.0.0'
           $tag = "v$env:PACKAGE_VERSION"
           $release = & gh release view $tag --json tagName,isDraft,isPrerelease | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot read the GitHub prerelease.' }
-          if ($release.tagName -cne $tag -or $release.isDraft -or -not $release.isPrerelease) {
-            throw 'Only a published GitHub prerelease can be sent to NuGet.org.'
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read the GitHub release.' }
+          if ($release.tagName -cne $tag -or $release.isDraft -or $release.isPrerelease -eq $stable) {
+            throw 'Only a published GitHub release in the expected channel can be sent to NuGet.org.'
           }
           & gh release download $tag --dir packages --pattern '*.nupkg' --pattern SHA256SUMS
           if ($LASTEXITCODE -ne 0) { throw 'Cannot download the release packages.' }
           $sourceCommit = & git rev-parse "$tag^{commit}"
           if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the release tag.' }
+          if ($stable) {
+            $env:SOURCE_COMMIT = $sourceCommit
+            python -B eng/stable/promote.py registry
+            if ($LASTEXITCODE -ne 0) { throw 'Stable manifest or source differs from approval.' }
+          }
           ./eng/Test-ReleasePackages.ps1 -Version $env:PACKAGE_VERSION -SourceCommit $sourceCommit -PackageDirectory packages
           "source-commit=$sourceCommit" >> $env:GITHUB_OUTPUT
 
@@ -224,7 +275,11 @@ jobs:
           SOURCE_COMMIT: ${{ steps.release.outputs.source-commit }}
         run: |
           ./eng/Wait-NuGetPackages.ps1 -Version $env:PACKAGE_VERSION -SourceCommit $env:SOURCE_COMMIT
-          ./eng/Test-Packages.ps1 -Version $env:PACKAGE_VERSION -NuGetOrg
+          if ($env:PACKAGE_VERSION -ceq '1.0.0') {
+            ./eng/Test-Packages.ps1 -Version $env:PACKAGE_VERSION -NuGetOrg -ExpectedReleaseDirectory packages
+          } else {
+            ./eng/Test-Packages.ps1 -Version $env:PACKAGE_VERSION -NuGetOrg
+          }
           "## NuGet.org packages are available" >> $env:GITHUB_STEP_SUMMARY
           $contract = Get-Content -Raw tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json | ConvertFrom-Json
           foreach ($package in $contract.packages) {
@@ -255,21 +310,28 @@ jobs:
       - name: Download and verify the existing release
         shell: pwsh
         env:
+          PROMOTION_SHA256: ${{ inputs.promotion-sha256 }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PACKAGE_VERSION: ${{ needs.validate.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
+          $stable = $env:PACKAGE_VERSION -ceq '1.0.0'
           $tag = "v$env:PACKAGE_VERSION"
           $release = & gh release view $tag --json tagName,isDraft,isPrerelease | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot read the GitHub prerelease.' }
-          if ($release.tagName -cne $tag -or $release.isDraft -or -not $release.isPrerelease) {
-            throw 'Only a published GitHub prerelease can be sent to GitHub Packages.'
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read the GitHub release.' }
+          if ($release.tagName -cne $tag -or $release.isDraft -or $release.isPrerelease -eq $stable) {
+            throw 'Only a published GitHub release in the expected channel can be sent to GitHub Packages.'
           }
           & gh release download $tag --dir packages --pattern '*.nupkg' --pattern SHA256SUMS
           if ($LASTEXITCODE -ne 0) { throw 'Cannot download the release packages.' }
           $sourceCommit = & git rev-parse "$tag^{commit}"
           if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the release tag.' }
+          if ($stable) {
+            $env:SOURCE_COMMIT = $sourceCommit
+            python -B eng/stable/promote.py registry
+            if ($LASTEXITCODE -ne 0) { throw 'Stable manifest or source differs from approval.' }
+          }
           & git merge-base --is-ancestor $sourceCommit origin/master
           if ($LASTEXITCODE -ne 0) { throw 'The release source must be merged into master.' }
           ./eng/Test-ReleasePackages.ps1 -Version $env:PACKAGE_VERSION -SourceCommit $sourceCommit -PackageDirectory packages

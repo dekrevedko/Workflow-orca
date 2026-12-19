@@ -1,5 +1,7 @@
 param(
-    [Parameter(Mandatory)][string] $Version,
+    [Parameter(Mandatory)]
+    [ValidatePattern('\A(?:1\.0\.0|\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)\z')]
+    [string] $Version,
     [Parameter(Mandatory)][string] $SourceCommit,
     [string] $PackageDirectory = 'artifacts/packages'
 )

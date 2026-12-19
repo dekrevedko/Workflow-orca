@@ -72,7 +72,8 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             method.GetParameters()[1].ParameterType == typeof(DefinitionId));
 
     private readonly object gate = new();
-    private readonly SemaphoreSlim startGate = new(1, 1);
+    private readonly object catalogGate = new();
+    internal Func<(Guid Id, int Version, string Fingerprint)[], (int Index, string Existing)?>? BindDefinitions { get; init; }
     private readonly Dictionary<DefinitionKey, Registration> registrations = [];
     private readonly Dictionary<string, StartBinding> starts = new(StringComparer.Ordinal);
     private readonly DurableWorkflowRuntime runtime;
@@ -173,7 +174,8 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         return GetRequiredHandleCore<EphemeralDefinitionHandle<TInput>>(
             reference.DefinitionId,
             reference.DefinitionVersion,
-            reference.DefinitionFingerprint);
+            reference.DefinitionFingerprint,
+            reference.RuntimeStateType);
     }
 
     public EphemeralDefinitionHandle<TInput, TOutput> GetRequiredHandle<TInput, TOutput>(
@@ -183,7 +185,8 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         return GetRequiredHandleCore<EphemeralDefinitionHandle<TInput, TOutput>>(
             reference.DefinitionId,
             reference.DefinitionVersion,
-            reference.DefinitionFingerprint);
+            reference.DefinitionFingerprint,
+            reference.RuntimeStateType);
     }
 
     public DurableDefinitionHandle<TInput> GetRequiredHandle<TInput>(
@@ -193,7 +196,8 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         return GetRequiredHandleCore<DurableDefinitionHandle<TInput>>(
             reference.DefinitionId,
             reference.DefinitionVersion,
-            reference.DefinitionFingerprint);
+            reference.DefinitionFingerprint,
+            reference.RuntimeStateType);
     }
 
     public DurableDefinitionHandle<TInput, TOutput> GetRequiredHandle<TInput, TOutput>(
@@ -203,7 +207,8 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         return GetRequiredHandleCore<DurableDefinitionHandle<TInput, TOutput>>(
             reference.DefinitionId,
             reference.DefinitionVersion,
-            reference.DefinitionFingerprint);
+            reference.DefinitionFingerprint,
+            reference.RuntimeStateType);
     }
 
     private WorkflowRegistrationResult<THandle> RegisterCore<THandle>(
@@ -211,6 +216,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         object runtimeDefinition,
         Type stateType,
         Func<THandle> createHandle)
+        where THandle : class
     {
         var definitionType = publicDefinition.GetType();
         var definitionId = (DefinitionId)definitionType
@@ -236,13 +242,14 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                 new DefinitionHostCompatibilityFailure.MissingDurableResourcePools(missing));
         }
 
-        lock (gate)
+        lock (catalogGate)
         {
+            EnsureCatalogInstalled();
             if (registrations.TryGetValue(key, out var existing))
             {
-                if (existing.Fingerprint.Equals(fingerprint))
+                if (existing.Resolve<THandle>(fingerprint, stateType) is { } registered)
                 {
-                    return new WorkflowRegistrationResult<THandle>.Registered((THandle)existing.Handle);
+                    return new WorkflowRegistrationResult<THandle>.Registered(registered);
                 }
 
                 OrcaCoreDurableDiagnostics.RecordRegistrationConflict();
@@ -252,6 +259,14 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                         definitionVersion,
                         existing.Fingerprint,
                         fingerprint));
+            }
+
+            if (BindDefinitions?.Invoke([(definitionId.Value, definitionVersion.Value, fingerprint.Value)]) is { } conflict)
+            {
+                OrcaCoreDurableDiagnostics.RecordRegistrationConflict();
+                return new WorkflowRegistrationResult<THandle>.Conflict(
+                    global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionRegistrationConflict(
+                        definitionId, definitionVersion, new DefinitionFingerprint(conflict.Existing), fingerprint));
             }
 
             runtime.RegisterDefinition(publicDefinition);
@@ -264,15 +279,17 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
     private THandle GetRequiredHandleCore<THandle>(
         DefinitionId definitionId,
         DefinitionVersion definitionVersion,
-        DefinitionFingerprint definitionFingerprint)
+        DefinitionFingerprint definitionFingerprint,
+        Type stateType)
+        where THandle : class
     {
-        lock (gate)
+        lock (catalogGate)
         {
+            EnsureCatalogInstalled();
             if (registrations.TryGetValue(
                     new DefinitionKey(definitionId, definitionVersion),
                     out var registration) &&
-                registration.Fingerprint.Equals(definitionFingerprint) &&
-                registration.Handle is THandle handle)
+                registration.Resolve<THandle>(definitionFingerprint, stateType) is { } handle)
             {
                 return handle;
             }
@@ -339,114 +356,108 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         var captured = DurableStartInput.Capture(input);
         var inputFingerprint = captured.Fingerprint;
 
-        await startGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        // The provider arbitrates same-key creation. Never hold a facade lock
+        // across driver execution, which can await arbitrary business work.
+        lock (gate)
         {
-            lock (gate)
+            if (starts.TryGetValue(idempotencyKey.Value, out var existing))
             {
-                if (starts.TryGetValue(idempotencyKey.Value, out var existing))
+                if (existing.DefinitionId.Equals(definitionId) &&
+                    existing.DefinitionVersion.Equals(definitionVersion) &&
+                    existing.DefinitionFingerprint.Equals(definitionFingerprint) &&
+                    existing.InputFingerprint.Equals(inputFingerprint))
                 {
-                    if (existing.DefinitionId.Equals(definitionId) &&
-                        existing.DefinitionVersion.Equals(definitionVersion) &&
-                        existing.DefinitionFingerprint.Equals(definitionFingerprint) &&
-                        existing.InputFingerprint.Equals(inputFingerprint))
-                    {
-                        return new StartCoreResult(
-                            new InstanceBinding(
-                                existing.InstanceId,
-                                existing.DefinitionId,
-                                existing.DefinitionVersion,
-                                existing.DefinitionFingerprint,
-                                stateType),
-                            true,
-                            null);
-                    }
-
                     return new StartCoreResult(
-                        null,
-                        false,
-                        global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.StartIdempotencyConflict(
-                            idempotencyKey,
+                        new InstanceBinding(
+                            existing.InstanceId,
                             existing.DefinitionId,
                             existing.DefinitionVersion,
                             existing.DefinitionFingerprint,
-                            existing.InputFingerprint,
-                            definitionId,
-                            definitionVersion,
-                            definitionFingerprint,
-                            inputFingerprint));
+                            stateType),
+                        true,
+                        null);
                 }
-            }
 
-            var task = (Task)StartRuntimeMethod
-                .MakeGenericMethod(stateType)
-                .Invoke(
-                    runtime,
-                    [
-                        idempotencyKey.Value,
-                        definitionId,
-                        definitionVersion,
-                        definitionFingerprint,
-                        captured,
-                        cancellationToken
-                    ])!;
-            await task.ConfigureAwait(false);
-            var result = (DurableFacadeStartResult)task.GetType().GetProperty("Result")!.GetValue(task)!;
-            if (result.ConflictingBinding is { } conflict)
-            {
                 return new StartCoreResult(
                     null,
                     false,
                     global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.StartIdempotencyConflict(
                         idempotencyKey,
-                        conflict.DefinitionId,
-                        conflict.DefinitionVersion,
-                        conflict.DefinitionFingerprint,
-                        conflict.InputFingerprint,
+                        existing.DefinitionId,
+                        existing.DefinitionVersion,
+                        existing.DefinitionFingerprint,
+                        existing.InputFingerprint,
                         definitionId,
                         definitionVersion,
                         definitionFingerprint,
                         inputFingerprint));
             }
+        }
 
-            if (result.ConflictingPendingIntent is { } pendingConflict)
-            {
-                return new StartCoreResult(
-                    null,
-                    false,
-                    global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter
-                        .PendingStartIdempotencyConflict(
-                            idempotencyKey,
-                            pendingConflict,
-                            definitionId,
-                            definitionVersion,
-                            definitionFingerprint,
-                            inputFingerprint));
-            }
-
-            var binding = new InstanceBinding(
-                result.InstanceId ?? throw new InvalidOperationException(
-                    "A successful durable start did not return an instance identity."),
-                definitionId,
-                definitionVersion,
-                definitionFingerprint,
-                stateType);
-            lock (gate)
-            {
-                starts[idempotencyKey.Value] = new StartBinding(
-                    result.InstanceId,
+        var task = (Task)StartRuntimeMethod
+            .MakeGenericMethod(stateType)
+            .Invoke(
+                runtime,
+                [
+                    idempotencyKey.Value,
                     definitionId,
                     definitionVersion,
                     definitionFingerprint,
-                    inputFingerprint);
-            }
-
-            return new StartCoreResult(binding, !result.Created, null);
-        }
-        finally
+                    captured,
+                    cancellationToken
+                ])!;
+        await task.ConfigureAwait(false);
+        var result = (DurableFacadeStartResult)task.GetType().GetProperty("Result")!.GetValue(task)!;
+        if (result.ConflictingBinding is { } conflict)
         {
-            startGate.Release();
+            return new StartCoreResult(
+                null,
+                false,
+                global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.StartIdempotencyConflict(
+                    idempotencyKey,
+                    conflict.DefinitionId,
+                    conflict.DefinitionVersion,
+                    conflict.DefinitionFingerprint,
+                    conflict.InputFingerprint,
+                    definitionId,
+                    definitionVersion,
+                    definitionFingerprint,
+                    inputFingerprint));
         }
+
+        if (result.ConflictingPendingIntent is { } pendingConflict)
+        {
+            return new StartCoreResult(
+                null,
+                false,
+                global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter
+                    .PendingStartIdempotencyConflict(
+                        idempotencyKey,
+                        pendingConflict,
+                        definitionId,
+                        definitionVersion,
+                        definitionFingerprint,
+                        inputFingerprint));
+        }
+
+        var binding = new InstanceBinding(
+            result.InstanceId ?? throw new InvalidOperationException(
+                "A successful durable start did not return an instance identity."),
+            definitionId,
+            definitionVersion,
+            definitionFingerprint,
+            stateType);
+        lock (gate)
+        {
+            starts[idempotencyKey.Value] = new StartBinding(
+                result.InstanceId,
+                definitionId,
+                definitionVersion,
+                definitionFingerprint,
+                inputFingerprint);
+        }
+
+        return new StartCoreResult(binding, !result.Created, null);
     }
 
     private async ValueTask<WorkflowInstanceHandle> GetInstanceAsync(
@@ -498,7 +509,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         }
 
         Registration registration;
-        lock (gate)
+        lock (catalogGate)
         {
             registration = registrations[new DefinitionKey(expectedId, expectedVersion)];
         }
@@ -535,14 +546,28 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
     {
         var snapshot = await GetProjectionAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false);
         var startedAt = await GetStartedAtAsync(binding, cancellationToken).ConfigureAwait(false);
-        var terminal = IsTerminal(snapshot.Status);
         CheckpointWrite? checkpoint = null;
         DurableExecutionEnvelopeV2? envelope = null;
-        if (snapshot.ActiveWaits.Count > 0)
+        while (snapshot.ActiveWaits.Count > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             checkpoint = await GetCheckpointAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false);
-            envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+            // A checkpoint may trail a projection after a non-checkpointing commit.
+            // A newer checkpoint cannot describe the waits in the earlier projection.
+            if (snapshot.StreamVersion is { } version && checkpoint.StreamVersion.Value <= version)
+                break;
+
+            var current = await GetProjectionAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false);
+            if (snapshot.StreamVersion is null && current.StreamVersion is null &&
+                current.Status == snapshot.Status && current.ActiveWaits.SequenceEqual(snapshot.ActiveWaits))
+                break; // Older projections have no revision. Verify the wait set around the read.
+            if (snapshot.StreamVersion is { } previous && current.StreamVersion <= previous)
+                throw new InvalidDataException("The durable projection trails its committed checkpoint.");
+            snapshot = current;
         }
+        if (snapshot.ActiveWaits.Count > 0)
+            envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint!.Payload);
+        var terminal = IsTerminal(snapshot.Status);
 
         return new global::OrcaCore.WorkflowInstanceSnapshot(
             snapshot.InstanceId,
@@ -556,7 +581,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             string.IsNullOrWhiteSpace(snapshot.EndOutcomeName)
                 ? null
                 : WorkflowOutcomeName.Create(snapshot.EndOutcomeName),
-            MapFailure(snapshot),
+            await ReadFailureAsync(snapshot, cancellationToken).ConfigureAwait(false),
             snapshot.ActiveWaits
                 .Select(wait => MapWait(wait, checkpoint!, envelope!))
                 .OfType<global::OrcaCore.ActiveWaitSnapshot>()
@@ -686,7 +711,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
 
         return new WorkflowOutputResult<TOutput>.Unavailable(
             snapshot.Status,
-            MapFailure(snapshot));
+            await ReadFailureAsync(snapshot, cancellationToken).ConfigureAwait(false));
     }
 
     private async ValueTask<TOutput> WaitForOutputAsync<TOutput>(
@@ -829,14 +854,48 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             FailureProvenance.LocationFromCompilerPath(obligation.AuthoredPath),
             WorkflowEventContract.Create(
                 EventName.Create(wait.EventName),
-                new EventContractVersion(checkpointWait?.EventContractVersion ?? 1)),
+                new EventContractVersion(checkpointWait?.EventContractVersion ?? wait.EventContractVersion)),
             wait.CorrelationId,
             wait.RegisteredAt,
             deadline);
     }
 
-    private static WorkflowFailure? MapFailure(ProjectionSnapshot snapshot)
+    private async ValueTask<WorkflowFailure?> ReadFailureAsync(
+        ProjectionSnapshot snapshot, CancellationToken cancellationToken)
     {
+        // Parked continuations expose retry diagnostics only on the operational projection.
+        if (!IsTerminal(snapshot.Status))
+            return null;
+
+        // The summary is for display. Only the matching terminal checkpoint can
+        // identify a failed item, preserve code punctuation and carry ordered causes.
+        if (snapshot.Status == WorkflowInstanceStatus.Failed && snapshot.StreamVersion is { } version)
+        {
+            var checkpoint = await eventStore.LoadCheckpointAsync(snapshot.InstanceId, cancellationToken)
+                .ConfigureAwait(false);
+            if (checkpoint.HasValue && checkpoint.Value.StreamVersion.Value == version &&
+                checkpoint.Value.Status == WorkflowInstanceStatus.Failed &&
+                checkpoint.Value.ContentType == DurableExecutionEnvelopeV2.ContentType)
+            {
+                var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
+                if (!envelope.InstanceId.Equals(snapshot.InstanceId))
+                    throw new InvalidDataException("Terminal checkpoint belongs to another instance.");
+                var root = envelope.Fibers.Single(fiber => fiber.FiberId == envelope.RootFiberId);
+                if (root is { Phase: DurableFiberPhase.Failed, Failure: { } failure })
+                {
+                    // New unhandled root failures retain the legacy checkpoint slice.
+                    // Only a matching committed summary may supply their public code.
+                    const string unhandled = "WF-STEP-UNHANDLED: ";
+                    if (failure is { Code: "WF-LEGACY-LIFECYCLE", OccurrenceKind: "root", Causes.Count: 0 } &&
+                        snapshot.ErrorSummary is { } summary && summary.StartsWith(unhandled, StringComparison.Ordinal) &&
+                        failure.Message.EndsWith(": " + summary[unhandled.Length..], StringComparison.Ordinal))
+                        failure = failure with { Code = "WF-STEP-UNHANDLED", Message = summary[unhandled.Length..] };
+                    return Core.Authoring.AuthoringContracts.Failure(Driver.DurableFiberEnvelopeMapper.FromEnvelopeFailure(failure));
+                }
+            }
+        }
+
+        // Older records and failures before the first checkpoint only have a summary.
         if (string.IsNullOrWhiteSpace(snapshot.ErrorSummary))
         {
             return null;
@@ -866,7 +925,14 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
     private sealed record Registration(
         object Handle,
         DefinitionFingerprint Fingerprint,
-        Type StateType);
+        Type StateType)
+    {
+        // Persisted fingerprints describe schemas. A local binding must also preserve their roles.
+        internal THandle? Resolve<THandle>(DefinitionFingerprint fingerprint, Type stateType)
+            where THandle : class =>
+            StateType == stateType && Fingerprint.Equals(fingerprint) ? Handle as THandle : null;
+    }
+
     private sealed record StartCoreResult(
         InstanceBinding? Binding,
         bool WasExisting,
