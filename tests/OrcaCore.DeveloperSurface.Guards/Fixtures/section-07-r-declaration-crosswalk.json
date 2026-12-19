@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 641,
-    "physicalDeclarations": 2148,
-    "activeFiles": 485,
-    "activeDeclarations": 1460,
+    "physicalFiles": 644,
+    "physicalDeclarations": 2158,
+    "activeFiles": 488,
+    "activeDeclarations": 1470,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -2436,6 +2436,12 @@
       "declarations": 2
     },
     {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/ActivitySessionRecoveryTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/BatchDrainTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
@@ -2524,6 +2530,12 @@
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/NestedFieldContractTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 8
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/PaymentDeliveryTests.cs",
@@ -3367,6 +3379,12 @@
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/DurableResumeLegacyJsonTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlActivitySessionTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
       "declarations": 1
