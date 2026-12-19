@@ -73,6 +73,22 @@ public sealed class DurableOutboxTests
 
     [Fact]
     [Trait("AC", "AC-651")]
+    public async Task OutboxPump_ReportsFailedMarkAfterSettlingOtherClaims()
+    {
+        var first = new OutboxWrite(OutboxRecordId.New(), "application", [1]) { DispatchAttempt = 2 };
+        var second = new OutboxWrite(OutboxRecordId.New(), "application", [2]) { DispatchAttempt = 1 };
+        var store = new SelectorIgnoringOutboxStore(first, second) { FailMark = first.OutboxRecordId };
+        var dispatcher = new FakeMessageDispatcher();
+        var pump = new DurableOutboxPump(store, dispatcher);
+
+        await Assert.ThrowsAsync<IOException>(() => pump.PumpOnceAsync(2, TestContext.Current.CancellationToken));
+        Assert.Equal([first.OutboxRecordId], store.Released);
+        Assert.Equal([OutboxRecordState.Dispatched], store.MarkedStates);
+        Assert.Equal(2, dispatcher.Dispatched.Count);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-651")]
     public async Task OutboxPump_DispatcherCancellationDoesNotAbandonUnrelatedClaims()
     {
         var token = TestContext.Current.CancellationToken;
@@ -522,10 +538,11 @@ public sealed class DurableOutboxTests
         }
     }
 
-    private sealed class SelectorIgnoringOutboxStore(OutboxWrite record) : IWorkflowOutboxStore
+    private sealed class SelectorIgnoringOutboxStore(params OutboxWrite[] records) : IWorkflowOutboxStore
     {
         public OutboxClaimRequest? CapturedRequest { get; private set; }
 
+        public OutboxRecordId? FailMark { get; init; }
         public List<OutboxRecordId> Released { get; } = [];
 
         public List<OutboxRecordState> MarkedStates { get; } = [];
@@ -540,7 +557,7 @@ public sealed class DurableOutboxTests
             CancellationToken cancellationToken)
         {
             CapturedRequest = request;
-            return Task.FromResult<IReadOnlyList<OutboxWrite>>([record]);
+            return Task.FromResult<IReadOnlyList<OutboxWrite>>(records);
         }
 
         public Task<Option<OutboxRecordState>> GetStateAsync(
@@ -554,6 +571,7 @@ public sealed class DurableOutboxTests
             OutboxRecordState state,
             CancellationToken cancellationToken)
         {
+            if (outboxRecordId == FailMark) throw new IOException("Lost acknowledgement.");
             MarkedStates.Add(state);
             return Task.FromResult(true);
         }

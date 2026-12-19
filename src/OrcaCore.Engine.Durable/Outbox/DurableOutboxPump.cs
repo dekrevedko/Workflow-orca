@@ -80,6 +80,7 @@ internal sealed class DurableOutboxPump(
         var retryableFailures = 0;
         var permanentFailures = 0;
         var index = 0;
+        List<Exception>? failures = null;
         try
         {
             for (; index < records.Count; index++)
@@ -91,9 +92,7 @@ internal sealed class DurableOutboxPump(
                     record.Kind is "dag-child-start-v1" or "dag-child-join-v1" or "dag-child-cancel-v1" or "dag-run-ready-v1" ||
                     dispatchRequest.KindSelector is { } selector && !selector.Matches(record.Kind))
                 {
-                    await outboxStore
-                        .ReleaseAsync(record.OutboxRecordId, record.DispatchAttempt, cancellationToken)
-                        .ConfigureAwait(false);
+                    await SettleAsync(record, null).ConfigureAwait(false);
                     continue;
                 }
 
@@ -142,25 +141,7 @@ internal sealed class DurableOutboxPump(
                         null,
                         cancellationToken)
                         .ConfigureAwait(false);
-                    bool applied;
-                    if (result == DispatchResult.PermanentFailure && outcome.FailureCode is { } failureCode)
-                    {
-                        applied = await outboxStore
-                            .MarkPoisonedAsync(
-                                record.OutboxRecordId,
-                                record.DispatchAttempt,
-                                failureCode,
-                                outcome.FailureDetail,
-                                cancellationToken)
-                            .ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        applied = await outboxStore
-                            .MarkAsync(record.OutboxRecordId, record.DispatchAttempt, ToState(result), cancellationToken)
-                            .ConfigureAwait(false);
-                    }
-                    if (applied) dispatched++;
+                    if (await SettleAsync(record, outcome).ConfigureAwait(false)) dispatched++;
                 }
                 // A transport can cancel just one send. Only the batch token
                 // terminates delivery of the other independently leased records.
@@ -180,9 +161,7 @@ internal sealed class DurableOutboxPump(
                         ex,
                         CancellationToken.None)
                         .ConfigureAwait(false);
-                    await outboxStore
-                        .MarkAsync(record.OutboxRecordId, record.DispatchAttempt, OutboxRecordState.Retryable, CancellationToken.None)
-                        .ConfigureAwait(false);
+                    await SettleAsync(record, new OutboxDispatchOutcome(DispatchResult.RetryableFailure)).ConfigureAwait(false);
                 }
             }
         }
@@ -191,6 +170,9 @@ internal sealed class DurableOutboxPump(
             await OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, records.Skip(index)).ConfigureAwait(false);
             throw;
         }
+
+        if (failures is { Count: 1 }) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failures[0]);
+        if (failures is not null) throw new AggregateException("Unable to settle all outbox claims.", failures);
 
         activity?.SetTag(OrcaCoreDiagnostics.OutboxDispatchedCountKey, dispatched);
         if (observer is not null)
@@ -218,6 +200,33 @@ internal sealed class DurableOutboxPump(
         }
 
         return dispatched;
+
+        async Task<bool> SettleAsync(OutboxWrite record, OutboxDispatchOutcome? outcome)
+        {
+            var id = record.OutboxRecordId;
+            var attempt = record.DispatchAttempt;
+            try
+            {
+                if (outcome is null)
+                    return await outboxStore.ReleaseAsync(id, attempt, cancellationToken).ConfigureAwait(false);
+                if (outcome.Result == DispatchResult.PermanentFailure && outcome.FailureCode is { } code)
+                    return await outboxStore.MarkPoisonedAsync(id, attempt, code, outcome.FailureDetail, cancellationToken)
+                        .ConfigureAwait(false);
+                return await outboxStore.MarkAsync(id, attempt, ToState(outcome.Result), cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+            {
+                // A failed acknowledgement is not a second transport outcome.
+                // Retire just this attempt and report the failure after the batch.
+                (failures ??= []).Add(error);
+                if (outcome is not null)
+                {
+                    try { await outboxStore.ReleaseAsync(id, attempt, CancellationToken.None).ConfigureAwait(false); }
+                    catch (Exception cleanup) { failures.Add(cleanup); }
+                }
+                return false;
+            }
+        }
     }
 
     private async ValueTask ObserveDispatchCompletedAsync(
