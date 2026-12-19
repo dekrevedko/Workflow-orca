@@ -8,6 +8,7 @@ using OrcaCore.Core.Definitions;
 using OrcaCore.Core.Execution;
 using OrcaCore.Core.Internal;
 using OrcaCore.Core.Lifecycle;
+using OrcaCore.Engine.Ephemeral.Diagnostics;
 using OrcaCore.Engine.Ephemeral.Governance;
 
 namespace OrcaCore.Engine.Ephemeral.Execution;
@@ -492,6 +493,8 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 threshold,
                 Timeout.InfiniteTimeSpan)
             : null;
+        using var observation = OrcaCoreEphemeralDiagnostics.StartStep(
+            instance.DefinitionId, instruction.Path, stepExecution);
         try
         {
             var step = ResolveStep(instruction);
@@ -624,13 +627,15 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
 
         if (workflowDeadline is { } end && timeProvider.GetUtcNow() >= end)
         {
+            observation.Complete(global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WorkflowDeadline(end));
             instance.Timeout(end, timeProvider.GetUtcNow());
             return new StepTransition(state, InstanceTerminated: true);
         }
 
-        if (result is StepResult.Failed failedResult &&
-            attempt < maxAttempts &&
-            IsRetryEligible(failedResult.Error))
+        var stepError = (result as StepResult.Failed)?.Error;
+        var retry = stepError is not null && attempt < maxAttempts && IsRetryEligible(stepError);
+        observation.Complete(stepError, retry);
+        if (retry)
         {
             return BlockForRetry(
                 state,

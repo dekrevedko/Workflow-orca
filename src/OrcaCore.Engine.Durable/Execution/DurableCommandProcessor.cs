@@ -969,7 +969,9 @@ internal sealed class DurableCommandProcessor
                     commandType,
                     stopwatch,
                     activity,
-                    IsInboxDuplicate(inboxState),
+                    // A matched record is internal work on an accepted envelope.
+                    // Losing that race is not another inbound delivery.
+                    inboxDelivery?.Match is null && IsInboxDuplicate(inboxState),
                     cancellationToken).ConfigureAwait(false);
             }
 
