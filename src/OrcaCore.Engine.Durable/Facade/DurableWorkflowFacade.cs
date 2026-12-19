@@ -562,7 +562,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             string.IsNullOrWhiteSpace(snapshot.EndOutcomeName)
                 ? null
                 : WorkflowOutcomeName.Create(snapshot.EndOutcomeName),
-            MapFailure(snapshot),
+            await ReadFailureAsync(snapshot, cancellationToken).ConfigureAwait(false),
             snapshot.ActiveWaits
                 .Select(wait => MapWait(wait, checkpoint!, envelope!))
                 .OfType<global::OrcaCore.ActiveWaitSnapshot>()
@@ -692,7 +692,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
 
         return new WorkflowOutputResult<TOutput>.Unavailable(
             snapshot.Status,
-            MapFailure(snapshot));
+            await ReadFailureAsync(snapshot, cancellationToken).ConfigureAwait(false));
     }
 
     private async ValueTask<TOutput> WaitForOutputAsync<TOutput>(
@@ -841,8 +841,29 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             deadline);
     }
 
-    private static WorkflowFailure? MapFailure(ProjectionSnapshot snapshot)
+    private async ValueTask<WorkflowFailure?> ReadFailureAsync(
+        ProjectionSnapshot snapshot, CancellationToken cancellationToken)
     {
+        // The summary is for display. Only the matching terminal checkpoint can
+        // identify a failed item, preserve code punctuation and carry ordered causes.
+        if (snapshot.Status == WorkflowInstanceStatus.Failed && snapshot.StreamVersion is { } version)
+        {
+            var checkpoint = await eventStore.LoadCheckpointAsync(snapshot.InstanceId, cancellationToken)
+                .ConfigureAwait(false);
+            if (checkpoint.HasValue && checkpoint.Value.StreamVersion.Value == version &&
+                checkpoint.Value.Status == WorkflowInstanceStatus.Failed &&
+                checkpoint.Value.ContentType == DurableExecutionEnvelopeV2.ContentType)
+            {
+                var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
+                if (!envelope.InstanceId.Equals(snapshot.InstanceId))
+                    throw new InvalidDataException("Terminal checkpoint belongs to another instance.");
+                var root = envelope.Fibers.Single(fiber => fiber.FiberId == envelope.RootFiberId);
+                if (root is { Phase: DurableFiberPhase.Failed, Failure: { } failure })
+                    return Core.Authoring.AuthoringContracts.Failure(Driver.DurableFiberEnvelopeMapper.FromEnvelopeFailure(failure));
+            }
+        }
+
+        // Older records and failures before the first checkpoint only have a summary.
         if (string.IsNullOrWhiteSpace(snapshot.ErrorSummary))
         {
             return null;

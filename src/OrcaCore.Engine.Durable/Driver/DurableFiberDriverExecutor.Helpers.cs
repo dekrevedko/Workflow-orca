@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using OrcaCore.Abstractions.Durable;
@@ -92,7 +93,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             async ValueTask<StepResult> InvokeRoot()
             {
                 await AuthorizePreparedStepAsync(authorizeEntry, fiber, timeProvider, cancellationToken).ConfigureAwait(false);
-                return await rootStep.ExecuteAsync(stepContext, cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    return await rootStep.ExecuteAsync(stepContext, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    return BusinessFailure(error);
+                }
             }
             var result = await (decision is null ? InvokeRoot() : decision.ObserveAsync(InvokeRoot, cancellationToken)).ConfigureAwait(false);
             if (result is not StepResult.Failed && plan.DetachedAttemptState)
@@ -124,15 +132,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     await AuthorizePreparedStepAsync(authorizeEntry, fiber, timeProvider, cancellationToken).ConfigureAwait(false);
                     return await StructuredInvocationCache.ExecuteStepAsync(
                         branch.Input.BranchStateType, step, localState, stepExecution, resumedEvent,
-                        timeProvider, forEachItem, leaseContext, cancellationToken).ConfigureAwait(false);
+                        timeProvider, forEachItem, leaseContext, cancellationToken, wrapExceptions: false,
+                        stepFailure: static error => new AuthoredStepException(error)).ConfigureAwait(false);
                 }
-                catch (TargetInvocationException error) when (error.InnerException is OperationCanceledException cancelled &&
-                    cancellationToken.IsCancellationRequested && cancelled.CancellationToken == cancellationToken)
+                catch (AuthoredStepException error)
                 {
-                    // The structured adapter wraps ordinary failures, but a recognized requested
-                    // cancellation keeps the same classification as a root invocation.
-                    ExceptionDispatchInfo.Capture(cancelled).Throw();
-                    throw;
+                    return new StructuredStepInvocationResult(BusinessFailure(error.InnerException!), localState);
                 }
             }
             var invocation = await (decision is null ? Invoke() : decision.ObserveAsync(Invoke, cancellationToken))
@@ -180,6 +185,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 $"ForEach scope '{scopeId}' has no item index for fiber '{fiber.Id}'.");
         return new ForEachItemContext(index);
     }
+
+    private sealed class AuthoredStepException(Exception error) : Exception(error.Message, error);
+    private sealed class UnhandledStepException(string message) : OrcaCoreException("WF-STEP-UNHANDLED", message);
+
+    private static StepResult.Failed BusinessFailure(Exception error) =>
+        new(error as OrcaCoreException ?? new UnhandledStepException(error.Message));
 
     private object ResolveStep(CompiledInstruction instruction)
     {
@@ -988,6 +999,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
     }
 
 
+    // Only diagnostic text is repaired. Inputs, identifiers and serialized workflow
+    // data retain their normal strict validation and byte identity.
+    private static string DiagnosticText(string value)
+    {
+        if (!value.Any(c => c == '\0' || char.IsSurrogate(c))) return value;
+        var clean = new System.Text.StringBuilder(value.Length);
+        foreach (var rune in value.EnumerateRunes())
+            clean.Append(rune.Value == 0 ? "\uFFFD" : rune.ToString());
+        return clean.ToString();
+    }
+
     private async Task<DurableSegmentResult> CommitInstructionFailureAsync(
         DurableDriverContext context,
         StructuredExecutionState execution,
@@ -1008,8 +1030,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             execution,
             fiber,
             instruction,
-            code,
-            message);
+            DiagnosticText(code),
+            DiagnosticText(message));
         if (fiber.OwningScopeId is { } scopeId &&
             execution.Scopes[scopeId] is { Kind: CompiledScopeKind.ForEach } forEachScope)
         {
