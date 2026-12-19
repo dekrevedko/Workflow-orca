@@ -21,10 +21,8 @@ public static partial class DurableResourceGrantRaceCertification
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(1));
         var token = deadline.Token;
-        using var stopLoser = CancellationTokenSource.CreateLinkedTokenSource(token);
         var a = new Gate(token);
         var b = new Gate(token);
-        var observer = new StopAfterConflict(stopLoser);
         var partition = ResourceGovernancePartitionId.Create($"grant-{Guid.CreateVersion7():N}");
         await using var first = BuildHost(providerServices(), partition);
         await using var second = BuildHost(providerServices(), partition);
@@ -37,7 +35,7 @@ public static partial class DurableResourceGrantRaceCertification
                 scope => scope.Then<NoOpStep>())
             .End().Build();
         var firstRuntime = CreateRuntime(first, a);
-        var secondRuntime = CreateRuntime(second, b, observer);
+        var secondRuntime = CreateRuntime(second, b);
         firstRuntime.RegisterDefinition(definition);
         secondRuntime.RegisterDefinition(definition);
         var pools = second.GetRequiredService<IResourcePoolStore>();
@@ -45,16 +43,15 @@ public static partial class DurableResourceGrantRaceCertification
         var rival = InstanceId.Parse(Guid.CreateVersion7().ToString());
         var firstDrive = firstRuntime.StartOrGetAsync<int, int>($"start-{partition}", definition.DefinitionId,
             definition.DefinitionVersion, 0, token);
-        Task? secondDrive = null;
         try
         {
             var grant = await a.Reserved.WaitAsync(firstDrive, token);
             var original = grant.Tickets.Should().ContainSingle().Which;
             if (race)
             {
-                secondDrive = secondRuntime.DriveAsync(grant.InstanceId, stopLoser.Token);
-                var replay = await b.Reserved.WaitAsync(secondDrive, token);
-                replay.Should().BeEquivalentTo(grant);
+                // A still owns the pre-commit reservation. A real competing drive
+                // must stop before reaching either barrier, even at the same W.
+                await ExcludeCompetingDriveAsync(grant.InstanceId);
             }
 
             var waiting = await pools.AcquireAsync(new ResourcePoolAcquireRequest(rival, "rival",
@@ -70,13 +67,7 @@ public static partial class DurableResourceGrantRaceCertification
             winnerTicket.ProviderGeneration.Should().Be(original.ProviderGeneration);
             before.QueuedWaiters.Should().ContainSingle().Which.HolderInstanceId.Should().Be(rival);
 
-            if (secondDrive is not null)
-            {
-                b.Reserved.Resume();
-                // Stop this driver only after its first conflict, before an automatic retry changes the evidence.
-                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => secondDrive.WaitAsync(token));
-                observer.SawConflict.Should().BeTrue();
-            }
+            if (race) await ExcludeCompetingDriveAsync(grant.InstanceId);
 
             var history = await events.LoadTailAsync(new WorkflowStreamId(grant.InstanceId), StreamVersion.Empty, token);
             var acquired = history.OfType<WorkflowResourcePoolAcquiredEvent>().Should().ContainSingle().Which;
@@ -91,7 +82,7 @@ public static partial class DurableResourceGrantRaceCertification
             var after = (await pools.GetPoolAsync("slot", token)).Value;
             var held = after.HeldTickets.Should().ContainSingle().Which;
             TestContext.Current.TestOutputHelper!.WriteLine(
-                $"conflict={observer.SawConflict}, workflow=Held, acquired=1, released=0, " +
+                $"competingDriveFenced={race}, workflow=Held, acquired=1, released=0, " +
                 $"winner={grant.InstanceId}, original={winnerTicket.TicketId}/{winnerTicket.ProviderGeneration}, " +
                 $"rival={rival}, owner={held.HolderInstanceId}, actual={held.TicketId}/{held.ProviderGeneration}, queued={after.QueuedWaiters.Count}");
             using (new AssertionScope("while A is active"))
@@ -118,12 +109,25 @@ public static partial class DurableResourceGrantRaceCertification
         }
         finally
         {
-            stopLoser.Cancel();
             a.Resume();
             b.Resume();
-            try { if (secondDrive is not null) await secondDrive.WaitAsync(token); }
-            catch (OperationCanceledException) when (stopLoser.IsCancellationRequested) { }
             await firstDrive.WaitAsync(token);
+        }
+
+        async Task ExcludeCompetingDriveAsync(InstanceId id)
+        {
+            var before = (await events.LoadCheckpointAsync(id, token)).Value;
+            var drive = secondRuntime.DriveAsync(id, token);
+            Assert.Same(drive, await Task.WhenAny(drive, b.Reserved.Reached, b.Activated.Reached).WaitAsync(token));
+            await drive;
+            Assert.False(b.Reserved.Reached.IsCompleted);
+            Assert.False(b.Activated.Reached.IsCompleted);
+            var conflict = await events.AppendAsync(new ProviderCommitBatch
+            {
+                StreamId = new(id), ExpectedVersion = before.StreamVersion, Checkpoint = before
+            }, token);
+            Assert.True(conflict.IsFailure);
+            Assert.Equal(before.StreamVersion, (await events.LoadCheckpointAsync(id, token)).Value.StreamVersion);
         }
     }
 
@@ -163,6 +167,8 @@ public static partial class DurableResourceGrantRaceCertification
         private readonly TaskCompletionSource<DurableResourceLeaseCommitBarrierFact> reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource resume = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        internal Task Reached => reached.Task;
+
         internal async Task<DurableResourceLeaseCommitBarrierFact> WaitAsync(Task worker, CancellationToken token)
         {
             if (await Task.WhenAny(reached.Task, worker).WaitAsync(token) == worker)
@@ -196,22 +202,5 @@ public static partial class DurableResourceGrantRaceCertification
             };
 
         internal void Resume() { Reserved.Resume(); Activated.Resume(); }
-    }
-
-    private sealed class StopAfterConflict(CancellationTokenSource stop) : IDurableDriverObserver
-    {
-        internal bool SawConflict { get; private set; }
-        public ValueTask OnSegmentCompletedAsync(DurableDriverSegmentObservation observation, CancellationToken cancellationToken)
-        {
-            if (observation.Outcome == nameof(DurableSegmentOutcome.Conflict))
-            {
-                SawConflict = true;
-                stop.Cancel();
-            }
-            return ValueTask.CompletedTask;
-        }
-
-        public ValueTask OnContinuationStartedAsync(DurableContinuationObservation observation, CancellationToken cancellationToken) =>
-            ValueTask.CompletedTask;
     }
 }

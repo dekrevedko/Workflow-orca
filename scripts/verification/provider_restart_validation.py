@@ -14,12 +14,12 @@ orcacore_active_wait_projections orcacore_checkpoints orcacore_definition_bindin
 orcacore_inbox_fanout_targets orcacore_inbox_routes orcacore_instance_projections orcacore_outbox orcacore_pending_start_intents
 orcacore_resource_audit orcacore_resource_expired_tickets orcacore_resource_governance_records orcacore_resource_governance_streams
 orcacore_resource_pools orcacore_resource_tickets orcacore_resource_waiters orcacore_schema_migrations orcacore_start_idempotency
-orcacore_stream_heads orcacore_timers p04_store_identity'''.split())
+orcacore_stream_heads orcacore_timers orcacore_execution_store orcacore_instance_authority p04_store_identity'''.split())
 SQL_COMPONENTS = set('''dag_run_events dag_run_lease_requests dag_run_nodes dag_run_operations dag_run_subscriptions dag_runs
 doc:resource-governance:streams doc:workflow:checkpoints doc:workflow:definitionFanoutTargets doc:workflow:dispatched
 doc:workflow:history doc:workflow:inbox doc:workflow:inboxRouteRevisions doc:workflow:nextInboxAcceptanceSequence
 doc:workflow:outbox doc:workflow:projections doc:workflow:startIdempotency doc:workflow:startIntents doc:workflow:streams
-doc:workflow:summaries doc:workflow:timers orcacore_migrations orcacore_provider_state p04_store_identity'''.split())
+doc:workflow:summaries doc:workflow:timers orcacore_migrations orcacore_provider_state orcacore_execution_store orcacore_instance_authority p04_store_identity'''.split())
 
 SQL_ZERO_MESSAGES = {
     'outageErrors': 'A connection was successfully established with the server, but then an error occurred during the pre-login handshake. (provider: TCP Provider, error: 0 - Success)',
@@ -225,7 +225,7 @@ def validate_restart_output(text, provider, require):
         writer_lines = [line.removeprefix('P04_WRITER_DURABILITY_OBSERVED=') for line in text.splitlines() if line.startswith('P04_WRITER_DURABILITY_OBSERVED=')]
         require(len(before_lines) == len(writer_lines) == 1 and json.loads(before_lines[0]) == d['durabilityBefore'] and
                 writer_lines[0] == proof['rawLine'], 'P04 PG durability raw observation mismatch')
-        require(stage['state'] == 'idle in transaction' and 'orcacore_timers' in stage['statement'] and
+        require(stage['state'] == 'idle in transaction' and 'update orcacore_instance_authority set payload=' in stage['statement'] and
                 d['outageType'] == 'Npgsql.NpgsqlException' and d['outageCause'] in ['System.IO.EndOfStreamException', 'System.IO.IOException', 'System.Net.Sockets.SocketException'] and
                 d['outageCause'] in d['outageDiagnostic'] and not any(term in d['nativeFailure'] + d['outageDiagnostic'] for term in
                 ['TimeoutException', 'OperationCanceledException', 'TaskCanceledException']), 'P04 PG native transport evidence mismatch')

@@ -153,7 +153,28 @@ public static partial class ResourceWakeCertification
         var expected = providerType?.Name.StartsWith("PostgreSql", StringComparison.Ordinal) == true
             ? EventStoreConflict.ExpectedVersionMismatch(prepared.ExpectedVersion, terminalW)
             : EventStoreConflict.InboxRouteChanged(prepared.InboxRouteMutations.First().Route);
-        Assert.Equal(expected.Error.Message, rejected.Error.Message);
+        Assert.True(stopped.IsCancellationRequested);
+        Assert.Equal(providerType is null ? expected.Error.Message : InstanceAuthority.Conflict().Error.Message, rejected.Error.Message);
+        await AssertExpiredGrantAsync(f, prepared, terminalW);
+
+        // Hold grant validity constant while testing the provider's original
+        // precedence, then isolate stream version and Received-state checks.
+        var replay = await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, prepared, f.Ct);
+        Assert.True(replay.IsFailure);
+        Assert.Equal(expected.Error.Message, replay.Error.Message);
+        var versionOnly = await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+        {
+            StreamId = prepared.StreamId, ExpectedVersion = prepared.ExpectedVersion
+        }, f.Ct);
+        Assert.True(versionOnly.IsFailure);
+        Assert.Equal(EventStoreConflict.ExpectedVersionMismatch(prepared.ExpectedVersion, terminalW).Error.Message, versionOnly.Error.Message);
+        var inboxOnly = await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+        {
+            StreamId = prepared.StreamId, ExpectedVersion = terminalW, InboxOperations = prepared.InboxOperations,
+            InboxRouteMutations = prepared.InboxRouteMutations
+        }, f.Ct);
+        Assert.True(inboxOnly.IsFailure);
+        Assert.Equal(EventStoreConflict.InboxRouteChanged(prepared.InboxRouteMutations.First().Route).Error.Message, inboxOnly.Error.Message);
         Assert.Equal(terminalW, await f.VersionAsync());
         Assert.Equal(terminalG.Version, (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version);
         Assert.Equal(poisoned, (await f.InboxStore.GetByEventIdAsync(e1.EventId, f.Ct)).Value);

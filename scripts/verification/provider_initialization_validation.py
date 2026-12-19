@@ -5,15 +5,15 @@ import json
 import re
 import uuid
 
-DIGESTS = {'PostgreSql': 'f91e22ecf56cea704ad46c237756567c01499b3c06dca322c1471f5343c42633',
-           'SqlServer': '530f917a54e378bc4826fddbfb4f732f4c2e07f7301ed59d4d6d3902882e69bc'}
+DIGESTS = {'PostgreSql': 'dc63304945192953b2995a5a7b1abdee1aac2d7b5b6e1372fb3d1f9286c98763',
+           'SqlServer': 'c294b0889bf7d9ebf2e59c0bc3ba4ceb356d79e99556a39980d7346193108d84'}
 DIAGNOSTICS = {'PostgreSql': "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id.",
                'SqlServer': "Applied SQL Server migration '001_initial' has a different content digest."}
 # Independently reviewed native catalog semantics for the separately pinned 001 sources.
 # Generated SQL constraint names, namespace and unstable OIDs were normalized by the native
 # fixture; columns, constraints, ordered index membership and sequence ownership remain.
-CATALOGS = {'PostgreSql': 'b6992367974d75c886dc7fc10400fa5699af26e764f6974703931ae5f43d5ae5',
-            'SqlServer': '874fd631ca51e97de6b1dcdec938be686dac13e8ec22e72ec6ef75c6711184cf'}
+CATALOGS = {'PostgreSql': '8c52e89f3ec908dfef4bb440fbb2b301e8d4347aa3a0b01b8f5cbf1c1a3ffb4b',
+            'SqlServer': '52fdcdc50b8f663cb9c3834ab45a93c31d04d8a1a6e9df9be655bad29a182203'}
 
 
 def validate_work_frame(frame, sql, origin, binding, completed, require):
@@ -119,7 +119,7 @@ def validate_initialization_output(text, provider, name, require):
         schema, reference = data['schema'], data['reference']
         require(schema == reference and all(isinstance(v, list) for v in schema.values()), 'P03 native schema/reference mismatch')
         required = {'tables', 'columns', 'indexes', 'index_columns', 'identity', 'checks', 'foreign_keys'} if sql else {'tables', 'columns', 'constraints', 'indexes', 'sequences'}
-        require(set(schema) == required and len(schema['tables']) == (8 if sql else 28) and len(schema['columns']) > 40 and
+        require(set(schema) == required and len(schema['tables']) == (10 if sql else 30) and len(schema['columns']) > 40 and
                 len(schema['indexes']) >= (7 if sql else 28), 'P03 incomplete native schema')
         require(hashlib.sha256(json.dumps(schema, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == CATALOGS[provider],
                 'P03 reviewed native catalog differs')
@@ -154,7 +154,7 @@ def validate_initialization_output(text, provider, name, require):
         cold = data['cold']
         require(all(type(cold[key]) is int for key in ['effects', 'evaluationsAfterTerminalRetry', 'version']) and
                 cold['ready'] is True and cold['coldReaderReady'] is True and cold['input'] == 41 and cold['output'] == 42 and
-                cold['effects'] == cold['evaluationsAfterTerminalRetry'] == 2 and cold['retryWasExisting'] is True and
+                cold['effects'] == cold['evaluationsAfterTerminalRetry'] == 1 and cold['retryWasExisting'] is True and
                 cold['status'] == 'Completed' and cold['version'] == len(cold['finalFacts']) and
                 cold['finalFacts'].count('WorkflowStartedEvent') == cold['finalFacts'].count('WorkflowCompletedEvent') == 1 and
                 cold['finalFacts'].count('WorkflowTerminalEvent') == 1 and
@@ -163,7 +163,8 @@ def validate_initialization_output(text, provider, name, require):
                 cold['origin']['inputFingerprint'] == hashlib.sha256(b'41').hexdigest().upper(), 'P03 cold usable persistence mismatch')
         speculative = cold['initSpeculation']
         require(type(speculative['evaluationsBeforeCommit']) is int and type(speculative['preCommitW']) is int and
-                speculative['evaluationsBeforeCommit'] == 2 and speculative['actors'] == ['Hosted', 'Public'] and speculative['preCommitW'] == 1 and
+                speculative['secondHostReplayed'] is True and speculative['evaluationsBeforeCommit'] == 1 and
+                speculative['actors'] in (['Hosted'], ['Public']) and speculative['preCommitW'] == 1 and
                 speculative['checkpointAbsent'] is True and speculative['originBefore'] == cold['origin'] and
                 speculative['binding']['instanceId'] == cold['instance'] and speculative['binding']['idempotencyKey'] == cold['key'] and
                 all(speculative['binding'][key] == cold['origin'][key] for key in ['definitionId', 'definitionVersion', 'definitionFingerprint', 'inputFingerprint']),

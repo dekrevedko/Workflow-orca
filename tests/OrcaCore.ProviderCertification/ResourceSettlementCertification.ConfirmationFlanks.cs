@@ -205,7 +205,7 @@ public static partial class ResourceSettlementCertification
     }
 
     private static async Task ConfirmationRaceAsync(Fixture f, Func<IServiceCollection> services,
-        LeaseProtectionToken token, StopConfirmationId winnerId)
+        LeaseProtectionToken token, StopConfirmationId winnerId, bool inMemory)
     {
         var winnerPrepared = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var contenderPrepared = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -219,7 +219,7 @@ public static partial class ResourceSettlementCertification
         var native = (ICheckpointGuardedResourceGovernanceStore)f.Governance;
         var a = new ConfirmationGovernanceGate(native); var b = new ConfirmationGovernanceGate(native);
         long expectedA = -1, expectedB = -2, winnerG = -1, sentinelW = -1; var gConflicts = 0; var wConflicts = 0;
-        string? nativeWConflict = null;
+        string? nativeLoss = null;
         a.Before = async (expected, _) => { expectedA = expected; winnerPrepared.TrySetResult(); await allowWinner.Task.WaitAsync(f.Ct); };
         b.Before = async (expected, _) => { expectedB = expected; contenderPrepared.TrySetResult(); await allowContender.Task.WaitAsync(f.Ct); };
         a.After = async result => { winnerG = Assert.IsType<ResourceGovernanceAppendResult.Committed>(result).Version; winnerCommitted.TrySetResult(); await allowWinnerReturn.Task.WaitAsync(f.Ct); };
@@ -235,10 +235,12 @@ public static partial class ResourceSettlementCertification
         {
             if (ReferenceEquals(batch, stale))
             {
-                Assert.True(result.IsFailure, "R06.ActualNativeWConflict: stale materialized append must lose at provider");
-                var expected = EventStoreConflict.ExpectedVersionMismatch(stale!.ExpectedVersion, new(sentinelW)).Error;
+                Assert.True(result.IsFailure, "R06.NativeStaleConfirmation: stale materialized append must lose at provider");
+                var expected = inMemory
+                    ? EventStoreConflict.ExpectedVersionMismatch(stale!.ExpectedVersion, new(sentinelW)).Error
+                    : InstanceAuthority.Conflict().Error;
                 Assert.Equal(expected.Code, result.Error.Code); Assert.Equal(expected.Message, result.Error.Message);
-                nativeWConflict = result.Error.Message; Interlocked.Increment(ref wConflicts);
+                nativeLoss = result.Error.Message; Interlocked.Increment(ref wConflicts);
             }
         };
         await using var aRoot = ConfirmationRoot(f, services, null, aEvents, a);
@@ -265,6 +267,20 @@ public static partial class ResourceSettlementCertification
                 Checkpoint = checkpoint with { Payload = independent.Serialize(), StreamVersion = new(before.Value + 1) }
             }, f.Ct)).IsSuccess);
             sentinelW = (await f.VersionAsync()).Value; Assert.Equal(before.Value + 1, sentinelW);
+            // The original owner and its expected version have both changed.
+            // Isolate each predicate before allowing the real contender to retry.
+            Assert.NotNull(stale.Owner);
+            var versionOnly = await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, stale, f.Ct);
+            Assert.True(versionOnly.IsFailure, "R06.ActualNativeWConflict: stale materialized append must lose at provider");
+            var nativeWConflict = versionOnly.Error.Message;
+            Assert.Equal(EventStoreConflict.ExpectedVersionMismatch(stale.ExpectedVersion, new(sentinelW)).Error.Message, nativeWConflict);
+            var expired = await f.EventStore.AppendAsync(new ProviderCommitBatch
+            {
+                StreamId = stale.StreamId, Owner = stale.Owner, ExpectedVersion = new(sentinelW)
+            }, f.Ct);
+            Assert.True(expired.IsFailure);
+            Assert.Equal(InstanceAuthority.Conflict().Error.Message, expired.Error.Message);
+            Assert.Equal(sentinelW, (await f.VersionAsync()).Value);
             allowW.TrySetResult(); Assert.Equal(ProtectedWorkStopConfirmationStatus.AlreadyConfirmed, await contender.WaitAsync(f.Ct));
             Assert.Equal(ResourcePoolStopConfirmationStatus.AlreadyConfirmed,
                 ((ConfirmationPoolView)bRoot.GetRequiredService<IResourcePoolStore>()).LastConfirmationStatus);
@@ -279,7 +295,7 @@ public static partial class ResourceSettlementCertification
             Assert.False(winner.IsCompleted); allowWinnerReturn.TrySetResult();
             Assert.Equal(ProtectedWorkStopConfirmationStatus.Released, await winner.WaitAsync(f.Ct));
             TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R06-native-G-and-W-conflicts", expectedA, expectedB,
-                gConflicts, wConflicts, winnerG, sentinelW, nativeWConflict, sentinel = sentinel.Value, checkpointSentinel = 314159,
+                gConflicts, wConflicts, winnerG, sentinelW, nativeLoss, nativeWConflict, sentinel = sentinel.Value, checkpointSentinel = 314159,
                 expectedW = appends.Select(row => row.ExpectedVersion.Value), winnerId = winnerId.Value, loserId = loserId.Value }));
         }
         finally { allowWinner.TrySetResult(); allowContender.TrySetResult(); allowWinnerReturn.TrySetResult(); allowW.TrySetResult(); }

@@ -16,7 +16,7 @@ public static class DurableHandoffCertification
     public enum Cut { BeforeMatchApply, AfterMatchApplyBeforeReply }
     public sealed class Cuts : TheoryData<Cut> { public Cuts() => AddRange(Enum.GetValues<Cut>()); }
 
-    public static async Task RunAsync(Func<IProviderCertificationFixture> create, Cut cut)
+    public static async Task RunAsync(Func<IProviderCertificationFixture> create, Cut cut, bool authorityBeforeRoute = false)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(60));
@@ -149,7 +149,35 @@ public static class DurableHandoffCertification
             var resultB = await b;
             resultB.Outcome.Should().Be(cut == Cut.BeforeMatchApply ? DurableCommandOutcome.Committed : DurableCommandOutcome.Conflict);
             if (cut == Cut.AfterMatchApplyBeforeReply)
-                resultB.Message.Should().Be(EventStoreConflict.InboxRouteChanged(snapshotB.RouteRevisions[0].Route).Error.Message);
+            {
+                // SQL Server checks the grant before reading its state document.
+                // PostgreSQL and InMemory check the stale route first.
+                var routeError = EventStoreConflict.InboxRouteChanged(snapshotB.RouteRevisions[0].Route).Error;
+                var ownerError = InstanceAuthority.Conflict().Error;
+                resultB.Message.Should().Be(authorityBeforeRoute ? ownerError.Message : routeError.Message);
+
+                // Hold two predicates current in each probe so an omitted third
+                // check cannot be hidden by a different concurrency conflict.
+                var current = new StreamVersion(boundary.Count);
+                current.Should().NotBe(batchB.ExpectedVersion);
+                var probe = new ProviderCommitBatch
+                {
+                    StreamId = stream, ExpectedVersion = current, Owner = Assert.IsType<ExecutionGrant>(batchB.Owner)
+                };
+                var expired = await secondFixture.EventStore.AppendAsync(probe, token);
+                Assert.True(expired.IsFailure);
+                Assert.Equal(ownerError.Message, expired.Error.Message);
+                var routeOnly = await InstanceOwnerTests.AppendFixtureAsync(secondFixture.EventStore,
+                    probe with { InboxRouteMutations = batchB.InboxRouteMutations }, token);
+                Assert.True(routeOnly.IsFailure);
+                Assert.Equal(routeError.Message, routeOnly.Error.Message);
+                var versionOnly = await InstanceOwnerTests.AppendFixtureAsync(secondFixture.EventStore,
+                    probe with { ExpectedVersion = batchB.ExpectedVersion }, token);
+                Assert.True(versionOnly.IsFailure);
+                Assert.Equal(EventStoreConflict.ExpectedVersionMismatch(batchB.ExpectedVersion, current).Error.Message,
+                    versionOnly.Error.Message);
+                Assert.Equal(boundary.Count, (await History()).Count);
+            }
             winningId = cut == Cut.BeforeMatchApply ? signalB : signalA;
             losingId = cut == Cut.BeforeMatchApply ? signalA : signalB;
             (await fixture.OutboxStore.GetStateAsync(losingId, token)).HasValue.Should().BeFalse("D02 losing match continuation must never exist");

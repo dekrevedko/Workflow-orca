@@ -33,7 +33,7 @@ public static partial class ResourceWakeCertification
         await f.InitializeAsync(providerType);
         switch (schedule)
         {
-            case Case.RearmDuplicateTransfersNextEvent: await RearmAsync(f); break;
+            case Case.RearmDuplicateTransfersNextEvent: await RearmAsync(f, providerType); break;
             case Case.MatchedWakeTransfersToFreshPump: await ColdMatchAsync(f); break;
             case Case.DeadlineWinsPreparedMatch: await DeadlineFirstAsync(f, providerType); break;
             case Case.MatchBeforeDeadlineRecoveredAfter: await MatchBeforeDeadlineAsync(f); break;

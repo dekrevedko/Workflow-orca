@@ -25,6 +25,7 @@ public static class ProviderResponseFaultCertification
     public enum Protocol { Start, Inbox }
     public enum Schedule { NoCommit, Committed, Competitor }
     private const string LostReply = "P02 selected provider response unavailable";
+    internal const string SeedPartition = "p02";
     private static readonly DateTimeOffset Now = new(2026, 12, 6, 14, 0, 0, TimeSpan.Zero);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -416,7 +417,7 @@ public static class ProviderResponseFaultCertification
             services.AddOrcaCoreDurableEngine(new()
             {
                 StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [] },
-                ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create("p02"), Pools = [] }
+                ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create(SeedPartition), Pools = [] }
             });
             var provider = services.BuildServiceProvider();
             try

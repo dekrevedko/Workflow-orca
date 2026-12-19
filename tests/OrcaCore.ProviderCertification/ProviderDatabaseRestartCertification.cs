@@ -59,6 +59,9 @@ public static class ProviderDatabaseRestartCertification
             Assert.Equal(1, journal.Version); var saved = Assert.Single(journal.Records);
             Assert.Equal(record.Sequence, saved.Sequence); Assert.Equal(record.Checksum, saved.Checksum); Assert.Equal(bytes, saved.Payload.ToArray());
             var intended = Assert.Single(Seed.OutboxRecords, w => w.Kind == OutboxKinds.Continue);
+            // Claim time is sampled in the provider transaction. Changing only
+            // the caller's request time cannot advance a competing lease.
+            EventStoreCertificationTests.SetClaimClock((IWorkflowOutboxStore)store, () => T0);
             ClaimA = Assert.Single(await ((IWorkflowOutboxStore)store).ClaimAsync(Request(T0), token));
             Assert.Equal(intended.OutboxRecordId, ClaimA.OutboxRecordId); Assert.Equal(intended.Payload, ClaimA.Payload);
             Assert.Equal(1, ClaimA.DispatchAttempt);
@@ -86,10 +89,12 @@ public static class ProviderDatabaseRestartCertification
             var before = await read(); Claimed(before, sqlServer, 1);
             AssertCandidateAbsent(before);
             var earlyRequest = Request(T0.Add(Lease).AddSeconds(-1));
+            EventStoreCertificationTests.SetClaimClock((IWorkflowOutboxStore)coldB, () => T0.Add(Lease).AddSeconds(-1));
             var earlyResult = await ((IWorkflowOutboxStore)coldB).ClaimAsync(earlyRequest, token);
             Assert.Empty(earlyResult);
             var early = await read(); LogicalEqual(before, early, sqlServer);
             var reclaimRequest = Request(T0.Add(Lease));
+            EventStoreCertificationTests.SetClaimClock((IWorkflowOutboxStore)coldB, () => T0.Add(Lease));
             var reclaimed = await ((IWorkflowOutboxStore)coldB).ClaimAsync(reclaimRequest, token);
             var b = Assert.Single(reclaimed);
             Assert.Equal(ClaimA.OutboxRecordId, b.OutboxRecordId); Assert.Equal(ClaimA.Payload, b.Payload); Assert.Equal(2, b.DispatchAttempt);

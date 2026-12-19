@@ -44,7 +44,7 @@ public static class RuntimePositionCertification
         {
             StreamVersion = checkpoint.StreamVersion.Next(), ParentInstanceId = parent, RootInstanceId = root
         };
-        Assert.True((await store.AppendAsync(new ProviderCommitBatch
+        Assert.True((await InstanceOwnerTests.AppendFixtureAsync(store, new ProviderCommitBatch
         {
             StreamId = new WorkflowStreamId(start.InstanceId), ExpectedVersion = checkpoint.StreamVersion,
             Events = [marker], Checkpoint = withLineage
@@ -100,7 +100,11 @@ public static class RuntimePositionCertification
             .Delay(TimeSpan.FromDays(1)).End().Build();
         DurableWorkflowRuntime Runtime(IWorkflowEventStore port, IWorkflowProjectionStore projection)
         {
-            var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(port), new DurableDefinitionRegistry(), clock, projectionStore: projection);
+            var commands = new DurableCommandRuntime(port)
+            {
+                AuthorityPort = Assert.IsAssignableFrom<IInstanceAuthorityStore>(projection)
+            };
+            var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(commands), new DurableDefinitionRegistry(), clock, projectionStore: projection);
             runtime.RegisterDefinition(definition); return runtime;
         }
         var seed = Runtime(store, (IWorkflowProjectionStore)store);
@@ -121,6 +125,11 @@ public static class RuntimePositionCertification
         CheckpointWrite? successor = null; DurableWorkflowAggregate? successorAggregate = null; WorkflowProjectionSnapshot? successorProjection = null;
         var wrapped = new InterleavingStore(store, async instance =>
         {
+            // B cannot advance while A holds its read. Prove exclusion, expire A
+            // at the provider, then complete the original interleaving under B.
+            await other.DriveAsync(instance, token);
+            Assert.Null(winnerPort.Winner);
+            await InstanceOwnerTests.ExpireOwnerAsync(store, instance, token);
             await other.DriveAsync(instance, token);
             successor = (await otherStore.LoadCheckpointAsync(instance, token)).Value;
             successorAggregate = await new DurableAggregateLoader(otherStore).LoadAsync(instance, token);

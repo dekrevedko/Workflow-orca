@@ -111,17 +111,20 @@ public sealed class PostgreSqlDatabaseRestartTests
             crashProved = true;
             var routeDuring = await InspectAsync(route.Id, commands, token);
             var clientDuring = scenario.Alive();
+            // Resume the pending commit while the server is confirmed dead.
+            // The independent route probe can spend longer in DNS than the
+            // provider's ten-second append budget. A timeout is not crash evidence.
+            release.TrySetResult();
+            var native = Assert.IsAssignableFrom<NpgsqlException>(await Record.ExceptionAsync(() => pending));
+            TestContext.Current.TestOutputHelper!.WriteLine("P04_WRITER_DIAGNOSTIC=" + native);
+            var writerCause = WriterFailure(native);
+            armed = false;
             var outage = Assert.IsAssignableFrom<NpgsqlException>(await Record.ExceptionAsync(async () =>
             { await using var connection = new NpgsqlConnection(diagnosticOptions.ConnectionString); await connection.OpenAsync(token); }));
             TestContext.Current.TestOutputHelper!.WriteLine("P04_OUTAGE_DIAGNOSTIC=" + outage);
             var routeLog = await route.GetLogsAsync(ct: token);
             TestContext.Current.TestOutputHelper!.WriteLine("P04_ROUTE_DIAGNOSTIC=" + routeLog.Stderr);
             var socket = Transport(outage);
-            release.TrySetResult();
-            var native = Assert.IsAssignableFrom<NpgsqlException>(await Record.ExceptionAsync(() => pending));
-            TestContext.Current.TestOutputHelper!.WriteLine("P04_WRITER_DIAGNOSTIC=" + native);
-            var writerCause = WriterFailure(native);
-            armed = false;
             await database.StartAsync(token); Assert.Equal(port, route.GetMappedPublicPort(5432));
             Assert.Equal(connectionString, new NpgsqlConnectionStringBuilder(database.GetConnectionString()) { Host = route.Hostname, Port = port, Pooling = false }.ConnectionString);
             var afterIdentity = await Identity(connectionString, token); BootChanged(originalIdentity, afterIdentity); SameStore(originalIdentity, afterIdentity);

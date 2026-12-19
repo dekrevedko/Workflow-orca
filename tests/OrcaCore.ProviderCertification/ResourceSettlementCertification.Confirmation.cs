@@ -82,7 +82,7 @@ public static partial class ResourceSettlementCertification
         await root.GetRequiredService<OrcaCore.Engine.Durable.Driver.DurableResourceLeaseRecovery>().ReconcileReleaseGapsAsync(f.Owner, f.Ct);
         Assert.Empty(events.FullReads);
         if (schedule == ResourceConfirmationCertification.Case.PartialConfirmerRace)
-            await ConfirmationRaceAsync(f, services, token, confirmation);
+            await ConfirmationRaceAsync(f, services, token, confirmation, inMemory: providerType is null);
         else if (schedule is ResourceConfirmationCertification.Case.EmptyAlreadyConfirmed or ResourceConfirmationCertification.Case.StartupGap)
         {
             Assert.Equal(ResourcePoolStopConfirmationStatus.Released, await f.Pools.ConfirmAndReleaseAsync(new(f.Owner,
