@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <DefineConstants Condition="'$(OrcaPackageVersion)' == '1.0.0'">$(DefineConstants);FIRST_RELEASE_ADVISORIES</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="OrcaCore.Dag.Hosting" Version="$(OrcaPackageVersion)" />

@@ -41,6 +41,9 @@ attempt fails. Only the first attempt of a successful run can be promoted.
    using `check_rc1_load.py --restore-jobs 4 --version 1.0.0 --source <sha> --checksums <record>/SHA256SUMS <evidence>`
    for an isolated `-ParallelRestore` trial. Repeat the [ephemeral pilot](../qualification/EphemeralV1/README.md)
    on the same archive. Use 720 minutes for each local reference workload.
+   Report every missed throughput, p95 or restore-time target. These three
+   measures are advisory for 1.0.0. Require successful restore and drain,
+   accurate measurements and complete correctness and continuity checks.
    For the two hosted PostgreSQL jobs, commit only the build pin and original
    manifest under `docs/releases/1.0.0/` on a qualification branch based on
    the package source. Include `version`, `attempt` and `manifestSha256` in the

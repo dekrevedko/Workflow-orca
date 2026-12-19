@@ -83,12 +83,12 @@ retains failure logs and removes each container and its anonymous volume.
 For a one-hour run, add `-Repetitions 1 -SoakMinutes 60`. For an extended local
 campaign use `-Repetitions 1 -SoakMinutes 720` (twelve hours). The local limit is 720
 minutes. The hosted operations job keeps its one-hour duration and 95-minute timeout.
-The same workers and
-database process consecutive 48-run windows. Every window must pass independently.
-A throughput or latency miss fails the run after the recovery measurement so the
-log retains both outcomes. Integrity failures still stop the run immediately.
-The [log auditor](../check_rc1_load.py) recalculates each breach and rejects any
-passing claim with a missed window or a restore over 60 seconds.
+The same workers and database process consecutive 48-run windows. For
+`1.0.0`, the [log auditor](../check_rc1_load.py) records throughput and p95
+misses in `breachedWindows` and flags a restore over 60 seconds with
+`restoreTargetMissed`. Only timing is advisory. The full run, successful
+restore, state and effect reconciliation and complete drain are required.
+Prerelease pilots still fail on timing misses after measuring recovery.
 
 ## Workload and restore boundary
 
@@ -134,7 +134,7 @@ For a fresh, isolated target, `-ParallelRestore` selects `--jobs=4 --exit-on-err
 Use `--restore-jobs 4` when auditing that profile. The receipt and controller
 must agree. The auditor also accepts historical serial receipts when the mode
 is unspecified. The same archive format, four database CPUs, 2 GiB limit,
-durability settings, identity checks, full drain and 60-second deadline apply.
+durability settings, identity checks, full drain and 60-second reference target apply.
 
 PostgreSQL commits individual objects during parallel restore. A failed
 restore can leave a partial target. Never open that target to any consumer.

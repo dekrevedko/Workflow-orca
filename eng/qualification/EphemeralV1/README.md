@@ -33,9 +33,10 @@ that a result from the previous window has retired under count pressure.
 The log includes memory samples without forcing collection. Memory is
 observational. These measurements apply to bounded retention only.
 
-Every 48-workflow window must complete at least 0.5 workflows per second.
-Nearest-rank p95 must stay at or below 25 seconds separately for timer
-and join workflows. Each window has a 100-second watchdog. Shutdown must
+Measure each 48-workflow window against 0.5 workflows per second and a
+nearest-rank p95 of 25 seconds separately for timer and join workflows.
+For `1.0.0`, `breachedWindows` records each miss as advisory. Prerelease
+pilots still enforce these targets. Each window has a 100-second watchdog. Shutdown must
 drain in 60 seconds. The audit checks the minimum elapsed duration, a
 single process, every recorded instance, output, timing and final counts.
 A timeout or interrupted run fails qualification. The ephemeral workload

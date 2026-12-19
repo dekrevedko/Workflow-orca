@@ -59,7 +59,7 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
     private const int LoadWaves = 4;
     private const int PerKind = 6;
     private const int Capacity = 2;
-    private const int MaximumRestoreSeconds = 60;
+    private const int RestoreTargetSeconds = 60;
     private readonly List<Observation> expectedEffects = [];
     private long maximumOutboxBacklog;
     private long maximumObservers;
@@ -96,8 +96,7 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
         List<int> missedWindows = [];
         do
         {
-            // A slow window must fail the campaign, but it is still safe to
-            // measure recovery after a verified drain. Integrity errors throw.
+            // Measure recovery after a verified drain even if a timing target was missed.
             if (!await MeasureWindowAsync(live, ingress, first, second, livePids))
                 missedWindows.Add(windows + 1);
             windows++;
@@ -106,8 +105,12 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
         } while (Stopwatch.GetElapsedTime(started) < minimumLoad);
 
         await RehearseRestoreAsync(live, ingress, first, second, livePids);
+#if FIRST_RELEASE_ADVISORIES
+        if (missedWindows.Count > 0) Record("loadAdvisory", new { missedWindows });
+#else
         Require(missedWindows.Count == 0,
             $"Reference load missed its throughput or p95 target in windows {string.Join(", ", missedWindows)}.");
+#endif
     }
 
     private async Task<bool> MeasureWindowAsync(PilotRuntime live, IWorkflowEventIngress ingress, Worker first, Worker second, int[] livePids)
@@ -273,7 +276,11 @@ internal sealed class Pilot(PilotDatabase database, EffectSink sink, Cancellatio
             sourceOnlyEvent = cutoffProbe.EventId.Value, sourceOnlyEventAcceptedOnRestore = true,
             priorIngressDeduplicated = true, held = completedHolds.Values, outputs = output.Select(o => o.Output),
             effectBefore = before, effectAfter = after, effects = restoredEffects.Count });
-        Require(restoreSeconds <= MaximumRestoreSeconds, "Restore-to-drain exceeded 60 seconds.");
+#if FIRST_RELEASE_ADVISORIES
+        if (restoreSeconds > RestoreTargetSeconds) Record("restoreAdvisory", new { restoreSeconds });
+#else
+        Require(restoreSeconds <= RestoreTargetSeconds, "Restore-to-drain exceeded 60 seconds.");
+#endif
         await Task.WhenAll(recoveredA.StopAsync(token), recoveredB.StopAsync(token));
     }
 

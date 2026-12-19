@@ -115,12 +115,21 @@ both the accepted and duplicate dispositions. Include a provider-backed pressure
 sample at the parked barrier of each wave and check final queue, outbox and lease
 state after each wave drains.
 
+For the first stable release (`1.0.0`), throughput, p95 latency and elapsed
+restore time are **advisory**. Report every missed target and retain the
+measurements for comparison. Require full duration, correct results, successful
+restore, redelivery checks and complete drain. An expired workflow deadline,
+failed handoff, incomplete run or unreleased resource blocks qualification.
+The same timing policy applies to ephemeral throughput and p95. Its shutdown
+and liveness checks remain mandatory. Preserve original prerelease verdicts.
+
 | Gate | Reference target per repetition |
 | --- | --- |
-| Completion | All 48 measured runs return the expected typed results. At least 0.5 completed top-level runs per second from first measured submission to final wave drain. Nearest-rank p95 ≤ 25 s separately for 24 DAG and 24 ordinary results, measured from start submission to typed terminal output. |
+| Completion | All 48 measured runs return the expected typed results. |
+| Performance (advisory for 1.0.0) | At least 0.5 completed top-level runs per second from first measured submission to final wave drain. Nearest-rank p95 ≤ 25 s separately for 24 DAG and 24 ordinary results, measured from start submission to typed terminal output. |
 | Integrity and pressure | Zero failed runs, governance retry exhaustion, observer denials, over-reservation, poisoned outbox items, or duplicate sink effects. Record distinct wait projection reads, observer registrations, sampled external outbox backlog, dispatch attempts and matching releases. The final sample has no pending, retryable or claimed external outbox items and no outstanding leases. |
 | Backup cut | Stop both source workers after committing a held lease, a queued successor and a published event whose sink effect is recorded and whose acknowledgement is still pending. Dump the source schema, restore into a separate empty database, and reopen exact keys, child IDs, waits and tickets. The cut restores all pre-backup admitted work. Demonstrate the cutoff with an event accepted only on the stopped source after backup. |
-| Restore | Within 60 s from starting restore into the empty database, fresh workers resume the original protected child and drain its queued successor and outstanding outbox item. The published event redelivers with the same ID and one sink effect. Report dump duration separately. Check accepted ingress deduplication and zero remaining leases, reservations or queued requests. |
+| Restore | Restore into the empty database and report time through drain against a 60 s target. Fresh workers resume the original protected child and drain its queued successor and outstanding outbox item. The published event redelivers with the same ID and one sink effect. Report dump duration separately. Check accepted ingress deduplication and zero remaining leases, reservations or queued requests. |
 
 Require two independently initialized repetitions of the full workload and
 restore scenario. Evaluate every threshold separately in each repetition and

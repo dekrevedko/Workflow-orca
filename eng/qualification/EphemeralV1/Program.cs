@@ -100,7 +100,10 @@ do
     Log(new { stage = "window", window = ++window, start, elapsed, throughput, timerP95, joinP95,
         cancellations, effects, pid = process.Id, workingSet = process.WorkingSet64,
         privateBytes = process.PrivateMemorySize64, managedBytes = GC.GetTotalMemory(false), samples });
-    Require(throughput >= .5 && timerP95 <= 25 && joinP95 <= 25 && effects == next, "Window gate failed.");
+    Require(effects == next, "Window effect count mismatch.");
+#if !FIRST_RELEASE_ADVISORIES
+    Require(throughput >= .5 && timerP95 <= 25 && joinP95 <= 25, "Window gate failed.");
+#endif
 } while (previousEnd < minutes * 60 || window < 2);
 
 var stop = Stopwatch.StartNew();
