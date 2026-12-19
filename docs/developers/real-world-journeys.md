@@ -100,5 +100,10 @@ Remove-Item Env:ORCACORE_RUN_KNOWN_GAPS
 | Ephemeral `CompleteWithin` does not stop a workflow while steps are running | [#118](https://github.com/dekrevedko/Workflow-orca/issues/118) |
 | One slow ephemeral workflow delays the timers of all others on its host | [#119](https://github.com/dekrevedko/Workflow-orca/issues/119) |
 | `DefinitionFanout` can wake at most one workflow that is already waiting | [#120](https://github.com/dekrevedko/Workflow-orca/issues/120) |
+| One database error while a timer fires delays the other timers of its batch by five minutes | [#122](https://github.com/dekrevedko/Workflow-orca/issues/122) |
+| One rejected continuation update can cancel running steps of other workflows. A step that reports this as an error uses up an attempt | [#123](https://github.com/dekrevedko/Workflow-orca/issues/123) |
+| Changing a workflow without raising its version is not refused, and parks the workflows already running | [#124](https://github.com/dekrevedko/Workflow-orca/issues/124) |
+| Step metrics are missing for ephemeral workflows, and duplicate events are not counted | [#125](https://github.com/dekrevedko/Workflow-orca/issues/125) |
+| Claim leases, worker concurrency and similar host settings cannot be changed (no test) | [#126](https://github.com/dekrevedko/Workflow-orca/issues/126) |
 
 Branches and `ForEach` items of one workflow take turns: their step bodies do not overlap, as [CR-044](../specs/04-requirements-core-runtime.md#cr-044-parallelism-composes-with-serialization) requires. For work that must overlap, use separate workflows or DAG nodes.

@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -308,6 +309,149 @@ public sealed class KnownContractGaps(ScenarioDatabase database) : IClassFixture
         await workers[0].SendAsync(Notice, "recall-1", "recall", new WorkflowEventRoute.DefinitionFanout(watch.DefinitionId), "stop", ct);
 
         for (var n = 0; n < 4; n++) Assert.Equal($"job-{n}", await jobs[n].WaitForOutputAsync(ct));
+    }
+
+    [Fact(Skip = Issue + "122", SkipUnless = nameof(Enabled))]
+    public async Task OneDeadlockDoesNotHoldBackTheOtherReminders()
+    {
+        using var budget = Scenario.Budget(40);
+        var ct = budget.Token;
+        var remind = Durable().Delay(TimeSpan.FromSeconds(4)).Then<Operate>().End(s => s.Value.Done).Build();
+        var connection = await database.CreateAsync(ct);
+        await using var workers = new WorkerGroup(connection, engine => engine.AddWorkflow(remind)) { Services = Steps(new Bench()) };
+        await workers.AddAsync(ct);
+
+        var reminders = await Task.WhenAll(Enumerable.Range(0, 20).Select(n => workers[0].StartAsync(remind, $"reminder-{n}", $"reminder-{n}", ct)));
+        // The database rejects the first timer that fires, once.
+        await ExecuteAsync(connection, """
+            CREATE SEQUENCE attempts;
+            CREATE FUNCTION reject_once() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+              IF NEW.event_type LIKE '%Timer%' AND nextval('attempts') = 1 THEN RAISE EXCEPTION 'deadlock detected' USING ERRCODE = '40P01'; END IF;
+              RETURN NEW; END $$;
+            CREATE TRIGGER reject_once BEFORE INSERT ON orcacore_events FOR EACH ROW EXECUTE FUNCTION reject_once();
+            """, ct);
+
+        foreach (var reminder in reminders) Assert.Equal(1, await reminder.WaitForOutputAsync(ct));
+    }
+
+    [Fact(Skip = Issue + "123", SkipUnless = nameof(Enabled))]
+    public async Task OneRejectedUpdateDoesNotInterruptOtherCharges()
+    {
+        using var budget = Scenario.Budget(40);
+        var ct = budget.Token;
+        var bench = new Bench
+        {
+            Work = async (context, token) =>
+            {
+                try { await Scenario.Takes(int.Parse(context.State.Id, null) % 5 == 0 ? 150 : 900, token); }
+                catch (OperationCanceledException) { throw new IOException("Charge interrupted."); }
+            }
+        };
+        var charge = Durable().Delay(TimeSpan.FromSeconds(4)).Then<Operate>().WithRetry(1).End(s => s.Value.Done).Build();
+        var connection = await database.CreateAsync(ct);
+        await using var workers = new WorkerGroup(connection, engine => engine.AddWorkflow(charge)) { Services = Steps(bench) };
+        await workers.AddAsync(ct);
+
+        var charges = await Task.WhenAll(Enumerable.Range(0, 30).Select(n => workers[0].StartAsync(charge, $"{n}", $"charge-{n}", ct)));
+        // The database rejects one bookkeeping update, for a charge that has already completed.
+        await ExecuteAsync(connection, """
+            CREATE SEQUENCE attempts;
+            CREATE FUNCTION reject_once() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+              IF EXISTS (SELECT 1 FROM orcacore_events e WHERE e.stream_id = NEW.instance_id AND e.event_type = 'WorkflowCompletedEvent')
+                 AND nextval('attempts') = 12 THEN RAISE EXCEPTION 'could not serialize access' USING ERRCODE = '40001'; END IF;
+              RETURN NEW; END $$;
+            CREATE TRIGGER reject_once BEFORE UPDATE ON orcacore_outbox FOR EACH ROW
+              WHEN (NEW.kind = 'continue' AND NEW.state = 'Dispatched') EXECUTE FUNCTION reject_once();
+            """, ct);
+
+        foreach (var started in charges) Assert.Equal(WorkflowInstanceStatus.Completed, (await started.SettleAsync(ct)).Snapshot.Status);
+    }
+
+    [Fact(Skip = Issue + "124", SkipUnless = nameof(Enabled))]
+    public async Task ChangedWorkflowUnderTheSameVersionIsRefused()
+    {
+        using var budget = Scenario.Budget(40);
+        var ct = budget.Token;
+        var id = DefinitionId.New();
+        var original = Workflow.Durable<Job>(id, DefinitionVersion.Initial).Init<string>(job => new Job(job))
+            .Delay(TimeSpan.FromSeconds(3)).Then<Operate>().End(s => s.Value.Done).Build();
+        var changed = Workflow.Durable<Job>(id, DefinitionVersion.Initial).Init<string>(job => new Job(job))
+            .Delay(TimeSpan.FromSeconds(3)).Then<Operate>().Then<Operate>().End(s => s.Value.Done).Build();
+        var connection = await database.CreateAsync(ct);
+        await using var workers = new WorkerGroup(connection, engine => engine.AddWorkflow(original)) { Services = Steps(new Bench()) };
+        await using var mistaken = new WorkerGroup(connection, engine => engine.AddWorkflow(changed)) { Services = Steps(new Bench()) };
+        await workers.AddAsync(ct);
+        var jobs = await Task.WhenAll(Enumerable.Range(0, 12).Select(n => workers[0].StartAsync(original, $"job-{n}", $"job-{n}", ct)));
+
+        Assert.NotNull(await Record.ExceptionAsync(() => mistaken.AddAsync(ct)));
+        foreach (var job in jobs) Assert.Equal(1, await job.WaitForOutputAsync(ct));
+    }
+
+    [Fact(Skip = Issue + "125", SkipUnless = nameof(Enabled))]
+    public async Task EphemeralStepsAreCounted()
+    {
+        using var budget = Scenario.Budget(15);
+        var ct = budget.Token;
+        var pack = Ephemeral().Then<Operate>().End(s => s.Value.Done).Build();
+        using var completed = new Tally("orca.steps.completed", pack.DefinitionId);
+        using var host = Local(new Bench());
+        await host.StartAsync(ct);
+        var packing = host.Registry().Register(pack).GetHandleOrThrow();
+
+        for (var n = 0; n < 5; n++)
+            Assert.Equal(1, await (await packing.StartOrGetAsync($"box-{n}", StartIdempotencyKey.Create($"box-{n}"), ct)).GetHandleOrThrow().WaitForOutputAsync(ct));
+        await host.StopAsync(CancellationToken.None);
+        Assert.Equal(5, completed.Total);
+    }
+
+    [Fact(Skip = Issue + "125", SkipUnless = nameof(Enabled))]
+    public async Task RepeatedNoticesAreCounted()
+    {
+        using var budget = Scenario.Budget(40);
+        var ct = budget.Token;
+        var watch = Durable().Wait(Notice, _ => CorrelationId.Create("recall")).End(s => s.Value.Id).Build();
+        await using var workers = await Workers(ct, new Bench(), engine => engine.AddWorkflow(watch));
+        using var duplicates = new Tally("orca.inbox.duplicates");
+
+        var job = await workers[0].StartAsync(watch, "job", "job", ct);
+        var notice = WorkflowInboundEvent<string>.Create(Notice, EventId.Create("recall-1"), CorrelationId.Create("recall"), null,
+            DateTimeOffset.UtcNow, new WorkflowEventRoute.Direct(job.InstanceId), "stop");
+        for (var n = 0; n < 5; n++)
+        {
+            var result = await workers[0].Services.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(notice, ct);
+            Assert.Equal(n > 0, result is WorkflowEventAcceptanceResult.Duplicate);
+        }
+        // Other tests in this process share the meter, so this is a lower bound.
+        Assert.InRange(duplicates.Total, 4, long.MaxValue);
+    }
+
+    // Adds up one counter, optionally for a single workflow definition.
+    private sealed class Tally : IDisposable
+    {
+        private readonly MeterListener listener = new();
+        private long total;
+
+        public Tally(string counter, DefinitionId? definition = null)
+        {
+            listener.InstrumentPublished = (instrument, current) => { if (instrument.Name == counter) current.EnableMeasurementEvents(instrument); };
+            listener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
+            {
+                if (definition is null) Interlocked.Add(ref total, value);
+                else foreach (var tag in tags) if (tag.Key == "orca.definition.id" && Equals(tag.Value, definition.ToString())) Interlocked.Add(ref total, value);
+            });
+            listener.Start();
+        }
+
+        public long Total => Interlocked.Read(ref total);
+
+        public void Dispose() => listener.Dispose();
+    }
+
+    private static async Task ExecuteAsync(string connection, string sql, CancellationToken token)
+    {
+        await using var source = Npgsql.NpgsqlDataSource.Create(connection);
+        await using var command = source.CreateCommand(sql);
+        await command.ExecuteNonQueryAsync(token);
     }
 
     private static DurableWorkflowBuilder<string, Job> Durable() =>
