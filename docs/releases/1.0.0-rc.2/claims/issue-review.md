@@ -1,9 +1,8 @@
 # 1.0 issue review, 18 December 2026
 
-**Hold the combined release.** The review covers the 15 issues open on
+**Hold the combined release.** The review covers the 17 issues open on
 [the repository](https://github.com/dekrevedko/Workflow-orca/issues) at review
-time. The eleven new reports were filed against master `c5adfd01`. All 21
-source ranges cited in #80–89 are still present byte for byte in the
+time. The thirteen new reports were filed against master `c5adfd01`. The source ranges cited in #80–89 and #91–92 are still present byte for byte in the
 [hosted candidate](https://github.com/dekrevedko/Workflow-orca/tree/04d0f3fb8e95e8bad91e4312ffed04ec13a32299/src).
 For #90, `DurableCommandRuntime.RequestStepCancellation` consults an
 in-process dictionary. These observations justify targeted reproductions.
@@ -27,8 +26,11 @@ event and definition identities.
 | Next | [#89](https://github.com/dekrevedko/Workflow-orca/issues/89) | First rejection and replay can disagree. Require EventConflict for a changed envelope reusing an event ID and StartConflict for a distinct event with incompatible start input. |
 | Next | [#83](https://github.com/dekrevedko/Workflow-orca/issues/83) | A supported ForEach body can throw during Build and TryBuild. Cover item-only payloads, nested branches and leased scopes, typed dispatch and structured unsupported-type diagnostics. |
 | Next | [#87](https://github.com/dekrevedko/Workflow-orca/issues/87) | Parallel bootstrap can leave only one host running. Verify one journal entry per migration and successful work after simultaneous fresh and existing schema startup. A documented, enforced single-migrator deployment is a possible explicit scope decision. |
+| Next | [#91](https://github.com/dekrevedko/Workflow-orca/issues/91) | The durable failure projection splits a summary at the first colon, uses a root occurrence and supplies no causes. Check the full code and item identity for one failure, ordered causes for multiple failures and agreement between snapshot and output after restart. |
+| Next | [#92](https://github.com/dekrevedko/Workflow-orca/issues/92) | Mapping different thrown errors to one legacy code can change a business decision inside WhenAllOutcomes. Compare returned and thrown errors in the merge on both sides of worker replacement. Preserve stable codes without persisting live exceptions. |
 
-The contracts behind these checks include [event delivery, uniqueness and conflict priority](../../../specs/05-requirements-events-waits-timers.md),
+The [composition contract](../../../specs/08-requirements-composition.md) distinguishes
+failure propagation from inspection in an ordered merge. The other contracts include [event delivery, uniqueness and conflict priority](../../../specs/05-requirements-events-waits-timers.md),
 [compatible starts](../../../specs/06-requirements-durable-execution.md),
 [terminal behavior](../../../specs/04-requirements-core-runtime.md) and
 [durable cancellation](../../../specs/16-requirements-durable-driver.md).
