@@ -75,9 +75,15 @@ public sealed class NormalReleaseHostedWakeTests
         var pump = services.GetRequiredService<DurableContinuationPump>();
         var outbox = services.GetRequiredService<IWorkflowOutboxStore>();
         OutboxClaimRequest Claim() => new(100, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
-        var pending = await outbox.ClaimAsync(Claim() with { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) }, ct);
+        var worker = runtime.Capabilities;
+        var request = Claim() with { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue), Capabilities = worker };
+        var pending = await outbox.ClaimAsync(request, ct);
         Assert.Contains(pending, e => DurableContinuationSignal.Deserialize(e.Payload).InstanceId.Equals(second.InstanceId));
-        foreach (var entry in pending) Assert.True(await outbox.ReleaseAsync(entry.OutboxRecordId, entry.DispatchAttempt, ct));
+        using (new WorkerSettlement(worker))
+        {
+            foreach (var entry in pending)
+                Assert.True(await outbox.ReleaseAsync(entry.OutboxRecordId, entry.DispatchAttempt, ct));
+        }
         var drained = false;
         for (var i = 0; i < 50; i++) if (await pump.PumpOnceAsync(Claim(), ct) == 0) { drained = true; break; }
         Assert.True(drained);
