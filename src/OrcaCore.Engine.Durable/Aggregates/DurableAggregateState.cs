@@ -56,6 +56,7 @@ internal sealed record DurableAggregateState
 
     internal string? StartInputSchemaDigest { get; init; }
     internal string? StartContractDigest { get; init; }
+    internal string? StartProtectedPolicyDigest { get; init; }
     internal DateTimeOffset? StartWorkflowDeadline { get; init; }
     internal string? StartPlanFingerprint { get; init; }
 

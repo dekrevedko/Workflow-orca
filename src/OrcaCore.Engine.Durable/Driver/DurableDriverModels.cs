@@ -47,6 +47,12 @@ internal sealed record DurableDriverContext(
              (local.Partition is null || local.Partition == Processor.Runtime.Partition));
     }
 
+    internal bool CanSettle(DurableInstanceOwner? owner) =>
+        Activation is not null && Processor.Definitions?.Capabilities is { } local &&
+        local.CanSettle(Activation) && owner is { Retired: false } && owner.Grant.Store == local.Incarnation &&
+        (local.Partition is null || local.Partition == Processor.Runtime.Partition) &&
+        FiberEnvelope?.OwnedObligations.Any(obligation => obligation.Settlement is not null) == true;
+
     internal Task<DurableCommandResult> ObserveCommitAsync(Task<DurableCommandResult> operation) =>
         FailureCursor is null ? operation : ObserveCommitCoreAsync(operation);
 

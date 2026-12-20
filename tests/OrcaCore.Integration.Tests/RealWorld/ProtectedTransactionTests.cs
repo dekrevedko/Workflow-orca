@@ -11,7 +11,7 @@ namespace OrcaCore.Integration.Tests.RealWorld;
 
 [Trait("Category", "PostgreSql")]
 [Trait("Container", "PostgreSql")]
-public sealed class ProtectedTransactionTests : IAsyncLifetime
+public sealed partial class ProtectedTransactionTests : IAsyncLifetime
 {
     public static bool RunUnattendedLoad => Environment.GetEnvironmentVariable("ORCACORE_RUN_KNOWN_GAPS") == "1";
 
@@ -30,6 +30,8 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
 
     public sealed class BankLedger(NpgsqlDataSource data)
     {
+        internal ProtectedEvidenceStore? Evidence { get; init; }
+        internal ConcurrentQueue<Guid> Workers { get; } = new();
         public ConcurrentQueue<Attempt> Attempts { get; } = new();
         private readonly ConcurrentDictionary<LeaseProtectionToken, int> active = new();
         private readonly ConcurrentDictionary<LeaseProtectionToken, byte> settled = new();
@@ -53,6 +55,7 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
 
         internal async Task Initialize(CancellationToken token)
         {
+            if (Evidence is not null) await Evidence.InitializeAsync(token);
             await using var setup = data.CreateCommand("""
                 CREATE TABLE protected_accounts (account integer PRIMARY KEY, balance integer NOT NULL);
                 CREATE TABLE protected_receipts (
@@ -95,10 +98,17 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
             update.Parameters.AddWithValue(posting.Cents);
             Assert.Equal(1, await update.ExecuteNonQueryAsync(token));
 
-            if (posting.Mode == "abort-after-sql" && attempt == 1)
+            if (posting.Mode is "abort-after-sql" or "escaped-send" && attempt == 1)
             {
+                if (posting.Mode == "escaped-send") await Evidence!.SendAsync(operation, token);
                 await using var invalid = new NpgsqlCommand("SELECT 1/0", connection, transaction);
-                await invalid.ExecuteNonQueryAsync(token);
+                try { await invalid.ExecuteNonQueryAsync(token); }
+                catch (PostgresException) when (Evidence is not null)
+                {
+                    await transaction.RollbackAsync(token);
+                    if (posting.Mode != "escaped-send") await Evidence.RecordAsync("RolledBack", token);
+                    throw new IOException("Posting outcome unavailable.");
+                }
             }
             if (posting.Mode == "timeout-first" && attempt == 1)
             {
@@ -129,7 +139,7 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
             if (posting.Mode == "ack-lost" && attempt == 1)
             {
                 Entered.TrySetResult();
-                throw new IOException("Posting committed but the response was lost.");
+                throw new IOException(Evidence is null ? "Posting committed but the response was lost." : "Posting outcome unavailable.");
             }
         }
 
@@ -145,11 +155,12 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
         }
     }
 
-    public sealed class BookPosting(BankLedger ledger) : IStep<Posting>
+    public sealed class BookPosting(BankLedger ledger, Guid worker = default) : IStep<Posting>
     {
         public async ValueTask<StepResult> ExecuteAsync(StepContext<Posting> context, CancellationToken token)
         {
             var protection = context.ResourceLease?.ProtectionToken ?? throw new InvalidOperationException("Missing protected token.");
+            ledger.Workers.Enqueue(worker);
             ledger.Enter(protection);
             try
             {
@@ -170,6 +181,7 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
                 ledger.RejectionEntered.TrySetResult(context.Execution.WorkflowInstanceId);
                 await ledger.FinishRejection.Task.WaitAsync(token);
             }
+            if (ledger.Evidence is not null) await ledger.Evidence.RecordAsync("Rejected", token);
             return new StepResult.Failed(new Rejected());
         }
     }
@@ -209,6 +221,13 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
     private static Action<IServiceCollection> Configure(BankLedger ledger) =>
         services => services.AddSingleton(ledger).AddOrcaCoreEventReader(CommitOrder)
             .AddTransient<BookPosting>().AddTransient<RejectPosting>().AddTransient<SendReceipt>();
+
+    private static Action<IServiceCollection> ConfigureWithEvidence<T>(BankLedger ledger) =>
+        services =>
+        {
+            Configure(ledger)(services);
+            ledger.Evidence!.Register<T>(services);
+        };
 
     private static DurableWorkflowDefinition<Posting, int> Definition(TimeSpan? backoff = null) =>
         Workflow.Durable<Posting>(DefinitionId.New(), DefinitionVersion.Initial)
@@ -315,14 +334,14 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
     {
         using var budget = Budget();
         var ct = budget.Token;
-        var ledger = new BankLedger(database.Data);
+        var ledger = new BankLedger(database.Data) { Evidence = new(database.Data) };
         await ledger.Initialize(ct);
         var definition = Workflow.Durable<Posting>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<Posting>(posting => posting)
             .AcquireResources(Lease(), scope => scope.If(s => s.Value.Mode == "invalid",
                 yes => yes.Then<RejectPosting>(), no => no.Then<BookPosting>()))
             .End(s => s.Value.Applied).Build();
-        await using var cluster = new RecoveryWorkers<Posting, int>(database, definition, Configure(ledger), Pools(1));
+        await using var cluster = new RecoveryWorkers<Posting, int>(database, definition, ConfigureWithEvidence<RejectPosting>(ledger), Pools(1));
         var first = await cluster.AddAsync(ct);
         var second = await cluster.AddAsync(ct);
         var rejected = await cluster.StartAsync(first, new("bad-account", 1, 200, "invalid"), "bad-account", ct);
@@ -345,16 +364,22 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
 
     [Fact]
     [Trait("KnownIssue", "77")]
+    public Task AttestedRollbacksDrainAllFourProtectedPostingWavesWithoutConfirmation() =>
+        RunProtectedLoadAsync(reconcile: false, attest: true);
+
+    [Fact]
+    [Trait("KnownIssue", "77")]
     public Task VerifiedStopRecoveryDrainsAllFourProtectedPostingWaves() =>
         RunProtectedLoadAsync(reconcile: true);
 
-    private async Task RunProtectedLoadAsync(bool reconcile)
+    private async Task RunProtectedLoadAsync(bool reconcile, bool attest = false)
     {
         using var budget = Budget(150);
         var ct = budget.Token;
-        var ledger = new BankLedger(database.Data);
+        var ledger = new BankLedger(database.Data) { Evidence = attest ? new(database.Data) : null };
         await ledger.Initialize(ct);
-        await using var cluster = new RecoveryWorkers<Posting, int>(database, Definition(), Configure(ledger), Pools(4));
+        var configure = attest ? ConfigureWithEvidence<BookPosting>(ledger) : Configure(ledger);
+        await using var cluster = new RecoveryWorkers<Posting, int>(database, Definition(), configure, Pools(4));
         var hosts = new[] { await cluster.AddAsync(ct), await cluster.AddAsync(ct), await cluster.AddAsync(ct) };
         const int size = 64;
         var postings = Enumerable.Range(0, size).Select(i => new Posting($"protected-{i}", i % 8 + 1,
@@ -373,6 +398,7 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
         Assert.Equal(Enumerable.Range(1, 8).Select(account => postings.Where(p => p.Account == account).Sum(p => p.Cents)), stored.Balances);
         Assert.Equal(size, ledger.Attempts.Select(call => call.Operation).Distinct().Count());
         Assert.Equal(size, ledger.Attempts.Select(call => call.Token).Distinct().Count());
+        if (attest) Assert.Equal((8, 0), await ledger.Evidence!.CountsAsync(ct));
         await AssertReserved(hosts[2], 0, ct);
     }
 
@@ -382,7 +408,7 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
     {
         using var budget = Budget(120);
         var ct = budget.Token;
-        var ledger = new BankLedger(database.Data);
+        var ledger = new BankLedger(database.Data) { Evidence = new(database.Data) };
         await ledger.Initialize(ct);
         var definition = Workflow.Durable<Batch>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<Posting[]>(lines => new Batch(lines))
@@ -391,7 +417,7 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
                     scope => scope.Then<BookPosting>().WithRetry(3)).Return(s => s.Value.Applied))
             .WhenAll((batch, results) => batch.Value with { Applied = results.Sum(r => r.Result) })
             .End(s => s.Value.Applied).Build();
-        await using var cluster = new RecoveryWorkers<Posting[], int>(database, definition, Configure(ledger), Pools(2));
+        await using var cluster = new RecoveryWorkers<Posting[], int>(database, definition, ConfigureWithEvidence<BookPosting>(ledger), Pools(2));
         var first = await cluster.AddAsync(ct);
         var second = await cluster.AddAsync(ct);
         var third = await cluster.AddAsync(ct);
@@ -448,7 +474,7 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
         await AssertReserved(replacement, 0, ct);
     }
 
-    private static async Task<string> Describe(IHost host, IEnumerable<WorkflowInstanceHandle<int>> handles, BankLedger ledger,
+    private async Task<string> Describe(IHost host, IEnumerable<WorkflowInstanceHandle<int>> handles, BankLedger ledger,
         CancellationToken token)
     {
         var snapshots = new List<string>();
@@ -456,6 +482,18 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
         {
             var snapshot = await handle.GetSnapshotAsync(token);
             snapshots.Add($"{snapshot.InstanceId}:{snapshot.Status}:{snapshot.Failure?.Code}:{snapshot.Failure?.Message}");
+            if (snapshot.CompletedAt is not null) continue;
+            await using var read = database.Data.CreateCommand("""
+                select c.stream_version, c.last_step_path, a.recover_at, a.payload::jsonb ->> 'Settlements',
+                       a.payload::jsonb #>> '{Current,Epoch}', a.payload::jsonb ->> 'DrivePending', clock_timestamp()
+                  from orcacore_checkpoints c join orcacore_instance_authority a using(instance_id)
+                 where c.instance_id = $1
+                """);
+            read.Parameters.AddWithValue(snapshot.InstanceId.Value);
+            await using var result = await read.ExecuteReaderAsync(token);
+            if (await result.ReadAsync(token))
+                snapshots.Add($"v{result[0]} at {result[1]} recover {result[2]} duties {result[3]} " +
+                    $"owner {result[4]} pending {result[5]} now {result[6]}");
         }
         var pools = await host.Services.GetRequiredService<IDurableResourcePoolManagement>().ListAsync(token);
         var leases = new List<string>();
@@ -488,13 +526,13 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
     {
         using var budget = Budget(45);
         var ct = budget.Token;
-        var ledger = new BankLedger(database.Data) { GateRejection = true };
+        var ledger = new BankLedger(database.Data) { GateRejection = true, Evidence = new(database.Data) };
         await ledger.Initialize(ct);
         var definition = Workflow.Durable<Posting>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<Posting>(posting => posting)
             .AcquireResources(Lease(), scope => scope.Then<RejectPosting>())
             .End(s => s.Value.Applied).Build();
-        await using var cluster = new RecoveryWorkers<Posting, int>(database, definition, Configure(ledger), Pools(1));
+        await using var cluster = new RecoveryWorkers<Posting, int>(database, definition, ConfigureWithEvidence<RejectPosting>(ledger), Pools(1));
         var first = await cluster.AddAsync(ct);
         var peer = await cluster.AddAsync(ct);
         var start = cluster.StartAsync(first, new("pre-effect", 1, 500), "pre-effect", ct);
@@ -723,7 +761,7 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
         await AssertReserved(hosts[1], 0, ct);
     }
 
-    private static async Task DrainWithVerifiedStopsAsync(IHost[] hosts, WorkflowInstanceHandle<int>[] handles,
+    private async Task DrainWithVerifiedStopsAsync(IHost[] hosts, WorkflowInstanceHandle<int>[] handles,
         BankLedger ledger, HashSet<LeaseProtectionToken> confirmed, CancellationToken ct)
     {
         var until = DateTimeOffset.UtcNow.AddSeconds(50);

@@ -19,14 +19,26 @@ internal sealed class DurableResourceLeaseDiagnostics(
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var materialized = new List<DurableResourceLeaseObligationSnapshot>();
+        var duties = new List<(string State, DateTimeOffset? Since)>();
         var snapshots = await projections.ListLeaseRecoveryCandidatesAsync(cancellationToken).ConfigureAwait(false);
         var pools = await processor.ListResourcePoolsAsync(cancellationToken).ConfigureAwait(false);
         var ordered = snapshots.OrderBy(snapshot => snapshot.InstanceId.ToString(), StringComparer.Ordinal);
         await foreach (var (workflow, checkpoint) in LeaseCheckpointReader.ReadAsync(
                            processor.EventStore, ordered, batch, cancellationToken).ConfigureAwait(false))
         {
-            if (checkpoint.ContentType != DurableExecutionEnvelopeV2.ContentType) continue;
-            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+            var envelope = ReadEnvelope(checkpoint);
+            if (processor.Runtime.Authority is { } authority)
+            {
+                var observed = await authority.UpdateAuthorityAsync(workflow.InstanceId.Value, (row, _) =>
+                {
+                    var trusted = row.EvidenceCheckAt is null && row.ProtectedHead?.Matches(checkpoint) != false;
+                    return (trusted, metrics: ProtectedSettlementTelemetry.Observe(row, trusted ? envelope : null,
+                        checkpoint.RuntimeState.ActiveResourceTickets));
+                }, cancellationToken).ConfigureAwait(false);
+                duties.AddRange(observed.metrics);
+                if (!observed.trusted) continue;
+            }
+            if (envelope is null) continue;
             foreach (var obligation in envelope.OwnedObligations
                          .Where(candidate =>
                              candidate.Kind == DurableOwnedObligationKind.Resource &&
@@ -41,6 +53,7 @@ internal sealed class DurableResourceLeaseDiagnostics(
             }
         }
 
+        ProtectedSettlementTelemetry.Refresh(processor.EventStore, duties);
         OrcaCoreDurableDiagnostics.RefreshLeaseObligations(materialized);
         foreach (var snapshot in materialized)
         {
@@ -73,7 +86,8 @@ internal sealed class DurableResourceLeaseDiagnostics(
                 continue;
             }
 
-            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
+            var envelope = ReadEnvelope(checkpoint.Value);
+            if (envelope is null) continue;
             var obligation = envelope.OwnedObligations.SingleOrDefault(candidate =>
                 candidate.Kind == DurableOwnedObligationKind.Resource &&
                 candidate.LeasePhase != nameof(DurableLeaseObligationPhase.CancelledBeforeGrant) &&
@@ -83,12 +97,32 @@ internal sealed class DurableResourceLeaseDiagnostics(
                     StringComparison.Ordinal));
             if (obligation is not null)
             {
+                if (processor.Runtime.Authority is { } authority &&
+                    !await authority.UpdateAuthorityAsync(workflow.InstanceId.Value, (row, _) =>
+                        row.EvidenceCheckAt is null && row.ProtectedHead?.Matches(checkpoint.Value) != false,
+                        cancellationToken).ConfigureAwait(false)) continue;
                 return await MaterializeAsync(workflow, checkpoint.Value, envelope, obligation, pools,
                     cancellationToken).ConfigureAwait(false);
             }
         }
 
         return null;
+    }
+
+    private static DurableExecutionEnvelopeV2? ReadEnvelope(CheckpointWrite checkpoint)
+    {
+        if (checkpoint.ContentType != DurableExecutionEnvelopeV2.ContentType) return null;
+        try
+        {
+            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+            return envelope.OwnedObligations is { } leases && !leases.Contains(null) ? envelope : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Preserve independent authority observations without interpreting
+            // unreadable bytes as evidence of release or hiding other workflows.
+            return null;
+        }
     }
 
     private async ValueTask<DurableResourceLeaseObligationSnapshot> MaterializeAsync(

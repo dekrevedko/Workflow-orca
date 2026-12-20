@@ -16,7 +16,8 @@ internal static class DurableFiberEnvelopeMapper
         CompiledWorkflowPlan plan,
         SerializedPayload parentState,
         IReadOnlyList<DurableOwnedObligationState>? ownedObligations = null,
-        DurableWorkflowOutputState? output = null)
+        DurableWorkflowOutputState? output = null,
+        string? protectedPolicyDigest = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(plan);
@@ -35,6 +36,7 @@ internal static class DurableFiberEnvelopeMapper
                 CompilerFormatVersion = plan.FormatVersion,
                 CompilerProfileId = plan.CompilerProfileId,
                 PlanFingerprint = plan.Fingerprint,
+                ProtectedPolicyDigest = protectedPolicyDigest,
                 ContractDigest = plan.Contracts.Digest
             },
             StateContentType = parentState.ContentType,

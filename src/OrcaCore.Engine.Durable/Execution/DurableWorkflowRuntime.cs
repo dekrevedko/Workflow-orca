@@ -66,7 +66,9 @@ internal sealed class DurableWorkflowRuntime
             payloadSerializer,
             timeProvider,
             driverBudget,
-            driverObserver);
+            driverObserver,
+            this.projectionStore is null ? null : new DurableResourceLeaseRecovery(
+                commandProcessor, this.projectionStore, timeProvider));
     }
 
     internal DurableContractBindings? Contracts => definitions.Contracts;
@@ -252,7 +254,7 @@ internal sealed class DurableWorkflowRuntime
         if (binding is null || Capabilities is { } local &&
             (binding.ContractDigest is not { } digest ||
              !local.Executions.Contains(WorkerCapabilities.ExecutionKey(
-                 definitionId.Value, definitionVersion.Value, binding.Fingerprint, digest)) ||
+                 definitionId.Value, definitionVersion.Value, binding.Fingerprint, digest, binding.ProtectedPolicyDigest)) ||
              commandProcessor.EventStore is IWorkflowContractCatalog catalog && local.Incarnation != catalog.Incarnation))
             return PendingStartMaterializationResult.NotOwned;
 

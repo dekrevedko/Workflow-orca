@@ -23,7 +23,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         for (var index = 0; index < ownedObligations.Count; index++)
         {
             var obligation = ownedObligations[index];
-            if (obligation.Kind != DurableOwnedObligationKind.Resource ||
+            // An ordinary close may already have freed these exact tickets. Its private
+            // duty reconciles the receipt before any active-lease checks can run.
+            if (obligation.Settlement is not null ||
+                obligation.Kind != DurableOwnedObligationKind.Resource ||
                 obligation.HolderKey is null ||
                 obligation.LeasePhase is not (
                     nameof(DurableLeaseObligationPhase.Held) or
@@ -79,12 +82,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         changed = true;
                         continue;
                     }
-                    if (released.HasValue)
-                    {
-                        // A detached owner's rejected receipt is not evidence of a new
-                        // live-owner loss. Retain Q while unrelated parent work proceeds.
-                        continue;
-                    }
+                    // A missing or rejected confirmation cannot turn a detached
+                    // obligation into a new active-owner loss.
+                    continue;
                 }
 
                 var failure = global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.LeaseLost(token, missing);

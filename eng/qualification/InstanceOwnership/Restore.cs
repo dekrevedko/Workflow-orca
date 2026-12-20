@@ -42,7 +42,7 @@ internal static partial class Program
         var recovery = Connection("restore_role", "recovery");
         var next = Connection("successor", "recovery");
         var recoveryAdmin = new NpgsqlConnectionStringBuilder(server) { Database = "recovery" }.ConnectionString;
-        const string Identity = "select incarnation from drill.orcacore_execution_store where protocol=1";
+        const string Identity = "select incarnation from drill.orcacore_execution_store where protocol=2";
         await Sql(server, $"""
             revoke all on database postgres from public;
             create role worker login password '{secrets["worker"]}';

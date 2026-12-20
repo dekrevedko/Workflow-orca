@@ -5,6 +5,9 @@ namespace OrcaCore.Providers.SqlServer.Internal;
 
 internal sealed partial class SqlServerWorkflowStore : IInstanceAuthorityStore
 {
+    // All ports on this host stay bound to the first observed store,
+    // even when governance has only performed reads before a restore.
+    internal WorkflowCatalogIncarnation IncarnationGuard { get; } = new();
     private RelationalInstanceAuthority Authority => new(
         async token =>
         {
@@ -20,7 +23,7 @@ internal sealed partial class SqlServerWorkflowStore : IInstanceAuthorityStore
                 await connection.DisposeAsync().ConfigureAwait(false);
                 throw;
             }
-        }, SqlServerSchema.QuoteSchema(documents.Schema) + ".", false, InstanceAuthorityClock);
+        }, SqlServerSchema.QuoteSchema(documents.Schema) + ".", false, InstanceAuthorityClock, IncarnationGuard);
 
     public ValueTask<DateTimeOffset> UtcNowAsync(CancellationToken token) => Authority.UtcNowAsync(token);
 

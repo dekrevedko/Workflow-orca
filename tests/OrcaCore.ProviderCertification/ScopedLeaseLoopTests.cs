@@ -50,13 +50,13 @@ public sealed class ScopedLeaseLoopTests
         var pools = services.GetRequiredService<IResourcePoolStore>();
         if (ambiguous)
         {
-            for (var i = 0; i < 12 && (await pools.GetPoolAsync(pool.Value, token)).Value.QueuedWaiters.Count == 0; i++)
+            // A detached predecessor blocks before acquisition, including at a loop back-edge.
+            for (var i = 0; i < 12; i++)
                 await runtime.DriveAsync(run.InstanceId, token);
             var pending = (await pools.GetPoolAsync(pool.Value, token)).Value;
             var held = Assert.Single(pending.HeldTickets);
-            var queued = Assert.Single(pending.QueuedWaiters);
-            Assert.Equal(run.InstanceId, queued.HolderInstanceId);
-            Assert.NotEqual(held.HolderKey, queued.HolderKey);
+            Assert.Equal(run.InstanceId, held.HolderInstanceId);
+            Assert.Empty(pending.QueuedWaiters);
             var detached = new List<DurableResourceLeaseObligationSnapshot>();
             await foreach (var obligation in services.GetRequiredService<IDurableResourceLeaseDiagnostics>().EnumerateOutstandingAsync(token))
                 if (obligation.Status == DurableResourceLeaseObligationStatus.Quarantined)
@@ -90,7 +90,7 @@ public sealed class ScopedLeaseLoopTests
     }
 
     [Fact]
-    public async Task UntimedRetryOnSameWorkerRetainsCleanLeaseAndReleasesCapacity()
+    public async Task UnattestedRetryOnSameWorkerPreservesUncertaintyUntilConfirmed()
     {
         var token = TestContext.Current.CancellationToken;
         var pool = ResourcePoolName.Create("untimed-retry");
@@ -122,7 +122,17 @@ public sealed class ScopedLeaseLoopTests
         Assert.Single(step.Tokens.Distinct());
         Assert.Equal(WorkflowInstanceStatus.Completed, (await run.GetSnapshotAsync(token)).Status);
         Assert.Equal(2, await run.WaitForOutputAsync(token));
-        var settled = (await services.GetRequiredService<IResourcePoolStore>().GetPoolAsync(pool.Value, token)).Value;
+        var pools = services.GetRequiredService<IResourcePoolStore>();
+        var held = (await pools.GetPoolAsync(pool.Value, token)).Value;
+        Assert.Single(held.HeldTickets);
+        Assert.Empty(held.QueuedWaiters);
+        var original = step.Tokens[0];
+        var snapshot = await services.GetRequiredService<IDurableResourceLeaseDiagnostics>().GetAsync(original, token);
+        Assert.Equal(DurableResourceLeaseObligationStatus.Quarantined, snapshot?.Status);
+        Assert.Equal(ProtectedWorkStopConfirmationStatus.Released,
+            await services.GetRequiredService<IDurableResourceLeaseRecovery>().ConfirmProtectedWorkStoppedAsync(
+                original, StopConfirmationId.Create("retry-proven-stopped"), token));
+        var settled = (await pools.GetPoolAsync(pool.Value, token)).Value;
         Assert.Empty(settled.HeldTickets);
         Assert.Empty(settled.QueuedWaiters);
     }

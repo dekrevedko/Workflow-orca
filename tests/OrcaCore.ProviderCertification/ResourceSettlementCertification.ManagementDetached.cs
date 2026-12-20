@@ -76,12 +76,14 @@ public static partial class ResourceSettlementCertification
                 { ReviewMarked = marked.Single(actual => actual.TicketId.ToString("N") == ticket.TicketId).ReviewMarked }).ToArray() }
             : row).ToArray() };
         var w = await f.VersionAsync();
+        // The historical lexical cache is partial. The provider checkpoint binding is intact.
+        var overlay = cp with { Payload = modified.Serialize(), StreamVersion = new(w.Value + 1) };
         Assert.True((await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
         {
             StreamId = new(f.Owner), ExpectedVersion = w,
             Events = [new WorkflowExecutionPositionChangedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()),
                 InstanceId = f.Owner, CommandId = CommandId.New(), CausationId = CausationId.New(), OccurredAt = f.Clock.Now }],
-            Checkpoint = cp with { Payload = modified.Serialize(), StreamVersion = new(w.Value + 1) }
+            Checkpoint = overlay, OwnerProtectedHead = ProtectedPosition.From(overlay)
         }, f.Ct)).IsSuccess);
         Assert.Empty((await f.CheckpointAsync()).RuntimeState.ActiveResourceTickets);
         Assert.Equal(schedule == ResourceManagementCertification.Case.QuarantineEmpty ? 0 : 1,

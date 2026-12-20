@@ -10,10 +10,21 @@ internal sealed class RelationalInstanceAuthority(
     Func<CancellationToken, ValueTask<DbConnection>> open,
     string prefix,
     bool postgres,
-    InstanceAuthorityClock clock)
+    InstanceAuthorityClock clock, WorkflowCatalogIncarnation? pinned = null)
 {
     private readonly string table = prefix + "orcacore_instance_authority";
     private readonly string store = prefix + "orcacore_execution_store";
+    // Even metadata-only governance writes must reject incompatible or rotated stores.
+    // Lock the store before any authority, stream or partition key.
+    internal async Task VerifyStoreAsync(DbConnection connection, DbTransaction transaction, CancellationToken token)
+    {
+        var sql = postgres ? $"select incarnation from {store} where protocol=2 for share"
+            : $"select incarnation from {store} with (holdlock) where protocol=2";
+        await using var command = Command(connection, transaction, sql);
+        (pinned ?? throw new InvalidOperationException("Missing provider identity guard."))
+            .Verify(await command.ExecuteScalarAsync(token).ConfigureAwait(false));
+    }
+
     private string NowSql => postgres ? "clock_timestamp()" : "sysdatetimeoffset()";
 
     private static DbCommand Command(DbConnection connection, DbTransaction? transaction, string sql,
@@ -96,7 +107,7 @@ internal sealed class RelationalInstanceAuthority(
         await using (var insert = Command(connection, transaction, claim, ("id", instance)))
             await insert.ExecuteNonQueryAsync(token).ConfigureAwait(false);
         var source = postgres ? table : table + " with (updlock,holdlock)";
-        var sql = $"select payload, (select incarnation from {store} where protocol=1) from {source} where instance_id=@id" +
+        var sql = $"select payload, (select incarnation from {store} where protocol=2) from {source} where instance_id=@id" +
                   (postgres ? " for update" : "");
         InstanceAuthority row;
         bool initialize;
@@ -107,6 +118,7 @@ internal sealed class RelationalInstanceAuthority(
                 throw new InvalidOperationException("Missing instance authority.");
             if (reader.IsDBNull(1)) throw new InvalidDataException("Unsupported workflow ownership protocol.");
             var incarnation = reader.GetGuid(1);
+            pinned?.Verify(incarnation);
             initialize = reader.IsDBNull(0);
             row = initialize
                 ? new InstanceAuthority { Instance = instance, Store = incarnation }

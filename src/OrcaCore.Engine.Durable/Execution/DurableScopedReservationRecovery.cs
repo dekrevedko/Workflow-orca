@@ -48,8 +48,11 @@ internal static class DurableScopedReservationRecovery
             var token = LeaseProtectionToken.Parse(obligation.ProtectionToken);
             await CloseAsync(closer, checkpoint.InstanceId, obligation.HolderKey, token, now, cancellationToken).ConfigureAwait(false);
             var receipt = (await pools.GetReleaseEvidenceAsync(token, cancellationToken).ConfigureAwait(false)).Value;
-            if (!receipt.HolderInstanceId.Equals(checkpoint.InstanceId) || receipt.HolderKey != obligation.HolderKey)
-                throw new InvalidOperationException("Lease closure receipt identifies another occurrence.");
+            if (!receipt.HolderInstanceId.Equals(checkpoint.InstanceId) || receipt.HolderKey != obligation.HolderKey ||
+                !token.Equals(receipt.ProtectionToken) || receipt.ConfirmationId is not null ||
+                receipt.ReleasedTickets.Count != 0 &&
+                !DurableLeaseGrantAuthority.IsCompleteGroup(checkpoint.InstanceId, obligation, receipt.ReleasedTickets))
+                throw new InvalidOperationException("Lease closure receipt conflicts with the pending reservation.");
 
             var closed = obligation with
             {

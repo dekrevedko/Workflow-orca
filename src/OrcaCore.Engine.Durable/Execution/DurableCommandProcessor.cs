@@ -16,7 +16,7 @@ namespace OrcaCore.Engine.Durable.Execution;
 
 using WorkflowStatus = global::OrcaCore.WorkflowInstanceStatus;
 
-internal sealed class DurableCommandProcessor
+internal sealed partial class DurableCommandProcessor
 {
     private const int LifecycleConflictRetryLimit = 3;
 
@@ -620,7 +620,7 @@ internal sealed class DurableCommandProcessor
                     if (!current.HasValue || current.Value.ContentType != DurableExecutionEnvelopeV2.ContentType)
                         return decision;
                     // A committed cancellation request wins admission before cooperative finalization.
-                    var payload = new DurableCheckpointPayload { ContentType = current.Value.ContentType, Payload = current.Value.Payload };
+                    var payload = AttachCancellationDuties(current.Value, aggregate.StreamVersion, command.RequestedAt);
                     return new DurableDecision(decision.Events, DurableLifecycleCommandHandler.CreateEnvelopeCheckpoint(
                         aggregate, command.InstanceId, decision.Events, payload, aggregate.LastStepPath));
                 },
@@ -775,6 +775,8 @@ internal sealed class DurableCommandProcessor
                 return DurableDecision.Empty with { DeferredReason = "The elected failure is awaiting release evidence." };
             due = envelope.WorkflowDeadline;
         }
+        if (DurableInstanceOwner.For(aggregate.InstanceId)?.Grant is
+            { StopElected: true, Control: InstanceControl.Cancellation or InstanceControl.Termination }) return null;
         if (due is not { } deadline) return null;
 
         var now = await DecisionTimeAsync(requestedAt, token).ConfigureAwait(false);
@@ -818,6 +820,11 @@ internal sealed class DurableCommandProcessor
         for (var i = 0; i < obligations.Length; i++)
         {
             var row = obligations[i];
+            if (row.Settlement is not null)
+            {
+                obligations[i] = row with { LeasePhase = "Released", Settlement = null };
+                continue;
+            }
             if (row.Kind != DurableOwnedObligationKind.Resource ||
                 row.LeasePhase is not ("Queued" or "PendingCommit") ||
                 row.HolderKey is null || row.ProtectionToken is null) continue;
@@ -829,7 +836,7 @@ internal sealed class DurableCommandProcessor
                 row.ScopeId is null ? null : new ScopeId(row.ScopeId)));
         }
 
-        return aggregate.DecideTimeout(cancelled.Count == 0 ? command : command with
+        return aggregate.DecideTimeout(cancelled.Count == 0 && !envelope.OwnedObligations.Any(o => o.Settlement is not null) ? command : command with
         {
             Envelope = envelope with { OwnedObligations = obligations },
             QueuedResourceCancellations = cancelled
@@ -990,13 +997,15 @@ internal sealed class DurableCommandProcessor
                     return obligation;
                 }
 
-                if (status == WorkflowStatus.Cancelled &&
+                if (obligation.Settlement is not null ||
+                    status == WorkflowStatus.Cancelled && !UsesSerializedLeaseOwnership &&
                     (executor?.IsWaitOnlyLease(envelope, obligation) == true ||
                      executor is null && Definitions?.Contracts?.Set is { } contracts &&
                      DurableWaitPayloadProof.CanReleaseWaitOnlyLease(contracts, checkpoint.Value, envelope, obligation)))
                     return obligation with
                     {
                         LeasePhase = nameof(Driver.DurableLeaseObligationPhase.Released),
+                        Settlement = null,
                         AcceptedConfirmationId = null
                     };
 
@@ -1134,7 +1143,15 @@ internal sealed class DurableCommandProcessor
 
             // Stage 3: decide and commit (one atomic durable commit per command).
             var activeWaitsById = aggregate.Snapshot.ActiveWaits.ToDictionary(wait => wait.WaitId);
-            var decision = await decide(aggregate, cancellationToken).ConfigureAwait(false);
+            var decision = DurableInstanceOwner.For(instanceId) is { } owner &&
+                !await owner.VerifyInheritedPositionAsync(loaded.Checkpoint.HasValue ? loaded.Checkpoint.Value : null,
+                    cancellationToken).ConfigureAwait(false)
+                ? DurableDecision.Empty with { DeferredReason = "Protected checkpoint evidence is inconsistent." }
+                : await decide(aggregate, cancellationToken).ConfigureAwait(false);
+            if (decision.Events.OfType<WorkflowTerminalEvent>().LastOrDefault() is
+                { Status: WorkflowStatus.Cancelled or WorkflowStatus.Terminated or WorkflowStatus.TimedOut } stop &&
+                !await SettleControlAsync(loaded, stop.Status, cancellationToken).ConfigureAwait(false))
+                decision = DurableDecision.Empty with { DeferredReason = "Protected disposition is still pending." };
 
             if (inboxDelivery is not null && Definitions?.Contracts is not null &&
                 decision.Events.OfType<WorkflowWaitMatchedEvent>().FirstOrDefault() is { } matched &&

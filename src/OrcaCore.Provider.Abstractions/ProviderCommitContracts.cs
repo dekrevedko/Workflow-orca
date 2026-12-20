@@ -18,6 +18,11 @@ public sealed record ProviderCommitBatch
     [JsonIgnore] internal bool? OwnerCleanupPending { get; init; }
     [JsonIgnore] internal ExecutionGrant? Owner { get; init; }
     [JsonIgnore] internal DateTimeOffset? OwnerDeadline { get; init; }
+    [JsonIgnore] internal string[]? OwnerConfirmedTokens { get; init; }
+    [JsonIgnore] internal IReadOnlyDictionary<Guid, long>? OwnerVerifiedSettlements { get; init; }
+    [JsonIgnore] internal ProtectedPosition? OwnerProtectedHead { get; init; }
+    [JsonIgnore] internal Guid[]? OwnerSettlementIntents { get; init; }
+    [JsonIgnore] internal bool OwnerAwaitingRelease { get; init; }
     [JsonIgnore] internal bool OwnerFailureElected { get; init; }
     [JsonIgnore] internal DispatchDecision? OwnerDecision { get; init; }
     [JsonIgnore] internal IReadOnlyDictionary<string, AttemptPosition>? OwnerCurrentAttempts { get; init; }

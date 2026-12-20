@@ -163,9 +163,9 @@ begin
     create table {{schema}}.[orcacore_execution_store] (
         singleton bit not null primary key check (singleton = 1),
         incarnation uniqueidentifier not null,
-        protocol int not null check (protocol = 1)
+        protocol int not null check (protocol = 2)
     );
-    insert into {{schema}}.[orcacore_execution_store] values (1, newid(), 1);
+    insert into {{schema}}.[orcacore_execution_store] values (1, newid(), 2);
 end;
 if object_id(N'{{schema}}.[orcacore_instance_authority]', N'U') is null
 begin

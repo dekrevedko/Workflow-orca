@@ -1,0 +1,97 @@
+{
+  "OrcaCore.Durable.Hosting": {
+    "Current": "73d9bdf124bd5bd9c7f7111123f4bde6ffc992722a0355d7ba2b89b9786d6e4c",
+    "Original": "1e5adcd6ce1a9340dde3904ec20a81efcb0e31d04430a6bb631ddc220fc05572",
+    "Edits": [
+      {
+        "Line": 43,
+        "Remove": 93,
+        "Previous": []
+      }
+    ]
+  },
+  "OrcaCore.Provider.Abstractions": {
+    "Current": "717fbe9ff3ac23024bc118ee63c828395deb198dea2d01e0da60519fee4a032c",
+    "Original": "cbb84c626282500b2e3b0cde81dcd4f325923f1376cf5cb54853730e03c6e69d",
+    "Edits": [
+      {
+        "Line": 848,
+        "Remove": 8,
+        "Previous": [
+          "  property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.InboxRouteMutation!]! InboxRouteMutations { get:public; init:public }",
+          "  property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.InboxTargetPoisonWrite!]! InboxTargetPoisonOperations { get:public; init:public }",
+          "  property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.InboxWrite!]! InboxOperations { get:public; init:public }",
+          "  property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.OutboxWrite!]! OutboxRecords { get:public; init:public }",
+          "  property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.ProjectionWrite!]! ProjectionOperations { get:public; init:public }",
+          "  property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.StartIdempotencyWrite!]! StartIdempotencyOperations { get:public; init:public }",
+          "  property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.TimerScheduleRequest!]! TimerSchedules { get:public; init:public }",
+          "  property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.WorkflowEvent!]! Events { get:public; init:public }"
+        ]
+      },
+      {
+        "Line": 844,
+        "Remove": 2,
+        "Previous": [
+          "  property [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.CheckpointWrite? Checkpoint { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]",
+          "  property [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.Dag.DagRunAppendV1? DagRun { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]"
+        ]
+      }
+    ]
+  },
+  "OrcaCore.Runtime.Protocol": {
+    "Current": "d45e133bf478388ad31d6054a91145ef5c954a0879abc476e2ec4789ab92cdbd",
+    "Original": "c95c078bfb3564604289d0f9c56ac3fa71668cd0293c010489331dd379cca8fb",
+    "Edits": [
+      {
+        "Line": 1026,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 790,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 642,
+        "Remove": 54,
+        "Previous": []
+      },
+      {
+        "Line": 609,
+        "Remove": 2,
+        "Previous": []
+      },
+      {
+        "Line": 598,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 596,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 546,
+        "Remove": 19,
+        "Previous": []
+      },
+      {
+        "Line": 429,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 425,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 377,
+        "Remove": 1,
+        "Previous": []
+      }
+    ]
+  }
+}

@@ -157,6 +157,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                 provider.GetService<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>()));
         services.TryAddSingleton<IDurableResourceLeaseRecovery, HostedDurableResourceLeaseRecovery>();
         services.TryAddSingleton<IDurableResourceLeaseDiagnostics, HostedDurableResourceLeaseDiagnostics>();
+        services.TryAddSingleton<IProtectedSettlementDiagnostics, ProtectedSettlementDiagnostics>();
 
         services.TryAddSingleton<WorkerBacklogDiagnostics>();
         AddProgressionLoops(services);
@@ -220,7 +221,9 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
         services.TryAddSingleton(provider => new DurableContractBindings(
             provider.GetRequiredService<IWorkflowContractCatalog>(),
             provider.GetServices<EventAdapterMapping>(),
-            provider.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IWorkflowEventDispatcher))));
+            provider.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IWorkflowEventDispatcher)),
+            new ProtectedExecutionPolicies(provider.GetServices<ProtectedEffectPolicy>().Select(p => p.ToInternal()),
+                provider.GetServices<IProtectedEffectReader>().Select(r => new ProtectedEffectReaderAdapter(r)))));
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ILoggerFactory>(_ => NullLoggerFactory.Instance);
         services.TryAddSingleton(typeof(ILogger<>), typeof(Logger<>));

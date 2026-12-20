@@ -40,6 +40,99 @@ type public interface OrcaCore.Hosting.ResourceLeases.IDurableResourcePoolManage
   method public abstract GetAsync([OrcaCore]OrcaCore.ResourcePoolName! pool, [System.Private.CoreLib]System.Threading.CancellationToken cancellationToken = null) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask`1[[OrcaCore.Runtime.Protocol]OrcaCore.Runtime.Protocol.ResourceGovernance.DurableResourcePoolSnapshot!] return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([0, 1])]
   method public abstract ListAsync([System.Private.CoreLib]System.Threading.CancellationToken cancellationToken = null) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask`1[[System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Runtime.Protocol]OrcaCore.Runtime.Protocol.ResourceGovernance.DurableResourcePoolSnapshot!]!] return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([0, 1, 1])]
   method public abstract ResizeAsync([OrcaCore]OrcaCore.ResourcePoolName! pool, [System.Private.CoreLib]System.Int32 capacity, [OrcaCore]OrcaCore.ResourcePoolOperationId! operationId, [System.Private.CoreLib]System.Threading.CancellationToken cancellationToken = null) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask`1[[OrcaCore.Runtime.Protocol]OrcaCore.Runtime.Protocol.ResourceGovernance.DurableResourcePoolResizeResult!] return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([0, 1])]
+type public interface OrcaCore.Hosting.ResourceLeases.IProtectedEffectReader
+  method public abstract ReadAsync([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectQuery! query, [System.Private.CoreLib]System.Threading.CancellationToken cancellationToken) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask`1[[OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectEvidence?] return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([0, 2])]
+  property [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer! Issuer { get:public abstract }
+type public interface OrcaCore.Hosting.ResourceLeases.IProtectedSettlementAuthorization
+  method public abstract AuthorizeAsync([System.Private.CoreLib]System.Guid store, [OrcaCore]OrcaCore.InstanceId! instance attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)], [System.Private.CoreLib]System.Threading.CancellationToken cancellationToken) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask`1[[System.Private.CoreLib]System.ValueTuple`2[[System.Private.CoreLib]System.Guid, [System.Private.CoreLib]System.Boolean]] return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.TupleElementNamesAttribute(["Actor", "Allowed"])]
+type public interface OrcaCore.Hosting.ResourceLeases.IProtectedSettlementDiagnostics
+  method public abstract InspectAsync([OrcaCore]OrcaCore.InstanceId! instance, [System.Private.CoreLib]System.Threading.CancellationToken cancellationToken = null) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask`1[[System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedSettlementTransition!]!] return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([0, 1, 1])]
+type public sealed class OrcaCore.Hosting.ResourceLeases.ProtectedEffectEvidence interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectEvidence~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer! Issuer, [System.Private.CoreLib]System.Guid Correlation, [System.Private.CoreLib]System.String! OccurrenceDigest, [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectVerdict Verdict, [System.Private.CoreLib]System.String! Id, [System.Private.CoreLib]System.String! Reference, [System.Private.CoreLib]System.String? ExternalIncarnation = null attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)], [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] SubmissionCorrelation = null)
+  method public <Clone>$() -> [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectEvidence!
+  method public Deconstruct(out [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer! Issuer, out [System.Private.CoreLib]System.Guid Correlation, out [System.Private.CoreLib]System.String! OccurrenceDigest, out [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectVerdict Verdict, out [System.Private.CoreLib]System.String! Id, out [System.Private.CoreLib]System.String! Reference, out [System.Private.CoreLib]System.String? ExternalIncarnation attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)], out [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] SubmissionCorrelation) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectEvidence? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectEvidence? left, [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectEvidence? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectEvidence? left, [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectEvidence? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer! Issuer { get:public; init:public }
+  property [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectVerdict Verdict { get:public; init:public }
+  property [System.Private.CoreLib]System.Guid Correlation { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] SubmissionCorrelation { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Id { get:public; init:public }
+  property [System.Private.CoreLib]System.String! OccurrenceDigest { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Reference { get:public; init:public }
+  property [System.Private.CoreLib]System.String? ExternalIncarnation { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+type public sealed class OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.String! Name, [System.Private.CoreLib]System.Int32 Version, [System.Private.CoreLib]System.String! Digest)
+  method public <Clone>$() -> [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer!
+  method public Deconstruct(out [System.Private.CoreLib]System.String! Name, out [System.Private.CoreLib]System.Int32 Version, out [System.Private.CoreLib]System.String! Digest) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer? left, [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer? left, [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer? right) -> [System.Private.CoreLib]System.Boolean
+  property [System.Private.CoreLib]System.Int32 Version { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Digest { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Name { get:public; init:public }
+type public sealed class OrcaCore.Hosting.ResourceLeases.ProtectedEffectPolicy interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectPolicy~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.Type! Step attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)], [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer! Issuer attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)], [System.Private.CoreLib]System.Type? TerminalValidator = null, [System.Private.CoreLib]System.String? Path = null, [OrcaCore]OrcaCore.DefinitionId? Definition = null, [OrcaCore]OrcaCore.DefinitionVersion? Version = null)
+  method public <Clone>$() -> [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectPolicy!
+  method public Deconstruct(out [System.Private.CoreLib]System.Type! Step attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)], out [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer! Issuer attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)], out [System.Private.CoreLib]System.Type? TerminalValidator, out [System.Private.CoreLib]System.String? Path, out [OrcaCore]OrcaCore.DefinitionId? Definition, out [OrcaCore]OrcaCore.DefinitionVersion? Version) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectPolicy? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectPolicy? left, [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectPolicy? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectPolicy? left, [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectPolicy? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectIssuer! Issuer { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
+  property [OrcaCore]OrcaCore.DefinitionId? Definition { get:public; init:public }
+  property [OrcaCore]OrcaCore.DefinitionVersion? Version { get:public; init:public }
+  property [System.Private.CoreLib]System.String? Path { get:public; init:public }
+  property [System.Private.CoreLib]System.Type! Step { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
+  property [System.Private.CoreLib]System.Type? TerminalValidator { get:public; init:public }
+type public sealed class OrcaCore.Hosting.ResourceLeases.ProtectedEffectQuery interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectQuery~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.Guid Correlation, [System.Private.CoreLib]System.String! OccurrenceDigest, [System.Private.CoreLib]System.Boolean Failed, [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectEvidence? Submission attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)])
+  method public <Clone>$() -> [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectQuery!
+  method public Deconstruct(out [System.Private.CoreLib]System.Guid Correlation, out [System.Private.CoreLib]System.String! OccurrenceDigest, out [System.Private.CoreLib]System.Boolean Failed, out [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectEvidence? Submission attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectQuery? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectQuery? left, [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectQuery? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectQuery? left, [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectQuery? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectEvidence? Submission { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [System.Private.CoreLib]System.Boolean Failed { get:public; init:public }
+  property [System.Private.CoreLib]System.Guid Correlation { get:public; init:public }
+  property [System.Private.CoreLib]System.Guid CurrentCorrelation { get:public static }
+  property [System.Private.CoreLib]System.String! OccurrenceDigest { get:public; init:public }
+type public enum OrcaCore.Hosting.ResourceLeases.ProtectedEffectVerdict : [System.Private.CoreLib]System.Int32
+  field public [System.Private.CoreLib]System.Int32 value__
+  field public const [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectVerdict Accepted = 3
+  field public const [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectVerdict Rejected = 1
+  field public const [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectVerdict RolledBack = 2
+  field public const [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedEffectVerdict Terminal = 4
+type public sealed class OrcaCore.Hosting.ResourceLeases.ProtectedSettlementTransition interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedSettlementTransition~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.Guid Intent, [System.Private.CoreLib]System.Guid Actor, [System.Private.CoreLib]System.DateTimeOffset At, [System.Private.CoreLib]System.Int64 PreviousRevision, [System.Private.CoreLib]System.Int64 Revision, [System.Private.CoreLib]System.String! Reason, [System.Private.CoreLib]System.String! Outcome, [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] NextCheck)
+  method public <Clone>$() -> [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedSettlementTransition!
+  method public Deconstruct(out [System.Private.CoreLib]System.Guid Intent, out [System.Private.CoreLib]System.Guid Actor, out [System.Private.CoreLib]System.DateTimeOffset At, out [System.Private.CoreLib]System.Int64 PreviousRevision, out [System.Private.CoreLib]System.Int64 Revision, out [System.Private.CoreLib]System.String! Reason, out [System.Private.CoreLib]System.String! Outcome, out [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] NextCheck) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedSettlementTransition? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedSettlementTransition? left, [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedSettlementTransition? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedSettlementTransition? left, [OrcaCore.Durable.Hosting]OrcaCore.Hosting.ResourceLeases.ProtectedSettlementTransition? right) -> [System.Private.CoreLib]System.Boolean
+  property [System.Private.CoreLib]System.DateTimeOffset At { get:public; init:public }
+  property [System.Private.CoreLib]System.Guid Actor { get:public; init:public }
+  property [System.Private.CoreLib]System.Guid Intent { get:public; init:public }
+  property [System.Private.CoreLib]System.Int64 PreviousRevision { get:public; init:public }
+  property [System.Private.CoreLib]System.Int64 Revision { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] NextCheck { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Outcome { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Reason { get:public; init:public }
 type public sealed class OrcaCore.WorkflowEventDispatchFailure attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   method public static Create([System.Private.CoreLib]System.String! code, [System.Private.CoreLib]System.String? detail = null attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]) -> [OrcaCore.Durable.Hosting]OrcaCore.WorkflowEventDispatchFailure!
   property [System.Private.CoreLib]System.String! Code { get:public }

@@ -26,11 +26,8 @@ internal sealed class DurableStartService(DurableCommandProcessor commandProcess
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        request = request with
-        {
-            ContractDigest = commandProcessor.Definitions?.ResolveBinding(
-                request.DefinitionId, request.DefinitionVersion)?.ContractDigest
-        };
+        var binding = commandProcessor.Definitions?.ResolveBinding(request.DefinitionId, request.DefinitionVersion);
+        request = request with { ContractDigest = binding?.ContractDigest };
         Admission entry;
         lock (gate)
         {
@@ -71,6 +68,7 @@ internal sealed class DurableStartService(DurableCommandProcessor commandProcess
                         InputFingerprint = request.InputFingerprint,
                         InputSchemaDigest = request.Input?.SchemaDigest,
                         ContractDigest = request.ContractDigest,
+                        ProtectedPolicyDigest = binding?.ProtectedPolicyDigest,
                         InputContentType = request.Input?.ContentType,
                         InputPayload = request.Input?.Payload
                     },

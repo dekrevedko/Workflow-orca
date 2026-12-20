@@ -17,8 +17,11 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
     // A returned protected root failure is elected before the exact ticket
     // release. Its runnable position owns only the outstanding cleanup.
     internal static bool HasPendingFailure(DurableExecutionEnvelopeV2 envelope) =>
+        envelope.PendingRegistrationFailure is not null ||
         envelope.Fibers.Any(fiber => fiber.FiberId == envelope.RootFiberId &&
-            fiber.Phase == DurableFiberPhase.Runnable && fiber.Failure is not null && !fiber.AttemptInFlight);
+            (fiber.Phase == DurableFiberPhase.Runnable ||
+             fiber.Blocked?.Reason == DurableFiberBlockedReason.Settlement) &&
+            fiber.Failure is not null && !fiber.AttemptInFlight);
 
     internal ProviderCommitBatch CreateBatch(
         InstanceId instanceId,
@@ -55,11 +58,32 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
             OwnerCleanupPending = position is not null &&
                 DurableScopedReservationRecovery.NeedsSettlement(decision.Checkpoint!, position) ? true : null,
             OwnerDecision = DurableInstanceOwner.For(instanceId)?.Decision,
+            OwnerProtectedHead = position is not null && (position.PlanBinding.ProtectedPolicyDigest is not null ||
+                position.OwnedObligations.Any(o => o.Kind == DurableOwnedObligationKind.Resource && o.ProtectionToken is not null))
+                ? ProtectedPosition.From(decision.Checkpoint!) : null,
+            OwnerVerifiedSettlements = DurableInstanceOwner.For(instanceId)?.VerifiedSettlements,
+            OwnerConfirmedTokens = position?.OwnedObligations
+                .Where(o => o.LeasePhase == "Released" && o.AcceptedConfirmationId is not null)
+                .Select(o => o.ProtectionToken!).ToArray(),
+            OwnerSettlementIntents = position?.OwnedObligations.Where(o => o.Settlement is not null)
+                .Select(o => o.Settlement!.IntentId).ToArray(),
+            // Terminal checkpoint repair retains the historical blocked fibers,
+            // but their completed workflow has no predecessor left to resume.
+            OwnerAwaitingRelease = decision.Checkpoint is { } current && !DurableScopedReservationRecovery.IsTerminal(current) &&
+                position?.Fibers.Any(f => f.Blocked?.Reason == DurableFiberBlockedReason.Predecessor) == true,
             OwnerFailureElected = position is not null && HasPendingFailure(position),
             OwnerCurrentAttempts = position?.Fibers
-                .Where(fiber => fiber.AttemptInFlight && fiber.LogicalOperationKey is not null)
-                .ToDictionary(fiber => fiber.LogicalOperationKey!, fiber => new AttemptPosition(
-                    position.ContinueAsNewGeneration, Math.Max(1, fiber.RetryAttempt), fiber.TimeoutDeadline), StringComparer.Ordinal),
+                .Where(fiber => (fiber.AttemptInFlight || fiber.RetryAttempt > 1) && fiber.LogicalOperationKey is not null)
+                .ToDictionary(fiber => fiber.LogicalOperationKey!, fiber => fiber.AttemptInFlight
+                    ? new AttemptPosition(position.ContinueAsNewGeneration, Math.Max(1, fiber.RetryAttempt), fiber.TimeoutDeadline)
+                    {
+                        DispatchAdmitted = DurableInstanceOwner.For(instanceId)?.ProtectedAdmission == fiber.LogicalOperationKey
+                            ? false : null
+                    }
+                    // Retain the exact preceding admission through timer wakeups and
+                    // capacity waits. Eligibility alone grants no dispatch authority.
+                    : new AttemptPosition(position.ContinueAsNewGeneration, fiber.RetryAttempt - 1, null)
+                        { AwaitingRetry = true }, StringComparer.Ordinal),
             InboxOperations = CreateInboxOperations(inboxDelivery, decision),
             InboxRouteMutations = inboxDelivery?.Match?.RouteRevisions
                 .Select(revision => new InboxRouteMutation(revision.Route, revision.Revision))

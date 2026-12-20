@@ -94,7 +94,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
             }
 
             var batch = candidates.Values.ToArray();
-            if (BindContracts(batch.Select(d => WorkflowContractCandidate.Create(
+            if (BindContracts(batch.Select(d => Candidate(
                     d.DefinitionId.Value, d.DefinitionVersion.Value, d.DefinitionFingerprint.Value, d.RuntimeDefinition))
                     .ToArray()) is { } conflict)
             {

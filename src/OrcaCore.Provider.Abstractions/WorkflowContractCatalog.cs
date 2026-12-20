@@ -93,11 +93,12 @@ internal sealed class WorkflowCatalogIncarnation
 // All names are fixed provider constants, prefixed only by the provider's quoted schema.
 // Use the same incarnation as workflow ownership and recheck it on every operation.
 internal sealed class RelationalWorkflowContractCatalog(
-    Func<DbConnection> createConnection, Action initialize, string prefix, bool postgres)
+    Func<DbConnection> createConnection, Action initialize, string prefix, bool postgres,
+    WorkflowCatalogIncarnation? shared = null)
 {
     private readonly string bindings = prefix + "orcacore_contract_bindings";
     private readonly string store = prefix + "orcacore_execution_store";
-    private readonly WorkflowCatalogIncarnation incarnation = new();
+    private readonly WorkflowCatalogIncarnation incarnation = shared ?? new();
     private readonly Lock initializationGate = new();
     private bool initialized;
 
@@ -128,7 +129,7 @@ internal sealed class RelationalWorkflowContractCatalog(
         command.CommandText = $"""
             select s.incarnation, b.key_bytes, b.canonical
             from {store} s left join {bindings} b on {predicate}
-            where s.protocol=1
+            where s.protocol=2
             """;
         if (key is not null) Add(command, "digest", key.Digest);
         using var reader = command.ExecuteReader();
@@ -147,8 +148,8 @@ internal sealed class RelationalWorkflowContractCatalog(
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = postgres
-            ? $"select incarnation from {store} where protocol=1 for update"
-            : $"select incarnation from {store} with (updlock,holdlock) where protocol=1";
+            ? $"select incarnation from {store} where protocol=2 for update"
+            : $"select incarnation from {store} with (updlock,holdlock) where protocol=2";
         incarnation.Verify(await command.ExecuteScalarAsync(token).ConfigureAwait(false));
 
         var key = new WorkflowCatalogKey(entry.Key);
@@ -193,8 +194,8 @@ internal sealed class RelationalWorkflowContractCatalog(
         // SQL Server serializes catalog writers here to avoid overlapping key-range
         // conversion deadlocks. PostgreSQL uses ordered insert-on-conflict below.
         command.CommandText = postgres
-            ? $"select incarnation from {store} where protocol=1 for share"
-            : $"select incarnation from {store} with (updlock,holdlock) where protocol=1";
+            ? $"select incarnation from {store} where protocol=2 for share"
+            : $"select incarnation from {store} with (updlock,holdlock) where protocol=2";
         incarnation.Verify(command.ExecuteScalar());
         foreach (var (entry, index) in batch)
         {

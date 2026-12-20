@@ -70,7 +70,7 @@ internal sealed class InMemoryResourceGovernanceStore(InMemoryWorkflowProvider? 
                 allowed => AppendWhenCurrent(current && allowed, partitionId, expectedVersion, records, cancellationToken)));
     }
 
-    private ValueTask<ResourceGovernanceAppendResult> AppendWhenCurrent(
+    private ResourceGovernanceAppendResult AppendWhenCurrent(
         bool current, ResourceGovernancePartitionId partitionId, long expectedVersion,
         IReadOnlyList<ResourceGovernanceRecord> records, CancellationToken cancellationToken)
     {
@@ -78,7 +78,7 @@ internal sealed class InMemoryResourceGovernanceStore(InMemoryWorkflowProvider? 
         lock (gate)
         {
             var version = streams.TryGetValue(partitionId.Value, out var stream) ? stream.Count : 0;
-            return ValueTask.FromResult<ResourceGovernanceAppendResult>(new ResourceGovernanceAppendResult.Conflict(version));
+            return new ResourceGovernanceAppendResult.Conflict(version);
         }
     }
 
@@ -91,12 +91,12 @@ internal sealed class InMemoryResourceGovernanceStore(InMemoryWorkflowProvider? 
     {
         ArgumentNullException.ThrowIfNull(partitionId);
         if (workflows is null || GovernanceFence.Owner.Value is null)
-            return AppendCore(partitionId, expectedVersion, records, cancellationToken);
+            return ValueTask.FromResult(AppendCore(partitionId, expectedVersion, records, cancellationToken));
         return workflows.WithGovernanceFence(new GovernanceFence(partitionId.Value, []),
             allowed => AppendWhenCurrent(allowed, partitionId, expectedVersion, records, cancellationToken));
     }
 
-    private ValueTask<ResourceGovernanceAppendResult> AppendCore(ResourceGovernancePartitionId partitionId,
+    private ResourceGovernanceAppendResult AppendCore(ResourceGovernancePartitionId partitionId,
         long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(expectedVersion);
@@ -133,13 +133,11 @@ internal sealed class InMemoryResourceGovernanceStore(InMemoryWorkflowProvider? 
 
             if (persisted.Count != expectedVersion)
             {
-                return ValueTask.FromResult<ResourceGovernanceAppendResult>(
-                    new ResourceGovernanceAppendResult.Conflict(persisted.Count));
+                return new ResourceGovernanceAppendResult.Conflict(persisted.Count);
             }
 
             persisted.AddRange(copy);
-            return ValueTask.FromResult<ResourceGovernanceAppendResult>(
-                new ResourceGovernanceAppendResult.Committed(persisted.Count));
+            return new ResourceGovernanceAppendResult.Committed(persisted.Count);
         }
     }
 }

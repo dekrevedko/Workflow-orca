@@ -21,7 +21,7 @@ public sealed partial class LeaseConfirmationRaceTests
     private static readonly StopConfirmationId ContenderId = StopConfirmationId.Create("confirmation-b");
     private static readonly LeaseProtectionToken UnknownToken = LeaseProtectionToken.Parse("unknown-lease");
 
-    private sealed record Seed(int WorkerPid, Guid Owner, string OwnerKey, string OwnerToken, Guid OwnerTicket,
+    private sealed record Seed(int WorkerPid, Guid Owner, string OwnerKey, string OwnerToken, Guid OwnerTicket, long OwnerVersion,
         Guid Waiter, string WaiterKey, string WaiterToken, Guid WaiterId, long WaiterVersion,
         long GovernanceVersion, string[] OwnerJournal, string[] WaiterJournal);
 
@@ -161,7 +161,7 @@ public sealed partial class LeaseConfirmationRaceTests
         Assert.Equal(waiting.HolderKey, Assert.Single(waiterJournal.OfType<WorkflowResourcePoolQueuedEvent>()).HolderKey);
         Assert.Empty(waiterJournal.OfType<WorkflowResourcePoolAcquiredEvent>());
         return new Seed(Environment.ProcessId, owner.Value, ticket.HolderKey, held.ProtectionToken!, ticket.TicketId,
-            waiter.Value, waiting.HolderKey, queued.ProtectionToken!, waiting.WaiterId, waiterCheckpoint.StreamVersion.Value,
+            ownerCheckpoint.StreamVersion.Value, waiter.Value, waiting.HolderKey, queued.ProtectionToken!, waiting.WaiterId, waiterCheckpoint.StreamVersion.Value,
             (await host.GetRequiredService<IDurableResourceGovernanceStore>().LoadLatestAsync(Partition, token)).Version,
             EventIds(ownerJournal), EventIds(waiterJournal));
     }
@@ -369,9 +369,11 @@ public sealed partial class LeaseConfirmationRaceTests
         ResourceGovernanceRecord record, StopConfirmationId id)
     {
         Assert.Equal(seed.GovernanceVersion, expected);
-        var guard = Assert.Single(checks);
-        Assert.Equal(seed.Waiter, guard.Key.Value);
-        Assert.Equal(seed.WaiterVersion, guard.Value);
+        // One atomic confirmation both closes the detached grant and transfers
+        // capacity. A stale checkpoint on either side must abort the append.
+        Assert.Equal(2, checks.Count);
+        Assert.Equal(seed.OwnerVersion, checks.Single(row => row.Key.Value == seed.Owner).Value);
+        Assert.Equal(seed.WaiterVersion, checks.Single(row => row.Key.Value == seed.Waiter).Value);
         using var document = JsonDocument.Parse(record.Payload);
         var envelope = document.RootElement;
         Assert.Equal("confirmed-holder-released", envelope.GetProperty("Operation").GetString());

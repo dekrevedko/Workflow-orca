@@ -134,6 +134,7 @@ public static partial class ResourceSettlementCertification
         internal readonly TaskCompletionSource SecondReturn = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal readonly ConcurrentQueue<Physical> Physical = new();
         internal readonly ConcurrentQueue<(int Ordinal, string Operation, string Token, string Phase)> Effects = new();
+        internal readonly ConcurrentDictionary<Guid, Guid> RejectionReceipts = new();
         internal readonly ConcurrentQueue<(long Order, bool Returned, ProviderCommitBatch Batch)> RetryProposals = new();
         internal readonly ConcurrentDictionary<string, (long W, DateTimeOffset At)> QuarantineEntries = new(StringComparer.Ordinal);
         internal int OwnerCalls, RivalCalls, LiveCalls, MaximumLive, MergeCalls, AfterMergeCalls;
@@ -146,7 +147,8 @@ public static partial class ResourceSettlementCertification
         internal IResourcePoolStore Pools => Host.GetRequiredService<IResourcePoolStore>();
         internal IDurableResourceGovernanceStore Governance => Host.GetRequiredService<IDurableResourceGovernanceStore>();
 
-        internal Fixture(Func<IServiceCollection> services, CancellationToken ct, Case schedule, TimeSpan? yReviewAfter = null, bool nestedLease = false)
+        internal Fixture(Func<IServiceCollection> services, CancellationToken ct, Case schedule, TimeSpan? yReviewAfter = null,
+            bool nestedLease = false, bool withDeadline = false)
         {
             this.services = services; Ct = ct; Schedule = schedule; this.yReviewAfter = yReviewAfter ?? TimeSpan.FromHours(1);
             Structured = new StructuredExecutionHostOptions { MaxConcurrentExecutionPathsPerInstance = 2,
@@ -158,8 +160,9 @@ public static partial class ResourceSettlementCertification
             var request = Request();
             if (nestedLease || schedule is Case.FailedOutcomeQuarantinesBeforeMerge or Case.MixedFailedOwnerTerminalCleanup)
             {
-                OwnerDefinition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State())
-                    .Parallel<string>(branches => branches
+                var parent = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State());
+                if (withDeadline) parent.CompleteWithin(TimeSpan.FromMinutes(2));
+                OwnerDefinition = parent.Parallel<string>(branches => branches
                         .Branch<State>(AuthoredBranchId.Create("failed"), _ => new State(),
                             branch => branch.AcquireResources(request, lease => lease.Then<Body>().WithStepTimeout(Timeout).Return(_ => "unreachable")))
                         .Branch<State>(AuthoredBranchId.Create("sibling"), _ => new State(), branch => branch.Return(_ => "ok")))
@@ -202,6 +205,10 @@ public static partial class ResourceSettlementCertification
         {
             var collection = services().AddSingleton<TimeProvider>(Clock.TimeProvider).AddSingleton(this)
                 .AddTransient(_ => { BeforeBodyFactory?.Invoke(); return new Body(this); }).AddTransient<AfterMerge>();
+            if (Schedule is Case.CleanImmediateRetry or Case.CleanDelayedRetry)
+                ProtectedEffectProbe.Register(collection, typeof(Body), (correlation, _) =>
+                    ValueTask.FromResult<(string, Guid)?>(RejectionReceipts.TryGetValue(correlation, out var receipt)
+                        ? ("Rejected", receipt) : null));
             if (GovernanceProbe is not null) collection.AddSingleton<IDurableResourceGovernanceStore>(GovernanceProbe);
             collection.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
@@ -255,7 +262,10 @@ public static partial class ResourceSettlementCertification
                     using var registration = token.Register(() => TimeoutObserved.TrySetResult());
                     FirstEntered.TrySetResult();
                     if (Schedule is Case.CleanImmediateRetry or Case.CleanDelayedRetry)
+                    {
+                        Assert.True(RejectionReceipts.TryAdd(ProtectedEffectProbe.Correlation, Guid.NewGuid()));
                         return new StepResult.Failed(new WorkflowLifecycleException("Definite pre-effect failure for a clean retry."));
+                    }
                     if (Schedule != Case.LexicalScopeImpostor) await FirstReturn.Task; // Intentionally ignores cancellation.
                     context.State.Value = 9999;
                 }
@@ -349,8 +359,18 @@ public static partial class ResourceSettlementCertification
                 return result;
             };
             CommandRuntime = shared ?? new DurableCommandRuntime(Port, Host.GetRequiredService<IResourcePoolStore>());
-            Processor = new DurableCommandProcessor(CommandRuntime) { LeaseCertificationGate = f.Gate };
-            Definitions = new DurableDefinitionRegistry(f.Structured, Host);
+            // Parent takeover uses the registered host. Its activation must match
+            // the submitting root even for a default (unattested) protected step.
+            var bound = f.Schedule is Case.CleanImmediateRetry or Case.CleanDelayedRetry or Case.FailedOutcomeQuarantinesBeforeMerge;
+            Definitions = new DurableDefinitionRegistry(f.Structured, Host)
+            {
+                Contracts = bound ? Host.GetRequiredService<DurableContractBindings>() : null
+            };
+            Processor = new DurableCommandProcessor(CommandRuntime)
+            {
+                LeaseCertificationGate = f.Gate,
+                Definitions = bound ? Definitions : null
+            };
             Runtime = new DurableWorkflowRuntime(Processor, Definitions, f.Clock.TimeProvider,
                 driverBudget: f.Schedule is Case.RequiredBoundaryAndIndependentWDrift or Case.ExpiryLosesToActiveLocalClaim or Case.CancellationRetiresReadyAdmission or Case.TerminationRetiresReadyAdmission or Case.TerminalWinnerRejectsPreparedEntry or Case.EntryValidationFailureAfterDeadline or Case.RunnableLosesToLiveRuntimeScope ? new(1, TimeSpan.FromSeconds(30)) : null,
                 projectionStore: f.ProjectionStore);

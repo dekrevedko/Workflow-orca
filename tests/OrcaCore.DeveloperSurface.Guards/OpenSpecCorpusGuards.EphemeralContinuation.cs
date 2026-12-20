@@ -79,9 +79,25 @@ public sealed partial class OpenSpecCorpusGuards
         return JsonSerializer.Deserialize<Dictionary<string, EventApiAmendment>>(text)!;
     });
 
+    // Restore the reviewed event-era input before traversing the older approvals.
+    // Both captured metadata and the live baseline must match the new complete file.
+    private static readonly Lazy<Dictionary<string, EventApiAmendment>> ProtectedApiAmendments = new(() =>
+    {
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(FixtureDefinitions.RepositoryRoot(),
+            "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/protected-execution-api-amendments.json")));
+        Sha256(text).Should().Be("f8c9fdbe016395ba7187e982357f2a9ab6a1105d3ba45917ddcbdc3d5ceaa4a1");
+        return JsonSerializer.Deserialize<Dictionary<string, EventApiAmendment>>(text)!;
+    });
+
     private static string BeforeEventContractApi(string assembly, string current)
     {
-        var amendment = EventApiAmendments.Value[assembly];
+        if (ProtectedApiAmendments.Value.TryGetValue(assembly, out var lifecycle))
+            current = RestoreApiPredecessor(assembly, current, lifecycle);
+        return RestoreApiPredecessor(assembly, current, EventApiAmendments.Value[assembly]);
+    }
+
+    private static string RestoreApiPredecessor(string assembly, string current, EventApiAmendment amendment)
+    {
         Sha256(current).Should().Be(amendment.Current, $"the current {assembly} API is pinned");
         var lines = current.Split('\n').ToList();
         foreach (var edit in amendment.Edits)

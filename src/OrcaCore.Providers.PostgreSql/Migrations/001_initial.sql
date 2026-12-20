@@ -499,9 +499,9 @@ create index if not exists ix_orcacore_outbox_dag_observer on orcacore_outbox (d
 create table if not exists orcacore_execution_store (
     singleton boolean primary key check (singleton),
     incarnation uuid not null,
-    protocol integer not null check (protocol = 1)
+    protocol integer not null check (protocol = 2)
 );
-insert into orcacore_execution_store values (true, gen_random_uuid(), 1) on conflict do nothing;
+insert into orcacore_execution_store values (true, gen_random_uuid(), 2) on conflict do nothing;
 create table if not exists orcacore_instance_authority (
     instance_id uuid primary key,
     recover_at timestamp with time zone null,

@@ -18,7 +18,9 @@ internal enum FiberBlockedReason
     Timer = 1,
     Scope = 2,
     Resource = 3,
-    Retry = 4
+    Retry = 4,
+    Settlement = 5,
+    Predecessor = 6
 }
 
 internal sealed record FiberBlock(FiberBlockedReason Reason, string ObligationId);

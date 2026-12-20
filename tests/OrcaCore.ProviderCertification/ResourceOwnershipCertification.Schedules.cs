@@ -108,8 +108,42 @@ public static partial class ResourceOwnershipCertification
                 Assert.True(fiber.AttemptInFlight); Assert.NotNull(fiber.LogicalOperationKey);
                 f.Body.ExpectedOperation = fiber.LogicalOperationKey; f.Body.ExpectedAttempt = fiber.RetryAttempt;
                 f.Body.ExpectedDeadline = Assert.IsType<DateTimeOffset>(fiber.TimeoutDeadline);
+                // Older provider rows lack the durable positive pre-body marker.
+                // Removing only the host acknowledgement no longer simulates that cut.
+                var authority = Assert.IsAssignableFrom<IInstanceAuthorityStore>(f.Events);
+                await authority.UpdateAuthorityAsync(f.Instance.Value, (row, _) =>
+                {
+                    var position = Assert.Single(row.Attempts!);
+                    Assert.Equal(fiber.LogicalOperationKey, position.Key);
+                    Assert.False(position.Value.DispatchAdmitted);
+                    row.Attempts![position.Key] = position.Value with { DispatchAdmitted = null };
+                    return true;
+                }, ct);
             }
             await EditAsync(f.Governance, f.Partition, state => { state.Remove("ReservationProvenance"); state.Remove("OwnershipConfirmations"); }, ct);
+            if (schedule == Case.LegacyAttemptInFlight)
+            {
+                // The missing marker is not proof of non-entry. Recovery must
+                // preserve the exact reservation and reject a physical replay.
+                await using var cold = f.Actor();
+                for (var attempt = 0; attempt < 3; attempt++) await f.Runtime(cold).DriveAsync(f.Instance, ct);
+                Assert.Equal(0, f.Body.Calls);
+                Assert.Equal(f.Original, await f.TicketsAsync());
+                var blocked = (await f.Events.LoadCheckpointAsync(f.Instance, ct)).Value;
+                Assert.Equal("AmbiguousHeld", Assert.Single(DurableExecutionEnvelopeV2.Deserialize(blocked.Payload)
+                    .OwnedObligations).LeasePhase);
+                // Supply the pre-fault authority value from the known admission
+                // cut. This neither clears the recorded ambiguity nor releases.
+                var authority = Assert.IsAssignableFrom<IInstanceAuthorityStore>(f.Events);
+                await authority.UpdateAuthorityAsync(f.Instance.Value, (row, _) =>
+                {
+                    var position = Assert.Single(row.Attempts!);
+                    Assert.Null(position.Value.DispatchAdmitted);
+                    Assert.Empty(row.Activity);
+                    row.Attempts![position.Key] = position.Value with { DispatchAdmitted = false };
+                    return true;
+                }, ct);
+            }
             if (schedule == Case.LegacyJournalWithReview)
             {
                 await f.Pools.ExpireTicketsAsync(DateTimeOffset.UtcNow.AddMinutes(90), ct);

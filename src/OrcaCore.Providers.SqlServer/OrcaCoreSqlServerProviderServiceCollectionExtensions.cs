@@ -106,7 +106,8 @@ public static class OrcaCoreSqlServerProviderServiceCollectionExtensions
         services.TryAddSingleton(provider => new SqlServerResourcePoolStore(
             provider.GetRequiredService<SqlServerStateDocumentStore>()));
         services.TryAddSingleton(provider => new SqlServerResourceGovernanceStore(
-            provider.GetRequiredService<SqlServerStateDocumentStore>()));
+            provider.GetRequiredService<SqlServerStateDocumentStore>(),
+            provider.GetRequiredService<SqlServerWorkflowStore>().IncarnationGuard));
         services.TryAddSingleton<IWorkflowContractCatalog>(provider =>
             provider.GetRequiredService<SqlServerWorkflowStore>());
         services.TryAddSingleton<IWorkflowEventStore>(provider =>

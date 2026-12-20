@@ -38,6 +38,7 @@ internal static class DurableLifecycleCommandHandler
                 InputFingerprint = command.InputFingerprint,
                 InputSchemaDigest = command.InputSchemaDigest,
                 ContractDigest = command.ContractDigest,
+                ProtectedPolicyDigest = command.ProtectedPolicyDigest,
                 WorkflowDeadline = command.RequestedAt + timeout,
                 InputContentType = command.InputContentType,
                 InputPayload = command.InputPayload
@@ -473,6 +474,7 @@ internal static class DurableLifecycleCommandHandler
                 command.InstanceId,
                 command.RequestedAt);
         }
+        PreserveQuarantinedHolders(events, command.Envelope);
         events.Add(
             new WorkflowTerminalEvent
             {

@@ -42,7 +42,7 @@ internal sealed partial class SqlServerWorkflowStore : IDeadLetterBackend, IExte
                 await using var command = connection.CreateCommand();
                 command.Transaction = transaction;
                 command.CommandText = $"select incarnation from {SqlServerSchema.QuoteSchema(documents.Schema)}." +
-                    "[orcacore_execution_store] where protocol=1";
+                    "[orcacore_execution_store] where protocol=2";
                 store = await command.ExecuteScalarAsync(token).ConfigureAwait(false) is Guid current
                     ? current : throw new InvalidOperationException("Missing workflow store incarnation.");
                 readClock = async () => await Authority.TimeAsync(connection, transaction, token).ConfigureAwait(false);

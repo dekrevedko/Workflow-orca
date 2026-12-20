@@ -23,7 +23,8 @@ internal sealed class DurableWorkflowDriver(
     JsonWorkflowPayloadSerializer serializer,
     TimeProvider timeProvider,
     DurableDriverBudget? budget = null,
-    IDurableDriverObserver? observer = null)
+    IDurableDriverObserver? observer = null,
+    DurableResourceLeaseRecovery? recovery = null)
 {
     private const int MaxConflictRetries = 5;
     private readonly DurableDriverBudget budget = budget ?? DurableDriverBudget.Default;
@@ -60,6 +61,13 @@ internal sealed class DurableWorkflowDriver(
         owner.Retry = true;
         var result = await DurableInstanceOwner.WithinAsync(owner, async () =>
         {
+            // A successful confirmation can outlive its caller and the workflow.
+            // The indexed wake is independent of business capability and terminal status.
+            // A pending stop excludes a checkpoint-only tombstone. Let it win,
+            // leaving the independent confirmation wake for the terminal turn.
+            if (owner.Grant.Control == InstanceControl.None && owner.HasPendingConfirmations && recovery is not null)
+                await recovery.ReconcileReleaseGapsAsync(instanceId, cancellationToken).ConfigureAwait(false);
+
             // Reconstruct a stop whose registering worker died before the workflow append.
             if (owner.Grant.Control != InstanceControl.None)
             {
@@ -86,6 +94,7 @@ internal sealed class DurableWorkflowDriver(
     {
         failureCursor ??= new DurableDriveFailureCursor();
         var conflictRetries = 0;
+        OrcaCoreException? rejection = null;
         DurableLoadedExecutionState? previousUnreconciled = null;
         while (true)
         {
@@ -96,6 +105,10 @@ internal sealed class DurableWorkflowDriver(
             var loaded = await aggregateLoader.LoadExecutionStateAsync(instanceId, cancellationToken).ConfigureAwait(false);
             var checkpointOption = loaded.Checkpoint;
             var aggregate = loaded.Aggregate;
+            if (!loaded.NeedsPositionReload && DurableInstanceOwner.For(instanceId) is { } activationOwner &&
+                !await activationOwner.VerifyInheritedPositionAsync(checkpointOption.HasValue ? checkpointOption.Value : null,
+                    cancellationToken).ConfigureAwait(false))
+                return DurableSegmentResult.Suspended;
             if (!loaded.NeedsPositionReload)
                 failureCursor.Observe(aggregate.StreamVersion);
             if (aggregate.Status is null)
@@ -243,7 +256,7 @@ internal sealed class DurableWorkflowDriver(
                     aggregate.StartPlanFingerprint is { } plan && aggregate.StartContractDigest is { } digest)
                 {
                     activation = new(WorkerCapabilities.DefinitionKey(id.Value, version.Value),
-                        WorkerCapabilities.ExecutionKey(id.Value, version.Value, plan, digest), []);
+                        WorkerCapabilities.ExecutionKey(id.Value, version.Value, plan, digest, aggregate.StartProtectedPolicyDigest), []);
                 }
                 if (activation is null)
                     throw new InvalidDataException("A durable execution is missing its activation binding.");
@@ -263,7 +276,8 @@ internal sealed class DurableWorkflowDriver(
                     _ => budget
                 },
                 failureCursor) { Activation = activation };
-            if (!context.CanEnter(DurableInstanceOwner.For(instanceId)))
+            var currentOwner = DurableInstanceOwner.For(instanceId);
+            if (!context.CanEnter(currentOwner) && !context.CanSettle(currentOwner))
                 return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
                     "A compatible worker is required for this activation.", CommittedProgress: false);
 
@@ -294,6 +308,7 @@ internal sealed class DurableWorkflowDriver(
             switch (result.Outcome)
             {
                 case DurableSegmentOutcome.Yielded:
+                    rejection ??= result.StartRejection;
                     conflictRetries = 0;
                     continue;
                 case DurableSegmentOutcome.PolicyBoundary or DurableSegmentOutcome.ContinuedAsNew
@@ -308,7 +323,7 @@ internal sealed class DurableWorkflowDriver(
                     // BudgetExhausted returns to the caller (DR-051/DR-AC-017): progress is
                     // committed, the last commit carried a fresh continuation record, and the
                     // worker turn is released so other instances advance fairly.
-                    return result;
+                    return rejection is null ? result : result with { StartRejection = rejection };
             }
         }
     }
@@ -400,7 +415,8 @@ internal sealed class DurableWorkflowDriver(
                 ? DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload).PlanBinding
                 : null;
         if (binding is not null && (binding.ContractDigest is null ||
-            (aggregate.StartContractDigest is not null && aggregate.StartContractDigest != binding.ContractDigest)))
+            (aggregate.StartContractDigest is not null && (aggregate.StartContractDigest != binding.ContractDigest ||
+                aggregate.StartProtectedPolicyDigest != binding.ProtectedPolicyDigest))))
             return null;
         if (binding is null && processor.Definitions?.Contracts is not null &&
             (aggregate.StartContractDigest is null || aggregate.StartPlanFingerprint is null ||

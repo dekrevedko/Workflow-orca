@@ -80,6 +80,11 @@ public sealed record DurableExecutionEnvelopeV2
 
     public DurableWorkflowOutputState? Output { get; init; }
 
+    // A duplicate route rejects the whole registration, including sibling
+    // waits. Keep its decision private until all definite releases are proven.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PendingRegistrationFailure { get; init; }
+
     public byte[] Serialize()
     {
         return JsonSerializer.SerializeToUtf8Bytes(
@@ -123,6 +128,9 @@ public sealed record DurablePlanBinding
 
     /// <summary>Identifies the exact role-labelled contract at admission.</summary>
     public string? ContractDigest { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ProtectedPolicyDigest { get; init; }
 }
 
 public sealed record DurableFiberState
@@ -207,7 +215,9 @@ public enum DurableFiberBlockedReason
     Timer,
     Scope,
     Resource,
-    Retry
+    Retry,
+    Settlement,
+    Predecessor
 }
 
 public sealed record DurableExecutionScopeState
@@ -314,6 +324,9 @@ public sealed record DurableOwnedObligationState
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? SubscriptionBindingDigest { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DurableProtectedEffectHistory? ProtectedEffects { get; init; }
+
     /// <summary>Gets the versioned nominal awaited payload binding; absent on legacy obligations.</summary>
     public string? PayloadTypeBinding { get; init; }
 
@@ -359,6 +372,16 @@ public sealed record DurableOwnedObligationState
     /// </summary>
     public string? LeasePhase { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DurableLeaseSettlement? Settlement { get; init; }
+
+    // The causal path after a join can differ from the immutable ticket owner.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DependentFiberId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DependentScopeId { get; init; }
+
     /// <summary>
     /// Gets the logical occurrence time of the first quarantine transition.
     /// Null means the original time is unknown, including on legacy checkpoints.
@@ -387,6 +410,21 @@ public sealed record DurableOwnedObligationState
     public string? AcceptedConfirmationId { get; init; }
 
     public required long RegistrationSequence { get; init; }
+}
+
+/// <summary>Private disposition intent. The enclosing obligation owns the original grant.</summary>
+public sealed record DurableLeaseSettlement
+{
+    public required Guid IntentId { get; init; }
+    public required Guid Store { get; init; }
+    public required long Generation { get; init; }
+    public required string Purpose { get; init; }
+    public required long Position { get; init; }
+    public required long ControlRevision { get; init; }
+    public required DateTimeOffset ElectedAt { get; init; }
+    public required string Instruction { get; init; }
+    public string? Operation { get; init; }
+    public int? Attempt { get; init; }
 }
 
 public sealed record DurableLeaseTicketState
