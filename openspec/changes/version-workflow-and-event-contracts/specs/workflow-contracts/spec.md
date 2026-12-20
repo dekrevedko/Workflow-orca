@@ -1,7 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: Definition contracts bind schema identities to roles
-Both engines SHALL compute the same role-labelled manifest under CR-080 from supported fixed-codec metadata. It SHALL bind the distinct input, state, output or resultless marker, nested values, event directions, authored coordinates and subscription member set separately from structural fingerprint and opaque code. A manifest revision SHALL be immutable for an exact definition ID/version within its catalog. Direct and staged admission SHALL check local typed references and exact manifest, rejecting incompatible bindings with typed conflict before exposing any handle.
+Both engines SHALL compute the same role-labelled manifest under CR-080 from supported fixed-codec metadata. It SHALL bind the distinct input, state, output or resultless marker, nested values, event directions, authored coordinates and subscription member set separately from structural fingerprint and opaque code. A manifest revision SHALL be immutable for an exact definition ID/version within its catalog.
+
+#### Scenario: Definition admission
+- **WHEN** a host admits a definition directly or as part of a staged set
+- **THEN** direct and staged admission SHALL check local typed references and exact manifest, rejecting incompatible bindings with typed conflict before exposing any handle.
 
 #### Scenario: Identical type inventory with a different assignment
 - **WHEN** input or root state changes between integer and string under the same key and plan fingerprint while the inventory stays unchanged

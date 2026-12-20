@@ -1,12 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Waits match by declared event identity and correlation
-The runtime SHALL register ordinary structural and dynamic waits against an explicit payloadless or typed
-`WorkflowEventContract` descriptor plus `CorrelationId`. Subscription waits SHALL match a pinned concrete member and its optional resolved correlation filter. Exclusive matching SHALL use exact ordinal contract
-name/version and correlation identity. A typed resumed payload SHALL materialize only through the
-same compatible descriptor and the fixed workflow value codec; CLR type names, assembly names,
-serializer metadata, broker destinations, attributes, and runtime discovery SHALL NOT become event
-identity.
+Exclusive structural and dynamic waits SHALL use a payloadless or typed `WorkflowEventContract` and `CorrelationId`. Exclusive matching SHALL use exact ordinal name, version and correlation. Subscription waits SHALL match a pinned concrete member and optional resolved correlation filter. Typed resumes SHALL use that compatible descriptor and the fixed workflow codec. CLR and assembly names, serializer metadata, broker destinations, attributes and discovery SHALL NOT define event identity.
 
 #### Scenario: Matching external event arrives
 - **WHEN** an accepted event has the expected contract name/version and correlation for a waiting instance
@@ -47,7 +42,7 @@ broker MAY acknowledge. A rejection SHALL commit no envelope ownership or partia
 ## ADDED Requirements
 
 ### Requirement: Shared membership and exclusive replies are separate
-The subscription route SHALL capture current matching declarations at first acceptance using exact approved member identity and optional exact correlation. It MAY include one separate exclusive reply for a named definition. All versions of that reply definition SHALL be excluded from the shared set. Declaration membership SHALL never create an exclusive index entry. A matching DefinitionFanout target copy SHALL belong to the matching shared declaration, otherwise ordinary fanout eligibility applies.
+The subscription route SHALL capture matching declarations at first acceptance by exact approved member identity and optional exact correlation. It MAY include one separate exclusive reply for a named definition. All versions of that reply definition SHALL be excluded from the shared set. Declaration membership SHALL never create an exclusive index entry. A matching DefinitionFanout target copy SHALL belong to the matching shared declaration. Otherwise ordinary fanout eligibility applies.
 
 #### Scenario: Several jobs already wait for a recall
 - **WHEN** four current subscribed jobs wait on the same recall key and a fifth starts after the broadcast

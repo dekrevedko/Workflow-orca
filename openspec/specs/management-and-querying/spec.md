@@ -140,7 +140,7 @@ Management mutation handles SHALL be created by the owning runtime and SHALL NOT
 - **THEN** both use the configured serialization and conflict-handling path
 
 ### Requirement: Application wait snapshots expose authored facts
-`WorkflowInstanceSnapshot.ActiveWaits` SHALL expose opaque `WaitId`, immutable `AuthoredLocation`, registration time and optional deadline. An exclusive wait SHALL expose its exact contract and correlation. A shared wait SHALL expose its subscription name, all approved concrete contracts and optional resolved correlation filter, with one wait identity and no invented single contract. Passive declarations SHALL NOT be active waits. It SHALL NOT expose `FiberId`, `ScopeId`, wait sequence, raw park reason, or obligation ownership.
+`WorkflowInstanceSnapshot.ActiveWaits` SHALL expose opaque `WaitId`, immutable `AuthoredLocation`, registration time and optional deadline. Exclusive waits SHALL expose exact contract and correlation. Each shared wait SHALL expose one ID, subscription name, all approved concrete contracts and optional resolved correlation filter without inventing a single contract. `ActiveWaits` SHALL omit passive declarations, `FiberId`, `ScopeId`, wait sequence, raw park reason and obligation ownership.
 
 #### Scenario: Application lists active waits
 - **WHEN** an operator inspects waits for a workflow with nested branches/items
@@ -894,7 +894,13 @@ On the absent-checkpoint path, a missing projection SHALL raise `WorkflowInstanc
 - **THEN** it raises `WorkflowInstanceNotFoundException`
 
 ### Requirement: Stop requests bind the active dispatch and owner
-`RequestCancellationAsync` SHALL be cooperative and idempotent with `Requested`, `AlreadyRequested`, and `AlreadyTerminal`. `TerminateAsync` SHALL fence progression immediately with `Terminated` or `AlreadyTerminal` and SHALL apply definite cleanup or resource quarantine. Neither operation SHALL reopen an immutable terminal state or treat termination as proof external work stopped. Control requests SHALL pass through the same serialization authority as dispatch and result acceptance. A durable request from another host SHALL be retained with recoverable delivery and ordered against the owner’s commits. An intent alone SHALL NOT satisfy the public reply.
+`RequestCancellationAsync` SHALL be cooperative and idempotent with `Requested`, `AlreadyRequested`, and `AlreadyTerminal`. `TerminateAsync` SHALL fence progression immediately with `Terminated` or `AlreadyTerminal` and SHALL apply definite cleanup or resource quarantine. Neither operation SHALL reopen an immutable terminal state or treat termination as proof external work stopped.
+
+#### Scenario: Control requests across hosts
+- **WHEN** a host requests cancellation or termination
+- **THEN** control requests SHALL pass through the same serialization authority as dispatch and result acceptance
+- **AND** a durable request from another host SHALL be retained with recoverable delivery and ordered against the owner’s commits
+- **AND** an intent alone SHALL NOT satisfy the public reply.
 
 #### Scenario: Single instance is terminated
 - **WHEN** a caller invokes terminate on an explicit instance handle
@@ -925,7 +931,17 @@ Durable dispatch admission SHALL establish a bounded activity window in provider
 - **THEN** the new owner SHALL retain CancellationRequested until exact return, confirmed death, subsequent loss of contact or a higher priority decision, without accepting a stale result
 
 ### Requirement: Stop and deadline elections follow a single order
-Both engines SHALL honor an already elected final decision through cleanup. Otherwise at each serialized decision a due workflow deadline SHALL precede newly presented stop, success or step timeout decisions. Before that deadline, termination SHALL be able to escalate pending cooperative cancellation. An accepted cancellation SHALL suppress ordinary results, merges, retries and any step timeout not yet elected, including one already due. It SHALL retain the workflow deadline and its effective wake until a final election. Every cancellation or stop SHALL close business admission and resolve owned waits, timers, pending capacity and exact resource obligations before terminal visibility. Forced termination and workflow timeout SHALL fence active work without joining uncooperative bodies. A durable owner SHALL persist a winning final decision before deferred cleanup. Only the terminal commit SHALL expose the final status, lifecycle fact and downstream notice.
+Both engines SHALL honor an already elected final decision through cleanup. Otherwise at each serialized decision a due workflow deadline SHALL precede newly presented stop, success or step timeout decisions. Before that deadline, termination SHALL be able to escalate pending cooperative cancellation. A durable owner SHALL persist a winning final decision before deferred cleanup. Only the terminal commit SHALL expose the final status, lifecycle fact and downstream notice.
+
+#### Scenario: Cancellation before terminal publication
+- **WHEN** the engine accepts cooperative cancellation
+- **THEN** an accepted cancellation SHALL suppress ordinary results, merges, retries and any step timeout not yet elected, including one already due
+- **AND** it SHALL retain the workflow deadline and its effective wake until a final election.
+
+#### Scenario: Closing admission and cleanup
+- **WHEN** the engine accepts cancellation or elects termination or workflow timeout
+- **THEN** the engine SHALL close business admission and resolve owned waits, timers, pending capacity and exact resource obligations before terminal visibility
+- **AND** forced termination and workflow timeout SHALL fence active work without joining uncooperative bodies.
 
 #### Scenario: An ignored cancellation precedes a step timeout
 - **WHEN** a cancellation is accepted at time 4, the sole step attempt expires at time 5 while still live and no workflow deadline is due

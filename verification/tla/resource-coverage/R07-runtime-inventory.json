@@ -32,7 +32,7 @@
     },
     {
       "path": "openspec/specs/management-and-querying/spec.md",
-      "sha256": "c9d19d962598f3fce75d5063ca0f6e031a328df3b2e16fe1902c5418bacdaa1e"
+      "sha256": "acbeda7b8b69ebed2e82757de58af0d77fbe3684f3dbfd0064e31fba1c3e3d57"
     },
     {
       "path": "scripts/verification/Invoke-TlaModelCheck.ps1",
@@ -260,7 +260,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.cs",
-      "sha256": "c1c3d9de2a0bda3c747abc2cc6f24ed1067cdd3e811d576ba34d757eed4445a5"
+      "sha256": "16c0f0ef1e9b9813e250ad2d61714993d83dd76c32653971487f2db70d2aa520"
     },
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/Aggregates/DurableResourcePoolStateTests.cs",

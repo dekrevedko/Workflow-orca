@@ -1,0 +1,170 @@
+{
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Current": "dae7fed74a2d178eedc4a848bd3b1f89168f40b3f9dbc2f34f8a20402171b88e",
+    "Original": "506a69b4f5e7827cff19a8c39d252fb559067de8b17a4a95fd546d52acaeae0a",
+    "Edits": [
+      {
+        "Start": 45261,
+        "Length": 211,
+        "Previous": ""
+      },
+      {
+        "Start": 43801,
+        "Length": 895,
+        "Previous": "Only committed external workflow-event publications SHALL qualify for outbox redrive. The store SHALL preserve the original publication, payload, contract, destination proof and EventId, fence prior claim attempts and atomically make one new dispatch generation eligible. An uncertain send SHALL require verified downstream deduplication or reconciliation proving safe resend. Before claim filter by the pinned transport mapping. On every reclaim and immediately before every resend verify the immutable destination and continuing safety evidence. Block changed destinations and expired evidence. A negative lookup without fencing or quiescence of prior senders is insufficient. Internal work SHALL remain outside event administration.\n"
+      },
+      {
+        "Start": 41534,
+        "Length": 1044,
+        "Previous": "A Durable redrive SHALL atomically close one eligible poisoned episode and schedule only its original unconsumed delivery. It SHALL revalidate immutable bytes, contract proof, recipient, active subscription or exact original wait, eligibility, capacity and owner authority. It SHALL preserve event and delivery IDs, order, cause, correlation and the frozen audience. It SHALL persist a new generation, pending reservation, destination restriction, wake, command receipt and audit in one transaction. Capture the exact candidate instance, WaitId and revision under the owner fence at failed exclusive handoff or poison. Never infer a missing binding from a later lookup. Recheck the destination on consumption. Prior attempts, outcomes and deduplication SHALL survive.\n"
+      },
+      {
+        "Start": 37939,
+        "Length": 690,
+        "Previous": "The store SHALL bind each durable dispatch to its original supervisor, store incarnation, InstanceId, boot, epoch, generation, operation, attempt and unique dispatch ID. It SHALL accept an authenticated append-only return receipt from that supervisor against the original identity even after revocation or terminal publication. Receipt recording SHALL serialize with disposition, reject substitutions, deduplicate identical submissions and retain a recoverable wake while a decision is pending. It SHALL convey no workflow, grant, result, successor or resource authority.\n"
+      },
+      {
+        "Start": 36171,
+        "Length": 786,
+        "Previous": "Every timer, continuation and application outbox claim SHALL have a unique attempt identity, expiry and an exact conditional disposition. A workflow owner SHALL NOT gain claim authority from its epoch. A claim SHALL NOT grant workflow advancement authority. Acknowledgement or release SHALL compare the current unexpired claim attempt and require its appropriate durable disposition. Lost-owner discovery SHALL take over the outstanding duty without letting an old claim undo a new assignment. Batch cancellation or a failed record SHALL leave unrelated entries independent and every unfinished claim released if possible or durably recoverable.\n"
+      },
+      {
+        "Start": 34385,
+        "Length": 858,
+        "Previous": "All writers SHALL acquire shared route and binding keys, sorted instance authorities, workflow records, governance and claim records in that order where applicable. Changed dependencies SHALL cause a fresh ordered attempt. An observed expiry rejection SHALL persist a nondecreasing provider time floor or irrevocable retirement before acknowledgement.\n"
+      },
+      {
+        "Start": 34010,
+        "Length": 374,
+        "Previous": "Every owner-authorized decision SHALL compare the live grant, control revision and pending intents, expected position and version, relevant absolute deadlines and exact operation, dispatch or obligation predicates in the same serialization domain as the write. The provider SHALL order grant changes, control registration, these checks and the resulting records atomically. Stale owners SHALL NOT write checkpoints, workflow events, inbox matches, successor records, governance effects or notices. External admission and exact control intent registration MAY occur independently but SHALL NOT advance the interpreter. Grant bookkeeping SHALL NOT advance the workflow version.\n"
+      },
+      {
+        "Start": 31995,
+        "Length": 930,
+        "Previous": "PostgreSQL and experimental SQL Server SHALL use native first-create schemas, journal digest checks, authoritative time under exclusion, expiry discovery and conditional transactions. InMemory SHALL enforce equivalent ordering within one shared development store. A writer incapable of the protocol SHALL be excluded before accepting work. No role SHALL silently fall back to a version-only write.\n"
+      },
+      {
+        "Start": 31539,
+        "Length": 455,
+        "Previous": "Exactly one authority record SHALL exist per store incarnation and workflow stream InstanceId. Creation SHALL bind the governance partition immutably. Host configuration SHALL NOT split the authority key. Each acquisition or takeover SHALL issue a strictly increasing epoch bound to a unique worker boot identity. A grant SHALL have a renewable expiry and revision. Renewal and release SHALL compare the exact live grant, revision and current provider time under serialization. A grant SHALL be invalid at expiry. Stale operations SHALL never resurrect authority, including after cold eviction, ContinueAsNew, compaction, same-host restart or restore. Only a fresh store incarnation isolated from prior writers SHALL resume a restored copy.\n"
+      },
+      {
+        "Start": 9688,
+        "Length": 0,
+        "Previous": "\n#### Scenario: Stale failure write\n- **WHEN** a previous generation attempts settlement after a redrive\n- **THEN** the provider rejects the stale attempt without changing current eligibility, budget or outcome\n"
+      }
+    ]
+  },
+  "openspec/specs/durable-runtime/spec.md": {
+    "Current": "bc1759abe6aec5981f7db980d03387d3a39019189fbec51dbc6867dce504e05f",
+    "Original": "dbfa82771d22a14c0fa5b251e02e6a884351b7c687a7a8d35fea786357c01184",
+    "Edits": [
+      {
+        "Start": 83789,
+        "Length": 733,
+        "Previous": "A release or trusted resize MAY reserve a complete ticket group for a cold waiter without its execution grant. Governance SHALL serialize every affected authority in canonical order, validate the partition revision, full affected FIFO prefix, exact occurrence and pools, checkpoint, control revision, pending intents, disposition and deadline, and persist the reservation and recovery wake atomically. Changed dependencies SHALL restart the transaction. Reservation SHALL NOT authorize a body. Activation SHALL require the waiter's own live execution grant and fresh revalidation.\n"
+      },
+      {
+        "Start": 82294,
+        "Length": 728,
+        "Previous": "A new owner SHALL reconcile any pending exact disposition before returning a branch or item, merging, progressing a parent or publishing a terminal notice. If workflow and governance writes are separate, the runtime SHALL persist a uniquely identified intent, condition the action on current authority and exact queue or ticket identity, and require the matching durable receipt. An uncertain protected exit SHALL transfer to capacity-reserving quarantine. Elapsed time, owner expiry, successful retry or body return alone SHALL NOT resolve uncertain external submission.\n"
+      },
+      {
+        "Start": 80656,
+        "Length": 712,
+        "Previous": "A runnable commit SHALL include a durable successor signal. Suspension SHALL retain the exact subscription, timer or grant obligation. An in-flight attempt or pending disposition SHALL be independently discoverable after loss of its grant, even under a longer outstanding pump claim. A busy observation SHALL defer or coalesce a wake without consuming the last recovery path. A cold wait SHALL release execution authority after the suspension commit. The owner SHALL restore a coherent checkpoint and tail, honor pending controls and deadlines, and reconcile ambiguous commits before admitting any redispatch.\n"
+      },
+      {
+        "Start": 3486,
+        "Length": 471,
+        "Previous": "The durable runtime SHALL preserve one-logical-mutator semantics even when instances are evicted from memory and later reactivated from durable state. Every interpreter entry SHALL acquire or reuse the sole live, provider-fenced grant for that store and instance. An expected stream version alone SHALL NOT authorize entry. Inline drive, cold lookup, matching, timer firing, DAG child activation, redrive and continuation workers SHALL share the same owner. A worker SHALL validate its exact definition and plan before admitting business work.\n"
+      }
+    ]
+  },
+  "openspec/specs/event-routing-and-waits/spec.md": {
+    "Current": "1bf3c375e80aa6adbd7ea94d19117554320563e82571e160cb83385a45262b06",
+    "Original": "f74d9871054b9a4ead8fe71d2be4b18150b6897dc993a443e271692a6d39d4a5",
+    "Edits": [
+      {
+        "Start": 12739,
+        "Length": 864,
+        "Previous": "Durable SHALL classify each accepted obligation independently. A proven permanent error or exhaustion of bounded delivery retries before consumption SHALL stop automatic attempts for that generation and open one dead letter. Missing local readers, incompatible workers, ordinary contention, age or absence of a matching wait SHALL NOT exhaust retries. Terminal recipients SHALL be recorded as undeliverable with one closure-only episode. Release pending capacity once and reuse an already open poison episode without erasing its reason. Ephemeral SHALL isolate local failures and expose diagnostics within its existing local lifetime without durable operator commands.\n"
+      },
+      {
+        "Start": 10565,
+        "Length": 494,
+        "Previous": "The subscription route SHALL capture current matching declarations at first acceptance using exact approved member identity and optional exact correlation. It MAY include one separate exclusive reply for a named definition. All versions of that reply definition SHALL be excluded from the shared set. Declaration membership SHALL never create an exclusive index entry. A matching DefinitionFanout target copy SHALL belong to the matching shared declaration, otherwise ordinary fanout eligibility applies.\n"
+      },
+      {
+        "Start": 234,
+        "Length": 494,
+        "Previous": "The runtime SHALL register ordinary structural and dynamic waits against an explicit payloadless or typed\n`WorkflowEventContract` descriptor plus `CorrelationId`. Subscription waits SHALL match a pinned concrete member and its optional resolved correlation filter. Exclusive matching SHALL use exact ordinal contract\nname/version and correlation identity. A typed resumed payload SHALL materialize only through the\nsame compatible descriptor and the fixed workflow value codec; CLR type names, assembly names,\nserializer metadata, broker destinations, attributes, and runtime discovery SHALL NOT become event\nidentity.\n"
+      }
+    ]
+  },
+  "openspec/specs/management-and-querying/spec.md": {
+    "Current": "acbeda7b8b69ebed2e82757de58af0d77fbe3684f3dbfd0064e31fba1c3e3d57",
+    "Original": "c9d19d962598f3fce75d5063ca0f6e031a328df3b2e16fe1902c5418bacdaa1e",
+    "Edits": [
+      {
+        "Start": 79553,
+        "Length": 1237,
+        "Previous": "Both engines SHALL honor an already elected final decision through cleanup. Otherwise at each serialized decision a due workflow deadline SHALL precede newly presented stop, success or step timeout decisions. Before that deadline, termination SHALL be able to escalate pending cooperative cancellation. An accepted cancellation SHALL suppress ordinary results, merges, retries and any step timeout not yet elected, including one already due. It SHALL retain the workflow deadline and its effective wake until a final election. Every cancellation or stop SHALL close business admission and resolve owned waits, timers, pending capacity and exact resource obligations before terminal visibility. Forced termination and workflow timeout SHALL fence active work without joining uncooperative bodies. A durable owner SHALL persist a winning final decision before deferred cleanup. Only the terminal commit SHALL expose the final status, lifecycle fact and downstream notice.\n"
+      },
+      {
+        "Start": 75936,
+        "Length": 792,
+        "Previous": "`RequestCancellationAsync` SHALL be cooperative and idempotent with `Requested`, `AlreadyRequested`, and `AlreadyTerminal`. `TerminateAsync` SHALL fence progression immediately with `Terminated` or `AlreadyTerminal` and SHALL apply definite cleanup or resource quarantine. Neither operation SHALL reopen an immutable terminal state or treat termination as proof external work stopped. Control requests SHALL pass through the same serialization authority as dispatch and result acceptance. A durable request from another host SHALL be retained with recoverable delivery and ordered against the owner’s commits. An intent alone SHALL NOT satisfy the public reply.\n"
+      },
+      {
+        "Start": 12450,
+        "Length": 494,
+        "Previous": "`WorkflowInstanceSnapshot.ActiveWaits` SHALL expose opaque `WaitId`, immutable `AuthoredLocation`, registration time and optional deadline. An exclusive wait SHALL expose its exact contract and correlation. A shared wait SHALL expose its subscription name, all approved concrete contracts and optional resolved correlation filter, with one wait identity and no invented single contract. Passive declarations SHALL NOT be active waits. It SHALL NOT expose `FiberId`, `ScopeId`, wait sequence, raw park reason, or obligation ownership.\n"
+      }
+    ]
+  },
+  "openspec/specs/quality-and-verification/spec.md": {
+    "Current": "fd0b0cc7cc8a3469817502993c101816b566cff6ee6014b122bf452630287e1a",
+    "Original": "ac6b89c29e485f6035c1607850a784f13008c87811d0a04d0add9c86a0fa90f1",
+    "Edits": [
+      {
+        "Start": 80558,
+        "Length": 497,
+        "Previous": "Verification SHALL cover a common decision model, public application traces in both engines, local contention in the development store and independent worker processes against PostgreSQL and SQL Server. Each claim SHALL identify its source revision, test inputs, executed cases and limitations. Model results and tests skipped or compiled out SHALL NOT establish provider behavior. Plans SHALL specify fairness, responsive clocks, available storage, compatible workers and required external evidence as progress assumptions.\n"
+      }
+    ]
+  },
+  "openspec/specs/state-driven-runtime/spec.md": {
+    "Current": "ee48da523f954386c00cbe8c4c4d7256bc30fc35ab2320b8ebd266eac8e4890a",
+    "Original": "fa4f63eb2bcaeb2ad0cb5728e3ae2f4039963ae85088f7ac0810ab3a6aae82cb",
+    "Edits": [
+      {
+        "Start": 9544,
+        "Length": 755,
+        "Previous": "The owner SHALL run bounded turns, admit at most one unfenced invocation per instance and retain exclusive advancement authority through the winning decision. While a body is active the owner SHALL handle control, timing, settlement and pending-work bookkeeping without arbitrary business reentry. It SHALL NOT wait on blocked user code to elect a timeout or signal cancellation. Every body SHALL use detached state. Every result SHALL bind the exact activation, occurrence and physical dispatch. A superseded result SHALL NOT advance workflow state. An actual return SHALL free only the returning body's physical obligations.\n"
+      }
+    ]
+  },
+  "openspec/specs/workflow-authoring/spec.md": {
+    "Current": "e10ef0b1c3e055c1f67aef655f5f620b5725f171914d2fe1c5b72e714c6f901e",
+    "Original": "518c9100a0906592b40fb00f16b8ecb0e9b4371f4162a2c8474186d3d540765f",
+    "Edits": [
+      {
+        "Start": 38065,
+        "Length": 651,
+        "Previous": "Both engines SHALL expose the root declaration and sequential subscription waits of document 17. Declarations SHALL resolve once from detached initialization state, at successful Init publication before subsequent authored work. Each family SHALL have an immutable closed set of concrete typed readers, checked at compile time and bound to the manifest. Unregistered, ambiguous, duplicate, empty, misplaced or unconsumed declarations SHALL fail before any start. Existing descriptor calls and dynamic waits SHALL keep exclusive meaning.\n"
+      }
+    ]
+  },
+  "openspec/specs/workflow-contracts/spec.md": {
+    "Current": "0cdd1bff4128b791b1de935e6f188a9a4f7e27af74d2a140d7dd9e5d9f2dc9d2",
+    "Original": "ec59cf3abd14027277cd797178eb57d179b66fff12c1fa36a49837785cba35dd",
+    "Edits": [
+      {
+        "Start": 61731,
+        "Length": 696,
+        "Previous": "Both engines SHALL compute the same role-labelled manifest under CR-080 from supported fixed-codec metadata. It SHALL bind the distinct input, state, output or resultless marker, nested values, event directions, authored coordinates and subscription member set separately from structural fingerprint and opaque code. A manifest revision SHALL be immutable for an exact definition ID/version within its catalog. Direct and staged admission SHALL check local typed references and exact manifest, rejecting incompatible bindings with typed conflict before exposing any handle.\n"
+      }
+    ]
+  }
+}

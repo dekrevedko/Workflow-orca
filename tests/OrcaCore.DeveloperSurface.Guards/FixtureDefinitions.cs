@@ -100,6 +100,12 @@ internal static class OpenSpec24History
         ReadAmendments("subscription-timeout-canonical.json",
             "6c9303930227123c2c35dee939a8fd5185cce3aceb3389b185a583ea999a430d"));
 
+    // Preserve the reviewed pre-split blocks while validating both sides of the
+    // OpenSpec 2.4 scenario changes. Live deltas are still compared to live specs.
+    private static readonly Lazy<Dictionary<string, Amendment>> StrictScenarios = new(() =>
+        ReadAmendments("strict-canonical.json",
+            "c1b238886f7d6c055b9f4421f3b026fdf9a61010b4abc451fefdf90fb9c3e991"));
+
     private static Dictionary<string, Amendment> ReadAmendments(string file, string hash)
     {
         var name = $"tests/OrcaCore.DeveloperSurface.Guards/Fixtures/{file}";
@@ -110,18 +116,25 @@ internal static class OpenSpec24History
 
     internal static void VerifyTypedEventAmendments()
     {
-        foreach (var path in TypedEvents.Value.Keys.Union(DeadLetters.Value.Keys).Union(SubscriptionTimeout.Value.Keys))
+        foreach (var path in TypedEvents.Value.Keys.Union(DeadLetters.Value.Keys)
+                     .Union(SubscriptionTimeout.Value.Keys).Union(StrictScenarios.Value.Keys))
             _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
     }
 
-    internal static string BeforeTypedEvents(string path, string live) =>
-        Revert(TypedEvents.Value, path, Revert(DeadLetters.Value, path, Revert(SubscriptionTimeout.Value, path, live)));
+    internal static string BeforeTypedEvents(string path, string live)
+    {
+        var reviewed = Revert(StrictScenarios.Value, path, live);
+        reviewed = Revert(SubscriptionTimeout.Value, path, reviewed);
+        reviewed = Revert(DeadLetters.Value, path, reviewed);
+        return Revert(TypedEvents.Value, path, reviewed);
+    }
 
     internal static string BeforeOwnership(string path, string live) =>
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
-        SubscriptionTimeout.Value.ContainsKey(path) || DeadLetters.Value.ContainsKey(path) ||
+        StrictScenarios.Value.ContainsKey(path) || SubscriptionTimeout.Value.ContainsKey(path) ||
+        DeadLetters.Value.ContainsKey(path) ||
         TypedEvents.Value.ContainsKey(path) || Amendments.Value.ContainsKey(path);
 
     private static string Revert(Dictionary<string, Amendment> amendments, string path, string live)

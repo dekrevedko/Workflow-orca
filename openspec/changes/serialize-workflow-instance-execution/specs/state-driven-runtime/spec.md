@@ -19,7 +19,14 @@ The state-driven runtime SHALL serialize execution per workflow instance so only
 ## ADDED Requirements
 
 ### Requirement: Owner turns and physical invocations have separate lifetimes
-The owner SHALL run bounded turns, admit at most one unfenced invocation per instance and retain exclusive advancement authority through the winning decision. While a body is active the owner SHALL handle control, timing, settlement and pending-work bookkeeping without arbitrary business reentry. It SHALL NOT wait on blocked user code to elect a timeout or signal cancellation. Every body SHALL use detached state. Every result SHALL bind the exact activation, occurrence and physical dispatch. A superseded result SHALL NOT advance workflow state. An actual return SHALL free only the returning body's physical obligations.
+The owner SHALL run bounded turns, admit at most one unfenced invocation per instance and retain exclusive advancement authority through the winning decision. While a body is active the owner SHALL handle control, timing, settlement and pending-work bookkeeping without arbitrary business reentry. It SHALL NOT wait on blocked user code to elect a timeout or signal cancellation.
+
+#### Scenario: Isolation of a physical invocation
+- **WHEN** the owner dispatches a body
+- **THEN** every body SHALL use detached state
+- **AND** every result SHALL bind the exact activation, occurrence and physical dispatch
+- **AND** a superseded result SHALL NOT advance workflow state
+- **AND** an actual return SHALL free only the returning body's physical obligations.
 
 #### Scenario: A synchronous prefix holds a single slot
 - **WHEN** a timed body blocks before yielding and ignores cancellation while holding the only throttle or transient pool slot

@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Serialized execution survives eviction and reactivation
-The durable runtime SHALL preserve one-logical-mutator semantics even when instances are evicted from memory and later reactivated from durable state. Every interpreter entry SHALL acquire or reuse the sole live, provider-fenced grant for that store and instance. An expected stream version alone SHALL NOT authorize entry. Inline drive, cold lookup, matching, timer firing, DAG child activation, redrive and continuation workers SHALL share the same owner. A worker SHALL validate its exact definition and plan before admitting business work.
+The durable runtime SHALL preserve a single logical mutator across eviction and reactivation. Each interpreter entry SHALL acquire or reuse the sole live provider-fenced grant for that store and instance. A stream version alone SHALL NOT authorize entry. Inline drive, cold lookup, matching, timer firing, DAG child activation, redrive and continuation workers SHALL share that owner. A worker SHALL validate the exact definition and plan before admitting business work.
 
 #### Scenario: Evicted instance is resumed under load
 - **WHEN** an idle durable instance is evicted and then receives new work concurrently
@@ -72,7 +72,11 @@ Within a durable lease, successor attempts SHALL wait for actual local predecess
 - **THEN** rollover SHALL preserve the instance deadline and its effective wake, retire the old generation's obligations and time out the idle successor without another event
 
 ### Requirement: Recovery always has a durable next action
-A runnable commit SHALL include a durable successor signal. Suspension SHALL retain the exact subscription, timer or grant obligation. An in-flight attempt or pending disposition SHALL be independently discoverable after loss of its grant, even under a longer outstanding pump claim. A busy observation SHALL defer or coalesce a wake without consuming the last recovery path. A cold wait SHALL release execution authority after the suspension commit. The owner SHALL restore a coherent checkpoint and tail, honor pending controls and deadlines, and reconcile ambiguous commits before admitting any redispatch.
+A runnable commit SHALL include a durable successor signal. Suspension SHALL retain the exact subscription, timer or grant obligation. An in-flight attempt or pending disposition SHALL be independently discoverable after loss of its grant, even under a longer outstanding pump claim. A busy observation SHALL defer or coalesce a wake without consuming the last recovery path. A cold wait SHALL release execution authority after the suspension commit.
+
+#### Scenario: Restoring an interrupted dispatch
+- **WHEN** an owner considers redispatch
+- **THEN** the owner SHALL restore a coherent checkpoint and tail, honor pending controls and deadlines, and reconcile ambiguous commits before admitting any redispatch.
 
 #### Scenario: A suspended owner disappears
 - **WHEN** a host crashes after recording an active wait, a due retry, a dispatched attempt or a cleanup intent but before signalling a peer
@@ -84,7 +88,12 @@ A runnable commit SHALL include a durable successor signal. Suspension SHALL ret
 - **AND** a committed outcome with a lost acknowledgement SHALL be observed once without another business entry
 
 ### Requirement: Workflow ownership cannot release protected capacity by itself
-A new owner SHALL reconcile any pending exact disposition before returning a branch or item, merging, progressing a parent or publishing a terminal notice. If workflow and governance writes are separate, the runtime SHALL persist a uniquely identified intent, condition the action on current authority and exact queue or ticket identity, and require the matching durable receipt. An uncertain protected exit SHALL transfer to capacity-reserving quarantine. Elapsed time, owner expiry, successful retry or body return alone SHALL NOT resolve uncertain external submission.
+A new owner SHALL reconcile any pending exact disposition before returning a branch or item, merging, progressing a parent or publishing a terminal notice. If workflow and governance writes are separate, the runtime SHALL persist a uniquely identified intent, condition the action on current authority and exact queue or ticket identity, and require the matching durable receipt.
+
+#### Scenario: Uncertain protected exit
+- **WHEN** a protected scope exits with uncertain disposition or uncertain external submission
+- **THEN** an uncertain protected exit SHALL transfer to capacity-reserving quarantine
+- **AND** elapsed time, owner expiry, successful retry or body return alone SHALL NOT resolve uncertain external submission.
 
 #### Scenario: Queued withdrawal races grant
 - **WHEN** a workflow stops while its multi-pool request is transitioning from queued to granted
@@ -95,7 +104,13 @@ A new owner SHALL reconcile any pending exact disposition before returning a bra
 - **THEN** that worker SHALL verify the exact receipt, preserve the original failure and publish once without releasing a successor's tickets or repeating the body
 
 ### Requirement: Cold resource reservations check all affected workflows
-A release or trusted resize MAY reserve a complete ticket group for a cold waiter without its execution grant. Governance SHALL serialize every affected authority in canonical order, validate the partition revision, full affected FIFO prefix, exact occurrence and pools, checkpoint, control revision, pending intents, disposition and deadline, and persist the reservation and recovery wake atomically. Changed dependencies SHALL restart the transaction. Reservation SHALL NOT authorize a body. Activation SHALL require the waiter's own live execution grant and fresh revalidation.
+A release or trusted resize MAY reserve a complete ticket group for a cold waiter without its execution grant. Governance SHALL serialize every affected authority in canonical order, validate the partition revision, full affected FIFO prefix, exact occurrence and pools, checkpoint, control revision, pending intents, disposition and deadline, and persist the reservation and recovery wake atomically.
+
+#### Scenario: Reservation conflict and activation
+- **WHEN** a provider attempts a reservation or a worker activates one
+- **THEN** changed dependencies SHALL restart the transaction
+- **AND** reservation SHALL NOT authorize a body
+- **AND** activation SHALL require the waiter's own live execution grant and fresh revalidation.
 
 #### Scenario: Control arrives before cold promotion
 - **WHEN** A releases or an operator resizes a pool after B's stop intent but before B's checkpoint changes, or B's deadline has elapsed

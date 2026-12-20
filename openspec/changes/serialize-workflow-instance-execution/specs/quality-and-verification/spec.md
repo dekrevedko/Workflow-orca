@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Execution ownership has adversarial evidence across modes
-Verification SHALL cover a common decision model, public application traces in both engines, local contention in the development store and independent worker processes against PostgreSQL and SQL Server. Each claim SHALL identify its source revision, test inputs, executed cases and limitations. Model results and tests skipped or compiled out SHALL NOT establish provider behavior. Plans SHALL specify fairness, responsive clocks, available storage, compatible workers and required external evidence as progress assumptions.
+Verification SHALL cover a common decision model, public application traces in both engines, local development-store contention and independent worker processes on PostgreSQL and SQL Server. Each claim SHALL list its source revision, test inputs, executed cases and limits. Models and skipped or compiled-out tests SHALL NOT establish provider behavior. Plans SHALL specify fairness, responsive clocks, available storage, compatible workers and required external evidence as progress assumptions.
 
 #### Scenario: Duplicate wake under one healthy owner
 - **WHEN** a healthy one-attempt step is held across multiple pump cycles and then succeeds or fails, including a synchronous prefix

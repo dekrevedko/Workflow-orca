@@ -1,7 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: Failed event deliveries are classified independently
-Durable SHALL classify each accepted obligation independently. A proven permanent error or exhaustion of bounded delivery retries before consumption SHALL stop automatic attempts for that generation and open one dead letter. Missing local readers, incompatible workers, ordinary contention, age or absence of a matching wait SHALL NOT exhaust retries. Terminal recipients SHALL be recorded as undeliverable with one closure-only episode. Release pending capacity once and reuse an already open poison episode without erasing its reason. Ephemeral SHALL isolate local failures and expose diagnostics within its existing local lifetime without durable operator commands.
+Durable SHALL classify each accepted obligation independently. A proven permanent error or exhaustion of bounded delivery retries before consumption SHALL stop automatic attempts for that generation and open one dead letter. Missing local readers, incompatible workers, ordinary contention, age or absence of a matching wait SHALL NOT exhaust retries.
+
+#### Scenario: Closing a delivery to a terminal recipient
+- **WHEN** a Durable recipient is terminal
+- **THEN** Durable SHALL record the delivery as undeliverable with one closure-only episode, release pending capacity once and reuse an already open poison episode without erasing its reason.
+
+#### Scenario: Local delivery failure
+- **WHEN** an Ephemeral delivery fails
+- **THEN** Ephemeral SHALL isolate the failure and expose diagnostics within its existing local lifetime without durable operator commands.
 
 #### Scenario: Early reply and an unsupported worker
 - **WHEN** an accepted reply has no waiter or the polling host lacks the required reader

@@ -1,7 +1,18 @@
 ## ADDED Requirements
 
 ### Requirement: Inbox recovery preserves a single destination
-A Durable redrive SHALL atomically close one eligible poisoned episode and schedule only its original unconsumed delivery. It SHALL revalidate immutable bytes, contract proof, recipient, active subscription or exact original wait, eligibility, capacity and owner authority. It SHALL preserve event and delivery IDs, order, cause, correlation and the frozen audience. It SHALL persist a new generation, pending reservation, destination restriction, wake, command receipt and audit in one transaction. Capture the exact candidate instance, WaitId and revision under the owner fence at failed exclusive handoff or poison. Never infer a missing binding from a later lookup. Recheck the destination on consumption. Prior attempts, outcomes and deduplication SHALL survive.
+A Durable redrive SHALL atomically close one eligible poisoned episode and schedule only its original unconsumed delivery. It SHALL revalidate immutable bytes, contract proof, recipient, active subscription or exact original wait, eligibility, capacity and owner authority. It SHALL preserve event and delivery IDs, order, cause, correlation and the frozen audience.
+
+#### Scenario: Capturing the exclusive destination
+- **WHEN** an exclusive handoff fails or the store poisons the exclusive delivery
+- **THEN** the store SHALL capture the exact candidate instance, WaitId and revision under the owner fence
+- **AND** it SHALL NOT infer a missing binding from a later lookup.
+
+#### Scenario: Reserving the original destination
+- **WHEN** a redrive succeeds
+- **THEN** the store SHALL persist a new generation, pending reservation, destination restriction, wake, command receipt and audit in one transaction
+- **AND** prior attempts, outcomes and deduplication SHALL survive.
+- **AND** the consumer SHALL recheck the destination at consumption.
 
 #### Scenario: New observers and a competing timeout
 - **WHEN** an operator retries a failed delivery after membership changes and the bound exclusive wait times out before consumption
@@ -20,7 +31,14 @@ A Durable redrive SHALL atomically close one eligible poisoned episode and sched
 - **THEN** recovery sees either the original failure or exactly one discoverable new generation and rejects stale writes from older attempts
 
 ### Requirement: External publication recovery preserves dispatch identity
-Only committed external workflow-event publications SHALL qualify for outbox redrive. The store SHALL preserve the original publication, payload, contract, destination proof and EventId, fence prior claim attempts and atomically make one new dispatch generation eligible. An uncertain send SHALL require verified downstream deduplication or reconciliation proving safe resend. Before claim filter by the pinned transport mapping. On every reclaim and immediately before every resend verify the immutable destination and continuing safety evidence. Block changed destinations and expired evidence. A negative lookup without fencing or quiescence of prior senders is insufficient. Internal work SHALL remain outside event administration.
+Only committed external workflow-event publications SHALL qualify for outbox redrive. The store SHALL preserve the original publication, payload, contract, destination proof and EventId, fence prior claim attempts and atomically make one new dispatch generation eligible. An uncertain send SHALL require verified downstream deduplication or reconciliation proving safe resend. Internal work SHALL remain outside event administration.
+
+#### Scenario: Transport proof on reclaim
+- **WHEN** a dispatcher considers a redriven publication
+- **THEN** the dispatcher SHALL filter before claim by the pinned transport mapping
+- **AND** on every reclaim and immediately before every resend verify the immutable destination and continuing safety evidence
+- **AND** block changed destinations and expired evidence
+- **AND** a negative lookup without fencing or quiescence of prior senders is insufficient.
 
 #### Scenario: Lost acknowledgement
 - **WHEN** an earlier send could have reached a sink with no proven duplicate protection or reconciliation
@@ -29,6 +47,10 @@ Only committed external workflow-event publications SHALL qualify for outbox red
 #### Scenario: Dispatcher replacement after scheduling
 - **WHEN** another host would dispatch through a changed destination or a prior sender may still act after deduplication coverage expires
 - **THEN** no unsafe resend occurs and failure remains inspectable while mere absence of local support defers
+
+#### Scenario: Stale failure write
+- **WHEN** a previous generation attempts settlement after a redrive
+- **THEN** the provider rejects the stale attempt without changing current eligibility, budget or outcome
 
 #### Scenario: Producer completed
 - **WHEN** a verified recoverable publication remains after its publishing workflow completes
@@ -91,7 +113,3 @@ Unaddressed dag-run-ready-v1 hints SHALL acknowledge bounded validated/coalesced
 #### Scenario: Dead observer notice is purged without losing progression
 - **WHEN** a boot host dies and its subscription and any claim lease expire
 - **THEN** bounded maintenance removes only its addressed notices and preserves every unaddressed/child/poison admission record
-
-#### Scenario: Stale failure write
-- **WHEN** a previous generation attempts settlement after a redrive
-- **THEN** the provider rejects the stale attempt without changing current eligibility, budget or outcome

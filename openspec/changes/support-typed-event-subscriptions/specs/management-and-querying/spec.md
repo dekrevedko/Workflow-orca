@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Application wait snapshots expose authored facts
-`WorkflowInstanceSnapshot.ActiveWaits` SHALL expose opaque `WaitId`, immutable `AuthoredLocation`, registration time and optional deadline. An exclusive wait SHALL expose its exact contract and correlation. A shared wait SHALL expose its subscription name, all approved concrete contracts and optional resolved correlation filter, with one wait identity and no invented single contract. Passive declarations SHALL NOT be active waits. It SHALL NOT expose `FiberId`, `ScopeId`, wait sequence, raw park reason, or obligation ownership.
+`WorkflowInstanceSnapshot.ActiveWaits` SHALL expose opaque `WaitId`, immutable `AuthoredLocation`, registration time and optional deadline. Exclusive waits SHALL expose exact contract and correlation. Each shared wait SHALL expose one ID, subscription name, all approved concrete contracts and optional resolved correlation filter without inventing a single contract. `ActiveWaits` SHALL omit passive declarations, `FiberId`, `ScopeId`, wait sequence, raw park reason and obligation ownership.
 
 #### Scenario: Application lists active waits
 - **WHEN** an operator inspects waits for a workflow with nested branches/items
