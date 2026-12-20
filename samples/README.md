@@ -6,8 +6,10 @@ and therefore participates in the normal build.
 
 | Sample | Purpose | Command |
 |--------|---------|---------|
-| `OrcaCore.Examples` | Typed ephemeral, structured execution and DAG examples. Use `--structured` or `--dag` for the additional routes. | `dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj` |
-| [Real-world workflows](../docs/developers/real-world.md) | Run all 24 scenarios or append a name from `--list`. | `dotnet run --project samples/OrcaCore.Examples -- --real-world` |
+| [OrcaCore.Examples](OrcaCore.Examples/README.md) | Typed ephemeral, structured execution and DAG examples. Use `--structured` or `--dag` for the additional routes. | `dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj` |
+| [Real-world workflows](../docs/developers/real-world.md) | Run all 24 workflows or append a name from `--list`. | `dotnet run --project samples/OrcaCore.Examples -- --real-world` |
+| [PostgreSQL jobs](OrcaCore.Examples/PostgreSql/README.md) | Choose one of 12 business transactions and batches. | `dotnet run --project samples/OrcaCore.Examples -- --postgres` |
+| [Kubernetes companion](OrcaCore.KubernetesCompanion/README.md) | Submit a Job and correlate its completion report. | [Environment and runner](../eng/qualification/KubernetesCompanion/README.md) |
 | `OrcaCore.SampleHost` | Minimal durable engine setup using the process-local development provider. | `dotnet run --project samples\OrcaCore.SampleHost\OrcaCore.SampleHost.csproj -- --environment Development` |
 | `OrcaCore.Dashboard` | Browser view over process-local public BCL metrics, logs, and activities. | `dotnet run --project samples\OrcaCore.Dashboard\OrcaCore.Dashboard.csproj` |
 

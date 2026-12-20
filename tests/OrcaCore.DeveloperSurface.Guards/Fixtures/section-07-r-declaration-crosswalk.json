@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 675,
-    "physicalDeclarations": 2322,
-    "activeFiles": 519,
-    "activeDeclarations": 1634,
+    "physicalFiles": 676,
+    "physicalDeclarations": 2327,
+    "activeFiles": 520,
+    "activeDeclarations": 1639,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -2700,7 +2700,7 @@
       "declarations": 13
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/ClearingCrashExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/ClearingCrashTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 3
@@ -2712,43 +2712,49 @@
       "declarations": 0
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/DagJourneyExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/ContractRegressionTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 22
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/DagJourneyTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 6
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/DagRecoveryExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/DagRecoveryTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 8
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/DeadlineRecoveryExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/DeadlineRecoveryTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 8
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/EnterpriseJobs.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/EnterpriseJobsTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 6
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/EphemeralSqlSettlementExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/EphemeralSqlSettlementTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 8
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/EventConversationExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/EventConversationTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 8
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/InProcessExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/InProcessTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 6
@@ -2760,31 +2766,31 @@
       "declarations": 0
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/KnownContractGaps.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/JobExecution.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
-      "declarations": 22
+      "declarations": 0
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/LoadRecoveryExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/LoadRecoveryTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 5
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/OutboxRecoveryExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/OutboxRecoveryTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 3
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/PaymentRecoveryExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/PaymentRecoveryTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 14
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/ProtectedTransactionExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/ProtectedTransactionTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 12
@@ -2796,7 +2802,7 @@
       "declarations": 0
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/ResourceLeaseRecoveryExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/ResourceLeaseRecoveryTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 15
@@ -2808,19 +2814,19 @@
       "declarations": 0
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/SmallBusinessJobs.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/SmallBusinessJobsTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 6
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/SnapshotInterleavingExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/SnapshotInterleavingTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 1
     },
     {
-      "source": "tests/OrcaCore.Integration.Tests/RealWorld/TransactionRecoveryExamples.cs",
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/TransactionRecoveryTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 9
@@ -2835,7 +2841,7 @@
       "source": "tests/OrcaCore.Integration.Tests/RealWorld/WorkflowExamplesTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
-      "declarations": 3
+      "declarations": 8
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/Stacks/ProviderStackIntegrationTests.cs",

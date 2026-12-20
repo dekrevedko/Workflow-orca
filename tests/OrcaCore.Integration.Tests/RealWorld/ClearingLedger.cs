@@ -1,5 +1,5 @@
 using Npgsql;
-using Interruption = OrcaCore.Integration.Tests.RealWorld.ClearingCrashExamples.Interruption;
+using Interruption = OrcaCore.Integration.Tests.RealWorld.ClearingCrashTests.Interruption;
 
 namespace OrcaCore.Integration.Tests.RealWorld;
 

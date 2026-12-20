@@ -5874,10 +5874,22 @@ public sealed partial class OpenSpecCorpusGuards
         ["docs/production-readiness.md"] = "118ef988f8d2466a4b6bb1560115e72b709bf71806fd34d0dbc675745b0cb2c1"
     };
 
-    private static string BeforeRc1Publication(string root, string path, string current) =>
-        PublishedRc1Hashes.TryGetValue(path, out var hash) && Sha256(current) == hash
+    // The examples guide supersedes the root README only. Keep the published RC1 digest intact.
+    private const string BusinessExamplesReadmeSha256 =
+        "a7dcfe1a5b0bd40b3bd8e9b09f93241c1d6dcfb184f0447e4c72fbfa34c2feb8";
+
+    private static string BeforeBusinessExamples(string root, string path, string current) =>
+        path == "README.md" && Sha256(current) == BusinessExamplesReadmeSha256
+            ? DagFacadeApprovedHistory.TextAt(root, "efe3c59ba290faa6f7f6a76bcdfa2b3b3406cb89", path)
+            : current;
+
+    private static string BeforeRc1Publication(string root, string path, string current)
+    {
+        current = BeforeBusinessExamples(root, path, current);
+        return PublishedRc1Hashes.TryGetValue(path, out var hash) && Sha256(current) == hash
             ? DagFacadeApprovedHistory.TextAt(root, "6252c359b2d4d34c03bea1de8214d326d73dfbfb", path)
             : current;
+    }
 
     private const string Rc1ReadmeSha256 =
         "ae6f8d8941f2f6771fd1fdc8566c77e35c8ca95daa3acc1bd7fc8115a200e969";
@@ -5920,8 +5932,13 @@ public sealed partial class OpenSpecCorpusGuards
     private static void ValidateV1ReleaseStatus(string root)
     {
         foreach (var (path, hash) in PublishedRc1Hashes)
-            Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))))
+        {
+            var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+            if (path == "README.md")
+                Sha256(current).Should().Be(BusinessExamplesReadmeSha256, "the runnable examples guide is pinned");
+            Sha256(BeforeBusinessExamples(root, path, current))
                 .Should().Be(hash, $"the RC1 publication update for {path} is pinned");
+        }
 
         string Prior(string path) => BeforeRc1Publication(root, path,
             NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))));

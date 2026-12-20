@@ -1,97 +1,77 @@
-# Real-world workflows and database jobs
+# Business workflows
 
-Use the console for 24 short workflows. Use the integration project for six enterprise jobs, six small-business jobs and a worker replacement exercise. Both compile against the source checkout. For tests that combine these features under load, see [combined workflow journeys](real-world-journeys.md). All business records, amounts, thresholds and actions are illustrative. These examples contain no customer data and contact no external business systems.
+Start with an outcome you care about. Each guide explains the business decision, provides a command and shows what to expect. All records are synthetic. The console runs from the source checkout with .NET 10.
 
-## Run the series
+## Release a shipment
 
-From the repository root, use the .NET 10 SDK selected by [global.json](../../global.json). The console and its tests need no Docker daemon.
-
-```powershell
-dotnet build OrcaCore.slnx -c Release -warnaserror
-dotnet run -c Release --no-build --project samples/OrcaCore.Examples -- --list
-dotnet run -c Release --no-build --project samples/OrcaCore.Examples -- --real-world checkout
-dotnet run -c Release --no-build --project samples/OrcaCore.Examples -- --real-world
-dotnet test tests/OrcaCore.Integration.Tests -c Release --no-build --filter 'FullyQualifiedName~RealWorld.WorkflowExamplesTests'
+```sh
+dotnet run --project samples/OrcaCore.Examples -- --real-world customs
 ```
 
-For the database jobs, start Docker with Linux containers. Testcontainers starts disposable PostgreSQL 17 databases. No existing database or application connection string is used. Choose one group, one test method, or the entire series.
+The port sends clearance before the manifest arrives. The two records share a container number. The workflow prints `customs => release box-38`. Open the [guide](../../samples/OrcaCore.Examples/RealWorld/customs/README.md) to follow the event through the host.
 
-```powershell
-dotnet test tests/OrcaCore.Integration.Tests -c Release --no-build --filter 'FullyQualifiedName~RealWorld.EnterpriseJobs'
-dotnet test tests/OrcaCore.Integration.Tests -c Release --no-build --filter 'FullyQualifiedName~RealWorld.SmallBusinessJobs'
-dotnet test tests/OrcaCore.Integration.Tests -c Release --no-build --filter 'FullyQualifiedName~EnterpriseJobs.MortgageEscrowReconciliation'
-dotnet test tests/OrcaCore.Integration.Tests -c Release --no-build --filter 'FullyQualifiedName~RealWorld.WorkerReplacementTests'
-dotnet test tests/OrcaCore.Integration.Tests -c Release --no-build --filter 'FullyQualifiedName~RealWorld'
-```
+## Choose a workflow
 
-## Enterprise batch jobs
+The first 24 workflows need only the SDK. Their hosts use process-local state. Run one by replacing `customs` in the command above. Use `--list` to print their names.
 
-A scheduler imports a fixed snapshot of 1,000 rows. A durable `ForEach` assigns four disjoint ranges of 250 to named steps with at most two active paths per workflow. Each range commits independently. A failed range can retry while committed ranges keep their results. [Enterprise SQL and assertions](../../tests/OrcaCore.Integration.Tests/RealWorld/EnterpriseJobs.cs)
+The last 12 jobs use [a disposable PostgreSQL database](../../samples/OrcaCore.Examples/PostgreSql/README.md). For example, run `dotnet run --project samples/OrcaCore.Examples -- --postgres clinic-slot7` to book an appointment. The small-business jobs commit one transaction. Enterprise batches divide 1,000 records into four independently committed ranges.
 
-| Team and job | What the job does | Expected database result |
+### In-process decisions and retries
+
+| Business task | Run with `--real-world` | Source |
 | --- | --- | --- |
-| Insurance claims • `InsuranceClaimsReserve` | Separate potential duplicates before calculating reserves | 900 reserves after a 2,500-cent deduction and 100 review items |
-| Healthcare billing • `HealthcareEncounterExport` | Queue signed encounters with a payer and explain exclusions | 600 ready, 250 unsigned and 150 missing a payer |
-| Mortgage servicing • `MortgageEscrowReconciliation` | Debit funded escrow accounts and queue shortages | 750 tax payments totaling 7,500,000 cents and 250 balances held for review |
-| E-store warehouse • `EStoreInventoryAllocation` | Reserve units with a conditional update and create picks from returned rows | 800 picks, 200 shortages and 6,600 units accounted for |
-| Fintech operations • `FintechMerchantSettlement` | Exclude reversals and aggregate gross and fees by merchant | Five merchants each net 204,750 cents across four partitions |
-| Bank operations • `BankPairedLedgerPosting` | Post both legs of each transfer in one transaction | 2,000 entries, each pair sums to zero and credits total 600,500 cents |
+| [Price a wholesale order](../../samples/OrcaCore.Examples/RealWorld/wholesale/README.md) | `wholesale` | [Wholesale.cs](../../samples/OrcaCore.Examples/RealWorld/wholesale/Wholesale.cs) |
+| [Plan a warehouse pickup](../../samples/OrcaCore.Examples/RealWorld/pallets/README.md) | `pallets` | [Pallets.cs](../../samples/OrcaCore.Examples/RealWorld/pallets/Pallets.cs) |
+| [Choose a parcel carrier](../../samples/OrcaCore.Examples/RealWorld/parcel-rate/README.md) | `parcel-rate` | [ParcelRate.cs](../../samples/OrcaCore.Examples/RealWorld/parcel-rate/ParcelRate.cs) |
+| [Keep a partial supply promise](../../samples/OrcaCore.Examples/RealWorld/supplier-outage/README.md) | `supplier-outage` | [SupplierOutage.cs](../../samples/OrcaCore.Examples/RealWorld/supplier-outage/SupplierOutage.cs) |
+| [Import valid catalogue prices](../../samples/OrcaCore.Examples/RealWorld/catalog-import/README.md) | `catalog-import` | [CatalogImport.cs](../../samples/OrcaCore.Examples/RealWorld/catalog-import/CatalogImport.cs) |
+| [Share one shipping printer](../../samples/OrcaCore.Examples/RealWorld/label-printer/README.md) | `label-printer` | [LabelPrinter.cs](../../samples/OrcaCore.Examples/RealWorld/label-printer/LabelPrinter.cs) |
+| [Calculate an order total](../../samples/OrcaCore.Examples/RealWorld/checkout/README.md) | `checkout` | [Checkout.cs](../../samples/OrcaCore.Examples/RealWorld/checkout/Checkout.cs) |
+| [Fall back to a second quote](../../samples/OrcaCore.Examples/RealWorld/quote-timeout/README.md) | `quote-timeout` | [QuoteTimeout.cs](../../samples/OrcaCore.Examples/RealWorld/quote-timeout/QuoteTimeout.cs) |
+| [Expire an unclaimed pickup](../../samples/OrcaCore.Examples/RealWorld/pickup-expiry/README.md) | `pickup-expiry` | [PickupExpiry.cs](../../samples/OrcaCore.Examples/RealWorld/pickup-expiry/PickupExpiry.cs) |
+| [Withdraw a pending export](../../samples/OrcaCore.Examples/RealWorld/cancel-export/README.md) | `cancel-export` | [CancelExport.cs](../../samples/OrcaCore.Examples/RealWorld/cancel-export/CancelExport.cs) |
+| [Retry a stock reservation](../../samples/OrcaCore.Examples/RealWorld/stock-retry/README.md) | `stock-retry` | [StockRetry.cs](../../samples/OrcaCore.Examples/RealWorld/stock-retry/StockRetry.cs) |
 
-## Small-business jobs
+### Events, timers and DAGs
 
-A staff action or daily close runs one durable step and one business transaction. Each example uses a few records that you can inspect by hand. [Small-business SQL and assertions](../../tests/OrcaCore.Integration.Tests/RealWorld/SmallBusinessJobs.cs)
-
-| Operator and job | When to run it | Expected database result |
+| Business task | Run with `--real-world` | Source |
 | --- | --- | --- |
-| Insurance agent • `InsuranceAgencyRenewalCalls` | Prepare the morning call list | Only active policies 1 and 2 within the inclusive date window |
-| Clinic receptionist • `HealthcareClinicWaitlist` | A slot opens after a cancellation | Client 102 takes slot 7 and clients 101 and 103 remain in line |
-| Mortgage broker • `MortgageBrokerMissingDocuments` | Review file 42 after uploads | Request only the valuation. File 43 cannot satisfy file 42 |
-| E-store owner • `EStoreReturnRestocking` | Inspect a returned parcel | Restock two cups and log the damaged tray separately |
-| Freelancer • `FintechInvoicePayment` | Record a partial processor payment | Reduce the invoice by 20,000 cents, book 19,450 net and 550 in fees |
-| Shop bookkeeper • `BankDepositMatching` | Match till closes with the bank feed by reference | Separate matched, short, missing and unknown deposits even when amounts repeat |
+| [Release freight after clearance](../../samples/OrcaCore.Examples/RealWorld/customs/README.md) | `customs` | [Customs.cs](../../samples/OrcaCore.Examples/RealWorld/customs/Customs.cs) |
+| [Collect proof of delivery](../../samples/OrcaCore.Examples/RealWorld/delivery-proof/README.md) | `delivery-proof` | [DeliveryProof.cs](../../samples/OrcaCore.Examples/RealWorld/delivery-proof/DeliveryProof.cs) |
+| [Notify a clinic when a report is ready](../../samples/OrcaCore.Examples/RealWorld/lab-report/README.md) | `lab-report` | [LabReport.cs](../../samples/OrcaCore.Examples/RealWorld/lab-report/LabReport.cs) |
+| [Schedule one laser cutter](../../samples/OrcaCore.Examples/RealWorld/cutting-station/README.md) | `cutting-station` | [CuttingStation.cs](../../samples/OrcaCore.Examples/RealWorld/cutting-station/CuttingStation.cs) |
+| [Schedule an invoice reminder](../../samples/OrcaCore.Examples/RealWorld/payment-reminder/README.md) | `payment-reminder` | [PaymentReminder.cs](../../samples/OrcaCore.Examples/RealWorld/payment-reminder/PaymentReminder.cs) |
+| [Pay a merchant once](../../samples/OrcaCore.Examples/RealWorld/payout/README.md) | `payout` | [Payout.cs](../../samples/OrcaCore.Examples/RealWorld/payout/Payout.cs) |
+| [Prepare weekly payslips](../../samples/OrcaCore.Examples/RealWorld/payroll/README.md) | `payroll` | [Payroll.cs](../../samples/OrcaCore.Examples/RealWorld/payroll/Payroll.cs) |
+| [Reconcile a till at closing](../../samples/OrcaCore.Examples/RealWorld/reconciliation/README.md) | `reconciliation` | [Reconciliation.cs](../../samples/OrcaCore.Examples/RealWorld/reconciliation/Reconciliation.cs) |
+| [Close a billing period](../../samples/OrcaCore.Examples/RealWorld/meter-rollover/README.md) | `meter-rollover` | [MeterRollover.cs](../../samples/OrcaCore.Examples/RealWorld/meter-rollover/MeterRollover.cs) |
+| [Withdraw a software release](../../samples/OrcaCore.Examples/RealWorld/stop-deployment/README.md) | `stop-deployment` | [StopDeployment.cs](../../samples/OrcaCore.Examples/RealWorld/stop-deployment/StopDeployment.cs) |
+| [Isolate a recalled lot](../../samples/OrcaCore.Examples/RealWorld/lot-recall/README.md) | `lot-recall` | [LotRecall.cs](../../samples/OrcaCore.Examples/RealWorld/lot-recall/LotRecall.cs) |
+| [Open a maintenance ticket from an alarm](../../samples/OrcaCore.Examples/RealWorld/freezer-alarm/README.md) | `freezer-alarm` | [OpenTicket.cs](../../samples/OrcaCore.Examples/RealWorld/freezer-alarm/OpenTicket.cs) |
+| [Decide which orders can ship](../../samples/OrcaCore.Examples/RealWorld/fulfillment/README.md) | `fulfillment` | [Fulfillment.cs](../../samples/OrcaCore.Examples/RealWorld/fulfillment/Fulfillment.cs) |
 
-## What happens on a crash or duplicate submission
+### Small-business transactions
 
-[JobDatabase.cs](../../tests/OrcaCore.Integration.Tests/RealWorld/JobDatabase.cs) builds a durable PostgreSQL worker and supplies the transaction boundary for all twelve jobs.
+| Business task | Run with `--postgres` | Source |
+| --- | --- | --- |
+| [Build a renewal call list](../../samples/OrcaCore.Examples/PostgreSql/agency-jun01/README.md) | `agency-jun01` | [InsuranceAgencyRenewalCalls.cs](../../samples/OrcaCore.Examples/PostgreSql/agency-jun01/InsuranceAgencyRenewalCalls.cs) |
+| [Fill a cancelled appointment](../../samples/OrcaCore.Examples/PostgreSql/clinic-slot7/README.md) | `clinic-slot7` | [HealthcareClinicWaitlist.cs](../../samples/OrcaCore.Examples/PostgreSql/clinic-slot7/HealthcareClinicWaitlist.cs) |
+| [Request missing mortgage documents](../../samples/OrcaCore.Examples/PostgreSql/broker-file42/README.md) | `broker-file42` | [MortgageBrokerMissingDocuments.cs](../../samples/OrcaCore.Examples/PostgreSql/broker-file42/MortgageBrokerMissingDocuments.cs) |
+| [Restock an online return](../../samples/OrcaCore.Examples/PostgreSql/shop-return8/README.md) | `shop-return8` | [EStoreReturnRestocking.cs](../../samples/OrcaCore.Examples/PostgreSql/shop-return8/EStoreReturnRestocking.cs) |
+| [Post a client payment](../../samples/OrcaCore.Examples/PostgreSql/freelance-receipt9/README.md) | `freelance-receipt9` | [FintechInvoicePayment.cs](../../samples/OrcaCore.Examples/PostgreSql/freelance-receipt9/FintechInvoicePayment.cs) |
+| [Match daily deposits](../../samples/OrcaCore.Examples/PostgreSql/shop-close-jun01/README.md) | `shop-close-jun01` | [BankDepositMatching.cs](../../samples/OrcaCore.Examples/PostgreSql/shop-close-jun01/BankDepositMatching.cs) |
 
-1. Two callers submit the same business batch with different workflow start keys. Both starts must be new. Their steps contend for a unique `(batch, slice)` receipt.
-2. A step inserts its receipt and applies the business SQL in the same PostgreSQL transaction. On slice zero the fixture throws after the writes and before commit. Disposing the transaction rolls back the receipt and the business writes.
-3. The next successful write to slice zero commits, then loses its acknowledgement. The retry reads the original operation ID and recovers its success. A different operation sees the receipt and skips that slice.
-4. The tests sum the slices claimed by both callers, inspect receipt counts and query the actual business tables. A third, independently started rerun must claim zero slices and preserve those results.
+### Enterprise batches
 
-The application transaction and the engine checkpoint commit separately. The receipt bridges that gap. Assign a new batch ID to a changed snapshot, keep the partition boundaries stable on retry and retain receipts for the entire replay window. The examples inject exceptions around real commits. They do not kill a database process, benchmark throughput or guarantee delivery to an external payment service.
+| Business task | Run with `--postgres` | Source |
+| --- | --- | --- |
+| [Set aside claim reserves](../../samples/OrcaCore.Examples/PostgreSql/claims-jun/README.md) | `claims-jun` | [InsuranceClaimsReserve.cs](../../samples/OrcaCore.Examples/PostgreSql/claims-jun/InsuranceClaimsReserve.cs) |
+| [Prepare a billing export](../../samples/OrcaCore.Examples/PostgreSql/encounters-jun/README.md) | `encounters-jun` | [HealthcareEncounterExport.cs](../../samples/OrcaCore.Examples/PostgreSql/encounters-jun/HealthcareEncounterExport.cs) |
+| [Pay tax bills from escrow](../../samples/OrcaCore.Examples/PostgreSql/escrow-jun/README.md) | `escrow-jun` | [MortgageEscrowReconciliation.cs](../../samples/OrcaCore.Examples/PostgreSql/escrow-jun/MortgageEscrowReconciliation.cs) |
+| [Allocate stock to orders](../../samples/OrcaCore.Examples/PostgreSql/warehouse-jun/README.md) | `warehouse-jun` | [EStoreInventoryAllocation.cs](../../samples/OrcaCore.Examples/PostgreSql/warehouse-jun/EStoreInventoryAllocation.cs) |
+| [Settle merchant card sales](../../samples/OrcaCore.Examples/PostgreSql/settlement-jun/README.md) | `settlement-jun` | [FintechMerchantSettlement.cs](../../samples/OrcaCore.Examples/PostgreSql/settlement-jun/FintechMerchantSettlement.cs) |
+| [Post both legs of a transfer](../../samples/OrcaCore.Examples/PostgreSql/bank-jun/README.md) | `bank-jun` | [BankPairedLedgerPosting.cs](../../samples/OrcaCore.Examples/PostgreSql/bank-jun/BankPairedLedgerPosting.cs) |
 
-[Worker replacement](../../tests/OrcaCore.Integration.Tests/RealWorld/WorkerReplacementTests.cs) exercises a different failure boundary. A worker parks a shipment, stops and disposes its host. An ingress-only host accepts a signature and recognizes its duplicate. A replacement worker loads the original instance from PostgreSQL, returns the signed shipment and preserves the start binding. The three hosts run sequentially within one test process.
+## Next steps
 
-## Console workflow map
-
-Use a name below after `--real-world`. Each run owns a fresh host. The durable console examples use process-local storage. [Expected outputs and trace checks](../../tests/OrcaCore.Integration.Tests/RealWorld/WorkflowExamplesTests.cs) run the same [catalog](../../samples/OrcaCore.Examples/RealWorld/RealWorldExamples.cs) as the CLI.
-
-| Example | Behavior to inspect |
-| --- | --- |
-| [wholesale](../../samples/OrcaCore.Examples/RealWorld/LocalOrders.cs) | Test both sides of a volume discount threshold |
-| pallets | Loop over full pallets and retain the loose cases |
-| parcel-rate | Compare parallel carrier prices and take the cheaper rate |
-| supplier-outage | Keep confirmed stock when another branch fails |
-| catalog-import | Collect valid item outputs and count rejected prices |
-| label-printer | Bound concurrent label preparation with a transient pool and step throttle |
-| checkout | Replay an identical request and reject a changed cart under the same key |
-| [quote-timeout](../../samples/OrcaCore.Examples/RealWorld/LocalFailures.cs) | Cancel an unresponsive attempt and use the backup quote |
-| pickup-expiry | Expire the entire workflow while waiting for a scan |
-| cancel-export | Cancel a parked export, await physical settlement and verify no output |
-| stock-retry | Discard a failed attempt's state replacement before retry |
-| [customs](../../samples/OrcaCore.Examples/RealWorld/DurableEvents.cs) | Accept correlated clearance before a manifest starts |
-| delivery-proof | Cancel local observation, then resume from a typed direct event and deduplicate a repeat |
-| lab-report | Publish through the outbox, simulate acknowledgement loss and trace retry and success |
-| stop-deployment | Terminate a release and reject late approval |
-| lot-recall | Fan out a recall and match the affected lot by correlation |
-| freezer-alarm | Start a maintenance ticket from an inbound alarm with `StartOrDeliver` |
-| [cutting-station](../../samples/OrcaCore.Examples/RealWorld/DurableOperations.cs) | Use a capacity-one lease for two sheets |
-| payment-reminder | Resume after a compressed grace period using a durable timer |
-| payout | Deduplicate a simulated transfer by stable step operation ID |
-| payroll | Fan out timesheets with bounded concurrency and preserve payslip order |
-| reconciliation | Merge sales and refund totals and compare with the deposit |
-| meter-rollover | Consume a closing event, continue as new and observe the next period's wait |
-| [fulfillment](../../samples/OrcaCore.Examples/RealWorld/Fulfillment.cs) | Join stock and payment nodes in a durable DAG for paid, unpaid and short-stock orders |
-
-For deployment and provider-specific coverage, see the [worker guide](durable.md), [broker examples](../../samples/OrcaCore.SampleHost/BrokerAdapters/README.md), [Kubernetes companion](../../eng/qualification/KubernetesCompanion/README.md) and [provider tests](../../tests/OrcaCore.Providers.SqlServer.Tests/). The jobs here use source references and synthetic fixtures. They provide no clinical, financial, compliance or release qualification.
+[Register a durable host](durable.md) · [Explore engine basics](examples.md) · [Run the separate recovery and contention tests](../../tests/OrcaCore.Integration.Tests/RealWorld/README.md)
