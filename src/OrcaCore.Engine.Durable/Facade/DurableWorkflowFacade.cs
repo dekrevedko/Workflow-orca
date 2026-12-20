@@ -78,12 +78,6 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
     private ContractMismatch? BindContracts(IReadOnlyList<WorkflowContractCandidate> batch) =>
         runtime.Contracts is { } installed ? installed.Install(batch) : localContracts.Bind(batch);
 
-    private WorkflowContractCandidate Candidate(Guid id, int version, string fingerprint, object definition)
-    {
-        var compiled = WorkflowContractCandidate.Create(id, version, fingerprint, definition);
-        return runtime.Contracts?.Effects.Bind(compiled, definition) ?? compiled;
-    }
-
     private bool CanDispatch(object definition) =>
         hasWorkflowEventDispatcher && runtime.Contracts?.CanPublish(definition) != false;
     private readonly Dictionary<DefinitionKey, Registration> registrations = [];

@@ -193,6 +193,7 @@ public sealed class ProtectedCompositionTests
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
+    [Trait("AC", "AC-674")]
     public async Task ReversedBranchCompletionPreservesOrderedFailuresAndSiblingRights(bool inspect, bool multiple)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);

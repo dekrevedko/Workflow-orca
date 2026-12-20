@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OrcaCore.Abstractions.Durable;
@@ -132,6 +133,56 @@ public sealed partial class ProtectedTransactionTests
         }
         Assert.Equal(clean ? DurableResourceLeaseObligationStatus.Held : DurableResourceLeaseObligationStatus.AmbiguousHeld,
             held.Status);
+    }
+
+    private static void AssertParentDisposition(BankLedger ledger, Attempt posting,
+        (long Version, DurableExecutionEnvelopeV2 Envelope) admission, Guid? intent = null, long closingVersion = 0)
+    {
+        var original = Assert.Single(admission.Envelope.OwnedObligations, o => o.ProtectionToken == posting.Token.Value);
+        Assert.Single(admission.Envelope.Fibers, f => f.AttemptInFlight && f.LogicalOperationKey == posting.Operation);
+        Assert.Equal("Held", original.LeasePhase);
+        Assert.Equal(2, original.LeaseTickets.Count);
+        var observation = Assert.Single(ledger.ParentReads);
+        Assert.True(observation.Version > Math.Max(admission.Version, closingVersion));
+        var parent = DurableExecutionEnvelopeV2.Deserialize(observation.Workflow);
+        var retained = Assert.Single(parent.OwnedObligations, o => o.ObligationId == original.ObligationId);
+        Assert.Equal(original.ProtectionToken, retained.ProtectionToken);
+        Assert.Equal(intent is null ? "Quarantined" : "Released", retained.LeasePhase);
+        Assert.Equal(original.LeaseTickets, retained.LeaseTickets);
+        using var document = JsonDocument.Parse(observation.Governance);
+        var state = document.RootElement.GetProperty("State");
+        var receipts = state.GetProperty("ReleaseEvidence").EnumerateArray().ToArray();
+        var tickets = state.GetProperty("Tickets");
+        if (intent is null)
+        {
+            Assert.NotNull(retained.LeaseQuarantinedAt);
+            Assert.Empty(receipts);
+        }
+        else
+        {
+            Assert.Empty(tickets.EnumerateArray());
+            var receipt = Assert.Single(receipts);
+            Assert.Equal(posting.Token.Value, receipt.GetProperty("ProtectionToken").GetString());
+            var disposition = receipt.GetProperty("Disposition");
+            Assert.Equal("Close", disposition.GetProperty("Purpose").GetString());
+            Assert.Equal(closingVersion, disposition.GetProperty("WorkflowVersion").GetInt64());
+            Assert.Equal(intent.Value, disposition.GetProperty("Intent").GetProperty("IntentId").GetGuid());
+            tickets = receipt.GetProperty("ReleasedTickets");
+        }
+        Assert.Equal(2, tickets.GetArrayLength());
+        foreach (var ticket in original.LeaseTickets)
+        {
+            var row = Assert.Single(tickets.EnumerateArray(), r => r.GetProperty("TicketId").GetString() == ticket.TicketId);
+            Assert.Equal(posting.Token.Value, row.GetProperty("ProtectionToken").GetString());
+            Assert.Equal(ticket.PoolName, row.GetProperty("PoolName").GetString());
+            Assert.Equal(ticket.ProviderGeneration, row.GetProperty("ProviderGeneration").GetInt64());
+            Assert.Equal(ticket.Units, row.GetProperty("Units").GetInt32());
+        }
+        var close = intent is null ? "quarantine" : $"close W{closingVersion} intent {intent}";
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"Admission W{admission.Version}, {close}, parent W{observation.Version} " +
+            $"G{observation.Sequence} {retained.LeasePhase} token {posting.Token.Value} " +
+            $"tickets {string.Join(",", retained.LeaseTickets.Select(t => $"{t.TicketId}/{t.ProviderGeneration}"))}");
     }
 
     private async Task<(long Version, DurableExecutionEnvelopeV2 Envelope)> ReadCheckpointAsync(

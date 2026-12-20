@@ -125,7 +125,17 @@ public static partial class OwnerProcessCertification
                 Assert.Equal(stale.Epoch, GovernanceFence.Owner.Value!.Epoch);
                 var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     pools.ReleaseAsync(new(id, ticket.HolderKey, DateTimeOffset.UtcNow), token));
-                Assert.Contains("could not serialize", failure.Message, StringComparison.Ordinal);
+                Assert.Equal("Protected release requires a committed settlement intent.", failure.Message);
+                // Also exercise the lower provider fence with the captured, now superseded grant.
+                var revision = GovernanceFence.CurrentRevision.Value;
+                try
+                {
+                    GovernanceFence.CurrentRevision.Value = null;
+                    var rejected = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                        pools.ReleaseAsync(new(id, ticket.HolderKey, DateTimeOffset.UtcNow), token));
+                    Assert.Contains("could not serialize", rejected.Message, StringComparison.Ordinal);
+                }
+                finally { GovernanceFence.CurrentRevision.Value = revision; }
                 Assert.Equal(ticket, Assert.Single((await pools.GetPoolAsync("X", token)).Value.HeldTickets));
                 Write(gate.PathFor("rejected"), retained.Epoch);
             }

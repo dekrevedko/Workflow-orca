@@ -44,7 +44,8 @@ internal sealed class DurableResourceLeaseDiagnostics(
             }
         }
 
-        ProtectedSettlementTelemetry.Refresh(processor.EventStore, duties);
+        ProtectedSettlementTelemetry.Refresh(processor.EventStore, duties,
+            (processor.DeadlineClock ?? TimeProvider.System).GetUtcNow());
         OrcaCoreDurableDiagnostics.RefreshLeaseObligations(materialized);
         foreach (var snapshot in materialized)
         {

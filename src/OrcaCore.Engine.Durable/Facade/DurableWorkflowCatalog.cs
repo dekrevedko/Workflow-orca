@@ -7,6 +7,12 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
 {
     private IDurableStagedWorkflowDefinition[]? pendingCatalog;
 
+    private WorkflowContractCandidate Candidate(Guid id, int version, string fingerprint, object definition)
+    {
+        var compiled = WorkflowContractCandidate.Create(id, version, fingerprint, definition);
+        return runtime.Contracts?.Effects.Bind(compiled, definition) ?? compiled;
+    }
+
     // A provider can reject a binding. Do not run provider I/O from a service
     // constructor before the host has even acquired its list of services.
     internal void StageCatalog(IEnumerable<IDurableStagedWorkflowDefinition> definitions)

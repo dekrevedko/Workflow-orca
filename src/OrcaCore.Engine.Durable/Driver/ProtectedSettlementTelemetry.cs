@@ -73,10 +73,9 @@ internal static class ProtectedSettlementTelemetry
 
     // Refresh on the existing operational sweep. Publish explicit zeroes so
     // the last resolved duty does not remain visible indefinitely.
-    internal static void Refresh(object store, List<(string State, DateTimeOffset? Since)> duties)
+    internal static void Refresh(object store, List<(string State, DateTimeOffset? Since)> duties, DateTimeOffset now)
     {
         var provider = Provider(store);
-        var now = DateTimeOffset.UtcNow;
         foreach (var state in new[] { "pending", "blocked", "physical", "external", "quarantined" })
         {
             var tags = new TagList

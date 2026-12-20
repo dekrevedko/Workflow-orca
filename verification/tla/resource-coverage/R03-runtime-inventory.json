@@ -4,15 +4,15 @@
   "sourceInputs": [
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
-      "sha256": "dc140d3180feff6e7ad8b52a5c29e9514445e593a47c4ac6754073becd9718e2"
+      "sha256": "a34d0704ad69e15ae583c51149b2e7d5e446d8cf88fcd29198655ae7559c5771"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.Ownership.cs",
-      "sha256": "985579aa9bd3756f46e7698d2c6596c3ccbf1096775b86f88fe825a0be69a70d"
+      "sha256": "ef8c6aa71455df58e16d7e318bf326b654198b28a11a9f425a077d40103c263d"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
-      "sha256": "7ae23bed9e84c877d2fbe00eaf4ff0fb36655bdfa16529092f3a54aaa13a4335"
+      "sha256": "df26446dacc59d349953fc8bc78f189ecd6fedfbff1cad35f88f2de33814aba0"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/ScopedReservationPromotionQueue.cs",
@@ -20,7 +20,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Initialization.cs",
-      "sha256": "cedc478c8c3afb7b9b8d8e9485c7d192b4d0e40d83e0b2ffaa20833f3560cd99"
+      "sha256": "4b95b3c48dbc1e128cb2aec36103581a8e5946d1a810560f4b4b047ee8145ea3"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseOwnership.cs",
@@ -28,15 +28,15 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseReconciliation.cs",
-      "sha256": "9a5d9789e58a9c8e3996b8521f9cbac2cc7ced21641ff358a40135c99ccd30f3"
+      "sha256": "26a85515317b43b7088b3b24355b2345d387c9becd94584540cdc5a2ad29a18a"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs",
-      "sha256": "bfba8e69a2fce0b3ccb4aedb181fe7d5d218f9ebf86e3dcd86947b573ff8c1d2"
+      "sha256": "e9a121eb8f6ab2974bcf10ac48575c4fe4fc001df8eb7930dafbc799796fa23e"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandProcessor.cs",
-      "sha256": "cc5624b643261bfa81255c7d06a9896822b97d4c034baa5d6f6fec5d47a64341"
+      "sha256": "3a5543efcc226d03cf791465f70e4d2d22062a3faf2921d5f26b5a7edd31300c"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/ResourceGovernance/DurableResourceLeaseCommitBarriers.cs",
@@ -48,7 +48,7 @@
     },
     {
       "path": "src/OrcaCore.Providers.InMemory/InMemoryResourceGovernanceStore.cs",
-      "sha256": "e663a7690e3f5716994f473d4e4fd3bfb29428e44aa246dd6fdc9a01ecd70b01"
+      "sha256": "e82fabc2f9c3d4f4141dbc3c545fc61c81b44f2752d94f37791681550e7a3d5d"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
@@ -68,7 +68,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceLeaseBarrierCertificationTests.cs",
-      "sha256": "faae772d2083cf764f3b96a7b156b29d1ef81f639d63e5f04315fd37b1ad3f75"
+      "sha256": "f363c5a32bc301fafb631c6963fa4c546f70b64345f357dbd7f38820b83a8c71"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceOwnershipTests.cs",
@@ -88,11 +88,11 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.Schedules.cs",
-      "sha256": "3124260d02d7f94ac6c0bf7f80462e410ee067f13dfcb10747327818e97f7902"
+      "sha256": "5d8ab668f45c37526340ff730361b907612722012c113082b60da2750ad28f21"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.cs",
-      "sha256": "b02dc7cc06bf199959af009a55ca16aff02b847979950c6e092653184335041d"
+      "sha256": "22dcc7ec3ba687a81ed867b3b81f33b93d4eb187c3cd13f0edac0e8a33c37b90"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceOwnershipConfirmationTests.cs",
@@ -133,6 +133,14 @@
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceOwnershipTests.cs",
       "sha256": "294018ab6a355599429aae2d427a033ae47580ce7d538f1c749cf143d2c5a8e9"
+    },
+    {
+      "path": "src/OrcaCore.Provider.Abstractions/InstanceAuthority.cs",
+      "sha256": "b57f642f019db9f0ee74d2c424613e98578da905a6384895b67b8b6e02549424"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
+      "sha256": "b9ab6ad9f529a0d26acd05892eae1db671cb7ee61817760b7e52d714050503ed"
     }
   ],
   "providers": [

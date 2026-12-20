@@ -340,8 +340,12 @@
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseDiagnostics.cs",
       "edits": [
         {
-          "before": "            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);\n            var obligation = envelope.OwnedObligations.SingleOrDefault(candidate =>\n",
-          "after": "            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);\n            foreach (var selected in envelope.OwnedObligations.Where(row => row.Kind == DurableOwnedObligationKind.Resource && row.ProtectionToken is not null))\n                _ = await MaterializeAsync(workflow, checkpoint.Value, envelope, selected, pools, cancellationToken).ConfigureAwait(false);\n            var obligation = envelope.OwnedObligations.SingleOrDefault(candidate =>\n"
+          "before": "processor.EventStore.LoadCheckpointAsync, null, protectionToken.Value, cancellationToken)",
+          "after": "processor.EventStore.LoadCheckpointAsync, null, null, cancellationToken)"
+        },
+        {
+          "before": "            var obligation = envelope.OwnedObligations.SingleOrDefault(candidate =>\n",
+          "after": "            foreach (var selected in envelope.OwnedObligations.Where(row => row.Kind == DurableOwnedObligationKind.Resource && row.ProtectionToken is not null))\n                _ = await MaterializeAsync(workflow, current, envelope, selected, pools, cancellationToken).ConfigureAwait(false);\n            var obligation = envelope.OwnedObligations.SingleOrDefault(candidate =>\n"
         }
       ],
       "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
@@ -462,11 +466,11 @@
     },
     {
       "id": "quarantine-age-implementation-evidence/OmitTerminalChildEntry",
-      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Utilities.cs",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Helpers.cs",
       "edits": [
         {
-          "before": "            { LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined), LeaseQuarantinedAt = occurredAt };\n",
-          "after": "            { LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined) };\n"
+          "before": "            Detach(ownedObligations, lease, failedAt);",
+          "after": "            ownedObligations[ownedObligations.IndexOf(lease)] = lease with\n            {\n                LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined),\n                DependentFiberId = lease.FiberId, DependentScopeId = lease.ScopeId\n            };"
         }
       ],
       "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
@@ -537,11 +541,11 @@
     },
     {
       "id": "quarantine-age-implementation-evidence/OmitLexicalEntry",
-      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs",
+      "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseFailure.cs",
       "edits": [
         {
-          "before": "                                LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined),\n                                LeaseQuarantinedAt = releasedAt\n",
-          "after": "                                LeasePhase = nameof(DurableLeaseObligationPhase.Quarantined)\n"
+          "before": "            LeaseQuarantinedAt = now,\n",
+          "after": ""
         }
       ],
       "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",

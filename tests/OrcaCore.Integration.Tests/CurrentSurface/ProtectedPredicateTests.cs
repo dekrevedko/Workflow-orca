@@ -53,6 +53,7 @@ public sealed class ProtectedPredicateTests
     [InlineData("branch")]
     [InlineData("item")]
     [Trait("KnownIssue", "139")]
+    [Trait("AC", "AC-672")]
     public async Task PredicateFailureMustReleaseBeforeConsumption(string position, bool deadline = false,
         bool exhaustBudget = false)
     {

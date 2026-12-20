@@ -24,8 +24,7 @@ def mutate(name,s):
     if name=='StaleGovernanceCommit':
         old='''            if (persisted.Count != expectedVersion)
             {
-                return ValueTask.FromResult<ResourceGovernanceAppendResult>(
-                    new ResourceGovernanceAppendResult.Conflict(persisted.Count));
+                return new ResourceGovernanceAppendResult.Conflict(persisted.Count);
             }'''
         new='''            if (persisted.Count != expectedVersion)
             {

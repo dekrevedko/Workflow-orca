@@ -47,7 +47,7 @@ public static class CompanionTerminalReportCertification
             .End(state => state.Value)
             .Build();
         registrations.AddSingleton(observed);
-        registrations.AddSingleton(job);
+        RegisterJob(registrations, job);
         registrations.AddTransient<Submit>();
         registrations.AddTransient<Validate>();
         registrations.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
@@ -215,7 +215,7 @@ public static class CompanionTerminalReportCertification
         var sweepCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         registrations.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Information).AddProvider(new SweepLoggerProvider(sweepCompleted)));
         registrations.AddSingleton(observed);
-        registrations.AddSingleton(job);
+        RegisterJob(registrations, job);
         registrations.AddTransient<Submit>();
         registrations.AddTransient<Validate>();
         var definition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
@@ -397,8 +397,39 @@ public static class CompanionTerminalReportCertification
         public int Rejected;
     }
 
-    public sealed class FakeJob
+    internal static void RegisterJob(IServiceCollection services, FakeJob job)
     {
+        services.AddSingleton(job);
+        services.AddSingleton<IProtectedEffectReader>(job);
+        services.AddSingleton(new ProtectedEffectPolicy(typeof(Submit), job.Issuer, typeof(Validate)));
+    }
+
+    public sealed class FakeJob : IProtectedEffectReader
+    {
+        public ProtectedEffectIssuer Issuer { get; } = new("companion-job", 1, "status-v1");
+        private Guid submitted;
+        private Guid validated;
+
+        public ValueTask<ProtectedEffectEvidence?> ReadAsync(ProtectedEffectQuery query, CancellationToken ct)
+        {
+            if (!query.Failed && query.Submission is null && query.Correlation == submitted && uid is not null)
+                return new(new ProtectedEffectEvidence(Issuer, submitted, query.OccurrenceDigest,
+                    ProtectedEffectVerdict.Accepted, $"submit-{submitted:N}", $"jobs/{submitted:N}/accepted", uid));
+            if (!query.Failed && query.Submission?.Correlation == submitted && query.Correlation == validated &&
+                uid is not null && query.Submission.ExternalIncarnation == uid)
+                return new(new ProtectedEffectEvidence(Issuer, validated, query.OccurrenceDigest,
+                    ProtectedEffectVerdict.Terminal, $"done-{validated:N}", $"jobs/{submitted:N}/done", uid, submitted));
+            return new((ProtectedEffectEvidence?)null);
+        }
+
+        public void Validated(Report report, LeaseProtectionToken protectionToken)
+        {
+            Assert.True(report.IsTerminal);
+            Assert.Equal(uid, report.ItemId);
+            Assert.Equal(token, protectionToken);
+            validated = ProtectedEffectQuery.CurrentCorrelation;
+        }
+
         private string? uid;
         private LeaseProtectionToken? token;
         private bool stopped;
@@ -406,6 +437,8 @@ public static class CompanionTerminalReportCertification
 
         public void Submit(string jobUid, LeaseProtectionToken protectionToken)
         {
+            submitted = ProtectedEffectQuery.CurrentCorrelation;
+            validated = default;
             uid = jobUid;
             token = protectionToken;
             stopped = false;
@@ -440,7 +473,7 @@ public static class CompanionTerminalReportCertification
         }
     }
 
-    public sealed class Validate(Observed observed) : IStep<State>
+    public sealed class Validate(Observed observed, FakeJob job) : IStep<State>
     {
         public ValueTask<StepResult> ExecuteAsync(StepContext<State> context, CancellationToken cancellationToken)
         {
@@ -453,6 +486,7 @@ public static class CompanionTerminalReportCertification
             Assert.Equal(context.State.Operation, report.SubmissionKey);
             Assert.Equal(context.State.JobUid, report.ItemId);
             Assert.Equal(context.ResourceLease!.ProtectionToken.Value, report.Token);
+            job.Validated(report, context.ResourceLease.ProtectionToken);
             observed.Validated = true;
             context.ReplaceState(context.State with { Validated = true });
             return ValueTask.FromResult<StepResult>(new StepResult.Completed());

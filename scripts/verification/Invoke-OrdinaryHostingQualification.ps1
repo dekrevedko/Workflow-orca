@@ -28,13 +28,13 @@ if(!$union.SetEquals($all)){throw 'Ordinary routing leaves missing cases'}
 # expansion and new ordinary rows, keeping process-only cases excluded.
 $successorPath = Join-Path $repo 'verification/tla/durable-coverage/probes/D07/hosting-ownership-successor.json'
 $successorSha = Get-LfSha256 $successorPath
-if ($successorSha -cne '5e9e51284bdc75c26f486a1f73275f59579db7cc535930eb4b58acb8614dfc39') {
+if ($successorSha -cne 'd00b0e5a54b9ec5e6482b3f8e4c408d6ba211c7698ba03cb67bb550427cb3f26') {
     throw 'Unreviewed Hosting ownership projection.'
 }
 $successor = Get-Content $successorPath -Raw | ConvertFrom-Json
 if ($successor.schemaVersion -ne 1 -or $successor.predecessorSha256 -cne $predecessorSha -or
-    @($fixture.sourceInputs).Count -ne 65 -or @($successor.replacements).Count -ne 26 -or
-    @($successor.additions).Count -ne 10 -or @($successor.explicitAdditions).Count -ne 2) {
+    @($fixture.sourceInputs).Count -ne 65 -or @($successor.replacements).Count -ne 27 -or
+    @($successor.additions).Count -ne 11 -or @($successor.explicitAdditions).Count -ne 2) {
     throw 'Unknown Hosting source or explicit process inventory.'
 }
 $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)

@@ -34,6 +34,7 @@ public sealed class ProtectedSettlementAuthorityTests
     }
 
     [Fact]
+    [Trait("AC", "AC-675")]
     public void FailureSurvivesRepeatedPrewriteOutageAndStaleCompletions()
     {
         var row = NewAuthority();
@@ -81,6 +82,7 @@ public sealed class ProtectedSettlementAuthorityTests
     }
 
     [Fact]
+    [Trait("AC", "AC-675")]
     public void OriginalPositionRejectsTruncationAndSameVersionSubstitution()
     {
         var original = new CheckpointWrite(InstanceId.Parse(Guid.NewGuid().ToString()), new StreamVersion(3), "application/json",

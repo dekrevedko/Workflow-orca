@@ -169,7 +169,7 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         if (Retired) return null;
         var entry = new PhysicalDispatch(Guid.CreateVersion7(), grant, generation, operation, attempt, leased, deadline)
         {
-            EvidenceCorrelation = leased ? Guid.NewGuid() : null
+            EvidenceCorrelation = leased ? Guid.CreateVersion7() : null
         };
         var allowed = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
             (row, now) => row.Admit(entry, now), token).ConfigureAwait(false);

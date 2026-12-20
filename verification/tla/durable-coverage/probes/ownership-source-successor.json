@@ -96,11 +96,11 @@
     },
     "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/LeaseAdmissionScenarioHost.cs": {
       "historical": "53e585c8dbcda2ca5e7e265417968cda7b959cd0c2a8581f256932637ea48818",
-      "current": "615c68366b8d886a92f686b2598bcdc707ba3f2d4660cdebf27e3b17262242c6"
+      "current": "1f97a456e502b33b5686988cc1276d719a16d190db5d92321c4b65833463da42"
     },
     "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/LeaseRecoveryScenarioHost.cs": {
       "historical": "a50cfc83cb2eaa52f7746dd189260debac613e3c62340db6e33ea1c82ed4eda3",
-      "current": "38b96647fc983e5be24d270cb374a4d298eda16806b732b6c6e0fa23e1826be7"
+      "current": "2777a28a13a09757516a82f96e8267cb8ebf4a884e656e4551df1c833bb35129"
     },
     "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/StructuredFanoutScenarioHost.cs": {
       "historical": "fcac78d48b206f62d3bad2891419f7275bb95b17a3e6cd877a46245c872376c0",
@@ -108,7 +108,7 @@
     },
     "tests/OrcaCore.DeveloperSurface.Guards/FixtureDefinitions.cs": {
       "historical": "e4f163b00397169a7e96b46ba9253301c72f4b07e455a486e5b33a37ae28f9f0",
-      "current": "4ad99c6bcfea9ec88894ab4453cc508227f29f472c6c74971fb629b82ea84251"
+      "current": "4dffb1c774f23e2de4f53af65f76a4e3d1d38fd271b544a3a9ae9d780b658471"
     },
     "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json": {
       "historical": "88a5cede3deebd4e56f14aad03ee921997ead922164eff227505a23b0b1b2c5b",
@@ -137,11 +137,19 @@
     "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs": {
       "historical": "fc97f486dfeafb1d96ccd92bc524aa0ceb87857ab34f702419ffa43df2a84531",
       "current": "96c7dc0625ae92f6a7d2fc670b6508ade16b69435e9a7dcb31722b87402395b9"
+    },
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/Section7GovernanceScenarioHost.cs": {
+      "historical": "ddb24e7535b6cc22f920ae6c6a09cae6ca473c2195e7aeb2f3de047e1c507e1f",
+      "current": "51a7af799eac7cda0350504ae653d24750cbbe65be8f803244ec53ffe19d4853"
+    },
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/lease-discovery-confirmation-scenarios.json": {
+      "historical": "c490b7de56e1a4148ad3d578f1ffc39ae7367c92ea079e66e45bc6fab6ffa91a",
+      "current": "64e0137cf49620dab91798a4a4af55cf8263c41cc61a6f8a418749c0e33761dd"
     }
   },
   "additionalInputs": {
     "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs": {
-      "sha256": "cfcfd2ab1c7ef76962a24eb6b289b314c076235e501f6ff6f72332cca6bbae48",
+      "sha256": "b9ab6ad9f529a0d26acd05892eae1db671cb7ee61817760b7e52d714050503ed",
       "fixtures": [
         "verification/tla/durable-coverage/probes/D02/expected-InMemory.json",
         "verification/tla/durable-coverage/probes/D02/expected-PostgreSQL.json",

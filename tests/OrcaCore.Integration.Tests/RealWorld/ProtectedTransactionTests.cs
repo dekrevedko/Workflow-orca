@@ -35,7 +35,11 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
         public ConcurrentQueue<Attempt> Attempts { get; } = new();
         private readonly ConcurrentDictionary<LeaseProtectionToken, int> active = new();
         private readonly ConcurrentDictionary<LeaseProtectionToken, byte> settled = new();
-        public void Enter(LeaseProtectionToken token) => active.AddOrUpdate(token, 1, (_, count) => count + 1);
+        internal ConcurrentQueue<LeaseProtectionToken> Overlaps { get; } = new();
+        public void Enter(LeaseProtectionToken token)
+        {
+            if (active.AddOrUpdate(token, 1, (_, count) => count + 1) > 1) Overlaps.Enqueue(token);
+        }
         public void Leave(LeaseProtectionToken token)
         {
             active.AddOrUpdate(token, 0, (_, count) => count - 1);
@@ -50,6 +54,24 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
         public bool GateRejection { get; init; }
         public TaskCompletionSource FinishPosting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource ParentEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal ConcurrentQueue<(long Version, byte[] Workflow, long Sequence, byte[] Governance)> ParentReads { get; } = new();
+
+        internal async Task CaptureParentAsync(InstanceId instance, CancellationToken token)
+        {
+            ParentEntered.TrySetResult();
+            // Capture both committed positions in one PostgreSQL statement before the parent returns.
+            await using var command = data.CreateCommand("""
+                select w.stream_version, w.payload, g.sequence, g.payload
+                from orcacore_checkpoints w cross join orcacore_resource_governance_records g
+                where w.instance_id = $1 and g.partition_id = 'bank'
+                order by g.sequence desc limit 1
+                """);
+            command.Parameters.AddWithValue(instance.Value);
+            await using var reader = await command.ExecuteReaderAsync(token);
+            Assert.True(await reader.ReadAsync(token));
+            ParentReads.Enqueue((reader.GetInt64(0), reader.GetFieldValue<byte[]>(1),
+                reader.GetInt64(2), reader.GetFieldValue<byte[]>(3)));
+        }
         private int entered;
         private int rollbacks;
 
@@ -188,11 +210,11 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
 
     public sealed class SendReceipt(BankLedger ledger) : IStep<Posting>
     {
-        public ValueTask<StepResult> ExecuteAsync(StepContext<Posting> context, CancellationToken token)
+        public async ValueTask<StepResult> ExecuteAsync(StepContext<Posting> context, CancellationToken token)
         {
             Assert.Null(context.ResourceLease);
-            ledger.ParentEntered.TrySetResult();
-            return ValueTask.FromResult<StepResult>(new StepResult.Completed());
+            await ledger.CaptureParentAsync(context.Execution.WorkflowInstanceId, token);
+            return new StepResult.Completed();
         }
     }
 
@@ -287,6 +309,7 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("AC", "AC-673")]
     public async Task CooperativeTimedOutProtectedSqlAttemptKeepsExactTicketAndQuarantinesOnScopeExit()
     {
         using var budget = Budget();
@@ -297,6 +320,7 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
             .Init<Posting>(posting => posting)
             .AcquireResources(Lease(), scope => scope.Then<BookPosting>()
                 .WithStepTimeout(TimeSpan.FromSeconds(2)).WithRetry(2))
+            .Then<SendReceipt>()
             .End(s => s.Value.Applied).Build();
         await using var cluster = new RecoveryWorkers<Posting, int>(database, definition, Configure(ledger), Pools(1));
         var first = await cluster.AddAsync(ct);
@@ -304,6 +328,7 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
         var start = cluster.StartAsync(first, new("timeout-retry", 1, 3100, "timeout-first"), "timeout-retry", ct);
         await ledger.Entered.Task.WaitAsync(ct);
         var entered = Assert.Single(ledger.Attempts);
+        var admission = await ReadCheckpointAsync(entered.Instance, ct);
         var initial = await Diagnostics(second).GetAsync(entered.Token, ct);
         Assert.NotNull(initial);
         Assert.Equal(2, initial.Tickets.Count);
@@ -312,7 +337,9 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
         await start;
         var calls = ledger.Attempts.ToArray();
         var committed = await ledger.Read(ct);
-        Assert.Equal(new[] { 1, 2 }, calls.Select(call => call.Number).Distinct().Order());
+        Assert.Equal(new[] { 1, 2 }, calls.Select(call => call.Number));
+        Assert.Empty(ledger.Overlaps);
+        AssertParentDisposition(ledger, entered, admission);
         Assert.Single(calls.Select(call => call.Operation).Distinct());
         Assert.Single(calls.Select(call => call.Token).Distinct());
         Assert.Equal(1L, committed.Receipts);
@@ -658,6 +685,7 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("AC", "AC-673")]
     public async Task SuccessfulProtectedPostingCannotEnterParentBeforeGovernanceReleaseCommits()
     {
         using var budget = Budget(50);
@@ -675,21 +703,36 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
         var start = cluster.StartAsync(first, new("send-receipt", 1, 500, "wait-before-commit"), "send-receipt", ct);
         await ledger.Entered.Task.WaitAsync(ct);
         var posting = Assert.Single(ledger.Attempts);
+        var admission = await ReadCheckpointAsync(posting.Instance, ct);
         var remote = await cluster.ReopenAsync(peer, posting.Instance, ct);
         await AssertReserved(peer, 1, ct);
 
         await using var connection = await database.Data.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        bool parentRan;
+        Guid intent;
+        long closingVersion;
         try
         {
             await using var hold = new NpgsqlCommand(
                 "LOCK TABLE orcacore_resource_governance_records IN SHARE MODE", connection, transaction);
             await hold.ExecuteNonQueryAsync(ct);
             ledger.FinishPosting.TrySetResult();
-            await Task.WhenAny(ledger.ParentEntered.Task, Task.Delay(TimeSpan.FromSeconds(5), TimeProvider.System, ct));
-            parentRan = ledger.ParentEntered.Task.IsCompleted;
-            if (parentRan) await AssertReserved(peer, 1, ct);
+            await using var blocked = new NpgsqlCommand("""
+                select exists (select 1 from pg_locks where relation = 'orcacore_resource_governance_records'::regclass
+                    and mode = 'RowExclusiveLock' and not granted)
+                """, connection, transaction);
+            while (await blocked.ExecuteScalarAsync(ct) is not true)
+            {
+                Assert.False(ledger.ParentEntered.Task.IsCompleted);
+                await Task.Delay(TimeSpan.FromMilliseconds(15), TimeProvider.System, ct);
+            }
+            var closing = await ReadCheckpointAsync(posting.Instance, ct);
+            closingVersion = closing.Version;
+            var lease = Assert.Single(closing.Envelope.OwnedObligations, o => o.ProtectionToken == posting.Token.Value);
+            intent = Assert.IsType<OrcaCore.Abstractions.Durable.DurableLeaseSettlement>(lease.Settlement).IntentId;
+            Assert.NotEqual(Guid.Empty, intent);
+            Assert.Single(ledger.Attempts);
+            Assert.False(ledger.ParentEntered.Task.IsCompleted);
         }
         finally
         {
@@ -699,7 +742,9 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
 
         await start;
         Assert.Equal(1, await remote.WaitForOutputAsync(ct));
-        Assert.True(!parentRan, "The parent receipt step ran while both exact lease tickets were still reserved and their release append was blocked.");
+        Assert.Single(ledger.Attempts);
+        Assert.True(closingVersion > admission.Version);
+        AssertParentDisposition(ledger, posting, admission, intent, closingVersion);
         Assert.Equal(1L, (await ledger.Read(ct)).Receipts);
         await AssertReserved(peer, 0, ct);
     }

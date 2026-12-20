@@ -135,11 +135,16 @@ public static class Section7GovernanceScenarioHost
             "Unknown diagnostics lookup returned an unrelated obligation.");
 
         var exported = typeof(IDurableResourceLeaseDiagnostics).Assembly.GetExportedTypes();
-        if (exported.Any(type =>
+        // The separate settlement inspector accepts an adapter-supplied policy. The product
+        // must supply neither an implementation nor a default registration for it.
+        var policy = typeof(IProtectedSettlementAuthorization);
+        if (!policy.IsInterface || provider.GetService<IProtectedSettlementAuthorization>() is not null ||
+            exported.Any(type => type != policy && (
+                policy.IsAssignableFrom(type) ||
                 type.Name.Contains("Controller", StringComparison.Ordinal) ||
                 type.Name.Contains("Endpoint", StringComparison.Ordinal) ||
                 type.Name.Contains("Authorization", StringComparison.Ordinal) ||
-                type.Name.Contains("Redaction", StringComparison.Ordinal)))
+                type.Name.Contains("Redaction", StringComparison.Ordinal))))
         {
             throw new InvalidOperationException(
                 "The product package supplied a remote diagnostics endpoint or adapter security policy.");

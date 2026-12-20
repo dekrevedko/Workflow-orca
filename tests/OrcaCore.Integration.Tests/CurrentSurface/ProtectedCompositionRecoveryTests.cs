@@ -50,6 +50,7 @@ public sealed class ProtectedCompositionRecoveryTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("AC", "AC-674")]
     public async Task ReplacementCanReturnSecondItemAndAdmitThirdWhileFirstStillOwnsItsSlot()
     {
         using var budget = Budget();

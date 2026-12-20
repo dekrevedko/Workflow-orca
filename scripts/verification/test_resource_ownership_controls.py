@@ -35,7 +35,7 @@ def mutate(name, source):
     if name == 'OmitWorkflowFence':
         return replace_once(source, 'guarded.AppendIfWorkflowHeadCurrentAsync(options.PartitionId, version, [record],\n                owner.InstanceId, expectedWorkflowVersion, cancellationToken)', 'store.AppendAsync(options.PartitionId, version, [record], cancellationToken)')
     if name == 'BlindGovernanceRebase':
-        old = "            if (persisted.Count != expectedVersion)\n            {\n                return ValueTask.FromResult<ResourceGovernanceAppendResult>(\n                    new ResourceGovernanceAppendResult.Conflict(persisted.Count));\n            }"
+        old = "            if (persisted.Count != expectedVersion)\n            {\n                return new ResourceGovernanceAppendResult.Conflict(persisted.Count);\n            }"
         new = "            if (persisted.Count != expectedVersion)\n            {\n                for (var index = 0; index < copy.Length; index++)\n                    copy[index] = ResourceGovernanceRecord.FromPersisted(persisted.Count + index + 1L,\n                        copy[index].FormatId, copy[index].Payload, copy[index].Checksum);\n            }"
         return replace_once(source, old, new)
     if name == 'FirstTicketOnly':
@@ -115,7 +115,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     registry=ROOT/'verification/tla/resource-coverage/R03-runtime-inventory.json'
-    assert sha(registry.read_bytes()) == '38c694cca41aab760a069904c765fb82559ee7f558d48339e79777ea43b30efc'
+    assert sha(registry.read_bytes()) == 'c92db33cb9e8fcc9ef4c3b3833e1cc9fe831f2d56dba6ed8caf8f7fa38594eba'
     for entry in json.loads(registry.read_text())['sourceInputs']:
         assert sha((ROOT/entry['path']).read_bytes()) == entry['sha256'], entry['path']
     originals={name:(ROOT/name).read_bytes() for name in {entry[1] for entry in CASES}}
