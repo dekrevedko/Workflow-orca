@@ -1,0 +1,88 @@
+# Real-world durable recovery and contention examples
+
+This suite exercises the public workflow facade and hosted pumps against a disposable PostgreSQL 17 database. The scenarios extend the existing [real-world examples](real-world.md) with interacting workflows, application-side transactions, typed signals, multiple worker hosts, and controlled worker replacement.
+
+## Test plan
+
+Use distinct synthetic account batches, operation IDs, and callback IDs. Record both committed SQL balances/receipts and workflow outcomes. A successful result must agree with the ledger; retries must preserve logical operation identity and policy coordinates. Physical invocations may be repeated, so business receipts use the logical operation ID for idempotency.
+
+Run the happy path, force a deterministic failure or scheduling boundary, and check the recovered state through a second worker. Reconcile balances and receipt counts, observe deadlines against the original workflow start, and inspect committed timer/outbox claims for the shutdown cases. Compare the observations with CR-014a, CR-018/019, DU-056, EV-060 and DR-033/034 in the canonical requirements.
+
+### Transaction scenarios
+
+| Scenario | Observable expectation |
+|---|---|
+| Aborted tax posting | A real PostgreSQL statement error aborts the receipt and balance together; retry commits both. |
+| Attempt-local mutation | Failed uncommitted state cannot poison a retry. |
+| Exhausted charge | All attempts roll back, no receipt or balance remains, and the workflow fails. |
+| Lost bank acknowledgement | Committed posting remains one receipt after replacement and reconciliation. |
+| Import retry backoff | Failed transaction rolls back, retry respects the persisted delay after shutdown. |
+| Opposite account transfers | Two independent workers create a real PostgreSQL deadlock and retry the victim without violating fund conservation. |
+| Repeated authored posting | Distinct visits to the same step class receive distinct operation identities. |
+| Identical invoice lines | 16 equal-valued ForEach work items retain distinct receipts and join to the full sum. |
+| Settlement batches | Three workers process 24 and 96 postings in waves of 24 concurrent submissions, including rollback failures and transactions holding row locks for up to three seconds. The balance and receipt totals must agree. |
+
+### Payment and event scenarios
+
+| Scenario | Observable expectation |
+|---|---|
+| Reconciliation following transient receipt failure | The retry keeps the operation ID, reconciles the original receipt, and does not see an already consumed event envelope. |
+| Dynamic bank approval | A dynamic typed wait preserves the updated state and resumes on another host. |
+| Out-of-order adjustment | An adjustment accepted before the original posting is consumed at the subsequent wait. |
+| Offline payment batch | Two callback-only receivers accept 24 correlation-routed payments while workers are offline. Replacement workers settle the exact accounts and amounts. |
+| Payroll observer cancellation | Cancelling a caller waiting for output leaves the workflow available to a different observer. |
+| Terminated invoice replacement | A terminal direct route rejects a late payment and a new invoice can reuse the correlation. |
+| Expired invoice replacement | The local wait fails; the subsequent invoice owns the released correlation. |
+| Expired approval provenance | The detached failure must preserve the precise authored location previously exposed by the active wait. |
+| Concurrent cancellation | Twelve callers across three hosts elect a single cancellation request. |
+| Versioned wait snapshots | Concurrent readers and callbacks preserve version and deadline metadata for each reported wait. |
+| Invoice imports during continuation drain | An expired drain window must make unentered claimed continuation work available to the surviving hosts. |
+
+### Deadline and structured execution scenarios
+
+| Scenario | Observable expectation |
+|---|---|
+| Offline renewal backlog | 32 due timers survive worker shutdown and produce one logical renewal per account. |
+| Approval followed by delay | A pending typed event survives structural Delay and worker replacement. |
+| Workflow deadline while offline | An expired whole-workflow deadline beats its later renewal timer. |
+| Rolling billing | An idle ContinueAsNew generation independently times out at the original deadline. |
+| Reverse supplier approvals | Two parallel wait branches join in authored order regardless of delivery order. |
+| Supplier timeout | The timed-out branch's typed failure appears in WhenAllOutcomes while its sibling settles. |
+| Cancelled shipment | A delayed action never posts after cancellation and worker replacement. |
+| Interrupted timer claim batch | A blocked PostgreSQL journal write and graceful shutdown must release all 12 outstanding due timers. |
+
+### Transactional outbox scenarios
+
+| Scenario | Observable expectation |
+|---|---|
+| Graceful dispatch shutdown | All 12 claimed statements, including unentered siblings, become immediately claimable by a healthy replacement. |
+| Lost mail acknowledgement | Three workers dispatch 18 statements with retries using one committed public event ID per statement. |
+| Permanently rejected mailbox | Poison code is persisted and the remaining eight statements are delivered. |
+
+## Running
+
+The tests require Docker and the SDK pinned by global.json. From the repository root:
+
+```powershell
+dotnet test tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj --filter "FullyQualifiedName~TransactionRecoveryExamples|FullyQualifiedName~PaymentRecoveryExamples|FullyQualifiedName~DeadlineRecoveryExamples|FullyQualifiedName~OutboxRecoveryExamples"
+```
+
+Run a focused case by substituting its method name for the filter. All databases are disposable and the data and dispatch destinations are synthetic. The worker hosts are independently constructed within the integration-test process, not separate operating-system processes. Compressed time intervals allow the tests to finish in a development environment. The workloads exercise bounded contention rather than production-capacity qualification.
+
+## Observed contract discrepancies
+
+On baseline 232ead5b with .NET SDK 10.0.403 and PostgreSQL 17 Alpine, the complete 32-case run yielded 27 passes and five expected-behavior regressions in 59 seconds. Four are new issue reports; one independently reproduces an existing issue. These five are now skipped by default, with a link to the open issue, and keep their contract assertions so they can verify the eventual fix. Set `ORCACORE_RUN_KNOWN_GAPS=1` to run them.
+
+| Regression | Observation | Issue |
+|---|---|---|
+| ExpiredBankApprovalIdentifiesTheExactAuthoredWaitInPublicFailure | Expected workflow:$/n:00000002, actual workflow:$ | [#108](https://github.com/dekrevedko/Workflow-orca/issues/108) |
+| GracefulMailerShutdownReleasesEveryClaimedStatementForPeer | 11 of 12 claims stranded; replacement delivered 1 of 12 after three seconds | [#113](https://github.com/dekrevedko/Workflow-orca/issues/113) |
+| GracefulTimerWorkerShutdownMakesUnenteredRenewalTimersAvailable | 11 of 12 timers stranded; replacement completed 1 of 12 after three seconds | [#115](https://github.com/dekrevedko/Workflow-orca/issues/115) |
+| RollingBillingGenerationKeepsOriginalAbsoluteDeadline | Remained Waiting beyond the original deadline | [#101](https://github.com/dekrevedko/Workflow-orca/issues/101), independently reproduced |
+| ContinuationDrainDeadlineReleasesClaimedButUnenteredInvoiceImports | 15 and 20 distinct instance IDs retained claims across two runs; replacements completed 8 of 20 in each run | [#116](https://github.com/dekrevedko/Workflow-orca/issues/116) |
+
+The bounded-load runs passed for 24 and 96 postings on that baseline. Later runs of `ThreeWorkersConserveBalancesAcrossConcurrentSettlementBatches` failed intermittently because a concurrent start can throw ([#88](https://github.com/dekrevedko/Workflow-orca/issues/88)), so it is skipped the same way. It can pass by chance, so repeat it before removing the skip.
+
+The deadlock test checks that PostgreSQL reported a deadlock and that funds and receipts are correct. It does not check attempt numbers: [DR-035](../specs/16-requirements-durable-driver.md#dr-035-multi-host-scale-out-story) lets two workers run the same attempt.
+
+Remove the skip from a regression when its issue is fixed.

@@ -25,6 +25,7 @@ dotnet run --project samples/OrcaCore.Examples -- --dag
 | None | `result: 42` | [Typed ephemeral workflow](../../samples/OrcaCore.Examples/ExampleRunner.cs) |
 | `--structured` | `Parallel [8, 5], one successful branch [4], one failure requires review, ForEach [30, 10, 20].` | [Structured workflows](../../samples/OrcaCore.Examples/StructuredExample.cs) |
 | `--dag` | `DAG dependent output: 42` | [Typed DAG](../../samples/OrcaCore.Examples/DagExample.cs) |
+| `--real-world checkout` | `one order for 1598 cents, changed cart rejected` | [Real-world workflows and database jobs](real-world.md) |
 
 The structured and DAG examples use process-local storage for their durable
 workflows. The DAG example maps the first node's typed output into the second
