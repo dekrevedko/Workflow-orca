@@ -1114,15 +1114,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             instruction,
             legacyRoot ? "WF-LEGACY-LIFECYCLE" : DiagnosticText(code),
             DiagnosticText(legacyRoot ? $"{unhandledRootType}: {message}" : message));
-        if (FindActiveScopedLease(fiber, ownedObligations) is { } lease)
-        {
-            if (NeedsQuarantine(lease))
-                Detach(ownedObligations, lease, context.TimeProvider.GetUtcNow());
-            else if (context.Processor.UsesSerializedLeaseOwnership)
-                return await BeginSettlementAsync(context, execution, fiber, state, ownedObligations,
-                    lease, currentVersion, consumedWaitId, failure, stepOperationId, stepAttemptNumber,
-                    commitCancellationToken).ConfigureAwait(false);
-        }
+        if (FindActiveScopedLease(fiber, ownedObligations) is { } lease &&
+            !NeedsQuarantine(lease) && context.Processor.UsesSerializedLeaseOwnership)
+            return await BeginSettlementAsync(context, execution, fiber, state, ownedObligations,
+                lease, currentVersion, consumedWaitId, failure, stepOperationId, stepAttemptNumber,
+                commitCancellationToken).ConfigureAwait(false);
         return await PublishFailureAsync(context, execution, fiber, instruction, state, ownedObligations,
             currentVersion, consumedWaitId, failure, stepOperationId, stepAttemptNumber,
             beforeFirstCheckpoint, commitCancellationToken).ConfigureAwait(false);
@@ -1154,6 +1150,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
         RemoveConsumedObligation(ownedObligations, consumedWaitId);
         var failedAt = context.TimeProvider.GetUtcNow();
+        if (FindActiveScopedLease(fiber, ownedObligations) is { } lease && NeedsQuarantine(lease))
+            Detach(ownedObligations, lease, failedAt);
         var cleanup = RemoveTerminalFiberObligations(
             execution,
             ownedObligations, failedAt);

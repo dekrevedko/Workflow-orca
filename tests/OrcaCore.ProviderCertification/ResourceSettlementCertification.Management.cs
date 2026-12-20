@@ -69,7 +69,7 @@ public static partial class ResourceSettlementCertification
                 ? row with { LeaseTickets = schedule == ResourceManagementCertification.Case.ActiveEmpty
                     ? [] : row.LeaseTickets.Where(ticket => ticket.PoolName == "X").ToArray() } : row).ToArray() };
             var w = await f.VersionAsync();
-            Assert.True((await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+            Assert.True((await InstanceOwnerTests.AppendProtectedFixtureAsync(f.EventStore, new ProviderCommitBatch
             {
                 StreamId = new(f.Owner), ExpectedVersion = w,
                 Events = [new WorkflowExecutionPositionChangedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()),

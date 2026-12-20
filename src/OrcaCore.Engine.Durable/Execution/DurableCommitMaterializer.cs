@@ -23,6 +23,30 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
              fiber.Blocked?.Reason == DurableFiberBlockedReason.Settlement) &&
             fiber.Failure is not null && !fiber.AttemptInFlight);
 
+    // A missing binding is valid only for a readable, unprotected position.
+    // Invalid persisted identifiers can fail in their converters before the
+    // serializer constructs the envelope.
+    internal static DurableExecutionEnvelopeV2? ReadPosition(InstanceId instance, CheckpointWrite checkpoint)
+    {
+        if (!instance.Equals(checkpoint.InstanceId) ||
+            checkpoint.ContentType != DurableExecutionEnvelopeV2.ContentType) return null;
+        try
+        {
+            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+            return instance.Equals(envelope.InstanceId) && envelope.PlanBinding is not null &&
+                envelope.Fibers is { } fibers && !fibers.Contains(null) &&
+                envelope.OwnedObligations is { } leases && !leases.Contains(null) ? envelope : null;
+        }
+        catch (Exception error) when (error is JsonException or FormatException or ArgumentException or OverflowException)
+        {
+            return null;
+        }
+    }
+
+    internal static bool RequiresProtectedPosition(DurableExecutionEnvelopeV2? position) =>
+        position is not null && (position.PlanBinding?.ProtectedPolicyDigest is not null ||
+            position.OwnedObligations.Any(o => o.Kind == DurableOwnedObligationKind.Resource && o.ProtectionToken is not null));
+
     internal ProviderCommitBatch CreateBatch(
         InstanceId instanceId,
         StreamVersion expectedVersion,
@@ -58,8 +82,7 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
             OwnerCleanupPending = position is not null &&
                 DurableScopedReservationRecovery.NeedsSettlement(decision.Checkpoint!, position) ? true : null,
             OwnerDecision = DurableInstanceOwner.For(instanceId)?.Decision,
-            OwnerProtectedHead = position is not null && (position.PlanBinding.ProtectedPolicyDigest is not null ||
-                position.OwnedObligations.Any(o => o.Kind == DurableOwnedObligationKind.Resource && o.ProtectionToken is not null))
+            OwnerProtectedHead = RequiresProtectedPosition(position)
                 ? ProtectedPosition.From(decision.Checkpoint!) : null,
             OwnerVerifiedSettlements = DurableInstanceOwner.For(instanceId)?.VerifiedSettlements,
             OwnerConfirmedTokens = position?.OwnedObligations

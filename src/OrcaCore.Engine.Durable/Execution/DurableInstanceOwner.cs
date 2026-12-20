@@ -1,3 +1,4 @@
+using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 
@@ -31,6 +32,7 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
     internal bool Retry { get; set; }
     private ProtectedPosition? inheritedPosition;
     private bool inspectingEvidence;
+    private bool positionVerified;
     internal bool HasPendingConfirmations { get; private init; }
     internal DispatchDecision? Decision { get; private set; }
     internal string? ProtectedAdmission { get; private set; }
@@ -96,7 +98,15 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
     // Subsequent appends within this activation are fenced by that same grant.
     internal async ValueTask<bool> VerifyInheritedPositionAsync(CheckpointWrite? checkpoint, CancellationToken token)
     {
-        if (inheritedPosition is null && !inspectingEvidence) return true;
+        if (positionVerified) return true;
+        if (inheritedPosition is null && !inspectingEvidence &&
+            (checkpoint is not { ContentType: DurableExecutionEnvelopeV2.ContentType } saved ||
+             (DurableCommitMaterializer.ReadPosition(instance, saved) is { } envelope &&
+              !DurableCommitMaterializer.RequiresProtectedPosition(envelope))))
+        {
+            positionVerified = true;
+            return true;
+        }
         var valid = checkpoint is not null && inheritedPosition?.Matches(checkpoint) == true;
         if (!valid || inspectingEvidence)
         {
@@ -111,8 +121,7 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
             }, token).ConfigureAwait(false);
             if (!current) return false;
         }
-        inheritedPosition = null;
-        inspectingEvidence = false;
+        positionVerified = true;
         return true;
     }
 

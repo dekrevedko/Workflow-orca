@@ -88,6 +88,18 @@ public sealed class InMemoryInstanceOwnerTests
 
 public static class InstanceOwnerTests
 {
+    // These fixtures alter an inner invariant while retaining the outer
+    // checkpoint binding. Use AppendFixtureAsync for missing or stale bindings.
+    public static ProviderCommitBatch BindProtectedFixture(ProviderCommitBatch batch, CheckpointWrite checkpoint) =>
+        batch with { Checkpoint = checkpoint, OwnerProtectedHead = ProtectedPosition.From(checkpoint) };
+
+    public static Task<Abstractions.Primitives.Result<AppendEventsResult>> AppendProtectedFixtureAsync(
+        IWorkflowEventStore store, ProviderCommitBatch batch, CancellationToken token)
+    {
+        Assert.Null(batch.OwnerProtectedHead);
+        return AppendFixtureAsync(store, BindProtectedFixture(batch, Assert.IsType<CheckpointWrite>(batch.Checkpoint)), token);
+    }
+
     // For deliberate corruption and historical reconstruction only. Production
     // writers cannot use an unstamped append to simulate an old or damaged history.
     public static async Task<Abstractions.Primitives.Result<AppendEventsResult>> AppendFixtureAsync(

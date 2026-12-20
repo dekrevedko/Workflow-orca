@@ -734,9 +734,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 lease, currentVersion, consumedWaitId, null, null, null,
                                 cancellationToken).ConfigureAwait(false);
 
-                        if (NeedsQuarantine(lease))
-                            Detach(ownedObligations, lease, context.TimeProvider.GetUtcNow());
-                        else
+                        if (!NeedsQuarantine(lease))
                             ownedObligations[ownedObligations.IndexOf(lease)] = lease with { LeasePhase = "Released" };
                         return await PublishLeaseExitAsync(context, execution, fiber, state, ownedObligations,
                             lease, currentVersion, cancellationToken).ConfigureAwait(false);

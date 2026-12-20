@@ -40,7 +40,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         RemoveConsumedObligation(leases, consumed);
         var envelope = DurableExecutionEnvelopeV2.Deserialize(BuildEnvelope(context, execution, state, leases).Payload);
         if (leases.All(o => o.Settlement is null))
-            return await CompleteRegistrationFailureAsync(context, envelope, version, summary, token).ConfigureAwait(false);
+            return await CompleteRegistrationFailureAsync(context, envelope, version, summary, token, now).ConfigureAwait(false);
 
         var pending = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableYieldCommand(CommandId.New(), context.InstanceId, now, "registration:settlement",
@@ -54,7 +54,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
     private static async Task<DurableSegmentResult> CompleteRegistrationFailureAsync(
         DurableDriverContext context, DurableExecutionEnvelopeV2 envelope, StreamVersion version,
-        string summary, CancellationToken token)
+        string summary, CancellationToken token, DateTimeOffset? detachedAt = null)
     {
         var obligations = envelope.OwnedObligations.ToArray();
         for (var i = 0; i < obligations.Length; i++)
@@ -72,7 +72,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             };
         }
         var result = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
-            new DurableFailCommand(CommandId.New(), context.InstanceId, context.TimeProvider.GetUtcNow(), summary,
+            new DurableFailCommand(CommandId.New(), context.InstanceId, detachedAt ?? context.TimeProvider.GetUtcNow(), summary,
                 envelope with { PendingRegistrationFailure = null, OwnedObligations = obligations })
                 { ExpectedStreamVersion = version }, token)).ConfigureAwait(false);
         return result.Outcome == DurableCommandOutcome.Committed ? DurableSegmentResult.Terminal : Conflict(result);

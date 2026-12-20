@@ -32,7 +32,7 @@ public static partial class ResourceSettlementCertification
         var modified = envelope with { OwnedObligations = envelope.OwnedObligations.Select(row => row.ProtectionToken == token.Value ? split : row).ToArray() };
         Assert.All(split.LeaseTickets, row => Assert.False(row.ReviewMarked));
         var w = await f.VersionAsync();
-        Assert.True((await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+        Assert.True((await InstanceOwnerTests.AppendProtectedFixtureAsync(f.EventStore, new ProviderCommitBatch
         {
             StreamId = new(f.Owner), ExpectedVersion = w,
             Events = [new WorkflowExecutionPositionChangedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()),
@@ -151,7 +151,7 @@ public static partial class ResourceSettlementCertification
         };
         Assert.All(acquired.Tickets, row => Assert.False(row.ReviewMarked));
         Assert.All(ConfirmationLease(checkpoint with { Payload = complete.Serialize() }, token).LeaseTickets, row => Assert.False(row.ReviewMarked));
-        Assert.True((await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+        Assert.True((await InstanceOwnerTests.AppendProtectedFixtureAsync(f.EventStore, new ProviderCommitBatch
         {
             StreamId = new(f.Owner), ExpectedVersion = oldW,
             Events = [new WorkflowExecutionPositionChangedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()),

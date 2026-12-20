@@ -254,7 +254,7 @@ public static partial class ResourceSettlementCertification
                 InstanceId = f.Owner, CommandId = CommandId.New(), CausationId = CausationId.New(), OccurredAt = f.Clock.Now }
             : new WorkflowUnparkedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()),
                 InstanceId = f.Owner, CommandId = CommandId.New(), CausationId = CausationId.New(), OccurredAt = f.Clock.Now };
-        Assert.True((await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+        Assert.True((await InstanceOwnerTests.AppendProtectedFixtureAsync(f.EventStore, new ProviderCommitBatch
         {
             StreamId = new(f.Owner), ExpectedVersion = expected,
             Events = [change],

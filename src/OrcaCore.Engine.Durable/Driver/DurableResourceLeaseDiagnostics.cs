@@ -1,5 +1,6 @@
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Primitives;
 using ProjectionWorkflowInstanceSnapshot = global::OrcaCore.Abstractions.Providers.WorkflowProjectionSnapshot;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Core.Execution;
@@ -23,21 +24,11 @@ internal sealed class DurableResourceLeaseDiagnostics(
         var snapshots = await projections.ListLeaseRecoveryCandidatesAsync(cancellationToken).ConfigureAwait(false);
         var pools = await processor.ListResourcePoolsAsync(cancellationToken).ConfigureAwait(false);
         var ordered = snapshots.OrderBy(snapshot => snapshot.InstanceId.ToString(), StringComparer.Ordinal);
-        await foreach (var (workflow, checkpoint) in LeaseCheckpointReader.ReadAsync(
+        await foreach (var (workflow, first) in LeaseCheckpointReader.ReadAsync(
                            processor.EventStore, ordered, batch, cancellationToken).ConfigureAwait(false))
         {
-            var envelope = ReadEnvelope(checkpoint);
-            if (processor.Runtime.Authority is { } authority)
-            {
-                var observed = await authority.UpdateAuthorityAsync(workflow.InstanceId.Value, (row, _) =>
-                {
-                    var trusted = row.EvidenceCheckAt is null && row.ProtectedHead?.Matches(checkpoint) != false;
-                    return (trusted, metrics: ProtectedSettlementTelemetry.Observe(row, trusted ? envelope : null,
-                        checkpoint.RuntimeState.ActiveResourceTickets));
-                }, cancellationToken).ConfigureAwait(false);
-                duties.AddRange(observed.metrics);
-                if (!observed.trusted) continue;
-            }
+            var (checkpoint, envelope) = await ObserveAsync(workflow.InstanceId, first, processor.Runtime.Authority,
+                processor.EventStore.LoadCheckpointAsync, duties, null, cancellationToken).ConfigureAwait(false);
             if (envelope is null) continue;
             foreach (var obligation in envelope.OwnedObligations
                          .Where(candidate =>
@@ -86,42 +77,58 @@ internal sealed class DurableResourceLeaseDiagnostics(
                 continue;
             }
 
-            var envelope = ReadEnvelope(checkpoint.Value);
+            var (current, envelope) = await ObserveAsync(workflow.InstanceId, checkpoint.Value, processor.Runtime.Authority,
+                processor.EventStore.LoadCheckpointAsync, null, protectionToken.Value, cancellationToken).ConfigureAwait(false);
             if (envelope is null) continue;
             var obligation = envelope.OwnedObligations.SingleOrDefault(candidate =>
                 candidate.Kind == DurableOwnedObligationKind.Resource &&
                 candidate.LeasePhase != nameof(DurableLeaseObligationPhase.CancelledBeforeGrant) &&
-                string.Equals(
-                    candidate.ProtectionToken,
-                    protectionToken.Value,
-                    StringComparison.Ordinal));
+                string.Equals(candidate.ProtectionToken, protectionToken.Value, StringComparison.Ordinal));
             if (obligation is not null)
-            {
-                if (processor.Runtime.Authority is { } authority &&
-                    !await authority.UpdateAuthorityAsync(workflow.InstanceId.Value, (row, _) =>
-                        row.EvidenceCheckAt is null && row.ProtectedHead?.Matches(checkpoint.Value) != false,
-                        cancellationToken).ConfigureAwait(false)) continue;
-                return await MaterializeAsync(workflow, checkpoint.Value, envelope, obligation, pools,
+                return await MaterializeAsync(workflow, current, envelope, obligation, pools,
                     cancellationToken).ConfigureAwait(false);
-            }
         }
 
         return null;
     }
 
-    private static DurableExecutionEnvelopeV2? ReadEnvelope(CheckpointWrite checkpoint)
+    // The checkpoint and its independently pinned position are separate reads.
+    // A sibling can commit between them. Resample the pair without ever using
+    // mismatched bytes, waiting indefinitely or counting the same duty twice.
+    internal static async ValueTask<(CheckpointWrite Checkpoint, DurableExecutionEnvelopeV2? Envelope)> ObserveAsync(
+        InstanceId instance, CheckpointWrite checkpoint, IInstanceAuthorityStore? authority,
+        Func<InstanceId, CancellationToken, Task<Option<CheckpointWrite>>> reload,
+        List<(string State, DateTimeOffset? Since)>? duties, string? token, CancellationToken cancellationToken)
     {
-        if (checkpoint.ContentType != DurableExecutionEnvelopeV2.ContentType) return null;
-        try
+        const int maxReloads = 3;
+        for (var attempt = 0; ; attempt++)
         {
-            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
-            return envelope.OwnedObligations is { } leases && !leases.Contains(null) ? envelope : null;
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            // Preserve independent authority observations without interpreting
-            // unreadable bytes as evidence of release or hiding other workflows.
-            return null;
+            var envelope = DurableCommitMaterializer.ReadPosition(instance, checkpoint);
+            if (token is not null && envelope?.OwnedObligations.Any(o => o.ProtectionToken == token) != true)
+                return (checkpoint, null);
+            if (authority is null) return (checkpoint, envelope);
+
+            var observed = await authority.UpdateAuthorityAsync(instance.Value, (row, _) =>
+            {
+                var matches = row.ProtectedHead?.Matches(checkpoint) ??
+                    !DurableCommitMaterializer.RequiresProtectedPosition(envelope);
+                var trusted = row.EvidenceCheckAt is null && matches;
+                var retry = !matches && row.EvidenceCheckAt is null && attempt < maxReloads;
+                var metrics = duties is null ? null : ProtectedSettlementTelemetry.Observe(
+                    row, trusted ? envelope : null, checkpoint.RuntimeState.ActiveResourceTickets);
+                return (trusted, retry, metrics);
+            }, cancellationToken).ConfigureAwait(false);
+            if (observed.retry)
+            {
+                var next = await reload(instance, cancellationToken).ConfigureAwait(false);
+                if (next.HasValue)
+                {
+                    checkpoint = next.Value;
+                    continue;
+                }
+            }
+            if (observed.metrics is not null) duties!.AddRange(observed.metrics);
+            return (checkpoint, observed.trusted ? envelope : null);
         }
     }
 

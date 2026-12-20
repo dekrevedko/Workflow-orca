@@ -55,10 +55,11 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
             {
                 OwnedObligations = envelope.OwnedObligations.Where(row => row != lease).ToArray()
             };
-            var result = await base.AppendAsync(batch with
-            {
-                Checkpoint = checkpoint with { Payload = historical.Serialize() }
-            }, token);
+            // Bind the reconstructed historical bytes, so recovery must detect
+            // the missing obligation inside an otherwise intact checkpoint.
+            var seeded = ProviderCertification.InstanceOwnerTests.BindProtectedFixture(
+                batch, checkpoint with { Payload = historical.Serialize() });
+            var result = await base.AppendAsync(seeded, token);
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
             var marker = new HistoricalCut(Environment.ProcessId, checkpoint.InstanceId.Value, result.Value.NewVersion.Value,
                 path, Guid.Parse(ticket.TicketId), lease.HolderKey!, lease.ProtectionToken!,

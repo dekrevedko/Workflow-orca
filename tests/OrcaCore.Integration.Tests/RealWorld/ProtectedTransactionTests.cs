@@ -400,6 +400,24 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
         Assert.Equal(size, ledger.Attempts.Select(call => call.Token).Distinct().Count());
         if (attest) Assert.Equal((8, 0), await ledger.Evidence!.CountsAsync(ct));
         await AssertReserved(hosts[2], 0, ct);
+        if (attest || reconcile)
+        {
+            Assert.All(ledger.Attempts, call => Assert.True(ledger.IsSettled(call.Token)));
+            var pools = await hosts[2].Services.GetRequiredService<IDurableResourcePoolManagement>().ListAsync(ct);
+            Assert.All(pools, pool => Assert.Equal(0, pool.QueuedRequestCount));
+            var aborted = postings.Where(p => p.Mode == "abort-after-sql").Select(p => p.Reference).ToHashSet();
+            var retried = ledger.Attempts.Where(call => aborted.Contains(call.Reference))
+                .DistinctBy(call => call.Token).ToArray();
+            Assert.Equal(8, retried.Length);
+            if (reconcile) Assert.True(confirmed.SetEquals(retried.Select(call => call.Token)));
+            foreach (var call in retried)
+            {
+                var (_, checkpoint) = await ReadCheckpointAsync(call.Instance, ct);
+                var lease = Assert.Single(checkpoint.OwnedObligations, o => o.ProtectionToken == call.Token.Value);
+                Assert.Equal("Released", lease.LeasePhase);
+                Assert.Equal(reconcile, lease.AcceptedConfirmationId is not null);
+            }
+        }
     }
 
     [Fact]

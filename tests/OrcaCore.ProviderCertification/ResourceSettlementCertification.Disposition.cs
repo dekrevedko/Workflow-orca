@@ -86,6 +86,41 @@ public static partial class ResourceSettlementCertification
                 Assert.Equal("Quarantined", ConfirmationLease(corrupt, token).LeasePhase);
                 Assert.Equal(ResourcePoolStopConfirmationStatus.TokenNotFound,
                     await f.Pools.ConfirmAndReleaseAsync(new(f.Owner, f.Lease.HolderKey!, token, id, f.Clock.Now), f.Ct));
+
+                // A damaged discovery row must not abort the sweep before
+                // healthy workflows and the operator gauges are visited.
+                foreach (var payload in new[]
+                         {
+                             "{"u8.ToArray(),
+                             (envelope with { OwnedObligations = [null!] }).Serialize(),
+                             (envelope with { Fibers = [null!] }).Serialize()
+                         })
+                {
+                    Assert.True((await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+                    {
+                        StreamId = new(f.Owner), ExpectedVersion = checkpoint.StreamVersion, OwnerProtectedHead = pinned,
+                        Checkpoint = checkpoint with { Payload = payload }
+                    }, f.Ct)).IsSuccess);
+                    Assert.Equal(payload, (await f.CheckpointAsync()).Payload);
+                    await DurableScopedReservationRecovery.SweepAsync(f.EventStore, f.ProjectionStore, f.Pools,
+                        actor.Processor, f.Clock.TimeProvider, f.Ct);
+                }
+
+                // A forged release is also a cleanup candidate. A maintenance
+                // worker must not free capacity using only the stream version.
+                var released = envelope with
+                {
+                    OwnedObligations = envelope.OwnedObligations.Select(lease => lease.ProtectionToken == token.Value
+                        ? lease with { LeasePhase = "Released" } : lease).ToArray()
+                };
+                Assert.True((await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+                {
+                    StreamId = new(f.Owner), ExpectedVersion = checkpoint.StreamVersion, OwnerProtectedHead = pinned,
+                    Checkpoint = checkpoint with { Payload = released.Serialize() }
+                }, f.Ct)).IsSuccess);
+                await DurableScopedReservationRecovery.SweepAsync(f.EventStore, f.ProjectionStore, f.Pools,
+                    actor.Processor, f.Clock.TimeProvider, f.Ct);
+                Assert.NotNull(await authority.UpdateAuthorityAsync(f.Owner.Value, (row, _) => row.EvidenceCheckAt, f.Ct));
             }
             else if (cut == DispositionCut.RejectLive)
             {

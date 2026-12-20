@@ -197,7 +197,7 @@ public static partial class ResourceSettlementCertification
         var otherPath = Assert.Single(acquisitions, row => row != f.Lease.AuthoredPath);
         var modified = envelope with { OwnedObligations = envelope.OwnedObligations.Select(row => row.ObligationId == f.Lease.ObligationId ? row with { AuthoredPath = otherPath } : row).ToArray() };
         var command = CommandId.New(); var expectedPreparationW = await f.VersionAsync();
-        var prepared = await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+        var prepared = await InstanceOwnerTests.AppendProtectedFixtureAsync(f.EventStore, new ProviderCommitBatch
         {
             StreamId = new(f.Owner), ExpectedVersion = expectedPreparationW,
             Events = [new WorkflowExecutionPositionChangedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()), InstanceId = f.Owner,

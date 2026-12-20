@@ -1,8 +1,10 @@
 using System.Text.Json;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Driver;
+using OrcaCore.Engine.Durable.Execution;
 using Xunit;
 
 namespace OrcaCore.Engine.Durable.Tests.Driver;
@@ -123,6 +125,120 @@ public sealed class ProtectedSettlementAuthorityTests
         Assert.Contains(("blocked", (DateTimeOffset?)row.Floor), damaged);
         Assert.Contains(("physical", (DateTimeOffset?)started), damaged);
         Assert.DoesNotContain(damaged, d => d.State == "external");
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task DiagnosticReadRechecksAConcurrentSiblingCommitAndRejectsPersistentSubstitution(
+        bool pointLookup, bool corrupt)
+    {
+        using var store = new InMemoryWorkflowProvider();
+        var authority = (IInstanceAuthorityStore)store.Events;
+        var envelope = TestEnvelopes.Envelope() with
+        {
+            OwnedObligations =
+            [
+                new DurableOwnedObligationState
+                {
+                    Kind = DurableOwnedObligationKind.Resource, ObligationId = "lease", FiberId = "root",
+                    LeasePhase = "Held", RegistrationSequence = 1, ProtectionToken = "crane"
+                }
+            ]
+        };
+        var id = envelope.InstanceId;
+        var first = new CheckpointWrite(id, new(3), DurableExecutionEnvelopeV2.ContentType, envelope.Serialize());
+        var after = first with { StreamVersion = new(4), Payload = (envelope with { StatePayload = [4] }).Serialize() };
+        var ct = TestContext.Current.CancellationToken;
+        await authority.UpdateAuthorityAsync(id.Value, (row, now) =>
+        {
+            row.Settlements.Add(Guid.NewGuid(), new(now, 0, null, row.Store));
+            return row.ProtectedHead = ProtectedPosition.From(after);
+        }, ct);
+        var reads = 0;
+        var duties = new List<(string State, DateTimeOffset? Since)>();
+        var observed = await DurableResourceLeaseDiagnostics.ObserveAsync(id, first, authority, (_, _) =>
+        {
+            reads++;
+            return Task.FromResult(Option<CheckpointWrite>.Some(corrupt ? after with { Payload = first.Payload } : after));
+        }, pointLookup ? null : duties, pointLookup ? "crane" : null, ct);
+        if (corrupt)
+        {
+            Assert.Null(observed.Envelope);
+            Assert.InRange(reads, 1, 3);
+        }
+        else
+        {
+            Assert.Equal(1, reads);
+            Assert.Equal(after, observed.Checkpoint);
+            Assert.Equal("crane", Assert.Single(observed.Envelope!.OwnedObligations).ProtectionToken);
+            Assert.Equal(4, Assert.Single(observed.Envelope.StatePayload));
+        }
+        if (!pointLookup) Assert.Equal("pending", Assert.Single(duties).State);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("invalid")]
+    [InlineData("truncated")]
+    public async Task MalformedUnpinnedPositionsCannotGrantInspectionOrExecution(string fault)
+    {
+        using var store = new InMemoryWorkflowProvider();
+        var runtime = new DurableCommandRuntime(store.Events);
+        var envelope = TestEnvelopes.Envelope();
+        var id = envelope.InstanceId;
+        var data = System.Text.Json.Nodes.JsonNode.Parse(envelope.Serialize())!;
+        data["instanceId"] = fault == "null" ? null : "invalid";
+        var checkpoint = new CheckpointWrite(id, new(3), DurableExecutionEnvelopeV2.ContentType,
+            fault == "truncated" ? "{"u8.ToArray() : JsonSerializer.SerializeToUtf8Bytes(data));
+        var ct = TestContext.Current.CancellationToken;
+        var observed = await DurableResourceLeaseDiagnostics.ObserveAsync(id, checkpoint, runtime.Authority,
+            (_, _) => throw new InvalidOperationException(), [], null, ct);
+        Assert.Null(observed.Envelope);
+        await using var owner = await DurableInstanceOwner.TryTakeAsync(runtime, id, InstanceControl.None, ct);
+        Assert.NotNull(owner);
+        Assert.False(await owner.VerifyInheritedPositionAsync(checkpoint, ct));
+        Assert.NotNull(await runtime.Authority!.UpdateAuthorityAsync(id.Value, (row, _) => row.EvidenceCheckAt, ct));
+    }
+
+    [Fact]
+    public async Task MissingProtectionRecordBlocksInspectionAndTakeoverUntilTheExactRecordIsRestored()
+    {
+        using var store = new InMemoryWorkflowProvider();
+        var runtime = new DurableCommandRuntime(store.Events);
+        var envelope = TestEnvelopes.Envelope() with
+        {
+            OwnedObligations =
+            [
+                new DurableOwnedObligationState
+                {
+                    Kind = DurableOwnedObligationKind.Resource, ObligationId = "lease", FiberId = "root",
+                    LeasePhase = "Held", RegistrationSequence = 1, ProtectionToken = "crane"
+                }
+            ]
+        };
+        var id = envelope.InstanceId;
+        var checkpoint = new CheckpointWrite(id, new(3), DurableExecutionEnvelopeV2.ContentType, envelope.Serialize());
+        var ct = TestContext.Current.CancellationToken;
+        var observation = await DurableResourceLeaseDiagnostics.ObserveAsync(id, checkpoint, runtime.Authority,
+            (_, _) => Task.FromResult(Option<CheckpointWrite>.Some(checkpoint)), null, "crane", ct);
+        Assert.Null(observation.Envelope);
+        await using (var owner = await DurableInstanceOwner.TryTakeAsync(runtime, id, InstanceControl.None, ct))
+        {
+            Assert.NotNull(owner);
+            Assert.False(await owner.VerifyInheritedPositionAsync(checkpoint, ct));
+        }
+        var blocked = await runtime.Authority!.UpdateAuthorityAsync(id.Value, (row, _) =>
+        {
+            row.ProtectedHead = ProtectedPosition.From(checkpoint);
+            return row.EvidenceCheckAt;
+        }, ct);
+        Assert.NotNull(blocked);
+        await using var replacement = await DurableInstanceOwner.TryTakeAsync(runtime, id, InstanceControl.None, ct);
+        Assert.NotNull(replacement);
+        Assert.True(await replacement.VerifyInheritedPositionAsync(checkpoint, ct));
+        Assert.Null(await runtime.Authority.UpdateAuthorityAsync(id.Value, (row, _) => row.EvidenceCheckAt, ct));
     }
 
     private static InstanceAuthority NewAuthority() => new() { Store = Guid.NewGuid(), Instance = Guid.NewGuid() };

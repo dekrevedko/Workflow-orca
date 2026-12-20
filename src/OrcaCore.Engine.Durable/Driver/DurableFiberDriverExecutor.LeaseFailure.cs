@@ -126,6 +126,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             ? ReturnBranch(execution, fiber).State
             : MoveTo(execution, fiber, RequiredNext(instruction));
         var now = context.TimeProvider.GetUtcNow();
+        if (NeedsQuarantine(lease)) Detach(leases, lease, now);
         var cleanup = RemoveTerminalFiberObligations(execution, leases, now);
         var result = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableStepCompletedCommand(CommandId.New(), context.InstanceId, now, instruction.Path,
