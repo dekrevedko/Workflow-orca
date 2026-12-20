@@ -58,6 +58,7 @@ builder.Services.AddSingleton<IWorkflowEventDispatcher>(sink);
 if (settings.Role is "seed" or "compatible" or "cold")
 {
     builder.Services.AddSingleton<IMessageDispatcher, LifecycleAcknowledgement>();
+    builder.Services.AddOrcaCoreEventWriter(Proof.Published);
     builder.Services.AddTransient<Enter>(); builder.Services.AddTransient<Resume>();
     builder.Services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
     {
@@ -69,7 +70,7 @@ if (settings.Role is "seed" or "compatible" or "cold")
         }
     }).AddWorkflow(resource).AddWorkflow(publication);
 }
-else if (settings.Role == "ingress") builder.Services.AddOrcaCoreDurableEventIngress();
+else if (settings.Role == "ingress") builder.Services.AddOrcaCoreEventReader(Proof.Release).AddOrcaCoreDurableEventIngress();
 else Proof.Require(settings.Role is "preflight" or "probe", "known recovery role");
 
 var host = builder.Build(); var started = false; var stopped = false; var disposed = false; object? result = null;
