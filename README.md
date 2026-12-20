@@ -205,6 +205,7 @@ dotnet run --project samples/OrcaCore.Examples/OrcaCore.Examples.csproj
 - [Documentation Index](docs/README.md)
 - [Active Implementation Index](docs/active-implementation-index.md)
 - [Samples](samples/README.md)
+- [24 workflow examples, enterprise and small-business PostgreSQL jobs, and worker replacement](docs/developers/real-world.md)
 - [Production Readiness Notes](docs/production-readiness.md)
 - [Install packages and publish a prerelease](docs/packages.md)
 - [Durable Driver Requirements](docs/specs/16-requirements-durable-driver.md)

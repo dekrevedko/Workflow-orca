@@ -1,8 +1,11 @@
 # OrcaCore examples
 
-This console project runs one complete, typed ephemeral workflow through the
-current public application surface: stage a definition, resolve its exact
-reference, start it idempotently, and await its typed output.
+The default example stages a typed ephemeral workflow, resolves its exact
+reference, starts it idempotently and awaits its output.
+
+Use `--list` to see the 24 business workflows. Use `--real-world` for the whole
+series or `--real-world fulfillment` for one DAG. See the [guide](../../docs/developers/real-world.md)
+for expected behavior and the separate PostgreSQL jobs.
 
 Run from the repository root:
 
