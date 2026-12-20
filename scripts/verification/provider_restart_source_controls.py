@@ -13,15 +13,19 @@ gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 if not __debug__: raise RuntimeError('Source controls require enabled assertions')
 
+# Release and mark share the settlement predicate. Ignore only the selected
+# test disposition's attempt so stale release cannot mask a broken mark check.
+POSTGRES = 'src/OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs'
+SQL_SERVER = 'src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStateEngine.cs'
 CONFIGS = [
-    ('PostgreSqlReleaseAttemptIgnored', 'PostgreSql', 'src/OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs', 'public async Task<bool> ReleaseAsync(OutboxRecordId',
-     'dispatch_attempt = @attempt', 'dispatch_attempt = dispatch_attempt', '[P04.StaleRelease]'),
-    ('PostgreSqlMarkAttemptIgnored', 'PostgreSql', 'src/OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs', 'public async Task<bool> MarkAsync(',
-     'dispatch_attempt = @attempt', 'dispatch_attempt = dispatch_attempt', '[P04.StaleMark]'),
-    ('SqlServerReleaseAttemptIgnored', 'SqlServer', 'src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStateEngine.cs', 'public Task<bool> ReleaseAsync(OutboxRecordId',
-     'record.Write.DispatchAttempt == dispatchAttempt', 'record.Write.DispatchAttempt == record.Write.DispatchAttempt', '[P04.StaleRelease]'),
-    ('SqlServerMarkAttemptIgnored', 'SqlServer', 'src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStateEngine.cs', 'public Task<bool> MarkAsync(',
-     'record.Write.DispatchAttempt == dispatchAttempt', 'record.Write.DispatchAttempt == record.Write.DispatchAttempt', '[P04.StaleMark]')
+    ('PostgreSqlReleaseAttemptIgnored', 'PostgreSql', POSTGRES, 'private async Task<bool> SettleOutboxAsync(',
+     'dispatch_attempt = @attempt', "(@state = 'Retryable' or dispatch_attempt = @attempt)", '[P04.StaleRelease]'),
+    ('PostgreSqlMarkAttemptIgnored', 'PostgreSql', POSTGRES, 'private async Task<bool> SettleOutboxAsync(',
+     'dispatch_attempt = @attempt', "(@state = 'Dispatched' or dispatch_attempt = @attempt)", '[P04.StaleMark]'),
+    ('SqlServerReleaseAttemptIgnored', 'SqlServer', SQL_SERVER, 'public Task<bool> ReleaseAsync(OutboxRecordId',
+     'CurrentClaim(outboxRecordId, dispatchAttempt)', 'CurrentClaim(outboxRecordId, outbox[outboxRecordId].Write.DispatchAttempt)', '[P04.StaleRelease]'),
+    ('SqlServerMarkAttemptIgnored', 'SqlServer', SQL_SERVER, 'public Task<bool> MarkAsync(',
+     'CurrentClaim(outboxRecordId, dispatchAttempt)', 'CurrentClaim(outboxRecordId, outbox[outboxRecordId].Write.DispatchAttempt)', '[P04.StaleMark]')
 ]
 
 def cases():
