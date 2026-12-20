@@ -216,6 +216,9 @@ internal sealed partial class PostgreSqlWorkflowStore :
 
         try
         {
+            var waitKey = batch.WaitContract is { } entry
+                ? await Catalog.PrepareWaitAsync(connection, transaction, entry, cancellationToken).ConfigureAwait(false)
+                : null;
             await using (var identityLock = new NpgsqlCommand(
                 "select pg_advisory_xact_lock(hashtextextended(@identity,0))", connection, transaction))
             {
@@ -296,6 +299,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     (intent.Value.State == InboxStartIntentState.Poisoned ||
                      !intent.Value.DefinitionId.Equals(startWrite.DefinitionId) ||
                      !intent.Value.DefinitionVersion.Equals(startWrite.DefinitionVersion) ||
+                     intent.Value.WorkflowInputSchemaDigest != startWrite.InputSchemaDigest ||
                      !string.Equals(
                          intent.Value.WorkflowInputFingerprint,
                          startWrite.InputFingerprint,
@@ -416,6 +420,9 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 return InstanceAuthority.Conflict();
             }
 
+            if (waitKey is not null)
+                await Catalog.InsertWaitAsync(connection, transaction, waitKey, batch.WaitContract!.Canonical, cancellationToken)
+                    .ConfigureAwait(false);
             authority.Committed(batch);
             await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
             // The post-write crash cut must include every transactional write.
@@ -424,6 +431,11 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 .ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Result<AppendEventsResult>.Success(new AppendEventsResult(new StreamVersion(nextVersion)));
+        }
+        catch (WaitContractMismatchException)
+        {
+            await RollbackQuietlyAsync(transaction, cancellationToken).ConfigureAwait(false);
+            return EventStoreConflict.WaitContractMismatch();
         }
         catch (ProjectionWaitConflictException)
         {
@@ -562,12 +574,14 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     event_name, event_contract_version, correlation_id, causation_event_id, occurred_at,
                     route_kind, route_instance_id, route_definition_id, route_definition_version,
                     start_idempotency_key, workflow_input_content_type, workflow_input_payload,
+                    workflow_input_schema_digest, payload_schema_digest,
                     payload_content_type, payload)
                 values (
                     @instance_id, @event_id, @envelope_fingerprint, @state, @route_key, @accepted_at,
                     @event_name, @event_contract_version, @correlation_id, @causation_event_id, @occurred_at,
                     @route_kind, @route_instance_id, @route_definition_id, @route_definition_version,
                     @start_idempotency_key, @workflow_input_content_type, @workflow_input_payload,
+                    @workflow_input_schema_digest, @payload_schema_digest,
                     @payload_content_type, @payload)
                 returning acceptance_sequence;
                 """,
@@ -689,12 +703,14 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     event_name, event_contract_version, correlation_id, causation_event_id, occurred_at,
                     route_kind, route_instance_id, route_definition_id, route_definition_version,
                     start_idempotency_key, workflow_input_content_type, workflow_input_payload,
+                    workflow_input_schema_digest, payload_schema_digest,
                     payload_content_type, payload)
                 values (
                     null, @event_id, @envelope_fingerprint, @state, null, @accepted_at,
                     @event_name, @event_contract_version, @correlation_id, @causation_event_id, @occurred_at,
                     @route_kind, @route_instance_id, @route_definition_id, @route_definition_version,
                     @start_idempotency_key, @workflow_input_content_type, @workflow_input_payload,
+                    @workflow_input_schema_digest, @payload_schema_digest,
                     @payload_content_type, @payload)
                 returning acceptance_sequence;
                 """,
@@ -913,12 +929,14 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     event_name, event_contract_version, correlation_id, causation_event_id, occurred_at,
                     route_kind, route_instance_id, route_definition_id, route_definition_version,
                     start_idempotency_key, workflow_input_content_type, workflow_input_payload,
+                    workflow_input_schema_digest, payload_schema_digest,
                     payload_content_type, payload)
                 values (
                     @instance_id, @event_id, @envelope_fingerprint, @state, @route_key, @accepted_at,
                     @event_name, @event_contract_version, @correlation_id, @causation_event_id, @occurred_at,
                     @route_kind, @route_instance_id, @route_definition_id, @route_definition_version,
                     @start_idempotency_key, @workflow_input_content_type, @workflow_input_payload,
+                    @workflow_input_schema_digest, @payload_schema_digest,
                     @payload_content_type, @payload)
                 returning acceptance_sequence;
                 """,
@@ -1724,7 +1742,9 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 poison_code,
                 poison_detail,
                 handoff_failure_count,
-                handoff_retry_not_before
+                handoff_retry_not_before,
+                workflow_input_schema_digest,
+                payload_schema_digest
             from orcacore_inbox
             where event_id = @event_id;
             """,
@@ -1755,9 +1775,11 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     DefinitionId = reader.IsDBNull(10) ? null : DefinitionId.Parse(reader.GetGuid(10).ToString()),
                     DefinitionVersion = reader.IsDBNull(11) ? null : new DefinitionVersion(reader.GetInt32(11)),
                     StartIdempotencyKey = reader.IsDBNull(12) ? null : reader.GetString(12),
+                    WorkflowInputSchemaDigest = reader.IsDBNull(23) ? null : reader.GetString(23),
                     WorkflowInputContentType = reader.IsDBNull(13) ? null : reader.GetString(13),
                     WorkflowInputPayload = reader.IsDBNull(14) ? null : reader.GetFieldValue<byte[]>(14)
                 },
+                PayloadSchemaDigest = reader.IsDBNull(24) ? null : reader.GetString(24),
                 PayloadContentType = reader.IsDBNull(15) ? null : reader.GetString(15),
                 Payload = reader.IsDBNull(16) ? null : reader.GetFieldValue<byte[]>(16)
             };
@@ -1812,7 +1834,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 definition_id,
                 definition_version,
                 definition_fingerprint,
-                input_fingerprint
+                input_fingerprint,
+                input_schema_digest, contract_digest
             from orcacore_start_idempotency
             where idempotency_key = @idempotency_key
             """,
@@ -1836,7 +1859,11 @@ internal sealed partial class PostgreSqlWorkflowStore :
             DefinitionId.Parse(reader.GetGuid(1).ToString()),
             new DefinitionVersion(reader.GetInt32(2)),
             reader.GetString(3),
-            reader.GetString(4)));
+            reader.GetString(4))
+        {
+            InputSchemaDigest = reader.IsDBNull(5) ? null : reader.GetString(5),
+            ContractDigest = reader.IsDBNull(6) ? null : reader.GetString(6)
+        });
     }
 
     private static async Task<Option<InboxStartIntentRecord>> GetStartIntentAsync(
@@ -1857,7 +1884,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                    instance_id,
                    definition_fingerprint,
                    poison_code,
-                   poison_detail
+                   poison_detail,
+                   workflow_input_schema_digest
             from orcacore_pending_start_intents
             where start_idempotency_key = @start_idempotency_key
             """,
@@ -1887,7 +1915,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
             InstanceId = reader.IsDBNull(6) ? null : InstanceId.Parse(reader.GetGuid(6).ToString()),
             DefinitionFingerprint = reader.IsDBNull(7) ? null : reader.GetString(7),
             PoisonCode = reader.IsDBNull(8) ? null : reader.GetString(8),
-            PoisonDetail = reader.IsDBNull(9) ? null : reader.GetString(9)
+            PoisonDetail = reader.IsDBNull(9) ? null : reader.GetString(9),
+            WorkflowInputSchemaDigest = reader.IsDBNull(10) ? null : reader.GetString(10)
         });
     }
 
@@ -2639,6 +2668,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     start_idempotency_key,
                     workflow_input_content_type,
                     workflow_input_payload,
+                    workflow_input_schema_digest,
+                    payload_schema_digest,
                     payload_content_type,
                     payload)
                 values (
@@ -2658,6 +2689,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     @start_idempotency_key,
                     @workflow_input_content_type,
                     @workflow_input_payload,
+                    @workflow_input_schema_digest,
+                    @payload_schema_digest,
                     @payload_content_type,
                     @payload);
                 """,
@@ -2697,6 +2730,10 @@ internal sealed partial class PostgreSqlWorkflowStore :
             (object?)envelope?.Route.DefinitionVersion?.Value ?? DBNull.Value;
         command.Parameters.Add("start_idempotency_key", NpgsqlDbType.Text).Value =
             (object?)envelope?.Route.StartIdempotencyKey ?? DBNull.Value;
+        command.Parameters.Add("payload_schema_digest", NpgsqlDbType.Text).Value =
+            (object?)envelope?.PayloadSchemaDigest ?? DBNull.Value;
+        command.Parameters.Add("workflow_input_schema_digest", NpgsqlDbType.Text).Value =
+            (object?)envelope?.Route.WorkflowInputSchemaDigest ?? DBNull.Value;
         command.Parameters.Add("workflow_input_content_type", NpgsqlDbType.Text).Value =
             (object?)envelope?.Route.WorkflowInputContentType ?? DBNull.Value;
         command.Parameters.Add("workflow_input_payload", NpgsqlDbType.Bytea).Value =
@@ -2740,6 +2777,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         if (started.HasValue &&
             (!started.Value.DefinitionId.Equals(request.DefinitionId) ||
              !started.Value.DefinitionVersion.Equals(request.DefinitionVersion) ||
+             started.Value.InputSchemaDigest != request.Acceptance.Envelope.Route.WorkflowInputSchemaDigest ||
              !string.Equals(
                  started.Value.InputFingerprint,
                  request.WorkflowInputFingerprint,
@@ -2759,6 +2797,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             (intent.Value.State == InboxStartIntentState.Poisoned ||
              !intent.Value.DefinitionId.Equals(request.DefinitionId) ||
              !intent.Value.DefinitionVersion.Equals(request.DefinitionVersion) ||
+             intent.Value.WorkflowInputSchemaDigest != request.Acceptance.Envelope.Route.WorkflowInputSchemaDigest ||
              !string.Equals(
                  intent.Value.WorkflowInputFingerprint,
                  request.WorkflowInputFingerprint,
@@ -2793,6 +2832,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 workflow_input_content_type,
                 workflow_input_payload,
                 workflow_input_fingerprint,
+                workflow_input_schema_digest,
                 state,
                 instance_id,
                 definition_fingerprint)
@@ -2803,6 +2843,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 @workflow_input_content_type,
                 @workflow_input_payload,
                 @workflow_input_fingerprint,
+                @workflow_input_schema_digest,
                 @state,
                 @instance_id,
                 @definition_fingerprint);
@@ -2815,6 +2856,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
         command.Parameters.AddWithValue("workflow_input_content_type", request.WorkflowInputContentType);
         command.Parameters.AddWithValue("workflow_input_payload", request.WorkflowInputPayload);
         command.Parameters.AddWithValue("workflow_input_fingerprint", request.WorkflowInputFingerprint);
+        command.Parameters.Add("workflow_input_schema_digest", NpgsqlDbType.Text).Value =
+            (object?)request.Acceptance.Envelope.Route.WorkflowInputSchemaDigest ?? DBNull.Value;
         command.Parameters.AddWithValue(
             "state",
             (started is null ? InboxStartIntentState.Pending : InboxStartIntentState.Materialized).ToString());
@@ -2864,7 +2907,11 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 operation.DefinitionId,
                 operation.DefinitionVersion,
                 operation.DefinitionFingerprint,
-                operation.InputFingerprint);
+                operation.InputFingerprint)
+            {
+                InputSchemaDigest = operation.InputSchemaDigest,
+                ContractDigest = operation.ContractDigest
+            };
             await MarkStartIntentMaterializedAsync(
                 connection,
                 transaction,
@@ -3260,14 +3307,16 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     definition_id,
                     definition_version,
                     definition_fingerprint,
-                    input_fingerprint)
+                    input_fingerprint,
+                    input_schema_digest, contract_digest)
                 values (
                     @idempotency_key,
                     @instance_id,
                     @definition_id,
                     @definition_version,
                     @definition_fingerprint,
-                    @input_fingerprint);
+                    @input_fingerprint,
+                    @input_schema_digest, @contract_digest);
                 """,
                 connection,
                 transaction);
@@ -3277,6 +3326,10 @@ internal sealed partial class PostgreSqlWorkflowStore :
             command.Parameters.AddWithValue("definition_version", operation.DefinitionVersion.Value);
             command.Parameters.AddWithValue("definition_fingerprint", operation.DefinitionFingerprint);
             command.Parameters.AddWithValue("input_fingerprint", operation.InputFingerprint);
+            command.Parameters.Add("input_schema_digest", NpgsqlDbType.Text).Value =
+                (object?)operation.InputSchemaDigest ?? DBNull.Value;
+            command.Parameters.Add("contract_digest", NpgsqlDbType.Text).Value =
+                (object?)operation.ContractDigest ?? DBNull.Value;
 
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }

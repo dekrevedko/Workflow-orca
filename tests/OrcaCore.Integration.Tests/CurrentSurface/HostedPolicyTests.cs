@@ -85,6 +85,7 @@ public sealed class HostedPolicyTests
         callback.AddSingleton(host.Services.GetRequiredService<IWorkflowEventStore>());
         callback.AddSingleton(host.Services.GetRequiredService<IWorkflowProjectionStore>());
         callback.AddSingleton(host.Services.GetRequiredService<IWorkflowInboxStore>());
+        callback.AddOrcaCoreEventReader(ready);
         callback.AddOrcaCoreDurableEventIngress();
         using var ingress = callback.BuildServiceProvider();
         var events = ingress.GetRequiredService<IWorkflowEventIngress>();

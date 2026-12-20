@@ -57,8 +57,8 @@ public sealed class PostgreSqlOwnershipTests
         await db.StartAsync(ct);
         var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<int>(Math.Abs).Wait(Pay, s => CorrelationId.Create($"batch-{s.Value}")).End(s => s.Value).Build();
-        using var a = Worker(db, flow);
-        using var b = Worker(db, flow);
+        using var a = Worker(db, flow, Pay);
+        using var b = Worker(db, flow, Pay);
         await a.StartAsync(ct);
         await b.StartAsync(ct);
         var now = DateTimeOffset.UtcNow;
@@ -104,7 +104,7 @@ public sealed class PostgreSqlOwnershipTests
         var prefix = Convert.ToBase64String(bytes);
         var flow = Workflow.Durable<string>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(s => s).Wait(Pay, s => CorrelationId.Create(s.Value)).End(s => s.Value).Build();
-        using var first = Worker(db, flow);
+        using var first = Worker(db, flow, Pay);
         await first.StartAsync(ct);
         var handle = first.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
         var payments = new List<(string Input, StartIdempotencyKey Key, InstanceId Owner, EventId Event)>();
@@ -119,7 +119,7 @@ public sealed class PostgreSqlOwnershipTests
         }
         Assert.Equal(4, payments.Select(p => p.Owner).Distinct().Count());
         await first.StopAsync(ct);
-        using var next = Worker(db, flow);
+        using var next = Worker(db, flow, Pay);
         await next.StartAsync(ct);
         handle = next.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
         var ingress = next.Services.GetRequiredService<IWorkflowEventIngress>();
@@ -141,11 +141,13 @@ public sealed class PostgreSqlOwnershipTests
         await next.StopAsync(ct);
     }
 
-    private static IHost Worker<T>(PostgreSqlContainer db, DurableWorkflowDefinition<T, T> flow)
+    private static IHost Worker<T>(PostgreSqlContainer db, DurableWorkflowDefinition<T, T> flow,
+        params WorkflowEventContract[] signalReaders)
     {
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>();
         builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
+        foreach (var signal in signalReaders) builder.Services.AddOrcaCoreEventReader(signal);
         builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions()).AddWorkflow(flow);
         return builder.Build();
     }

@@ -46,6 +46,7 @@ public sealed class ItemPublicationTests
         var flow = end.Build();
         var sink = new Sink();
         var builder = Host.CreateEmptyApplicationBuilder(null);
+        builder.Services.AddOrcaCoreEventWriter(Contract);
         builder.Services.AddSingleton<IWorkflowEventDispatcher>(sink);
         builder.Services.AddOrcaCoreInMemoryDurableProvider();
         builder.Services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions

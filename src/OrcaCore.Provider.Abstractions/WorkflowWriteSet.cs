@@ -1,3 +1,5 @@
+using System.Globalization;
+using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 
 namespace OrcaCore.Abstractions.Providers;
@@ -56,6 +58,15 @@ internal static class WorkflowWriteSet
     internal static bool TargetsOnlyStream(ProviderCommitBatch batch)
     {
         var id = batch.StreamId.InstanceId;
+        if (batch.WaitContract is { } contract)
+        {
+            contract.Validate();
+            if (!batch.Events.OfType<WorkflowWaitRegisteredEvent>().Any(wait =>
+                    contract.Key == string.Create(CultureInfo.InvariantCulture,
+                        $"event/{wait.EventContractVersion}/{wait.EventName}")))
+                return false;
+        }
+
         return (batch.Checkpoint is null || id.Equals(batch.Checkpoint.InstanceId)) &&
             batch.Events.All(item => id.Equals(item.InstanceId)) &&
             batch.InboxOperations.All(item =>

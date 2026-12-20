@@ -177,7 +177,7 @@ public static class RuntimePositionCertification
         var value = DurableWorkflowOutboundEventCodec.Decode(published.Payload);
         value.EventName.Should().Be(outgoing.EventName.Value); value.EventContractVersion.Should().Be(3);
         value.PayloadTypeName.Should().Be(typeof(PublishedPayload).AssemblyQualifiedName); value.PayloadSchemaIdentity.Should().Be(typeof(PublishedPayload).AssemblyQualifiedName);
-        global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WorkflowOutboundEvent(value).GetPayload(outgoing).Should().Be(new PublishedPayload("value"));
+        global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WorkflowOutboundEvent(value, outgoing).GetPayload(outgoing).Should().Be(new PublishedPayload("value"));
         value.CorrelationId.Should().Be(correlation.Value); value.CausationEventId.Should().Be(eventId.Value, "[D05.causation] publication follows the consumed event E, not its upstream cause C");
         value.CausationEventId.Should().NotBe(upstream.Value); value.OccurredAt.Should().Be(publishedAt);
         value.OriginInstanceId.Should().Be(id.Value.ToString()); value.OriginDefinitionId.Should().Be(definition.DefinitionId.Value.ToString()); value.OriginDefinitionVersion.Should().Be(4);

@@ -40,6 +40,7 @@ internal sealed class DurableCommitMaterializer
             StreamId = new WorkflowStreamId(instanceId),
             ExpectedVersion = expectedVersion,
             Events = decision.Events,
+            WaitContract = decision.Events.Any(e => e is WorkflowWaitRegisteredEvent) ? decision.WaitContract : null,
             Checkpoint = decision.Checkpoint,
             OwnerDeadline = position?.WorkflowDeadline,
             // Only the matching compensation append can acknowledge a stopped reservation.
@@ -113,7 +114,11 @@ internal sealed class DurableCommitMaterializer
                 started.DefinitionFingerprint ?? throw new InvalidOperationException(
                     "An idempotent start must carry its definition fingerprint."),
                 started.InputFingerprint ?? throw new InvalidOperationException(
-                    "An idempotent start must carry its fixed-codec input fingerprint.")))
+                    "An idempotent start must carry its fixed-codec input fingerprint."))
+            {
+                InputSchemaDigest = started.InputSchemaDigest,
+                ContractDigest = started.ContractDigest
+            })
             .ToArray();
     }
 

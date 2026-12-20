@@ -15,11 +15,12 @@ internal sealed class WorkflowEventOutboxPump
         IWorkflowOutboxStore outboxStore,
         IWorkflowEventDispatcher dispatcher,
         IOutboxPumpObserver? observer,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        Func<string, int, WorkflowEventContract> resolveWriter)
     {
         pump = new DurableOutboxPump(
             outboxStore,
-            new WorkflowEventMessageDispatcher(dispatcher),
+            new WorkflowEventMessageDispatcher(dispatcher, resolveWriter),
             observer,
             timeProvider,
             workflowEventLane: true);
@@ -31,9 +32,13 @@ internal sealed class WorkflowEventOutboxPump
             cancellationToken);
 }
 
-internal sealed class WorkflowEventMessageDispatcher(IWorkflowEventDispatcher dispatcher)
+internal sealed class WorkflowEventMessageDispatcher(IWorkflowEventDispatcher dispatcher,
+    Func<string, int, WorkflowEventContract> resolveWriter)
     : IMessageDispatcher, IDetailedOutboxMessageDispatcher
 {
+    internal static string WireDigest(Type? type) =>
+        Engine.Durable.Definitions.DurableContractBindings.WireDigest(type);
+
     public async Task<DispatchResult> DispatchAsync(
         OutboxWrite record,
         CancellationToken cancellationToken) =>
@@ -53,7 +58,8 @@ internal sealed class WorkflowEventMessageDispatcher(IWorkflowEventDispatcher di
         try
         {
             var data = DurableWorkflowOutboundEventCodec.Decode(record.Payload);
-            outboundEvent = DurableContractAdapter.WorkflowOutboundEvent(data);
+            var writer = resolveWriter(data.EventName, data.EventContractVersion);
+            outboundEvent = DurableContractAdapter.WorkflowOutboundEvent(data, writer);
         }
         catch (Exception exception) when (IsPermanentMaterializationFailure(exception))
         {

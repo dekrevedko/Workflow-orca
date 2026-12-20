@@ -28,6 +28,32 @@ namespace OrcaCore.Hosting;
 /// <summary>Registers the durable engine and callback-only ingress roles.</summary>
 public static class OrcaCoreDurableEngineServiceCollectionExtensions
 {
+    /// <summary>Declares a trusted payloadless reader on a durable host.</summary>
+    public static IServiceCollection AddOrcaCoreEventReader(this IServiceCollection services, WorkflowEventContract contract) =>
+        AddMapping(services, contract, false, null);
+
+    /// <summary>Declares a trusted typed reader on a durable host.</summary>
+    public static IServiceCollection AddOrcaCoreEventReader<T>(this IServiceCollection services, WorkflowEventContract<T> contract) =>
+        AddMapping(services, contract, false, typeof(T));
+
+    /// <summary>Declares a payloadless event mapping for external dispatch.</summary>
+    public static IServiceCollection AddOrcaCoreEventWriter(this IServiceCollection services, WorkflowEventContract contract) =>
+        AddMapping(services, contract, true, null);
+
+    /// <summary>Declares a typed event mapping for external dispatch.</summary>
+    public static IServiceCollection AddOrcaCoreEventWriter<T>(this IServiceCollection services, WorkflowEventContract<T> contract) =>
+        AddMapping(services, contract, true, typeof(T));
+
+    private static IServiceCollection AddMapping(IServiceCollection services, WorkflowEventContract contract,
+        bool writer, Type? payloadType)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(contract);
+        if (payloadType is null && contract.GetType() != typeof(WorkflowEventContract))
+            throw new ArgumentException("Use the typed mapping overload.", nameof(contract));
+        return services.AddSingleton(new EventAdapterMapping(contract, writer, payloadType));
+    }
+
     /// <summary>Registers one durable engine role using one complete provider role set.</summary>
     public static OrcaCoreDurableEngineBuilder AddOrcaCoreDurableEngine(
         this IServiceCollection services,
@@ -63,6 +89,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
         services.TryAddSingleton(provider =>
             new DurableDefinitionRegistry(copied.StructuredExecution, provider)
             {
+                Contracts = provider.GetRequiredService<DurableContractBindings>(),
                 InstallCatalog = () => provider.GetRequiredService<DurableWorkflowDefinitionRegistry>()
                     .EnsureCatalogInstalled()
             });
@@ -84,12 +111,12 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                 provider.GetRequiredService<DurableFacadeNotificationHub>(),
                 provider.GetRequiredService<TimeProvider>(),
                 copied.ResourcePools.Values.Select(pool => pool.Name),
-                provider.GetService<IWorkflowEventDispatcher>() is not null)
-            {
-                BindDefinitions = provider.GetService<Func<(Guid Id, int Version, string Fingerprint)[], (int Index, string Existing)?>>()
-            };
-            registry.StageCatalog(
-                provider.GetServices<IDurableStagedWorkflowDefinition>());
+                provider.GetService<IWorkflowEventDispatcher>() is not null);
+            var staged = provider.GetServices<IDurableStagedWorkflowDefinition>();
+            if (provider.GetRequiredService<IDurableProviderRole>().IsDevelopmentOnly)
+                registry.InstallStagedBatch(staged);
+            else
+                registry.StageCatalog(staged);
             return registry;
         });
         services.TryAddSingleton<IWorkflowDefinitionRegistry>(provider =>
@@ -147,9 +174,15 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
 
         AddCommonServices(services);
         AddDurableCommandServices(services);
+        services.TryAddSingleton(provider =>
+        {
+            var bindings = provider.GetRequiredService<DurableContractBindings>();
+            bindings.InstallReaders();
+            return new DurableDefinitionRegistry { Contracts = bindings };
+        });
         services.TryAddSingleton<IWorkflowEventIngress>(provider =>
         {
-            var definitions = new DurableDefinitionRegistry();
+            var definitions = provider.GetRequiredService<DurableDefinitionRegistry>();
             var runtime = new DurableWorkflowRuntime(
                 provider.GetRequiredService<DurableCommandProcessor>(),
                 definitions,
@@ -162,6 +195,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                 provider.GetRequiredService<IWorkflowInboxStore>(),
                 driveAfterAcceptance: false);
         });
+        services.AddSingleton<IHostedService, DurableCallbackReadiness>();
         services.AddSingleton(new DurableEngineRoleRegistration("durable-event-ingress", null));
         return services;
     }
@@ -175,6 +209,12 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
 
     private static void AddCommonServices(IServiceCollection services)
     {
+        services.TryAddSingleton<IWorkflowContractCatalog>(provider =>
+            provider.GetRequiredService<IWorkflowEventStore>() as IWorkflowContractCatalog
+                ?? throw new NotSupportedException("A durable provider must implement the contract catalog."));
+        services.TryAddSingleton(provider => new DurableContractBindings(
+            provider.GetRequiredService<IWorkflowContractCatalog>(),
+            provider.GetServices<EventAdapterMapping>()));
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ILoggerFactory>(_ => NullLoggerFactory.Instance);
         services.TryAddSingleton(typeof(ILogger<>), typeof(Logger<>));
@@ -390,27 +430,30 @@ internal sealed class OrcaCoreDurableWorkflowCatalogReadinessHostedService : IHo
 {
     private readonly IWorkflowDefinitionRegistry registry;
     private readonly IDurableProviderRole providerRole;
+    private readonly IWorkflowContractCatalog catalog;
     private readonly ILogger<OrcaCoreDurableWorkflowCatalogReadinessHostedService> logger;
     private readonly IHostEnvironment? environment;
 
     public OrcaCoreDurableWorkflowCatalogReadinessHostedService(
         IWorkflowDefinitionRegistry registry,
         IDurableProviderRole providerRole,
+        IWorkflowContractCatalog catalog,
         ILogger<OrcaCoreDurableWorkflowCatalogReadinessHostedService> logger,
         IHostEnvironment? environment = null)
     {
         this.registry = registry ?? throw new ArgumentNullException(nameof(registry));
         this.providerRole = providerRole;
+        this.catalog = catalog;
         this.logger = logger;
         this.environment = environment;
     }
 
     // The lifecycle phase precedes every worker, even with concurrent starts.
-    public Task StartingAsync(CancellationToken cancellationToken)
+    public async Task StartingAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        await catalog.InitializeAsync(cancellationToken).ConfigureAwait(false);
         (registry as DurableWorkflowDefinitionRegistry)?.EnsureCatalogInstalled();
-        return Task.CompletedTask;
     }
 
     public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -433,3 +476,16 @@ internal sealed class OrcaCoreDurableWorkflowCatalogReadinessHostedService : IHo
 internal sealed record DurableEngineRoleRegistration(
     string Role,
     ValidatedDurableEngineHostOptions? Options);
+
+internal sealed class DurableCallbackReadiness(IServiceProvider services) : IHostedService
+{
+    public async Task StartAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await services.GetRequiredService<IWorkflowContractCatalog>().InitializeAsync(cancellationToken)
+            .ConfigureAwait(false);
+        _ = services.GetRequiredService<IWorkflowEventIngress>();
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}

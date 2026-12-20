@@ -14,7 +14,8 @@ internal sealed record DurableWorkflowOutboundEventData(
     string OriginInstanceId,
     string OriginDefinitionId,
     int OriginDefinitionVersion,
-    byte[] Payload);
+    byte[] Payload,
+    string? WireSchemaDigest = null);
 
 internal static class DurableWorkflowOutboundEventCodec
 {

@@ -22,6 +22,10 @@ internal sealed class DurableAggregateLoader
         CancellationToken cancellationToken) =>
         (await LoadAsync(instanceId, requireExecutionPosition: false, cancellationToken).ConfigureAwait(false)).Aggregate;
 
+    internal Task<DurableLoadedExecutionState> LoadCommandStateAsync(
+        InstanceId instanceId, CancellationToken cancellationToken) =>
+        LoadAsync(instanceId, requireExecutionPosition: false, cancellationToken);
+
     internal Task<DurableLoadedExecutionState> LoadExecutionStateAsync(
         InstanceId instanceId, CancellationToken cancellationToken) =>
         LoadAsync(instanceId, requireExecutionPosition: true, cancellationToken);

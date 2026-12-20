@@ -122,6 +122,7 @@ public static class DurableLifecycleOwnershipCertification
             var actual = (IWorkflowEventStore)(callbackEventDescriptor.ImplementationInstance ?? callbackEventDescriptor.ImplementationFactory!(sp));
             return new Port(actual) { Inner = actual };
         }));
+        callbackServices.AddOrcaCoreEventReader(contract);
         callbackServices.AddSingleton<TimeProvider>(clock); callbackServices.AddOrcaCoreDurableEventIngress();
         await using var callbackContainer = callbackServices.BuildServiceProvider();
         var callbackPort = (Port)callbackContainer.GetRequiredService<IWorkflowEventStore>(); var rejectedInlineMatches = 0;
@@ -463,6 +464,10 @@ public static class DurableLifecycleOwnershipCertification
             registrations.Replace(ServiceDescriptor.Singleton<IWorkflowOutboxStore>(sp => new OutboxPort((IWorkflowOutboxStore)Original(outboxDescriptor, sp))));
             registrations.AddSingleton<ILogger>(Timers);
             registrations.AddSingleton<TimeProvider>(clock); registrations.AddSingleton(Recorder); registrations.AddTransient<Body>();
+            registrations.AddOrcaCoreEventReader(WorkflowEventContract.Create(
+                EventName.Create("D06-resume"), EventContractVersion.Initial));
+            registrations.AddOrcaCoreEventReader(WorkflowEventContract.Create(
+                EventName.Create("D06-unmatched"), EventContractVersion.Initial));
             registrations.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
                 StructuredExecution = new StructuredExecutionHostOptions { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [StepExecutionThrottle.For<Body>(1)] },

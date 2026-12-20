@@ -46,6 +46,8 @@ public sealed class WaitOwnershipTests
                 builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>();
                 builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
             }
+            builder.Services.AddOrcaCoreEventReader(pay);
+            if (concurrent) builder.Services.AddOrcaCoreEventReader(gate);
             builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions()).AddWorkflow(flow);
             return builder.Build();
         }
@@ -121,11 +123,16 @@ public sealed class WaitOwnershipTests
         await worker.StopAsync(ct);
     }
 
+    private static readonly WorkflowEventContract ReleaseGate =
+        WorkflowEventContract.Create(EventName.Create("release"), EventContractVersion.Initial);
+    private static readonly WorkflowEventContract Recall =
+        WorkflowEventContract.Create(EventName.Create("recall"), EventContractVersion.Initial);
+
     [Fact]
     public async Task Issue120_BoundFanoutCopiesSurviveLaterExclusiveWait()
     {
         using var stores = DurableTestHosts.CreateSharedInMemoryStores();
-        using var provider = DurableTestHosts.BuildInMemory(stores);
+        using var provider = DurableTestHosts.BuildInMemory(stores, ReleaseGate, Recall);
         await CheckFanoutAsync(provider);
     }
 
@@ -138,6 +145,7 @@ public sealed class WaitOwnershipTests
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>();
         builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
+        builder.Services.AddOrcaCoreEventReader(ReleaseGate).AddOrcaCoreEventReader(Recall);
         builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions());
         using var host = builder.Build();
         await host.StartAsync(ct);
@@ -150,12 +158,10 @@ public sealed class WaitOwnershipTests
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(25));
         var ct = deadline.Token;
-        var release = WorkflowEventContract.Create(EventName.Create("release"), EventContractVersion.Initial);
-        var recall = WorkflowEventContract.Create(EventName.Create("recall"), EventContractVersion.Initial);
         var shared = CorrelationId.Create("lot");
         var id = DefinitionId.New();
         var flow = Workflow.Durable<string>(id, DefinitionVersion.Initial)
-            .Init<string>(s => s).Wait(release, s => CorrelationId.Create(s.Value)).Wait(recall, _ => shared)
+            .Init<string>(s => s).Wait(ReleaseGate, s => CorrelationId.Create(s.Value)).Wait(Recall, _ => shared)
             .End(s => s.Value).Build();
         var definition = provider.GetRequiredService<IWorkflowDefinitionRegistry>().Register(flow).GetHandleOrThrow();
         var ingress = provider.GetRequiredService<IWorkflowEventIngress>();
@@ -165,14 +171,14 @@ public sealed class WaitOwnershipTests
         async Task Release(WorkflowInstanceHandle<string> target, string name)
         {
             Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(WorkflowInboundEvent.Create(
-                release, EventId.Create("open-" + name), CorrelationId.Create(name), null, DateTimeOffset.UtcNow,
+                ReleaseGate, EventId.Create("open-" + name), CorrelationId.Create(name), null, DateTimeOffset.UtcNow,
                 new WorkflowEventRoute.Direct(target.InstanceId)), ct));
         }
 
         var a = await Start("a");
         var b = await Start("b");
         var eventId = EventId.Create("recall-1");
-        var broadcast = WorkflowInboundEvent.Create(recall, eventId, shared, null, DateTimeOffset.UtcNow,
+        var broadcast = WorkflowInboundEvent.Create(Recall, eventId, shared, null, DateTimeOffset.UtcNow,
             new WorkflowEventRoute.DefinitionFanout(id));
         Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(broadcast, ct));
         var later = await Start("later");
@@ -189,7 +195,7 @@ public sealed class WaitOwnershipTests
         Assert.DoesNotContain(targets, t => later.InstanceId.Equals(t.InstanceId));
         Assert.Equal(shared, Assert.Single((await later.GetSnapshotAsync(ct)).ActiveWaits).CorrelationId);
         Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(WorkflowInboundEvent.Create(
-            recall, EventId.Create("recall-2"), shared, null, DateTimeOffset.UtcNow, new WorkflowEventRoute.Correlation(id)), ct));
+            Recall, EventId.Create("recall-2"), shared, null, DateTimeOffset.UtcNow, new WorkflowEventRoute.Correlation(id)), ct));
         Assert.Equal("later", await later.WaitForOutputAsync(ct));
     }
 

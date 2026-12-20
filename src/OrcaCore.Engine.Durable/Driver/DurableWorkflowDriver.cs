@@ -371,12 +371,20 @@ internal sealed class DurableWorkflowDriver(
         DurableWorkflowAggregate aggregate,
         Abstractions.Primitives.Option<CheckpointWrite> checkpoint)
     {
-        var planFingerprint = checkpoint.HasValue &&
+        var binding = checkpoint.HasValue &&
             checkpoint.Value.ContentType == DurableExecutionEnvelopeV2.ContentType
-                ? DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload).PlanBinding.PlanFingerprint
+                ? DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload).PlanBinding
                 : null;
+        if (binding is not null && (binding.ContractDigest is null ||
+            (aggregate.StartContractDigest is not null && aggregate.StartContractDigest != binding.ContractDigest)))
+            return null;
+        if (binding is null && processor.Definitions?.Contracts is not null &&
+            (aggregate.StartContractDigest is null || aggregate.StartPlanFingerprint is null ||
+                aggregate.StartInputPayload is null || aggregate.StartInputContentType != JsonWorkflowPayloadSerializer.JsonContentType))
+            return null;
         return aggregate.DefinitionId is { } definitionId && aggregate.DefinitionVersion is { } definitionVersion
-            ? catalog.Resolve(definitionId, definitionVersion, planFingerprint)
+            ? catalog.Resolve(definitionId, definitionVersion, binding?.PlanFingerprint ?? aggregate.StartPlanFingerprint,
+                binding?.ContractDigest ?? aggregate.StartContractDigest)
             : null;
     }
 

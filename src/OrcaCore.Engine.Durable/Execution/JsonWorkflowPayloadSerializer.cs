@@ -19,7 +19,10 @@ internal sealed class JsonWorkflowPayloadSerializer
     {
         return new SerializedPayload(
             JsonContentType,
-            CoreWorkflowValueCodec.Serialize(payload, typeof(TPayload)));
+            CoreWorkflowValueCodec.Serialize(payload, typeof(TPayload)))
+        {
+            SchemaDigest = WorkflowWireSchema.Digest(typeof(TPayload))
+        };
     }
 
     /// <inheritdoc />

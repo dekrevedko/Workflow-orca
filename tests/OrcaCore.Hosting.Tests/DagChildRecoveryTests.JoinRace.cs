@@ -158,7 +158,7 @@ public sealed partial class DagChildRecoveryTests
         DurableWorkflowDefinition<int, int> workflow, int capacity, CancellationToken token)
     {
         var plan = new DagRunBindingV1(DefinitionId.New(), DefinitionVersion.Initial, new string('A', 64));
-        var child = new DagRunBindingV1(workflow.DefinitionId, workflow.DefinitionVersion, workflow.DefinitionFingerprint.Value);
+        var child = new DagRunBindingV1(workflow.DefinitionId, workflow.DefinitionVersion, ProviderCertification.DagRunCertification.ChildFingerprint(workflow).Value);
         var key = services.GetRequiredService<DurableDagRunInputCatalog>().Install(plan, typeof(int));
         var prefix = $"workflow:{child.DefinitionId}:{child.DefinitionVersion.Value}";
         var graph = new DagRunGraphV1(plan, key,
@@ -170,7 +170,7 @@ public sealed partial class DagChildRecoveryTests
             .Should().Be(DurableDagCreateOutcomeV1.Created);
         var bridge = services.GetRequiredService<IDurableDagRunBridgeV1>();
         var binding = new DurableDagWorkflowBindingV1(workflow.DefinitionId, workflow.DefinitionVersion,
-            workflow.DefinitionFingerprint, typeof(int), typeof(int));
+            ProviderCertification.DagRunCertification.ChildFingerprint(workflow), typeof(int), typeof(int));
         for (var ordinal = 0; ordinal < 2; ordinal++)
         {
             var receipt = await bridge.PrepareMappingAsync(new(new(id, ordinal), binding, []), new(7, typeof(int)), false, token);

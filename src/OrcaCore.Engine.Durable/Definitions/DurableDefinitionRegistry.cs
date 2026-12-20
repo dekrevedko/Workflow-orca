@@ -14,6 +14,7 @@ namespace OrcaCore.Engine.Durable.Definitions;
 internal sealed class DurableDefinitionRegistry
 {
     private readonly ConcurrentDictionary<DurableDefinitionKey, RegisteredDefinition> definitions = [];
+    internal DurableContractBindings? Contracts { get; init; }
     private volatile Action? installCatalog;
     internal Action? InstallCatalog { init => installCatalog = value; }
 
@@ -109,6 +110,13 @@ internal sealed class DurableDefinitionRegistry
 
         var key = new DurableDefinitionKey(definition.DefinitionId, definition.DefinitionVersion);
         var plan = definition.CompiledPlan;
+        if (Contracts is { } contracts)
+        {
+            var candidate = new WorkflowContractCandidate(key.DefinitionId.Value,
+                key.DefinitionVersion.Value, plan.Fingerprint, plan.Contracts);
+            if (!contracts.Set.Contains(candidate) && contracts.Set.Bind([candidate]) is { } conflict)
+                throw new InvalidOperationException(conflict.Diagnostic);
+        }
         var initializers = plan.Instructions.Where(instruction => instruction.Kind == CompiledInstructionKind.Init).Take(2).ToArray();
         var endings = plan.Instructions.Where(instruction => instruction.Kind == CompiledInstructionKind.End).Take(2).ToArray();
         var fingerprint = plan.Fingerprint;
@@ -116,13 +124,15 @@ internal sealed class DurableDefinitionRegistry
         // workflows (including adversarial runtime-shape certification fixtures).
         var dagBinding = initializers is [{ InputType: { } inputType }] && endings.Length == 1
             ? new DurableDagDefinitionBinding(fingerprint, inputType, endings[0].OutputType,
-                endings[0].OutputSchemaIdentity)
+                endings[0].OutputSchemaIdentity, plan.Contracts.Digest)
             : null;
         var registered = new RegisteredDefinition(
             definition,
+            plan,
             typeof(TState),
             fingerprint,
             dagBinding,
+            initializers is [var init] ? init.InputType : null,
             DurableDriverCatalog.CreateExecutor(
                 definition,
                 serviceProvider,
@@ -160,7 +170,7 @@ internal sealed class DurableDefinitionRegistry
         ArgumentNullException.ThrowIfNull(definitionVersion);
 
         var key = new DurableDefinitionKey(definitionId, definitionVersion);
-        if (!InstalledDefinitions.TryGetValue(key, out var registered))
+        if (!TryVerified(key, out var registered))
         {
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
                 $"Workflow definition '{definitionId}' version '{definitionVersion}' is not registered.");
@@ -194,11 +204,13 @@ internal sealed class DurableDefinitionRegistry
     internal IDurableDriverExecutor? ResolveExecutor(
         DefinitionId definitionId,
         DefinitionVersion definitionVersion,
-        string? planFingerprint = null)
+        string? planFingerprint = null,
+        string? contractDigest = null)
     {
-        return InstalledDefinitions.TryGetValue(
+        return TryVerified(
             new DurableDefinitionKey(definitionId, definitionVersion),
             out var registered) &&
+            (contractDigest is null || contractDigest == WorkflowContractSet.Manifest(registered.Definition).Digest) &&
             (planFingerprint is null || string.Equals(
                 registered.Fingerprint,
                 planFingerprint,
@@ -207,11 +219,24 @@ internal sealed class DurableDefinitionRegistry
             : null;
     }
 
+    private bool TryVerified(DurableDefinitionKey key,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out RegisteredDefinition? registered)
+    {
+        if (!InstalledDefinitions.TryGetValue(key, out registered)) return false;
+        Contracts?.Set.Verify(key.DefinitionId.Value, key.DefinitionVersion.Value);
+        return true;
+    }
+
+    internal void EnsureInstalled() => _ = InstalledDefinitions;
+
     internal bool OwnsDefinition(DefinitionId definitionId) =>
         InstalledDefinitions.Keys.Any(key => key.DefinitionId.Equals(definitionId));
 
+    internal CompiledWorkflowPlan? ResolvePlan(DefinitionId id, DefinitionVersion version) =>
+        TryVerified(new(id, version), out var definition) ? definition.Plan : null;
+
     internal DurableDagDefinitionBinding? ResolveDagBinding(DefinitionId id, DefinitionVersion version) =>
-        InstalledDefinitions.TryGetValue(new(id, version), out var definition)
+        TryVerified(new(id, version), out var definition)
             ? definition.DagBinding
             : null;
 
@@ -219,13 +244,17 @@ internal sealed class DurableDefinitionRegistry
         DefinitionId definitionId,
         DefinitionVersion definitionVersion)
     {
-        return InstalledDefinitions.TryGetValue(
+        return TryVerified(
             new DurableDefinitionKey(definitionId, definitionVersion),
             out var registered)
             ? new DurableRegisteredDefinitionBinding(
                 definitionId,
                 definitionVersion,
                 registered.Fingerprint)
+            {
+                InputType = registered.InputType,
+                ContractDigest = WorkflowContractSet.Manifest(registered.Definition).Digest
+            }
             : null;
     }
 
@@ -237,14 +266,18 @@ internal sealed class DurableDefinitionRegistry
         RegisteredDefinition candidate)
     {
         return existing.StateType == candidate.StateType &&
+            WorkflowContractSet.Same(WorkflowContractSet.Manifest(existing.Definition),
+                WorkflowContractSet.Manifest(candidate.Definition)) &&
             string.Equals(existing.Fingerprint, candidate.Fingerprint, StringComparison.Ordinal);
     }
 
     private sealed record RegisteredDefinition(
         object Definition,
+        CompiledWorkflowPlan Plan,
         Type StateType,
         string Fingerprint,
         DurableDagDefinitionBinding? DagBinding,
+        Type? InputType,
         IDurableDriverExecutor Executor);
 }
 
@@ -266,7 +299,14 @@ internal sealed record DurableRegisteredDefinition(
 internal sealed record DurableRegisteredDefinitionBinding(
     DefinitionId DefinitionId,
     DefinitionVersion DefinitionVersion,
-    string Fingerprint);
+    string Fingerprint)
+{
+    internal Type? InputType { get; init; }
+    internal string? ContractDigest { get; init; }
+}
 
 internal sealed record DurableDagDefinitionBinding(string Fingerprint, Type InputType, Type? OutputType,
-    string? OutputSchemaIdentity);
+    string? OutputSchemaIdentity, string ContractDigest)
+{
+    internal string ChildFingerprint { get; } = DefinitionFingerprint.ForDagChild(Fingerprint, ContractDigest).Value;
+}

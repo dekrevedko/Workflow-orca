@@ -17,6 +17,7 @@ internal sealed partial class SqlServerWorkflowStore
     private async Task<Result<AppendEventsResult>> AppendWorkflowAsync(ProviderCommitBatch batch,
         CancellationToken cancellationToken)
     {
+        WorkflowCatalogKey? waitKey = null;
         InstanceAuthority? authority = null;
         var admitted = false;
         try
@@ -40,14 +41,27 @@ internal sealed partial class SqlServerWorkflowStore
                 },
                 beforeLock: async (connection, transaction) =>
                 {
+                    if (batch.WaitContract is { } entry)
+                        waitKey = await Catalog.PrepareWaitAsync(connection, transaction, entry, cancellationToken)
+                            .ConfigureAwait(false);
                     _ = await Authority.LockAsync(connection, transaction,
                         batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false);
                 },
                 beforeCommit: async (connection, transaction, result) =>
                 {
-                    if (result.IsSuccess) authority!.Committed(batch);
+                    if (result.IsSuccess)
+                    {
+                        if (waitKey is not null)
+                            await Catalog.InsertWaitAsync(connection, transaction, waitKey, batch.WaitContract!.Canonical, cancellationToken)
+                                .ConfigureAwait(false);
+                        authority!.Committed(batch);
+                    }
                     await Authority.SaveAsync(connection, transaction, authority!, cancellationToken).ConfigureAwait(false);
                 }).ConfigureAwait(false);
+        }
+        catch (WaitContractMismatchException)
+        {
+            return EventStoreConflict.WaitContractMismatch();
         }
         catch (DagAggregateCollisionException)
         {

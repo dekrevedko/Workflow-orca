@@ -1,5 +1,6 @@
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Hosting;
+using OrcaCore.Core.Compilation;
 using OrcaCore.Engine.Ephemeral.Diagnostics;
 
 namespace OrcaCore.Engine.Ephemeral.Execution;
@@ -27,6 +28,7 @@ internal sealed class EphemeralInstanceLifetime(InstanceId instanceId)
     private int pins;
     private int owned = 1; // The provisional start owns publication until acceptance or definitive abort.
     private bool startPending = true;
+    private List<WorkflowContractSet.WaitRegistration>? provisionalReaders;
     private bool accepted;
     private bool aborting;
     private bool terminal;
@@ -123,6 +125,16 @@ internal sealed class EphemeralInstanceLifetime(InstanceId instanceId)
         }
     }
 
+    internal void PublishReader(WorkflowContractSet.WaitRegistration registration)
+    {
+        lock (gate)
+        {
+            if (accepted) registration.Commit();
+            else if (startPending && !aborting)
+                (provisionalReaders ??= []).Add(registration.Transfer());
+        }
+    }
+
     internal bool TryAccept(CancellationToken callerToken)
     {
         TaskCompletionSource? completed;
@@ -132,6 +144,11 @@ internal sealed class EphemeralInstanceLifetime(InstanceId instanceId)
             if (retired || host?.IsStopping == true) return false;
             if (!startPending) return accepted;
             if (aborting || callerToken.IsCancellationRequested) return false;
+            if (provisionalReaders is not null)
+            {
+                foreach (var reader in provisionalReaders) reader.Commit();
+                provisionalReaders = null;
+            }
             accepted = true;
             startPending = false;
             owned--;
@@ -176,6 +193,11 @@ internal sealed class EphemeralInstanceLifetime(InstanceId instanceId)
         {
             if (!startPending) return;
             if (!terminal) throw new InvalidOperationException("Abort requires the owning-lane terminal fence.");
+            if (provisionalReaders is not null)
+            {
+                foreach (var reader in provisionalReaders) reader.Dispose();
+                provisionalReaders = null;
+            }
             startPending = false;
             publication = provisionalOwner;
             provisionalOwner = null;

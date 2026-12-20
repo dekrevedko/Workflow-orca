@@ -60,6 +60,8 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
             });
         }
         services.AddSingleton(step);
+        services.AddOrcaCoreEventReader(WorkflowEventContract.Create(
+            EventName.Create("ResourcePoolGranted"), EventContractVersion.Initial));
         services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
         {
             StructuredExecution = new StructuredExecutionHostOptions { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [] },

@@ -62,6 +62,7 @@ public sealed class PumpFaultIsolationTests
         {
             var builder = Host.CreateEmptyApplicationBuilder(null);
             builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(connection, "public"));
+            builder.Services.AddOrcaCoreEventReader(paid);
             builder.Services.AddOrcaCoreDurableEventIngress();
             using var callbacks = builder.Build();
             await callbacks.StartAsync(ct);

@@ -10,6 +10,7 @@ public sealed class EventEnvelope
     private readonly byte[] payload;
     private readonly string? payloadTypeBinding;
     private readonly bool strictDurableBinding;
+    private readonly string? payloadSchemaDigest;
 
     internal EventEnvelope(
         EventId eventId,
@@ -40,7 +41,8 @@ public sealed class EventEnvelope
         ReadOnlyMemory<byte> payload,
         EventId? causationEventId,
         string? payloadTypeBinding,
-        bool strictDurableBinding)
+        bool strictDurableBinding,
+        string? payloadSchemaDigest = null)
     {
         EventId = eventId ?? throw new ArgumentNullException(nameof(eventId));
         EventContract = eventContract ?? throw new ArgumentNullException(nameof(eventContract));
@@ -55,6 +57,7 @@ public sealed class EventEnvelope
         this.payload = payload.ToArray();
         this.payloadTypeBinding = payloadTypeBinding;
         this.strictDurableBinding = strictDurableBinding;
+        this.payloadSchemaDigest = payloadSchemaDigest;
         if (strictDurableBinding) ResumedPayloadBinding.Validate(payloadTypeBinding);
     }
 
@@ -91,7 +94,8 @@ public sealed class EventEnvelope
             throw new InvalidOperationException("The resumed event does not contain a payload.");
         }
 
-        if (strictDurableBinding && !ResumedPayloadBinding.Allows(payloadTypeBinding, eventContract))
+        if (strictDurableBinding && (!ResumedPayloadBinding.Allows(payloadTypeBinding, eventContract) ||
+            payloadSchemaDigest != WorkflowWireSchema.Digest(typeof(TPayload))))
         {
             throw new ArgumentException("The requested payload type has no matching durable awaited binding.", nameof(eventContract));
         }

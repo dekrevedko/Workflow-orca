@@ -518,6 +518,7 @@ type public sealed class OrcaCore.Abstractions.Providers.InboxStartIntentRecord 
   property [System.Private.CoreLib]System.String? DefinitionFingerprint { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
   property [System.Private.CoreLib]System.String? PoisonCode { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
   property [System.Private.CoreLib]System.String? PoisonDetail { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [System.Private.CoreLib]System.String? WorkflowInputSchemaDigest { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
 type public enum OrcaCore.Abstractions.Providers.InboxStartIntentState : [System.Private.CoreLib]System.Int32
   field public [System.Private.CoreLib]System.Int32 value__
   field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.InboxStartIntentState Materialized = 1
@@ -710,6 +711,8 @@ type public sealed class OrcaCore.Abstractions.Providers.StartIdempotencyWrite i
   property [System.Private.CoreLib]System.String! DefinitionFingerprint { get:public; init:public }
   property [System.Private.CoreLib]System.String! IdempotencyKey { get:public; init:public }
   property [System.Private.CoreLib]System.String! InputFingerprint { get:public; init:public }
+  property [System.Private.CoreLib]System.String? ContractDigest { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [System.Private.CoreLib]System.String? InputSchemaDigest { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
 type public sealed class OrcaCore.Abstractions.Providers.StartedWorkflowIdempotencyRecord interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.StartedWorkflowIdempotencyRecord~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   ctor public .ctor([System.Private.CoreLib]System.String! IdempotencyKey, [OrcaCore]OrcaCore.InstanceId! InstanceId, [OrcaCore]OrcaCore.DefinitionId! DefinitionId, [OrcaCore]OrcaCore.DefinitionVersion! DefinitionVersion, [System.Private.CoreLib]System.String! DefinitionFingerprint, [System.Private.CoreLib]System.String! InputFingerprint)
   method public <Clone>$() -> [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.StartedWorkflowIdempotencyRecord!
@@ -726,6 +729,8 @@ type public sealed class OrcaCore.Abstractions.Providers.StartedWorkflowIdempote
   property [System.Private.CoreLib]System.String! DefinitionFingerprint { get:public; init:public }
   property [System.Private.CoreLib]System.String! IdempotencyKey { get:public; init:public }
   property [System.Private.CoreLib]System.String! InputFingerprint { get:public; init:public }
+  property [System.Private.CoreLib]System.String? ContractDigest { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [System.Private.CoreLib]System.String? InputSchemaDigest { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
 type public sealed class OrcaCore.Abstractions.Providers.TimerClaimRequest interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.TimerClaimRequest~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   ctor public .ctor([System.Private.CoreLib]System.DateTimeOffset DueAtOrBefore, [System.Private.CoreLib]System.Int32 MaxCount, [System.Private.CoreLib]System.DateTimeOffset ClaimedAt, [System.Private.CoreLib]System.TimeSpan LeaseDuration)
   method public <Clone>$() -> [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.TimerClaimRequest!

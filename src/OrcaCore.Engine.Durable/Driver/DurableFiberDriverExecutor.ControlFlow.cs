@@ -33,6 +33,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         {
             var inputType = instruction.InputType ??
                 throw new InvalidOperationException($"Init at '{instruction.Path}' has no input type.");
+            if (context.Aggregate.StartInputSchemaDigest != WorkflowWireSchema.Digest(inputType))
+            {
+                throw new WorkflowVersionException("The persisted start input schema does not match the initializer.");
+            }
             input = context.Serializer.Deserialize(new SerializedPayload(contentType, payload), inputType);
             cancellationToken.ThrowIfCancellationRequested();
             if (await DeadlineExpiredAsync().ConfigureAwait(false))

@@ -866,7 +866,7 @@ public sealed class StructuredFiberExecutionPublicTests
                 DefinitionId.New(),
                 DefinitionVersion.Initial)
             .Init<string>(value => new ParentState(value, []))
-            .Wait(WorkflowEventContract.Create(Continue, EventContractVersion.Initial), _ => WaitCorrelation)
+            .Wait(WorkflowEventContract<string>.Create(Continue, EventContractVersion.Initial), _ => WaitCorrelation)
             .Then<CapturePayloadStep>()
             .End()
             .Build();
@@ -2263,8 +2263,8 @@ public sealed class StructuredFiberExecutionPublicTests
             StepContext<ParentState> context,
             CancellationToken cancellationToken) =>
             ValueTask.FromResult<StepResult>(
-                new StepResult.WaitForEvent(
-                    WorkflowEventContract.Create(Continue, EventContractVersion.Initial),
+                new StepResult.WaitForEvent<string>(
+                    WorkflowEventContract<string>.Create(Continue, EventContractVersion.Initial),
                     WaitCorrelation));
     }
 

@@ -35,6 +35,7 @@ public static class OrcaCoreInMemoryProviderServiceCollectionExtensions
 
         var providerPorts = new[]
         {
+            typeof(IWorkflowContractCatalog),
             typeof(IWorkflowEventStore),
             typeof(IWorkflowInboxStore),
             typeof(IWorkflowStartIdempotencyStore),
@@ -62,6 +63,8 @@ public static class OrcaCoreInMemoryProviderServiceCollectionExtensions
         services.TryAddSingleton<InMemoryWorkflowProvider>();
         services.TryAddSingleton<InMemoryResourcePoolStore>();
         services.TryAddSingleton<InMemoryResourceGovernanceStore>();
+        services.TryAddSingleton<IWorkflowContractCatalog>(provider =>
+            provider.GetRequiredService<InMemoryWorkflowProvider>());
         services.TryAddSingleton<IWorkflowEventStore>(provider =>
             provider.GetRequiredService<InMemoryWorkflowProvider>());
         services.TryAddSingleton<IWorkflowInboxStore>(provider =>

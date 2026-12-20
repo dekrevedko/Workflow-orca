@@ -127,6 +127,11 @@ internal sealed class EphemeralWorkflowEventRouter(
             return new EphemeralEventRouteResult(EphemeralEventRouteStatus.NoActiveWait, instanceId);
         }
 
+        var contract = inboundEvent.EventContract;
+        var known = engine.Contracts.TryGetReader(contract.EventName.Value, contract.Version.Value, out var reader);
+        if (known ? contract.BoundPayloadType != reader : contract.BoundPayloadType is not null)
+            throw new NotSupportedException("The incoming event does not match the registered reader.");
+
         var envelope = global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.EventEnvelope(
             inboundEvent.EventId,
             inboundEvent.EventContract,
@@ -166,6 +171,7 @@ internal sealed class EphemeralWorkflowEventRouter(
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         WriteText(inboundEvent.EventContract.EventName.Value);
         writer.Write(inboundEvent.EventContract.Version.Value);
+        WriteText(WorkflowWireSchema.Digest(inboundEvent.EventContract.BoundPayloadType));
         WriteText(inboundEvent.CorrelationId.Value);
         WriteText(inboundEvent.CausationEventId?.Value);
         writer.Write(inboundEvent.OccurredAt.UtcTicks);

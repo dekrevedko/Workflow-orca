@@ -18,7 +18,7 @@ internal static partial class DefinitionCompiler
         ValidateSequence(authoring.RootNodes, "root", nested: false, errors);
         ValidateConfiguredLimits(authoring.RootNodes, authoring.CompilerOptions, errors);
         ValidateCapabilities(authoring.Mode, authoring.RootNodes, "root", errors);
-        var schemaIdentities = ValidateTypeContracts(authoring, errors);
+        var schemaIdentities = ValidateTypeContracts(authoring, errors, out var contracts);
         if (errors.Count > 0)
         {
             return OrcaCore.Abstractions.Primitives.Validation<WorkflowDefinition<TState>>.Invalid(errors);
@@ -39,7 +39,8 @@ internal static partial class DefinitionCompiler
             lowered.AllowedInstructions,
             authoring.CompilerOptions,
             authoring.DetachedAttemptState,
-            authoring.WorkflowTimeout);
+            authoring.WorkflowTimeout,
+            contracts);
         var definition = new WorkflowDefinition<TState>(
             authoring.DefinitionId,
             authoring.DefinitionVersion,

@@ -28,6 +28,10 @@ internal sealed record CompiledWorkflowPlan
 {
     internal const string CodecFormat = FixedWorkflowValueCodec.Format;
 
+    private readonly WorkflowContractManifest? contracts;
+    internal WorkflowContractManifest Contracts =>
+        contracts ?? throw new InvalidOperationException("A compiled workflow has no contract manifest.");
+
     private readonly IReadOnlyDictionary<InstructionId, CompiledInstruction> instructionsById;
     private readonly IReadOnlyDictionary<InstructionId, InstructionId?> sequentialSuccessorsById;
     private readonly IReadOnlyDictionary<ScopePlanId, CompiledScopePlan> scopesById;
@@ -42,11 +46,13 @@ internal sealed record CompiledWorkflowPlan
         IReadOnlySet<CompiledInstructionKind>? allowedInstructions = null,
         DefinitionCompilerOptions? compilerOptions = null,
         bool detachedAttemptState = false,
-        TimeSpan? workflowTimeout = null)
+        TimeSpan? workflowTimeout = null,
+        WorkflowContractManifest? contracts = null)
     {
         ArgumentNullException.ThrowIfNull(definitionId);
         ArgumentNullException.ThrowIfNull(definitionVersion);
 
+        this.contracts = contracts;
         Mode = mode;
         DefinitionId = definitionId;
         DefinitionVersion = definitionVersion;

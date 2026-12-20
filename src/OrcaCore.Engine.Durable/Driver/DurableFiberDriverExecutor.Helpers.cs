@@ -1240,6 +1240,20 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             return new OwnedWaitRegistration(execution, currentVersion, false,
                 new DurableSegmentResult(DurableSegmentOutcome.Conflict, "The instance advanced while registering its wait."));
 
+        var schemaDigest = eventContract.BoundPayloadType is { } type ? WorkflowWireSchema.Digest(type) : null;
+        // Reject a mismatched declaration before publishing the wait or changing the
+        // accepted inbox entry. A workflow failure would poison unrelated pending input.
+        var contracts = context.Processor.Definitions?.Contracts?.Set;
+        if (conflict != WaitAdmission.Ambiguous)
+        {
+            if (schemaDigest is not null && inboxMatch?.PendingEvent?.Envelope is { } buffered &&
+                (contracts is not null || buffered.PayloadSchemaDigest is not null) &&
+                (buffered.PayloadSchemaDigest != schemaDigest || buffered.Payload is not { Length: > 0 } ||
+                    buffered.PayloadContentType != JsonWorkflowPayloadSerializer.JsonContentType))
+                throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
+                    "The buffered event does not match the selected wait's wire schema.");
+        }
+
         if (conflict == WaitAdmission.Ambiguous)
         {
             var error = global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.AmbiguousWait(
@@ -1285,8 +1299,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             Scheduler = FiberScheduler.RemoveRunnable(execution.Scheduler, [fiber.Id])
         };
         RemoveConsumedObligation(ownedObligations, consumedWaitId);
+        ContractMismatch? mismatch = null;
+        using var registration = contracts?.PrepareWait(eventContract, out mismatch);
+        if (mismatch is not null)
+            throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(mismatch.Diagnostic);
         var waitSequence = AllocateRegistrationSequence(ref execution);
-        ownedObligations.Add(new DurableOwnedObligationState
+        var waitOwner = new DurableOwnedObligationState
         {
             Kind = DurableOwnedObligationKind.Wait,
             ObligationId = waitId.ToString(),
@@ -1295,7 +1313,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             InstructionId = instruction.Id.Value,
             AuthoredPath = instruction.Path,
             PayloadTypeBinding = global::OrcaCore.Internal.ResumedPayloadBinding.For(eventContract),
+            PayloadSchemaDigest = schemaDigest,
+            SelectedEventName = instruction.Kind == CompiledInstructionKind.Step ? eventContract.EventName.Value : null,
+            SelectedEventVersion = instruction.Kind == CompiledInstructionKind.Step ? eventContract.Version.Value : null,
+            SelectedSignalOnly = instruction.Kind == CompiledInstructionKind.Step ? eventContract.BoundPayloadType is null : null,
             RegistrationSequence = waitSequence
+        };
+        ownedObligations.Add(waitOwner with
+        {
+            WaitProofDigest = DurableWaitPayloadProof.Digest(context.InstanceId, plan.Fingerprint, plan.Contracts.Digest,
+                plan.FormatVersion, plan.CompilerProfileId, waitOwner, advanced.InstructionId.Value,
+                eventContract.EventName.Value, eventContract.Version.Value)
         });
         var timeoutTimerId = instruction.WaitTimeout is not null ? TimerId.New() : (TimerId?)null;
         var now = context.TimeProvider.GetUtcNow();
@@ -1321,9 +1349,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 Envelope = BuildEnvelope(context, execution, state, ownedObligations),
                 ExpectedStreamVersion = currentVersion,
                 ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),
-                InboxMatch = inboxMatch
+                InboxMatch = inboxMatch,
+                WaitContract = registration is null ? null : new WorkflowCatalogEntry(registration.Key, registration.Canonical)
             },
             cancellationToken)).ConfigureAwait(false);
+        if (registered.Outcome == DurableCommandOutcome.Committed) registration?.Commit();
         return new OwnedWaitRegistration(execution, registered.StreamVersion, inboxMatch?.PendingEvent is not null,
             registered.Outcome == DurableCommandOutcome.Committed ? null : Conflict(registered));
     }

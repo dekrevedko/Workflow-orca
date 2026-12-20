@@ -331,6 +331,9 @@ public sealed record InboxStartIntentRecord(
     string WorkflowInputFingerprint,
     InboxStartIntentState State)
 {
+    /// <summary>References the immutable declared schema of the incoming start input.</summary>
+    public string? WorkflowInputSchemaDigest { get; init; }
+
     public InstanceId? InstanceId { get; init; }
 
     public string? DefinitionFingerprint { get; init; }
@@ -462,7 +465,14 @@ public sealed record StartedWorkflowIdempotencyRecord(
     DefinitionId DefinitionId,
     DefinitionVersion DefinitionVersion,
     string DefinitionFingerprint,
-    string InputFingerprint);
+    string InputFingerprint)
+{
+    /// <summary>References the declared wire schema separately from the input bytes.</summary>
+    public string? InputSchemaDigest { get; init; }
+
+    /// <summary>References the admitted definition manifest independently of the plan.</summary>
+    public string? ContractDigest { get; init; }
+}
 
 /// <summary>
 /// Stores durable outbound dispatch records.

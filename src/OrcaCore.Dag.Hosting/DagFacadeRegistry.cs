@@ -26,6 +26,9 @@ internal sealed class DagFacadeRegistry(DagDefinitionRegistry definitions, Durab
             {
                 var run = await ReadAsync(id, token).ConfigureAwait(false);
                 var ordinal = IndexOf(plan.Nodes, node);
+                if (run.Graph.Definition != binding || run.Graph.Nodes.Count != installed.Graph.Nodes.Count ||
+                    run.Graph.Nodes[ordinal].Workflow != installed.Graph.Nodes[ordinal].Workflow)
+                    throw new InvalidDataException("The persisted child binding differs from this DAG handle.");
                 var state = run.Nodes[ordinal];
                 var output = facade.ReadOutput(run, ordinal, installed.Nodes[ordinal].Workflow.OutputType);
                 return (Status(state.State), output.HasOutput, output.Output, DurableDagFacade.NodeFailure(state));

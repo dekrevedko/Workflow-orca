@@ -26,6 +26,8 @@ public sealed class DagInternalMemberReferenceGuards
         "OrcaCore.AuthoredLocation::.ctor(String):Void",
         "OrcaCore.DefinitionFingerprint::.ctor(String):Void",
         "OrcaCore.DefinitionFingerprint::ComputeCanonicalHash(String):String",
+        "OrcaCore.DurableWorkflowRef`1::get_DagChildFingerprint():[OrcaCore]OrcaCore.DefinitionFingerprint",
+        "OrcaCore.DurableWorkflowRef`2::get_DagChildFingerprint():[OrcaCore]OrcaCore.DefinitionFingerprint",
         "OrcaCore.Validation`1::.ctor(!0,[System.Runtime]System.Collections.Generic.IReadOnlyList`1<[OrcaCore]OrcaCore.WorkflowDiagnostic>):Void",
         "OrcaCore.WorkflowDefinitionException::.ctor([System.Runtime]System.Collections.Generic.IReadOnlyList`1<[OrcaCore]OrcaCore.WorkflowDiagnostic>):Void",
         "OrcaCore.WorkflowDiagnostic::.ctor(String,[OrcaCore]OrcaCore.WorkflowDiagnosticSeverity,[OrcaCore]OrcaCore.AuthoredLocation,[System.Runtime]System.Collections.Generic.IReadOnlyList`1<[OrcaCore]OrcaCore.AuthoredLocation>,String):Void"

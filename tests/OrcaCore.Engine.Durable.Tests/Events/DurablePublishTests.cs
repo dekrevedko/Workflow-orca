@@ -71,7 +71,7 @@ public sealed class DurablePublishTests
         outbound.OriginDefinitionId.Should().Be(definition.DefinitionId.Value.ToString());
         outbound.OriginDefinitionVersion.Should().Be(3);
         var applicationEvent = global::OrcaCore.Engine.Durable.Internal
-            .DurableContractAdapter.WorkflowOutboundEvent(outbound);
+            .DurableContractAdapter.WorkflowOutboundEvent(outbound, eventContract);
         applicationEvent.GetPayload(eventContract).Should().Be(emitNull ? null : new PublishedPayload("accepted"));
     }
 
@@ -270,7 +270,7 @@ public sealed class DurablePublishTests
         var value = DurableWorkflowOutboundEventCodec.Decode(record.Payload);
         value.EventName.Should().Be(eventContract.EventName.Value); value.EventContractVersion.Should().Be(3);
         value.PayloadTypeName.Should().Be(typeof(PublishedPayload).AssemblyQualifiedName); value.PayloadSchemaIdentity.Should().Be(typeof(PublishedPayload).AssemblyQualifiedName);
-        global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WorkflowOutboundEvent(value).GetPayload(eventContract).Should().Be(new PublishedPayload("accepted"));
+        global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WorkflowOutboundEvent(value, eventContract).GetPayload(eventContract).Should().Be(new PublishedPayload("accepted"));
         value.CorrelationId.Should().Be("accepted"); value.CausationEventId.Should().BeNull(); value.OccurredAt.Should().Be(PublishedAt);
         value.OriginInstanceId.Should().Be(started.Value.InstanceId.Value.ToString()); value.OriginDefinitionId.Should().Be(definition.DefinitionId.Value.ToString()); value.OriginDefinitionVersion.Should().Be(1);
         Guid.TryParse(value.EventId, out var outboundId).Should().BeTrue(); outboundId.Should().NotBe(Guid.Empty);

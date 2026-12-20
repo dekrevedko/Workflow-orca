@@ -1,5 +1,3 @@
-using System.Collections.Concurrent;
-using System.Reflection;
 using OrcaCore.Core.Internal;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Engine.Durable.Outbox;
@@ -13,20 +11,26 @@ namespace OrcaCore.Engine.Durable.Internal;
 internal static class DurableContractAdapter
 {
     private const string PendingDefinitionFingerprintPrefix = "pending-definition:";
-    private static readonly ConcurrentDictionary<string, TypedWorkflowEventContractFactory>
-        TypedWorkflowEventContractFactories = new(StringComparer.Ordinal);
-
     internal static object RuntimeDefinition(object definition) =>
         RuntimeMetadata(definition).RuntimeDefinition;
 
     internal static Type RuntimeStateType(object definition) =>
         RuntimeMetadata(definition).RuntimeStateType;
 
-    internal static WorkflowOutboundEvent WorkflowOutboundEvent(DurableWorkflowOutboundEventData data)
+    internal static WorkflowOutboundEvent WorkflowOutboundEvent(
+        DurableWorkflowOutboundEventData data, WorkflowEventContract contract)
     {
         ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(contract);
+        // Legacy names are opaque consistency evidence. Only a registered descriptor
+        // can select a decoder, including across a wire-compatible CLR rename.
+        if (data.EventName != contract.EventName.Value || data.EventContractVersion != contract.Version.Value ||
+            data.PayloadSchemaIdentity != data.PayloadTypeName ||
+            (data.PayloadTypeName is null) != (contract.BoundPayloadType is null) ||
+            data.WireSchemaDigest != WorkflowWireSchema.Digest(contract.BoundPayloadType))
+            throw new InvalidOperationException("Workflow-event publication does not match its registered wire contract.");
         return new WorkflowOutboundEvent(
-            CreateWorkflowEventContract(data),
+            contract,
             EventId.Create(data.EventId),
             CorrelationId.Create(data.CorrelationId),
             data.CausationEventId is null ? null : EventId.Create(data.CausationEventId),
@@ -327,59 +331,6 @@ internal static class DurableContractAdapter
             throw new ArgumentException(
                 "The definition does not expose the approved runtime metadata contract.",
                 nameof(definition));
-    }
-
-    private static WorkflowEventContract CreateWorkflowEventContract(DurableWorkflowOutboundEventData data)
-    {
-        var eventName = EventName.Create(data.EventName);
-        var version = new EventContractVersion(data.EventContractVersion);
-        if (data.PayloadTypeName is null)
-        {
-            return global::OrcaCore.WorkflowEventContract.Create(eventName, version);
-        }
-
-        var factory = TypedWorkflowEventContractFactories.GetOrAdd(
-            data.PayloadTypeName,
-            static payloadTypeName => CreateTypedWorkflowEventContractFactory(payloadTypeName));
-        if (!string.Equals(data.PayloadSchemaIdentity, factory.SchemaIdentity, StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException(
-                $"The workflow-event payload schema identity '{data.PayloadSchemaIdentity}' does not match " +
-                $"the declared payload type identity '{factory.SchemaIdentity}'.");
-        }
-
-        return factory.Create(eventName, version);
-    }
-
-    private static TypedWorkflowEventContractFactory CreateTypedWorkflowEventContractFactory(
-        string payloadTypeName)
-    {
-        var payloadType = Type.GetType(payloadTypeName, throwOnError: false) ??
-            throw new InvalidOperationException(
-                $"The workflow-event payload type '{payloadTypeName}' is unavailable.");
-        var schemaIdentity = payloadType.AssemblyQualifiedName ?? payloadType.FullName ?? payloadType.Name;
-        var descriptorType = typeof(WorkflowEventContract<>).MakeGenericType(payloadType);
-        var create = descriptorType.GetMethod(
-            nameof(global::OrcaCore.WorkflowEventContract.Create),
-            BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly,
-            binder: null,
-            [typeof(EventName), typeof(EventContractVersion)],
-            modifiers: null) ??
-            throw new MissingMethodException(
-                descriptorType.FullName,
-                $"{nameof(global::OrcaCore.WorkflowEventContract.Create)}({typeof(EventName).FullName}, " +
-                $"{typeof(EventContractVersion).FullName})");
-        return new TypedWorkflowEventContractFactory(schemaIdentity, create);
-    }
-
-    private sealed record TypedWorkflowEventContractFactory(
-        string SchemaIdentity,
-        MethodInfo CreateMethod)
-    {
-        internal WorkflowEventContract Create(EventName eventName, EventContractVersion version) =>
-            (WorkflowEventContract)(CreateMethod.Invoke(null, [eventName, version]) ??
-                throw new InvalidOperationException(
-                    "The typed workflow-event descriptor factory returned no descriptor."));
     }
 
 }

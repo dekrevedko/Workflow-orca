@@ -55,6 +55,8 @@ create table if not exists orcacore_inbox (
     route_definition_version integer null,
     start_idempotency_key text null,
     workflow_input_content_type text null,
+    workflow_input_schema_digest text null,
+    payload_schema_digest text null,
     workflow_input_payload bytea null,
     payload_content_type text null,
     payload bytea null,
@@ -123,11 +125,10 @@ create index if not exists ix_orcacore_inbox_fanout_handoff_retry
         instance_id)
     where handoff_failure_count > 0;
 
-create table if not exists orcacore_definition_bindings (
-    definition_id uuid not null,
-    definition_version integer not null,
-    fingerprint text not null,
-    primary key (definition_id, definition_version)
+create table if not exists orcacore_contract_bindings (
+    key_digest bytea primary key check (octet_length(key_digest) = 32),
+    key_bytes bytea not null,
+    canonical text not null
 );
 
 create table if not exists orcacore_start_idempotency (
@@ -137,7 +138,9 @@ create table if not exists orcacore_start_idempotency (
     definition_id uuid not null,
     definition_version integer not null,
     definition_fingerprint text not null,
-    input_fingerprint text not null
+    input_fingerprint text not null,
+    input_schema_digest text null,
+    contract_digest text null
 );
 
 create table if not exists orcacore_pending_start_intents (
@@ -148,6 +151,7 @@ create table if not exists orcacore_pending_start_intents (
     workflow_input_content_type text not null,
     workflow_input_payload bytea not null,
     workflow_input_fingerprint text not null,
+    workflow_input_schema_digest text null,
     state text not null,
     instance_id uuid null,
     definition_fingerprint text null,

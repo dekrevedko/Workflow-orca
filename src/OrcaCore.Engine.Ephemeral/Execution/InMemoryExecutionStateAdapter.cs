@@ -21,7 +21,8 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
     YieldContinuationScheduler yieldContinuationScheduler,
     Action<EphemeralWorkflowInstanceSnapshot> onSnapshotCommitted,
     EphemeralWorkflowEngineOptions options,
-    IServiceProvider? serviceProvider)
+    IServiceProvider? serviceProvider,
+    WorkflowContractSet? contracts = null)
 {
     private StructuredEphemeralValueCodec codec = null!;
     private readonly Dictionary<FiberId, EventEnvelope> resumedEvents = [];
@@ -948,7 +949,11 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             [fiberId] = FiberReducer.Resume(blocked)
         };
         waitsByFiber.Remove(fiberId);
-        resumedEvents[fiberId] = envelope;
+        // A signal can observe a typed publication, never its bytes or concrete reader.
+        resumedEvents[fiberId] = wait.EventContract.BoundPayloadType is null
+            ? new EventEnvelope(envelope.EventId, wait.EventContract, envelope.CorrelationId,
+                envelope.OccurredAt, ReadOnlyMemory<byte>.Empty, envelope.CausationEventId)
+            : envelope;
         activeExecution = execution with
         {
             Fibers = fibers,

@@ -20,7 +20,7 @@ public sealed class StepContextPublicContractTests
         using var provider = CreateProvider();
         var definition = Workflow.Ephemeral<ResumeState>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(_ => new ResumeState([]))
-            .Wait(WorkflowEventContract.Create(Resume, EventContractVersion.Initial), _ => ResumeCorrelation)
+            .Wait(WorkflowEventContract<ResumePayload>.Create(Resume, EventContractVersion.Initial), _ => ResumeCorrelation)
             .Then(context =>
             {
                 var descriptor = WorkflowEventContract<ResumePayload>.Create(
@@ -58,7 +58,7 @@ public sealed class StepContextPublicContractTests
         using var provider = CreateProvider();
         var definition = Workflow.Ephemeral<ResumeState>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(_ => new ResumeState([]))
-            .Wait(WorkflowEventContract.Create(Resume, EventContractVersion.Initial), _ => ResumeCorrelation)
+            .Wait(WorkflowEventContract<string>.Create(Resume, EventContractVersion.Initial), _ => ResumeCorrelation)
             .Then(context =>
             {
                 context.State.Observations.Add(
@@ -154,7 +154,16 @@ public sealed class StepContextPublicContractTests
         waiting.ActiveWaits.Should().ContainSingle()
             .Which.EventContract.Should().Be(TypedDynamicResume);
 
-        var delivery = await provider.GetRequiredService<EphemeralWorkflowEventRouter>().RouteToInstanceAsync(
+        var router = provider.GetRequiredService<EphemeralWorkflowEventRouter>();
+        await Assert.ThrowsAsync<NotSupportedException>(async () => await router.RouteToInstanceAsync(
+            instance.InstanceId,
+            EphemeralTestEvent<int>.Create(EventId.Create("typed-dynamic-wait-event"),
+                TypedDynamicResume.EventName, ResumeCorrelation, 42, DateTimeOffset.UtcNow),
+            TestContext.Current.CancellationToken));
+        (await instance.GetSnapshotAsync(TestContext.Current.CancellationToken)).ActiveWaits.Should().ContainSingle();
+        (await instance.GetStateAsync<ResumeState>(TestContext.Current.CancellationToken)).Observations.Should().BeEmpty();
+
+        var delivery = await router.RouteToInstanceAsync(
             instance.InstanceId,
             EphemeralTestEvent<ResumePayload>.Create(
                 EventId.Create("typed-dynamic-wait-event"),
@@ -167,6 +176,40 @@ public sealed class StepContextPublicContractTests
 
         delivery.Status.Should().Be(EphemeralEventRouteStatus.Accepted);
         state.Observations.Should().Equal("typed-payload");
+    }
+
+    [Fact]
+    public async Task SignalWait_ObservesTypedEventWithoutPayloadAndComparesSchemaBeforeDuplicate()
+    {
+        using var provider = CreateProvider();
+        var token = TestContext.Current.CancellationToken;
+        var signal = WorkflowEventContract.Create(Resume, EventContractVersion.Initial);
+        var typed = WorkflowEventContract<int>.Create(Resume, EventContractVersion.Initial);
+        EventEnvelope? observed = null;
+        var definition = Workflow.Ephemeral<ResumeState>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(_ => new ResumeState([])).Wait(signal, _ => ResumeCorrelation)
+            .Then(context => { observed = context.ResumedEvent; return ValueTask.CompletedTask; })
+            .End().Build();
+        var handle = await StartAsync(provider, definition, "signal");
+        var router = provider.GetRequiredService<EphemeralWorkflowEventRouter>();
+        var eventId = EventId.Create("same-bytes");
+        var when = DateTimeOffset.UnixEpoch;
+        var route = new WorkflowEventRoute.Direct(handle.InstanceId);
+        var item = WorkflowInboundEvent<int>.Create(typed, eventId, ResumeCorrelation, null, when, route, 42);
+        await Assert.ThrowsAsync<NotSupportedException>(async () => await router.RouteAsync(item, token));
+        Assert.Single((await handle.GetSnapshotAsync(token)).ActiveWaits);
+        provider.GetRequiredService<IWorkflowDefinitionRegistry>()
+            .Register(Workflow.Ephemeral<ResumeState>(DefinitionId.New(), DefinitionVersion.Initial)
+                .Init<string>(_ => new ResumeState([])).Wait(typed, _ => ResumeCorrelation).End().Build())
+            .GetHandleOrThrow();
+        (await router.RouteAsync(item, token)).Status.Should().Be(EphemeralEventRouteStatus.Accepted);
+        observed.Should().NotBeNull();
+        Assert.Throws<InvalidOperationException>(() => observed!.GetPayload(typed));
+        (await router.RouteAsync(item, token)).Status.Should().Be(EphemeralEventRouteStatus.Duplicate);
+        var changed = WorkflowInboundEvent<long>.Create(
+            WorkflowEventContract<long>.Create(Resume, EventContractVersion.Initial),
+            eventId, ResumeCorrelation, null, when, route, 42L);
+        (await router.RouteAsync(changed, token)).Status.Should().Be(EphemeralEventRouteStatus.EventConflict);
     }
 
     [Fact]
@@ -186,7 +229,7 @@ public sealed class StepContextPublicContractTests
                         return ValueTask.CompletedTask;
                     })
                     .Wait(
-                        WorkflowEventContract.Create(Resume, EventContractVersion.Initial),
+                        WorkflowEventContract<string>.Create(Resume, EventContractVersion.Initial),
                         state => CorrelationId.Create($"item-{state.Value.ExpectedIndex}"))
                     .Then(context =>
                     {
@@ -273,6 +316,33 @@ public sealed class StepContextPublicContractTests
             "item-0:0",
             "item-1:1",
             "root-after:null");
+    }
+
+    [Theory]
+    [Trait("AC", "AC-656")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DynamicReaderPublication_FollowsProvisionalStart(bool accept)
+    {
+        using var provider = CreateProvider();
+        var token = TestContext.Current.CancellationToken;
+        var registry = provider.GetRequiredService<IWorkflowDefinitionRegistry>();
+        var engine = provider.GetRequiredService<EphemeralWorkflowEngine>();
+        var definition = Workflow.Ephemeral<ResumeState>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(_ => new ResumeState([])).Then<TypedDynamicWaitStep>().End().Build();
+        registry.Register(definition).GetHandleOrThrow();
+        var snapshot = await engine.StartDetachedCoreAsync<string, ResumeState>(
+            definition.DefinitionId, definition.DefinitionVersion, "provisional", token, enforceUniqueWaits: true);
+        Assert.Equal(WorkflowInstanceStatus.Waiting, snapshot.Status);
+        Assert.Equal(accept, engine.TryAcceptStart(snapshot.InstanceId, accept ? token : new CancellationToken(true)));
+        if (!accept) await engine.AbortProvisionalStartAsync(snapshot.InstanceId);
+
+        var other = WorkflowEventContract<int>.Create(TypedDynamicResume.EventName, TypedDynamicResume.Version);
+        var replacement = Workflow.Ephemeral<ResumeState>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(_ => new ResumeState([])).Wait(other, _ => ResumeCorrelation).End().Build();
+        var result = registry.Register(replacement);
+        if (accept) Assert.IsType<WorkflowRegistrationResult<EphemeralDefinitionHandle<string>>.Conflict>(result);
+        else Assert.IsType<WorkflowRegistrationResult<EphemeralDefinitionHandle<string>>.Registered>(result);
     }
 
     private static ServiceProvider CreateProvider(int maxConcurrentPaths = 4)

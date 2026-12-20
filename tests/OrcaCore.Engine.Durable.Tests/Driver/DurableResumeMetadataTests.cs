@@ -359,8 +359,10 @@ public sealed class DurableResumeMetadataTests
     [InlineData("dynamic", false)]
     [InlineData("structural", true)]
     [InlineData("dynamic", true)]
+    [InlineData("dynamic", false, false)]
     [Trait("AC", "AC-646")]
-    public async Task ActualOldWriterBytes_ReplayMatchedTailOrMaterializedPendingWithoutInventingOriginalFields(string label, bool materialized)
+    public async Task ActualOldWriterBytes_ReplayMatchedTailOrMaterializedPendingWithoutInventingOriginalFields(
+        string label, bool materialized, bool migrateManifest = true)
     {
         var token = TestContext.Current.CancellationToken;
         var folder = LegacyFolder();
@@ -379,9 +381,21 @@ public sealed class DurableResumeMetadataTests
         var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(store), registry, new Clock(Matched.AddDays(8)), new DurableDriverBudget(1, TimeSpan.FromMinutes(1)), projectionStore: store);
         runtime.RegisterDefinition(definition);
         registry.ResolveExecutor(definition.DefinitionId, definition.DefinitionVersion, envelope.PlanBinding.PlanFingerprint).Should().NotBeNull("the original global type and plan identities must match before importing untouched bytes");
-        // This fragment import authors its missing genesis fact explicitly. Its time/ID
-        // and rebased W2/W3 are synthetic; all captured old envelope/runtime/fact bytes,
-        // wait/fiber IDs and match times remain unchanged. Production retains genesis.
+        envelope.PlanBinding.ContractDigest.Should().BeNull();
+        if (migrateManifest)
+        {
+            // This fixture owns the exact old definition. Add only its independently
+            // verified manifest digest. Leave the legacy resume fields byte-for-byte intact.
+            var digest = registry.ResolveBinding(definition.DefinitionId, definition.DefinitionVersion)!.ContractDigest;
+            digest.Should().NotBeNullOrEmpty();
+            const string binding = "\"planBinding\":{";
+            var migrated = Encoding.UTF8.GetString(bytes).Replace(binding,
+                binding + $"\"contractDigest\":\"{digest}\",", StringComparison.Ordinal);
+            bytes = Encoding.UTF8.GetBytes(migrated);
+            DurableExecutionEnvelopeV2.Deserialize(bytes).PlanBinding.ContractDigest.Should().Be(digest);
+        }
+        // This fragment import also authors its missing genesis fact explicitly. Its
+        // time/ID and rebased W2/W3 are synthetic. Production retains genesis.
         var origin = registered.OccurredAt.AddHours(-1);
         var started = new WorkflowStartedEvent
         {
@@ -402,6 +416,15 @@ public sealed class DurableResumeMetadataTests
             (await store.AppendAsync(new ProviderCommitBatch { StreamId = new WorkflowStreamId(envelope.InstanceId), ExpectedVersion = version, Events = [matched] }, token)).IsSuccess.Should().BeTrue();
         (await store.LoadTailAsync(new WorkflowStreamId(envelope.InstanceId), version, token)).Should().HaveCount(materialized ? 0 : 1);
         (await Aggregate(store, envelope.InstanceId)).CreatedAt.Should().Be(origin);
+        if (!migrateManifest)
+        {
+            (await runtime.DriveAsync(envelope.InstanceId, DurableDriveMode.Required, token))
+                .Outcome.Should().Be(DurableSegmentOutcome.Parked);
+            (await Aggregate(store, envelope.InstanceId)).ParkReason.Should().Be(DurableParkReason.VersionBinding);
+            observation.Calls.Should().Be(0);
+            (await Events(store, envelope.InstanceId)).OfType<WorkflowResumeConsumedEvent>().Should().BeEmpty();
+            return;
+        }
         await Until(() => Task.FromResult(observation.Calls == 1), runtime, envelope.InstanceId);
         observation.Envelope.Should().NotBeNull("[D01.legacy.resume-envelope] legacy first consumer must own its matched envelope");
         var seen = observation.Envelope!;
@@ -566,6 +589,199 @@ public sealed class DurableResumeMetadataTests
     }
 
     [Theory]
+    [InlineData("other-reader")]
+    [InlineData("malformed")]
+    [InlineData("missing")]
+    [InlineData("selection-name")]
+    [InlineData("selection-version")]
+    [InlineData("downgrade")]
+    [InlineData("downgrade", false)]
+    [InlineData("instruction", false)]
+    [InlineData("fiber", false)]
+    [InlineData("blocked", false)]
+    [InlineData("wait-id", false)]
+    [InlineData("plan", false)]
+    [InlineData("manifest", false)]
+    [InlineData("instance", false)]
+    public async Task WaitMatch_RequiresExactOwnerAndProofBeforeTakingAnEvent(string fault, bool dynamic = true)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new DurableTestStore();
+        var recorder = new Recorder { Typed = true };
+        using var services = Services(recorder);
+        var runtime = CatalogRuntime(store, services);
+        var start = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State());
+        var definition = (dynamic ? start.Then<DynamicWait>() : start.Wait(Typed, _ => Correlation))
+            .Then<Capture>().End().Build();
+        runtime.RegisterDefinition(definition);
+        runtime.Contracts!.CanRead(Typed).Should().Be(!dynamic);
+        var begun = await runtime.StartOrGetAsync<string, State>("dynamic", definition.DefinitionId,
+            definition.DefinitionVersion, "input", token);
+        var id = begun.InstanceId;
+        await Until(() => Active(store, id), runtime, id);
+        runtime.Contracts.CanRead(Typed).Should().BeTrue();
+        var checkpoint = (await store.LoadCheckpointAsync(id, token)).Value;
+        var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+        var owner = envelope.OwnedObligations.Single(o => o.Kind == DurableOwnedObligationKind.Wait);
+        owner.PayloadSchemaDigest.Should().NotBeNullOrEmpty();
+        owner.PayloadTypeBinding.Should().NotBeNull();
+        async Task WriteCheckpoint(DurableExecutionEnvelopeV2 replacement)
+        {
+            var result = await store.AppendAsync(new ProviderCommitBatch
+            {
+                StreamId = new WorkflowStreamId(id),
+                ExpectedVersion = checkpoint.StreamVersion,
+                Checkpoint = checkpoint with { Payload = replacement.Serialize() }
+            }, token);
+            result.IsSuccess.Should().BeTrue();
+        }
+
+        if (fault != "other-reader")
+            await WriteCheckpoint(envelope with
+            {
+                InstanceId = fault == "instance" ? InstanceId.Parse(Guid.NewGuid().ToString()) : envelope.InstanceId,
+                PlanBinding = envelope.PlanBinding with
+                {
+                    PlanFingerprint = fault == "plan" ? "other-plan" : envelope.PlanBinding.PlanFingerprint,
+                    ContractDigest = fault == "manifest" ? "other-manifest" : envelope.PlanBinding.ContractDigest
+                },
+                Fibers = envelope.Fibers.Select(f => f.FiberId == owner.FiberId && fault == "blocked"
+                    ? f with { Blocked = f.Blocked! with { ObligationId = "another-wait" } } : f).ToArray(),
+                OwnedObligations = envelope.OwnedObligations.Select(o => o != owner ? o : fault switch
+                {
+                    "selection-name" => o with { SelectedEventName = "different" },
+                    "selection-version" => o with { SelectedEventVersion = 100 },
+                    "malformed" => o with { PayloadSchemaDigest = "not-a-digest" },
+                    "missing" => o with { PayloadTypeBinding = null },
+                    "downgrade" => o with { PayloadTypeBinding = "orcacore-resume-payload-v1:none", PayloadSchemaDigest = null },
+                    "instruction" => o with { InstructionId = "another-instruction" },
+                    "fiber" => o with { FiberId = "another-fiber" },
+                    "wait-id" => o with { ObligationId = "another-wait" },
+                    _ => o
+                }).ToArray()
+            });
+
+        var alias = WorkflowEventContract<OtherPayload>.Create(Typed.EventName, Typed.Version);
+        var cold = fault == "other-reader" ? CatalogRuntime(store, services, alias) : CatalogRuntime(store, services, Typed);
+        cold.RegisterDefinition(definition);
+        var ingress = new DurableWorkflowEventIngressCore(cold, store, store, false);
+        var route = new WorkflowEventRoute.Direct(id);
+        var valid = WorkflowInboundEvent<Payload>.Create(Typed, InputId, Correlation, CauseId,
+            Original, route, new Payload { Value = "detached" });
+        var accepted = fault == "other-reader"
+            ? await ingress.AcceptAsync(WorkflowInboundEvent<OtherPayload>.Create(alias, InputId, Correlation,
+                CauseId, Original, route, new OtherPayload { Value = "detached" }), token)
+            : await ingress.AcceptAsync(valid, token);
+        accepted.Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
+        (await store.GetByEventIdAsync(InputId, token)).Value.State.Should().Be(InboxRecordState.Received);
+        (await Active(store, id)).Should().BeTrue();
+        recorder.Seen.Should().BeEmpty();
+        (await Events(store, id)).OfType<WorkflowWaitMatchedEvent>().Should().BeEmpty();
+
+        if (fault != "other-reader") await WriteCheckpoint(envelope);
+        var replacement = CatalogRuntime(store, services, Typed);
+        replacement.RegisterDefinition(definition);
+        var retry = new DurableWorkflowEventIngressCore(replacement, store, store, false);
+        (await retry.AcceptAsync(valid, token)).Should().BeOfType<WorkflowEventAcceptanceResult.Duplicate>();
+        await Until(() => Task.FromResult(recorder.Seen.Count == 1), replacement, id);
+        recorder.Value.Should().Be("detached");
+        (await Events(store, id)).OfType<WorkflowWaitMatchedEvent>().Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData("selection-name")]
+    [InlineData("selection-version")]
+    public async Task DynamicWait_RejectsChangedSelectionAfterMatchBeforeBusinessDispatch(string fault)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new DurableTestStore();
+        var recorder = new Recorder { Typed = true };
+        using var services = Services(recorder);
+        var runtime = CatalogRuntime(store, services, Typed);
+        var definition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(_ => new State()).Then<DynamicWait>().Then<Capture>().End().Build();
+        runtime.RegisterDefinition(definition);
+        var started = await runtime.StartOrGetAsync<string, State>("dynamic", definition.DefinitionId,
+            definition.DefinitionVersion, "input", token);
+        var id = started.InstanceId;
+        await Until(() => Active(store, id), runtime, id);
+        var ingress = new DurableWorkflowEventIngressCore(runtime, store, store, false);
+        await ingress.AcceptAsync(WorkflowInboundEvent<Payload>.Create(Typed, InputId, Correlation, CauseId,
+            Original, new WorkflowEventRoute.Direct(id), new Payload { Value = "original" }), token);
+        await Until(async () => (await store.LoadCheckpointAsync(id, token)).Value.RuntimeState.PendingResumes.Count == 1,
+            runtime, id);
+        var checkpoint = (await store.LoadCheckpointAsync(id, token)).Value;
+        var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+        var changed = envelope with
+        {
+            OwnedObligations = envelope.OwnedObligations.Select(o => o.Kind != DurableOwnedObligationKind.PendingResume ? o :
+                fault == "selection-name" ? o with { SelectedEventName = "different" } : o with { SelectedEventVersion = 100 })
+                .ToArray()
+        };
+        (await store.AppendAsync(new ProviderCommitBatch
+        {
+            StreamId = new WorkflowStreamId(id), ExpectedVersion = checkpoint.StreamVersion,
+            Checkpoint = checkpoint with { Payload = changed.Serialize() }
+        }, token)).IsSuccess.Should().BeTrue();
+        var cold = CatalogRuntime(store, services, Typed);
+        cold.RegisterDefinition(definition);
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            for (var i = 0; i < 4; i++) await cold.DriveAsync(id, token);
+        });
+        recorder.Seen.Should().BeEmpty();
+        (await Events(store, id)).OfType<WorkflowResumeConsumedEvent>().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DynamicWait_RejectsIncompatibleEarlierPublicationWithoutTakingIt()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new DurableTestStore();
+        var recorder = new Recorder { Typed = true };
+        using var services = Services(recorder);
+        var other = WorkflowEventContract<int>.Create(Typed.EventName, Typed.Version);
+        var runtime = CatalogRuntime(store, services, other);
+        var definition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(_ => new State()).Then<Gate>().Then<DynamicWait>().Then<Capture>().End().Build();
+        runtime.RegisterDefinition(definition);
+        var begun = await runtime.StartOrGetAsync<string, State>("incompatible", definition.DefinitionId,
+            definition.DefinitionVersion, "input", token);
+        var id = begun.InstanceId;
+        var ingress = new DurableWorkflowEventIngressCore(runtime, store, store, false);
+        (await ingress.AcceptAsync(WorkflowInboundEvent<int>.Create(other, InputId, Correlation,
+            CauseId, Original, new WorkflowEventRoute.Direct(id), 42), token))
+            .Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
+        var failure = await Assert.ThrowsAsync<WorkflowDefinitionException>(async () =>
+        {
+            for (var i = 0; i < 8; i++) await runtime.DriveAsync(id, token);
+        });
+        failure.Message.Should().Contain("wire schema");
+        var journal = await Events(store, id);
+        journal.OfType<WorkflowWaitRegisteredEvent>().Should().BeEmpty();
+        journal.OfType<WorkflowWaitMatchedEvent>().Should().BeEmpty();
+        recorder.Seen.Should().BeEmpty();
+        (await store.GetByEventIdAsync(InputId, token)).Value.State.Should().Be(InboxRecordState.Received);
+        runtime.Contracts!.CanRead(other).Should().BeTrue();
+        runtime.Contracts.CanRead(Typed).Should().BeFalse();
+    }
+
+    private static DurableWorkflowRuntime CatalogRuntime<T>(
+        DurableTestStore store, IServiceProvider services, WorkflowEventContract<T> reader) =>
+        CatalogRuntime(store, services, new EventAdapterMapping(reader, false, typeof(T)));
+
+    private static DurableWorkflowRuntime CatalogRuntime(
+        DurableTestStore store, IServiceProvider services, EventAdapterMapping? reader = null)
+    {
+        var contracts = new DurableContractBindings(store.ContractCatalog,
+            reader is null ? [] : [reader]);
+        contracts.InstallReaders();
+        var registry = new DurableDefinitionRegistry(services) { Contracts = contracts };
+        return new DurableWorkflowRuntime(new DurableCommandProcessor(store) { Definitions = registry },
+            registry, new Clock(Matched), new DurableDriverBudget(1, TimeSpan.FromMinutes(1)), projectionStore: store);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task TypedBytesOnPayloadlessWait_DoNotAuthorizeEvenTheirActualInboundType(bool dynamic)
@@ -574,7 +790,7 @@ public sealed class DurableResumeMetadataTests
         using var store = new DurableTestStore();
         var recorder = new Recorder { Typed = false };
         using var services = Services(recorder);
-        var runtime = Runtime(store, services, new Clock(Matched));
+        var runtime = CatalogRuntime(store, services, Typed);
         var start = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State());
         var definition = (dynamic ? start.Then<DynamicWait>() : start.Wait(Untyped, _ => Correlation)).Then<Capture>().End().Build();
         runtime.RegisterDefinition(definition);

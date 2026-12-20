@@ -69,6 +69,12 @@ internal sealed class DurableWorkflowRuntime
             driverObserver);
     }
 
+    internal DurableContractBindings? Contracts => definitions.Contracts;
+    internal CompiledWorkflowPlan? ResolvePlan(DefinitionId id, DefinitionVersion version) =>
+        definitions.ResolvePlan(id, version);
+
+    internal void EnsureCatalogInstalled() => definitions.EnsureInstalled();
+
     internal DateTimeOffset UtcNow => timeProvider.GetUtcNow();
 
     /// <summary>
@@ -113,6 +119,9 @@ internal sealed class DurableWorkflowRuntime
         var definition = definitions.Resolve<TState>(definitionId, definitionVersion);
         var plan = (CompiledWorkflowPlan)WorkflowDefinitionRuntime.GetPlan(definition);
         var captured = DurableStartInput.Capture(input);
+        if (definitions.ResolveBinding(definitionId, definitionVersion)?.InputType is { } expected &&
+            captured.Payload.SchemaDigest != WorkflowWireSchema.Digest(expected))
+            throw new WorkflowVersionException("The start input schema does not match the registered initializer.");
         var result = await StartOrGetSerializedCoreAsync(
                 idempotencyKey,
                 definitionId,
@@ -246,6 +255,14 @@ internal sealed class DurableWorkflowRuntime
                 : PendingStartMaterializationResult.NotOwned;
         }
 
+        if (binding.InputType is null ||
+            route.WorkflowInputSchemaDigest != WorkflowWireSchema.Digest(binding.InputType))
+        {
+            return PendingStartMaterializationResult.Unresolvable(
+                DurableInboxPoisonCodes.StartBindingIncompatible,
+                "The accepted start input schema does not match the exact definition.");
+        }
+
         var inputFingerprint = DurableWorkflowInputFingerprint.Create(route.WorkflowInputPayload);
         var result = await StartOrGetSerializedCoreAsync(
             route.StartIdempotencyKey,
@@ -253,7 +270,10 @@ internal sealed class DurableWorkflowRuntime
             definitionVersion,
             binding.Fingerprint,
             inputFingerprint,
-            new SerializedPayload(route.WorkflowInputContentType, [.. route.WorkflowInputPayload]),
+            new SerializedPayload(route.WorkflowInputContentType, [.. route.WorkflowInputPayload])
+            {
+                SchemaDigest = route.WorkflowInputSchemaDigest
+            },
             cancellationToken).ConfigureAwait(false);
         if (result.ConflictingBinding is { } conflict)
         {
@@ -343,6 +363,7 @@ internal sealed class DurableWorkflowRuntime
             CorrelationId = correlationId,
             Payload = serialized?.Payload,
             PayloadContentType = serialized?.ContentType,
+            PayloadSchemaDigest = serialized?.SchemaDigest ?? WorkflowWireSchema.Digest(null),
             OccurredAt = occurredAt,
             Route = new DurableEventRouteEnvelope
             {

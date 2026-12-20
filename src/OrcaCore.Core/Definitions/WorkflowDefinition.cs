@@ -6,12 +6,15 @@ namespace OrcaCore.Core.Definitions;
 /// <summary>
 /// Immutable handle for one compiled workflow definition version.
 /// </summary>
-internal abstract record WorkflowDefinitionRuntimeMetadata
+internal abstract record WorkflowDefinitionRuntimeMetadata : ICompiledContractSource
 {
+    object ICompiledContractSource.ContractProof => Contracts;
+    string ICompiledContractSource.ContractDigest => Contracts.Digest;
     internal abstract TResult Visit<TResult>(IWorkflowDefinitionVisitor<TResult> visitor);
     internal abstract IReadOnlyList<ResourcePoolName> RequiredDurablePools { get; }
 
     internal abstract bool ContainsPublish { get; }
+    internal abstract WorkflowContractManifest Contracts { get; }
 }
 
 internal sealed record WorkflowDefinition<TState> : WorkflowDefinitionRuntimeMetadata
@@ -47,6 +50,7 @@ internal sealed record WorkflowDefinition<TState> : WorkflowDefinitionRuntimeMet
     /// Gets the immutable compiler output bound to this definition.
     /// </summary>
     internal CompiledWorkflowPlan CompiledPlan { get; }
+    internal override WorkflowContractManifest Contracts => CompiledPlan.Contracts;
 
     internal override IReadOnlyList<ResourcePoolName> RequiredDurablePools =>
         CompiledPlan.Instructions

@@ -114,6 +114,9 @@ public sealed record DurablePlanBinding
     public required string CompilerProfileId { get; init; }
 
     public required string PlanFingerprint { get; init; }
+
+    /// <summary>Identifies the exact role-labelled contract at admission.</summary>
+    public string? ContractDigest { get; init; }
 }
 
 public sealed record DurableFiberState
@@ -304,6 +307,22 @@ public sealed record DurableOwnedObligationState
 {
     /// <summary>Gets the versioned nominal awaited payload binding; absent on legacy obligations.</summary>
     public string? PayloadTypeBinding { get; init; }
+
+    /// <summary>Gets the awaited wire schema, absent for signal-only waits and legacy obligations.</summary>
+    public string? PayloadSchemaDigest { get; init; }
+
+    /// <summary>Gets the concrete event selected by a dynamic step, independent of delivery metadata.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SelectedEventName { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SelectedEventVersion { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SelectedSignalOnly { get; init; }
+
+    /// <summary>Integrity reference for byte-only matching on a host without the application plan.</summary>
+    public string? WaitProofDigest { get; init; }
 
     public required DurableOwnedObligationKind Kind { get; init; }
 

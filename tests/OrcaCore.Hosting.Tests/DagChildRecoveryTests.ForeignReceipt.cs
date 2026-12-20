@@ -70,7 +70,7 @@ public sealed partial class DagChildRecoveryTests
         foreach (var bridge in new[] { a, b })
             bridge.InstallRunInput(run.Graph.Definition, typeof(int)).Should().Be(run.Graph.RunInputContractKey);
         var binding = new DurableDagWorkflowBindingV1(workflow.DefinitionId, workflow.DefinitionVersion,
-            workflow.DefinitionFingerprint, typeof(int), typeof(int));
+            ProviderCertification.DagRunCertification.ChildFingerprint(workflow), typeof(int), typeof(int));
         var node = new DurableDagNodeContractV1(new(run.RunId, 2), binding, []);
         var input = new DurableDagMappedInputV1(42, typeof(int));
         var foreign = await a.PrepareMappingAsync(node, input, false, token);

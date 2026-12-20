@@ -64,7 +64,7 @@ public sealed class EventEnvelopeContractTests
             typeof(ReadOnlyMemory<byte>), typeof(EventId));
         constructors[2].GetParameters().Select(parameter => parameter.ParameterType).Should().Equal(
             typeof(EventId), typeof(WorkflowEventContract), typeof(CorrelationId), typeof(DateTimeOffset),
-            typeof(ReadOnlyMemory<byte>), typeof(EventId), typeof(string), typeof(bool));
+            typeof(ReadOnlyMemory<byte>), typeof(EventId), typeof(string), typeof(bool), typeof(string));
         new NullabilityInfoContext().Create(constructors[1].GetParameters()[5]).ReadState.Should().Be(NullabilityState.Nullable);
 
         typeof(EventEnvelope).GetProperties(BindingFlags.Instance | BindingFlags.Public)

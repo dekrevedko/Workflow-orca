@@ -514,6 +514,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                     request.WorkflowInputFingerprint,
                     started is null ? InboxStartIntentState.Pending : InboxStartIntentState.Materialized)
                 {
+                    WorkflowInputSchemaDigest = request.Acceptance.Envelope.Route.WorkflowInputSchemaDigest,
                     InstanceId = started?.InstanceId,
                     DefinitionFingerprint = started?.DefinitionFingerprint
                 };
@@ -1740,6 +1741,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                 started.DefinitionId,
                 started.DefinitionVersion,
                 started.InputFingerprint,
+                started.InputSchemaDigest,
                 request))
         {
             conflict = new InboxStartBindingConflict(
@@ -1758,6 +1760,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                  intent.DefinitionId,
                  intent.DefinitionVersion,
                  intent.WorkflowInputFingerprint,
+                 intent.WorkflowInputSchemaDigest,
                  request) ||
              intent.State == InboxStartIntentState.Poisoned))
         {
@@ -1780,7 +1783,9 @@ internal sealed class SqlServerWorkflowStateEngine :
         DefinitionId definitionId,
         DefinitionVersion definitionVersion,
         string inputFingerprint,
+        string? inputSchemaDigest,
         InboxStartOrDeliverAcceptance request) =>
+        inputSchemaDigest == request.Acceptance.Envelope.Route.WorkflowInputSchemaDigest &&
         definitionId.Equals(request.DefinitionId) &&
         definitionVersion.Equals(request.DefinitionVersion) &&
         string.Equals(inputFingerprint, request.WorkflowInputFingerprint, StringComparison.Ordinal);
@@ -1797,6 +1802,7 @@ internal sealed class SqlServerWorkflowStateEngine :
             if (intent.State == InboxStartIntentState.Poisoned ||
                 !intent.DefinitionId.Equals(operation.DefinitionId) ||
                 !intent.DefinitionVersion.Equals(operation.DefinitionVersion) ||
+                intent.WorkflowInputSchemaDigest != operation.InputSchemaDigest ||
                 !string.Equals(intent.WorkflowInputFingerprint, operation.InputFingerprint, StringComparison.Ordinal))
             {
                 return operation.IdempotencyKey;
@@ -1864,7 +1870,11 @@ internal sealed class SqlServerWorkflowStateEngine :
                      operation.DefinitionId,
                      operation.DefinitionVersion,
                      operation.DefinitionFingerprint,
-                     operation.InputFingerprint));
+                     operation.InputFingerprint)
+                {
+                    InputSchemaDigest = operation.InputSchemaDigest,
+                    ContractDigest = operation.ContractDigest
+                });
         }
     }
 

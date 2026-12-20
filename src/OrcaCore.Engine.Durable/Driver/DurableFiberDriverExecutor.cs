@@ -216,6 +216,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
             }
 
             var resumedEvent = ReadResumedEvent(
+                context.Processor.Definitions?.Contracts?.Set,
                 plan,
                 fiber,
                 ownedObligations,
@@ -321,7 +322,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             context.InstanceId.Value.ToString(),
                             definitionId.Value.ToString(),
                             definitionVersion.Value,
-                            resolved.Payload);
+                            resolved.Payload,
+                            WorkflowWireSchema.Digest(instruction.PublishPayloadType));
                         // Publication reads causation, but a later business step owns
                         // delivery. Retire the resume here only for a proven terminal tail.
                         var retire = consumedWaitId is not null && IsTerminalPublicationTail(instruction);

@@ -34,6 +34,10 @@ public static class StartOrDeliverInboxCertification
         accepted.Record.Envelope!.Payload.Should().Equal("event-payload-one"u8.ToArray());
         pending.Value.State.Should().Be(InboxStartIntentState.Pending);
         pending.Value.WorkflowInputPayload.Should().Equal(input);
+        pending.Value.WorkflowInputSchemaDigest.Should().Be(firstEvent.Route.WorkflowInputSchemaDigest);
+        var restored = (await fixture.InboxStore.GetByEventIdAsync(firstEvent.EventId, cancellationToken)).Value;
+        restored.Envelope!.PayloadSchemaDigest.Should().Be(firstEvent.PayloadSchemaDigest);
+        restored.Envelope.Route.WorkflowInputSchemaDigest.Should().Be(firstEvent.Route.WorkflowInputSchemaDigest);
         pending.Value.WorkflowInputPayload.Should().NotEqual(accepted.Record.Envelope.Payload,
             "workflow input and event payload are independent fixed-codec values");
 
@@ -70,6 +74,16 @@ public static class StartOrDeliverInboxCertification
         (await fixture.InboxStore.GetByEventIdAsync(conflictingEvent.EventId, cancellationToken))
             .HasValue.Should().BeFalse("a known incompatible binding rejects before event ownership");
 
+        var differentSchema = firstEvent with
+        {
+            EventId = EventId.Create(Guid.CreateVersion7().ToString()),
+            Route = firstEvent.Route with { WorkflowInputSchemaDigest = new string('c', 64) }
+        };
+        var mismatched = Acceptance(differentSchema, "same-bytes-other-schema", inputFingerprint);
+        (await fixture.InboxStore.AcceptStartOrDeliverAsync(mismatched, cancellationToken))
+            .Disposition.Should().Be(InboxAcceptanceCommitDisposition.StartConflict);
+        (await fixture.InboxStore.GetByEventIdAsync(differentSchema.EventId, cancellationToken)).HasValue.Should().BeFalse();
+
         var instanceId = InstanceId.Parse(Guid.CreateVersion7().ToString());
         var materialized = await fixture.EventStore.AppendAsync(
             new ProviderCommitBatch
@@ -85,6 +99,9 @@ public static class StartOrDeliverInboxCertification
                         definitionVersion,
                         "definition-fingerprint",
                         inputFingerprint)
+                    {
+                        InputSchemaDigest = firstEvent.Route.WorkflowInputSchemaDigest
+                    }
                 ],
                 OutboxRecords =
                 [
@@ -100,6 +117,10 @@ public static class StartOrDeliverInboxCertification
 
         var materializedIntent = await fixture.InboxStore.GetStartIntentAsync(startKey, cancellationToken);
         materializedIntent.Value.State.Should().Be(InboxStartIntentState.Materialized);
+        materializedIntent.Value.WorkflowInputSchemaDigest.Should().Be(firstEvent.Route.WorkflowInputSchemaDigest);
+        (await fixture.InboxStore.AcceptStartOrDeliverAsync(mismatched, cancellationToken))
+            .Disposition.Should().Be(InboxAcceptanceCommitDisposition.StartConflict);
+        (await fixture.InboxStore.GetByEventIdAsync(differentSchema.EventId, cancellationToken)).HasValue.Should().BeFalse();
         materializedIntent.Value.InstanceId.Should().Be(instanceId);
         materializedIntent.Value.DefinitionFingerprint.Should().Be("definition-fingerprint");
         foreach (var eventId in new[] { firstEvent.EventId, secondEvent.EventId })
@@ -290,6 +311,7 @@ public static class StartOrDeliverInboxCertification
             OccurredAt = DateTimeOffset.UnixEpoch,
             PayloadContentType = "application/vnd.orcacore.fixed+json;v=1",
             Payload = eventPayload,
+            PayloadSchemaDigest = new string('a', 64),
             Route = new DurableEventRouteEnvelope
             {
                 Kind = "start-or-deliver",
@@ -297,6 +319,7 @@ public static class StartOrDeliverInboxCertification
                 DefinitionVersion = definitionVersion,
                 StartIdempotencyKey = startKey,
                 WorkflowInputContentType = "application/vnd.orcacore.fixed+json;v=1",
+                WorkflowInputSchemaDigest = new string('b', 64),
                 WorkflowInputPayload = workflowInput
             }
         };

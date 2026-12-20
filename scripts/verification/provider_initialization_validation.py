@@ -5,15 +5,15 @@ import json
 import re
 import uuid
 
-DIGESTS = {'PostgreSql': 'dc63304945192953b2995a5a7b1abdee1aac2d7b5b6e1372fb3d1f9286c98763',
-           'SqlServer': 'c294b0889bf7d9ebf2e59c0bc3ba4ceb356d79e99556a39980d7346193108d84'}
+DIGESTS = {'PostgreSql': '9dadabe57e3c5d64c3c2d77f6ca0987cf36791c59be80e1b8a18a3bd7c7971f3',
+           'SqlServer': '2c2fc8802d74529069f04842901a42e3113b858bc94b3bebce238c5bb3934bde'}
 DIAGNOSTICS = {'PostgreSql': "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id.",
                'SqlServer': "Applied SQL Server migration '001_initial' has a different content digest."}
 # Independently reviewed native catalog semantics for the separately pinned 001 sources.
 # Generated SQL constraint names, namespace and unstable OIDs were normalized by the native
 # fixture; columns, constraints, ordered index membership and sequence ownership remain.
-CATALOGS = {'PostgreSql': '8c52e89f3ec908dfef4bb440fbb2b301e8d4347aa3a0b01b8f5cbf1c1a3ffb4b',
-            'SqlServer': '52fdcdc50b8f663cb9c3834ab45a93c31d04d8a1a6e9df9be655bad29a182203'}
+CATALOGS = {'PostgreSql': '70bffcbdd9b969e3ec6c601dec338fc3b61fcdd87dc3838a96567f042c6035d6',
+            'SqlServer': '50bf59212195a5ee9ac154d054e55e848fd4ef3b06f8920fc5b751aade43dff2'}
 
 
 def validate_work_frame(frame, sql, origin, binding, completed, require):
@@ -45,13 +45,26 @@ def validate_work_frame(frame, sql, origin, binding, completed, require):
         starts = [json.loads(r['payload']) for r in facts if r['event_type'] == 'WorkflowStartedEvent']
         require(rows('orcacore_stream_heads') == [{'instance_id': instance, 'stream_version': 3 if completed else 1}], 'P03 native W mismatch')
         fields = {'idempotencyKey': 'idempotency_key', 'instanceId': 'instance_id', 'definitionId': 'definition_id',
-                  'definitionVersion': 'definition_version', 'definitionFingerprint': 'definition_fingerprint', 'inputFingerprint': 'input_fingerprint'}
+                  'definitionVersion': 'definition_version', 'definitionFingerprint': 'definition_fingerprint', 'inputFingerprint': 'input_fingerprint',
+                  'inputSchemaDigest': 'input_schema_digest', 'contractDigest': 'contract_digest'}
         require(rows('orcacore_start_idempotency') == [{native: binding[field] for field, native in fields.items()}], 'P03 native start binding mismatch')
         checkpoints = rows('orcacore_checkpoints')
+    catalog = rows('orcacore_contract_bindings')
+    require(len(catalog) == 1, 'P03 workflow contract binding missing')
+    key = f"definition/{uuid.UUID(binding['definitionId']).hex}/{binding['definitionVersion']}".encode('utf-16-le')
+    record = json.loads(catalog[0]['canonical'])
+    require(base64.b64decode(catalog[0]['key_bytes']) == key and
+            base64.b64decode(catalog[0]['key_digest']) == hashlib.sha256(key).digest() and
+            record['plan'] == binding['definitionFingerprint'] and record['digest'] == binding['contractDigest'] ==
+            hashlib.sha256(json.dumps(record['manifest'], separators=(',', ':')).encode()).hexdigest(),
+            'P03 workflow catalog identity mismatch')
+    inputs = [v['schema'] for v in record['manifest']['values'] if v['path'] == 'root/input']
+    require(len(inputs) == 1 and hashlib.sha256(json.dumps(inputs[0], separators=(',', ':')).encode()).hexdigest() ==
+            binding['inputSchemaDigest'], 'P03 catalog input schema mismatch')
     expected_types = ['WorkflowStartedEvent', 'WorkflowCompletedEvent', 'WorkflowTerminalEvent'] if completed else ['WorkflowStartedEvent']
     require(types == expected_types and len(starts) == 1 and all(starts[0][key] == origin[key] for key in
         ['instanceId', 'eventId', 'commandId', 'causationId', 'definitionId', 'definitionVersion', 'definitionFingerprint',
-         'idempotencyKey', 'inputPayload', 'inputContentType', 'inputFingerprint']), 'P03 native origin/facts mismatch')
+         'idempotencyKey', 'inputPayload', 'inputContentType', 'inputFingerprint', 'inputSchemaDigest', 'contractDigest']), 'P03 native origin/facts mismatch')
     if completed:
         require(len(checkpoints) == 1 and checkpoints[0]['instanceId' if sql else 'instance_id'] == instance and
                 checkpoints[0]['streamVersion' if sql else 'stream_version'] == 3 and checkpoints[0]['status'] == (4 if sql else 'Completed'), 'P03 native terminal checkpoint mismatch')
@@ -90,7 +103,7 @@ def validate_initialization_output(text, provider, name, require):
         instance = str(uuid.UUID(data['instance'])); start = str(uuid.UUID(data['startEvent']))
         require(origin['instanceId'] == binding['instanceId'] == seed_binding['instanceId'] == instance and origin['eventId'] == start and
                 origin['idempotencyKey'] == binding['idempotencyKey'] == seed_binding['idempotencyKey'] == data['key'], 'P03 original start owner mismatch')
-        for field in ['definitionId', 'definitionVersion', 'definitionFingerprint', 'inputFingerprint']:
+        for field in ['definitionId', 'definitionVersion', 'definitionFingerprint', 'inputFingerprint', 'inputSchemaDigest', 'contractDigest']:
             require(origin[field] == binding[field] == seed_binding[field], 'P03 original start binding mismatch')
         require(origin['inputPayload'] == base64.b64encode(b'41').decode() and origin['inputFingerprint'] == hashlib.sha256(b'41').hexdigest().upper(), 'P03 original input mismatch')
         validate_work_frame(seed, sql, origin, seed_binding, False, require)
@@ -119,7 +132,7 @@ def validate_initialization_output(text, provider, name, require):
         schema, reference = data['schema'], data['reference']
         require(schema == reference and all(isinstance(v, list) for v in schema.values()), 'P03 native schema/reference mismatch')
         required = {'tables', 'columns', 'indexes', 'index_columns', 'identity', 'checks', 'foreign_keys'} if sql else {'tables', 'columns', 'constraints', 'indexes', 'sequences'}
-        require(set(schema) == required and len(schema['tables']) == (10 if sql else 30) and len(schema['columns']) > 40 and
+        require(set(schema) == required and len(schema['tables']) == (11 if sql else 30) and len(schema['columns']) > 40 and
                 len(schema['indexes']) >= (7 if sql else 28), 'P03 incomplete native schema')
         require(hashlib.sha256(json.dumps(schema, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == CATALOGS[provider],
                 'P03 reviewed native catalog differs')

@@ -151,7 +151,7 @@ public sealed class DagTurnQueueCertificationTests
         Assert.Equal(DagNodeStateV1.Ready, run.Nodes[2].State);
         Assert.Equal(run.Graph.RunInputContractKey, bridge.InstallRunInput(run.Graph.Definition, typeof(int)));
         var binding = new DurableDagWorkflowBindingV1(workflow.DefinitionId, workflow.DefinitionVersion,
-            workflow.DefinitionFingerprint, typeof(int), typeof(int));
+            ProviderCertification.DagRunCertification.ChildFingerprint(workflow), typeof(int), typeof(int));
         var node = new DurableDagNodeContractV1(new(run.RunId, 2), binding, []);
         var input = new DurableDagMappedInputV1(42, typeof(int));
         var receipt = await bridge.PrepareMappingAsync(node, input, false, token);

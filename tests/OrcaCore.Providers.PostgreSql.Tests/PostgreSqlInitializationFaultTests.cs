@@ -13,7 +13,7 @@ namespace OrcaCore.Providers.PostgreSql.Tests;
 [Trait(Traits.Container, "PostgreSql")]
 public sealed class PostgreSqlInitializationFaultTests
 {
-    private const string ReviewedDigest = "dc63304945192953b2995a5a7b1abdee1aac2d7b5b6e1372fb3d1f9286c98763";
+    private const string ReviewedDigest = "9dadabe57e3c5d64c3c2d77f6ca0987cf36791c59be80e1b8a18a3bd7c7971f3";
     [Fact]
     public async Task AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork()
     {

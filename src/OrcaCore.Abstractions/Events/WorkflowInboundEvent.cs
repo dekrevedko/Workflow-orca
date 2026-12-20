@@ -25,6 +25,11 @@ public abstract record WorkflowEventRoute
         StartIdempotencyKey StartIdempotencyKey,
         TInput WorkflowInput) : WorkflowEventRoute, IWorkflowEventRouteNormalizer
     {
+        DefinitionId IWorkflowEventRouteNormalizer.DefinitionId => DefinitionId;
+        DefinitionVersion IWorkflowEventRouteNormalizer.DefinitionVersion => DefinitionVersion;
+        StartIdempotencyKey IWorkflowEventRouteNormalizer.StartIdempotencyKey => StartIdempotencyKey;
+        Type IWorkflowEventRouteNormalizer.InputType => typeof(TInput);
+
         void IWorkflowEventRouteNormalizer.Validate()
         {
             ArgumentNullException.ThrowIfNull(DefinitionId);
@@ -245,6 +250,11 @@ public abstract record WorkflowEventAcceptanceResult
 
 internal interface IWorkflowEventRouteNormalizer
 {
+    DefinitionId DefinitionId { get; }
+    DefinitionVersion DefinitionVersion { get; }
+    StartIdempotencyKey StartIdempotencyKey { get; }
+    Type InputType { get; }
+
     void Validate();
 
     WorkflowEventRoute Normalize(out byte[] bytes);

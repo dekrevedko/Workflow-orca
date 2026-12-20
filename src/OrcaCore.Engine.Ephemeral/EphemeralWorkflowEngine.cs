@@ -25,6 +25,7 @@ namespace OrcaCore.Engine.Ephemeral;
 internal sealed class EphemeralWorkflowEngine : IDisposable
 {
     private readonly ConcurrentDictionary<DefinitionKey, RegisteredDefinition> definitions = [];
+    internal OrcaCore.Core.Compilation.WorkflowContractSet Contracts { get; } = new();
     private readonly InstanceExecutionLane executionLane;
     private readonly ResourceGovernanceCoordinator governance;
     private readonly EphemeralRetentionCoordinator retention;
@@ -253,6 +254,11 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
 
         var plan = (global::OrcaCore.Core.Compilation.CompiledWorkflowPlan)
             WorkflowDefinitionRuntime.GetPlan(definition);
+        if (Contracts.Bind([new global::OrcaCore.Core.Compilation.WorkflowContractCandidate(
+            definition.DefinitionId.Value, definition.DefinitionVersion.Value, plan.Fingerprint, plan.Contracts)])
+            is { } mismatch)
+            throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.DefinitionException(
+                mismatch.Diagnostic);
         var registered = new RegisteredDefinition(
             definition,
             definition.DefinitionVersion,
@@ -416,7 +422,8 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                         yieldContinuationScheduler,
                         committed => CommitSnapshot(committed),
                         options,
-                        serviceProvider);
+                        serviceProvider,
+                        Contracts);
                     instance = await adapter.RunAsync(
                         definition,
                         input,

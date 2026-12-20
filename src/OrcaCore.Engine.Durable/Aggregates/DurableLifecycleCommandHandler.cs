@@ -36,6 +36,8 @@ internal static class DurableLifecycleCommandHandler
                 IdempotencyKey = command.IdempotencyKey,
                 DefinitionFingerprint = command.DefinitionFingerprint,
                 InputFingerprint = command.InputFingerprint,
+                InputSchemaDigest = command.InputSchemaDigest,
+                ContractDigest = command.ContractDigest,
                 InputContentType = command.InputContentType,
                 InputPayload = command.InputPayload
             }

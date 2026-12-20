@@ -15,7 +15,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
     {
         var binding = envelope.PlanBinding;
         if (binding.CompilerFormatVersion != plan.FormatVersion || binding.CompilerProfileId != plan.CompilerProfileId ||
-            binding.PlanFingerprint != plan.Fingerprint || lease.AuthoredPath is not { } path ||
+            binding.PlanFingerprint != plan.Fingerprint || binding.ContractDigest != plan.Contracts.Digest ||
+            lease.AuthoredPath is not { } path ||
             lease.ProtectionToken is null || lease.LeasePhase is not (
                 nameof(DurableLeaseObligationPhase.Held) or nameof(DurableLeaseObligationPhase.ReviewMarked)))
             return false;

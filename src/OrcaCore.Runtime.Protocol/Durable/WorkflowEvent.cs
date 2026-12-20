@@ -83,6 +83,12 @@ public sealed record WorkflowStartedEvent : WorkflowEvent
     /// </summary>
     public string? InputFingerprint { get; init; }
 
+    /// <summary>Gets the schema frozen alongside the submitted input bytes.</summary>
+    public string? InputSchemaDigest { get; init; }
+
+    /// <summary>Identifies the exact role-labelled contract at admission.</summary>
+    public string? ContractDigest { get; init; }
+
     /// <summary>
     /// Gets the content type of the serialized start input, when the driver started the instance.
     /// </summary>

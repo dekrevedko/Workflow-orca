@@ -319,13 +319,15 @@ public sealed class FacadeHostingInfrastructureGuards
         definitionSource.Should().Contain("instruction.StaticLeaseRequest");
         facadeSource.Should().NotContain("GetProperty(\"Kind\")");
         facadeSource.Should().NotContain("GetProperty(\"StaticLeaseRequest\")");
-        hostingPumpSource.Should().Contain("DurableContractAdapter.WorkflowOutboundEvent(data)");
+        hostingPumpSource.Should().Contain("DurableContractAdapter.WorkflowOutboundEvent(data, writer)");
         hostingPumpSource.Should().NotContain("BindingFlags.NonPublic");
         hostingPumpSource.Should().NotContain("ConstructorInfo");
         applicationFactorySource.Should().Contain("new WorkflowOutboundEvent(");
         applicationFactorySource.Should().NotContain("ConstructorCache<");
         applicationFactorySource.Should().NotContain("BindingFlags.NonPublic");
-        applicationFactorySource.Should().Contain("TypedWorkflowEventContractFactories.GetOrAdd");
+        applicationFactorySource.Should().NotContain("Type.GetType(");
+        applicationFactorySource.Should().NotContain(".MakeGenericType(");
+        hostingPumpSource.Should().Contain("resolveWriter(data.EventName, data.EventContractVersion)");
     }
 
     private static int CountDeclaredMethods(string source, string typeName, string methodName)

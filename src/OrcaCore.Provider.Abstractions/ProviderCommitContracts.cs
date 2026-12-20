@@ -12,6 +12,7 @@ namespace OrcaCore.Abstractions.Providers;
 /// </summary>
 public sealed record ProviderCommitBatch
 {
+    [JsonIgnore] internal WorkflowCatalogEntry? WaitContract { get; init; }
     [JsonIgnore] internal bool? OwnerCleanupPending { get; init; }
     [JsonIgnore] internal ExecutionGrant? Owner { get; init; }
     [JsonIgnore] internal DateTimeOffset? OwnerDeadline { get; init; }
@@ -85,7 +86,14 @@ public sealed record StartIdempotencyWrite(
     DefinitionId DefinitionId,
     DefinitionVersion DefinitionVersion,
     string DefinitionFingerprint,
-    string InputFingerprint);
+    string InputFingerprint)
+{
+    /// <summary>References the declared wire schema separately from the input bytes.</summary>
+    public string? InputSchemaDigest { get; init; }
+
+    /// <summary>References the admitted definition manifest independently of the plan.</summary>
+    public string? ContractDigest { get; init; }
+}
 
 /// <summary>
 /// Describes the result of a successful append.

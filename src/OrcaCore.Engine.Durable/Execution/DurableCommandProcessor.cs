@@ -390,7 +390,7 @@ internal sealed class DurableCommandProcessor
         ArgumentNullException.ThrowIfNull(command);
         return RunInLaneAsync(
             command.InstanceId,
-            aggregate => aggregate.DecideWaitRegistered(command),
+            aggregate => aggregate.DecideWaitRegistered(command) with { WaitContract = command.WaitContract },
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion);
     }
@@ -953,7 +953,7 @@ internal sealed class DurableCommandProcessor
 
         var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
         var binding = envelope.PlanBinding;
-        var executor = Definitions?.ResolveExecutor(binding.DefinitionId, binding.DefinitionVersion, binding.PlanFingerprint);
+        var executor = Definitions?.ResolveExecutor(binding.DefinitionId, binding.DefinitionVersion, binding.PlanFingerprint, binding.ContractDigest);
         var preserveHolderKeys = new HashSet<string>(StringComparer.Ordinal);
         var queuedCancellations = new List<DurableQueuedResourceCancellation>();
         var obligations = envelope.OwnedObligations
@@ -1105,7 +1105,8 @@ internal sealed class DurableCommandProcessor
             }
 
             // Stage 2: load and guard the optimistic stream version.
-            var aggregate = await aggregateLoader.LoadAsync(instanceId, cancellationToken).ConfigureAwait(false);
+            var loaded = await aggregateLoader.LoadCommandStateAsync(instanceId, cancellationToken).ConfigureAwait(false);
+            var aggregate = loaded.Aggregate;
             if (aggregate.IsTerminal) runtime.Admissions.ObserveTerminal(instanceId);
             if (GuardExpectedVersion(aggregate, expectedVersion) is { } conflictResult)
             {
@@ -1123,6 +1124,15 @@ internal sealed class DurableCommandProcessor
             // Stage 3: decide and commit (one atomic durable commit per command).
             var activeWaitsById = aggregate.Snapshot.ActiveWaits.ToDictionary(wait => wait.WaitId);
             var decision = await decide(aggregate, cancellationToken).ConfigureAwait(false);
+
+            if (inboxDelivery is not null && Definitions?.Contracts is not null &&
+                decision.Events.OfType<WorkflowWaitMatchedEvent>().FirstOrDefault() is { } matched &&
+                !DurableWaitPayloadProof.CanMatch(Definitions, loaded, matched, inboxDelivery.Envelope))
+                return await CompleteWithoutCommitAsync(instanceId,
+                    new DurableCommandResult(DurableCommandOutcome.Conflict,
+                        "No matching reader for the persisted wait proof.", aggregate.StreamVersion),
+                    inboxDelivery.EventId, commandType, stopwatch, activity, inboxDuplicate: false, cancellationToken)
+                    .ConfigureAwait(false);
 
             if (decision.DeferredReason is { } reason)
                 return await CompleteWithoutCommitAsync(instanceId,

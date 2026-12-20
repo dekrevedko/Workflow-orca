@@ -18,6 +18,17 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         CorrelationId correlationId,
         CancellationToken cancellationToken)
     {
+        ContractMismatch? mismatch = null;
+        using var registration = contracts?.PrepareWait(eventContract, out mismatch);
+        if (mismatch is not null)
+        {
+            var error = global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter
+                .DefinitionException(mismatch.Diagnostic);
+            if (!instance.Lifetime.IsAccepted) throw error;
+            FailExecutionBoundary(state, fiber, instruction, instance, error);
+            return activeExecution!;
+        }
+
         var advanced = Advance(plan, state, fiber, instruction);
         var advancedFiber = advanced.Fibers[fiber.Id];
         if (instance.Status == global::OrcaCore.WorkflowInstanceStatus.Running)
@@ -81,6 +92,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
                 fiber.Id,
                 requeueSelected: false)
         };
+        if (registration is not null) instance.Lifetime.PublishReader(registration);
         await instance.MatchPendingEventAsync(
             runtimeWait,
             timeProvider.GetUtcNow(),

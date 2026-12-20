@@ -9,7 +9,9 @@ internal static class ResumedPayloadBinding
     private const string Prefix = "orcacore-resume-payload-v1:";
     private const string None = Prefix + "none";
 
-    internal static string For(WorkflowEventContract contract) => contract.BoundPayloadType is { } type
+    internal static string For(WorkflowEventContract contract) => ForType(contract.BoundPayloadType);
+
+    internal static string ForType(Type? type) => type is not null
         ? Prefix + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(type.AssemblyQualifiedName
             ?? throw new InvalidOperationException("A durable payload requires a nominal deployed type identity."))))
         : None;

@@ -188,6 +188,7 @@ public sealed class ColdRecoveryTests
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>();
         builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
+        builder.Services.AddOrcaCoreEventReader(WorkflowEventContract.Create(EventName.Create("resume"), EventContractVersion.Initial));
         builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions()).AddWorkflow(flow);
         return builder.Build();
     }

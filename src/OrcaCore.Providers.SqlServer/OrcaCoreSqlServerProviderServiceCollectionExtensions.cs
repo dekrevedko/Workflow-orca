@@ -70,6 +70,7 @@ public static class OrcaCoreSqlServerProviderServiceCollectionExtensions
 
         var providerPorts = new[]
         {
+            typeof(IWorkflowContractCatalog),
             typeof(IWorkflowEventStore),
             typeof(IWorkflowInboxStore),
             typeof(IWorkflowStartIdempotencyStore),
@@ -105,6 +106,8 @@ public static class OrcaCoreSqlServerProviderServiceCollectionExtensions
             provider.GetRequiredService<SqlServerStateDocumentStore>()));
         services.TryAddSingleton(provider => new SqlServerResourceGovernanceStore(
             provider.GetRequiredService<SqlServerStateDocumentStore>()));
+        services.TryAddSingleton<IWorkflowContractCatalog>(provider =>
+            provider.GetRequiredService<SqlServerWorkflowStore>());
         services.TryAddSingleton<IWorkflowEventStore>(provider =>
             provider.GetRequiredService<SqlServerWorkflowStore>());
         services.TryAddSingleton<IWorkflowInboxStore>(provider =>

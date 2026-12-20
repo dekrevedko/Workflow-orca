@@ -26,6 +26,11 @@ internal sealed class DurableStartService(DurableCommandProcessor commandProcess
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        request = request with
+        {
+            ContractDigest = commandProcessor.Definitions?.ResolveBinding(
+                request.DefinitionId, request.DefinitionVersion)?.ContractDigest
+        };
         Admission entry;
         lock (gate)
         {
@@ -64,6 +69,8 @@ internal sealed class DurableStartService(DurableCommandProcessor commandProcess
                         IdempotencyKey = request.IdempotencyKey,
                         DefinitionFingerprint = request.DefinitionFingerprint,
                         InputFingerprint = request.InputFingerprint,
+                        InputSchemaDigest = request.Input?.SchemaDigest,
+                        ContractDigest = request.ContractDigest,
                         InputContentType = request.Input?.ContentType,
                         InputPayload = request.Input?.Payload
                     },
@@ -147,6 +154,7 @@ internal sealed class DurableStartService(DurableCommandProcessor commandProcess
         return intent.State == InboxStartIntentState.Poisoned ||
                !intent.DefinitionId.Equals(request.DefinitionId) ||
                !intent.DefinitionVersion.Equals(request.DefinitionVersion) ||
+               intent.WorkflowInputSchemaDigest != request.Input?.SchemaDigest ||
                !string.Equals(
                    intent.WorkflowInputFingerprint,
                    request.InputFingerprint,
@@ -163,6 +171,8 @@ internal sealed class DurableStartService(DurableCommandProcessor commandProcess
                    existing.DefinitionFingerprint,
                    request.DefinitionFingerprint,
                    StringComparison.Ordinal) &&
+               existing.InputSchemaDigest == request.Input?.SchemaDigest &&
+               existing.ContractDigest == request.ContractDigest &&
                string.Equals(existing.InputFingerprint, request.InputFingerprint, StringComparison.Ordinal);
     }
 
@@ -176,7 +186,11 @@ internal sealed class DurableStartService(DurableCommandProcessor commandProcess
             request.DefinitionId,
             request.DefinitionVersion,
             request.DefinitionFingerprint,
-            request.InputFingerprint);
+            request.InputFingerprint)
+        {
+            InputSchemaDigest = request.Input?.SchemaDigest,
+            ContractDigest = request.ContractDigest
+        };
     }
 }
 
@@ -187,7 +201,10 @@ internal sealed record StartOrGetRequest(
     string DefinitionFingerprint,
     string InputFingerprint,
     SerializedPayload? Input,
-    DateTimeOffset RequestedAt);
+    DateTimeOffset RequestedAt)
+{
+    internal string? ContractDigest { get; init; }
+}
 
 internal sealed record StartOrGetResult(
     InstanceId? InstanceId,

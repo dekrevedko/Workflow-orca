@@ -26,7 +26,8 @@ internal sealed class OrcaCoreWorkflowEventOutboxPumpHostedService(
             services.GetRequiredService<IWorkflowOutboxStore>(),
             dispatcher,
             services.GetService<IOutboxPumpObserver>(),
-            timeProvider);
+            timeProvider,
+            services.GetRequiredService<Engine.Durable.Definitions.DurableContractBindings>().ResolveWriter);
         var value = options.Value;
         value.Validate();
         var failureBoundary = new HostedServiceFailureBoundary(

@@ -96,6 +96,9 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         lock (gate)
         {
+            if (batch.WaitContract is { } contract &&
+                contracts.TryGetValue(contract.Key, out var prior) && prior != contract.Canonical)
+                return Task.FromResult(EventStoreConflict.WaitContractMismatch());
             if (dagRuns.ContainsKey(batch.StreamId.InstanceId.Value))
                 return Task.FromResult(global::OrcaCore.Abstractions.Providers.Dag.Internal.DagRunStoreRules.Failure(
                     "DAG_INTEGRITY_CONFLICT", "DAG run owns this aggregate identity"));
@@ -208,6 +211,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 checkpoints[checkpoint.InstanceId] = CloneCheckpointWrite(checkpoint);
             }
 
+            if (batch.WaitContract is { } binding) contracts.TryAdd(binding.Key, binding.Canonical);
             return Task.FromResult(Result<AppendEventsResult>.Success(
                 new AppendEventsResult(new StreamVersion(stream.Count))));
         }
@@ -402,6 +406,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                     request.WorkflowInputFingerprint,
                     started is null ? InboxStartIntentState.Pending : InboxStartIntentState.Materialized)
                 {
+                    WorkflowInputSchemaDigest = request.Acceptance.Envelope.Route.WorkflowInputSchemaDigest,
                     InstanceId = started?.InstanceId,
                     DefinitionFingerprint = started?.DefinitionFingerprint
                 };
@@ -1653,6 +1658,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 started.DefinitionId,
                 started.DefinitionVersion,
                 started.InputFingerprint,
+                started.InputSchemaDigest,
                 request))
         {
             conflict = new InboxStartBindingConflict(
@@ -1671,6 +1677,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                  intent.DefinitionId,
                  intent.DefinitionVersion,
                  intent.WorkflowInputFingerprint,
+                 intent.WorkflowInputSchemaDigest,
                  request) ||
              intent.State == InboxStartIntentState.Poisoned))
         {
@@ -1693,7 +1700,9 @@ internal sealed partial class InMemoryWorkflowProvider :
         DefinitionId definitionId,
         DefinitionVersion definitionVersion,
         string inputFingerprint,
+        string? inputSchemaDigest,
         InboxStartOrDeliverAcceptance request) =>
+        inputSchemaDigest == request.Acceptance.Envelope.Route.WorkflowInputSchemaDigest &&
         definitionId.Equals(request.DefinitionId) &&
         definitionVersion.Equals(request.DefinitionVersion) &&
         string.Equals(inputFingerprint, request.WorkflowInputFingerprint, StringComparison.Ordinal);
@@ -1710,6 +1719,7 @@ internal sealed partial class InMemoryWorkflowProvider :
             if (intent.State == InboxStartIntentState.Poisoned ||
                 !intent.DefinitionId.Equals(operation.DefinitionId) ||
                 !intent.DefinitionVersion.Equals(operation.DefinitionVersion) ||
+                intent.WorkflowInputSchemaDigest != operation.InputSchemaDigest ||
                 !string.Equals(intent.WorkflowInputFingerprint, operation.InputFingerprint, StringComparison.Ordinal))
             {
                 return operation.IdempotencyKey;
@@ -1777,7 +1787,11 @@ internal sealed partial class InMemoryWorkflowProvider :
                      operation.DefinitionId,
                      operation.DefinitionVersion,
                      operation.DefinitionFingerprint,
-                     operation.InputFingerprint));
+                     operation.InputFingerprint)
+                {
+                    InputSchemaDigest = operation.InputSchemaDigest,
+                    ContractDigest = operation.ContractDigest
+                });
         }
     }
 

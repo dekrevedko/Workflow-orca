@@ -17,7 +17,8 @@ internal static class DurableEventEnvelopeFingerprint
             envelope.OccurredAt,
             envelope.Route,
             envelope.PayloadContentType,
-            envelope.Payload);
+            envelope.Payload,
+            envelope.PayloadSchemaDigest);
     }
 
     internal static string Create(
@@ -29,7 +30,8 @@ internal static class DurableEventEnvelopeFingerprint
         DateTimeOffset occurredAt,
         DurableEventRouteEnvelope? route,
         string? payloadContentType,
-        byte[]? payload)
+        byte[]? payload,
+        string? payloadSchemaDigest = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(eventName);
         if (eventContractVersion <= 0)
@@ -51,7 +53,8 @@ internal static class DurableEventEnvelopeFingerprint
                 occurredAt.ToUniversalTime(),
                 route is null ? null : NormalizeRoute(route),
                 payloadContentType,
-                payload),
+                payload,
+                payloadSchemaDigest),
             typeof(NormalizedEnvelope));
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(normalized));
     }
@@ -65,7 +68,8 @@ internal static class DurableEventEnvelopeFingerprint
         DateTimeOffset OccurredAt,
         NormalizedRoute? Route,
         string? PayloadContentType,
-        byte[]? Payload);
+        byte[]? Payload,
+        string? PayloadSchemaDigest);
 
     private static NormalizedRoute NormalizeRoute(DurableEventRouteEnvelope route)
     {
@@ -78,7 +82,8 @@ internal static class DurableEventEnvelopeFingerprint
             route.DefinitionVersion?.Value,
             route.StartIdempotencyKey,
             route.WorkflowInputContentType,
-            route.WorkflowInputPayload);
+            route.WorkflowInputPayload,
+            route.WorkflowInputSchemaDigest);
     }
 
     private sealed record NormalizedRoute(
@@ -88,5 +93,6 @@ internal static class DurableEventEnvelopeFingerprint
         int? DefinitionVersion,
         string? StartIdempotencyKey,
         string? WorkflowInputContentType,
-        byte[]? WorkflowInputPayload);
+        byte[]? WorkflowInputPayload,
+        string? WorkflowInputSchemaDigest);
 }

@@ -121,7 +121,7 @@ internal sealed class DurableDagMappingReader(DurableDagRunStore store,
             throw new InvalidDataException("DAG mapping workflow binding differs from the persisted plan.");
         var installed = workflows.ResolveDagBinding(binding.DefinitionId, binding.DefinitionVersion)
             ?? throw new DurableDagDefinitionUnavailableException();
-        if (installed.Fingerprint != binding.Fingerprint || installed.InputType != supplied.InputType ||
+        if (installed.ChildFingerprint != binding.Fingerprint || installed.InputType != supplied.InputType ||
             installed.OutputType != supplied.OutputType || persisted.InputContractKey != DurableDagWire.ChildInputKey(binding) ||
             persisted.OutputContractKey != (installed.OutputType is null ? null : DurableDagWire.ChildOutputKey(binding)))
             throw new InvalidDataException("DAG mapping workflow type differs from the installed binding.");

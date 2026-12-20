@@ -15,6 +15,15 @@ begin
 end;
 
 
+if object_id(N'{{schema}}.[orcacore_contract_bindings]', N'U') is null
+begin
+    create table {{schema}}.[orcacore_contract_bindings] (
+        key_digest binary(32) not null primary key,
+        key_bytes varbinary(max) not null,
+        canonical nvarchar(max) not null
+    );
+end;
+
 -- DAG run aggregate: complete first-create schema; no runtime upgrade path.
 if object_id(N'{{schema}}.[dag_runs]', N'U') is null
 begin

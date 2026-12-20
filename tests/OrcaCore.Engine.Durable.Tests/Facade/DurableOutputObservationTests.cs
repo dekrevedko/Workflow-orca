@@ -414,6 +414,7 @@ public sealed class DurableOutputObservationTests : IDisposable
         services.AddSingleton(storage.GetRequiredService<IWorkflowOutboxStore>());
         services.AddSingleton(storage.GetRequiredService<IWorkflowStartIdempotencyStore>());
         services.AddSingleton(projections);
+        services.AddOrcaCoreEventReader(approval);
         services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
         {
             StructuredExecution = new StructuredExecutionHostOptions

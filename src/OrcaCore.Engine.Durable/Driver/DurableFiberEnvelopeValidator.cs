@@ -54,6 +54,11 @@ internal static class DurableFiberEnvelopeValidator
                 $"registered fingerprint '{plan.Fingerprint}'.");
         }
 
+        if (envelope.PlanBinding.ContractDigest != plan.Contracts.Digest)
+        {
+            return Invalid("SFE-BIND-005", "Checkpoint contract does not match the registered role-labelled manifest.");
+        }
+
         return new DurableFiberEnvelopeValidation(true, null, null);
     }
 

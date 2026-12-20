@@ -54,6 +54,15 @@ internal sealed class DurableWorkflowEventIngressCore(
             return classified;
         }
 
+        runtime.EnsureCatalogInstalled();
+        if (runtime.Contracts is { } contracts && !contracts.CanRead(inboundEvent.EventContract))
+        {
+            // An identical delivery may have committed on another host during validation.
+            prior = await inboxStore.GetByEventIdAsync(inboundEvent.EventId, cancellationToken).ConfigureAwait(false);
+            if (prior.HasValue) return ClassifyExisting(prior.Value, normalized.Fingerprint);
+            throw new NotSupportedException("No trusted local reader for this event contract and payload.");
+        }
+
         return inboundEvent.Route switch
         {
             WorkflowEventRoute.Direct direct => await AcceptDirectAsync(

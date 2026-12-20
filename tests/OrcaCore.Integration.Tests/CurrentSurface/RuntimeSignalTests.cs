@@ -119,6 +119,8 @@ public sealed class RuntimeSignalTests
         }
         var id = DefinitionId.New();
         var payment = WorkflowEventContract<int>.Create(EventName.Create("payment"), EventContractVersion.Initial);
+        var receiptSignal = WorkflowEventContract.Create(EventName.Create("receipt"), EventContractVersion.Initial);
+        builder.Services.AddOrcaCoreEventReader(receiptSignal);
         var key = CorrelationId.Create("order");
         var flow = Workflow.Durable<int>(id, DefinitionVersion.Initial).Init<int>(s => s)
             .Wait(payment, _ => key).End(s => s.Value).Build();
@@ -141,7 +143,7 @@ public sealed class RuntimeSignalTests
         // Concurrent acceptance can observe the duplicate in the provider commit
         // instead of the prior-event lookup. No active wait consumes this message.
         var receipt = WorkflowInboundEvent.Create(
-            WorkflowEventContract.Create(EventName.Create("receipt"), EventContractVersion.Initial),
+            receiptSignal,
             EventId.Create("receipt"), key, null, DateTimeOffset.UnixEpoch, new WorkflowEventRoute.Correlation(id));
         var admissions = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => ingress.AcceptAsync(receipt, ct).AsTask()));
         Assert.Single(admissions.OfType<WorkflowEventAcceptanceResult.Accepted>());

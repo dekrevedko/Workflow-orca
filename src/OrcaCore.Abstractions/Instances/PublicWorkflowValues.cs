@@ -33,6 +33,15 @@ public sealed class DefinitionFingerprint : IEquatable<DefinitionFingerprint>
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonicalStructure)));
     }
 
+    // Child coordinates use the same versioned hash recipe at authoring and recovery.
+    // The workflow's own public fingerprint continues to describe only its structure.
+    internal static DefinitionFingerprint ForDagChild(string structure, string? contractDigest)
+    {
+        if (string.IsNullOrWhiteSpace(structure) || string.IsNullOrWhiteSpace(contractDigest))
+            throw new InvalidDataException("DAG child binding requires both plan and contract proofs.");
+        return new(ComputeCanonicalHash($"orcacore-dag-child-binding-v1\n{structure}\n{contractDigest}\n"));
+    }
+
     /// <summary>Gets the opaque canonical fingerprint value.</summary>
     public string Value { get; }
 

@@ -30,6 +30,8 @@ internal sealed record DurableDecision
 
     internal bool EvictAfterCommit { get; }
 
+    internal WorkflowCatalogEntry? WaitContract { get; init; }
+
     internal bool HasScopedReservation { get; init; }
 
     internal string? DeferredReason { get; init; }
@@ -69,6 +71,10 @@ internal sealed record DurableAggregateSnapshot(
     /// Gets the serialized start input content type, when the driver started the instance.
     /// </summary>
     internal string? StartInputContentType { get; init; }
+
+    internal string? StartInputSchemaDigest { get; init; }
+    internal string? StartContractDigest { get; init; }
+    internal string? StartPlanFingerprint { get; init; }
 
     /// <summary>
     /// Gets the serialized start input, when the driver started the instance.
@@ -326,6 +332,8 @@ internal sealed record DurableWaitRegisteredCommand(
     public IReadOnlyList<TimerId> CancelTimerIds { get; init; } = [];
 
     /// <summary>Gets the provider snapshot serialized with this wait registration.</summary>
+    internal WorkflowCatalogEntry? WaitContract { get; init; }
+
     public InboxMatchSnapshot? InboxMatch { get; init; }
 }
 
