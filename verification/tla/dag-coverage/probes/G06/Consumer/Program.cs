@@ -47,6 +47,8 @@ var services = new ServiceCollection();
 if (settings.Provider == "PostgreSQL") services.AddOrcaCorePostgreSqlDurableProvider(new(connection, "public"));
 else if (settings.Provider == "SQLServer") services.AddOrcaCoreSqlServerDurableProvider(new(connection, "dbo"));
 else throw new InvalidOperationException("unknown provider");
+// The signal-only wait does not declare a wire schema for ingress.
+services.AddOrcaCoreEventReader(release);
 services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
 {
     StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },
@@ -91,8 +93,8 @@ try
                     Check.That(state.InstanceId.Equals(child) && state.DefinitionId.Equals(workflows.DefinitionId) &&
                         state.DefinitionVersion.Equals(workflows.DefinitionVersion) &&
                         state.DefinitionFingerprint.Equals(workflows.DefinitionFingerprint), "child workflow binding");
-                    Check.That(state.ActiveWaits.Count == 1 && state.ActiveWaits[0].EventContract.Equals(release) &&
-                        state.ActiveWaits[0].CorrelationId.Equals(CorrelationId.Create(settings.Nonce + "-" + input)), "exact parked event wait");
+                    Check.That(state.ActiveWaits.Count == 1 && release.Equals(state.ActiveWaits[0].EventContract) &&
+                        CorrelationId.Create(settings.Nonce + "-" + input).Equals(state.ActiveWaits[0].CorrelationId), "exact parked event wait");
                     return state;
                 }
                 }
@@ -173,7 +175,9 @@ try
                 conflict.AttemptedInputFingerprint.Value == Check.Hash(JsonSerializer.SerializeToUtf8Bytes(99)).ToUpperInvariant(), "exact conflict coordinates/fingerprints");
             var child = await ParkedAsync(a, 40); var wait = child.ActiveWaits.Single();
             var inbound = WorkflowInboundEvent.Create(
-                wait.EventContract, EventId.Create(Guid.NewGuid().ToString("D")), wait.CorrelationId, null, DateTimeOffset.UtcNow,
+                release, EventId.Create(Guid.NewGuid().ToString("D")),
+                wait.CorrelationId ?? throw new InvalidOperationException("Parked G06 release requires a correlation ID."),
+                null, DateTimeOffset.UtcNow,
                 new WorkflowEventRoute.Direct(child.InstanceId));
             var accepted = await provider.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(inbound, token);
             Check.That(accepted is WorkflowEventAcceptanceResult.Accepted, "public direct ingress accepted");

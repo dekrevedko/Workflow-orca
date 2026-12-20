@@ -38,9 +38,14 @@ ConfigureProvider(builder.Services);
 builder.Services.AddSingleton(settings);
 builder.Services.AddSingleton(recorder);
 var definition = Recipe.Create();
-if (role == "ingress") builder.Services.AddOrcaCoreDurableEventIngress();
+if (role == "ingress")
+{
+    builder.Services.AddOrcaCoreEventReader(Contracts.Inbound);
+    builder.Services.AddOrcaCoreDurableEventIngress();
+}
 else
 {
+    builder.Services.AddOrcaCoreEventWriter(Contracts.Outbound);
     builder.Services.AddTransient<Consume>();
     builder.Services.AddSingleton<IWorkflowEventDispatcher>(recorder);
     if (role == "recover") builder.Services.AddSingleton<IMessageDispatcher>(recorder);

@@ -131,6 +131,8 @@ public sealed class Journey(Settings settings, CancellationToken token)
             .AcquireResources(Request(), scope => scope.Then<StepB>())
             .End(s => new Done(s.Value.Result)).Build();
         builder.Services.AddSingleton(new StepA(a)); builder.Services.AddSingleton(new StepB(b));
+        builder.Services.AddOrcaCoreEventReader(WorkflowEventContract.Create(
+            EventName.Create("ResourcePoolGranted"), EventContractVersion.Initial));
         builder.Services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
         {
             StructuredExecution = new StructuredExecutionHostOptions
