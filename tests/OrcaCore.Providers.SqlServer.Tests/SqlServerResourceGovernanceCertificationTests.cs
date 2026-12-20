@@ -144,6 +144,60 @@ public sealed class SqlServerResourceGovernanceCertificationTests :
     }
 
     [Fact]
+    public async Task QueuedGovernanceWriterDoesNotReserveASecondConnectionAndCanCancel()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var partition = ResourceGovernancePartitionId.Create("queued-writer");
+        var connectionString = new SqlConnectionStringBuilder(container.ConnectionString)
+        {
+            ApplicationName = schema, Pooling = true, MaxPoolSize = 2
+        }.ConnectionString;
+        var documents = new SqlServerStateDocumentStore(connectionString, schema);
+        await documents.InitializeAsync(token);
+        var writer = new SqlServerResourceGovernanceStore(documents);
+
+        // Warm both slots so the probe measures contention, not login time.
+        await using (var a = new SqlConnection(documents.ConnectionString))
+        await using (var b = new SqlConnection(documents.ConnectionString))
+        {
+            await a.OpenAsync(token);
+            await b.OpenAsync(token);
+        }
+        await using var controller = new SqlConnection(container.ConnectionString);
+        await controller.OpenAsync(token);
+        await using var transaction = (SqlTransaction)await controller.BeginTransactionAsync(token);
+        await SqlServerSchema.AcquireTransactionLockAsync(controller, transaction,
+            $"orcacore:state:{schema}:resource-governance", token);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var first = writer.AppendAsync(partition, 0, [Record(1, "first")], token).AsTask();
+        var queued = writer.AppendAsync(partition, 0, [Record(1, "cancelled")], stop.Token).AsTask();
+        try
+        {
+            // Another operation can still use the second connection while the first
+            // writer is blocked on the native five-second application lock.
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+            budget.CancelAfter(TimeSpan.FromSeconds(2));
+            await using var spare = new SqlConnection(documents.ConnectionString);
+            await spare.OpenAsync(budget.Token);
+            Assert.False(queued.IsCompleted);
+            stop.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued);
+            Assert.False(first.IsCompleted);
+        }
+        finally
+        {
+            stop.Cancel();
+            await transaction.RollbackAsync(CancellationToken.None);
+            // Observe both tasks without masking a failed pool probe with cleanup errors.
+            await Task.WhenAll((Task)first, queued).ConfigureAwait(
+                ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        }
+        Assert.Equal(new ResourceGovernanceAppendResult.Committed(1), await first);
+        Assert.Equal(new ResourceGovernanceAppendResult.Committed(2),
+            await writer.AppendAsync(partition, 1, [Record(2, "next")], token));
+    }
+
+    [Fact]
     public async Task LosingCompareAndSwapDoesNotRewriteTheCommittedHistory()
     {
         var token = TestContext.Current.CancellationToken;
