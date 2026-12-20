@@ -42,11 +42,7 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
         await InstanceOwnerTests.VerifyDeadlockRecoveryAsync((IWorkflowEventStore)CreateTimerScheduler(),
             async (id, update) =>
             {
-                // The provider's five-second command timeout can beat an idle
-                // deadlock monitor. First run a raw read-only conversion cycle
-                // with the normal client timeout. Then require a second, real
-                // 1205 on the provider. A timeout never counts as a deadlock.
-                await ForceConflictAsync(id, async collide =>
+                async Task ProbeAsync(Action collide)
                 {
                     await using var probe = new SqlConnection(container.ConnectionString);
                     await probe.OpenAsync(ct);
@@ -54,12 +50,28 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
                     await ReadLockedAsync(probe, tx, id, "updlock", ct);
                     collide();
                     await ReadLockedAsync(probe, tx, id, "xlock", ct);
-                }, ct);
-                await ForceConflictAsync(id, update, ct);
+                }
+
+                // Prime the detector with a read-only deadlock. Even then the provider's
+                // five-second timeout can win. Recreate only that missed collision, on the
+                // same epoch, and require SQL Server to abort the actual provider update.
+                const int maxAttempts = 3;
+                for (var attempt = 1; ; attempt++)
+                {
+                    Assert.Equal(1205, await ForceConflictAsync(id, ProbeAsync, ct));
+                    var error = await ForceConflictAsync(id, update, ct);
+                    if (error != -2 || attempt == maxAttempts)
+                    {
+                        Assert.Equal(1205, error);
+                        return;
+                    }
+                    TestContext.Current.TestOutputHelper?.WriteLine(
+                        $"Provider timed out before deadlock detection on attempt {attempt}. Recreating the conflict.");
+                }
             }, ct);
     }
 
-    private async Task ForceConflictAsync(Guid id, Func<Action, Task> update, CancellationToken ct)
+    private async Task<int> ForceConflictAsync(Guid id, Func<Action, Task> update, CancellationToken ct)
     {
         // The peer holds S while the writer holds U. Both seek conversion.
         await using var peer = new SqlConnection(container.ConnectionString);
@@ -67,8 +79,8 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
         await using var tx = (SqlTransaction)await peer.BeginTransactionAsync(ct);
         await using var priority = new SqlCommand("set deadlock_priority high", peer, tx);
         await priority.ExecuteNonQueryAsync(ct);
-        await ReadLockedAsync(peer, tx, id, "holdlock", ct);
-        Task? competing = null;
+        var before = await ReadLockedAsync(peer, tx, id, "holdlock", ct);
+        Task<string>? competing = null;
         Exception? failure;
         try
         {
@@ -77,20 +89,22 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
         }
         finally
         {
-            if (competing is not null) await competing;
+            if (competing is not null) Assert.Equal(before, await competing);
         }
         Assert.NotNull(competing);
-        Assert.Equal(1205, Assert.IsType<SqlException>(failure).Number);
+        var error = Assert.IsType<SqlException>(failure).Number;
         await tx.CommitAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        return error;
     }
 
-    private async Task ReadLockedAsync(SqlConnection connection, SqlTransaction tx, Guid id, string hint, CancellationToken ct)
+    private async Task<string> ReadLockedAsync(SqlConnection connection, SqlTransaction tx, Guid id, string hint, CancellationToken ct)
     {
         var table = SqlServerSchema.QuoteSchema(schema) + ".orcacore_instance_authority";
         await using var read = new SqlCommand($"select payload from {table} with ({hint}, rowlock) " +
             "where instance_id=@id", connection, tx);
         read.Parameters.AddWithValue("@id", id);
-        Assert.NotNull(await read.ExecuteScalarAsync(ct));
+        return Assert.IsType<string>(await read.ExecuteScalarAsync(ct));
     }
 
     [Fact]
