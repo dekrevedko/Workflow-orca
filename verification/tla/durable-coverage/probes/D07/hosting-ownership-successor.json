@@ -168,7 +168,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/OutcomeProviderClock.cs",
-      "sha256": "a91129a110d2922ad04297320936ae686d04e4e4bc3161d1f84239fa74425034"
+      "sha256": "cfb8aa036c50ddd06f35741f8dd30b938c27d213f2a8843eea0d1a275e1a6e0e"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/PhysicalActivityProbe.cs",

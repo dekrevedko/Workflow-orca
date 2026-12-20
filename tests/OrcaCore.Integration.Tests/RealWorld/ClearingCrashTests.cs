@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
 using OrcaCore.Providers.PostgreSql;
@@ -178,14 +179,18 @@ public sealed class ClearingCrashTests
         builder.Logging.ClearProviders();
         builder.Services.AddSingleton(ledger);
         builder.Services.AddTransient<ClearingLedger.Post>();
-        builder.Services.AddSingleton<TimeProvider>(new RecoveryClock(stopAt switch { 5 => 0, 10 => 1, _ => 2 }));
+        var clock = new RecoveryClock(stopAt switch { 5 => 0, 10 => 1, _ => 2 });
+        builder.Services.AddSingleton<TimeProvider>(clock);
         builder.Services.AddOrcaCorePostgreSqlDurableProvider(new PostgreSqlDurableProviderOptions(connection, $"bank{bank}"));
         builder.Services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
         {
             StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },
             ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create("clearing"), Pools = [] }
         }).AddWorkflow(definition);
-        return builder.Build();
+        var host = builder.Build();
+        // Simulate the same offline interval for the provider's ownership leases as for workflow deadlines.
+        ProviderCertification.OutcomeProviderClock.Set(host.Services.GetRequiredService<IWorkflowEventStore>(), clock.GetUtcNow);
+        return host;
     }
 
     private static Task RunWaveAsync(string connection, int stopAt, bool afterCommit, int perBank,

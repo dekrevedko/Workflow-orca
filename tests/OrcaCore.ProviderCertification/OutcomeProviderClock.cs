@@ -8,5 +8,9 @@ namespace OrcaCore.ProviderCertification;
 public static class OutcomeProviderClock
 {
     public static void Set(IWorkflowEventStore store, DateTimeOffset now) =>
-        Assert.IsAssignableFrom<IFencedTimerScheduler>(store).InstanceAuthorityClock.TestUtcNow = () => now;
+        Set(store, () => now);
+
+    // Crash rehearsals advance time between processes, but retries still need a ticking clock.
+    public static void Set(IWorkflowEventStore store, Func<DateTimeOffset> utcNow) =>
+        Assert.IsAssignableFrom<IFencedTimerScheduler>(store).InstanceAuthorityClock.TestUtcNow = utcNow;
 }
