@@ -69,7 +69,7 @@ internal static class ProviderBenchmarkFixtures
     {
         var instanceId = streamId.InstanceId;
         var payload = new byte[] { 1, 3, 5, 7, (byte)(sequence % 255) };
-        var snapshot = Snapshot(sequence, definitionId);
+        var snapshot = Snapshot(sequence, definitionId) with { InstanceId = instanceId };
         return new ProviderCommitBatch
         {
             StreamId = streamId,

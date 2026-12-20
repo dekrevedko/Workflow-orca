@@ -13,7 +13,9 @@ Implemented benchmark groups:
 - Structured public authoring: `StructuredFiberExecutionBenchmarks`
 
 The benchmarks use the public engine registrations, typed definition handles, and provider
-ports. Projection scenarios measure exact-instance lookup and recovery enumeration. JSON
+ports. The timer scenario measures a workflow start with an atomic timer schedule.
+The smoke check verifies that a second workflow cannot redirect that timer. Fenced timer
+claims are exercised separately by provider certification. Projection scenarios measure exact-instance lookup and recovery enumeration. JSON
 materialization measures application payloads, not the internal fixed codec. Structured
 authoring replaces the retired internal scheduler/reducer/envelope microbenchmarks; it does
 not claim to measure those internal operations. Mutating scenarios reset their providers
