@@ -4,7 +4,7 @@ if not __debug__:
 import sys
 sys.dont_write_bytecode = True
 from pathlib import Path
-import argparse, hashlib, json, os, subprocess, uuid, zipfile
+import argparse, hashlib, json, os, re, subprocess, uuid, zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 OLD_RESIZE = 'c869b408429773b4b6ecf8d1d3273a2ac5115b75'
@@ -147,9 +147,13 @@ def validate_invocation(directory, builds, role, *, expected_input=None, expecte
         assert expected['instanceId'] == proof['InstanceId'] == expected_native['Owner'], '[R07.ProbeNativeOwner]'
         target = [p for p in expected['ownedObligations'] if p.get('protectionToken') == expected_native['token']]
         assert len(target) == 1 and target[0]['leasePhase'] == 'Quarantined' and target[0]['leaseQuarantinedAt'] == expected_native['entryAt'], '[R07.ProbeNativeLease]'
-        for obligation in expected['ownedObligations']:
-            obligation.pop('leaseQuarantinedAt', None)
-        assert json.loads(Path(launch['output']).read_bytes()) == expected
+        # The pinned historical writer also predates plan and wait binding.
+        # This fixture contains just one quarantined lease, never a wait.
+        lease, = expected['ownedObligations']
+        assert re.fullmatch('[0-9a-f]{64}', expected['planBinding'].pop('contractDigest'))
+        assert lease.pop('payloadSchemaDigest') is None and lease.pop('waitProofDigest') is None
+        assert lease.pop('leaseQuarantinedAt') == expected_native['entryAt']
+        assert json.loads(Path(launch['output']).read_bytes()) == expected, '[R07.ExactHistoricalLease]'
     else:
         assert role == 'CurrentProtocol' and proof['memberPresent'] is True
         assert Path(launch['preciseOutput']).resolve() == (directory / 'precise-roundtrip.json').resolve(), '[R07.ProbePreciseStage]'
@@ -195,6 +199,14 @@ def current_wire_roundtrips(builds, native_old_directory, output):
         assert Path(launch['preciseOutput']).resolve() == precise.resolve()
         proof = json.loads((cell / 'worker.stdout.json').read_text())
         original, actual, precise_value = [json.loads(p.read_bytes()) for p in [input_path, target, precise]]
+        if name in ('genuine-old-missing', 'old-rewritten'):
+            # The current writer emits explicit nulls for these three fields on
+            # unbound legacy frames. It must not invent any proof or timestamp.
+            lease, = original['ownedObligations']
+            assert 'contractDigest' not in original['planBinding']
+            assert 'payloadSchemaDigest' not in lease and 'waitProofDigest' not in lease
+            original['planBinding']['contractDigest'] = None
+            lease.update(payloadSchemaDigest=None, waitProofDigest=None)
         assert actual == original
         rows = [p for p in actual['ownedObligations'] if p['protectionToken'] == proof['ProtectionToken']]
         assert len(rows) == 1
