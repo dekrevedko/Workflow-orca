@@ -1,0 +1,22 @@
+[
+  {"name":"Safety","kind":"normal","config":"Safety.cfg","expected":""},
+  {"name":"Progress","kind":"normal","config":"Progress.cfg","expected":""},
+  {"name":"Drain","kind":"normal","config":"Drain.cfg","expected":""},
+  {"name":"LocalOnly","kind":"mutation","config":"LocalOnly.cfg","expected":"ConsistentDecision"},
+  {"name":"EarlyPublish","kind":"mutation","config":"EarlyPublish.cfg","expected":"PublicationOrder"},
+  {"name":"DropWake","kind":"mutation","config":"DropWake.cfg","expected":"Recoverable"},
+  {"name":"PartialRelease","kind":"mutation","config":"PartialRelease.cfg","expected":"NoSplit"},
+  {"name":"ReturnAsStop","kind":"mutation","config":"ReturnAsStop.cfg","expected":"NoUnsafeReuse"},
+  {"name":"SkipExclusion","kind":"mutation","config":"SkipExclusion.cfg","expected":"PhysicalExclusion"},
+  {"name":"WrongBinding","kind":"mutation","config":"WrongBinding.cfg","expected":"RetryEvidence"},
+  {"name":"TrustBare","kind":"mutation","config":"TrustBare.cfg","expected":"ConsistentDecision"},
+  {"name":"InferNonEntry","kind":"mutation","config":"InferNonEntry.cfg","expected":"ConsistentDecision"},
+  {"name":"StrandedIntent","kind":"assumption","config":"StrandedIntent.cfg","expected":"EventuallyVisible"},
+  {"name":"NoExternalStop","kind":"assumption","config":"NoExternalStop.cfg","expected":"EventualDrain"},
+  {"name":"CleanHandoff","kind":"witness","config":"CleanHandoff.cfg","expected":"NoCleanHandoff"},
+  {"name":"SurvivingEffect","kind":"witness","config":"SurvivingEffect.cfg","expected":"NoLiveJobAtPublication"},
+  {"name":"JobAfterDeath","kind":"witness","config":"JobAfterDeath.cfg","expected":"NoJobAfterDeath"},
+  {"name":"NonEntry","kind":"witness","config":"NonEntry.cfg","expected":"NoNonEntry"},
+  {"name":"PossibleEntry","kind":"witness","config":"PossibleEntry.cfg","expected":"NoLossBeforeEntry"},
+  {"name":"LostReply","kind":"witness","config":"LostReply.cfg","expected":"NoPromotedRecovery"}
+]

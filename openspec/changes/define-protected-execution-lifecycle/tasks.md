@@ -9,7 +9,7 @@
 ## 2. Establish distinguishing tests after authorization
 
 - [ ] 2.1 Preserve predecessor #128 and #138 controls. Exercise bare and attested #128 inputs separately under AC-671. Reproduce #139 with a blocked governance writer and #77 with deterministic placement, ordinary and delayed retries. Record intermediate versions, exact identities and expected failures before changing runtime behavior.
-- [ ] 2.2 Extend the bounded lease model with clean retry election, worker handoff, non-entry, surviving effects and two-commit settlement. Require counterexamples for unsafe variants. Separate model results from native evidence.
+- [x] 2.2 [Extend](../../../verification/tla/lease-dispatch/protected-lifecycle/README.md) the bounded lease model with clean retry election, worker handoff, non-entry, surviving effects and two-commit settlement. Require counterexamples for unsafe variants. Separate model results from native evidence.
 - [ ] 2.3 Exercise the composition matrix in the verification plan, including child notices, sibling independence, both join policies, cancellation winners, lost acknowledgements, restart and receipt mismatch.
 
 ## 3. Implement only after the review gates
