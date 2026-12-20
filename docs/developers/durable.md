@@ -163,6 +163,7 @@ ownership. Session locks require a stable backend connection.
 
 [Broker adapter examples](../../samples/OrcaCore.SampleHost/BrokerAdapters/README.md) ·
 [Step execution context](../../src/OrcaCore.Abstractions/Steps/StepContext.cs) ·
+[Protected execution, repair and protocol migration](protected-execution.md) ·
 [Resource governance guidance](../observability/resource-governance-dashboard.md)
 
 ## Select the storage and deployment boundary
