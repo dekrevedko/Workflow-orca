@@ -75,7 +75,7 @@ public sealed class OutboxRecoveryExamples(JobDatabase database) : IClassFixture
     private async Task WaitForCount(string state, int expected, CancellationToken token)
     {
         while (await Count(state, token) != expected)
-            await Task.Delay(50, token);
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, token);
     }
 
     [Fact(Skip = KnownContractGaps.Issue + "113", SkipUnless = nameof(KnownContractGaps.Enabled), SkipType = typeof(KnownContractGaps))]
@@ -111,7 +111,7 @@ public sealed class OutboxRecoveryExamples(JobDatabase database) : IClassFixture
             services => services.AddSingleton<IWorkflowEventDispatcher>(peer));
         await replacement.AddAsync(ct);
         // The interrupted dispatch and its unentered siblings must be promptly available.
-        await Task.Delay(TimeSpan.FromSeconds(3), ct);
+        await Task.Delay(TimeSpan.FromSeconds(3), TimeProvider.System, ct);
         Assert.True(stranded == 0 && peer.DistinctDeliveries == size,
             $"Claims remaining after graceful stop: {stranded}; replacement deliveries after 3 seconds: {peer.DistinctDeliveries}/{size}.");
         Assert.Equal(size + 1, await Count("Dispatched", ct));

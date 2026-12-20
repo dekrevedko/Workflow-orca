@@ -79,7 +79,7 @@ public sealed class TransactionRecoveryExamples(JobDatabase database) : IClassFi
             if (posting.Fault is "hold" or "long-hold")
             {
                 FirstWrite.TrySetResult();
-                await Task.Delay(posting.Fault == "long-hold" ? TimeSpan.FromSeconds(3) : TimeSpan.FromMilliseconds(450), token);
+                await Task.Delay(posting.Fault == "long-hold" ? TimeSpan.FromSeconds(3) : TimeSpan.FromMilliseconds(450), TimeProvider.System, token);
             }
 
             if (attempt == 1 && posting.Fault is "rollback" or "retry-delay" or "always-fail")
@@ -238,7 +238,7 @@ public sealed class TransactionRecoveryExamples(JobDatabase database) : IClassFi
         do
         {
             snapshot = await remote.GetSnapshotAsync(ct);
-            if (snapshot.CompletedAt is null) await Task.Delay(30, ct);
+            if (snapshot.CompletedAt is null) await Task.Delay(TimeSpan.FromMilliseconds(30), TimeProvider.System, ct);
         } while (snapshot.CompletedAt is null);
         Assert.Equal(WorkflowInstanceStatus.Failed, snapshot.Status);
         Assert.Equal((0L, 0L), await ledger.Totals(batch, ct));
