@@ -10,9 +10,22 @@ dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj -- --lis
 dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj -- --real-world delivery-proof
 ```
 
-The `--` separates application arguments from `dotnet run` arguments. [Program.cs](../../samples/OrcaCore.Examples/Program.cs) also accepts `--real-world` alone to run all 24 console workflows. The [real-world guide](real-world.md) maps each name to its source and covers the separate enterprise and small-business PostgreSQL jobs. The [combined journeys](real-world-journeys.md) mix events, retries, deadlines, shared capacity and DAG failures.
+The `--` separates application arguments from `dotnet run` arguments. [Program.cs](../../samples/OrcaCore.Examples/Program.cs) also accepts `--real-world` alone to run all 24 console workflows.
+
+## Start from a business problem
+
+| Goal | Guide | Engine |
+| --- | --- | --- |
+| Price an order without a database | [Checkout](../../samples/OrcaCore.Examples/RealWorld/checkout/README.md) | Ephemeral |
+| Respond to a port clearance message | [Customs](../../samples/OrcaCore.Examples/RealWorld/customs/README.md) | Durable |
+| Combine inventory and payment decisions | [Order fulfillment](../../samples/OrcaCore.Examples/RealWorld/fulfillment/README.md) | DAG |
+| Import a thousand claims in database transactions | [Claim reserves](../../samples/OrcaCore.Examples/PostgreSql/claims-jun/README.md) | Durable with PostgreSQL |
+
+[Browse all 36 business workflows](real-world.md) · [Set up PostgreSQL](../../samples/OrcaCore.Examples/PostgreSql/README.md)
 
 ## Typed ephemeral workflow
+
+[Run this example](../../samples/OrcaCore.Examples/Basics/typed/README.md)
 
 The default mode in [ExampleRunner.cs](../../samples/OrcaCore.Examples/ExampleRunner.cs) initializes state from input `41`, increments it in `Then`, and maps the final snapshot to a typed output. It registers the definition with the ephemeral engine, resolves a handle by its exact reference, starts it with an idempotency key, and awaits output. Check the `result` line for `42`. The definition ID is generated for each run, so its printed value varies.
 
@@ -20,11 +33,15 @@ To adapt it, change the input and state transformation together, then update the
 
 ## Durable DAG
 
+[Run this example](../../samples/OrcaCore.Examples/Basics/dag/README.md)
+
 The `--dag` mode in [DagExample.cs](../../samples/OrcaCore.Examples/DagExample.cs) registers a durable increment workflow and a two-node graph. The first node maps the run input `40` to `41`. The second depends on the first, maps its typed output, and produces `42`. The program checks both the terminal status and the second node's available output before printing `DAG dependent output: 42`.
 
 To add a dependent node, declare the dependency and map its input from the predecessor's typed output. Register each node workflow before registering the graph. An output lookup is a result that must be checked for availability, rather than an unconditional output value. The durable provider here is in-memory and process-local, so this run does not prove recovery across a process restart. For a PostgreSQL-backed deployment example, see the [Kubernetes companion](../../eng/qualification/KubernetesCompanion/README.md).
 
 ## Structured execution
+
+[Run this example](../../samples/OrcaCore.Examples/Basics/structured/README.md)
 
 The `--structured` mode in [StructuredExample.cs](../../samples/OrcaCore.Examples/StructuredExample.cs) runs three workflows and checks their results before printing a summary.
 
