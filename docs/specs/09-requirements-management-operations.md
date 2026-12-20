@@ -20,7 +20,7 @@ filter/count, or bulk mutation.
 `WorkflowInstanceHandle.GetSnapshotAsync` SHALL return `WorkflowInstanceSnapshot` with instance,
 mode, definition identity/version/structural fingerprint, exact `WorkflowInstanceStatus`,
 timestamps, optional fixed outcome/failure, and all `ActiveWaitSnapshot` values. Wait snapshots
-carry `WaitId`, `AuthoredLocation`, the event contract (name and version), `CorrelationId`, registration time, and optional
+carry `WaitId`, `AuthoredLocation`, the matching facts of MG-080, registration time, and optional
 deadline. A terminal workflow timeout is represented by the instance `Status` and `Failure`; an
 active structural wait deadline is represented only by its `ActiveWaitSnapshot`. The v1
 application snapshot intentionally omits the absolute workflow deadline and active step-attempt
@@ -760,3 +760,19 @@ An ephemeral owner retains actual local obligations through physical return. Sto
 transfers the absolute deadline before sealing ordinary callbacks, allows only control
 and settlement, and keeps accepted output waiters pinned. Incomplete preserves dependencies
 until the last joined task. Cancellation of a caller's observation changes only that wait.
+
+### MG-080 Subscription wait snapshots
+
+Return one ActiveWaitSnapshot per active occurrence at a coherent revision. Exact waits retain contract and correlation, have null SubscriptionName and an empty SubscriptionContracts list. A shared wait has a null EventContract, the declared SubscriptionName, every concrete contract ordered by ordinal event name then numeric version, and the resolved CorrelationId or null for any correlation. Both have one wait ID, authored location, registration time and optional deadline. Defensively copy member lists. Do not expose passive declarations as waits or mix wait rows with a different lifecycle revision.
+
+### MG-081 Scoped dead-letter inspection
+
+Under MG-014 the advanced Durable operator boundary SHALL provide IWorkflowDeadLetterStore with bounded QueryAsync, single GetAsync, RedriveAsync and ResolveAsync operations. Deny access by default. Derive application scope and actor from trusted authorization on every request, including retries. Check separate grants for metadata, protected payload or detail, redrive and resolution. Scope and filter before paging with a validated scope-bound cursor over immutable failure time and episode ID. Do not disclose out-of-scope existence. Default metadata includes direction, reason, safe routing coordinates, status, attempts, times, generation, revision and outcome history. Protect payload and sensitive details separately.
+
+Limit the surface to accepted event deliveries and external workflow-event publications. Exclude application handles, workflow execution retries, continuations, DAG messages and lease quarantine. Preserve existing maintenance ownership for archival and physical removal.
+
+### MG-082 Atomic redrive and resolution
+
+A command SHALL bind a unique scoped request ID, current store incarnation, verified actor, one delivery and generation, expected revision, action, bounded reason and applicable safety evidence. After authorization and incarnation check, return the recorded result of an identical retry before testing current episode state. Changed key reuse conflicts. Serialize definitive decisions with audit and a command receipt. No failed transaction may leave a partial effect. Only one action can win on a given revision. Redriven means scheduled, never proof of consumption.
+
+Resolve closes one open episode with reason and original outcome preserved. It cannot dispatch, consume, authorize purge, release unrelated references, edit a payload, start a workflow or alter instance state. Undeliverable, unresolved target and unsafe send cases permit only inspection and authorized closure of the failure. A correction requires a separate producer action with a fresh EventId and causal linkage.

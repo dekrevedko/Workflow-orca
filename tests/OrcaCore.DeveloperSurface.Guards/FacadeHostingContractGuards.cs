@@ -71,7 +71,27 @@ public sealed class FacadeHostingInfrastructureGuards
         var companion = File.ReadAllText(Path.Combine(FixtureDefinitions.RepositoryRoot(), "docs", "specs",
             "17-public-authoring-contract.cs"));
 
-        WaitBuilders.Should().OnlyContain(builder => CountDeclaredMethods(companion, builder, "Wait") == 4);
+        var blocks = DeclaredTypeBlocks(companion);
+        foreach (var builder in WaitBuilders)
+        {
+            var body = blocks.Single(block => block.Name == builder).Body;
+            Regex.Matches(body, @"\bWait(?:<[^>]+>)?\s*\(\s*WorkflowEventContract\b")
+                .Count.Should().Be(4, $"{builder} retains all four descriptor waits");
+        }
+
+        foreach (var (name, body) in blocks)
+        {
+            var root = name is "EphemeralWorkflowBuilder" or "DurableWorkflowBuilder";
+            var nested = name is "EphemeralNestedBuilder" or "DurableNestedBuilder";
+            var subscriptionWaits = root || nested ? 2 : 0;
+            Regex.Matches(body, @"\bWait<T>\s*\(\s*WorkflowSubscription<T>")
+                .Count.Should().Be(subscriptionWaits, $"subscription wait placement on {name}");
+            Regex.Matches(body, @"\bSubscribe<T>\s*\(\s*WorkflowSubscription<T>")
+                .Count.Should().Be(root ? 2 : 0, $"declaration placement on {name}");
+            Regex.Matches(body, @"\bWait(?:<[^>]+>)?\s*\(").Count.Should().Be(
+                (WaitBuilders.Contains(name) ? 4 : 0) + subscriptionWaits, $"total wait count on {name}");
+        }
+
         PublishBuilders.Should().OnlyContain(builder => CountDeclaredMethods(companion, builder, "Publish") == 2);
 
         var ephemeralBlocks = DeclaredTypeBlocks(companion)

@@ -35,10 +35,11 @@ that mode.
 | `WhenFirst` | Absent | Absent | Deferred until winner, loser cancellation, residual-work, and lease semantics are approved together. |
 | Root `ForEach(...).WhenAll*` | Portable | Portable | One finite item snapshot commits per scope; explicit item bound and optional node concurrency cap; stable item-index ordering. Durable mode commits before item admission. |
 | Nested `ForEach` | Absent | Absent | Deferred to keep the first-release state/limit model bounded. |
+| Shared `Subscribe` and subscription `Wait` | Process-local | Durable | EV-070–072 and the typed subscription amendment. |
 | Structural `Wait` | Portable | Portable | Payloadless/typed `WorkflowEventContract` descriptor plus correlation selector. Durable mode may buffer before registration, evict a parked wait, and later rehydrate it; residency is host policy, not workflow meaning. |
 | Dynamic `StepResult.WaitForEvent` | Portable | Portable | Payloadless/typed descriptor form retained only when a business step must select the event after it runs. Structural `Wait` remains preferred. |
 | Workflow-authored `Publish` | Absent | Durable sequential root, nested, branch, item, and leased builders | Payloadless/typed descriptor plus correlation/payload selectors; workflow progress and the transport-neutral external outbox event commit atomically. |
-| Durable event ingress | Absent | Durable hosting only | `IWorkflowEventIngress` accepts one self-routing envelope using direct, correlation, definition-fanout, or exact-definition start-or-deliver routing and returns a closed acknowledgement-safe result. |
+| Durable event ingress | Absent | Durable hosting only | `IWorkflowEventIngress` accepts one self-routing envelope using direct, correlation, definition-fanout, subscriptions or exact-definition start-or-deliver routing and returns a closed acknowledgement-safe result. |
 | `Delay` | Portable | Portable | Durable mode persists the timer. |
 | `WaitLong` | Removed | Removed | No alias or tombstone. Durable `Wait` is cold-capable automatically. |
 | `Yield` | Removed | Removed | No author control intent. The runtime owns internal execution quanta and checkpoint scheduling. |
@@ -270,6 +271,7 @@ public sealed class EventEnvelope
     public CorrelationId CorrelationId { get; }
     public DateTimeOffset OccurredAt { get; }
     public TPayload GetPayload<TPayload>(WorkflowEventContract<TPayload> eventContract);
+    public T GetPayload<T>(WorkflowSubscription<T> subscription);
 }
 
 public sealed class StepExecutionContext
@@ -2478,7 +2480,7 @@ feed `artifacts/phase0-packages`. Clean fixtures use only `PackageReference` and
 provider/custom-host implementers; ordinary applications do not directly select them or expose
 their types in application signatures.
 
-The seven first-release Microsoft-hosting entry points are exact and role-specific:
+The seven host role entry points and four event mapping overloads are exact and role-specific.
 
 ```csharp
 namespace OrcaCore.Hosting
@@ -2498,6 +2500,14 @@ namespace OrcaCore.Hosting
 
         public static IServiceCollection AddOrcaCoreDurableEventIngress(
             this IServiceCollection services);
+        public static IServiceCollection AddOrcaCoreEventReader(
+            this IServiceCollection services, WorkflowEventContract contract);
+        public static IServiceCollection AddOrcaCoreEventReader<T>(
+            this IServiceCollection services, WorkflowEventContract<T> contract);
+        public static IServiceCollection AddOrcaCoreEventWriter(
+            this IServiceCollection services, WorkflowEventContract contract);
+        public static IServiceCollection AddOrcaCoreEventWriter<T>(
+            this IServiceCollection services, WorkflowEventContract<T> contract);
     }
 
     public sealed class OrcaCoreEphemeralEngineBuilder
@@ -2895,10 +2905,12 @@ public sealed class DurableDefinitionHandle<TInput, TOutput>
 public sealed record ActiveWaitSnapshot(
     WaitId WaitId,
     AuthoredLocation AuthoredLocation,
-    WorkflowEventContract EventContract,
-    CorrelationId CorrelationId,
+    WorkflowEventContract? EventContract,
+    CorrelationId? CorrelationId,
     DateTimeOffset RegisteredAt,
-    DateTimeOffset? Deadline);
+    DateTimeOffset? Deadline,
+    EventName? SubscriptionName,
+    IReadOnlyList<WorkflowEventContract> SubscriptionContracts);
 
 public sealed record WorkflowInstanceSnapshot(
     InstanceId InstanceId,
@@ -3006,6 +3018,7 @@ public abstract record WorkflowEventRoute
     public sealed record Direct(InstanceId InstanceId) : WorkflowEventRoute;
     public sealed record Correlation(DefinitionId DefinitionId) : WorkflowEventRoute;
     public sealed record DefinitionFanout(DefinitionId DefinitionId) : WorkflowEventRoute;
+    public sealed record Subscriptions(DefinitionId? ReplyDefinitionId = null) : WorkflowEventRoute;
     public sealed record StartOrDeliver<TInput>(
         DefinitionId DefinitionId,
         DefinitionVersion DefinitionVersion,
@@ -3264,7 +3277,8 @@ Each durable `Publish` node records its explicit contract and position in the st
 fingerprint. Runtime-owned replay-stable event, causation, correlation, origin, and occurrence-time
 metadata plus fixed-codec payload commit atomically with workflow progression. The external outbox
 pump invokes only `IWorkflowEventDispatcher.DispatchAsync(WorkflowOutboundEvent, ...)`. Success
-marks dispatch; retryable failure or exception retains retry; cancellation releases the claim;
+marks dispatch. A retryable failure or adapter exception retains retry below the DU-083 limit.
+At the limit the record becomes poison. Cancellation releases the claim and
 permanent failure records observable poison. An ambiguous broker send may repeat the same outbound
 `EventId`; internal continuation records never reach the application dispatcher. A definition that
 contains `Publish` is host-incompatible when no dispatcher is registered.
@@ -3520,3 +3534,23 @@ declaration and package topology are unchanged. Internal grant, receipt and clai
 never reach authored code. Legacy advanced unfenced timer operations fail explicitly on
 the new schema (document 10). This is a behavioral compatibility break for consumers
 using those ports. Use fenced hosting after draining the old deployment.
+
+## Versioned contract, capability and typed subscription amendment
+
+This is the normative target for the three changes. Product implementation and release qualification remain pending. These additions amend earlier exact inventories in this document. All unspecified exclusions and type-placement rules remain in force.
+
+### Trusted registration
+
+The four mapping overloads in §17.5 belong to OrcaCore.Durable.Hosting. Capture immutable verified declarations per service provider before serving requests. The non-generic overload accepts only a no-payload descriptor. Use the generic overload for typed wire contracts. Equal mappings are idempotent. Reject null, incompatible duplicate, missing metadata and invalid direction at composition or startup before exposing capabilities. Bare dispatcher presence is insufficient. An engine can dispatch with no registered workflows when an exact writer and dispatcher are installed. Callback-only ingress installs readers but no writer, workflow registry or pump.
+
+Static typed workflow receivers also establish trusted local readers. Explicit reader registration covers external callback endpoints, signal-only traffic, cold dynamic readers and pre-definition arrival. Trusted dynamic selection can bind at wait registration. A durable Publish requires a declared writer mapping and dispatcher, otherwise return the existing MissingWorkflowEventDispatcher incompatibility. Never infer a mapping from incoming content. Missing mappings for new ingress fail with NotSupportedException before ownership after checking existing identity. Invalid payloads use the fixed-codec exceptions. The EV-012 rejection set is unchanged. A Rebus or other application adapter preserves stable IDs and original causal, correlation and occurrence metadata across retries and acknowledges only Accepted or Duplicate. No broker SDK enters a product package.
+
+### Typed interest and occurrence
+
+`WorkflowSubscription<T>` belongs to OrcaCore and is declared in the authoring companion. For starts an immutable nonempty list with an ordinal name. Or returns a new declaration. Each member is a concrete typed payload assignable to the family. Declaration equivalence requires exact family proof, name and complete concrete member bindings including nominal proofs, independent of list order. The closure must be available under generated metadata. Never discover members by scanning assemblies. Reject null arguments eagerly. Duplicate members, duplicate names, overlapping concrete declarations, undeclared waits, unused declarations and invalid placement fail Build/TryBuild with SFE-AUTH-CAP-001 at the offending path. Retain specific codec diagnostics.
+
+In both engines the two Subscribe overloads are root-only, consecutive after Init and before the first executable instruction. The two Wait overloads on the same declaration are legal on sequential roots and root-nested If/While bodies using the ordinary nested builder. No branch, item, lease, dynamic or DAG subscription surface is added. Existing Wait and Publish descriptor calls remain. Optional subscription filter is one exact resolved correlation. Without a filter the family accepts all correlations. A zero or negative timeout is invalid. No wildcard, opaque predicate or implicit interruption.
+
+`EventEnvelope.GetPayload<T>(WorkflowSubscription<T>)` requires the exact matched declaration. Decode with the captured concrete descriptor and then expose the detached value as T. A different declaration, incompatible nominal member or ordinary wait fails with ArgumentException before decode. A signal-only wait retains DR-063 denial. Keep the exact descriptor overload for the authorized concrete member. The active snapshot changes under MG-080. No raw provider token or nominal proof is public.
+
+Ephemeral retains at most 4096 unresolved shared route receipts per host. Check duplicates first and refuse new unique admissions at capacity before publication. Never evict a receipt while any delivery remains unresolved. On final consumption or terminal disposition immediately free this slot, independent of workflow lifetime. Retain the last 4096 settled receipts in completion order, including empty sets. Evict a settled receipt and its associated per-target deduplication keys atomically under the routing gate. A retry after eviction is a new local admission and can select different targets. Preserve existing exact-route retirement. Process exit loses local interest, receipts and pending deliveries. An internal local event may use the Subscriptions routing rule. Durable acceptance, public ingress and workflow Publish remain Durable-only.

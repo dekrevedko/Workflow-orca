@@ -96,7 +96,7 @@ Ephemeral and durable execution SHALL consume the same compiled-plan model and S
 - **WHEN** checking state transitions against this requirement
 - **THEN** verify every applicable constraint below across all cases, including those without a separate example
 
-Persistence residency and durable-only compatibility handling SHALL be the only mode-specific differences for those shared behaviors. Durable mode MAY enter `Parked` for definition, plan-fingerprint, envelope-version, poison, or unsupported-capability diagnostics; ephemeral mode SHALL instead report a typed definition-start or execution failure and SHALL NOT enter `Parked`.
+Persistence residency and durable-only compatibility handling SHALL be the only mode-specific differences for those shared behaviors. A local capability miss SHALL defer durable execution to a compatible worker. Only proven durable incompatibility or exhausted genuine failure qualifies for parking. Subject to that restriction, Durable mode MAY enter `Parked` for definition, plan-fingerprint, envelope-version, poison, or unsupported-capability diagnostics; ephemeral mode SHALL instead report a typed definition-start or execution failure and SHALL NOT enter `Parked`.
 
 #### Scenario: Equivalent workflow runs in both modes
 - **WHEN** an equivalent supported definition receives the same branch results and external events in ephemeral and durable modes
@@ -155,3 +155,10 @@ Both modes SHALL coordinate enqueue, idle detection, eviction and successor acti
 - **WHEN** Stopping seals ordinary producers while an accepted output waiter and an uncooperative current attempt remain
 - **THEN** the shutdown owner SHALL acquire tracked control-only deadline responsibility before releasing the timer's pin and submit any due election to the instance owner without restarting business work
 - **AND** absent an earlier final decision the waiter SHALL observe TimedOut after disposition while StopAsync remains Incomplete until physical obligations and the shutdown task have settled
+
+### Requirement: Local readiness precedes author admission
+Both engines SHALL validate the installed definition and exact required readers at admission and recheck after queued work changes owner. Ephemeral SHALL remain local, enforce shutdown admission, and report a typed capability failure before mutating an incompatible instance. Durable SHALL distinguish local absence from a proven invalid durable binding.
+
+#### Scenario: A queued local operation loses its binding
+- **WHEN** shutdown, replacement or registration conflict invalidates an operation before author entry
+- **THEN** no stale callback executes or publishes and no unrelated local workflow loses its progress

@@ -1,0 +1,158 @@
+{
+  "docs/specs/05-requirements-events-waits-timers.md": {
+    "Current": "5fe2d6cae7bb51d0a6e9a31a2791f5df08261ea526e96e6520c5f1b8f1b8d99b",
+    "Original": "98a4038e4b63d82aeb70f0229271a0f8f904bf75f85f33ce322de407add90852",
+    "Edits": [
+      {
+        "Start": 25729,
+        "Length": 1104,
+        "Previous": ""
+      },
+      {
+        "Start": 5135,
+        "Length": 266,
+        "Previous": "meaning. Wait records SHALL be inspectable while active.\n"
+      },
+      {
+        "Start": 4885,
+        "Length": 158,
+        "Previous": "Entering a wait SHALL create a runtime-owned wait record with at least: `WaitId`,\n`WorkflowEventContract`, `CorrelationId`, registration timestamp, branch identity when inside parallel\nexecution, optional timeout deadline, and `WaitStatus`\n"
+      },
+      {
+        "Start": 644,
+        "Length": 119,
+        "Previous": "SHALL be direct instance, correlation, definition fanout, or start-or-deliver. Application code\n"
+      }
+    ]
+  },
+  "docs/specs/06-requirements-durable-execution.md": {
+    "Current": "75ff63a768d6bcf8ac24ff2b5d32ea8a8c227493c6cb6e1329c5c5049b0d305b",
+    "Original": "a28372f6e2bcf5cbbbbb6bf63c965f9dfc17611f586b6c12db769d8cac644b4b",
+    "Edits": [
+      {
+        "Start": 25260,
+        "Length": 2536,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/09-requirements-management-operations.md": {
+    "Current": "82da590e260afd9e5e29df14fd87487f1b025cca79eed7a941aec88150395917",
+    "Original": "cbf9630651396a88e55c40a42f3cc21b0166f28b4b6cebe41c821f64a16eb835",
+    "Edits": [
+      {
+        "Start": 56353,
+        "Length": 2070,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/10-provider-model-and-extensibility.md": {
+    "Current": "de902c54f26a4e512909ab473f98a0ac2d7f7627510cfd0b998e3fe5e63bf87f",
+    "Original": "7c501932c9870e397f1283aae5dbc5a300dc278c693c5b0b29e17c44a593cbcc",
+    "Edits": [
+      {
+        "Start": 35593,
+        "Length": 3467,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "7dca4b209600970391d3feb8915692a9e85ebcec984bece95a4fafded9b7cc06",
+    "Original": "66877162fefccd64e7548e6d2a269bc875c6c1271331e7d46c3ff394af36dea0",
+    "Edits": [
+      {
+        "Start": 83935,
+        "Length": 1725,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/15-requirements-observability-otel.md": {
+    "Current": "733944357a66dfd17843a70f5a4e803ab901270458cdc502f3e54a2a456e3d59",
+    "Original": "531e8669da39f8160598153226966a01972be30552693b158d04a044216ab6ee",
+    "Edits": [
+      {
+        "Start": 28066,
+        "Length": 557,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/17-selected-mode-capability-matrix.md": {
+    "Current": "ade81508131be0296c275a3da3c22baa0e8400758b5ad6fb649e0bea8d9e0cec",
+    "Original": "28b57ef0644cc19b13151791c3898ead9ece1cf47b646bba47b7f9c66592566e",
+    "Edits": [
+      {
+        "Start": 180900,
+        "Length": 171,
+        "Previous": "marks dispatch; retryable failure or exception retains retry; cancellation releases the claim;\n"
+      }
+    ]
+  },
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Current": "506a69b4f5e7827cff19a8c39d252fb559067de8b17a4a95fd546d52acaeae0a",
+    "Original": "1f1c2403b7eae44f1280b1754a9fa1166ce1ddc0bc88123df9b6ce1246b4cda6",
+    "Edits": [
+      {
+        "Start": 40973,
+        "Length": 4341,
+        "Previous": ""
+      },
+      {
+        "Start": 9688,
+        "Length": 211,
+        "Previous": ""
+      },
+      {
+        "Start": 5188,
+        "Length": 182,
+        "Previous": "dispatched; retryable failure or exception retains retryability; cancellation releases the claim;\n"
+      }
+    ]
+  },
+  "openspec/specs/durable-runtime/spec.md": {
+    "Current": "dbfa82771d22a14c0fa5b251e02e6a884351b7c687a7a8d35fea786357c01184",
+    "Original": "659533d4bf415fd83c592a3603432aad8d4146037146a08afe990127ea279dbd",
+    "Edits": [
+      {
+        "Start": 87030,
+        "Length": 1020,
+        "Previous": ""
+      },
+      {
+        "Start": 66874,
+        "Length": 868,
+        "Previous": ""
+      },
+      {
+        "Start": 65520,
+        "Length": 762,
+        "Previous": "Workflow progression and the external outbox record SHALL commit atomically. The external outbox pump SHALL invoke only application `IWorkflowEventDispatcher.DispatchAsync(WorkflowOutboundEvent, CancellationToken)`, SHALL never forward internal continuation records or provider `OutboxWrite`, and SHALL preserve the same event identity across at-least-once retries. `WorkflowEventDispatchResult.Succeeded` SHALL mark dispatched, `RetryableFailure(WorkflowEventDispatchFailure)` or exception SHALL retain retryability, cancellation SHALL release the claim, and `PermanentFailure(WorkflowEventDispatchFailure)` SHALL record observable poison state carrying the immutable stable-code/optional-detail failure.\n"
+      }
+    ]
+  },
+  "openspec/specs/event-routing-and-waits/spec.md": {
+    "Current": "f74d9871054b9a4ead8fe71d2be4b18150b6897dc993a443e271692a6d39d4a5",
+    "Original": "53507eaa6e618dfa2f4fdad203a6e6315042530d488a6ef4c1a06afd32ee96e7",
+    "Edits": [
+      {
+        "Start": 12804,
+        "Length": 1690,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/management-and-querying/spec.md": {
+    "Current": "c9d19d962598f3fce75d5063ca0f6e031a328df3b2e16fe1902c5418bacdaa1e",
+    "Original": "6c055fa104f7712f25f0da042135789839ac770af31ca5170c1dd0dbdc6282a2",
+    "Edits": [
+      {
+        "Start": 82185,
+        "Length": 2154,
+        "Previous": ""
+      }
+    ]
+  }
+}

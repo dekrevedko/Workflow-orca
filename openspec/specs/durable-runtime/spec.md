@@ -236,16 +236,16 @@ Every `Accepted` durable application event SHALL atomically persist its complete
 - **THEN** identical normalized bytes return `Duplicate`, changed bytes return `Rejected(EventConflict)`, and no target consumes the identity twice
 
 ### Requirement: Event routing outcomes are typed
-`IWorkflowEventIngress` SHALL expose payloadless and typed `AcceptAsync` overloads over one immutable envelope whose closed route is direct instance, definition/correlation, definition fanout, or exact-definition start-or-deliver.
+`IWorkflowEventIngress` SHALL expose payloadless and typed `AcceptAsync` overloads over one immutable envelope whose closed route is direct instance, definition/correlation, definition fanout, subscriptions with an optional exclusive reply definition, or exact-definition start-or-deliver.
 
 #### Scenario: Contract checks across all cases
 - **WHEN** validating durable execution and recovery against this requirement
 - **THEN** verify every applicable constraint below across all cases, including those without a separate example
 
-Matching SHALL be exact ordinal and case-sensitive on event contract name/version and correlation. Correlation routing SHALL resolve at most one active wait by `(DefinitionId, event contract, CorrelationId)`; registering a second active wait for that key, including in one instance, SHALL fail with `AmbiguousWaitRegistrationException` before parking. Public input SHALL never contain wait sequence, fiber, scope, provider generation, checkpoint, or raw command identity.
+Shared matching SHALL use the pinned member set and optional exact filter. Exclusive matching SHALL be exact ordinal and case-sensitive on event contract name/version and correlation. Correlation routing SHALL resolve at most one active wait by `(DefinitionId, event contract, CorrelationId)`; registering a second active exclusive wait for that key, including in one instance, SHALL fail with `AmbiguousWaitRegistrationException` before parking. Public input SHALL never contain wait sequence, fiber, scope, provider generation, checkpoint, or raw command identity.
 
 #### Scenario: Correlation pair would become ambiguous
-- **WHEN** a workflow attempts to register an active wait whose definition/contract/correlation key is already active
+- **WHEN** a workflow attempts to register an active exclusive wait whose definition/contract/correlation key is already active
 - **THEN** registration fails deterministically before parking, so delivery never chooses arbitrarily
 
 #### Scenario: Live instance has no matching wait
@@ -273,7 +273,7 @@ Matching SHALL be exact ordinal and case-sensitive on event contract name/versio
 - **THEN** it commits the pending start intent and event without loading a definition, and a later definition-owning pump materializes them without broker redelivery
 
 #### Scenario: Accepted start intent cannot be resolved
-- **WHEN** the definition-owning pump cannot resolve the accepted intent's exact definition/version or discovers another semantic incompatibility unavailable to callback ingress
+- **WHEN** the pump proves a permanent semantic incompatibility from authoritative data, beyond a local reader or version absence
 - **THEN** it records observable poison against the durably owned intent/event rather than losing it or changing the earlier acceptance result
 
 ### Requirement: Workflow and step deadlines survive restart
@@ -568,7 +568,7 @@ Every durable authored `Publish` SHALL create a complete `WorkflowOutboundEvent`
 - **WHEN** validating durable execution and recovery against this requirement
 - **THEN** verify every applicable constraint below across all cases, including those without a separate example
 
-Workflow progression and the external outbox record SHALL commit atomically. The external outbox pump SHALL invoke only application `IWorkflowEventDispatcher.DispatchAsync(WorkflowOutboundEvent, CancellationToken)`, SHALL never forward internal continuation records or provider `OutboxWrite`, and SHALL preserve the same event identity across at-least-once retries. `WorkflowEventDispatchResult.Succeeded` SHALL mark dispatched, `RetryableFailure(WorkflowEventDispatchFailure)` or exception SHALL retain retryability, cancellation SHALL release the claim, and `PermanentFailure(WorkflowEventDispatchFailure)` SHALL record observable poison state carrying the immutable stable-code/optional-detail failure.
+Workflow progression and the external outbox record SHALL commit atomically. The external outbox pump SHALL invoke only application `IWorkflowEventDispatcher.DispatchAsync(WorkflowOutboundEvent, CancellationToken)`, SHALL never forward internal continuation records or provider `OutboxWrite`, and SHALL preserve the same event identity across at-least-once retries. `WorkflowEventDispatchResult.Succeeded` SHALL mark dispatched, `RetryableFailure(WorkflowEventDispatchFailure)` or non-cancellation adapter exception SHALL retain retryability only below the persisted limit, cancellation SHALL release the claim, and `PermanentFailure(WorkflowEventDispatchFailure)` SHALL record observable poison state carrying the immutable stable-code/optional-detail failure.
 
 #### Scenario: Host crashes around publish commit
 - **WHEN** a host fails before or after the atomic workflow/outbox commit
@@ -577,6 +577,12 @@ Workflow progression and the external outbox record SHALL commit atomically. The
 #### Scenario: Broker send succeeds before dispatch acknowledgement
 - **WHEN** the process fails after the application dispatcher sends but before OrcaCore marks the record dispatched
 - **THEN** a later attempt may resend the same outbound `EventId`, preserving the at-least-once contract for downstream deduplication
+
+For external workflow-event records the provider SHALL pin a finite positive failure limit at publication, count each durably settled retryable result or non-cancellation adapter exception once per exact attempt and poison at the limit. Manual and automatic pumps SHALL share the counter across restart. Claims, contention, deferral, cancellation and uncertain provider commits alone SHALL NOT spend the budget. Preserve uncertainty for possibly entered sends. Only a new authorized generation starts a fresh counter.
+
+#### Scenario: Retry threshold after restart
+- **WHEN** a publication with limit two records one retryable failure, changes hosts, then records an adapter exception on another attempt
+- **THEN** the second recorded failure opens one dead letter and stops automatic retry. A repeated settlement or abandoned claim cannot increment the counter again
 
 ### Requirement: Coherent execution loads bind versioned checkpoint positions
 Every committed change of the durable execution envelope SHALL advance the workflow stream's optimistic concurrency version.
@@ -748,3 +754,36 @@ A release or trusted resize MAY reserve a complete ticket group for a cold waite
 #### Scenario: Reservation wins before control
 - **WHEN** the reservation commits first, a stop arrives before activation and the host crashes
 - **THEN** the replacement SHALL discover and settle the complete group without entry, releasing proven unentered capacity or quarantining uncertainty
+
+### Requirement: Compatible workers alone advance business execution
+A Durable worker SHALL recheck its exact installed capabilities, store incarnation and live execution grant before business execution. Missing support on that worker alone SHALL leave accepted work available to an eligible peer without parking, poisoning, consuming the final wake or charging policy attempts. An unresolved start under the event routing outcomes requirement is permanently incompatible only with affirmative evidence independent of this worker's local inventory.
+
+#### Scenario: A v1 worker polls a v2 start
+- **WHEN** a callback has accepted v2 and a worker with v1 for the same ID encounters the pending start first
+- **THEN** the original intent and event remain intact and a later v2 worker can materialize one compatible instance without broker redelivery
+
+#### Scenario: All matching executors are offline
+- **WHEN** a workflow deadline or cancellation becomes due during absence of the required version
+- **THEN** control election, stale-owner fencing and independently authorized cleanup progress, and pending business work cannot bypass the elected control
+
+### Requirement: Subscription ownership survives host loss
+The store SHALL atomically bind global identity, frozen target set, optional reply obligation, delivery revisions and continuation work. It SHALL serialize membership with creation and termination, retain accepted work without automatic expiry, and protect one consumption per event and instance. Each match SHALL commit inbox progression, resume data, timeout dismissal and authoritative transition under the same fence. Failure before commit SHALL leave the delivery re-matchable.
+
+#### Scenario: Crash and redelivery
+- **WHEN** one recipient commits and another worker dies before its match commits
+- **THEN** a replacement can consume only the outstanding copy, independently of the completed recipient and without recalculating membership
+
+#### Scenario: Capacity or identity conflict
+- **WHEN** the event would exceed the audience limit or a selected inbox is at capacity
+- **THEN** global duplicate or conflict wins first, otherwise the specified limit rejection or retryable capacity error leaves no partial acceptance
+
+### Requirement: Accepted delivery identity survives disposition
+Durable admission SHALL assign a stable identifier to each independent delivery, including an unbound reply or start obligation. The store SHALL preserve its original event, route, order, known target, schema, one-time binding decisions, attempts and disposition independently of sibling deliveries. Cleanup SHALL retain the evidence required for inspection and deduplication. Ephemeral SHALL retain its existing bounded process-local receipt policy.
+
+#### Scenario: Early reply and two subscribers
+- **WHEN** one accepted event creates two shared copies and an unbound exclusive reply
+- **THEN** each has its own stable identity and later binding the reply or settling one copy never rewrites either other identity
+
+#### Scenario: Pre-Init fanout
+- **WHEN** a selected target finishes Init after a crash
+- **THEN** assigning its reserved delivery to the appropriate declaration or ordinary lane preserves the original delivery identity and ordering key

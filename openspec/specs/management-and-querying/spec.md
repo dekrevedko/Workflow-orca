@@ -140,11 +140,15 @@ Management mutation handles SHALL be created by the owning runtime and SHALL NOT
 - **THEN** both use the configured serialization and conflict-handling path
 
 ### Requirement: Application wait snapshots expose authored facts
-`WorkflowInstanceSnapshot.ActiveWaits` SHALL expose opaque `WaitId`, immutable `AuthoredLocation`, `EventName`, `CorrelationId`, registration time, and optional deadline. It SHALL NOT expose `FiberId`, `ScopeId`, wait sequence, raw park reason, or obligation ownership.
+`WorkflowInstanceSnapshot.ActiveWaits` SHALL expose opaque `WaitId`, immutable `AuthoredLocation`, registration time and optional deadline. An exclusive wait SHALL expose its exact contract and correlation. A shared wait SHALL expose its subscription name, all approved concrete contracts and optional resolved correlation filter, with one wait identity and no invented single contract. Passive declarations SHALL NOT be active waits. It SHALL NOT expose `FiberId`, `ScopeId`, wait sequence, raw park reason, or obligation ownership.
 
 #### Scenario: Application lists active waits
 - **WHEN** an operator inspects waits for a workflow with nested branches/items
 - **THEN** results identify authored paths and matching data without runtime routing identities or a `WaitLong` kind
+
+#### Scenario: A family wait races a delivery
+- **WHEN** a reader spans a match of an unfiltered shared wait
+- **THEN** one coherent revision shows the entire wait and member list or the resulting progression without that wait
 
 ### Requirement: Application projection models have one exact declaration
 The application tier SHALL define exactly one `WorkflowInstanceSnapshot`, `ActiveWaitSnapshot`, cancellation status, termination status, registration/start result, and typed output-result family matching the normative matrix. Constructors that grant runtime authority SHALL remain internal, and public immutable data construction SHALL grant no management capability.
@@ -943,3 +947,25 @@ Both engines SHALL honor an already elected final decision through cleanup. Othe
 #### Scenario: A query times out privately
 - **WHEN** a database budget cancels its query while the engine attempt token is active under a configured retry policy
 - **THEN** both engines SHALL classify the error as a business failure eligible under that policy without fabricating a workflow cancellation or a pump failure
+
+### Requirement: Operators inspect failure episodes within authorized scope
+The privileged Durable provider surface SHALL support bounded filtered queries and single-episode lookup by stable identity. It SHALL provide disposition, revision, attempts, timestamps, reason, binding and resolution history with safe defaults. It SHALL enforce independent permissions for metadata, protected details, redrive and resolution on every call. Public workflow handles SHALL expose no such commands.
+
+#### Scenario: A restricted operator reads an episode
+- **WHEN** an operator has only metadata permission
+- **THEN** the operator sees only scoped redacted metadata, cannot inspect payloads or modify records and cannot infer another scope's existence from a cursor or identifier
+
+### Requirement: Administrative commands have one audited outcome
+A command SHALL name one exact delivery, failure generation, store incarnation, expected revision, actor scope, reason and idempotency key. It SHALL atomically compare and record one authorized outcome with immutable audit evidence. An identical authorized retry SHALL return its original receipt before checking current episode state. Changed reuse SHALL conflict. Resolve SHALL close the episode with a recorded reason without delivery, workflow mutation or physical deletion.
+
+#### Scenario: Two operators and a lost response
+- **WHEN** redrive and resolution race on the same revision and the winning operator loses the response
+- **THEN** exactly one state transition commits, a replay returns the original result and a changed request cannot reuse the key
+
+#### Scenario: A repaired delivery fails again
+- **WHEN** the new generation exhausts its own bounded attempts
+- **THEN** a distinct open episode retains earlier evidence and a command for the earlier generation cannot close it
+
+#### Scenario: Resolution before binding
+- **WHEN** an authorized operator resolves an unbound poisoned obligation while a binding is attempted
+- **THEN** exact delivery and route or intent revisions serialize the winner under maintenance authority without a fabricated instance grant or cancellation of an independent start

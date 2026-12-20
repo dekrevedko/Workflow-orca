@@ -487,3 +487,11 @@ control delivery, election, physical return and disposition latency separately. 
 unknown activity from confirmed death. Correlate decisions and dispatches in bounded
 diagnostics without payloads or identities in metric dimensions. A lost notification
 must be observable without becoming a workflow failure.
+
+### OB-090 Version and delivery pressure
+
+Expose aggregate eligible and deferred backlog, oldest age, capacity failures, retries, poison and independent target disposition by bounded reason and lane. Keep version-specific backlog and exact contract mismatch coordinates available in bounded operator diagnostics. Do not infer global absence from one host's local set. Keep event, instance, version and subscription IDs out of metric labels. Never log business payloads. Distinguish contention and local absence from failed attempts.
+
+### OB-091 Dead-letter evidence
+
+Record an immutable operational audit with trusted actor and time, scope, action, delivery, episode, request identity, expected and resulting revisions, bounded reason and outcome as applicable. Audit denied access and privileged inspection without leaking sensitive data. Exclude payloads and raw exception text from normal results, logs, audit and labels. Report open count, oldest age and outcomes by bounded reason, direction and disposition separately from unsupported-worker and unmatched-event backlog under OB-090.

@@ -3,7 +3,7 @@
   "packageFeed": "artifacts/phase0-packages",
   "audienceTiers": ["Application", "Internal", "Engine", "RuntimeProtocol", "ProviderAuthoring", "DurableHosting", "Dag", "DagHosting", "Companion"],
   "companionFixtures": ["kubernetes-companion"],
-  "companionSha256": "6F5F5BC5B3D31FBAC2918C0AB090AAAA3320A203C24324C4F636E334038D3536",
+  "companionSha256": "87DC6BDEFFFC2DB7F3962CCB0DB3E84E4383389AECF3BB8DB7593E8B30C86B5A",
   "packages": [
     { "id": "OrcaCore", "tier":"Application", "dependencies": [] },
     { "id": "OrcaCore.Core", "tier":"Internal", "dependencies": ["OrcaCore"] },

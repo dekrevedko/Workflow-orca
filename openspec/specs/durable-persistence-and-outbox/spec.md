@@ -53,7 +53,8 @@ SDK owned by OrcaCore.
 
 The dispatcher SHALL receive only `WorkflowOutboundEvent` and return the
 closed `Succeeded`, `RetryableFailure`, or `PermanentFailure` result. Success marks the record
-dispatched; retryable failure or exception retains retryability; cancellation releases the claim;
+dispatched. A retryable failure or adapter exception retains retryability only below the durable
+external publication failure limit under DU-083. Cancellation releases the claim and
 permanent failure commits observable poison. Ambiguous send recovery SHALL reuse the same outbound
 `EventId`. Internal continuation records SHALL use their own runtime pump and SHALL never reach the
 application dispatcher.
@@ -89,6 +90,10 @@ Unaddressed dag-run-ready-v1 hints SHALL acknowledge bounded validated/coalesced
 #### Scenario: Dead observer notice is purged without losing progression
 - **WHEN** a boot host dies and its subscription and any claim lease expire
 - **THEN** bounded maintenance removes only its addressed notices and preserves every unaddressed/child/poison admission record
+
+#### Scenario: Stale failure write
+- **WHEN** a previous generation attempts settlement after a redrive
+- **THEN** the provider rejects the stale attempt without changing current eligibility, budget or outcome
 
 ### Requirement: Durable payloads cross boundaries through explicit serializers
 Every persisted workflow input, state, output, accepted-event payload, pending start input, and
@@ -395,3 +400,70 @@ The store SHALL bind each durable dispatch to its original supervisor, store inc
 - **WHEN** B takes over, A returns and A's receipt acknowledgement or notification is lost
 - **THEN** B SHALL recover the exact receipt by rereading the store and a repeat submission SHALL have no additional effect
 - **AND** an attempt to name a successor dispatch SHALL fail and a late receipt after terminal publication SHALL leave the outcome and all tickets unchanged
+
+### Requirement: Durable catalogs protect every access path
+Each Durable adapter SHALL implement DU-080 atomic compare-and-bind and exact read checks for the store incarnation. All direct and staged registrations, lazy first use, pending starts, DAG children, checkpoints, outputs, rollover and terminal reads SHALL preserve the original contract references. A backend with no binding capability SHALL fail closed before serving work. Stored input content identity SHALL remain distinct from schema identity.
+
+#### Scenario: Competing first registrations
+- **WHEN** overlapping batches concurrently declare incompatible bindings in an empty store
+- **THEN** one compatible transaction wins, no losing-only row or handle escapes, and an identical retry can recover the committed result after a lost reply
+
+#### Scenario: Reopening a completed workflow
+- **WHEN** a second worker requests the state of a completed instance using a mismatched contract or a stale cache after store replacement
+- **THEN** it reloads authoritative bindings and refuses an incompatible read before invoking any decoder
+
+### Requirement: Eligible selection and independent dispatch
+Durable adapters SHALL filter by role and exact binding before ranking, limiting and claiming executable or typed dispatch work. Inline, retry and recovery paths SHALL apply the same eligibility decision. Owner contention, a stale revision and missing local support SHALL preserve recoverability without charging handoff failure or a global delay. Real failures SHALL be isolated per record under DR-080.
+
+#### Scenario: Incompatible burst precedes eligible work
+- **WHEN** a batch limit of one encounters thousands of earlier incompatible items
+- **THEN** a compatible record can progress without any unsupported claim and the unsupported items stay visible to their own worker
+
+#### Scenario: A dispatcher cannot read an outbound type
+- **WHEN** an old dispatcher lacks a valid stored concrete mapping
+- **THEN** it does not poison or acknowledge the record, a matching dispatcher can send with the original EventId, and genuinely corrupt bytes remain diagnosable independently
+
+#### Scenario: Busy owner holds a sibling branch
+- **WHEN** another host retries a matching inbox handoff beyond the poison threshold while the owner remains live
+- **THEN** contention consumes no failure attempts and the delivery remains eligible for one committed application
+
+### Requirement: Inbox recovery preserves a single destination
+A Durable redrive SHALL atomically close one eligible poisoned episode and schedule only its original unconsumed delivery. It SHALL revalidate immutable bytes, contract proof, recipient, active subscription or exact original wait, eligibility, capacity and owner authority. It SHALL preserve event and delivery IDs, order, cause, correlation and the frozen audience. It SHALL persist a new generation, pending reservation, destination restriction, wake, command receipt and audit in one transaction. Capture the exact candidate instance, WaitId and revision under the owner fence at failed exclusive handoff or poison. Never infer a missing binding from a later lookup. Recheck the destination on consumption. Prior attempts, outcomes and deduplication SHALL survive.
+
+#### Scenario: New observers and a competing timeout
+- **WHEN** an operator retries a failed delivery after membership changes and the bound exclusive wait times out before consumption
+- **THEN** no new observer or later wait receives it and the expired destination cannot be resumed, even when no future wait occurs. The transition or a bounded durable sweep releases capacity once and opens a single closure-only episode
+
+#### Scenario: A shared wait times out
+- **WHEN** one wait on a still-live subscription expires during repair
+- **THEN** its subscription delivery remains available for the next eligible occurrence
+
+#### Scenario: Capacity and stale claims
+- **WHEN** the target is full or an active claim, stale owner, ambiguous binding or missing proof prevents safe repair
+- **THEN** the operation leaves the original episode open without any new pending work or partial reservation
+
+#### Scenario: Recovery crashes
+- **WHEN** a host dies immediately before or after a successful redrive commit
+- **THEN** recovery sees either the original failure or exactly one discoverable new generation and rejects stale writes from older attempts
+
+### Requirement: External publication recovery preserves dispatch identity
+Only committed external workflow-event publications SHALL qualify for outbox redrive. The store SHALL preserve the original publication, payload, contract, destination proof and EventId, fence prior claim attempts and atomically make one new dispatch generation eligible. An uncertain send SHALL require verified downstream deduplication or reconciliation proving safe resend. Before claim filter by the pinned transport mapping. On every reclaim and immediately before every resend verify the immutable destination and continuing safety evidence. Block changed destinations and expired evidence. A negative lookup without fencing or quiescence of prior senders is insufficient. Internal work SHALL remain outside event administration.
+
+#### Scenario: Lost acknowledgement
+- **WHEN** an earlier send could have reached a sink with no proven duplicate protection or reconciliation
+- **THEN** the operator cannot blindly resend it and can record a reconciled resolution without reporting a new send
+
+#### Scenario: Dispatcher replacement after scheduling
+- **WHEN** another host would dispatch through a changed destination or a prior sender may still act after deduplication coverage expires
+- **THEN** no unsafe resend occurs and failure remains inspectable while mere absence of local support defers
+
+#### Scenario: Producer completed
+- **WHEN** a verified recoverable publication remains after its publishing workflow completes
+- **THEN** dispatch can retry that publication under its original identity without reactivating the workflow or changing an internal continuation
+
+### Requirement: Maintenance preserves unresolved evidence
+Poison SHALL release its pending capacity once and retain evidence, identity and all referenced data needed for repair. Maintenance SHALL protect open episodes, pending redrives, active claims and shared references. Disposal after settlement SHALL require the existing retention and reference checks and preserve duplicate decisions, previous dispositions, command receipts and required audit history.
+
+#### Scenario: Shared payload survives a sibling resolution
+- **WHEN** an operator closes one failed recipient and another still needs its payload
+- **THEN** cleanup cannot remove the shared data or erase prior consumption and duplicate detection

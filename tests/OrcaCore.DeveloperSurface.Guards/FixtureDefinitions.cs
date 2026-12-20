@@ -81,20 +81,46 @@ internal static class OpenSpec24History
     }
 
     // The migration's predecessor checks require its exact input. Verify both sides
-    // of each later edit. The ownership rows themselves are read from the live specs.
+    // of each later edit. Ownership and typed event rows are read from the live specs.
     private sealed record Undo(int Start, int Length, string Previous);
     private sealed record Amendment(string Current, string Original, Undo[] Edits);
     private static readonly Lazy<Dictionary<string, Amendment>> Amendments = new(() =>
-    {
-        const string name = "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/instance-owner-canonical.json";
-        var text = ReadLive(Path.Combine(Root, name));
-        Verify(name, text, "2ff8bd5b26040a4eec884f7d7216048b736ed27a026cdce026ac293a52ac4ac4");
-        return JsonSerializer.Deserialize<Dictionary<string, Amendment>>(text)!;
-    });
+        ReadAmendments("instance-owner-canonical.json",
+            "2ff8bd5b26040a4eec884f7d7216048b736ed27a026cdce026ac293a52ac4ac4"));
+    private static readonly Lazy<Dictionary<string, Amendment>> TypedEvents = new(() =>
+        ReadAmendments("typed-event-canonical.json",
+            "3d589046b84dec79e3b1d0f0c6d370b6fa55671138e6a0d017ab46004f154e26"));
 
-    internal static string BeforeOwnership(string path, string live)
+    private static readonly Lazy<Dictionary<string, Amendment>> DeadLetters = new(() =>
+        ReadAmendments("dead-letter-canonical.json",
+            "7c65538f95085afbc8db2d562ce505d4dbe94eab9fdf160cf9198878a6b3ed77"));
+
+    private static Dictionary<string, Amendment> ReadAmendments(string file, string hash)
     {
-        if (!Amendments.Value.TryGetValue(path, out var amendment)) return live;
+        var name = $"tests/OrcaCore.DeveloperSurface.Guards/Fixtures/{file}";
+        var text = ReadLive(Path.Combine(Root, name));
+        Verify(name, text, hash);
+        return JsonSerializer.Deserialize<Dictionary<string, Amendment>>(text)!;
+    }
+
+    internal static void VerifyTypedEventAmendments()
+    {
+        foreach (var path in TypedEvents.Value.Keys.Union(DeadLetters.Value.Keys))
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
+    }
+
+    internal static string BeforeTypedEvents(string path, string live) =>
+        Revert(TypedEvents.Value, path, Revert(DeadLetters.Value, path, live));
+
+    internal static string BeforeOwnership(string path, string live) =>
+        Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
+
+    private static bool IsAmended(string path) =>
+        DeadLetters.Value.ContainsKey(path) || TypedEvents.Value.ContainsKey(path) || Amendments.Value.ContainsKey(path);
+
+    private static string Revert(Dictionary<string, Amendment> amendments, string path, string live)
+    {
+        if (!amendments.TryGetValue(path, out var amendment)) return live;
         Verify(path, live, amendment.Current);
         foreach (var edit in amendment.Edits)
             live = live.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.Previous);
@@ -107,7 +133,7 @@ internal static class OpenSpec24History
         if (Path.GetFileName(path) != "spec.md")
         {
             var documentPath = Path.GetRelativePath(Root, path).Replace('\\', '/');
-            if (Amendments.Value.ContainsKey(documentPath))
+            if (IsAmended(documentPath))
                 return BeforeOwnership(documentPath, ReadLive(path));
             return File.ReadAllText(path);
         }
@@ -121,7 +147,7 @@ internal static class OpenSpec24History
     {
         var relative = Path.GetRelativePath(Root, path).Replace('\\', '/');
         if (!Documents.Value.TryGetValue(relative, out var document))
-            return Amendments.Value.ContainsKey(relative)
+            return IsAmended(relative)
                 ? System.Text.Encoding.UTF8.GetBytes(BeforeOwnership(relative, ReadLive(path)))
                 : File.ReadAllBytes(path);
         var bytes = File.ReadAllBytes(path);
