@@ -1,3 +1,4 @@
+using OrcaCore.Hosting;
 using static OrcaCore.Examples.ExampleHost;
 
 namespace OrcaCore.Examples;
@@ -19,5 +20,5 @@ public static class StopDeployment
         // Operations withdrew the release before the approval arrived.
         await release.TerminateAsync(ct);
         return $"release {(await release.GetSnapshotAsync(ct)).Status}";
-    }, token);
+    }, token, services => services.AddOrcaCoreEventReader(Approval));
 }

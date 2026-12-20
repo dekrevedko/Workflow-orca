@@ -42,7 +42,6 @@ try {
     if ($coreDigest -cne '8215a9219f618915c2256e04af11545958902e780e3ccebd526ff62f9a21dedc') {
         throw 'Core discovery differs from D07 plus the RC2 text and zone regressions.'
     }
-    $record['coreNamesSha256'] = $coreDigest
     # Keep E07 immutable. Require its full inventory plus both RC2 timer regressions.
     $timerTest = 'OrcaCore.Engine.Ephemeral.Tests.Timers.EphemeralTimerTests.EarlyOneShotCallback_RearmsUntilUtcDeadlineWithoutAnotherWorkflow'
     $longDelayTest = 'OrcaCore.Engine.Ephemeral.Tests.Timers.EphemeralTimerTests.Issue112_LongDelayRearmsUntilTheAbsoluteDeadline'
@@ -51,9 +50,59 @@ try {
     if ($ephemeralDigest -cne '78831f89b19f24a66e85ba439717c69b05a22c99cd71038ecafcd629a2cc412d') {
         throw 'Ephemeral discovery differs from E07 plus both RC2 timer regressions.'
     }
-    $record['ephemeralNamesSha256'] = $ephemeralDigest
     $record['nameProjectionSha256']=Get-LfSha256 $projectionPath
-    $required | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $output 'required-test-names.json') -Encoding utf8
+    # Keep the existing E07, D07 and RC2 checks above. Ownership adds rows only.
+    $successorPath = Join-Path $repo 'verification/tla/ephemeral-coverage/ownership-name-successor.json'
+    $record['ownershipProjectionSha256'] = Get-LfSha256 $successorPath
+    if ($record.ownershipProjectionSha256 -cne 'a9e13f6e5e011011bc13387f8699628c9d53be72128d86f278ab163c0b5573d6') {
+        throw 'Unreviewed ownership test-name projection.'
+    }
+    $successor = Get-Content $successorPath -Raw | ConvertFrom-Json
+    if ($successor.schemaVersion -ne 1) { throw 'Unknown ownership test-name schema.' }
+    foreach ($suite in @(
+        @{ name='core'; added=14; total=424; renamed=6; newCases=30; current=454 },
+        @{ name='ephemeral'; added=28; total=721; renamed=0; newCases=18; current=739 })) {
+        $name = $suite.name
+        $delta = $successor.$name
+        $prior = [string[]]$required.$name.names
+        if ((NameDigest $prior) -cne $delta.predecessorSha256 -or @($delta.additions).Count -ne $suite.added) {
+            throw "Unrecognized $name predecessor or ownership additions."
+        }
+        $current = [string[]]($prior + $delta.additions)
+        $unique = [Collections.Generic.HashSet[string]]::new($current, [StringComparer]::Ordinal)
+        $digest = NameDigest $current
+        if ($unique.Count -ne $suite.total -or $current.Count -ne $suite.total -or
+            $delta.count -ne $suite.total -or $digest -cne $delta.namesSha256) {
+            throw "Missing, duplicate or unreviewed $name test identities."
+        }
+        # Record expansion changes the display names of six serialized event cases.
+        # Validate each predecessor before adding the contract and routing tests.
+        $contracts = $delta.contracts
+        if (@($contracts.replacements).Count -ne $suite.renamed -or @($contracts.additions).Count -ne $suite.newCases) {
+            throw "Wrong $name contract projection size."
+        }
+        foreach ($pair in $contracts.replacements) {
+            if (!$unique.Remove($pair.old) -or !$unique.Add($pair.new)) {
+                throw "Ambiguous $name contract case replacement."
+            }
+        }
+        foreach ($case in $contracts.additions) {
+            if (!$unique.Add($case)) { throw "Duplicate $name contract case." }
+        }
+        $current = [string[]]$unique
+        $digest = NameDigest $current
+        if ($unique.Count -ne $suite.current -or $contracts.count -ne $suite.current -or $digest -cne $contracts.namesSha256) {
+            throw "Missing, duplicate or unreviewed $name contract test identities."
+        }
+        $required.$name.names = $current
+        $record[$name+'NamesSha256'] = $digest
+    }
+    # Export expectations only. Historical result counters describe different runs.
+    $inventory = [ordered]@{}
+    foreach ($suite in @('core','ephemeral','guards')) {
+        $inventory[$suite] = @{total=$required.$suite.names.Count; names=$required.$suite.names}
+    }
+    $inventory | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $output 'required-test-names.json') -Encoding utf8
     $sdkLog=Join-Path $output 'sdk-version.log'
     if((Invoke-EphemeralNative 'dotnet' @('--version') $repo $sdkLog) -ne 0){throw 'Cannot resolve SDK version.'}
     $record.sdkVersion=[IO.File]::ReadAllText($sdkLog).Trim()

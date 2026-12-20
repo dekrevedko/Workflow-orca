@@ -1,0 +1,364 @@
+{
+  "source": "1603a4e3cf7023b6ece0745f4943610f9cd9dd5a",
+  "version": "1.0.0-rc.2",
+  "manifestSha256": "4d6d9bdb69e267062e0e163f17b159a23631e6351f96551bb82efd68a66160c7",
+  "packages": {
+    "orcacore.1.0.0-rc.2.nupkg": "54713312e79321b777072c76d641c6f90fc8818b0e1324af402d5db6d0a26598",
+    "orcacore.core.1.0.0-rc.2.nupkg": "509312742d3b42c3cfc61bd7104bd65313b0abfaa391c6dd4fd33e7001de2e91",
+    "orcacore.dag.1.0.0-rc.2.nupkg": "7524b4b7c081161d34d1b8dc8bd3b448f41ce4e23822193ada8560787d4ea679",
+    "orcacore.dag.hosting.1.0.0-rc.2.nupkg": "16543c5ae0e7db170d3753da355987136b36ec9fb2be4c6a494b3325b8140154",
+    "orcacore.durable.hosting.1.0.0-rc.2.nupkg": "5b0c55fdf35747de04e9182952689843209ed38fa30e69d46eb7f4f9cf60a04d",
+    "orcacore.engine.durable.1.0.0-rc.2.nupkg": "d190c56b53b52cd52cf39c86d2adc27f8933d6bf8a9c15ec9c047ebc17a9fc16",
+    "orcacore.engine.ephemeral.1.0.0-rc.2.nupkg": "57627a015bc5cfdc6aaf284404beb41db17b41e613106161e11cd1f2fcfacc68",
+    "orcacore.provider.abstractions.1.0.0-rc.2.nupkg": "7c6b80b6ed9a988d8be2efb87a75cea4dd795952838f5986e3280115992e2d11",
+    "orcacore.providers.inmemory.1.0.0-rc.2.nupkg": "56875cd5b7fede7572c015976009b33fabc797d0c95297dc8f64c3dc4e28af90",
+    "orcacore.providers.postgresql.1.0.0-rc.2.nupkg": "f8491797f1389c1d257515da899df1f6385247cea9bd2d02f76e1c09f212894b",
+    "orcacore.providers.sqlserver.1.0.0-rc.2.nupkg": "abf4b0deec40ac4782bc744816f3146ccdb09169a758e1f8baec4e6288aa8222",
+    "orcacore.runtime.protocol.1.0.0-rc.2.nupkg": "4470a1d3a141f3f00fa07e69d7e0eed6a9b8705519337e6bd8091eaf01d9b368"
+  },
+  "closures": {
+    "worker": [
+      "orcacore",
+      "orcacore.core",
+      "orcacore.dag",
+      "orcacore.dag.hosting",
+      "orcacore.durable.hosting",
+      "orcacore.engine.durable",
+      "orcacore.provider.abstractions",
+      "orcacore.providers.postgresql",
+      "orcacore.runtime.protocol"
+    ],
+    "operator": [
+      "orcacore",
+      "orcacore.core",
+      "orcacore.dag",
+      "orcacore.dag.hosting",
+      "orcacore.durable.hosting",
+      "orcacore.engine.durable",
+      "orcacore.provider.abstractions",
+      "orcacore.providers.postgresql",
+      "orcacore.runtime.protocol"
+    ],
+    "pilot": [
+      "orcacore",
+      "orcacore.core",
+      "orcacore.dag",
+      "orcacore.dag.hosting",
+      "orcacore.durable.hosting",
+      "orcacore.engine.durable",
+      "orcacore.engine.ephemeral",
+      "orcacore.provider.abstractions",
+      "orcacore.providers.postgresql",
+      "orcacore.runtime.protocol"
+    ]
+  },
+  "operator": {
+    "source": "1603a4e3cf7023b6ece0745f4943610f9cd9dd5a",
+    "image": "sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317",
+    "server": "17.10 (Debian 17.10-1.pgdg13+1)",
+    "restoredRecord": "01a290a5-7acf-710f-bf88-0752adcdfc98",
+    "newIncarnation": "ea035e4e-2d66-4860-bed4-a7a78e136394",
+    "passed": true,
+    "logSha256": "405BF8C03370742D96CBF911E985B93A61B5DE91E636041049242E707990399F"
+  },
+  "workerLoss": [
+    {
+      "source": "1603a4e3cf7023b6ece0745f4943610f9cd9dd5a",
+      "image": "sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317",
+      "server": "17.10 (Debian 17.10-1.pgdg13+1)",
+      "trial": 1,
+      "elapsedMs": 33251,
+      "passed": true,
+      "logSha256": "4B81D1183BCC6BB3098CD7F3B5FAF2E0FE6CFC9697E90BA0A975AAC2307B48BC",
+      "crashToTerminalMs": 4670.3212
+    },
+    {
+      "source": "1603a4e3cf7023b6ece0745f4943610f9cd9dd5a",
+      "image": "sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317",
+      "server": "17.10 (Debian 17.10-1.pgdg13+1)",
+      "trial": 2,
+      "elapsedMs": 60977,
+      "passed": true,
+      "logSha256": "B087F8202B18D035A6F373AC89471A143C6FAF87123C0027480144B9A01F72C6",
+      "crashToTerminalMs": 5378.3559
+    },
+    {
+      "source": "1603a4e3cf7023b6ece0745f4943610f9cd9dd5a",
+      "image": "sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317",
+      "server": "17.10 (Debian 17.10-1.pgdg13+1)",
+      "trial": 3,
+      "elapsedMs": 88517,
+      "passed": true,
+      "logSha256": "FDC1FE30BE69A2DE0BFC3DC01C2CB9FC8186E9A1AA257CF40A3335B579164DCD",
+      "crashToTerminalMs": 6119.2032
+    }
+  ],
+  "loadHarness": "7ef9c7fc8802b05e97c1a8806e88d2eae158ff94",
+  "load": {
+    "Ephemeral": {
+      "profile": [
+        {
+          "phase": "warmup",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 4,
+          "seconds": 0.7861502,
+          "invoicesPerSecond": 5.088086220673861,
+          "p50Ms": 138.1667,
+          "p95Ms": 362.745,
+          "maxMs": 362.745
+        },
+        {
+          "phase": "ramp",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 4.287302,
+          "invoicesPerSecond": 7.463901539942836,
+          "p50Ms": 136.094,
+          "p95Ms": 185.2903,
+          "maxMs": 185.8291
+        },
+        {
+          "phase": "ramp",
+          "limit": 2,
+          "peak": 2,
+          "invoices": 32,
+          "seconds": 1.9286692,
+          "invoicesPerSecond": 16.591751452244896,
+          "p50Ms": 109.0469,
+          "p95Ms": 165.6763,
+          "maxMs": 167.9438
+        },
+        {
+          "phase": "ramp",
+          "limit": 4,
+          "peak": 4,
+          "invoices": 32,
+          "seconds": 1.0649444,
+          "invoicesPerSecond": 30.048517086901438,
+          "p50Ms": 124.1557,
+          "p95Ms": 165.4666,
+          "maxMs": 167.8581
+        },
+        {
+          "phase": "ramp",
+          "limit": 8,
+          "peak": 8,
+          "invoices": 32,
+          "seconds": 0.6114041,
+          "invoicesPerSecond": 52.338543362728515,
+          "p50Ms": 132.8274,
+          "p95Ms": 195.8301,
+          "maxMs": 200.3153
+        },
+        {
+          "phase": "ramp",
+          "limit": 16,
+          "peak": 16,
+          "invoices": 32,
+          "seconds": 0.5594952,
+          "invoicesPerSecond": 57.19441382160205,
+          "p50Ms": 273.1598,
+          "p95Ms": 305.229,
+          "maxMs": 309.8758
+        },
+        {
+          "phase": "recovery",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 3.8303056,
+          "invoicesPerSecond": 8.35442477487958,
+          "p50Ms": 109.1179,
+          "p95Ms": 154.6117,
+          "maxMs": 165.6268
+        }
+      ],
+      "invoices": 196,
+      "published": 0,
+      "retries": 49,
+      "recoveryP95Ratio": 0.8344295411038787,
+      "recoveryThroughputRatio": 1.1193106889434616,
+      "logSha256": "9dbc6d4fd11d2e4bf7bb6fc4f438cf8826d3acd3317394f69126425f52d08242",
+      "pilotSourceSha256": "ec9030d2164e350f03ef78c941246d109bba8f2840b659df9505a1d3a17e9a46"
+    },
+    "Durable": {
+      "profile": [
+        {
+          "phase": "warmup",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 4,
+          "seconds": 22.1128755,
+          "invoicesPerSecond": 0.18089008822032213,
+          "p50Ms": 4998.7176,
+          "p95Ms": 7102.4409,
+          "maxMs": 7102.4409
+        },
+        {
+          "phase": "ramp",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 175.9729351,
+          "invoicesPerSecond": 0.18184614572584917,
+          "p50Ms": 5008.1039,
+          "p95Ms": 7007.2019,
+          "maxMs": 7023.0439
+        },
+        {
+          "phase": "ramp",
+          "limit": 2,
+          "peak": 2,
+          "invoices": 32,
+          "seconds": 120.0113387,
+          "invoicesPerSecond": 0.26664147193618465,
+          "p50Ms": 7005.1402,
+          "p95Ms": 9011.917,
+          "maxMs": 9015.6863
+        },
+        {
+          "phase": "ramp",
+          "limit": 4,
+          "peak": 4,
+          "invoices": 32,
+          "seconds": 60.9993858,
+          "invoicesPerSecond": 0.5245954460085728,
+          "p50Ms": 7003.7401,
+          "p95Ms": 9013.279,
+          "maxMs": 9015.3227
+        },
+        {
+          "phase": "ramp",
+          "limit": 8,
+          "peak": 8,
+          "invoices": 32,
+          "seconds": 32.9922211,
+          "invoicesPerSecond": 0.9699256046753396,
+          "p50Ms": 7012.687,
+          "p95Ms": 10010.8183,
+          "maxMs": 10015.2225
+        },
+        {
+          "phase": "ramp",
+          "limit": 16,
+          "peak": 16,
+          "invoices": 32,
+          "seconds": 21.0062595,
+          "invoicesPerSecond": 1.5233554550728081,
+          "p50Ms": 8004.1852,
+          "p95Ms": 13023.0461,
+          "maxMs": 14006.6494
+        },
+        {
+          "phase": "recovery",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 196.0080118,
+          "invoicesPerSecond": 0.1632586326759527,
+          "p50Ms": 5020.2275,
+          "p95Ms": 8999.2585,
+          "maxMs": 9027.9816
+        }
+      ],
+      "invoices": 196,
+      "published": 196,
+      "retries": 49,
+      "recoveryP95Ratio": 1.2842870276079814,
+      "recoveryThroughputRatio": 0.8977843991375052,
+      "logSha256": "2f54a72585d5b3ac48bcf370003d55f866e9426e4b63df4b1847811f4e97ad80",
+      "pilotSourceSha256": "022dfd748abf2fe74b5f4dd06d6281c0c90b61b407e4c094aaff9c4bfbf082de"
+    },
+    "Dag": {
+      "profile": [
+        {
+          "phase": "warmup",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 4,
+          "seconds": 46.107411,
+          "invoicesPerSecond": 0.08675394938136952,
+          "p50Ms": 10999.1543,
+          "p95Ms": 13109.9181,
+          "maxMs": 13109.9181
+        },
+        {
+          "phase": "ramp",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 359.9930216,
+          "invoicesPerSecond": 0.08889061198401853,
+          "p50Ms": 11000.0317,
+          "p95Ms": 12003.6643,
+          "maxMs": 12004.2017
+        },
+        {
+          "phase": "ramp",
+          "limit": 2,
+          "peak": 2,
+          "invoices": 32,
+          "seconds": 210.9999435,
+          "invoicesPerSecond": 0.15165880838257192,
+          "p50Ms": 13001.0943,
+          "p95Ms": 14000.5882,
+          "maxMs": 14001.3629
+        },
+        {
+          "phase": "ramp",
+          "limit": 4,
+          "peak": 4,
+          "invoices": 32,
+          "seconds": 106.99809,
+          "invoicesPerSecond": 0.2990707591135505,
+          "p50Ms": 12999.8361,
+          "p95Ms": 14997.4063,
+          "maxMs": 15005.3789
+        },
+        {
+          "phase": "ramp",
+          "limit": 8,
+          "peak": 8,
+          "invoices": 32,
+          "seconds": 56.0017797,
+          "invoicesPerSecond": 0.5714104118016092,
+          "p50Ms": 13995.4769,
+          "p95Ms": 15006.694,
+          "maxMs": 15006.9696
+        },
+        {
+          "phase": "ramp",
+          "limit": 16,
+          "peak": 16,
+          "invoices": 32,
+          "seconds": 33.9987582,
+          "invoicesPerSecond": 0.9412108469302858,
+          "p50Ms": 13996.7025,
+          "p95Ms": 20012.3328,
+          "maxMs": 20018.5757
+        },
+        {
+          "phase": "recovery",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 358.0003863,
+          "invoicesPerSecond": 0.08938537840901765,
+          "p50Ms": 11000.4632,
+          "p95Ms": 13003.0426,
+          "maxMs": 13998.1713
+        }
+      ],
+      "invoices": 196,
+      "published": 196,
+      "retries": 49,
+      "recoveryP95Ratio": 1.0832561020554365,
+      "recoveryThroughputRatio": 1.005566014385052,
+      "logSha256": "29ad3bec0966230dc50592423986b9e4020e9f20194022454f4020e4a24c0471",
+      "pilotSourceSha256": "022dfd748abf2fe74b5f4dd06d6281c0c90b61b407e4c094aaff9c4bfbf082de"
+    }
+  },
+  "loadObservations": "c2ee4409a2f5e9f54cb5e2329d73f55e2f5632c1"
+}

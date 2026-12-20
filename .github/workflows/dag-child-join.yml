@@ -7,6 +7,7 @@ on:
       - 'verification/tla/dag-child-join/**'
       - 'verification/tla/toolchain.json'
       - 'scripts/verification/**'
+      - 'tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs'
       - '.github/workflows/dag-child-join.yml'
       - 'docs/specs/08-requirements-composition.md'
       - 'src/OrcaCore.Engine.Durable/**'
@@ -27,6 +28,7 @@ on:
       - 'verification/tla/dag-child-join/**'
       - 'verification/tla/toolchain.json'
       - 'scripts/verification/**'
+      - 'tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs'
       - '.github/workflows/dag-child-join.yml'
       - 'docs/specs/08-requirements-composition.md'
       - 'src/OrcaCore.Engine.Durable/**'
@@ -115,4 +117,42 @@ jobs:
         with:
           name: ${{ matrix.check }}-evidence
           path: restart.xml
+          if-no-files-found: error
+
+  relational-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Verify competing admission, foreign receipts and joined outputs
+        shell: pwsh
+        run: |
+          $suite = 'OrcaCore.Hosting.Tests.DagChildRecoveryTests'
+          $methods = 'AdmissionAuthority_Relational','ForeignReceipt_Relational','Reconciliation_RelationalJoinedOutput'
+          $selection = foreach ($method in $methods) { '-method'; "$suite.$method" }
+          dotnet run --project tests/OrcaCore.Hosting.Tests -c Release -- -explicit only -parallel none @selection -showLiveOutput -xml recovery.xml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $cases = @(([xml](Get-Content -Raw recovery.xml)).SelectNodes('//test'))
+          $expected = foreach ($provider in 'PostgreSql','SqlServer') {
+            foreach ($cut in 'False','True') {
+              '{0}.AdmissionAuthority_Relational(provider: \"{1}\", nativeAppendCut: {2})' -f $suite, $provider, $cut
+            }
+            foreach ($method in $methods[1..2]) {
+              '{0}.{1}(provider: \"{2}\")' -f $suite, $method, $provider
+            }
+          }
+          if ($cases.Count -ne $expected.Count) { throw 'Unexpected relational case count' }
+          foreach ($name in $expected) {
+            if (@($cases | Where-Object { $_.name -ceq $name -and $_.result -ceq 'Pass' }).Count -ne 1) {
+              throw "Missing passing test $name"
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dag-child-relational-recovery
+          path: recovery.xml
           if-no-files-found: error

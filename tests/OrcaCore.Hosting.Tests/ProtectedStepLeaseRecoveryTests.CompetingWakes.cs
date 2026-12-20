@@ -9,12 +9,11 @@ namespace OrcaCore.Hosting.Tests;
 
 public sealed partial class ProtectedStepLeaseRecoveryTests
 {
-    private sealed class WakeAppendProbe(InstanceId waiter, StreamVersion version, Task resume) : DagEventStoreProbe,
+    private sealed class WakeAppendProbe(InstanceId waiter, StreamVersion version) : DagEventStoreProbe,
         IWorkflowStartIdempotencyStore, IWorkflowInboxStore
     {
         internal TaskCompletionSource<ProviderCommitBatch> Ready { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource EnterProvider { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal TaskCompletionSource<Result<AppendEventsResult>> Returned { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         // The command processor discovers these provider capabilities on its event-store instance.
         private IWorkflowInboxStore Inbox => (IWorkflowInboxStore)Inner;
@@ -35,37 +34,9 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
 
         public override async Task<Result<AppendEventsResult>> AppendAsync(ProviderCommitBatch batch, CancellationToken token)
         {
-            if (!waiter.Equals(batch.StreamId.InstanceId) || batch.ExpectedVersion != version || !Ready.TrySetResult(batch))
-            {
-                var later = await base.AppendAsync(batch, token);
-                if (waiter.Equals(batch.StreamId.InstanceId))
-                    TestContext.Current.TestOutputHelper!.WriteLine("R05 wake append=" + System.Text.Json.JsonSerializer.Serialize(new
-                    {
-                        expectedW = batch.ExpectedVersion.Value, committed = later.IsSuccess,
-                        path = batch.Checkpoint?.LastStepPath,
-                        events = batch.Events.Select(row => new { type = row.GetType().Name, id = row.EventId.Value }),
-                        checkpoint = batch.Checkpoint?.Payload
-                    }));
-                return later;
-            }
-
-            await EnterProvider.Task.WaitAsync(token);
-            Result<AppendEventsResult> result;
-            try
-            {
-                result = await base.AppendAsync(batch, token);
-            }
-            catch (Exception error)
-            {
-                Returned.SetException(error);
-                throw;
-            }
-            Returned.SetResult(result);
-            // Both SQL outcomes are observed before either facade advances. The loser
-            // then remains paused through the winner's invocation and result commit;
-            // concurrent fresh recovery is qualified separately by the R05 schedules.
-            await resume.WaitAsync(token);
-            return result;
+            if (waiter.Equals(batch.StreamId.InstanceId) && batch.ExpectedVersion == version && Ready.TrySetResult(batch))
+                await EnterProvider.Task.WaitAsync(token);
+            return await base.AppendAsync(batch, token);
         }
     }
 
@@ -73,64 +44,60 @@ public sealed partial class ProtectedStepLeaseRecoveryTests
         EventId grant, ResourcePoolTicket ticket, string wakePath, Func<DagEventStoreProbe, Task> ingress,
         Func<DagEventStoreProbe, Task> redrive, Action releaseBody, Func<Task> verifyWinnerSettled, CancellationToken token)
     {
-        var driveResume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var grantResume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var driveProbe = new WakeAppendProbe(waiter, version, driveResume.Task);
-        var grantProbe = new WakeAppendProbe(waiter, version, grantResume.Task);
-        var driveCall = redrive(driveProbe);
-        var grantCall = ingress(grantProbe);
+        var winner = new WakeAppendProbe(waiter, version);
+        var loser = new WakeAppendProbe(waiter, version);
+        var grantWins = wakePath == "GrantEventWins";
+        var winnerCall = grantWins ? ingress(winner) : redrive(winner);
+        var loserCall = Task.CompletedTask;
         try
         {
             var timeout = TimeSpan.FromSeconds(30);
-            async Task<ProviderCommitBatch> PreparedAsync(WakeAppendProbe probe, Task caller)
+            if (await Task.WhenAny(winner.Ready.Task, winnerCall).WaitAsync(timeout, token) == winnerCall)
             {
-                if (await Task.WhenAny(probe.Ready.Task, caller).WaitAsync(timeout, token) == caller)
-                {
-                    await caller;
-                    Assert.Fail("Public wake returned before offering a workflow append at the queued version.");
-                }
-                return await probe.Ready.Task;
+                await winnerCall;
+                Assert.Fail("The first activation returned before offering a wake append.");
             }
-            var driveBatch = await PreparedAsync(driveProbe, driveCall);
-            var grantBatch = await PreparedAsync(grantProbe, grantCall);
-            var cancelled = Assert.Single(driveBatch.Events.OfType<WorkflowWaitCancelledEvent>());
-            var acquired = Assert.Single(driveBatch.Events.OfType<WorkflowResourcePoolAcquiredEvent>());
-            Assert.Equal(waitId, cancelled.WaitId);
-            Assert.Equal(ticket, Assert.Single(acquired.Tickets));
-            var matched = Assert.Single(grantBatch.Events.OfType<WorkflowWaitMatchedEvent>());
-            Assert.Equal(waitId, matched.WaitId);
-            Assert.Equal(grant, matched.MatchedEventId);
+            var batch = await winner.Ready.Task;
+            if (grantWins)
+            {
+                var matched = Assert.Single(batch.Events.OfType<WorkflowWaitMatchedEvent>());
+                Assert.Equal(waitId, matched.WaitId);
+                Assert.Equal(grant, matched.MatchedEventId);
+            }
+            else
+            {
+                Assert.Equal(waitId, Assert.Single(batch.Events.OfType<WorkflowWaitCancelledEvent>()).WaitId);
+                var acquired = Assert.Single(batch.Events.OfType<WorkflowResourcePoolAcquiredEvent>());
+                Assert.Equal(ticket, Assert.Single(acquired.Tickets));
+            }
 
-            var (winner, loser) = wakePath == "GrantEventWins" ? (grantProbe, driveProbe) : (driveProbe, grantProbe);
+            // Replaying the same events at the *current* stream version without
+            // the activation grant must fail, even through this decorated port.
+            var unowned = await winner.AppendAsync(new ProviderCommitBatch
+            {
+                StreamId = batch.StreamId, ExpectedVersion = version,
+                Events = batch.Events, Checkpoint = batch.Checkpoint
+            }, token);
+            Assert.True(unowned.IsFailure);
+            Assert.IsType<WorkflowConcurrencyException>(unowned.Error);
+            Assert.Contains("authority", unowned.Error.Message, StringComparison.OrdinalIgnoreCase);
+
+            // Hold the live activation before its first append. The other facade
+            // must return busy or defer an accepted event before preparing a write.
+            loserCall = grantWins ? redrive(loser) : ingress(loser);
+            Assert.Same(loserCall, await Task.WhenAny(loser.Ready.Task, loserCall).WaitAsync(timeout, token));
+            await loserCall;
+            Assert.False(loser.Ready.Task.IsCompleted);
             winner.EnterProvider.SetResult();
-            var committed = await winner.Returned.Task.WaitAsync(timeout, token);
-            Assert.True(committed.IsSuccess, committed.IsFailure ? committed.Error.Message : null);
-            loser.EnterProvider.SetResult();
-            var rejected = await loser.Returned.Task.WaitAsync(timeout, token);
-            Assert.True(rejected.IsFailure);
-            Assert.IsType<WorkflowConcurrencyException>(rejected.Error);
-            Assert.Equal(EventStoreConflict.ExpectedVersionMismatch(version, committed.Value.NewVersion).Error.Message,
-                rejected.Error.Message);
-            TestContext.Current.TestOutputHelper!.WriteLine(
-                $"{wakePath} on B={waiter} at stream={version.Value}, winner committed={committed.Value.NewVersion.Value}; " +
-                $"stale SQL append rejected: {rejected.Error.Message}");
-            var (winnerResume, loserResume) = wakePath == "GrantEventWins" ? (grantResume, driveResume) : (driveResume, grantResume);
-            var (winnerCall, loserCall) = wakePath == "GrantEventWins" ? (grantCall, driveCall) : (driveCall, grantCall);
-            winnerResume.SetResult();
             await winnerCall;
             await verifyWinnerSettled();
-            loserResume.SetResult();
-            await loserCall;
         }
         catch
         {
-            driveProbe.EnterProvider.TrySetCanceled();
-            grantProbe.EnterProvider.TrySetCanceled();
-            driveResume.TrySetCanceled();
-            grantResume.TrySetCanceled();
+            winner.EnterProvider.TrySetCanceled();
+            loser.EnterProvider.TrySetCanceled();
             releaseBody();
-            // Join both public calls before tearing down their database, retaining the barrier failure.
-            _ = await Record.ExceptionAsync(() => Task.WhenAll(driveCall, grantCall));
+            _ = await Record.ExceptionAsync(() => Task.WhenAll(winnerCall, loserCall));
             throw;
         }
     }

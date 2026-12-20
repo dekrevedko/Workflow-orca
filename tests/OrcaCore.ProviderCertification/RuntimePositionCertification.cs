@@ -44,7 +44,7 @@ public static class RuntimePositionCertification
         {
             StreamVersion = checkpoint.StreamVersion.Next(), ParentInstanceId = parent, RootInstanceId = root
         };
-        Assert.True((await store.AppendAsync(new ProviderCommitBatch
+        Assert.True((await InstanceOwnerTests.AppendFixtureAsync(store, new ProviderCommitBatch
         {
             StreamId = new WorkflowStreamId(start.InstanceId), ExpectedVersion = checkpoint.StreamVersion,
             Events = [marker], Checkpoint = withLineage
@@ -100,7 +100,11 @@ public static class RuntimePositionCertification
             .Delay(TimeSpan.FromDays(1)).End().Build();
         DurableWorkflowRuntime Runtime(IWorkflowEventStore port, IWorkflowProjectionStore projection)
         {
-            var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(port), new DurableDefinitionRegistry(), clock, projectionStore: projection);
+            var commands = new DurableCommandRuntime(port)
+            {
+                AuthorityPort = Assert.IsAssignableFrom<IInstanceAuthorityStore>(projection)
+            };
+            var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(commands), new DurableDefinitionRegistry(), clock, projectionStore: projection);
             runtime.RegisterDefinition(definition); return runtime;
         }
         var seed = Runtime(store, (IWorkflowProjectionStore)store);
@@ -121,6 +125,11 @@ public static class RuntimePositionCertification
         CheckpointWrite? successor = null; DurableWorkflowAggregate? successorAggregate = null; WorkflowProjectionSnapshot? successorProjection = null;
         var wrapped = new InterleavingStore(store, async instance =>
         {
+            // B cannot advance while A holds its read. Prove exclusion, expire A
+            // at the provider, then complete the original interleaving under B.
+            await other.DriveAsync(instance, token);
+            Assert.Null(winnerPort.Winner);
+            await InstanceOwnerTests.ExpireOwnerAsync(store, instance, token);
             await other.DriveAsync(instance, token);
             successor = (await otherStore.LoadCheckpointAsync(instance, token)).Value;
             successorAggregate = await new DurableAggregateLoader(otherStore).LoadAsync(instance, token);
@@ -168,7 +177,7 @@ public static class RuntimePositionCertification
         var value = DurableWorkflowOutboundEventCodec.Decode(published.Payload);
         value.EventName.Should().Be(outgoing.EventName.Value); value.EventContractVersion.Should().Be(3);
         value.PayloadTypeName.Should().Be(typeof(PublishedPayload).AssemblyQualifiedName); value.PayloadSchemaIdentity.Should().Be(typeof(PublishedPayload).AssemblyQualifiedName);
-        global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WorkflowOutboundEvent(value).GetPayload(outgoing).Should().Be(new PublishedPayload("value"));
+        global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WorkflowOutboundEvent(value, outgoing).GetPayload(outgoing).Should().Be(new PublishedPayload("value"));
         value.CorrelationId.Should().Be(correlation.Value); value.CausationEventId.Should().Be(eventId.Value, "[D05.causation] publication follows the consumed event E, not its upstream cause C");
         value.CausationEventId.Should().NotBe(upstream.Value); value.OccurredAt.Should().Be(publishedAt);
         value.OriginInstanceId.Should().Be(id.Value.ToString()); value.OriginDefinitionId.Should().Be(definition.DefinitionId.Value.ToString()); value.OriginDefinitionVersion.Should().Be(4);

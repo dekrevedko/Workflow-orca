@@ -54,6 +54,12 @@ internal sealed class DurableDagFacade(DurableDagRunStore runs, DurableDagRunInp
     {
         var saved = await runs.ReadAsync(runId, token).ConfigureAwait(false);
         if (saved is null) return new(false, null, false);
+        if (saved.Graph.Definition == installed.Definition && saved.Graph.RunInputContractKey == installed.RunInputContractKey)
+        {
+            if (!DurableDagRunStore.SameGraph(saved.Graph, installed))
+                throw new InvalidDataException("DAG checkpoint differs from the installed graph.");
+            foreach (var child in saved.Graph.Nodes) runs.VerifyChild(child);
+        }
         return new(true, saved.Graph.Definition,
             saved.Graph.Definition == installed.Definition && MatchesRunInput(saved, installed, inputType));
     }
@@ -94,7 +100,10 @@ internal sealed class DurableDagFacade(DurableDagRunStore runs, DurableDagRunInp
     {
         var node = run.Nodes[ordinal];
         if (node.State != DagNodeStateV1.Succeeded || outputType is null || node.Output is null) return (false, null);
-        var bytes = DurableDagValues.VerifiedBytes(node.Output, DurableDagWire.ChildOutputKey(run.Graph.Nodes[ordinal].Workflow));
+        var child = run.Graph.Nodes[ordinal];
+        if (runs.VerifyChild(child).OutputType != outputType)
+            throw new InvalidDataException("DAG child output type differs from the installed contract.");
+        var bytes = DurableDagValues.VerifiedBytes(node.Output, DurableDagWire.ChildOutputKey(child.Workflow));
         return (true, DurableDagValues.DecodeVerified(bytes, outputType));
     }
 

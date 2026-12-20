@@ -64,7 +64,10 @@ public sealed class WorkflowPayloadSerializationTests
         first.Value.Envelope.PayloadContentType.Should().Be(JsonWorkflowPayloadSerializer.JsonContentType);
         first.Value.Envelope.Payload.Should().NotBeEmpty();
         first.Value.EnvelopeFingerprint.Should().NotBeNullOrWhiteSpace();
-        global.Value.Should().Be(first.Value);
+        global.Value.Envelope!.Payload.Should().Equal(first.Value.Envelope.Payload!);
+        global.Value.Envelope.Payload.Should().NotBeSameAs(first.Value.Envelope.Payload);
+        (global.Value with { Envelope = global.Value.Envelope with { Payload = first.Value.Envelope.Payload } })
+            .Should().Be(first.Value);
     }
 
     [Fact]

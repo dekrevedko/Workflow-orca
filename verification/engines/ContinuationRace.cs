@@ -2,6 +2,7 @@ using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.ProviderCertification;
 using State = OrcaCore.Abstractions.Providers.OutboxRecordState;
 
 namespace OrcaCore.Verification;
@@ -31,6 +32,7 @@ internal static class ContinuationRace
         async Task<ProviderCommitBatch> Prepare(int attempt)
         {
             var at = epoch.AddSeconds((attempt - 1) * leaseSeconds);
+            CertificationClaimAdapter.SetProviderTime(outbox, at);
             var row = (await outbox.ClaimAsync(new OutboxClaimRequest(1, at, TimeSpan.FromSeconds(leaseSeconds)), token)).Single();
             Require(row.OutboxRecordId == id && row.DispatchAttempt == attempt, "Unexpected claim identity");
             var read = await events.LoadTailAsync(stream, StreamVersion.Empty, token);
@@ -77,10 +79,7 @@ internal static class ContinuationRace
             external[0].Payload.SequenceEqual(expected.Payload), "Expected only the winning outbox write");
         Require(await outbox.MarkAsync(expected.OutboxRecordId, external[0].DispatchAttempt, State.Dispatched, token),
             "Could not settle external record");
-        var wakeups = await timers.ClaimDueAsync(new TimerClaimRequest(due, 2, due, TimeSpan.FromMinutes(1)), token);
-        Require(wakeups.Count == 1 && wakeups[0].TimerId == winner.TimerSchedules[0].TimerId &&
-            wakeups[0].CommandId == winner.TimerSchedules[0].CommandId, "Expected only the winning timer");
-        await timers.CompleteAsync(wakeups[0].TimerId, token);
+
 
         if (control) await outbox.MarkAsync(id, 2, State.Dispatched, token);
         var stale = Task.Run(() => release ? outbox.ReleaseAsync(id, 1, token)
@@ -91,6 +90,13 @@ internal static class ContinuationRace
         Require(!await outbox.MarkAsync(id, 1, State.Dispatched, token), "Stale terminal replay applied");
         var snapshot = await outbox.GetDispatchSnapshotAsync(id, token);
         Require(snapshot.HasValue && snapshot.Value.State == State.Dispatched, "Expected terminal outbox");
+        // The second continuation lease must still be live when it settles.
+        // Advance the provider to the winning timer's due time only afterwards.
+        CertificationClaimAdapter.SetProviderTime(outbox, due);
+        var wakeups = await CertificationClaimAdapter.ClaimTimersAsync(timers, 2, TimeSpan.FromMinutes(1), token);
+        Require(wakeups.Count == 1 && wakeups[0].Command.TimerId == winner.TimerSchedules[0].TimerId &&
+            wakeups[0].Command.CommandId == winner.TimerSchedules[0].CommandId, "Expected only the winning timer");
+        Require(await wakeups[0].CompleteAsync(token), "The winning timer claim did not settle");
         var tail = await events.LoadTailAsync(stream, StreamVersion.Empty, token);
         Require(tail.Count == 2 && tail[0] == start && tail[1] == winner.Events[0], "Unexpected committed history");
         return a.IsSuccess;

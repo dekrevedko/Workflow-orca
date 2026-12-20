@@ -1,3 +1,4 @@
+using OrcaCore.Hosting;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using OrcaCore.Abstractions.Diagnostics;
@@ -114,7 +115,7 @@ public sealed class WorkflowExamplesTests
             Assert.IsType<WorkflowEventAcceptanceRejection.DirectInstanceTerminal>(
                 Assert.IsType<WorkflowEventAcceptanceResult.Rejected>(result).Reason);
             return "terminated";
-        }, timeout.Token);
+        }, timeout.Token, services => services.AddOrcaCoreEventReader(StopDeployment.Approval));
     }
 
     private sealed class InterruptedBank : Payout.Bank

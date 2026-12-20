@@ -1,0 +1,512 @@
+{
+  "openspec/specs/repository-foundation/spec.md": {
+    "Current": "b76c5520900d29b4451a102b8f29c18e8cdd19a2bd3657e766608927202d0dc2",
+    "Original": "ac4d30d8df96a108fb7b7e928d3edfcd6465f39b611aa2a4d62042efb342e6dc",
+    "Edits": [
+      {
+        "Start": 12729,
+        "Length": 259,
+        "Previous": "- **THEN** the nine product friends and every direct package edge are unchanged, `OrcaCore.Dag.Hosting` references exactly three non-public DAG types and seventeen non-public DAG members, and no DAG package holds a facade-construction grant on `OrcaCore`\n"
+      },
+      {
+        "Start": 11806,
+        "Length": 398,
+        "Previous": "- **THEN** `OrcaCore.Dag -> OrcaCore` remains the sole DAG authoring dependency, the existing `OrcaCore -> OrcaCore.Dag` authoring friend retains its six-signature allowlist, the separately named `OrcaCore.Dag -> OrcaCore.Dag.Hosting` runtime-view friend is the only additional proposed product grant, and the DAG authoring assembly references no unapproved internal application or child-runtime member\n"
+      },
+      {
+        "Start": 7956,
+        "Length": 1030,
+        "Previous": "The same `OrcaCore.Dag -> OrcaCore.Dag.Hosting` product friend SHALL additionally carry a facade-handle grant limited by exact member metadata evidence to one internal constructor on the public `DagDefinitionHandle<TRunInput>` and one on the public `DagRunHandle`, with the signatures below. The grant SHALL add no non-public type reference, friend assembly, direct package reference, test friend, or reverse edge: product friends SHALL remain exactly the nine named above, and `OrcaCore.Dag.Hosting -> OrcaCore.Dag + OrcaCore.Durable.Hosting` SHALL remain its complete direct OrcaCore dependency set. Application-contract values with non-public constructors SHALL be created by `OrcaCore.Engine.Durable` and SHALL reach the DAG facade only as opaque public values supplied through the existing `OrcaCore.Durable.Hosting -> OrcaCore.Dag.Hosting` bridge; neither DAG package SHALL become a friend of `OrcaCore` for facade construction, and the `OrcaCore -> OrcaCore.Dag` authoring grant SHALL keep its six-signature allowlist.\n"
+      },
+      {
+        "Start": 1838,
+        "Length": 3123,
+        "Previous": "The allowed direct OrcaCore package references SHALL be exhaustive: `OrcaCore.Core -> OrcaCore`; `OrcaCore.Engine.Ephemeral -> OrcaCore + OrcaCore.Core`; `OrcaCore.Runtime.Protocol -> OrcaCore`; `OrcaCore.Provider.Abstractions -> OrcaCore + OrcaCore.Runtime.Protocol`; `OrcaCore.Engine.Durable -> OrcaCore + OrcaCore.Core + OrcaCore.Runtime.Protocol + OrcaCore.Provider.Abstractions`; `OrcaCore.Durable.Hosting -> OrcaCore + OrcaCore.Engine.Durable + OrcaCore.Provider.Abstractions`; each provider adapter -> `OrcaCore + OrcaCore.Runtime.Protocol + OrcaCore.Provider.Abstractions`; `OrcaCore.Dag -> OrcaCore`; and `OrcaCore.Dag.Hosting -> OrcaCore.Dag + OrcaCore.Durable.Hosting`. Product friends SHALL be exactly `OrcaCore -> OrcaCore.Core`, `OrcaCore -> OrcaCore.Engine.Ephemeral`, `OrcaCore -> OrcaCore.Engine.Durable`, `OrcaCore -> OrcaCore.Dag`, `OrcaCore.Core -> OrcaCore.Engine.Ephemeral`, `OrcaCore.Core -> OrcaCore.Engine.Durable`, `OrcaCore.Engine.Durable -> OrcaCore.Durable.Hosting`, `OrcaCore.Durable.Hosting -> OrcaCore.Dag.Hosting`, and `OrcaCore.Dag -> OrcaCore.Dag.Hosting`. The four application-owned grants provide compile-checked internal authoring/runtime contracts without creating reverse package references; the `OrcaCore -> OrcaCore.Dag` authoring grant is limited by compiled-metadata evidence to the exact authoring constructors and canonical hash operation named in the `developer-facing-surface` requirement. Owning white-box test friends SHALL be exactly `OrcaCore.Core -> OrcaCore.Core.Tests`, `OrcaCore.Engine.Ephemeral -> OrcaCore.Engine.Ephemeral.Tests`, `OrcaCore.Engine.Durable -> OrcaCore.Engine.Durable.Tests`, `OrcaCore.Durable.Hosting -> OrcaCore.Hosting.Tests`, `OrcaCore.Providers.PostgreSql -> OrcaCore.Providers.PostgreSql.Tests`, and `OrcaCore.Providers.SqlServer -> OrcaCore.Providers.SqlServer.Tests`; the sole cross-package test friend SHALL remain `OrcaCore.Engine.Durable -> OrcaCore.ProviderCertification` for deterministic resource-governance barrier certification. `OrcaCore.Dag.Hosting` SHALL be the only DAG-to-durable product bridge and SHALL consume one named versioned internal child-start/join contract through its exact friend edge, never a public child API. No package SHALL reference an engine implementation except the owning hosting package, no OrcaCore package SHALL reference a companion integration, and acceptance, behavior-scenario, compile-fixture, integration, provider-certification (apart from the named barrier edge), and other test assemblies SHALL receive no friend access. Architecture checks SHALL reject every other edge or friend assembly.\n"
+      }
+    ]
+  },
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Current": "b3a2534f4e72ff9d03f6599a164efb34493e6a58d957e6a30886590c878e3570",
+    "Original": "a5adf964a91dd5041c94143a078ce4be06c4d23f58e849b4af5476f1b2a32769",
+    "Edits": [
+      {
+        "Start": 31389,
+        "Length": 6871,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-runtime/spec.md": {
+    "Current": "37579665254b0d195d9034af14cbfe6dab097081143710a48ba457a1a34c398e",
+    "Original": "d8084638d87ec08264b813c5329bb17fde27875ad0752b94b34cab242e880d81",
+    "Edits": [
+      {
+        "Start": 73718,
+        "Length": 10032,
+        "Previous": ""
+      },
+      {
+        "Start": 45778,
+        "Length": 1166,
+        "Previous": "The runtime SHALL expose exactly four internal post-commit certification barriers, never application or provider-storage API: `WorkflowPendingObligationCommitted`, `GovernanceReservationCommitted`, `WorkflowActivationCommitted`, and `GovernanceOwnershipConfirmed`. Their enum/fact/gate types SHALL remain internal in `OrcaCore.Engine.Durable.ResourceGovernance`; `OrcaCore.ProviderCertification` SHALL consume them through the sole cross-package test friend edge in the exact repository friend graph. Each barrier fact SHALL be immutable and carry partition, lease obligation, instance, generation, fiber occurrence, scope-entry occurrence, protection token, workflow and governance stream versions, plus the exact ticket ID, pool, units, and provider generation for every ticket then known. The barrier SHALL signal and block after the named durable commit and before the next protocol command so the deterministic certification fixture can stop the host at that boundary. Re-entry MAY report the same occurrence/barrier again but SHALL preserve equal facts and SHALL NOT create a new obligation or ticket.\n"
+      },
+      {
+        "Start": 30607,
+        "Length": 87,
+        "Previous": "- **WHEN** a host is lost with an in-flight leased attempt\n"
+      },
+      {
+        "Start": 28976,
+        "Length": 117,
+        "Previous": "- **WHEN** replay loads an in-flight attempt whose absolute deadline already passed\n"
+      },
+      {
+        "Start": 26728,
+        "Length": 1896,
+        "Previous": "When it wins, one commit SHALL terminalize as `TimedOut` with `WorkflowDeadlineExceededException`, prevent admission, cancel wait/timer obligations, signal active attempts, suppress merges, and perform definite cleanup or quarantine. `WithStepTimeout` SHALL persist/fence one business-step attempt deadline. Before first dispatch the runtime SHALL commit the `StepOperationId`, positive retry-policy `AttemptNumber`, optional absolute attempt deadline, and in-flight marker. Every physical dispatch SHALL mutate a fixed-codec-detached copy of the last committed state; only a winning successful transition commits it, while failed/timed-out/late copies are discarded. Host-loss, replay, expected-version conflict, and lost-response redispatch SHALL reuse the same operation ID, attempt ordinal, and deadline and SHALL NOT consume retry budget. Only a committed eligible failure/timeout transition SHALL increment the ordinal and create the next deadline. `maxAttempts = 1` SHALL permit redispatch of ordinal one but no policy retry. If recovery finds that an in-flight ordinal's absolute deadline already elapsed, it SHALL commit timeout without redispatch and either schedule the next ordinal when budget remains or terminalize. Outside a durable lease scope, a token-ignoring timed-out body MAY overlap a policy retry while retaining its physical throttle/transient capacity. Inside a durable lease scope, a later policy retry SHALL NOT start in the same process until the prior body has actually returned; after host loss, recovery MAY redispatch the same ordinal because the prior process body no longer exists, while the lease ambiguity and every durable ticket remain capacity-reserving. Runtime orchestration SHALL NOT delegate these semantics to Polly.\n"
+      },
+      {
+        "Start": 4273,
+        "Length": 826,
+        "Previous": ""
+      },
+      {
+        "Start": 3486,
+        "Length": 544,
+        "Previous": "The durable runtime SHALL preserve one-logical-mutator semantics even when instances are evicted from memory and later reactivated from durable state.\n"
+      }
+    ]
+  },
+  "openspec/specs/management-and-querying/spec.md": {
+    "Current": "d6293c86d230ac6649045757f02d5bc72429414671a0030da5818a5b49d3c202",
+    "Original": "e623d51b7868db95d8d9e065e119474ac848ae881ac186ee1964ad55ce99e438",
+    "Edits": [
+      {
+        "Start": 75417,
+        "Length": 6276,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/quality-and-verification/spec.md": {
+    "Current": "ac6b89c29e485f6035c1607850a784f13008c87811d0a04d0add9c86a0fa90f1",
+    "Original": "e61b1c00cbe63ba08488ad8f163695ca82e608791786f9ae148e68b3d2d83bae",
+    "Edits": [
+      {
+        "Start": 80482,
+        "Length": 3918,
+        "Previous": ""
+      },
+      {
+        "Start": 28811,
+        "Length": 1309,
+        "Previous": "Verification SHALL cover workflow deadline persistence across waits/retries/restart/continue-as-new; eager duplicate-`CompleteWithin` rejection; exact retry eligibility/exclusions; structural wait event/timeout races, losing-obligation cancellation, `WorkflowWaitTimeoutException`, and absence of timeout callbacks; fixed-codec detached mutable and replacement state; per-attempt timeout fencing and honest physical late overlap outside durable lease scopes; persistence before first dispatch of operation ID, retry-policy ordinal, absolute deadline, and in-flight state; same-coordinate crash/lost-response redispatch without budget consumption; ordinal increment only after committed eligible failure/timeout; `maxAttempts` one and two; expired-deadline replay without redispatch; stable `StepOperationId` across ambiguous policy retry/replay/competing hosts; and distinct IDs for loop, branch, item, and generation occurrences. Inside a durable lease scope, verification SHALL prove that a timed-out in-process body blocks the next policy attempt until it actually returns, whereas host-loss recovery may redispatch the same ordinal with the same operation ID/deadline/token/tickets while the obligation remains `AmbiguousHeld`.\n"
+      }
+    ]
+  },
+  "openspec/specs/state-driven-runtime/spec.md": {
+    "Current": "6c92c93a1ffdfd9c986d383d03cafd220f7f228790915986cc4fe4b5b4178cd6",
+    "Original": "64ec119003ce6be9bb7fe923879dd4a3be9981faa82292ff9d90a10cfbb41d85",
+    "Edits": [
+      {
+        "Start": 9270,
+        "Length": 4211,
+        "Previous": ""
+      },
+      {
+        "Start": 894,
+        "Length": 989,
+        "Previous": "- **THEN** the runtime commits their effects in a valid serialized order rather than allowing overlapping mutation\n"
+      },
+      {
+        "Start": 295,
+        "Length": 456,
+        "Previous": "The state-driven runtime SHALL serialize execution per workflow instance so only one logical mutator can advance an instance state transition at a time.\n"
+      }
+    ]
+  },
+  "docs/specs/03-domain-model-and-glossary.md": {
+    "Current": "24004ce3096b2e8b267e6f993483589b462d7cf9cbaa4a0a033c220e8a31c72d",
+    "Original": "69bca708822db682ee5632ac774ac3dabd792fe091366507212bb0c0535d5cec",
+    "Edits": [
+      {
+        "Start": 35751,
+        "Length": 674,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/04-requirements-core-runtime.md": {
+    "Current": "b1215ed6096fc574dc84388ad66fe299337100368883ceafcd9ec8d326b8cbfe",
+    "Original": "dd9d9e1e5b3669bfa3aad3bae48a497474c85f0c58db7d5acff9a7659365787e",
+    "Edits": [
+      {
+        "Start": 30472,
+        "Length": 264,
+        "Previous": "one successful attempt owns the winning state/position commit. Concurrency conflicts SHALL\nproduce retry, no-op, or rejection per explicit policy. After a crash, recovery restores the\n"
+      },
+      {
+        "Start": 30056,
+        "Length": 194,
+        "Previous": "is a separate advanced feature.\n"
+      },
+      {
+        "Start": 29313,
+        "Length": 523,
+        "Previous": "- Ephemeral / single host: per-instance serialization primitive (lock or mailbox).\n- Durable: optimistic concurrency on the persisted version/epoch as the minimum\n  cross-provider correctness boundary (expected-version append in the event-driven core).\n- Future multi-node: optional per-instance execution lease layered on top.\nThe enforcement mechanism is an implementation choice; the observable guarantee is not.\n"
+      },
+      {
+        "Start": 29094,
+        "Length": 186,
+        "Previous": "across all features.\n"
+      },
+      {
+        "Start": 26242,
+        "Length": 112,
+        "Previous": "  cancels active runtime waits/timers, and eventually commits `Cancelled` once definite cleanup\n"
+      },
+      {
+        "Start": 25277,
+        "Length": 703,
+        "Previous": ""
+      },
+      {
+        "Start": 22690,
+        "Length": 149,
+        "Previous": "has expired during recovery, the runtime records that same attempt as timed out before dispatch\n"
+      },
+      {
+        "Start": 21282,
+        "Length": 207,
+        "Previous": "the same attempt coordinate and identities because the old process body is gone. Retry success alone SHALL NOT erase\n"
+      },
+      {
+        "Start": 20672,
+        "Length": 231,
+        "Previous": "until return, but it has no commit authority. Timeout uses runtime timers and `TimeProvider`, is\nnot defined by Polly, and never proves protected external work stopped.\n"
+      },
+      {
+        "Start": 20439,
+        "Length": 127,
+        "Previous": "keeps `StepOperationId`, commits the next `AttemptNumber`, and receives a new deadline. A timed-out\n"
+      },
+      {
+        "Start": 20169,
+        "Length": 114,
+        "Previous": "persist that deadline; ephemeral mode SHALL retain it only for the in-memory run. Reaching the\n"
+      }
+    ]
+  },
+  "docs/specs/05-requirements-events-waits-timers.md": {
+    "Current": "b082e631f2544526f765750a1b6e38acb3c998fa2e2433b2877379167b8736d7",
+    "Original": "dd28e164475e3c80555427df553849840b27aa4146830d12209ad42084358ee3",
+    "Edits": [
+      {
+        "Start": 19862,
+        "Length": 783,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/06-requirements-durable-execution.md": {
+    "Current": "3a49bddc18ddb0062717a1426f3e2ec0d78cb9cc3813922a2887cd85a4e9ca6f",
+    "Original": "f53580060d45599b8c6c2edfdd560825de3e46dc53a0ee492dffdf287fc8e57c",
+    "Edits": [
+      {
+        "Start": 15592,
+        "Length": 850,
+        "Previous": "Amendment (R14, spec 16 DR-035): **independent-instance distribution** — multiple hosts\nrunning the same durable lane driver against one store, distributing work across *distinct*\ninstances via claim-based pumps (timers, outbox, continuation) with expected-version append\nas the cross-process guard — is permitted and is NOT the out-of-scope case above. It carries\nno per-instance ownership; hot single-instance contention across hosts is resolved by\nconflict-retry, not ownership. Cluster-wide single activation of one instance remains the\nOrleans host's territory.\n"
+      },
+      {
+        "Start": 15071,
+        "Length": 520,
+        "Previous": "Single-host correctness relies on optimistic append (DU-022). \"Multi-node execution\" here\nmeans concurrent multi-mutator execution of **one** logical instance across hosts; when\nintroduced it SHALL define explicit per-instance ownership (time-bound leases or partition\nownership) preserving one-logical-mutator across hosts, with tests for duplicate-activation\ndefense. Until then, single-instance multi-node execution is out of scope and SHALL be\ndocumented as such.\n"
+      },
+      {
+        "Start": 15010,
+        "Length": 33,
+        "Previous": "## 6.8 Multi-node direction (advanced)\n"
+      },
+      {
+        "Start": 14248,
+        "Length": 203,
+        "Previous": "guarantees stable identity and at-least-once invocation, not exactly-once external effects.\n"
+      },
+      {
+        "Start": 13471,
+        "Length": 211,
+        "Previous": "commits, recovery re-invokes the same attempt coordinate without consuming another `maxAttempts`\n"
+      },
+      {
+        "Start": 13271,
+        "Length": 71,
+        "Previous": "invocation of that attempt, the runtime SHALL commit or deterministically derive the operation ID,\n"
+      },
+      {
+        "Start": 4466,
+        "Length": 464,
+        "Previous": "The per-instance serialized guarantee (CR-040) SHALL hold across process restarts and\nconcurrent hosts, enforced minimally by expected-version (optimistic) append; an optional\nlease/ownership layer MAY strengthen it for multi-node (DU-060).\n"
+      },
+      {
+        "Start": 2338,
+        "Length": 74,
+        "Previous": "ownership, DAG lineage, history-pressure control, and future multi-node ownership\n"
+      }
+    ]
+  },
+  "docs/specs/08-requirements-composition.md": {
+    "Current": "69cc2c0a11e5af3676a2e4cdd56d96ddf41bb37c280ac6e3acb429674508de68",
+    "Original": "ca79d58c2ab8ff535bd767f0838502a34c6353fb5dcb9ad2adb8e34e4b0d2cd6",
+    "Edits": [
+      {
+        "Start": 23739,
+        "Length": 444,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/09-requirements-management-operations.md": {
+    "Current": "b901c3885a15472b732d2116f7201df42920f46d187ca4b7bb4907fad2fad475",
+    "Original": "7736af7cff9ced456fd4f59c419b4bebbd3cd139a0f6358d25ac2fbbf9c1d604",
+    "Edits": [
+      {
+        "Start": 53626,
+        "Length": 2104,
+        "Previous": ""
+      },
+      {
+        "Start": 30968,
+        "Length": 92,
+        "Previous": "may retry because that process body is gone. Retry success alone does not erase ambiguity.\n"
+      },
+      {
+        "Start": 11731,
+        "Length": 174,
+        "Previous": "Application operations SHALL obtain transition timestamps from the runtime `TimeProvider`.\n"
+      }
+    ]
+  },
+  "docs/specs/10-provider-model-and-extensibility.md": {
+    "Current": "f893758c2da87bcb4229aa08dbe66140f8c036dcd5dcdac925bc3285cce67f6e",
+    "Original": "59d0ab7ff0bf38b8a70fdf86ac91a265584858595c638211d4a36e0eee57ff93",
+    "Edits": [
+      {
+        "Start": 32327,
+        "Length": 1696,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/11-non-functional-requirements.md": {
+    "Current": "f90e5752ad888843ba303ad01ae9521eb4e32c7b8df7e65f2ea271dab37b2aba",
+    "Original": "bda1ddc861ef0447b575cd8897c9081649ffc7dac0e3d3a217f910a8216046e7",
+    "Edits": [
+      {
+        "Start": 15792,
+        "Length": 1292,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "bd450c67d39f24c98f9fa461450beea3ddb921e2b3da7f6ae8c767922d37a7c8",
+    "Original": "81aae4bbe34ae8d0d23b4f78c775e752d84769bbe67a68b461dec875c5a92dc0",
+    "Edits": [
+      {
+        "Start": 79376,
+        "Length": 1720,
+        "Previous": ""
+      },
+      {
+        "Start": 33678,
+        "Length": 102,
+        "Previous": "  loss retry may proceed, and success alone does not erase ambiguity. Ambiguous scope exit,\n"
+      },
+      {
+        "Start": 24521,
+        "Length": 181,
+        "Previous": "- **AC-315** *Multi-node single mutator* — **[provider, advanced]** With multiple hosts able\n  to process one instance, only one committed execution path succeeds at a time. [DU-060]\n"
+      }
+    ]
+  },
+  "docs/specs/13-phasing-and-open-questions.md": {
+    "Current": "ccd6c26b96c98a6d917b99d39b65d5a2cde99d302a0e585f4862928782a958a5",
+    "Original": "f43254d2cee0ceee2538d10c9f3448fef5e017a1294c1ee34f2d668705fb38b9",
+    "Edits": [
+      {
+        "Start": 20488,
+        "Length": 364,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/15-requirements-observability-otel.md": {
+    "Current": "d22a438945a337208b0a9ef70a46e86345021aaad2add37db0288b3a26ac27d9",
+    "Original": "b7535d2374c3146e7de696c4a680050922b7a56f1c8ed6cad799e1d2eedc8ad7",
+    "Edits": [
+      {
+        "Start": 27095,
+        "Length": 437,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/16-requirements-durable-driver.md": {
+    "Current": "99c76c077d37fcc01ba16aca8d4a00c249e115d7f30b37ce94ec3fd688842a37",
+    "Original": "b32e2901b8fece10be40b66b82bac77909c523c33e6c5446491f062533170d06",
+    "Edits": [
+      {
+        "Start": 53986,
+        "Length": 121,
+        "Previous": "  recovery may retry the same operation. Ambiguous scope exit, exhaustion, workflow cancellation,\n"
+      },
+      {
+        "Start": 43363,
+        "Length": 358,
+        "Previous": "- **DR-AC-003** Kill the host after the wait-matched commit but before continuation; a\n  second host's continuation pump completes the instance within the pump interval\n  (DR-034).\n"
+      },
+      {
+        "Start": 29745,
+        "Length": 624,
+        "Previous": ""
+      },
+      {
+        "Start": 26731,
+        "Length": 371,
+        "Previous": "The documentation SHALL state the contention model honestly: hot single-instance\ncontention across hosts resolves by conflict-retry (append rejection → reload → retry),\nnot ownership, and remains bounded by the in-process lane only within a single host.\nWorkloads needing cluster-wide single activation of one instance are the Orleans host's\nterritory (DU-060 direction). DU-060 is amended (see 06-requirements-durable-execution.md)\nto record that claim-based independent-instance distribution over optimistic append is\npermitted and is distinct from the still-out-of-scope single-instance multi-node case.\n"
+      },
+      {
+        "Start": 26103,
+        "Length": 627,
+        "Previous": "The multi-host story here is **independent-instance distribution**, not general multi-node\nexecution of a single instance. Multiple lane hosts against one store SHALL be correct by\nconstruction (expected-version append, DU-022) and SHALL distribute work via the\nclaim-based pumps (timers, outbox, continuation) as competing consumers across *distinct*\ninstances. This is explicitly narrower than the \"multi-node execution\" DU-060 holds out of\nscope: no host claims cluster-wide single activation of one instance, and there is no\nper-instance ownership lease.\n"
+      },
+      {
+        "Start": 23714,
+        "Length": 144,
+        "Previous": "and uses `TimeProvider` throughout. There is no separate hosted-services toggle or catch-all role.\n"
+      },
+      {
+        "Start": 21618,
+        "Length": 326,
+        "Previous": "The lane host SHALL serialize all advancement per instance through `InstanceLane`\n(CR-040/041 layering: in-process lane first, expected-version append as the cross-process\nguard, DU-022). Conflict outcomes from concurrent hosts SHALL be handled as retry/reload\nsignals, never surfaced as instance failures.\n"
+      },
+      {
+        "Start": 21123,
+        "Length": 141,
+        "Previous": "committed copy. A token-ignoring timed-out body may overlap physically with its retry but has no\n"
+      },
+      {
+        "Start": 20504,
+        "Length": 433,
+        "Previous": "SHALL be durable whenever it crosses a segment boundary. Recovery reuses an in-flight attempt's ordinal and deadline, and if that deadline has\nalready expired transitions through the authored timeout policy before any re-invocation. A host\nrestart MUST NOT grant extra attempts, reset a deadline, or change the terminal policy outcome;\nonly a committed policy retry creates the next ordinal and deadline.\n"
+      },
+      {
+        "Start": 19620,
+        "Length": 175,
+        "Previous": "- cooperative cancellation is delivered through the step's `CancellationToken`, then\n  committed according to CR-031; Polly/application retries do not define these transitions;\n"
+      },
+      {
+        "Start": 18697,
+        "Length": 235,
+        "Previous": "  host-loss replay of that in-flight attempt, fences a late result, and uses `TimeProvider`;\n  committed retry increments `AttemptNumber` and gets a new attempt deadline while retaining\n"
+      },
+      {
+        "Start": 15345,
+        "Length": 237,
+        "Previous": "facts, persisted position, business state) — CR-012 restated at this layer. Wall-clock\nreads go through `TimeProvider`; identifiers created during a segment are committed with\n"
+      },
+      {
+        "Start": 14745,
+        "Length": 129,
+        "Previous": "Before author code is invoked, the driver SHALL durably commit or derive from committed facts the\n"
+      },
+      {
+        "Start": 14101,
+        "Length": 388,
+        "Previous": "### DR-014 Execution semantics are at-least-once; commits are exactly-once\nThe driver SHALL document and preserve the kernel guarantee: step **effects** are\nat-least-once (a crash after side effects but before commit re-runs the step from the last\ncommitted position); committed **transitions** are exactly-once (expected-version append +\ninbox dedup). A runtime-created `StepOperationId` remains stable for that logical step visit\n"
+      },
+      {
+        "Start": 13556,
+        "Length": 168,
+        "Previous": "atomic durable commit. A multi-step segment therefore produces one commit per completed\nstep or suspension-producing node, all inside one host-side scheduling unit.\n"
+      },
+      {
+        "Start": 13067,
+        "Length": 205,
+        "Previous": "One interpreter invocation SHALL process one **advancement segment**: it starts from the\n"
+      },
+      {
+        "Start": 896,
+        "Length": 101,
+        "Previous": "  the ephemeral engine proves (CR-040/041) plus optimistic-concurrency appends across\n"
+      }
+    ]
+  },
+  "docs/specs/17-selected-mode-capability-matrix.md": {
+    "Current": "8b93297d9b6f08ac2e697b28a1458e6822b06cc54a563892305b5a98e6b89361",
+    "Original": "e2fe3cdb3706cee2fa4689453727105c94d1bb8b243f8b9729da25ea201ff036",
+    "Edits": [
+      {
+        "Start": 196389,
+        "Length": 561,
+        "Previous": ""
+      },
+      {
+        "Start": 146410,
+        "Length": 98,
+        "Previous": "OrcaCore guarantees stable identity, at-least-once invocation, event deduplication, and exact\n"
+      },
+      {
+        "Start": 138761,
+        "Length": 642,
+        "Previous": "no friend access. Every other friend is forbidden; a future product or test friend requires a\nreviewed matrix amendment first.\n"
+      },
+      {
+        "Start": 138446,
+        "Length": 123,
+        "Previous": "`OrcaCore.Providers.PostgreSql.Tests`, and `OrcaCore.Providers.SqlServer.Tests`. The only\ncross-package test friend remains\n"
+      },
+      {
+        "Start": 136324,
+        "Length": 136,
+        "Previous": "metadata. The complete product-friend set is:\n"
+      },
+      {
+        "Start": 97818,
+        "Length": 89,
+        "Previous": "exactly-once delegate invocation. Durable business steps are at-least-once and use\n"
+      },
+      {
+        "Start": 57007,
+        "Length": 83,
+        "Previous": "host-loss recovery may retry because the old local execution is gone. A successful retry does not\n"
+      },
+      {
+        "Start": 35247,
+        "Length": 486,
+        "Previous": "the attempt coordinate; ephemeral mode retains it only for the in-memory run. If that deadline is\nreached before a winning result, the attempt's copy is fenced and discarded. A committed retry\ntransition gets a new `AttemptNumber` and deadline while retaining `StepOperationId`; uncertain\nhost-loss redispatch retains the existing number/deadline and does not consume retry budget. After\n"
+      },
+      {
+        "Start": 22702,
+        "Length": 153,
+        "Previous": "already expired, it records that same attempt as timed out without dispatch and then either commits\n"
+      },
+      {
+        "Start": 21532,
+        "Length": 130,
+        "Previous": "persisted lease obligation. Compile/build guards cover both mutable reference state and\n"
+      }
+    ]
+  },
+  "docs/specs/18-semantic-appendix.md": {
+    "Current": "5f9dfa556199edfbcbd49f223bbe8860b8e634acd90dc56a4e4e8d4b470cdca5",
+    "Original": "787b80e202d2b4ef199bbf8375e6638c77bf798f2eaf4e0b83924173c773dfa9",
+    "Edits": [
+      {
+        "Start": 8379,
+        "Length": 622,
+        "Previous": ""
+      }
+    ]
+  }
+}

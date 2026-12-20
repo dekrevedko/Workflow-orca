@@ -48,6 +48,16 @@ internal static partial class DefinitionCompiler
                         .AppendField(step.StepType?.AssemblyQualifiedName).Append(':')
                         .Append(DescribePolicy(step.Policies)).Append('>');
                     break;
+                case SelectedSubscriptionAuthoringNode<TState> declaration:
+                    builder.Append('<').AppendField(declaration.Declaration.Name.Value);
+                    foreach (var member in declaration.Declaration.Contracts)
+                        builder.AppendField(member.EventName.Value).AppendField(member.Version.Value);
+                    builder.Append(declaration.Declaration.Selector is null ? ":all>" : ":filtered>");
+                    break;
+                case SelectedSubscriptionWaitAuthoringNode<TState> shared:
+                    builder.Append('<').AppendField(shared.Binding.Name.Value)
+                        .AppendField(shared.Mode).AppendField(shared.Timeout?.Ticks).Append('>');
+                    break;
                 case SelectedWaitAuthoringNode<TState> wait:
                     builder.Append('<')
                         .AppendField(wait.EventContract.EventName.Value).Append(':')

@@ -12,7 +12,7 @@ Positioning against the engine family (normative):
 
 - The **durable lane host defined here is the primary durable engine**. It runs in any
   plain .NET host with no cluster dependency, using the same `InstanceLane` concurrency
-  the ephemeral engine proves (CR-040/041) plus optimistic-concurrency appends across
+  the ephemeral engine proves (CR-040/041) plus fenced ownership and expected-version appends across
   hosts (DU-022).
 - The **Orleans engine** ([orleans-engine package](../orleans-engine/README.md)) is an
   **alternative host for the same driver contract** — grains replace the in-process lane
@@ -180,13 +180,14 @@ quarantine automatic advancement with a clear runtime-state-version diagnostic i
 operator tooling. It SHALL NOT add `Parked` to the public workflow status or expose public rearm.
 
 ### DR-013 Advancement segment and commit cadence
-One interpreter invocation SHALL process one **advancement segment**: it starts from the
+One interpreter invocation SHALL process one **advancement segment** in bounded turns.
+A turn may end immediately after dispatch while the reader remains available to controls. The segment starts from the
 persisted position and may execute zero or more kernel command cycles sequentially until it
 reaches a suspension point (wait, timer, lease admission, branch/item join), terminal state,
 poison
 condition, or configured segment budget (DR-051). Each kernel command still has exactly one
-atomic durable commit. A multi-step segment therefore produces one commit per completed
-step or suspension-producing node, all inside one host-side scheduling unit.
+atomic durable commit. Business dispatch and outcome are separate commands. A step may require
+additional commands for admission, disposition and terminal publication.
 
 An invocation SHALL never await external signals in memory. Reaching a wait registers the
 fact, commits, and returns. A blocked wait does not emit a continuation signal; only a commit
@@ -194,16 +195,15 @@ that leaves the instance runnable does so (DR-034). From the Orleans side this s
 stated as `OE-011`: one grain turn equals one durable advancement segment, not one whole
 workflow.
 
-### DR-014 Execution semantics are at-least-once; commits are exactly-once
-The driver SHALL document and preserve the kernel guarantee: step **effects** are
-at-least-once (a crash after side effects but before commit re-runs the step from the last
-committed position); committed **transitions** are exactly-once (expected-version append +
-inbox dedup). A runtime-created `StepOperationId` remains stable for that logical step visit
+### DR-014 Execution eligibility and committed transitions
+The driver SHALL preserve DU-056 conditional replay. An authorized body may never enter
+after a crash and expiry. Effects can be absent or repeated. Each committed transition
+is applied once under the grant, expected version and inbox deduplication. A runtime-created `StepOperationId` remains stable for that logical step visit
 across re-invocation, but does not make the external effect exactly-once. A durable step may
 perform one short bounded idempotent create-or-observe call using that identity; long-running
 work executes outside the step and reports through ordinary events.
 
-Before author code is invoked, the driver SHALL durably commit or derive from committed facts the
+Before each physical business-step invocation, the driver SHALL durably commit the physical dispatch identity, in-flight marker,
 step-operation coordinate, current policy-attempt ordinal, and applicable attempt deadline. After
 uncertain host loss, recovery reuses that same coordinate, ordinal, and deadline. Such a physical
 re-invocation does not consume another `maxAttempts` slot; only a committed policy-retry
@@ -211,8 +211,8 @@ transition advances the attempt ordinal.
 
 ### DR-015 Determinism contract at the driver boundary
 Interpreter decisions SHALL be deterministic functions of (definition version, committed
-facts, persisted position, business state) — CR-012 restated at this layer. Wall-clock
-reads go through `TimeProvider`; identifiers created during a segment are committed with
+facts, persisted position, business state) — CR-012 restated at this layer. Durable decisions use authoritative provider time under exclusion. Local scheduling uses
+`TimeProvider`. Identifiers created during a segment are committed with
 it; the interpreter never consults mutable ambient state. The structural fingerprint binds
 graph shape, strong authored values, referenced types, static requests, and codec format.
 Selectors, projectors, merges, step configuration, mapping logic, and request construction are
@@ -257,8 +257,9 @@ a final step result through DR-011. At minimum:
 - a fixed delay crossing a segment boundary uses a durable timer/continuation deadline and
   survives host replacement without resetting the attempt count;
 - each `WithStepTimeout` deadline bounds one durable policy attempt, including any physical
-  host-loss replay of that in-flight attempt, fences a late result, and uses `TimeProvider`;
-  committed retry increments `AttemptNumber` and gets a new attempt deadline while retaining
+  host-loss replay of that in-flight attempt, fences a late result and uses provider time under exclusion.
+  subject to CR-030, committed retry increments `AttemptNumber` and gets a new deadline
+  only on capacity admission, retaining
   `StepOperationId`; timeout reports `StepAttemptTimeoutException` and discards the attempt-local
   copy;
 - one `CompleteWithin` deadline is anchored at workflow start, persisted, and includes
@@ -268,8 +269,8 @@ a final step result through DR-011. At minimum:
 - a structural wait-timeout winner fails the current root/branch/item with typed
   `WorkflowWaitTimeoutException`, cancels the event obligation, and becomes failure data for an
   enclosing `WhenAllOutcomes`; no timeout callback builder executes;
-- cooperative cancellation is delivered through the step's `CancellationToken`, then
-  committed according to CR-031; Polly/application retries do not define these transitions;
+- register cooperative intent, commit CancellationRequested for active work and signal the
+  step token without awaiting callbacks. Finalize subject to CR-030/031 and MG-010.
 - `StepOperationId` derives from one committed logical step-visit coordinate and is distinct
   across loop, branch, item, and generation occurrences. Attempt number is diagnostic and does
   not change it. This does not upgrade inline external side effects beyond DR-014.
@@ -279,14 +280,16 @@ a final step result through DR-011. At minimum:
 
 Operation ID, policy attempt number, optional deadline, and in-flight dispatch marker SHALL be
 durable before the first author-code invocation of that attempt; pending fixed-delay position
-SHALL be durable whenever it crosses a segment boundary. Recovery reuses an in-flight attempt's ordinal and deadline, and if that deadline has
-already expired transitions through the authored timeout policy before any re-invocation. A host
-restart MUST NOT grant extra attempts, reset a deadline, or change the terminal policy outcome;
-only a committed policy retry creates the next ordinal and deadline.
+SHALL be durable whenever it crosses a segment boundary. Recovery reuses the in-flight ordinal
+and deadline. Apply CR-030 before electing an expired attempt timeout without reentry.
+Restart cannot grant extra attempts or reset a deadline. Committed retry advances the ordinal
+and records eligibility. Backoff and capacity waiting do not consume the new deadline.
+Set that deadline only at dispatch admission with capacity available.
 
 Every invocation receives a fixed-codec-detached copy of the last committed root/branch/item
 state. A failed/timed-out attempt's mutations are discarded, and retry starts from the last
-committed copy. A token-ignoring timed-out body may overlap physically with its retry but has no
+committed copy. Only an unprotected timed-out body may overlap its retry. Protected replay requires
+CR-018 evidence. A timed-out body has no
 commit authority or logical path token; it keeps its physical throttle/transient slot until
 return. The workflow deadline stops admission, signals tokens, cancels runtime obligations, and
 suppresses merges without waiting forever for such bodies.
@@ -294,10 +297,10 @@ suppresses merges without waiting forever for such bodies.
 ## 16.3 Default in-process lane host (the primary durable engine)
 
 ### DR-030 Lane-serialized advancement
-The lane host SHALL serialize all advancement per instance through `InstanceLane`
-(CR-040/041 layering: in-process lane first, expected-version append as the cross-process
-guard, DU-022). Conflict outcomes from concurrent hosts SHALL be handled as retry/reload
-signals, never surfaced as instance failures.
+All DR-031 triggers, inline drive, cold activation, DAG children, redrive and remote controls
+SHALL enter the same per-instance decision authority (CR-040–044, DU-022). A duplicate wake
+while busy must preserve the live result, remaining recovery path and retry/poison budgets.
+Never await a nested command on its own reader.
 
 ### DR-031 Advancement triggers
 The lane host SHALL schedule an interpreter invocation when:
@@ -325,7 +328,7 @@ complete certified provider role set, and SHALL consume the application-register
 `IWorkflowEventDispatcher` when an authored definition publishes. Callback-only
 `AddOrcaCoreDurableEventIngress()` registers ingress persistence and continuation handoff but no
 definitions or execution workers. Graceful drain finishes the current commit, admits nothing new,
-and uses `TimeProvider` throughout. There is no separate hosted-services toggle or catch-all role.
+and uses `TimeProvider` for local wakeups. Provider time decides durable expiry. There is no separate hosted-services toggle or catch-all role.
 
 ### DR-034 Restart-safe continuation signal
 Every commit that leaves an instance runnable SHALL produce a durable continuation signal
@@ -357,21 +360,18 @@ The durable result above must be known. Lease recovery and every retryable dispo
 preserve enough information for another host to attempt the same committed position.
 
 ### DR-035 Multi-host scale-out story
-The multi-host story here is **independent-instance distribution**, not general multi-node
-execution of a single instance. Multiple lane hosts against one store SHALL be correct by
-construction (expected-version append, DU-022) and SHALL distribute work via the
-claim-based pumps (timers, outbox, continuation) as competing consumers across *distinct*
-instances. This is explicitly narrower than the "multi-node execution" DU-060 holds out of
-scope: no host claims cluster-wide single activation of one instance, and there is no
-per-instance ownership lease.
+DU-060 is mandatory for durable advancement. Pumps distribute work across independent keys.
+Only the current live owner may authorize a business dispatch. A control-only takeover may
+atomically revoke an unresponsive owner to service a pending stop. Never enter business code
+under this authority. Serialize every dispatch and decision with control registration.
+Keep a recovery path for accepted work, pending cleanup and abandoned attempts even when
+a longer pump claim survives. A stale worker cannot renew, release or mutate a successor.
+Ordinary version conflicts reload and revalidate prepared results without poisoning.
 
-The documentation SHALL state the contention model honestly: hot single-instance
-contention across hosts resolves by conflict-retry (append rejection → reload → retry),
-not ownership, and remains bounded by the in-process lane only within a single host.
-Workloads needing cluster-wide single activation of one instance are the Orleans host's
-territory (DU-060 direction). DU-060 is amended (see 06-requirements-durable-execution.md)
-to record that claim-based independent-instance distribution over optimistic append is
-permitted and is distinct from the still-out-of-scope single-instance multi-node case.
+DR-033–036, DR-051 and DR-060 retain existing public host options. Apply the internal bounds
+in document 11. Shutdown stops claiming, finishes safe commits, retains unresolved duties and
+conditionally releases individual claims and grants. It never implies workflow cancellation
+or physical return. Compare logical outcomes across modes independently of delivery timing.
 
 ### DR-036 Poison and stuck handling
 A continuation that repeatedly fails because of a malformed payload/runtime state or persistent
@@ -409,6 +409,14 @@ This closes DR-OQ-2 in favor of the outbox-kind mechanism; a dedicated runnable-
 remains a future performance escape hatch only (see 16.8).
 
 ### DR-038 Scoped durable lease occurrences are committed, ancestry-safe state machines
+A release or resize may reserve for a cold waiter only under the provider lock order in
+document 10. In the same transaction validate the full affected FIFO prefix, occurrence,
+pools, revisions, checkpoint, controls, disposition and workflow deadline. A stop or due
+deadline blocks reservation and wakes the owner for withdrawal without skipping the head.
+Reservation first requires a recoverable wake and separate owner-authorized activation.
+If interrupted, persist an exact workflow intent and require the matching governance receipt
+before progression. Release proven unentered groups and quarantine uncertain effects.
+
 Each structural `AcquireResources(request, body)` occurrence SHALL create one runtime-generated
 `LeaseObligationId` for the exact instance generation, authored scope, fiber occurrence, and
 scope-entry occurrence. One persistent owned record SHALL span `Pending` and `Held` until a
@@ -600,9 +608,10 @@ Trait format: `[Trait("AC", "DR-AC-0xx")]`, consistent with document 12.
   the event; instance completes. No kernel commands issued by the test.
 - **DR-AC-002** Same flow, host process replaced between wait registration and event
   delivery (new host, same store): completes identically (DU-013).
-- **DR-AC-003** Kill the host after the wait-matched commit but before continuation; a
-  second host's continuation pump completes the instance within the pump interval
-  (DR-034).
+- **DR-AC-003** After a wait match and clean grant release, discover the free continuation
+  within a pump interval. Kill the host before release and require independent discovery
+  within the remaining grant lifetime plus one expiry scan (at most 35 s with the initial
+  budgets, healthy storage and responsive peers). Check eventual completion separately.
 - **DR-AC-004** Redeliver the same event and duplicate a continuation claim: exactly one
   step execution commits (inbox dedup + DR-034 idempotence).
 - **DR-AC-005** Runtime-owned segment budget: a runnable definition reaches its command/time
@@ -728,7 +737,7 @@ Trait format: `[Trait("AC", "DR-AC-0xx")]`, consistent with document 12.
   definite pre-effect failure/cancellation commits exact release before branch/item return, merge,
   or parent acquisition. Retryable ambiguity remains `AmbiguousHeld` under the same operation,
   protection token, tickets, and capacity with no overlapping in-process leased retry; host-loss
-  recovery may retry the same operation. Ambiguous scope exit, exhaustion, workflow cancellation,
+  recovery may retry the same operation only with CR-018 proof. Ambiguous scope exit, exhaustion, workflow cancellation,
   deadline, termination, or abandonment transfers atomically to quarantine before parent progress,
   and restart preserves that ordering. A queued cancellation wins with zero reservation and makes
   a later grant stale; a reservation-first race remains `PendingCommit` and capacity-held until
@@ -848,3 +857,15 @@ Current providers purge whole instances atomically; no supported retention trims
 - **DR-063** An exact owned wait obligation SHALL retain a versioned nominal awaited payload binding across replay and pre-consumption checkpoints. Strict durable materialization checks it before codec; payloadless, missing legacy dynamic, malformed/unknown or authored-conflicting proof cannot authorize arbitrary typed bytes. The verifier is not wire/dedup identity, exact Type-object equality across arbitrary load contexts or a reverse-loading/registration mechanism. Dynamic public descriptors preserve name/version without a generic-instance reconstruction promise. [durable-resume-metadata; AC-644]
 - **DR-064** Positive retry backoff SHALL consume the entered attempt's exact resume once in the expected-version timer/checkpoint commit before timer advancement. Retry/following context has no old envelope; ordinary structural Delay, admission yield and throttle queueing preserve pending context. Existing logical-attempt and physical-work contracts remain. [durable-resume-metadata; AC-645]
 - **DR-065** Qualification SHALL retain real old bytes, independent metadata/journal assertions, source-removal controls, exact discovery and actual cold-process PostgreSQL/SQL Server evidence, with public/persisted changes and legacy drain compatibility stated. Commissioned same-session agent checks SHALL be labeled technical peer review, separately from hosted/native/provider/version and owner/external merge claims. [durable-resume-metadata; AC-646]
+
+### DR-080 Worker selection and control-only progress
+
+DU-081 applies to all hosted and inline paths. Propagate the set of still-required nominal reader proofs, including dynamic waits, through activation indexes, pending resumes, checkpoints and wakes until discharge. A byte-only match without business code requires verified wire and captured obligation evidence and SHALL transfer outstanding reader requirements atomically with timer cancellation. A missing or malformed proof never authorizes decode. A capable executor checks those proofs again before author admission.
+
+The callback role remains acceptance-only. DR-037/041 every-host child start, join and cancellation and the addressed DAG-ready coordinator keep their own selection rules. Binding a child key and arranging a wake SHALL NOT run Init under a child-start claim. Only an eligible worker performs Init. Preserve original cancellation, parent wake and governance ordering. Deadline and cancellation election, stale grant fencing, control-only recovery, exact release and ambiguity handling remain live even without a business executor. Preserve clocks and deadline precedence across handoff.
+
+Invalidated grants, busy owners, stale route decisions or local capability gaps SHALL yield, reload or defer. Preserve recoverability, release only the exact unentered claim, and charge no policy attempt, handoff failure or poison penalty for those conditions. Isolate actual transient faults to the affected item. Record irrecoverable invalidity against its own obligation, preserving acceptance. Use bounded local polling backoff. An unsupported prefix cannot starve a compatible record.
+
+### DR-081 Subscription activation and proof
+
+DR-011a and DR-018 keep start and Init distinct. Activate declarations with successful fenced initialization before the first subsequent instruction. A start crash before Init leaves no shared registration. Retain earlier exclusive and definition-fanout obligations. Assign pre-Init fanout under EV-071 before matching. Carry the resolved subscription and immutable member proof set through rehydration. On match pin the selected concrete proof and preserve DR-063, EV-022, first-step lifetime and causal metadata. Consumption through a family requires the exact approved descriptor and selected proof.

@@ -30,7 +30,9 @@ public static partial class ResourceSettlementProcessCertification
     private sealed record Marker(int WorkerPid, string Nonce, string Instance, string EngineHash, string CertificationHash);
     public static bool IsWorker => Environment.GetEnvironmentVariable("ORCA_R05_ROLE") is "seed" or "recover";
     private static readonly DateTimeOffset Start = DateTimeOffset.UnixEpoch.AddYears(60);
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    // Allow an actual 30-second reader window to expire while the step still
+    // has one second to run in the unexpired schedule.
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
     public sealed record JobState(string Key, string Phase, string Actor, int Effects, Entry Submission);
 
@@ -135,6 +137,7 @@ public static partial class ResourceSettlementProcessCertification
         await using var host = Build(services(), p, clock, ledger, role);
         await host.GetServices<IHostedService>().Single(row => row.GetType().Assembly == providerType.Assembly).StartAsync(ct);
         var events = host.GetRequiredService<IWorkflowEventStore>(); var pools = host.GetRequiredService<IResourcePoolStore>();
+        OutcomeProviderClock.Set(events, clock.TimeProvider.GetUtcNow());
         if (role == "seed")
         {
             await pools.GetPoolAsync("X", ct);

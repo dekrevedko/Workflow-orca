@@ -175,7 +175,9 @@ public static partial class ResourceOwnershipCertification
             if (schedule == Case.ReplacedSecondTicket)
             {
                 var before = await f.Governance.LoadLatestAsync(f.Partition, ct);
-                var rejected = await f.Ownership.ConfirmOwnershipAsync(f.Owner, f.Checkpoint.StreamVersion.Value, f.Original, ct);
+                // Isolate the replaced ticket. A missing execution grant would independently fence the confirmation append.
+                var rejected = await InstanceOwnerTests.UnderGrantAsync(f.Events, f.Instance, () =>
+                    f.Ownership.ConfirmOwnershipAsync(f.Owner, f.Checkpoint.StreamVersion.Value, f.Original, ct).AsTask(), ct);
                 Assert.True(rejected is null, "R03.SecondTicketConfirmationRejected: matching X cannot authorize a replaced Y");
                 AssertHead(before, await f.Governance.LoadLatestAsync(f.Partition, ct), "R03.NoReceiptForReplacement");
             }
@@ -269,7 +271,7 @@ public static partial class ResourceOwnershipCertification
             else if (schedule == Case.JournalMovesBeforeConfirmation)
             {
                 var stream = new WorkflowStreamId(f.Instance);
-                var appended = await f.Events.AppendAsync(new ProviderCommitBatch
+                var appended = await InstanceOwnerTests.AppendFixtureAsync(f.Events, new ProviderCommitBatch
                 {
                     StreamId = stream,
                     ExpectedVersion = f.Checkpoint.StreamVersion,
@@ -304,8 +306,9 @@ public static partial class ResourceOwnershipCertification
                 "R03.ConfirmationOwnerMap: native confirmation must carry its exact workflow journal fence");
         };
         await using var actor = f.Actor(probe);
-        var result = await ((IDurableResourceLeaseOwnershipStore)actor.GetRequiredService<IResourcePoolStore>())
-            .ConfirmOwnershipAsync(f.Owner, f.Checkpoint.StreamVersion.Value, f.Original, f.Ct);
+        var result = await InstanceOwnerTests.UnderGrantAsync(f.Events, f.Instance, () =>
+            ((IDurableResourceLeaseOwnershipStore)actor.GetRequiredService<IResourcePoolStore>())
+                .ConfirmOwnershipAsync(f.Owner, f.Checkpoint.StreamVersion.Value, f.Original, f.Ct).AsTask(), f.Ct);
         if (ownerMoves)
         { Assert.Null(result); Assert.Equal(0, await f.ConfirmationCountAsync()); return true; }
         Assert.NotNull(result);

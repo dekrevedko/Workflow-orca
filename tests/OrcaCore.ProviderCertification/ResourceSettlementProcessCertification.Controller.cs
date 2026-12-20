@@ -76,6 +76,7 @@ public static partial class ResourceSettlementProcessCertification
         await using var reader = Build(collection, p, clock, ledger, "controller");
         var events = reader.GetRequiredService<IWorkflowEventStore>(); var pools = reader.GetRequiredService<IResourcePoolStore>();
         var governance = reader.GetRequiredService<IDurableResourceGovernanceStore>(); var partition = ResourceGovernancePartitionId.Create(nonce);
+        OutcomeProviderClock.Set(events, clock.TimeProvider.GetUtcNow());
         var owner = InstanceId.Parse(seed.Instance); var token = LeaseProtectionToken.Parse(seed.Token);
         var initial = (await events.LoadCheckpointAsync(owner, ct)).Value;
         var lease = Assert.Single(DurableExecutionEnvelopeV2.Deserialize(initial.Payload).OwnedObligations, row => row.ProtectionToken == seed.Token);
@@ -149,6 +150,24 @@ public static partial class ResourceSettlementProcessCertification
             Assert.Single(await ledger.ReadAsync(ct), row => row.Kind == "external-effect-after-submitter-death");
             Assert.DoesNotContain(await ledger.ReadAsync(ct), row => row.Kind is "physical-return" or "external-job-return");
             await HeldAsync(); await SnapshotAsync("02-after-death-before-recovery");
+            // Only the supervisor that killed and joined this particular seed
+            // can attest its invocation stopped. Nothing here establishes
+            // whether the external job stopped or permits releasing the lease.
+            Assert.Equal(first.Id, seed.Pid);
+            var authority = Assert.IsAssignableFrom<IInstanceAuthorityStore>(events);
+            var dispatch = await authority.UpdateAuthorityAsync(owner.Value, (row, now) =>
+            {
+                var activity = Assert.Single(row.Activity.Values);
+                Assert.Null(activity.Returned);
+                Assert.True(activity.Dispatch.Protected);
+                Assert.Equal((owner.Value, seed.Operation, seed.Ordinal, seed.Deadline),
+                    (activity.Dispatch.Grant.Instance, activity.Dispatch.Operation, activity.Dispatch.Attempt, activity.Dispatch.Deadline!.Value));
+                Assert.False(row.Owns(activity.Dispatch.Grant, now));
+                return activity.Dispatch;
+            }, ct);
+            Assert.True(await authority.UpdateAuthorityAsync(owner.Value,
+                (row, now) => row.RecordReturn(dispatch, now), ct));
+            await HeldAsync();
             await using var recovered = new Worker(workerAssembly, workerMethod, connection, schema, table, p, "recover");
             var boundaryMarker = await recovered.WaitForMarkerAsync("boundary.json", ct);
             Assert.Equal(marker.Instance, boundaryMarker.Instance);
@@ -165,7 +184,9 @@ public static partial class ResourceSettlementProcessCertification
             Assert.True(JsonElement.DeepEquals(originalProof, await OriginalProofAsync()));
             if (expired)
             {
-                Assert.True(atBoundary.Status == WorkflowInstanceStatus.Failed,
+                var atFailure = await ledger.ReadAsync(ct);
+                Assert.True(atBoundary.Status == WorkflowInstanceStatus.Failed &&
+                    !atFailure.Any(row => row.Kind == "physical-entry" && row.Pid == recovered.Id),
                     "R05.RecoveredOriginalDeadlineWins: recovery at the original deadline must fail before any replacement author invocation");
                 var failedFiber = Assert.Single(boundaryEnvelope.Fibers, row => row.Failure is not null);
                 Assert.Equal("WF-STEP-TIMEOUT", failedFiber.Failure!.Code);

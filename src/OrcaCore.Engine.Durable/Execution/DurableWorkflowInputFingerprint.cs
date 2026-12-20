@@ -15,7 +15,10 @@ internal sealed record DurableStartInput(SerializedPayload Payload, PayloadFinge
     internal static DurableStartInput Capture<TInput>(TInput input)
     {
         var bytes = CoreWorkflowValueCodec.Serialize(input, typeof(TInput));
-        return new(new SerializedPayload(CoreWorkflowValueCodec.Format, bytes),
+        return new(new SerializedPayload(CoreWorkflowValueCodec.Format, bytes)
+            {
+                SchemaDigest = WorkflowWireSchema.Digest(typeof(TInput))
+            },
             DurableContractAdapter.PayloadFingerprint(bytes));
     }
 }

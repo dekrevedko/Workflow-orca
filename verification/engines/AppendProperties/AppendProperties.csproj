@@ -6,6 +6,8 @@
   <ItemGroup>
     <Compile Include="../TraceRunner.cs" />
     <Compile Include="../ContinuationRace.cs" />
+    <ProjectReference Include="../../../tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj"
+                      ExcludeAssets="build;buildTransitive" />
     <PackageVersion Include="FsCheck" Version="3.6.0" />
     <PackageReference Include="FsCheck" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />

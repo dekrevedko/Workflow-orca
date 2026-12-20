@@ -1,6 +1,6 @@
 # Durable step completion and timeout recovery
 
-Two workers can read the same admitted step attempt and prepare different outcomes. Each submits its own observed stream revision. The first successful compare-and-swap (CAS) fixes both the policy outcome and the committed workflow state. A replacement that reads an expired in-flight attempt applies its timeout policy before invoking user code. [DR-019 and DR-AC-024/025](../../../docs/specs/16-requirements-durable-driver.md)
+In the model, two workers can read the same admitted step attempt and prepare different outcomes. Each submits its own observed stream revision. The first successful compare-and-swap (CAS) fixes both the policy outcome and the committed workflow state. The SQL providers also check the execution grant before comparing stream versions. A replacement that reads an expired in-flight attempt applies its timeout policy before invoking user code. [DR-019 and DR-AC-024/025](../../../docs/specs/16-requirements-durable-driver.md)
 
 ## Model bounds
 
@@ -8,9 +8,9 @@ The initial state contains one committed, in-flight visit outside `UnderLease`, 
 
 The clock distinguishes the interval before each persisted deadline from expiry. Crossing the boundary makes the timeout selectable and stops new successful body observations for that attempt. A success already selected can submit after expiry. The model abstracts timer delivery and the local task selector. The code observes author results before capture and compares the persisted absolute deadline independently of timer callback delivery. [Step execution](../../../src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Helpers.cs) and [winner selector](../../../src/OrcaCore.Engine.Durable/Driver/DurablePolicyWinnerSelector.cs)
 
-Each journal entry represents one winning policy command. With budget left, a timeout retains the previous state and atomically admits the next ordinal with a new deadline and zero backoff. On the last attempt it commits failure. A token-ignoring body can return after the next ordinal succeeds. A late physical return carries no authority to change the committed bytes. The logical revision advances once per winning command and abstracts provider-specific journal event counts. [Admission, retry and completion](../../../src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs)
+Each journal entry represents one winning policy command. With budget left, the model combines retry preparation and admission into one action that retains the previous state and sets a new deadline with zero backoff. On the last attempt it commits failure. A token-ignoring body can return after the next ordinal succeeds. A late physical return carries no authority to change the committed bytes. The logical revision advances once per winning command and abstracts provider-specific journal event counts. [Admission, retry and completion](../../../src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs)
 
-In this model, preparing and committing a zero-backoff retry share one logical timestamp. The driver computes the next absolute deadline when it prepares the command. A delayed SQL append can therefore admit an already-expired retry. The model covers expiry at the next read and abstracts the interval before that append. “Completed” in the model means the step outcome has committed. A real workflow can still have an End transition to drive. [Retry preparation](../../../src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs)
+In this model, preparing and committing a zero-backoff retry share one logical timestamp. The driver writes two checkpoints. The timeout decision reserves the next ordinal without an in-flight attempt or a deadline. A later dispatch admission computes the new deadline and marks the attempt in flight. The model abstracts the interval between these commits. “Completed” in the model means the step outcome has committed. A real workflow can still have an End transition to drive. [Retry preparation](../../../src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs)
 
 ## What TLC checked
 
@@ -36,31 +36,38 @@ Run from the repository root. The runner writes the checked inputs, per-profile 
 
 ## SQL restart schedules
 
-Two independent durable engine hosts use the same database in the seed process. Driver A prepares
-a successful result at ordinal 1. Once its append reaches the test gate, the PostgreSQL
-scenario disconnects the specific activity session holding the attempt. This simulates a
-lost owner with a write already in transit. Driver B can then acquire the execution lock,
-read the expired attempt and prepare its timeout. SQL Server uses the same append gates.
-The test holds both writes at the provider boundary, verifies their expected stream versions
-match, lets the chosen winner commit, then submits the loser to the real SQL store. The loser
-must receive the expected-version conflict. A controller kills the seed process and launches a
-replacement against the same database. Before driving the workflow, the replacement verifies the
-checkpoint version, checkpoint payload hash and journal event IDs captured at the crash boundary.
+Two hosts share a database in the seed process. A admits attempt 1 at time zero with a 60-second
+deadline. The test pauses A's success before the provider append. B observes provider time at
+60 seconds. PostgreSQL and SQL Server use the same schedules and check for the exact
+`Workflow execution authority was superseded.` error.
 [Driver scenarios](../../../tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.Scenarios.cs) and
-[process controller](../../../tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.ProcessRestart.cs)
+[provider clock](../../../tests/OrcaCore.ProviderCertification/OutcomeProviderClock.cs)
+
+- **Timeout wins.** B takes ownership and prepares a timeout against the original stream version.
+  The provider rejects A's delayed success while that version is still current. B then commits.
+  None of the rejected event IDs can appear in the journal.
+- **Success commits and the acknowledgement is lost.** A commits while its grant is valid.
+  The test withholds the response and resubmits the same packet through B's store at expiry.
+  That duplicate uses the winner's event IDs. The provider rejects it and B never prepares a timeout.
+
+The [controller](../../../tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.ProcessRestart.cs)
+kills the seed. At 91 seconds the replacement checks the checkpoint version, payload hash and
+journal IDs before calling `StartOrGetAsync` with the original key. Background pumps stay stopped.
 
 | First SQL commit | Retry budget | Crash boundary | Expected after restart |
 |---|---:|---|---|
-| Timeout | 1 | Failure has committed and A's late success has conflicted. | Failed with step timeout, initial state 10, zero body calls during recovery. |
-| Timeout | 2 | The retry yield has admitted ordinal 2 and its body has started. A's stale success has conflicted. | Recovery dispatches ordinal 2 using the same operation ID and completes once with state 22. |
-| Success | 1 or 2 | SQL has committed ordinal 1 and rejected B's stale timeout. A is still waiting for its append response. | Recovery drives End with state 11 and zero further step invocations. |
+| Timeout | 1 | Step failure and terminal failure committed. | Failed with step timeout, state 10 and zero further body calls. |
+| Timeout | 2 | B reserved ordinal 2, then admitted it with a deadline at 120 seconds and entered its body. | The replacement replays ordinal 2 with the original operation ID and completes once with state 22. |
+| Success | 1 or 2 | A is still waiting for its append response after the duplicate was rejected. | Recovery drives End with state 11 and zero further body calls. |
 
-Local Release qualification of the scenarios at `43bb9f6` ran four cases on PostgreSQL 17 and four on SQL Server 2022. All eight passed, each with a hard-killed seed and a fresh recovery PID. Both databases returned the expected-version conflict in every case and produced the states and recovery ordinals above. The executable `DurableDeadlineWinnerRaceTests` cover local winner selection separately. The older `DurableDeadlineExecutionTests.cs` file is compile-excluded. [Durable test project](../../../tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj)
+The earlier run at `43bb9f6` passed four cases each on PostgreSQL 17 and SQL Server 2022,
+with a hard-killed seed and a new recovery PID in each case. Those fixtures checked
+expected-version conflicts. That evidence predates grant validation. The
+`DurableDeadlineWinnerRaceTests` cover local winner selection separately. The older
+`DurableDeadlineExecutionTests.cs` file is compile-excluded.
+[Durable test project](../../../tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj)
 
-The lost acknowledgement is the provider's append response to the engine. Recovery uses
-`StartOrGetAsync` with the original start key. Background pumps stay stopped. The fixture
-exercises an expired read by B and a delayed SQL write by A. A token-ignoring body's return
-after timeout and an already completed retry is a separate TLC witness.
+A token-ignoring body's return after timeout and an already completed retry is a separate TLC witness.
 
 Run the explicit SQL cases on a Docker host from the repository root. Each command executes four
 cases and records the killed PID, replacement PID, final status, state and recovery ordinals.

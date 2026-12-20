@@ -28,9 +28,10 @@ internal sealed class DurableDriverCatalog
     internal IDurableDriverExecutor? Resolve(
         DefinitionId definitionId,
         DefinitionVersion definitionVersion,
-        string? planFingerprint = null)
+        string? planFingerprint = null,
+        string? contractDigest = null)
     {
-        return definitions.ResolveExecutor(definitionId, definitionVersion, planFingerprint);
+        return definitions.ResolveExecutor(definitionId, definitionVersion, planFingerprint, contractDigest);
     }
 
     internal static IDurableDriverExecutor CreateExecutor<TState>(

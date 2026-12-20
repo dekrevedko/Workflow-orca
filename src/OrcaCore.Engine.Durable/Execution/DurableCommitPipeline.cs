@@ -1,5 +1,6 @@
 using OrcaCore.Engine.Durable.Outbox;
 using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Aggregates;
@@ -50,6 +51,10 @@ internal sealed class DurableCommitPipeline(
             // already have committed this very ticket, or may recover it after host loss.
             if (!decision.HasScopedReservation)
                 await resourcePoolCommitEffects.RollBackAcquiresAsync(decision.Events, cancellationToken).ConfigureAwait(false);
+            // Conditional append misses are ordinary handoff races. A provider can
+            // also return a real failure as a result instead of throwing it.
+            if (inboxDelivery?.Match is not null && appendResult.Error is not WorkflowConcurrencyException)
+                throw appendResult.Error;
             return new DurableCommandResult(
                 DurableCommandOutcome.Conflict,
                 appendResult.Error.Message,

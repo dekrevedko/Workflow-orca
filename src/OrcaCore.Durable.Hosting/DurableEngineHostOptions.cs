@@ -11,8 +11,15 @@ public sealed class DurableEngineHostOptions
     /// <summary>Gets the durable resource-pool catalog for this host.</summary>
     public DurableResourcePoolOptions ResourcePools { get; init; } = null!;
 
+    /// <summary>
+    /// Gets the positive maximum count of retryable failures per delivery generation.
+    /// Saved with each new external workflow publication. Existing publications retain their limit.
+    /// </summary>
+    public int WorkflowEventFailureLimit { get; init; } = 5;
+
     internal ValidatedDurableEngineHostOptions ValidateAndCopy()
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(WorkflowEventFailureLimit);
         ArgumentNullException.ThrowIfNull(StructuredExecution);
         ArgumentNullException.ThrowIfNull(ResourcePools);
         ArgumentNullException.ThrowIfNull(ResourcePools.PartitionId);
@@ -62,6 +69,7 @@ public sealed class DurableEngineHostOptions
 
         return new ValidatedDurableEngineHostOptions(
             structured,
+            WorkflowEventFailureLimit,
             ResourcePools.PartitionId,
             new Dictionary<string, DurableResourcePoolDefinition>(pools, StringComparer.Ordinal));
     }
@@ -69,5 +77,6 @@ public sealed class DurableEngineHostOptions
 
 internal sealed record ValidatedDurableEngineHostOptions(
     StructuredExecutionHostOptions StructuredExecution,
+    int WorkflowEventFailureLimit,
     ResourceGovernancePartitionId PartitionId,
     IReadOnlyDictionary<string, DurableResourcePoolDefinition> ResourcePools);

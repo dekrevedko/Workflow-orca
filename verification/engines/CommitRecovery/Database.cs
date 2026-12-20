@@ -89,7 +89,13 @@ internal static class Database
             foreach (var setup in a.GetServices<IHostedService>()) await setup.StartAsync(token);
             if (focus != "--delivery") await Takeover.RunAsync(a, b, token, provider, connection);
             if (focus == "--takeover") return;
-            if (focus == null) await Race.AllAsync(a.GetRequiredService<IWorkflowEventStore>(), b.GetRequiredService<IWorkflowEventStore>(), evidence, token);
+        }
+        // Reopen with unmodified provider clocks for the separate stream races.
+        if (focus == null)
+        {
+            await using var a = Open(provider, connection);
+            await using var b = Open(provider, connection);
+            await Race.AllAsync(a.GetRequiredService<IWorkflowEventStore>(), b.GetRequiredService<IWorkflowEventStore>(), evidence, token);
         }
 
         foreach (bool committed in new[] { false, true })

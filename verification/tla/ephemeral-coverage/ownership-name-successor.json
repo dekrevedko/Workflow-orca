@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "core": {
+    "predecessorSha256": "8215a9219f618915c2256e04af11545958902e780e3ccebd526ff62f9a21dedc",
+    "additions": [
+      "OrcaCore.Core.Tests.Concurrency.InstanceDecisionTests.AllConcurrentControlsHaveOneWinner",
+      "OrcaCore.Core.Tests.Concurrency.InstanceDecisionTests.ModelOwnershipAcrossEqualVersionHandoff",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.CancellationBetweenPublicationAndFirstPermitRetiresTheIdleLane",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.FullOrdinaryMailboxReservesControlsAndBoundsConsecutiveControlTurns",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.LateCallbackWithRetiredReaderContextCanSignalItsSuccessor",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.OldReferenceRetriesAgainstSuccessorWithoutLosingOrDuplicatingWork",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.ReaderLeavesTheSubmitterStackAndRestoresEachCallersOwnContext",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.SameReaderWaitFailsBeforeItCanQueue(viaAnotherKey: False)",
+      "OrcaCore.Core.Tests.Concurrency.InstanceLaneBoundaryTests.SameReaderWaitFailsBeforeItCanQueue(viaAnotherKey: True)",
+      "OrcaCore.Core.Tests.Concurrency.InstanceOwnershipModelTests.DroppingOnlyTheRecoveryWakeStrandsUnpublishedWork",
+      "OrcaCore.Core.Tests.Concurrency.InstanceOwnershipModelTests.EveryFairExecutionPreservesTheWinnerAndCanSettle(lateReturnsOnly: False)",
+      "OrcaCore.Core.Tests.Concurrency.InstanceOwnershipModelTests.EveryFairExecutionPreservesTheWinnerAndCanSettle(lateReturnsOnly: True)",
+      "OrcaCore.Core.Tests.Concurrency.InstanceOwnershipModelTests.RemovingOnlyTheEpochCheckAdmitsAnOldEqualVersionResult",
+      "OrcaCore.Core.Tests.Lifecycle.LifecycleMachineTests.Fire_LegalTransitions_ReturnTargetStatus(current: CancellationRequested, triggerValue: 9, expected: TimedOut)"
+    ],
+    "count": 424,
+    "namesSha256": "033f4bac97b918307784363226cbad67a9cb6ddec82c86a37e503bf7c1151f4c",
+    "contracts": {
+      "replacements": [
+        {
+          "old": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowStartedEvent { EventId = 00000000-0000-0000-0000-000000000001, InstanceId = 00000000-0000-0000-0000-000000000001, CommandId = 00000000-0000-0000-0000-000000000001, CausationId = 00000000-0000-0000-0000-000000000001, OccurredAt = 7/3/2026 12:00:01 AM +00:00, ParentInstanceId = , RootInstanceId = , DefinitionId = 00000000-0000-0000-0000-000000000001, DefinitionVersion = 1, IdempotencyKey = start-key, DefinitionFingerprint = , InputFingerprint = , InputContentType = , InputPayload =  })",
+          "new": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowStartedEvent { EventId = 00000000-0000-0000-0000-000000000001, InstanceId = 00000000-0000-0000-0000-000000000001, CommandId = 00000000-0000-0000-0000-000000000001, CausationId = 00000000-0000-0000-0000-000000000001, OccurredAt = 7/3/2026 12:00:01 AM +00:00, ParentInstanceId = , RootInstanceId = , DefinitionId = 00000000-0000-0000-0000-000000000001, DefinitionVersion = 1, IdempotencyKey = start-key, DefinitionFingerprint = , InputFingerprint = , InputSchemaDigest = , ContractDigest = , WorkflowDeadline = , InputContentType = , InputPayload =  })"
+        },
+        {
+          "old": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowWaitMatchedEvent { EventId = 00000000-0000-0000-0000-000000000006, InstanceId = 00000000-0000-0000-0000-000000000006, CommandId = 00000000-0000-0000-0000-000000000006, CausationId = 00000000-0000-0000-0000-000000000006, OccurredAt = 7/3/2026 12:00:06 AM +00:00, ParentInstanceId = , RootInstanceId = , OriginalOccurredAt = , OriginalCausationEventId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000006, MatchedEventId = 00000000-0000-0000-0000-000000000060, EventName = , EventContractVersion = , CorrelationId = , BranchId = , PayloadContentType = , Payload =  })",
+          "new": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowWaitMatchedEvent { EventId = 00000000-0000-0000-0000-000000000006, InstanceId = 00000000-0000-0000-0000-000000000006, CommandId = 00000000-0000-0000-0000-000000000006, CausationId = 00000000-0000-0000-0000-000000000006, OccurredAt = 7/3/2026 12:00:06 AM +00:00, ParentInstanceId = , RootInstanceId = , OriginalOccurredAt = , OriginalCausationEventId = , SelectedMember = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000006, MatchedEventId = 00000000-0000-0000-0000-000000000060, EventName = , EventContractVersion = , CorrelationId = , BranchId = , PayloadContentType = , Payload =  })"
+        },
+        {
+          "old": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowWaitRegisteredEvent { EventId = 00000000-0000-0000-0000-000000000005, InstanceId = 00000000-0000-0000-0000-000000000005, CommandId = 00000000-0000-0000-0000-000000000005, CausationId = 00000000-0000-0000-0000-000000000005, OccurredAt = 7/3/2026 12:00:05 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000005, EventName = approval, EventContractVersion = 1, CorrelationId = correlation-5, Mode = Cold, BranchId = branch-a, TimeoutTimerId =  })",
+          "new": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowWaitRegisteredEvent { EventId = 00000000-0000-0000-0000-000000000005, InstanceId = 00000000-0000-0000-0000-000000000005, CommandId = 00000000-0000-0000-0000-000000000005, CausationId = 00000000-0000-0000-0000-000000000005, OccurredAt = 7/3/2026 12:00:05 AM +00:00, ParentInstanceId = , RootInstanceId = , Subscription = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000005, EventName = approval, EventContractVersion = 1, CorrelationId = correlation-5, Mode = Cold, BranchId = branch-a, TimeoutTimerId =  })"
+        },
+        {
+          "old": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowStartedEvent { EventId = 00000000-0000-0000-0000-000000000001, InstanceId = 00000000-0000-0000-0000-000000000001, CommandId = 00000000-0000-0000-0000-000000000001, CausationId = 00000000-0000-0000-0000-000000000001, OccurredAt = 7/3/2026 12:00:01 AM +00:00, ParentInstanceId = , RootInstanceId = , DefinitionId = 00000000-0000-0000-0000-000000000001, DefinitionVersion = 1, IdempotencyKey = start-key, DefinitionFingerprint = , InputFingerprint = , InputContentType = , InputPayload =  })",
+          "new": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowStartedEvent { EventId = 00000000-0000-0000-0000-000000000001, InstanceId = 00000000-0000-0000-0000-000000000001, CommandId = 00000000-0000-0000-0000-000000000001, CausationId = 00000000-0000-0000-0000-000000000001, OccurredAt = 7/3/2026 12:00:01 AM +00:00, ParentInstanceId = , RootInstanceId = , DefinitionId = 00000000-0000-0000-0000-000000000001, DefinitionVersion = 1, IdempotencyKey = start-key, DefinitionFingerprint = , InputFingerprint = , InputSchemaDigest = , ContractDigest = , WorkflowDeadline = , InputContentType = , InputPayload =  })"
+        },
+        {
+          "old": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowWaitMatchedEvent { EventId = 00000000-0000-0000-0000-000000000006, InstanceId = 00000000-0000-0000-0000-000000000006, CommandId = 00000000-0000-0000-0000-000000000006, CausationId = 00000000-0000-0000-0000-000000000006, OccurredAt = 7/3/2026 12:00:06 AM +00:00, ParentInstanceId = , RootInstanceId = , OriginalOccurredAt = , OriginalCausationEventId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000006, MatchedEventId = 00000000-0000-0000-0000-000000000060, EventName = , EventContractVersion = , CorrelationId = , BranchId = , PayloadContentType = , Payload =  })",
+          "new": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowWaitMatchedEvent { EventId = 00000000-0000-0000-0000-000000000006, InstanceId = 00000000-0000-0000-0000-000000000006, CommandId = 00000000-0000-0000-0000-000000000006, CausationId = 00000000-0000-0000-0000-000000000006, OccurredAt = 7/3/2026 12:00:06 AM +00:00, ParentInstanceId = , RootInstanceId = , OriginalOccurredAt = , OriginalCausationEventId = , SelectedMember = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000006, MatchedEventId = 00000000-0000-0000-0000-000000000060, EventName = , EventContractVersion = , CorrelationId = , BranchId = , PayloadContentType = , Payload =  })"
+        },
+        {
+          "old": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowWaitRegisteredEvent { EventId = 00000000-0000-0000-0000-000000000005, InstanceId = 00000000-0000-0000-0000-000000000005, CommandId = 00000000-0000-0000-0000-000000000005, CausationId = 00000000-0000-0000-0000-000000000005, OccurredAt = 7/3/2026 12:00:05 AM +00:00, ParentInstanceId = , RootInstanceId = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000005, EventName = approval, EventContractVersion = 1, CorrelationId = correlation-5, Mode = Cold, BranchId = branch-a, TimeoutTimerId =  })",
+          "new": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowWaitRegisteredEvent { EventId = 00000000-0000-0000-0000-000000000005, InstanceId = 00000000-0000-0000-0000-000000000005, CommandId = 00000000-0000-0000-0000-000000000005, CausationId = 00000000-0000-0000-0000-000000000005, OccurredAt = 7/3/2026 12:00:05 AM +00:00, ParentInstanceId = , RootInstanceId = , Subscription = , FiberId = , ScopeId = , WaitSequence = 0, WaitId = 00000000-0000-0000-0000-000000000005, EventName = approval, EventContractVersion = 1, CorrelationId = correlation-5, Mode = Cold, BranchId = branch-a, TimeoutTimerId =  })"
+        }
+      ],
+      "additions": [
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.DeclarationsArePassive_AndLoopsAndConditionalsUseTheSameFrozenFamily(durable: False)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.DeclarationsArePassive_AndLoopsAndConditionalsUseTheSameFrozenFamily(durable: True)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.EphemeralRejectsLateDeclarationAndNullOrNonpositiveArgumentsAreEager",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.GeneratedClosureIncludesAllConcreteMembersAndNoFamilySerializer",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.InvalidDeclarationsReportTheOffendingAuthoredNode(kind: \"abstract\", index: 1)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.InvalidDeclarationsReportTheOffendingAuthoredNode(kind: \"duplicate-member\", index: 1)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.InvalidDeclarationsReportTheOffendingAuthoredNode(kind: \"duplicate-name\", index: 2)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.InvalidDeclarationsReportTheOffendingAuthoredNode(kind: \"late\", index: 2)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.InvalidDeclarationsReportTheOffendingAuthoredNode(kind: \"overlap\", index: 2)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.InvalidDeclarationsReportTheOffendingAuthoredNode(kind: \"undeclared\", index: 1)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.InvalidDeclarationsReportTheOffendingAuthoredNode(kind: \"unused\", index: 1)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.InvalidDeclarationsReportTheOffendingAuthoredNode(kind: \"wrong-family\", index: 2)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.InvalidDeclarationsReportTheOffendingAuthoredNode(kind: \"wrong-member\", index: 2)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.InvalidDeclarationsReportTheOffendingAuthoredNode(kind: \"wrong-set\", index: 2)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.MembershipIsOrderIndependentAndFutureVersionsRequireNewBindings",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.ProjectOnlyTheConcreteMatchedMemberAndRejectLookalikesBeforeDecoding(durable: False)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.ProjectOnlyTheConcreteMatchedMemberAndRejectLookalikesBeforeDecoding(durable: True)",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.SharedCallsDoNotExtendTheBranchLeaseItemOrDynamicSurface",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.SharedWaitSnapshotDefensivelyCopiesAndPreservesUnfilteredNulls",
+        "OrcaCore.Core.Tests.Compilation.SubscriptionContractTests.WaitTimeoutIdentifiesTheLostOccurrenceWithoutInventingAMember",
+        "OrcaCore.Core.Tests.Compilation.WorkflowContractManifestTests.BranchAndItemOnlyValues_ArePinnedWithSeparateSignalAndPublicationRoles",
+        "OrcaCore.Core.Tests.Compilation.WorkflowContractManifestTests.GoldenManifest_PinsRoleOrderCodecProofAndAbsence",
+        "OrcaCore.Core.Tests.Compilation.WorkflowContractManifestTests.IdenticalProofAndDigestInSeparateContexts_DoNotAuthorizeALocalTypeSubstitution",
+        "OrcaCore.Core.Tests.Compilation.WorkflowContractManifestTests.MetadataContextAndReflection_AgreeWithoutSharingASealedRegistry",
+        "OrcaCore.Core.Tests.Compilation.WorkflowContractManifestTests.SamePlanAndTypeInventory_CannotSwapRoles(durable: False)",
+        "OrcaCore.Core.Tests.Compilation.WorkflowContractManifestTests.SamePlanAndTypeInventory_CannotSwapRoles(durable: True)",
+        "OrcaCore.Core.Tests.Compilation.WorkflowContractManifestTests.ShapeCapturesEnumsOrderingDiscriminatorsAndNullability",
+        "OrcaCore.Core.Tests.Compilation.WorkflowContractManifestTests.StaticEventBindings_IncludeUntakenConditionalBranches(durable: False)",
+        "OrcaCore.Core.Tests.Compilation.WorkflowContractManifestTests.StaticEventBindings_IncludeUntakenConditionalBranches(durable: True)",
+        "OrcaCore.Core.Tests.Compilation.WorkflowContractManifestTests.WireShapesIgnoreClrNames_ButStaticWaitBindingsPinThem"
+      ],
+      "count": 454,
+      "namesSha256": "5f81d691cbd31dea48d4ae4c3fc8d77374206ef04b7319dfac1f07682ac64dde"
+    }
+  },
+  "ephemeral": {
+    "predecessorSha256": "78831f89b19f24a66e85ba439717c69b05a22c99cd71038ecafcd629a2cc412d",
+    "additions": [
+      "OrcaCore.Engine.Ephemeral.Tests.Diagnostics.WorkflowDeadlineObservationTests.WorkflowDeadlineReportsOnceBeforeOutputEvenWhilePhysicalStepIsBlocked(pendingCancellation: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Diagnostics.WorkflowDeadlineObservationTests.WorkflowDeadlineReportsOnceBeforeOutputEvenWhilePhysicalStepIsBlocked(pendingCancellation: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Execution.ContinuationCommitTests.CommittedTimeout_ReleasesRouteBeforeContinuationAndCannotEraseSuccessor",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.BlockedBodyCannotDelayControlOrFakeSettlement(action: \"cancel\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.BlockedBodyCannotDelayControlOrFakeSettlement(action: \"stop\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.BlockedBodyCannotDelayControlOrFakeSettlement(action: \"terminate\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.ControlFencesABlockedOutputSelector(action: \"deadline\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.ControlFencesABlockedOutputSelector(action: \"stop\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.ControlFencesABlockedOutputSelector(action: \"terminate\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.Issue109_ThrowingReturnSettlesOnlyItsItem",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.SaturatedOrdinaryQueueAllowsKeyReplayAndIndependentProgress(terminate: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.SaturatedOrdinaryQueueAllowsKeyReplayAndIndependentProgress(terminate: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.InstanceControlTests.WorkArrivingDuringEvictionBelongsToTheSuccessor",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.AuthoredSelfRoutingIsRejectedBeforeAdmissionAndExternalDeliveryStillSucceeds",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.RetryEligibilitySurvivesCapacityWaitAndClockRollback",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.StopFencesAnUnacceptedInvocationBeforeItsPhysicalReturn(selector: False, unrelatedError: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.StopFencesAnUnacceptedInvocationBeforeItsPhysicalReturn(selector: False, unrelatedError: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.StopFencesAnUnacceptedInvocationBeforeItsPhysicalReturn(selector: True, unrelatedError: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.StopFencesAnUnacceptedInvocationBeforeItsPhysicalReturn(selector: True, unrelatedError: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.UtcRollbackWhileDueWorkIsQueuedRearmsTheSamePosition(kind: \"deadline\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.UtcRollbackWhileDueWorkIsQueuedRearmsTheSamePosition(kind: \"delay\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.UtcRollbackWhileDueWorkIsQueuedRearmsTheSamePosition(kind: \"retry\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.UtcRollbackWhileDueWorkIsQueuedRearmsTheSamePosition(kind: \"wait\")",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.WorkflowExpiryPrecedesOrdinaryWaitWork(routeFirst: False)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.OwnerBoundaryTests.WorkflowExpiryPrecedesOrdinaryWaitWork(routeFirst: True)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.CancellationPreservesFinalFailureAndWithdrawsPendingRetry(budget: 1)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.CancellationPreservesFinalFailureAndWithdrawsPendingRetry(budget: 2)",
+      "OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.CapacityWaitDoesNotSpendTheRetryBudget"
+    ],
+    "count": 721,
+    "namesSha256": "a54ccc807c273af0b8aded6729bff9f09bb97cbe7558659be1c15f59db1bb15e",
+    "contracts": {
+      "replacements": [],
+      "additions": [
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.ContinuationCommitTests.ConcurrentDuplicateAndConflict_AreClassifiedBeforeTheSuccessorCanConsumeThem",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepContextPublicContractTests.DynamicReaderPublication_FollowsProvisionalStart(accept: False)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepContextPublicContractTests.DynamicReaderPublication_FollowsProvisionalStart(accept: True)",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.StepContextPublicContractTests.SignalWait_ObservesTypedEventWithoutPayloadAndComparesSchemaBeforeDuplicate",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.BacklogMetricsTrackDeliveryAgeAndTerminalDispositionsWithoutIdentityLabels",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.BufferedFamilyOrdersAcrossMembersAndCorrelationsWithOneStepProof",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.CombinedReplyRequiresLiveWaitAndExcludesItsEntireDefinition",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.CompletedInitActivatesBeforeFirstStepAndSlowConsumerHasOwnDisposition",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.EarlierSubscriptionTimerCannotDismissItsSuccessor",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.ExcessAudienceFreezesNothingAndRetryCaptures1024Targets",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.FourParkedJobsShareOneEvent_ExcludeLaterStartsAndFreezeFilter",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.FullObserverAndHostRejectAtomicallyBeforeAcceptingMoreWork",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.FullQueueDrainsOnOneOwnerWithoutNestedInterpreterRecursion",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.InvalidReaderAndFailedSelectorLeaveNoMembershipOrReceipt",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.ReceiptWindowSlidesWhileLiveAndProtectsAnOlderUnsettledCopy",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.SenderCancellationAndConcurrentConflictCannotUndoThePublishedAudience",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.TerminalElectionWhileQueuedDrainsOnlyItsOwnCopy",
+        "OrcaCore.Engine.Ephemeral.Tests.Execution.SubscriptionRoutingTests.TimeoutRetiresMembershipAndCancellationBeforePublicationOwnsNothing"
+      ],
+      "count": 739,
+      "namesSha256": "cc5513e4f7e4754804ea74d7dbbdd95436c2f2419eaebbf81cb9cb3ee8988e8c"
+    }
+  }
+}

@@ -74,6 +74,7 @@ public sealed class DagRecoveryTests : IAsyncLifetime
     {
         var builder = database.Builder();
         builder.Services.AddSingleton(ledger);
+        builder.Services.AddOrcaCoreEventReader(Approval);
         builder.Services.AddTransient<PostReceipt>();
         var catalog = builder.Services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
         {

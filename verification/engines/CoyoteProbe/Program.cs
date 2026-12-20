@@ -23,6 +23,16 @@ if (args is ["native-shutdown"])
         $"{continuationFirst} continuation first, {100 - continuationFirst} shutdown first.");
     await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.EvictedBeforeStop).WaitAsync(TimeSpan.FromSeconds(10));
     Console.WriteLine("Native shutdown after observed eviction: both lane lifetimes settled.");
+    var running = await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.ContinuationRunning).WaitAsync(TimeSpan.FromSeconds(10));
+    if (!running.ContinuationFirst) throw new InvalidOperationException("Shutdown interrupted an admitted continuation.");
+    Console.WriteLine("Native shutdown during a suspended continuation: continuation committed before cancellation.");
+    for (var i = 0; i < 100; i++)
+    {
+        var committed = await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.ContinuationHostDrain)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+        if (!committed.ContinuationFirst) throw new InvalidOperationException("Shutdown lost the committed continuation.");
+    }
+    Console.WriteLine("Native shutdown after continuation commit: 100 settled instances and drained hosts.");
     return;
 }
 
@@ -59,7 +69,33 @@ else
             ExploreBoth("arbitration", WaitArbitration.RunAsync, "Wait arbitration", "Event wins", "timeout wins");
             break;
         case ["shutdown"]:
-            ExploreBoth("shutdown", async () => (await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.ResidentLane)).ContinuationFirst, "Shutdown handoff", "Continuation first", "shutdown first");
+            RunStrictProbe("shutdown", 100, async () =>
+            {
+                var queued = await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.ResidentLane);
+                Specification.Assert(!queued.ContinuationFirst, "Queued shutdown must precede a queued continuation.");
+            });
+            Console.WriteLine("Shutdown handoff. Queued stop took priority on all 100 paths.");
+            break;
+        case ["shutdown-committed"]:
+            RunStrictProbe("shutdown-committed", 100, async () =>
+            {
+                var committed = await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.ContinuationCommitted);
+                Specification.Assert(committed.ContinuationFirst, "Shutdown lost the committed continuation.");
+            });
+            break;
+        case ["shutdown-drain"]:
+            RunStrictProbe("shutdown-drain", 100, async () =>
+            {
+                var committed = await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.ContinuationHostDrain);
+                Specification.Assert(committed.ContinuationFirst, "Shutdown lost the committed continuation.");
+            });
+            break;
+        case ["shutdown-polling"]:
+            RunStrictProbe("shutdown-polling", 100, async () =>
+            {
+                var committed = await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.ContinuationPolling);
+                Specification.Assert(committed.ContinuationFirst, "Shutdown lost the committed continuation.");
+            });
             break;
         case ["shutdown-free"]:
             ExploreBoth("shutdown-free", async () => (await OwnershipSchedules.ShutdownAsync(ShutdownSchedule.ConcurrentEviction)).ContinuationFirst,
@@ -72,7 +108,7 @@ else
             ExploreBoth("capacity", OwnershipSchedules.CapacityAsync, "Capacity release", "Logical disposal first", "physical settlement first");
             break;
         default:
-            throw new ArgumentException("Expected control, lane, arbitration, shutdown, cancellation, capacity, or the shutdown-free diagnostic.");
+            throw new ArgumentException("Expected control, lane, arbitration, shutdown, cancellation, capacity, shutdown-free, shutdown-committed, shutdown-drain, or shutdown-polling.");
     }
 }
 

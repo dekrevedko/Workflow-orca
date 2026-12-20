@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Data;
 using Npgsql;
 using NpgsqlTypes;
@@ -10,18 +11,22 @@ using OrcaCore.Providers.PostgreSql.Internal;
 
 namespace OrcaCore.Providers.PostgreSql;
 
-internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
+internal sealed class ProjectionWaitConflictException() : InvalidOperationException("Wait belongs to a different workflow.");
+
+internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource, RelationalInstanceAuthority authority)
 {
 
     public async Task ApplyAsync(IReadOnlyList<ProjectionWrite> operations, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(operations);
+        var captured = WorkflowWriteSet.CaptureProjections(operations);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
             .ConfigureAwait(false);
-        await ApplyProjectionOperationsAsync(connection, transaction, operations, cancellationToken)
+        await PostgreSqlWorkflowStore.LockMembershipChangeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        await authority.LockProjectionImportAsync(connection, transaction, captured, cancellationToken).ConfigureAwait(false);
+        await ApplyProjectionOperationsAsync(connection, transaction, captured, cancellationToken)
             .ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -102,6 +107,19 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
         CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        return await LoadProjectionAsync(connection, null, instanceId, definitionId, eventName,
+            eventContractVersion, correlationId, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<WorkflowProjectionSnapshot?> ReadForRecoveryAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, InstanceId instanceId, CancellationToken token) =>
+        (await LoadProjectionAsync(connection, transaction, instanceId, null, null, null, null, token)
+            .ConfigureAwait(false)).SingleOrDefault();
+
+    private static async Task<IReadOnlyList<WorkflowProjectionSnapshot>> LoadProjectionAsync(
+        NpgsqlConnection connection, NpgsqlTransaction? transaction, InstanceId? instanceId, DefinitionId? definitionId,
+        EventName? eventName, EventContractVersion? eventContractVersion, CorrelationId? correlationId, CancellationToken cancellationToken)
+    {
         var snapshots = new List<WorkflowProjectionSnapshot>();
         // Read status and wait membership in one PostgreSQL statement snapshot.
         // The route predicate selects instances. The join returns all their waits.
@@ -129,7 +147,9 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
                    active.correlation_id,
                    active.registered_at,
                    active.status,
-                   active.mode
+                   active.mode,
+                   active.subscription,
+                   active.wait_sequence
             from orcacore_instance_projections summary
             left join orcacore_active_wait_projections active on active.instance_id = summary.instance_id
             where (@instance_id is null or summary.instance_id = @instance_id)
@@ -138,12 +158,13 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
                   select 1
                   from orcacore_active_wait_projections wait
                   where wait.instance_id = summary.instance_id
+                    and wait.subscription is null
                     and wait.event_name = @wait_event_name
                     and (@wait_event_contract_version is null or wait.event_contract_version = @wait_event_contract_version)
                     and wait.correlation_id = @wait_correlation_id))
             order by summary.instance_id, active.registered_at, active.wait_id;
             """,
-            connection);
+            connection, transaction);
         AddNullableParameter(command, "instance_id", NpgsqlDbType.Uuid, instanceId?.Value);
         AddNullableParameter(command, "definition_id", NpgsqlDbType.Uuid, definitionId?.Value);
         AddNullableParameter(command, "wait_event_name", NpgsqlDbType.Text, eventName?.Value);
@@ -193,7 +214,10 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
                 CorrelationId = CorrelationId.Create(reader.GetString(19)),
                 RegisteredAt = reader.GetFieldValue<DateTimeOffset>(20),
                 Status = reader.GetString(21),
-                Mode = reader.GetString(22)
+                Mode = reader.GetString(22),
+                WaitSequence = reader.GetInt64(24),
+                Subscription = reader.IsDBNull(23) ? null : JsonSerializer.Deserialize(
+                    reader.GetString(23), PostgreSqlJsonSerializerContext.Default.DurableSubscription)
             });
         }
 
@@ -225,7 +249,7 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
                         cancellationToken).ConfigureAwait(false);
                     break;
                 case ProjectionOperationKind.RemoveActiveWait when operation.WaitId is { } waitId:
-                    await RemoveActiveWaitProjectionAsync(connection, transaction, waitId, cancellationToken)
+                    await RemoveActiveWaitProjectionAsync(connection, transaction, operation.InstanceId, waitId, cancellationToken)
                         .ConfigureAwait(false);
                     break;
                 case ProjectionOperationKind.AppendHistory:
@@ -398,7 +422,9 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
                 correlation_id,
                 registered_at,
                 status,
-                mode)
+                mode,
+                subscription,
+                wait_sequence)
             values (
                 @wait_id,
                 @instance_id,
@@ -407,15 +433,19 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
                 @correlation_id,
                 @registered_at,
                 @status,
-                @mode)
+                @mode,
+                @subscription,
+                @wait_sequence)
             on conflict (wait_id) do update set
-                instance_id = excluded.instance_id,
                 event_name = excluded.event_name,
                 event_contract_version = excluded.event_contract_version,
                 correlation_id = excluded.correlation_id,
                 registered_at = excluded.registered_at,
                 status = excluded.status,
-                mode = excluded.mode;
+                mode = excluded.mode,
+                subscription = excluded.subscription,
+                wait_sequence = excluded.wait_sequence
+            where orcacore_active_wait_projections.instance_id = excluded.instance_id;
             """,
             connection,
             transaction);
@@ -427,24 +457,31 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource)
         command.Parameters.AddWithValue("registered_at", activeWait.RegisteredAt);
         command.Parameters.AddWithValue("status", activeWait.Status);
         command.Parameters.AddWithValue("mode", activeWait.Mode);
+        command.Parameters.AddWithValue("wait_sequence", activeWait.WaitSequence);
+        command.Parameters.Add("subscription", NpgsqlDbType.Jsonb).Value = activeWait.Subscription is null
+            ? DBNull.Value
+            : JsonSerializer.Serialize(activeWait.Subscription, PostgreSqlJsonSerializerContext.Default.DurableSubscription);
 
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        if (await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            throw new ProjectionWaitConflictException();
     }
 
     private static async Task RemoveActiveWaitProjectionAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
+        InstanceId instanceId,
         WaitId waitId,
         CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(
             """
             delete from orcacore_active_wait_projections
-            where wait_id = @wait_id;
+            where wait_id = @wait_id and instance_id = @instance_id;
             """,
             connection,
             transaction);
         command.Parameters.AddWithValue("wait_id", waitId.Value);
+        command.Parameters.AddWithValue("instance_id", instanceId.Value);
 
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }

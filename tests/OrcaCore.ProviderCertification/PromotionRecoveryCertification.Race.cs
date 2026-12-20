@@ -159,13 +159,23 @@ public static partial class PromotionRecoveryCertification
         Assert.Equal(settled, await f.RequireNoContinueAsync(setup, b));
 
         var sweep = await f.RootAsync("competing-sweep", b, holdBefore: true);
-        await hint.StartAsync(PumpService);
+        // The two actors cannot prepare under simultaneous live grants. Freeze
+        // the sweep's provider call, then transfer its unchanged position.
         await sweep.StartAsync(SweepService);
-        var proposals = await Task.WhenAll(
-            RequireProposalAsync(hint, hint.Log.InboxDiscovered.Task, "P05.CurrentHintProposed", f.Token),
-            RequireProposalAsync(sweep, sweep.Log.Sweep.Task, "P05.CompetingSweepProposed", f.Token));
-        var winner = proposals[0];
-        var loser = proposals[1];
+        var loser = await RequireProposalAsync(sweep, sweep.Log.Sweep.Task, "P05.CompetingSweepProposed", f.Token);
+        var old = Assert.IsType<ExecutionGrant>(loser.Owner);
+        var authority = Assert.IsAssignableFrom<IInstanceAuthorityStore>(sweep.Probe.Native);
+        Assert.True(await authority.UpdateAuthorityAsync(b.Value, (row, now) => row.Owns(old, now), f.Token));
+        Assert.Null(await authority.UpdateAuthorityAsync(b.Value,
+            (row, now) => row.Take(Guid.NewGuid(), Fixture.Partition.Value, now, InstanceControl.None), f.Token));
+        await InstanceOwnerTests.ExpireOwnerAsync(sweep.Probe.Native, b, f.Token);
+        await hint.StartAsync(PumpService);
+        var winner = await RequireProposalAsync(hint, hint.Log.InboxDiscovered.Task, "P05.CurrentHintProposed", f.Token);
+        var next = Assert.IsType<ExecutionGrant>(winner.Owner);
+        Assert.True(next.Epoch > old.Epoch);
+        Assert.NotEqual(old.Boot, next.Boot);
+        Assert.False(await authority.UpdateAuthorityAsync(b.Value, (row, now) => row.Release(old, now, false), f.Token));
+        Assert.True(await authority.UpdateAuthorityAsync(b.Value, (row, now) => row.Owns(next, now), f.Token));
         var winningContinue = AssertCandidate(winner, queued.W, current, currentTicket);
         var losingContinue = AssertCandidate(loser, queued.W, current, currentTicket);
         Assert.NotEqual(winningContinue.OutboxRecordId, losingContinue.OutboxRecordId);
@@ -180,10 +190,17 @@ public static partial class PromotionRecoveryCertification
 
         sweep.Probe.Forward.TrySetResult();
         var lost = await sweep.Probe.Returned.Task.WaitAsync(f.Token);
-        var conflict = EventStoreConflict.ExpectedVersionMismatch(loser.ExpectedVersion, won.Value.NewVersion);
         Assert.True(lost.IsFailure);
-        Assert.IsType(conflict.Error.GetType(), lost.Error);
-        Assert.Equal(conflict.Error.Message, lost.Error.Message);
+        Assert.Equal(InstanceAuthority.Conflict().Error.Message, lost.Error.Message);
+        // The winner is still held just after its provider commit. Isolate the
+        // version check on the actual losing proposal under its live successor.
+        var versionOnly = await sweep.Probe.Native.AppendAsync(loser with { Owner = next }, f.Token);
+        var conflict = EventStoreConflict.ExpectedVersionMismatch(loser.ExpectedVersion, won.Value.NewVersion);
+        Assert.True(versionOnly.IsFailure);
+        Assert.IsType(conflict.Error.GetType(), versionOnly.Error);
+        Assert.Equal(conflict.Error.Message, versionOnly.Error.Message);
+        sweep.Log.Write("superseded-sweep", new { old = old.Epoch, current = next.Epoch,
+            stale = lost.Error.Message, version = versionOnly.Error.Message });
         await sweep.Log.Sweep.Task.WaitAsync(f.Token);
         await sweep.StopAsync();
         await f.AssertCommittedAsync(setup, b, winner, winningContinue, won.Value.NewVersion, 2, settled);

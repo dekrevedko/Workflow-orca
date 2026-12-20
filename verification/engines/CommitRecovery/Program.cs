@@ -30,9 +30,14 @@ try
     var evidence = new Evidence(lean, token);
     if (args[1] == "memory")
     {
+        if (focus != "--delivery")
+        {
+            // The lease schedule controls provider time only on its own store.
+            await using var claims = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+            await Takeover.RunAsync(claims, claims, token);
+        }
         await using var storage = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
         var store = storage.GetRequiredService<IWorkflowEventStore>();
-        if (focus != "--delivery") await Takeover.RunAsync(storage, storage, token);
         if (focus != "--takeover")
         foreach (bool committed in new[] { false, true })
         {

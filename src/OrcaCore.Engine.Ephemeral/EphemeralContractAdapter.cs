@@ -44,6 +44,11 @@ internal static class EphemeralContractAdapter
         new(code, message, authoredLocation, occurrence, causes, exceptionType);
 
     internal static WorkflowWaitTimeoutException WaitTimeout(
+        EventName subscriptionName,
+        CorrelationId? correlationId) =>
+        new(subscriptionName, correlationId);
+
+    internal static WorkflowWaitTimeoutException WaitTimeout(
         WorkflowEventContract eventContract,
         CorrelationId correlationId) =>
         new(eventContract, correlationId);

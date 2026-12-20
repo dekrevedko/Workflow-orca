@@ -78,6 +78,10 @@ internal static class DurableWorkflowReplayApplier
                 aggregate.DefinitionId = started.DefinitionId;
                 aggregate.DefinitionVersion = started.DefinitionVersion;
                 aggregate.StartInputContentType = started.InputContentType;
+                aggregate.StartInputSchemaDigest = started.InputSchemaDigest;
+                aggregate.StartContractDigest = started.ContractDigest;
+                aggregate.StartWorkflowDeadline = started.WorkflowDeadline;
+                aggregate.StartPlanFingerprint = started.DefinitionFingerprint;
                 aggregate.StartInputPayload = started.InputPayload;
                 aggregate.Status = WorkflowStatus.Running;
                 return true;

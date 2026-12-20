@@ -49,12 +49,16 @@ create table if not exists orcacore_inbox (
     correlation_id text null,
     causation_event_id text null,
     occurred_at timestamp with time zone null,
+    -- A timestamp stores microseconds. The envelope fingerprint covers 100 ns ticks.
+    occurred_ticks bigint null,
     route_kind text null,
     route_instance_id uuid null,
     route_definition_id uuid null,
     route_definition_version integer null,
     start_idempotency_key text null,
     workflow_input_content_type text null,
+    workflow_input_schema_digest text null,
+    payload_schema_digest text null,
     workflow_input_payload bytea null,
     payload_content_type text null,
     payload bytea null,
@@ -63,6 +67,13 @@ create table if not exists orcacore_inbox (
     accepted_at timestamp with time zone not null default '1970-01-01 00:00:00+00',
     poison_code text null,
     poison_detail text null,
+    generation bigint not null default 0,
+    revision bigint not null default 1,
+    binding_digest text null,
+    matched_wait_id uuid null,
+    matched_wait_sequence bigint null,
+    first_failure_at timestamp with time zone null,
+    last_failure_at timestamp with time zone null,
     handoff_failure_count integer not null default 0,
     handoff_retry_not_before timestamp with time zone null
 );
@@ -84,6 +95,16 @@ create index if not exists ix_orcacore_inbox_handoff_retry
 create index if not exists ix_orcacore_inbox_pending_start
     on orcacore_inbox using hash (start_idempotency_key);
 
+-- Preserve byte-only deliveries and seek pending starts by their own requested
+-- coordinate before applying the forward or retry page limit.
+create index if not exists ix_orcacore_inbox_worker_start
+    on orcacore_inbox ((replace(route_definition_id::text, '-', '') || '/' || route_definition_version::text),
+                      state, acceptance_sequence)
+    where route_kind = 'start-or-deliver' and instance_id is null;
+create index if not exists ix_orcacore_inbox_byte_order
+    on orcacore_inbox (state, acceptance_sequence)
+    where route_kind is distinct from 'start-or-deliver' or instance_id is not null;
+
 create table if not exists orcacore_inbox_routes (
     route_key text not null,
     constraint orcacore_route_identity exclude using hash (route_key with =),
@@ -93,17 +114,50 @@ create table if not exists orcacore_inbox_routes (
 create table if not exists orcacore_inbox_fanout_targets (
     event_id text not null,
     root_sequence bigint not null references orcacore_inbox(acceptance_sequence),
+    target_definition_id uuid not null,
+    subscription_name text null,
     instance_id uuid not null,
     state text not null,
     route_key text not null,
     acceptance_sequence bigint not null default nextval('orcacore_inbox_delivery_sequence'),
     poison_code text null,
     poison_detail text null,
+    generation bigint not null default 0,
+    revision bigint not null default 1,
+    binding_digest text null,
+    matched_wait_id uuid null,
+    matched_wait_sequence bigint null,
+    first_failure_at timestamp with time zone null,
+    last_failure_at timestamp with time zone null,
     handoff_failure_count integer not null default 0,
     handoff_retry_not_before timestamp with time zone null,
     primary key (root_sequence, instance_id),
     unique (acceptance_sequence)
 );
+
+-- Membership changes with Init and terminal append. Delivery rows keep the
+-- original binding after membership is retired, without duplicating payloads.
+create table if not exists orcacore_subscription_members (
+    instance_id uuid not null,
+    definition_id uuid not null,
+    subscription_name text not null,
+    correlation_filter text null,
+    binding_digest text not null,
+    route_key text not null,
+    event_name text not null,
+    event_version integer not null,
+    wire_digest text not null,
+    nominal text not null
+);
+
+create index if not exists ix_orcacore_subscription_member
+    on orcacore_subscription_members (hashtext(event_name), event_version, hashtext(wire_digest),
+                                      (coalesce(hashtext(correlation_filter), 0)));
+create index if not exists ix_orcacore_subscription_instance
+    on orcacore_subscription_members (instance_id);
+create index if not exists ix_orcacore_pending_fanout_instance
+    on orcacore_inbox_fanout_targets (instance_id)
+    where state = 'Received';
 
 create index if not exists ix_orcacore_fanout_event
     on orcacore_inbox_fanout_targets using hash (event_id);
@@ -123,11 +177,10 @@ create index if not exists ix_orcacore_inbox_fanout_handoff_retry
         instance_id)
     where handoff_failure_count > 0;
 
-create table if not exists orcacore_definition_bindings (
-    definition_id uuid not null,
-    definition_version integer not null,
-    fingerprint text not null,
-    primary key (definition_id, definition_version)
+create table if not exists orcacore_contract_bindings (
+    key_digest bytea primary key check (octet_length(key_digest) = 32),
+    key_bytes bytea not null,
+    canonical text not null
 );
 
 create table if not exists orcacore_start_idempotency (
@@ -137,7 +190,9 @@ create table if not exists orcacore_start_idempotency (
     definition_id uuid not null,
     definition_version integer not null,
     definition_fingerprint text not null,
-    input_fingerprint text not null
+    input_fingerprint text not null,
+    input_schema_digest text null,
+    contract_digest text null
 );
 
 create table if not exists orcacore_pending_start_intents (
@@ -148,6 +203,7 @@ create table if not exists orcacore_pending_start_intents (
     workflow_input_content_type text not null,
     workflow_input_payload bytea not null,
     workflow_input_fingerprint text not null,
+    workflow_input_schema_digest text null,
     state text not null,
     instance_id uuid null,
     definition_fingerprint text null,
@@ -167,11 +223,66 @@ create table if not exists orcacore_outbox (
     kind text not null,
     payload bytea not null,
     state text not null,
+    enqueued_at timestamp with time zone null,
+    worker_turn bigserial not null,
+    worker_writer_key text collate "C" null,
+    worker_instance_id uuid null,
     dispatch_attempt integer not null default 0,
+    external_metadata text null,
+    recovery_generation bigint not null default 0,
+    bound_destination text collate "C" null,
+    retry_not_before timestamp with time zone null,
     claimed_until timestamp with time zone null,
     poison_code text null,
     poison_detail text null
 );
+
+-- One episode per generation and an independent command receipt per store.
+-- The indexed coordinates permit bounded reads before projecting protected data.
+create table if not exists orcacore_failure_episodes (
+    episode_id uuid primary key,
+    delivery_id text not null,
+    generation bigint not null,
+    revision bigint not null,
+    direction integer not null,
+    status integer not null,
+    target_id uuid null,
+    producer_id uuid null,
+    publication_id uuid null,
+    event_id text collate "C" not null,
+    event_version integer not null,
+    failed_at timestamp with time zone not null,
+    reason text collate "C" not null,
+    body text not null,
+    unique (delivery_id, generation)
+);
+create unique index if not exists ux_orcacore_open_episode
+    on orcacore_failure_episodes(delivery_id) where status = 0;
+create index if not exists ix_orcacore_episode_page
+    on orcacore_failure_episodes(failed_at, episode_id);
+create index if not exists ix_orcacore_episode_status
+    on orcacore_failure_episodes(status, direction, failed_at, episode_id);
+create index if not exists ix_orcacore_episode_target
+    on orcacore_failure_episodes(target_id, status, failed_at, episode_id);
+create index if not exists ix_orcacore_episode_producer
+    on orcacore_failure_episodes(producer_id, status);
+create index if not exists ix_orcacore_episode_event
+    on orcacore_failure_episodes using hash (event_id);
+create table if not exists orcacore_recovery_receipts (
+    request_id uuid primary key,
+    body text not null
+);
+create table if not exists orcacore_recovery_audit (
+    position bigserial primary key,
+    episode_id uuid null,
+    body text not null
+);
+create index if not exists ix_orcacore_recovery_audit
+    on orcacore_recovery_audit(episode_id, position);
+create index if not exists ix_orcacore_inbox_pinned
+    on orcacore_inbox(instance_id, state) where instance_id is not null;
+create index if not exists ix_orcacore_outbox_deferred
+    on orcacore_outbox(state, retry_not_before) where external_metadata is not null;
 
 create index if not exists ix_orcacore_outbox_state
     on orcacore_outbox (state);
@@ -181,6 +292,11 @@ create index if not exists ix_orcacore_outbox_claim
 
 create index if not exists ix_orcacore_outbox_kind
     on orcacore_outbox (kind, state);
+
+create index if not exists ix_orcacore_outbox_worker_writer
+    on orcacore_outbox (worker_writer_key, state, outbox_record_id) where worker_writer_key is not null;
+create index if not exists ix_orcacore_outbox_worker_instance
+    on orcacore_outbox (worker_instance_id, state, outbox_record_id) where worker_instance_id is not null;
 
 create table if not exists orcacore_instance_projections (
     instance_id uuid primary key,
@@ -210,7 +326,9 @@ create table if not exists orcacore_active_wait_projections (
     correlation_id text not null,
     registered_at timestamp with time zone not null,
     status text not null,
-    mode text not null
+    mode text not null,
+    subscription jsonb null,
+    wait_sequence bigint not null default 0
 );
 
 create index if not exists ix_orcacore_active_wait_lookup
@@ -223,6 +341,7 @@ create table if not exists orcacore_timers (
     fire_at timestamp with time zone not null,
     wakeup_name text not null,
     claimed boolean not null default false,
+    claim_attempt uuid null,
     claimed_until timestamp with time zone null
 );
 
@@ -376,3 +495,27 @@ create unique index if not exists ix_orcacore_outbox_live_observer
     on orcacore_outbox (dag_run_owner,recipient_host_id,dag_run_subscription_id)
     where observer_version is not null and state in ('Pending','Retryable','Claimed');
 create index if not exists ix_orcacore_outbox_dag_observer on orcacore_outbox (dag_run_owner,dag_run_subscription_id,recipient_host_id);
+
+create table if not exists orcacore_execution_store (
+    singleton boolean primary key check (singleton),
+    incarnation uuid not null,
+    protocol integer not null check (protocol = 1)
+);
+insert into orcacore_execution_store values (true, gen_random_uuid(), 1) on conflict do nothing;
+create table if not exists orcacore_instance_authority (
+    instance_id uuid primary key,
+    recover_at timestamp with time zone null,
+    payload text null,
+    -- The authority is saved on every owner handoff. These indexed columns
+    -- cannot drift from its last committed binding or outstanding wait proofs.
+    worker_definition text collate "C" generated always as (payload::jsonb #>> '{Activation,Definition}') stored,
+    worker_execution text collate "C" generated always as (payload::jsonb #>> '{Activation,Execution}') stored,
+    worker_readers jsonb generated always as (payload::jsonb #> '{Activation,Readers}') stored,
+    worker_partition text collate "C" generated always as (payload::jsonb ->> 'Partition') stored
+);
+create index if not exists ix_orcacore_instance_recovery
+    on orcacore_instance_authority(recover_at,instance_id) where recover_at is not null;
+create index if not exists ix_orcacore_worker_execution
+    on orcacore_instance_authority (worker_execution, instance_id) where worker_execution is not null;
+create index if not exists ix_orcacore_worker_repair
+    on orcacore_instance_authority (instance_id) where worker_execution is null;

@@ -56,7 +56,7 @@ internal static partial class DefinitionCompiler
             allPathsEndQuantum = nodes[index] switch
             {
                 SelectedStepAuthoringNode<TState> => true,
-                SelectedWaitAuthoringNode<TState> => true,
+                SelectedWaitAuthoringNode<TState> or SelectedSubscriptionWaitAuthoringNode<TState> => true,
                 SelectedPublishAuthoringNode<TState> => true,
                 SelectedDelayAuthoringNode<TState> => true,
                 SelectedEndAuthoringNode<TState> => true,

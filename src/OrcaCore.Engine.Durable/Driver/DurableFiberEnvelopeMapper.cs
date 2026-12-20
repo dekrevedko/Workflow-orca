@@ -34,7 +34,8 @@ internal static class DurableFiberEnvelopeMapper
                 DefinitionVersion = plan.DefinitionVersion,
                 CompilerFormatVersion = plan.FormatVersion,
                 CompilerProfileId = plan.CompilerProfileId,
-                PlanFingerprint = plan.Fingerprint
+                PlanFingerprint = plan.Fingerprint,
+                ContractDigest = plan.Contracts.Digest
             },
             StateContentType = parentState.ContentType,
             StatePayload = parentState.Payload.ToArray(),

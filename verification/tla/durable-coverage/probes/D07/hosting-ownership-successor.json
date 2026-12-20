@@ -1,0 +1,223 @@
+{
+  "schemaVersion": 1,
+  "predecessorSha256": "554c6db13825918201a57c1f6d220ac26f2f5e66e7e2564eeba7ef50554b5528",
+  "replacements": [
+    {
+      "path": "Directory.Packages.props",
+      "predecessorSha256": "294db11ee9f450c89abc200ebe8824c8f2c16b5e1214d94222caa637cfd218f1",
+      "sha256": "2ba2e50619e12f91313cc44d5dd4dbff2e9523fb9bba2848038a39bd6c7ddb12"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.AdmissionAuthority.cs",
+      "predecessorSha256": "14413be5171e098237a636ad3992f2a3d9c34d12df36eb4eefed68534131ef22",
+      "sha256": "737f063ed7fbe9f6dc5ae675584ab1940afd745244f393f36811ebef45010cfc"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ChildStartOverlap.cs",
+      "predecessorSha256": "29ac6f629a6315be2c16289f0e5d1ad46b8fffa679762353f5dd604c4c827071",
+      "sha256": "7d7d0eaa7c36e1abfc152f934c6ef4312f91cca29fe158c43dde55e8364e7c2e"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.ForeignReceipt.cs",
+      "predecessorSha256": "dbc358360257026659afd5101ef8b9b1e1654296e3ec8b6894bf609ab548fe8d",
+      "sha256": "ccdf737fea579f6f82ab8b735b929befbb09945b778c8b56c60b8f9f769bae32"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.JoinRace.cs",
+      "predecessorSha256": "47039e37840500e1ef67807d97ac65301cc6edabbb34a56e27b2062963b432c9",
+      "sha256": "2568920abde77a11d8b683ebc5641131aa45718d66c0a61d549c593b5d317c95"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.LegacyCancellation.cs",
+      "predecessorSha256": "faaaad82741a3ba000d3c5420fc4d2b56e2aa3373e576275dd399740b159eba6",
+      "sha256": "5e4b26121bc09578a0e820da5d1321c9ac45669e1f1819e585fd25a5f917e953"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.Reconciliation.cs",
+      "predecessorSha256": "90f6838a138ea3b40857a286eb868bd22862a2bdfd181a29da5a144d0d5f4881",
+      "sha256": "f2676f65b2bcbb3599b6aabeb751d92f1d6fa4b537deae931e4e765e1f70af5b"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.cs",
+      "predecessorSha256": "6e37798e5c6c39861d2cd68094bff4b9d599393762323f1251ddbbb1b282b555",
+      "sha256": "5fedbeac4375b0d4d7aa8c1ff415700bdbd28cf7568f1f78f49b8e75e99de9bf"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagFacadeBindingTests.cs",
+      "predecessorSha256": "2d3a72cbcab0aa1539a6d5200f1e23517a55ebfd136d63fd9c591eea7a179043",
+      "sha256": "41f6b792c1500df3337c0dc5d0de2b1f2b11c642fe32a4a751aa706fe3c048bc"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagPumpRunFixture.cs",
+      "predecessorSha256": "c1586cd2889dea746b27aa44988694fecc6c83619561db4614d5ac0672b40777",
+      "sha256": "1908495554581ba47df777566ebcc7217bedf3e6ab6af260c3e81a1679754363"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagRunCreationTests.cs",
+      "predecessorSha256": "817e25876a8c946b9891d16196acbc8672189e3d6a0714a88ea0aeaab2a3fdfd",
+      "sha256": "013f4ae6845330be8122276933124439e47385432d082d8ea20967fc77b6c067"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DagTurnQueueCertificationTests.cs",
+      "predecessorSha256": "48827d4c159cb5cfc35659204e5fe046c6097c7b3d21c3876e37f6be3d5560e8",
+      "sha256": "bfeab197d6cdc93dcc073712a276e7b53bac7d6e756927c6a376dbfcbfa31f7a"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs",
+      "predecessorSha256": "f38d928addf6b22dbe392da6ac44976b5da09656a197d56c8ff1413634d2726c",
+      "sha256": "b0abd62d63b19046cb86824d866e3788ae581a9bd61612b00f210370a58e3838"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.Scenarios.cs",
+      "predecessorSha256": "403413cc86cfd76c0764cab8f9bd605c1a4f26045587f6020a8547a76c161f59",
+      "sha256": "db3473e28ecf65c5ee01475d468ddd3693cc92cd35ef2287efa4a9beb4dbf25e"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.cs",
+      "predecessorSha256": "76d7e13573d238fd001c10cdc87253647e674027228edbc10c5d95a8a9fa0c91",
+      "sha256": "64f72b16d5bc57c9629cbc823ac3c860618bdf3644f281150fe3a189fcf97a80"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.Scenarios.cs",
+      "predecessorSha256": "fb069d336552677d11ac458f0c7e2d81484853cf3450cfc114e25beccd708caf",
+      "sha256": "b8a4d7690178da1c097ef6955189f0b904ad9341d15187a60c5a553ec1599660"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "predecessorSha256": "49ba3f131ece2789ddbb4ad1d44ad542aa5427970193dcac7633eae7a17dbea0",
+      "sha256": "ba8eda6bd343088b8dee70f13ed0730b4ebd7ae7a60520ccd539fd80d9044ac8"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.CompetingWakes.cs",
+      "predecessorSha256": "25e953f1c9784f535c796adef9e2d0a0350017811a46413a68c37c0d75474149",
+      "sha256": "e7a4b37a5e964da428f5aab07a3803a2ee9656298bd24496b335a21903eb2021"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.MissingObligation.cs",
+      "predecessorSha256": "9c78f273d7f1580a2775eb87f120cbe68622a2e71a5334a48786b0585c0e7f90",
+      "sha256": "74419265639b02593ea3e05e592145274f8e076439e401fa9967a0999a3ed7fc"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.Worker.cs",
+      "predecessorSha256": "21fa819aad2c6a5cff0a74403e09d593c7956c2bb277747bf3a8d0429fc1641e",
+      "sha256": "3c78a423a24ddef9a31c94698b41de3b5c1b1daaad5651d1718db1ef7c61fd45"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.cs",
+      "predecessorSha256": "e6e677039236d596bdc43d8becfc9f5e10bc767d2a0334f9aedc76e9e77223c2",
+      "sha256": "f5a84529c01ef4d55188b020181473fb8f015b37543ad9679749c35b4c6d22de"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/PublicSurfaceBoundaryTests.cs",
+      "predecessorSha256": "65a1b339ebeb4c942dd01514ed50e1cc7fd316cab8e1478bb4117bec08bcc9c1",
+      "sha256": "d2388ad28a9f9133c00e2f0060dcb7bc074298cb19c2494cf289c2d72c2e1a2d"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/SampleHostSmokeTests.cs",
+      "predecessorSha256": "720f3aa0ae46ec0f5d8ae54e9f94bf6fdb151cb715621d3c577713f40acfd057",
+      "sha256": "930812e4b0387f09bb46e3bf0a6e9b5128110513a963a70156effea2514499a9"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/WorkflowCatalogReadinessTests.cs",
+      "predecessorSha256": "c94f6986310ea23267608850ac42b534a3e5b36dfbfb8ebc1aede3016a2ca640",
+      "sha256": "222cbce94504c96b304185f68e0b9f56d92b61e81e19da985f67643b7ff7ed76"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs",
+      "predecessorSha256": "fc97f486dfeafb1d96ccd92bc524aa0ceb87857ab34f702419ffa43df2a84531",
+      "sha256": "96c7dc0625ae92f6a7d2fc670b6508ade16b69435e9a7dcb31722b87402395b9"
+    },
+    {
+      "path": "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs",
+      "predecessorSha256": "63f3506358829a40e8ac7c2ae94b2215a118afd80b2f456552e7e25984d0b7ad",
+      "sha256": "c498aa54b920393ed399b7f7f50ab911f6bbe36b7a3dd008987c95d0e42c9757"
+    }
+  ],
+  "additions": [
+    {
+      "path": "samples/OrcaCore.SampleHost/ApprovalExample.cs",
+      "sha256": "db6e4f456e122d63600a460073355999afd5679eef70ba5e3e95786c11487a8c"
+    },
+    {
+      "path": "samples/OrcaCore.SampleHost/OrcaCore.SampleHost.csproj",
+      "sha256": "3cacfafe14464f9dde6286e632e258e6331c5244fee880619f46dfe5c0198aa0"
+    },
+    {
+      "path": "samples/OrcaCore.SampleHost/Program.cs",
+      "sha256": "4416eab034c2ffa1173ef6228723a5152a59c2b7f67448baee3a8c59551c7971"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/DeadLetterBoundaryTests.cs",
+      "sha256": "15360a5d5ce1593606f61013459d8fc19ffd7f4ac78336bbe70cc3b1892489c1"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ExternalPublicationRecoveryTests.cs",
+      "sha256": "6666c91319354fd1244f1794fbce329cbef61a47fbc35ed32c42786a7edf66d5"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/ProtectedStepLeaseRecoveryTests.Activity.cs",
+      "sha256": "3e9e276d5487f5042e0c53b8b618fd9bf371978d3d5916c6253d5f3eccd4cea2"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
+      "sha256": "cfcfd2ab1c7ef76962a24eb6b289b314c076235e501f6ff6f72332cca6bbae48"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "sha256": "e2601db5c8cda80b969c9aec5bd6931dc318bf79e82542ff982bf52d397acc9c"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/OutcomeProviderClock.cs",
+      "sha256": "cfb8aa036c50ddd06f35741f8dd30b938c27d213f2a8843eea0d1a275e1a6e0e"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/PhysicalActivityProbe.cs",
+      "sha256": "244d299605971a0eca31eaa6718104d2ecc3b31f9b7eb486e559976c67a08e48"
+    }
+  ],
+  "explicitAdditions": [
+    {
+      "method": "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlLostActivity",
+      "names": [
+        "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlLostActivity(schedule: \"Killed\")",
+        "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.PostgreSqlLostActivity(schedule: \"LateReturn\")"
+      ]
+    },
+    {
+      "method": "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerLostActivity",
+      "names": [
+        "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerLostActivity(schedule: \"Killed\")",
+        "OrcaCore.Hosting.Tests.ProtectedStepLeaseRecoveryTests.SqlServerLostActivity(schedule: \"LateReturn\")"
+      ]
+    }
+  ],
+  "ordinaryExpansion": {
+    "method": "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_PoisonsTerminalOutputWithWrongSchemaAndKeepsAdmission",
+    "cases": [
+      "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_PoisonsTerminalOutputWithWrongSchemaAndKeepsAdmission(damage: \"manifest\")",
+      "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_PoisonsTerminalOutputWithWrongSchemaAndKeepsAdmission(damage: \"profile\")",
+      "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_PoisonsTerminalOutputWithWrongSchemaAndKeepsAdmission(damage: \"schema\")",
+      "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_PoisonsTerminalOutputWithWrongSchemaAndKeepsAdmission(damage: \"type\")"
+    ]
+  },
+  "ordinaryAdditions": [
+    "OrcaCore.Hosting.Tests.DagChildRecoveryTests.ChildPump_RejectsAChangedWaitContractBeforeStartingTheAuthorizedChild",
+    "OrcaCore.Hosting.Tests.DagFacadeTests.SameWorkflowFingerprintWithDifferentRoles_IsRejectedBeforeMappingOrRunCreation",
+    "OrcaCore.Hosting.Tests.DeadLetterBoundaryTests.HostScopesNeverShareAnOperator",
+    "OrcaCore.Hosting.Tests.DeadLetterBoundaryTests.OnlyAnAuthorizedFirstPagePublishesBoundedBacklogSeries",
+    "OrcaCore.Hosting.Tests.DeadLetterBoundaryTests.OperatorActionsRequireADurableProviderAndIndependentAuthorization",
+    "OrcaCore.Hosting.Tests.ExternalPublicationRecoveryTests.LostAcknowledgementAndDelayedSenderCannotSettleANewGeneration",
+    "OrcaCore.Hosting.Tests.ExternalPublicationRecoveryTests.ManualAndHostedDispatchSharePersistedBudgetAcrossHostRestart",
+    "OrcaCore.Hosting.Tests.ExternalPublicationRecoveryTests.OrdinaryDispatcherWithoutTrustedDestinationRemainsResolutionOnly",
+    "OrcaCore.Hosting.Tests.ExternalPublicationRecoveryTests.PublicationLimitMustBePositive(limit: -1)",
+    "OrcaCore.Hosting.Tests.ExternalPublicationRecoveryTests.PublicationLimitMustBePositive(limit: 0)",
+    "OrcaCore.Hosting.Tests.ExternalPublicationRecoveryTests.ReconciliationWithoutDelayedSendDeduplicationAuthorizesOnlyOneSend",
+    "OrcaCore.Hosting.Tests.ExternalPublicationRecoveryTests.RedriveRetainsOriginalLimitAndBatchCancellationReleasesWithoutCharging",
+    "OrcaCore.Hosting.Tests.ExternalPublicationRecoveryTests.ResendRechecksDestinationAndSafetyAfterScheduling(expire: False)",
+    "OrcaCore.Hosting.Tests.ExternalPublicationRecoveryTests.ResendRechecksDestinationAndSafetyAfterScheduling(expire: True)",
+    "OrcaCore.Hosting.Tests.SampleHostSmokeTests.ApprovalExample_CompletesAndDispatchesBothOrders",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.MalformedPublicationDoesNotPreventAHealthySiblingDispatch",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.StoreFailureDuringWriterResolutionDoesNotPoison",
+    "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.WriterOnlyWorkers_FilterBeforeClaimAndPreserveIdentityOnResend"
+  ]
+}

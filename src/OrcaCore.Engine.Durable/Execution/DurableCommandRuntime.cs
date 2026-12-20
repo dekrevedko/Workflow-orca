@@ -11,6 +11,26 @@ namespace OrcaCore.Engine.Durable.Execution;
 internal sealed class DurableCommandRuntime
 {
     private readonly InstanceLane lanes;
+    private readonly ConcurrentDictionary<Task, byte> residual = [];
+
+    internal void RetainPhysical(Task settlement)
+    {
+        if (!residual.TryAdd(settlement, 0)) return;
+        _ = settlement.ContinueWith(completed =>
+        {
+            _ = completed.Exception;
+            residual.TryRemove(completed, out _);
+        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
+    internal async Task DrainPhysicalAsync(CancellationToken token)
+    {
+        var pending = Task.WhenAll(residual.Keys);
+        try { await pending.WaitAsync(token).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception) when (pending.IsFaulted) { _ = pending.Exception; }
+    }
+
     private readonly ConcurrentDictionary<InstanceId, StepCancellationScope> runningSteps = [];
 
     /// <summary>
@@ -33,7 +53,17 @@ internal sealed class DurableCommandRuntime
         lanes = new InstanceLane(onLaneEvicted: onLaneEvicted);
         EventStore = eventStore;
         ResourcePoolStore = resourcePoolStore;
+        if (resourcePoolStore is ResourceGovernance.IDurableResourceLeaseOwnershipStore governance)
+        {
+            Partition = governance.Partition ?? Partition;
+            AuthorityPort = governance.Authority;
+        }
     }
+
+    internal Guid Boot { get; } = Guid.CreateVersion7();
+    internal string? Partition { get; init; } = "default";
+    internal IInstanceAuthorityStore? AuthorityPort { get; init; }
+    internal IInstanceAuthorityStore? Authority => AuthorityPort ?? EventStore as IInstanceAuthorityStore;
 
     internal IWorkflowEventStore EventStore { get; }
 
@@ -43,39 +73,65 @@ internal sealed class DurableCommandRuntime
 
     internal DurableAdmissionWitnesses Admissions { get; } = new();
 
-    internal async Task<T> RunAsync<T>(
+    internal async Task<DurableCommandResult> RunAsync(
         InstanceId instanceId,
-        Func<CancellationToken, Task<T>> operation,
-        CancellationToken cancellationToken)
+        Func<CancellationToken, Task<DurableCommandResult>> operation,
+        CancellationToken cancellationToken,
+        InstanceControl control,
+        bool inboxHandoff = false)
     {
-        return await lanes.RunAsync(instanceId, operation, cancellationToken).ConfigureAwait(false);
+        var captured = DurableInstanceOwner.For(instanceId);
+        return await lanes.RunAsync(instanceId, async token =>
+        {
+            if (Authority is null) return await operation(token).ConfigureAwait(false);
+            await using var acquired = captured is null
+                ? await DurableInstanceOwner.TryTakeAsync(this, instanceId, control, token,
+                    inboxHandoff: inboxHandoff).ConfigureAwait(false)
+                : null;
+            var owner = captured ?? acquired;
+            if (owner is null || owner.Retired)
+                return new DurableCommandResult(DurableCommandOutcome.Conflict,
+                    "Another activation owns this workflow.", StreamVersion.Empty);
+            owner.Pulse();
+            return await DurableInstanceOwner.WithinAsync(owner, () => operation(token)).ConfigureAwait(false);
+        }, cancellationToken, control: control != InstanceControl.None).ConfigureAwait(false);
     }
 
-    internal StepCancellationScope? TryEnterStep(InstanceId instanceId, CancellationToken cancellationToken)
+    internal StepCancellationScope? TryEnterStep(InstanceId instanceId, CancellationToken cancellationToken, bool waitingForCapacity = false)
     {
-        var scope = new StepCancellationScope(this, instanceId, cancellationToken);
+        var scope = new StepCancellationScope(this, instanceId, cancellationToken) { WaitingForCapacity = waitingForCapacity };
         if (runningSteps.TryAdd(instanceId, scope)) return scope;
         scope.Dispose(); return null;
     }
 
-    internal void RequestStepCancellation(InstanceId instanceId)
+    internal void RequestStepCancellation(InstanceId instanceId, bool forced = false, long? epoch = null)
     {
-        if (runningSteps.TryGetValue(instanceId, out var scope))
+        if (runningSteps.TryGetValue(instanceId, out var scope) && (epoch is null || scope.Epoch == epoch))
         {
-            scope.RequestOperatorCancellation();
+            scope.RequestOperatorCancellation(forced);
         }
     }
 
     internal bool HasRunningStep(InstanceId instanceId) =>
-        runningSteps.ContainsKey(instanceId);
+        runningSteps.TryGetValue(instanceId, out var scope) && !scope.WaitingForCapacity;
 
     internal sealed class StepCancellationScope : IDisposable
     {
         private readonly CancellationTokenSource cancellation;
         private readonly InstanceId instanceId;
         private readonly DurableCommandRuntime owner;
+        private readonly TaskCompletionSource forcedStop = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal Task ForcedStop => forcedStop.Task;
+        internal bool WaitingForCapacity { get; init; }
+        internal long? Epoch { get; }
+        internal PhysicalDispatch? Dispatch { get; set; }
         private int operatorCancellationRequested;
-        private int disposed;
+        private readonly object lifetime = new();
+        private Task cancellationWork = Task.CompletedTask;
+        private Task physicalCompletion = Task.CompletedTask;
+        private bool disposed;
+
+        internal void RetainUntil(Task attempt) => physicalCompletion = attempt;
 
         internal StepCancellationScope(
             DurableCommandRuntime owner,
@@ -84,6 +140,7 @@ internal sealed class DurableCommandRuntime
         {
             this.owner = owner;
             this.instanceId = instanceId;
+            Epoch = DurableInstanceOwner.For(instanceId)?.Grant.Epoch;
             cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         }
 
@@ -106,22 +163,40 @@ internal sealed class DurableCommandRuntime
                 throw new InvalidOperationException("Step activity observation failed.", error);
         }
 
-        internal void RequestOperatorCancellation()
+        internal void RequestOperatorCancellation(bool forced = false)
         {
-            if (Interlocked.Exchange(ref operatorCancellationRequested, 1) != 0) return;
-            try { _ = cancellation.CancelAsync(); }
-            catch (ObjectDisposedException) when (Volatile.Read(ref disposed) != 0) { }
+            lock (lifetime)
+            {
+                if (disposed) return;
+                if (Interlocked.Exchange(ref operatorCancellationRequested, 1) == 0)
+                    cancellationWork = cancellation.CancelAsync();
+                if (forced) forcedStop.TrySetResult();
+            }
         }
 
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref disposed, 1) != 0)
+            lock (lifetime)
             {
-                return;
+                if (disposed) return;
+                disposed = true;
             }
 
             owner.runningSteps.TryRemove(new KeyValuePair<InstanceId, StepCancellationScope>(instanceId, this));
-            cancellation.Dispose();
+            // A forced stop retires logical ownership immediately. The issued token
+            // belongs to user code through physical return and callback completion.
+            if (physicalCompletion.IsCompleted && cancellationWork.IsCompleted)
+            {
+                _ = cancellationWork.Exception;
+                cancellation.Dispose();
+                return;
+            }
+
+            _ = Task.WhenAll(cancellationWork, physicalCompletion).ContinueWith(completed =>
+            {
+                _ = completed.Exception;
+                cancellation.Dispose();
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
     }
 }

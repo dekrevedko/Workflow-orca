@@ -356,7 +356,7 @@ public sealed class ContractRegressionTests(ScenarioDatabase database) : IClassF
 
         await ReleaseAsync(0);
         await Scenario.Eventually(async () => (await jobs[0].GetSnapshotAsync(ct)).ActiveWaits
-            .Any(wait => wait.CorrelationId.Value == "recall"), ct);
+            .Any(wait => wait.CorrelationId?.Value == "recall"), ct);
         Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await workers[0].SendAsync(Notice,
             "recall-1", "recall", new WorkflowEventRoute.DefinitionFanout(watch.DefinitionId), "stop", ct));
         for (var n = 1; n < 4; n++) await ReleaseAsync(n);

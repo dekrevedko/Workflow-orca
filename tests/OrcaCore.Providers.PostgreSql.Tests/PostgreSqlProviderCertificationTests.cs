@@ -494,7 +494,9 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
     [Fact]
     public async Task MaintenancePurge_SerializesWithAConcurrentProviderCommitBeforeCheckingReferences()
     {
-        const string relationLockWaitEvent = "relation";
+        // The provider now takes the authority row before its table locks.
+        // Observe the exact blocking writer regardless of the lock class.
+        var writerName = $"orcacore-writer-{Guid.CreateVersion7():N}";
         var cancellationToken = TestContext.Current.CancellationToken;
         var instanceId = InstanceId.Parse(Guid.CreateVersion7().ToString());
         var store = certificationStore ??
@@ -523,7 +525,7 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
             }
         };
         await using var writer = new PostgreSqlWorkflowStore(
-            container.GetConnectionString(),
+            new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { ApplicationName = writerName }.ConnectionString,
             new FixedTimeProvider(MigrationAppliedAt()),
             writerOptions);
         await writer.InitializeAsync(cancellationToken);
@@ -555,7 +557,7 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
         {
             waitedForWriter = await WaitForLockOrCompletionAsync(
                 maintenanceApplicationName,
-                relationLockWaitEvent,
+                writerName,
                 purgeTask,
                 cancellationToken);
         }
@@ -1308,10 +1310,10 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
         await store.AppendAsync(
             Batch(instanceId, StreamVersion.Empty) with { TimerSchedules = [timer] },
             TestContext.Current.CancellationToken);
-        var claimed = await store.ClaimDueAsync(Timestamp(10), 10, TestContext.Current.CancellationToken);
+        var claimed = await TimerSchedulerCertificationTests.ClaimForCertificationAsync(store, TestContext.Current.CancellationToken);
 
         claimed.Should().ContainSingle()
-            .Which.TimerId.Should().Be(timer.TimerId);
+            .Which.Command.TimerId.Should().Be(timer.TimerId);
     }
 
     [Fact]
@@ -1332,7 +1334,7 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
         await store.AppendAsync(
             Batch(instanceId, new StreamVersion(1)) with { TimerSchedules = [timer] },
             TestContext.Current.CancellationToken);
-        var claimed = await store.ClaimDueAsync(Timestamp(10), 10, TestContext.Current.CancellationToken);
+        var claimed = await TimerSchedulerCertificationTests.ClaimForCertificationAsync(store, TestContext.Current.CancellationToken);
 
         claimed.Should().BeEmpty();
     }
@@ -1398,21 +1400,22 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
             FireAt = Timestamp(10),
             WakeupName = "approval-timeout"
         };
-        await store.ScheduleAsync(request, TestContext.Current.CancellationToken);
+        await store.AppendAsync(Batch(request.InstanceId, StreamVersion.Empty) with { TimerSchedules = [request] },
+            TestContext.Current.CancellationToken);
 
-        var claimed = await store.ClaimDueAsync(Timestamp(10), 10, TestContext.Current.CancellationToken);
+        var claimed = await TimerSchedulerCertificationTests.ClaimForCertificationAsync(store, TestContext.Current.CancellationToken);
         var leasedCount = await ScalarAsync<long>(
             "select count(*) from orcacore_timers where timer_id = @instance_id;",
             InstanceId.Parse(request.TimerId.Value.ToString()));
-        var secondClaim = await store.ClaimDueAsync(Timestamp(10), 10, TestContext.Current.CancellationToken);
+        var secondClaim = await TimerSchedulerCertificationTests.ClaimForCertificationAsync(store, TestContext.Current.CancellationToken);
 
-        await store.CompleteAsync(request.TimerId, TestContext.Current.CancellationToken);
+        Assert.True(await claimed.Single().CompleteAsync(TestContext.Current.CancellationToken));
         var completedCount = await ScalarAsync<long>(
             "select count(*) from orcacore_timers where timer_id = @instance_id;",
             InstanceId.Parse(request.TimerId.Value.ToString()));
 
         claimed.Should().ContainSingle()
-            .Which.TimerId.Should().Be(request.TimerId);
+            .Which.Command.TimerId.Should().Be(request.TimerId);
         leasedCount.Should().Be(1);
         secondClaim.Should().BeEmpty();
         completedCount.Should().Be(0);
@@ -1586,7 +1589,7 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
 
     private async Task<bool> WaitForLockOrCompletionAsync(
         string applicationName,
-        string waitEvent,
+        string writerName,
         Task competingOperation,
         CancellationToken cancellationToken)
     {
@@ -1597,15 +1600,16 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
             """
             select exists (
                 select 1
-                from pg_stat_activity
-                where application_name = @application_name
-                  and wait_event_type = @wait_event_type
-                  and wait_event = @wait_event);
+                from pg_stat_activity waiting
+                join pg_stat_activity writer on writer.pid = any(pg_blocking_pids(waiting.pid))
+                where waiting.application_name = @application_name
+                  and waiting.wait_event_type = @wait_event_type
+                  and writer.application_name = @writer_name);
             """,
             connection);
         command.Parameters.AddWithValue("application_name", applicationName);
         command.Parameters.AddWithValue("wait_event_type", lockWaitEventType);
-        command.Parameters.AddWithValue("wait_event", waitEvent);
+        command.Parameters.AddWithValue("writer_name", writerName);
 
         while (!competingOperation.IsCompleted)
         {

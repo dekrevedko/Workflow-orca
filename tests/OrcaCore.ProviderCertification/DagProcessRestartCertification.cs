@@ -40,12 +40,10 @@ public static class DagProcessRestartCertification
     private static async Task RunPhasesAsync(string provider, string connection, string schema, string[] phases, CancellationToken token,
         string? crashPhase = null, TimeSpan? phaseTimeout = null)
     {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "OrcaCore.slnx"))) root = root.Parent;
-        root.Should().NotBeNull();
-        var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
-        var probe = Path.Combine(root!.FullName, "tests", "OrcaCore.Dag.ProcessProbe", "bin", configuration, "net10.0", "OrcaCore.Dag.ProcessProbe.dll");
-        File.Exists(probe).Should().BeTrue("the referenced process fixture must be built");
+        // Both provider projects reference the executable. Use the copy built with
+        // this test run, including when --artifacts-path relocates the output.
+        var probe = Path.Combine(AppContext.BaseDirectory, "OrcaCore.Dag.ProcessProbe.dll");
+        File.Exists(probe).Should().BeTrue("the provider project must deploy its DAG process probe");
         var statePath = Path.Combine(Path.GetTempPath(), "dag-restart-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {

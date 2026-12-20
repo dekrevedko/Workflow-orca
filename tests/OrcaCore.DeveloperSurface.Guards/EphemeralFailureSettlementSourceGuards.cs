@@ -270,7 +270,8 @@ internal static class EphemeralFailureSettlementSourceReview
         representative.GetProperty("sourceTree").GetString().Should().Be(qualification.GetProperty("sourceTree").GetString());
         // The hosted replay commit may be absent after branch cleanup. The reviewed
         // checkpoint supplies the local source and harness bytes for the archived matrix.
-        var subsequentChanges = Git(root, "diff", "--name-only", SourceCheckpoint, "--", ".")
+        // A relocation must retain the old path in the checkpoint evidence.
+        var subsequentChanges = Git(root, "diff", "--no-renames", "--name-only", SourceCheckpoint, "--", ".")
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
         foreach (var table in new[] { "sourceFiles", "harnessFiles" })
         {

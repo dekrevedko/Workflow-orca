@@ -118,7 +118,7 @@ public sealed class RoutingAcceptanceTests
         global::OrcaCore.Workflow
             .Ephemeral<TestState>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(_ => new TestState())
-            .Wait(WorkflowEventContract.Create(EventName.Create("Approved"), EventContractVersion.Initial), _ => Correlation)
+            .Wait(WorkflowEventContract<string>.Create(EventName.Create("Approved"), EventContractVersion.Initial), _ => Correlation)
             .Then(context =>
             {
                 context.State.Payloads.Add(ReadPayload(context.ResumedEvent));

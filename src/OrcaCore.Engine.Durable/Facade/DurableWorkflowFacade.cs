@@ -1,3 +1,4 @@
+using OrcaCore.Core.Compilation;
 using System.Reflection;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Errors;
@@ -73,7 +74,12 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
 
     private readonly object gate = new();
     private readonly object catalogGate = new();
-    internal Func<(Guid Id, int Version, string Fingerprint)[], (int Index, string Existing)?>? BindDefinitions { get; init; }
+    private readonly WorkflowContractSet localContracts = new();
+    private ContractMismatch? BindContracts(IReadOnlyList<WorkflowContractCandidate> batch) =>
+        runtime.Contracts is { } installed ? installed.Install(batch) : localContracts.Bind(batch);
+
+    private bool CanDispatch(object definition) =>
+        hasWorkflowEventDispatcher && runtime.Contracts?.CanPublish(definition) != false;
     private readonly Dictionary<DefinitionKey, Registration> registrations = [];
     private readonly Dictionary<string, StartBinding> starts = new(StringComparer.Ordinal);
     private readonly DurableWorkflowRuntime runtime;
@@ -175,7 +181,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             reference.DefinitionId,
             reference.DefinitionVersion,
             reference.DefinitionFingerprint,
-            reference.RuntimeStateType);
+            reference.RuntimeStateType, reference.ContractProof);
     }
 
     public EphemeralDefinitionHandle<TInput, TOutput> GetRequiredHandle<TInput, TOutput>(
@@ -186,7 +192,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             reference.DefinitionId,
             reference.DefinitionVersion,
             reference.DefinitionFingerprint,
-            reference.RuntimeStateType);
+            reference.RuntimeStateType, reference.ContractProof);
     }
 
     public DurableDefinitionHandle<TInput> GetRequiredHandle<TInput>(
@@ -197,7 +203,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             reference.DefinitionId,
             reference.DefinitionVersion,
             reference.DefinitionFingerprint,
-            reference.RuntimeStateType);
+            reference.RuntimeStateType, reference.ContractProof);
     }
 
     public DurableDefinitionHandle<TInput, TOutput> GetRequiredHandle<TInput, TOutput>(
@@ -208,7 +214,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             reference.DefinitionId,
             reference.DefinitionVersion,
             reference.DefinitionFingerprint,
-            reference.RuntimeStateType);
+            reference.RuntimeStateType, reference.ContractProof);
     }
 
     private WorkflowRegistrationResult<THandle> RegisterCore<THandle>(
@@ -229,7 +235,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             .GetProperty(nameof(DurableWorkflowDefinition<object>.DefinitionFingerprint))!
             .GetValue(publicDefinition)!;
         var key = new DefinitionKey(definitionId, definitionVersion);
-        if (ContainsPublish(runtimeDefinition) && !hasWorkflowEventDispatcher)
+        if (ContainsPublish(runtimeDefinition) && !CanDispatch(runtimeDefinition))
         {
             return new WorkflowRegistrationResult<THandle>.HostIncompatible(
                 new DefinitionHostCompatibilityFailure.MissingWorkflowEventDispatcher());
@@ -247,11 +253,14 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             EnsureCatalogInstalled();
             if (registrations.TryGetValue(key, out var existing))
             {
-                if (existing.Resolve<THandle>(fingerprint, stateType) is { } registered)
+                if (WorkflowContractSet.Same(existing.Manifest, WorkflowContractSet.Manifest(runtimeDefinition)) &&
+                    existing.Resolve<THandle>(fingerprint, stateType) is { } registered)
                 {
+                    runtime.Contracts?.Set.Verify(definitionId.Value, definitionVersion.Value);
                     return new WorkflowRegistrationResult<THandle>.Registered(registered);
                 }
 
+                WorkflowContractSet.ReportMismatch(existing.Manifest, runtimeDefinition);
                 OrcaCoreDurableDiagnostics.RecordRegistrationConflict();
                 return new WorkflowRegistrationResult<THandle>.Conflict(
                     global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionRegistrationConflict(
@@ -261,17 +270,21 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                         fingerprint));
             }
 
-            if (BindDefinitions?.Invoke([(definitionId.Value, definitionVersion.Value, fingerprint.Value)]) is { } conflict)
+            var candidate = WorkflowContractCandidate.Create(definitionId.Value, definitionVersion.Value,
+                fingerprint.Value, runtimeDefinition);
+            if (!(runtime.Contracts?.Set ?? localContracts).Contains(candidate) &&
+                BindContracts([candidate]) is { } conflict)
             {
+                System.Diagnostics.Trace.TraceWarning(conflict.Diagnostic);
                 OrcaCoreDurableDiagnostics.RecordRegistrationConflict();
                 return new WorkflowRegistrationResult<THandle>.Conflict(
                     global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionRegistrationConflict(
-                        definitionId, definitionVersion, new DefinitionFingerprint(conflict.Existing), fingerprint));
+                        definitionId, definitionVersion, new DefinitionFingerprint(conflict.Fingerprint), fingerprint));
             }
 
             runtime.RegisterDefinition(publicDefinition);
             var handle = createHandle();
-            registrations.Add(key, new Registration(handle!, fingerprint, stateType));
+            registrations.Add(key, new Registration(handle!, WorkflowContractSet.Manifest(runtimeDefinition), fingerprint, stateType));
             return new WorkflowRegistrationResult<THandle>.Registered(handle);
         }
     }
@@ -280,7 +293,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         DefinitionId definitionId,
         DefinitionVersion definitionVersion,
         DefinitionFingerprint definitionFingerprint,
-        Type stateType)
+        Type stateType, object? proof)
         where THandle : class
     {
         lock (catalogGate)
@@ -289,8 +302,10 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             if (registrations.TryGetValue(
                     new DefinitionKey(definitionId, definitionVersion),
                     out var registration) &&
+                WorkflowContractSet.Same(registration.Manifest, proof) &&
                 registration.Resolve<THandle>(definitionFingerprint, stateType) is { } handle)
             {
+                runtime.Contracts?.Set.Verify(definitionId.Value, definitionVersion.Value);
                 return handle;
             }
         }
@@ -353,6 +368,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(idempotencyKey);
+        runtime.Contracts?.Set.Verify(definitionId.Value, definitionVersion.Value);
         var captured = DurableStartInput.Capture(input);
         var inputFingerprint = captured.Fingerprint;
 
@@ -365,6 +381,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                 if (existing.DefinitionId.Equals(definitionId) &&
                     existing.DefinitionVersion.Equals(definitionVersion) &&
                     existing.DefinitionFingerprint.Equals(definitionFingerprint) &&
+                    existing.InputSchemaDigest == captured.Payload.SchemaDigest &&
                     existing.InputFingerprint.Equals(inputFingerprint))
                 {
                     return new StartCoreResult(
@@ -454,7 +471,8 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                 definitionId,
                 definitionVersion,
                 definitionFingerprint,
-                inputFingerprint);
+                inputFingerprint,
+                captured.Payload.SchemaDigest!);
         }
 
         return new StartCoreResult(binding, !result.Created, null);
@@ -494,6 +512,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         InstanceId instanceId,
         CancellationToken cancellationToken)
     {
+        runtime.Contracts?.Set.Verify(expectedId.Value, expectedVersion.Value);
         var projected = await projectionStore.GetAsync(instanceId, cancellationToken).ConfigureAwait(false);
         var snapshot = projected.HasValue
             ? projected.Value
@@ -624,6 +643,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
 
         var readable = RequireReadableCheckpoint(checkpoint, binding.InstanceId);
         var envelope = DurableExecutionEnvelopeV2.Deserialize(readable.Payload);
+        VerifyCheckpoint(binding, envelope);
         return CoreWorkflowValueCodec.Deserialize(envelope.StatePayload, requestedType);
     }
 
@@ -703,8 +723,9 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         }
 
         if (snapshot.Status == WorkflowInstanceStatus.Completed &&
-            (await GetEnvelopeAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false)).Output is { } output)
+            await GetEnvelopeAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false) is { Output: { } output } envelope)
         {
+            VerifyCheckpoint(binding, envelope);
             var detached = (TOutput)CoreWorkflowValueCodec.Deserialize(output.Payload, typeof(TOutput))!;
             return new WorkflowOutputResult<TOutput>.Available(detached);
         }
@@ -826,7 +847,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         return metadata.ContainsPublish;
     }
 
-    private static global::OrcaCore.ActiveWaitSnapshot? MapWait(
+    private global::OrcaCore.ActiveWaitSnapshot? MapWait(
         ProjectionActiveWaitSnapshot wait,
         CheckpointWrite checkpoint,
         DurableExecutionEnvelopeV2 envelope)
@@ -849,6 +870,17 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                 ?.FireAt
             : null;
 
+        if (checkpointWait?.Subscription is { } subscription)
+        {
+            var bound = runtime.ResolvePlan(envelope.PlanBinding.DefinitionId, envelope.PlanBinding.DefinitionVersion)?.Subscriptions
+                .SingleOrDefault(s => s.BindingDigest == subscription.BindingDigest);
+            var members = bound?.Contracts ?? subscription.Members.Select(m => WorkflowEventContract.Create(
+                EventName.Create(m.EventName), new EventContractVersion(m.Version))).ToArray();
+            return new global::OrcaCore.ActiveWaitSnapshot(wait.WaitId,
+                FailureProvenance.LocationFromCompilerPath(obligation.AuthoredPath), null,
+                subscription.Correlation is null ? null : CorrelationId.Create(subscription.Correlation),
+                wait.RegisteredAt, deadline, EventName.Create(subscription.Name), Array.AsReadOnly(members.ToArray()));
+        }
         return new global::OrcaCore.ActiveWaitSnapshot(
             wait.WaitId,
             FailureProvenance.LocationFromCompilerPath(obligation.AuthoredPath),
@@ -857,7 +889,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                 new EventContractVersion(checkpointWait?.EventContractVersion ?? wait.EventContractVersion)),
             wait.CorrelationId,
             wait.RegisteredAt,
-            deadline);
+            deadline, null, []);
     }
 
     private async ValueTask<WorkflowFailure?> ReadFailureAsync(
@@ -924,6 +956,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
     private sealed record DefinitionKey(DefinitionId Id, DefinitionVersion Version);
     private sealed record Registration(
         object Handle,
+        WorkflowContractManifest Manifest,
         DefinitionFingerprint Fingerprint,
         Type StateType)
     {
@@ -957,5 +990,6 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         DefinitionId DefinitionId,
         DefinitionVersion DefinitionVersion,
         DefinitionFingerprint DefinitionFingerprint,
-        PayloadFingerprint InputFingerprint);
+        PayloadFingerprint InputFingerprint,
+        string InputSchemaDigest);
 }

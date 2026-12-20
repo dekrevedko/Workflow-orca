@@ -7,5 +7,6 @@ namespace OrcaCore.Providers.PostgreSql;
 [JsonSourceGenerationOptions(
     JsonSerializerDefaults.Web,
     GenerationMode = JsonSourceGenerationMode.Metadata)]
+[JsonSerializable(typeof(OrcaCore.Abstractions.Durable.DurableSubscription))]
 [JsonSerializable(typeof(WorkflowRuntimeCheckpointState))]
 internal sealed partial class PostgreSqlJsonSerializerContext : JsonSerializerContext;

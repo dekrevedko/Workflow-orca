@@ -1,3 +1,4 @@
+using OrcaCore.Hosting;
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Durable.Hosting;
@@ -45,6 +46,6 @@ public static class LabReport
             var batch = await report.WaitForOutputAsync(ct);
             var path = await mailbox.Receipt.Task.WaitAsync(ct);
             return $"{batch} dispatched {path}";
-        }, token, services => services.AddSingleton<IWorkflowEventDispatcher>(mailbox));
+        }, token, services => services.AddOrcaCoreEventWriter(ReportReady).AddSingleton<IWorkflowEventDispatcher>(mailbox));
     }
 }

@@ -14,6 +14,33 @@ namespace OrcaCore.Engine.Durable.Tests.Driver;
 public sealed class DurableContinuationFairnessTests
 {
     [Fact]
+    public async Task MismatchedSignalPoisonsOnlyItsOwnClaimBeforeCheckingNotBefore()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new InMemoryWorkflowProvider();
+        var registry = new DurableDefinitionRegistry { Contracts = new DurableContractBindings(store.ContractCatalog, []) };
+        var processor = new DurableCommandProcessor(store.Events) { Definitions = registry };
+        var runtime = new DurableWorkflowRuntime(processor, registry, TimeProvider.System);
+        var definition = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(i => i).End().Build();
+        runtime.RegisterDefinition(definition);
+        var worker = runtime.Capabilities!;
+        var id = InstanceId.Parse(Guid.NewGuid().ToString());
+        var other = InstanceId.Parse(Guid.NewGuid().ToString());
+        var signal = new DurableContinuationSignal { InstanceId = other, OccurredAt = DateTimeOffset.UtcNow,
+            NotBefore = DateTimeOffset.UtcNow.AddDays(1) };
+        var row = new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, signal.Serialize()) { WorkerInstanceId = id.Value };
+        Assert.True((await store.AppendAsync(new ProviderCommitBatch
+        {
+            StreamId = new WorkflowStreamId(id), ExpectedVersion = StreamVersion.Empty, OutboxRecords = [row],
+            Activation = new WorkerActivation(worker.Definitions.Single(), worker.Executions.Single(), [])
+        }, token)).IsSuccess);
+        var pump = new DurableContinuationPump(store, runtime, processor);
+        await pump.PumpOnceAsync(new OutboxClaimRequest(1, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1)), token);
+        Assert.Equal(OutboxRecordState.Poisoned, (await store.GetStateAsync(row.OutboxRecordId, token)).Value);
+        Assert.Empty(await store.LoadTailAsync(new WorkflowStreamId(other), StreamVersion.Empty, token));
+    }
+
+    [Fact]
     public async Task SharedContinuationTurn_YieldsLongInstancesAndResumesEachStepOnce()
     {
         const int steps = 48;

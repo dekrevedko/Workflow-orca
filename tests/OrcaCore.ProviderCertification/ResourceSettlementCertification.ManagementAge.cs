@@ -7,6 +7,7 @@ using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Aggregates;
 using OrcaCore.Engine.Durable.Execution;
+using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Hosting.ResourceLeases;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 using Xunit;
@@ -47,14 +48,13 @@ public static partial class ResourceSettlementCertification
                 await resume.Task.WaitAsync(ct);
         };
         var running = StartOwnerAsync(f, actor);
-        var reachedFailedCut = false;
         try
         {
             await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R07.AgePhysicalChildEntered:");
             f.Clock.Advance(Timeout); await AwaitSignalAsync(f, f.TimeoutObserved.Task, running, "R07.AgePhysicalChildCancelled:");
             await QueueRivalAsync(f); f.FirstReturn.TrySetResult();
             await AwaitSignalAsync(f, failed.Task, running, "R07.AgeNativeFailedChildCut:");
-            reachedFailedCut = true;
+            await InstanceOwnerTests.ExpireOwnerAsync(f.EventStore, f.Owner, f.Ct);
             Assert.True(entered.Task.IsCompletedSuccessfully, "R07.AgeFirstEntryNativeWitness:"); var firstEntry = await entered.Task;
             Assert.NotEqual("Quarantined", firstEntry.PriorPhase);
             Assert.Equal(firstEntry.PriorW, firstEntry.Cut.Batch.ExpectedVersion.Value);
@@ -87,12 +87,32 @@ public static partial class ResourceSettlementCertification
                 if (legacyMode == "absent") row.AsObject().Remove("leaseQuarantinedAt");
                 else row["leaseQuarantinedAt"] = null;
                 var payload = System.Text.Encoding.UTF8.GetBytes(raw.ToJsonString());
-                if (legacyMode == "absent") payload = await ManagementOldWriterRoundTripAsync(f, checkpoint, payload);
-                await ManagementPublishRawPayloadAsync(f, checkpoint, payload);
+                var oldPayload = legacyMode == "absent" ? await ManagementOldWriterRoundTripAsync(f, checkpoint, payload) : null;
+                await ManagementPublishRawPayloadAsync(f, checkpoint, oldPayload ?? payload);
                 var unknown = await ReadManagementAsync(f, reader, token, "R07-Q-legacy-before-parent-" + legacyMode, observedEvents: events);
                 Assert.True(unknown.QuarantinedAt is null, "R07.LegacyQuarantineTimeUnknown:");
                 AssertManagementGroup(unknown, f.Original, "R07.LegacyQFullOriginalGroup:");
                 checkpoint = await f.CheckpointAsync();
+                if (oldPayload is not null)
+                {
+                    // The historical writer predates contract binding. Keep its native checkpoint
+                    // and management read above, then explicitly rebind before a current worker runs.
+                    var old = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+                    Assert.Null(old.PlanBinding.ContractDigest);
+                    var registered = actor.Definitions.ResolveBinding(old.PlanBinding.DefinitionId, old.PlanBinding.DefinitionVersion);
+                    Assert.NotNull(registered);
+                    Assert.Equal(old.PlanBinding.PlanFingerprint, registered.Fingerprint);
+                    Assert.Equal(raw["planBinding"]!["contractDigest"]!.GetValue<string>(), registered.ContractDigest);
+                    var parked = await AssertUnboundCheckpointParkedAsync(f, services, events, checkpoint);
+                    var rebound = (old with { PlanBinding = old.PlanBinding with { ContractDigest = registered.ContractDigest } }).Serialize();
+                    Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(raw, System.Text.Json.Nodes.JsonNode.Parse(rebound)),
+                        "R07.OnlyContractRebound: the rebound payload must equal the original without its quarantine timestamp");
+                    await ManagementPublishRawPayloadAsync(f, checkpoint, rebound, parked);
+                    var restored = await ReadManagementAsync(f, reader, token, "R07-Q-rebound-before-parent", observedEvents: events);
+                    Assert.Null(restored.QuarantinedAt);
+                    AssertManagementGroup(restored, f.Original, "R07.ReboundFullOriginalGroup:");
+                    checkpoint = await f.CheckpointAsync();
+                }
             }
             var elapsed = TimeSpan.FromMinutes(5); f.Clock.Advance(elapsed);
             await using var freshRoot = ManagementRoot(f, () => services().AddTransient(_ => new Body(f)).AddTransient(_ => new AfterMerge(f)), events);
@@ -133,20 +153,30 @@ public static partial class ResourceSettlementCertification
         {
             f.FirstReturn.TrySetResult(); f.SecondReturn.TrySetResult(); resume.TrySetResult();
             await running.WaitAsync(f.Ct);
-            if (reachedFailedCut)
-            {
-                Assert.Equal(1, f.OwnerCalls); Assert.Equal(0, f.LiveCalls); Assert.Equal(1, f.MergeCalls); Assert.Equal(1, f.AfterMergeCalls);
-            }
         }
+        // A legacy writer failure must not be masked by a missing parent merge.
+        Assert.Equal(1, f.OwnerCalls); Assert.Equal(0, f.LiveCalls); Assert.Equal(1, f.MergeCalls); Assert.Equal(1, f.AfterMergeCalls);
     }
 
     private static async Task<byte[]> ManagementOldWriterRoundTripAsync(Fixture f, CheckpointWrite checkpoint, byte[] expected)
     {
+        var historical = System.Text.Json.Nodes.JsonNode.Parse(expected)!;
+        var binding = historical["planBinding"]!.AsObject();
+        Assert.Matches("^[0-9a-f]{64}$", binding["contractDigest"]!.GetValue<string>());
+        Assert.True(binding.Remove("contractDigest"));
+        foreach (var obligation in historical["ownedObligations"]!.AsArray())
+        {
+            foreach (var key in new[] { "payloadSchemaDigest", "waitProofDigest" })
+            {
+                Assert.Null(obligation![key]);
+                Assert.True(obligation.AsObject().Remove(key));
+            }
+        }
         var worker = Environment.GetEnvironmentVariable("ORCA_R07_OLD_PROTOCOL_WORKER");
         if (string.IsNullOrWhiteSpace(worker))
         {
             TestContext.Current.TestOutputHelper!.WriteLine("R07 legacy absent time: controlled wire overlay, no old-binary execution claimed.");
-            return expected;
+            return System.Text.Encoding.UTF8.GetBytes(historical.ToJsonString());
         }
         var directory = Path.Combine(Environment.GetEnvironmentVariable("ORCA_R07_OUTPUT") ?? Path.GetTempPath(), "old-protocol-" + Guid.CreateVersion7().ToString("N"));
         Directory.CreateDirectory(directory); var input = Path.Combine(directory, "new-Q.json"); var output = Path.Combine(directory, "old-rewritten-Q.json");
@@ -181,21 +211,54 @@ public static partial class ResourceSettlementCertification
         Assert.Equal(workerPath, Path.GetFullPath(proof.RootElement.GetProperty("worker").GetProperty("path").GetString()!));
         Assert.Equal(workerSha256, proof.RootElement.GetProperty("worker").GetProperty("sha256").GetString());
         var payload = await File.ReadAllBytesAsync(output, f.Ct);
-        Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(expected), System.Text.Json.Nodes.JsonNode.Parse(payload)),
-            "R07.OldWriterDropsOnlyTimestamp:");
+        Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(historical, System.Text.Json.Nodes.JsonNode.Parse(payload)),
+            "R07.OldWriterExactHistoricalFields:");
         TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R07-actual-old-writer-native-parent-chain", directory,
             proof = proof.RootElement, W = checkpoint.StreamVersion.Value, f.Owner, token = f.Lease.ProtectionToken }));
         return payload;
     }
 
-    private static async Task ManagementPublishRawPayloadAsync(Fixture f, CheckpointWrite checkpoint, byte[] payload)
+    private static async Task<StreamVersion> AssertUnboundCheckpointParkedAsync(Fixture f, Func<IServiceCollection> services,
+        ConfirmationEventView events, CheckpointWrite checkpoint)
     {
-        Assert.True((await f.EventStore.AppendAsync(new ProviderCommitBatch
+        await using var root = ManagementRoot(f, () => services().AddTransient(_ => new Body(f)).AddTransient(_ => new AfterMerge(f)), events);
+        var runtime = root.GetRequiredService<DurableWorkflowRuntime>();
+        runtime.RegisterDefinition(f.OwnerDefinition);
+        Assert.Equal(DurableSegmentOutcome.Parked, (await runtime.DriveAsync(f.Owner, DurableDriveMode.Required, f.Ct)).Outcome);
+        var parked = await new DurableAggregateLoader(f.EventStore).LoadAsync(f.Owner, f.Ct);
+        Assert.Equal(DurableParkReason.VersionBinding, parked.ParkReason);
+        var fact = Assert.IsType<WorkflowParkedEvent>(Assert.Single((await f.HistoryAsync()).Skip(checked((int)checkpoint.StreamVersion.Value))));
+        Assert.Equal(DurableParkReason.VersionBinding, fact.Reason);
+        Assert.Equal(checkpoint.StreamVersion.Value + 1, parked.StreamVersion.Value);
+        Assert.Equal(DurableCommandOutcome.NoOp, (await runtime.RearmAsync(f.Owner, new(parked.StreamVersion), f.Ct)).Outcome);
+        Assert.Equal(DurableSegmentOutcome.Parked, (await runtime.DriveAsync(f.Owner, DurableDriveMode.Required, f.Ct)).Outcome);
+        Assert.Equal(parked.StreamVersion, await f.VersionAsync());
+        Assert.Equal(checkpoint.Payload, (await f.CheckpointAsync()).Payload);
+        Assert.Equal(1, f.OwnerCalls); Assert.Equal(0, f.LiveCalls);
+        Assert.Equal(0, f.MergeCalls); Assert.Equal(0, f.AfterMergeCalls);
+        TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new
         {
-            StreamId = new(f.Owner), ExpectedVersion = checkpoint.StreamVersion,
-            Events = [new WorkflowExecutionPositionChangedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()),
-                InstanceId = f.Owner, CommandId = CommandId.New(), CausationId = CausationId.New(), OccurredAt = f.Clock.Now }],
-            Checkpoint = checkpoint with { Payload = payload, StreamVersion = new(checkpoint.StreamVersion.Value + 1) }
+            phase = "R07-Q-unbound-parked", InstanceId = f.Owner, checkpointW = checkpoint.StreamVersion.Value,
+            W = parked.StreamVersion.Value, reason = fact.Reason.ToString(), f.OwnerCalls, f.LiveCalls, f.MergeCalls, f.AfterMergeCalls
+        }));
+        return parked.StreamVersion;
+    }
+
+    private static async Task ManagementPublishRawPayloadAsync(Fixture f, CheckpointWrite checkpoint, byte[] payload,
+        StreamVersion? parked = null)
+    {
+        // This is a fixture-only operator migration, never an implicit runtime re-arm.
+        var expected = parked ?? checkpoint.StreamVersion;
+        WorkflowEvent change = parked is null
+            ? new WorkflowExecutionPositionChangedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()),
+                InstanceId = f.Owner, CommandId = CommandId.New(), CausationId = CausationId.New(), OccurredAt = f.Clock.Now }
+            : new WorkflowUnparkedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()),
+                InstanceId = f.Owner, CommandId = CommandId.New(), CausationId = CausationId.New(), OccurredAt = f.Clock.Now };
+        Assert.True((await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+        {
+            StreamId = new(f.Owner), ExpectedVersion = expected,
+            Events = [change],
+            Checkpoint = checkpoint with { Payload = payload, StreamVersion = new(expected.Value + 1) }
         }, f.Ct)).IsSuccess);
         Assert.Equal(payload, (await f.CheckpointAsync()).Payload);
     }

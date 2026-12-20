@@ -2,6 +2,7 @@ using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.TestSupport;
+using OrcaCore.ProviderCertification;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -50,13 +51,15 @@ public sealed class PostgreSqlContinuationClaimTests
         Assert.NotEqual(first.OutboxRecordId, next.OutboxRecordId);
         Assert.Empty(await store.ClaimAsync(request with { ClaimedAt = now.AddSeconds(29) }, token));
 
-        var recovered = await store.ClaimAsync(request with { ClaimedAt = now.AddSeconds(30), MaxCount = 10 }, token);
+        InstanceOwnerTests.AdvanceClaimClock(store, request.LeaseDuration);
+        now = now.AddSeconds(30);
+        var recovered = await store.ClaimAsync(request with { ClaimedAt = now, MaxCount = 10 }, token);
         Assert.Equal(2, recovered.Count);
         Assert.All(recovered, r => Assert.Equal(2, r.DispatchAttempt));
         Assert.False(await store.MarkAsync(next.OutboxRecordId, next.DispatchAttempt, OutboxRecordState.Dispatched, token));
         foreach (var row in recovered)
             Assert.True(await store.ReleaseAsync(row.OutboxRecordId, row.DispatchAttempt, token));
-        var released = await store.ClaimAsync(request with { ClaimedAt = now.AddSeconds(31), MaxCount = 10 }, token);
+        var released = await store.ClaimAsync(request with { ClaimedAt = now.AddSeconds(1), MaxCount = 10 }, token);
         Assert.Equal(2, released.Count);
     }
 

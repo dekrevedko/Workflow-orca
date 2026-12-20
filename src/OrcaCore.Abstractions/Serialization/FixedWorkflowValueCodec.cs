@@ -131,6 +131,18 @@ internal static class FixedWorkflowValueCodec
         _ = global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.ResolveContract(declaredType);
     }
 
+    // Contract identity uses the same resolver and converter list as the actual value codec.
+    internal static JsonSerializerOptions SchemaOptions(Type declaredType)
+    {
+        EnsureSupportedDeclaredType(declaredType);
+        if (global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.Seal() is { } generated)
+            return generated;
+        if (!global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.DynamicCodeEnabled ||
+            !global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.LegacyReflectionEnabled)
+            throw new InvalidOperationException("Reflection workflow metadata is unavailable.");
+        return SerializerOptions;
+    }
+
     private static bool IsSupportedGeneratedShape(Type type, JsonSerializerOptions options, HashSet<Type> active)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
@@ -693,6 +705,7 @@ internal static class FixedWorkflowValueCodec
         options.Converters.Add(new AuthoredLocationJsonConverter());
         options.Converters.Add(new FailureOccurrenceJsonConverter());
         options.Converters.Add(new WorkflowFailureJsonConverter());
+        options.MakeReadOnly();
         return options;
     }
 }

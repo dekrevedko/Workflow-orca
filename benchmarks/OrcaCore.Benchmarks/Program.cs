@@ -43,9 +43,9 @@ if (args is ["--smoke"])
     await scheduling.SetupAsync();
     try
     {
-        if ((await scheduling.AcquireAndReleasePoolTicket()).ReleasedTickets.Count != 1 ||
-            (await scheduling.ScheduleAndClaimDueTimer()).Count != 1)
-            throw new InvalidOperationException("Resource/timer benchmark did not acquire, release, and claim.");
+        if ((await scheduling.AcquireAndReleasePoolTicket()).ReleasedTickets.Count != 1)
+            throw new InvalidOperationException("Resource benchmark did not acquire and release a ticket.");
+        await scheduling.VerifyTimerOwnershipAsync(await scheduling.CommitTimerSchedule());
     }
     finally { scheduling.Cleanup(); }
 

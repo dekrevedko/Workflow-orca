@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Providers;
 
@@ -6,8 +5,6 @@ namespace OrcaCore.Engine.Durable.Execution;
 
 internal static class DurableInboundEventNormalizer
 {
-    private static readonly ConcurrentDictionary<Type, IStartOrDeliverRouteAdapter> StartOrDeliverAdapters = [];
-
     internal static NormalizedDurableInboundEvent Normalize(WorkflowInboundEvent inboundEvent)
     {
         ArgumentNullException.ThrowIfNull(inboundEvent);
@@ -32,6 +29,7 @@ internal static class DurableInboundEventNormalizer
             OccurredAt = inboundEvent.OccurredAt.ToUniversalTime(),
             Route = NormalizeRoute(inboundEvent),
             PayloadContentType = payloadContentType,
+            PayloadSchemaDigest = WorkflowWireSchema.Digest(inboundEvent.EventContract.BoundPayloadType),
             Payload = payload
         };
         return new NormalizedDurableInboundEvent(
@@ -53,51 +51,28 @@ internal static class DurableInboundEventNormalizer
                 Kind = InboxRouteKinds.Correlation,
                 DefinitionId = correlation.DefinitionId
             },
+            WorkflowEventRoute.Subscriptions shared => new DurableEventRouteEnvelope
+            {
+                Kind = InboxRouteKinds.Subscriptions,
+                DefinitionId = shared.ReplyDefinitionId
+            },
             WorkflowEventRoute.DefinitionFanout fanout => new DurableEventRouteEnvelope
             {
                 Kind = InboxRouteKinds.DefinitionFanout,
                 DefinitionId = fanout.DefinitionId
             },
-            _ => NormalizeStartOrDeliver(inboundEvent.Route, inboundEvent.StartInputBytes)
-        };
-    }
-
-    private static DurableEventRouteEnvelope NormalizeStartOrDeliver(WorkflowEventRoute route, ReadOnlyMemory<byte> inputBytes)
-    {
-        var routeType = route.GetType();
-        if (!routeType.IsGenericType ||
-            routeType.GetGenericTypeDefinition() != typeof(WorkflowEventRoute.StartOrDeliver<>))
-        {
-            throw new ArgumentOutOfRangeException(nameof(route), route, "The event route is not supported.");
-        }
-
-        var inputType = routeType.GetGenericArguments()[0];
-        var adapter = StartOrDeliverAdapters.GetOrAdd(inputType, static type =>
-            (IStartOrDeliverRouteAdapter)Activator.CreateInstance(
-                typeof(StartOrDeliverRouteAdapter<>).MakeGenericType(type))!);
-        return adapter.Normalize(route, inputBytes);
-    }
-
-    private interface IStartOrDeliverRouteAdapter
-    {
-        DurableEventRouteEnvelope Normalize(WorkflowEventRoute route, ReadOnlyMemory<byte> inputBytes);
-    }
-
-    private sealed class StartOrDeliverRouteAdapter<TInput> : IStartOrDeliverRouteAdapter
-    {
-        public DurableEventRouteEnvelope Normalize(WorkflowEventRoute route, ReadOnlyMemory<byte> inputBytes)
-        {
-            var startOrDeliver = (WorkflowEventRoute.StartOrDeliver<TInput>)route;
-            return new DurableEventRouteEnvelope
+            IWorkflowEventRouteNormalizer start => new DurableEventRouteEnvelope
             {
                 Kind = InboxRouteKinds.StartOrDeliver,
-                DefinitionId = startOrDeliver.DefinitionId,
-                DefinitionVersion = startOrDeliver.DefinitionVersion,
-                StartIdempotencyKey = startOrDeliver.StartIdempotencyKey.Value,
+                DefinitionId = start.DefinitionId,
+                DefinitionVersion = start.DefinitionVersion,
+                StartIdempotencyKey = start.StartIdempotencyKey.Value,
                 WorkflowInputContentType = JsonWorkflowPayloadSerializer.JsonContentType,
-                WorkflowInputPayload = inputBytes.ToArray()
-            };
-        }
+                WorkflowInputSchemaDigest = WorkflowWireSchema.Digest(start.InputType),
+                WorkflowInputPayload = inboundEvent.StartInputBytes.ToArray()
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(inboundEvent), "The event route is not supported.")
+        };
     }
 }
 

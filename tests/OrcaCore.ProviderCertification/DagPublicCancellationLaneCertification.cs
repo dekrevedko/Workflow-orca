@@ -8,6 +8,7 @@ using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Dag;
 using OrcaCore.Durable.Hosting;
+using OrcaCore.Hosting;
 using OrcaCore.Hosting.Tests;
 using OrcaCore.TestSupport.Providers;
 using Xunit;
@@ -148,6 +149,7 @@ public static partial class DagRunCertification
         IServiceCollection SchedulerProvider() => provider().AddSingleton<IWorkflowOutboxStore>(new FakeWorkflowEventStore());
         using var scheduler = FacadeHost(SchedulerProvider(), schedulerProbe, child, dagLimit: 2);
         var workerServices = provider();
+        workerServices.AddOrcaCoreEventReader(releaseEvent);
         var port = workerServices.Last(descriptor => descriptor.ServiceType == typeof(IWorkflowOutboxStore));
         workerServices.AddSingleton(sp => new CancellationJoinHold((IWorkflowOutboxStore)port.ImplementationFactory!(sp), () => target));
         workerServices.AddSingleton<IWorkflowOutboxStore>(sp => sp.GetRequiredService<CancellationJoinHold>());

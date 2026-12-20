@@ -93,7 +93,7 @@ public sealed class ParallelAcceptanceTests
         delivery.Status.Should().Be(ProcessLocalEventRouteStatus.Accepted);
         snapshot.Status.Should().Be(WorkflowInstanceStatus.Waiting);
         snapshot.ActiveWaits.Should().ContainSingle(wait =>
-            wait.EventContract.EventName.Equals(EventName.Create("B")));
+            wait.EventContract != null && wait.EventContract.EventName.Equals(EventName.Create("B")));
         state.Values.Should().BeEmpty();
     }
 

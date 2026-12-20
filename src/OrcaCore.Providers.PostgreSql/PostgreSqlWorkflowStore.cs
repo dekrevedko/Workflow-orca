@@ -25,7 +25,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
     IWorkflowProjectionStore,
     IWorkflowOperationalStore,
     IWorkflowProviderMaintenanceStore,
-    ITimerScheduler,
+    IFencedTimerScheduler,
     IAsyncDisposable
 {
     private const long StartIdempotencyAdvisoryLockHashSeed = 0;
@@ -85,9 +85,9 @@ internal sealed partial class PostgreSqlWorkflowStore :
         this.timeProvider = timeProvider ?? TimeProvider.System;
         this.options = options ?? new PostgreSqlWorkflowStoreOptions();
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.options.StartIntentConflictRetryLimit);
-        projectionStore = new PostgreSqlProjectionStore(dataSource);
-        timerScheduler = new PostgreSqlTimerScheduler(dataSource);
-        retentionStore = new PostgreSqlWorkflowRetentionStore(dataSource);
+        projectionStore = new PostgreSqlProjectionStore(dataSource, Authority);
+        timerScheduler = new PostgreSqlTimerScheduler(dataSource, InstanceAuthorityClock);
+        retentionStore = new PostgreSqlWorkflowRetentionStore(dataSource, Authority);
     }
 
     /// <summary>
@@ -199,14 +199,33 @@ internal sealed partial class PostgreSqlWorkflowStore :
             return await DagStore.AppendAsync(batch, cancellationToken).ConfigureAwait(false);
         _ = batch.StreamId.InstanceId;
         if (batch.DagRun is not null) throw new InvalidOperationException("Workflow append cannot contain a DAG append.");
+        batch = WorkflowWriteSet.Capture(batch);
+        if (!WorkflowWriteSet.TargetsOnlyStream(batch))
+            return InstanceAuthority.Conflict();
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
             .ConfigureAwait(false);
 
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(10));
+        cancellationToken = budget.Token;
+        await using (var bounds = new NpgsqlCommand("set local lock_timeout='5s'", connection, transaction))
+            await bounds.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
         try
         {
+            var waitKey = batch.WaitContract is { } entry
+                ? await Catalog.PrepareWaitAsync(connection, transaction, entry, cancellationToken).ConfigureAwait(false)
+                : null;
+            foreach (var eventId in batch.InboxOperations.Where(operation => operation.EnvelopeFingerprint is not null)
+                         .Select(operation => operation.EventId).Distinct().OrderBy(id => id.Value, StringComparer.Ordinal))
+                await LockEventIdAsync(connection, transaction, eventId, cancellationToken).ConfigureAwait(false);
+
+            var changesMembership = batch.Subscriptions is { Length: > 0 } || batch.InboxTargetPoisonOperations.Count > 0;
+            if (changesMembership || batch.Checkpoint is not null || batch.ProjectionOperations.Count > 0)
+                await LockMembershipChangeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
             await using (var identityLock = new NpgsqlCommand(
                 "select pg_advisory_xact_lock(hashtextextended(@identity,0))", connection, transaction))
             {
@@ -226,8 +245,12 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 batch.StartIdempotencyOperations.Select(operation => operation.IdempotencyKey),
                 cancellationToken).ConfigureAwait(false);
 
+            var memberKeys = changesMembership || batch.ProjectionOperations.Count > 0
+                ? await PendingMembershipRoutesAsync(connection, transaction, batch, cancellationToken).ConfigureAwait(false)
+                : [];
             var targetStorageKeys = batch.InboxTargetPoisonOperations
                 .Select(operation => InboxTargetStorageKey(operation.InstanceId))
+                .Concat(memberKeys)
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
             var lockedStorageRevisions = new Dictionary<string, long>(StringComparer.Ordinal);
@@ -287,6 +310,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     (intent.Value.State == InboxStartIntentState.Poisoned ||
                      !intent.Value.DefinitionId.Equals(startWrite.DefinitionId) ||
                      !intent.Value.DefinitionVersion.Equals(startWrite.DefinitionVersion) ||
+                     intent.Value.WorkflowInputSchemaDigest != startWrite.InputSchemaDigest ||
                      !string.Equals(
                          intent.Value.WorkflowInputFingerprint,
                          startWrite.InputFingerprint,
@@ -295,6 +319,16 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
                     return EventStoreConflict.StartIdempotencyKeyAlreadyExists(startWrite.IdempotencyKey);
                 }
+            }
+
+            var (authority, electionTime) = await Authority.LockAsync(connection, transaction,
+                batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false);
+            if (!authority.Allows(batch, electionTime))
+            {
+                // Even expiry rejection must survive a subsequent clock rollback.
+                await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return InstanceAuthority.Conflict();
             }
 
             var actualVersion = await LoadActualVersionAsync(
@@ -350,11 +384,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 transaction,
                 batch.InboxRouteMutations,
                 cancellationToken).ConfigureAwait(false);
-            await ApplyInboxTargetPoisonOperationsAsync(
-                connection,
-                transaction,
-                batch.InboxTargetPoisonOperations,
-                cancellationToken).ConfigureAwait(false);
+            if (changesMembership)
+                await ApplyMembershipAsync(connection, transaction, batch, cancellationToken).ConfigureAwait(false);
             foreach (var targetStorageKey in targetStorageKeys)
             {
                 await SetInboxStorageRevisionAsync(
@@ -382,6 +413,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 transaction,
                 batch.StartIdempotencyOperations,
                 cancellationToken).ConfigureAwait(false);
+            await RefreshUnboundEpisodesAsync(connection, transaction, batch, cancellationToken).ConfigureAwait(false);
             await InsertOutboxRecordsAsync(connection, transaction, batch.StreamId.InstanceId, batch.OutboxRecords, cancellationToken)
                 .ConfigureAwait(false);
             await PostgreSqlProjectionStore.ApplyProjectionOperationsAsync(
@@ -390,18 +422,35 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     batch.ProjectionOperations,
                     cancellationToken)
                 .ConfigureAwait(false);
-            await PostgreSqlTimerScheduler.UpsertTimerSchedulesAsync(
-                    connection,
-                    transaction,
-                    batch.TimerSchedules,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            await CloseDeliveriesAsync(connection, transaction, batch, cancellationToken).ConfigureAwait(false);
+            if (!await PostgreSqlTimerScheduler.TryUpsertTimerSchedulesAsync(
+                    connection, transaction, batch, cancellationToken).ConfigureAwait(false))
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return InstanceAuthority.Conflict();
+            }
 
+            if (waitKey is not null)
+                await Catalog.InsertWaitAsync(connection, transaction, waitKey, batch.WaitContract!.Canonical, cancellationToken)
+                    .ConfigureAwait(false);
+            authority.Committed(batch);
+            await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
+            // The post-write crash cut must include every transactional write.
             await options
                 .InvokeBeforeCommitAsync(CreateAppendContext(batch, new StreamVersion(nextVersion)), cancellationToken)
                 .ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Result<AppendEventsResult>.Success(new AppendEventsResult(new StreamVersion(nextVersion)));
+        }
+        catch (WaitContractMismatchException)
+        {
+            await RollbackQuietlyAsync(transaction, cancellationToken).ConfigureAwait(false);
+            return EventStoreConflict.WaitContractMismatch();
+        }
+        catch (ProjectionWaitConflictException)
+        {
+            await RollbackQuietlyAsync(transaction, cancellationToken).ConfigureAwait(false);
+            return InstanceAuthority.Conflict();
         }
         catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation)
         {
@@ -472,11 +521,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(acceptance);
-        var existing = await GetByEventIdAsync(acceptance.Envelope.EventId, cancellationToken).ConfigureAwait(false);
-        if (existing.HasValue)
-        {
-            return ClassifyInboxAcceptance(existing.Value, acceptance.EnvelopeFingerprint);
-        }
+        if (acceptance.Envelope.Route.Kind == InboxRouteKinds.Subscriptions)
+            return await AcceptSubscriptionsAsync(acceptance, 1024, cancellationToken).ConfigureAwait(false);
 
         var route = CreateInboxRoute(acceptance.Envelope);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
@@ -485,6 +531,12 @@ internal sealed partial class PostgreSqlWorkflowStore :
             .ConfigureAwait(false);
         try
         {
+            await LockEventIdAsync(connection, transaction, acceptance.Envelope.EventId, cancellationToken).ConfigureAwait(false);
+            var existing = await ReadInboxRecordAsync(connection, transaction, acceptance.Envelope.EventId, cancellationToken)
+                .ConfigureAwait(false);
+            if (existing.HasValue)
+                return ClassifyInboxAcceptance(existing.Value, acceptance.EnvelopeFingerprint);
+
             var routeStorageKey = InboxRouteStorageKey(route);
             var targetStorageKey = route.Kind == InboxRouteKinds.Direct
                 ? InboxTargetStorageKey(route.InstanceId ?? throw new InvalidOperationException(
@@ -532,15 +584,17 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 """
                 insert into orcacore_inbox (
                     instance_id, event_id, envelope_fingerprint, state, route_key, accepted_at,
-                    event_name, event_contract_version, correlation_id, causation_event_id, occurred_at,
+                    event_name, event_contract_version, correlation_id, causation_event_id, occurred_at, occurred_ticks,
                     route_kind, route_instance_id, route_definition_id, route_definition_version,
                     start_idempotency_key, workflow_input_content_type, workflow_input_payload,
+                    workflow_input_schema_digest, payload_schema_digest,
                     payload_content_type, payload)
                 values (
                     @instance_id, @event_id, @envelope_fingerprint, @state, @route_key, @accepted_at,
-                    @event_name, @event_contract_version, @correlation_id, @causation_event_id, @occurred_at,
+                    @event_name, @event_contract_version, @correlation_id, @causation_event_id, @occurred_at, @occurred_ticks,
                     @route_kind, @route_instance_id, @route_definition_id, @route_definition_version,
                     @start_idempotency_key, @workflow_input_content_type, @workflow_input_payload,
+                    @workflow_input_schema_digest, @payload_schema_digest,
                     @payload_content_type, @payload)
                 returning acceptance_sequence;
                 """,
@@ -605,152 +659,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 "Definition fanout requires a matching definition-fanout envelope route.",
                 nameof(request));
         }
-        var acceptance = request.Acceptance;
-        var existing = await GetByEventIdAsync(acceptance.Envelope.EventId, cancellationToken).ConfigureAwait(false);
-        if (existing.HasValue)
-        {
-            return (ClassifyInboxAcceptance(existing.Value, acceptance.EnvelopeFingerprint)) with
-            {
-                DefinitionFanoutTargets = await LoadDefinitionFanoutTargetIdsAsync(
-                    acceptance.Envelope.EventId,
-                    cancellationToken).ConfigureAwait(false)
-            };
-        }
-
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection
-            .BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+        return await AcceptAudienceAsync(request.Acceptance, request.MaximumTargetCount, true, cancellationToken)
             .ConfigureAwait(false);
-        try
-        {
-            var targetIds = new List<InstanceId>();
-            await using (var targets = new NpgsqlCommand(
-                """
-                select instance_id
-                from orcacore_instance_projections
-                where definition_id = @definition_id
-                  and status <> all(@terminal_statuses)
-                order by instance_id;
-                """,
-                connection,
-                transaction))
-            {
-                targets.Parameters.AddWithValue("definition_id", request.DefinitionId.Value);
-                targets.Parameters.AddWithValue(
-                    "terminal_statuses",
-                    TerminalStatuses.Select(status => status.ToString()).ToArray());
-                await using var reader = await targets.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-                {
-                    targetIds.Add(InstanceId.Parse(reader.GetGuid(0).ToString()));
-                }
-            }
-
-            if (targetIds.Count > request.MaximumTargetCount)
-            {
-                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                return new InboxAcceptanceCommitResult(
-                    InboxAcceptanceCommitDisposition.FanoutLimitExceeded,
-                    null);
-            }
-
-            long rootSequence;
-            await using (var command = new NpgsqlCommand(
-                """
-                insert into orcacore_inbox (
-                    instance_id, event_id, envelope_fingerprint, state, route_key, accepted_at,
-                    event_name, event_contract_version, correlation_id, causation_event_id, occurred_at,
-                    route_kind, route_instance_id, route_definition_id, route_definition_version,
-                    start_idempotency_key, workflow_input_content_type, workflow_input_payload,
-                    payload_content_type, payload)
-                values (
-                    null, @event_id, @envelope_fingerprint, @state, null, @accepted_at,
-                    @event_name, @event_contract_version, @correlation_id, @causation_event_id, @occurred_at,
-                    @route_kind, @route_instance_id, @route_definition_id, @route_definition_version,
-                    @start_idempotency_key, @workflow_input_content_type, @workflow_input_payload,
-                    @payload_content_type, @payload)
-                returning acceptance_sequence;
-                """,
-                connection,
-                transaction))
-            {
-                command.Parameters.AddWithValue("event_id", acceptance.Envelope.EventId.Value);
-                command.Parameters.AddWithValue("envelope_fingerprint", acceptance.EnvelopeFingerprint);
-                command.Parameters.AddWithValue("state", InboxRecordState.Received.ToString());
-                command.Parameters.AddWithValue("accepted_at", acceptance.AcceptedAt);
-                AddEnvelopeParameters(command, acceptance.Envelope);
-                rootSequence = (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)
-                    ?? throw new InvalidOperationException("PostgreSQL did not return a fanout acceptance sequence."));
-            }
-
-            foreach (var instanceId in targetIds)
-            {
-                var route = InboxRouteKey.DefinitionFanoutTarget(
-                    instanceId,
-                    request.DefinitionId,
-                    EventName.Create(acceptance.Envelope.EventName),
-                    new EventContractVersion(acceptance.Envelope.EventContractVersion),
-                    acceptance.Envelope.CorrelationId);
-                var revision = await LockInboxRouteAsync(
-                    connection,
-                    transaction,
-                    route,
-                    cancellationToken).ConfigureAwait(false);
-                await using var target = new NpgsqlCommand(
-                    """
-                    insert into orcacore_inbox_fanout_targets (
-                        event_id, root_sequence, instance_id, state, route_key)
-                    values (@event_id, @root_sequence, @instance_id, @state, @route_key);
-                    """,
-                    connection,
-                    transaction);
-                target.Parameters.AddWithValue("event_id", acceptance.Envelope.EventId.Value);
-                target.Parameters.AddWithValue("root_sequence", rootSequence);
-                target.Parameters.AddWithValue("instance_id", instanceId.Value);
-                target.Parameters.AddWithValue("state", InboxRecordState.Received.ToString());
-                target.Parameters.AddWithValue("route_key", InboxRouteStorageKey(route));
-                await target.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-                await SetInboxRouteRevisionAsync(
-                    connection,
-                    transaction,
-                    route,
-                    revision + 1,
-                    cancellationToken).ConfigureAwait(false);
-            }
-
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return new InboxAcceptanceCommitResult(
-                InboxAcceptanceCommitDisposition.Accepted,
-                new InboxRecord(
-                    null,
-                    acceptance.Envelope.EventId,
-                    acceptance.EnvelopeFingerprint,
-                    InboxRecordState.Received)
-                {
-                    Envelope = acceptance.Envelope,
-                    AcceptanceSequence = rootSequence,
-                    AcceptedAt = acceptance.AcceptedAt
-                })
-            {
-                DefinitionFanoutTargets = targetIds
-            };
-        }
-        catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation)
-        {
-            await RollbackQuietlyAsync(transaction, cancellationToken).ConfigureAwait(false);
-            var raced = await GetByEventIdAsync(acceptance.Envelope.EventId, cancellationToken).ConfigureAwait(false);
-            if (!raced.HasValue)
-            {
-                throw;
-            }
-
-            return (ClassifyInboxAcceptance(raced.Value, acceptance.EnvelopeFingerprint)) with
-            {
-                DefinitionFanoutTargets = await LoadDefinitionFanoutTargetIdsAsync(
-                    acceptance.Envelope.EventId,
-                    cancellationToken).ConfigureAwait(false)
-            };
-        }
     }
 
     /// <inheritdoc />
@@ -798,6 +708,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             .ConfigureAwait(false);
         try
         {
+            await LockEventIdAsync(connection, transaction, acceptance.Envelope.EventId, cancellationToken).ConfigureAwait(false);
             await LockStartIdempotencyKeyAsync(
                 connection,
                 transaction,
@@ -883,15 +794,17 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 """
                 insert into orcacore_inbox (
                     instance_id, event_id, envelope_fingerprint, state, route_key, accepted_at,
-                    event_name, event_contract_version, correlation_id, causation_event_id, occurred_at,
+                    event_name, event_contract_version, correlation_id, causation_event_id, occurred_at, occurred_ticks,
                     route_kind, route_instance_id, route_definition_id, route_definition_version,
                     start_idempotency_key, workflow_input_content_type, workflow_input_payload,
+                    workflow_input_schema_digest, payload_schema_digest,
                     payload_content_type, payload)
                 values (
                     @instance_id, @event_id, @envelope_fingerprint, @state, @route_key, @accepted_at,
-                    @event_name, @event_contract_version, @correlation_id, @causation_event_id, @occurred_at,
+                    @event_name, @event_contract_version, @correlation_id, @causation_event_id, @occurred_at, @occurred_ticks,
                     @route_kind, @route_instance_id, @route_definition_id, @route_definition_version,
                     @start_idempotency_key, @workflow_input_content_type, @workflow_input_payload,
+                    @workflow_input_schema_digest, @payload_schema_digest,
                     @payload_content_type, @payload)
                 returning acceptance_sequence;
                 """,
@@ -1013,6 +926,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 select event_id, instance_id, acceptance_sequence
                 from orcacore_inbox
                 where state = @state
+                  and (instance_id is null or instance_id = @matching_instance)
                   and route_key = any(@route_keys)
                 union all
                 select event_id, instance_id, acceptance_sequence
@@ -1026,6 +940,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             connection,
             transaction);
         command.Parameters.AddWithValue("state", InboxRecordState.Received.ToString());
+        command.Parameters.AddWithValue("matching_instance", request.InstanceId.Value);
         command.Parameters.AddWithValue(
             "route_keys",
             request.Routes.Select(InboxRouteStorageKey).ToArray());
@@ -1055,497 +970,14 @@ internal sealed partial class PostgreSqlWorkflowStore :
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<InboxRecord>> ListReceivedAsync(
-        long afterAcceptanceSequence,
-        int maxCount,
-        CancellationToken cancellationToken)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(afterAcceptanceSequence);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxCount);
-
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            select event_id, instance_id
-            from (
-                select event_id, instance_id, acceptance_sequence
-                from orcacore_inbox
-                where state = @state
-                  and route_kind is distinct from @definition_fanout_route_kind
-                  and acceptance_sequence > @after_acceptance_sequence
-                union all
-                select event_id, instance_id, acceptance_sequence
-                from orcacore_inbox_fanout_targets
-                where state = @state
-                  and acceptance_sequence > @after_acceptance_sequence
-            ) received
-            order by acceptance_sequence, event_id, instance_id
-            limit @max_count;
-            """,
-            connection);
-        command.Parameters.AddWithValue("state", InboxRecordState.Received.ToString());
-        command.Parameters.AddWithValue(
-            "definition_fanout_route_kind",
-            InboxRouteKinds.DefinitionFanout);
-        command.Parameters.AddWithValue("after_acceptance_sequence", afterAcceptanceSequence);
-        command.Parameters.AddWithValue("max_count", maxCount);
-        var identities = new List<InboxRecordIdentity>(maxCount);
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
-        {
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                identities.Add(new InboxRecordIdentity(
-                    EventId.Create(reader.GetString(0)),
-                    reader.IsDBNull(1) ? null : InstanceId.Parse(reader.GetGuid(1).ToString())));
-            }
-        }
-
-        var records = new List<InboxRecord>(identities.Count);
-        foreach (var identity in identities)
-        {
-            var record = identity.TargetInstanceId is null
-                ? await GetByEventIdAsync(identity.EventId, cancellationToken).ConfigureAwait(false)
-                : await GetAsync(identity.TargetInstanceId, identity.EventId, cancellationToken).ConfigureAwait(false);
-            if (record.HasValue && record.Value.State == InboxRecordState.Received)
-            {
-                records.Add(record.Value);
-            }
-        }
-
-        return records;
-    }
-
-    Task<IReadOnlyList<InboxRecord>> IWorkflowInboxStore.ListReceivedAsync(
-        long afterAcceptanceSequence,
-        int maxCount,
-        CancellationToken cancellationToken) =>
-        ListReceivedAsync(afterAcceptanceSequence, maxCount, cancellationToken);
+    public Task<IReadOnlyList<InboxRecord>> ListReceivedAsync(
+        long afterAcceptanceSequence, int maxCount, CancellationToken cancellationToken) =>
+        ListInboxPageAsync(null, afterAcceptanceSequence, maxCount, null, cancellationToken);
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<InboxRecord>> ListHandoffRetriesAsync(
-        DateTimeOffset eligibleAt,
-        int maxCount,
-        CancellationToken cancellationToken)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxCount);
-
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            select event_id, instance_id
-            from (
-                select event_id, instance_id, handoff_retry_not_before, acceptance_sequence
-                from orcacore_inbox
-                where state = @state
-                  and handoff_failure_count > 0
-                  and handoff_retry_not_before <= @eligible_at
-                union all
-                select event_id, instance_id, handoff_retry_not_before, acceptance_sequence
-                from orcacore_inbox_fanout_targets
-                where state = @state
-                  and handoff_failure_count > 0
-                  and handoff_retry_not_before <= @eligible_at
-            ) retryable
-            order by handoff_retry_not_before, acceptance_sequence, event_id, instance_id
-            limit @max_count;
-            """,
-            connection);
-        command.Parameters.AddWithValue("state", InboxRecordState.Received.ToString());
-        command.Parameters.AddWithValue("eligible_at", eligibleAt);
-        command.Parameters.AddWithValue("max_count", maxCount);
-        var identities = new List<InboxRecordIdentity>(maxCount);
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
-        {
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                identities.Add(new InboxRecordIdentity(
-                    EventId.Create(reader.GetString(0)),
-                    reader.IsDBNull(1) ? null : InstanceId.Parse(reader.GetGuid(1).ToString())));
-            }
-        }
-
-        var records = new List<InboxRecord>(identities.Count);
-        foreach (var identity in identities)
-        {
-            var record = identity.TargetInstanceId is null
-                ? await GetByEventIdAsync(identity.EventId, cancellationToken).ConfigureAwait(false)
-                : await GetAsync(identity.TargetInstanceId, identity.EventId, cancellationToken).ConfigureAwait(false);
-            if (record.HasValue && record.Value.State == InboxRecordState.Received)
-            {
-                records.Add(record.Value);
-            }
-        }
-
-        return records;
-    }
-
-    /// <inheritdoc />
-    public async Task MarkPoisonedAsync(
-        EventId eventId,
-        InboxRecordState expectedState,
-        string code,
-        string? detail,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(eventId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(code);
-        var existing = await GetByEventIdAsync(eventId, cancellationToken).ConfigureAwait(false);
-        if (!existing.HasValue)
-        {
-            return;
-        }
-
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection
-            .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
-            .ConfigureAwait(false);
-        if (existing.Value.Envelope?.Route is
-                { Kind: InboxRouteKinds.StartOrDeliver, StartIdempotencyKey: { } startKey })
-        {
-            var intent = await GetStartIntentAsync(
-                connection,
-                transaction,
-                startKey,
-                forUpdate: true,
-                cancellationToken).ConfigureAwait(false);
-            if (intent.HasValue && intent.Value.State == InboxStartIntentState.Pending)
-            {
-                await using (var poisonIntent = new NpgsqlCommand(
-                    """
-                    update orcacore_pending_start_intents
-                    set state = @state,
-                        poison_code = @poison_code,
-                        poison_detail = @poison_detail
-                    where start_idempotency_key = @start_idempotency_key
-                      and state = @pending;
-                    """,
-                    connection,
-                    transaction))
-                {
-                    poisonIntent.Parameters.AddWithValue("state", InboxStartIntentState.Poisoned.ToString());
-                    poisonIntent.Parameters.AddWithValue("poison_code", code);
-                    poisonIntent.Parameters.Add("poison_detail", NpgsqlDbType.Text).Value =
-                        (object?)detail ?? DBNull.Value;
-                    poisonIntent.Parameters.AddWithValue("start_idempotency_key", startKey);
-                    poisonIntent.Parameters.AddWithValue("pending", InboxStartIntentState.Pending.ToString());
-                    await poisonIntent.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-                }
-
-                await using (var poisonEvents = new NpgsqlCommand(
-                    """
-                    update orcacore_inbox
-                    set state = @state,
-                        poison_code = @poison_code,
-                        poison_detail = @poison_detail
-                    where start_idempotency_key = @start_idempotency_key
-                      and state = @expected_state;
-                    """,
-                    connection,
-                    transaction))
-                {
-                    poisonEvents.Parameters.AddWithValue("state", InboxRecordState.Poisoned.ToString());
-                    poisonEvents.Parameters.AddWithValue("poison_code", code);
-                    poisonEvents.Parameters.Add("poison_detail", NpgsqlDbType.Text).Value =
-                        (object?)detail ?? DBNull.Value;
-                    poisonEvents.Parameters.AddWithValue("start_idempotency_key", startKey);
-                    poisonEvents.Parameters.AddWithValue("expected_state", expectedState.ToString());
-                    await poisonEvents.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-                }
-
-                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-                return;
-            }
-        }
-
-        var route = existing.Value.Route;
-        var revision = route is null
-            ? (long?)null
-            : await LockInboxRouteAsync(connection, transaction, route, cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            update orcacore_inbox
-            set state = @state,
-                poison_code = @poison_code,
-                poison_detail = @poison_detail
-            where event_id = @event_id
-              and state = @expected_state;
-            """,
-            connection,
-            transaction);
-        command.Parameters.AddWithValue("state", InboxRecordState.Poisoned.ToString());
-        command.Parameters.AddWithValue("poison_code", code);
-        command.Parameters.Add("poison_detail", NpgsqlDbType.Text).Value = (object?)detail ?? DBNull.Value;
-        command.Parameters.AddWithValue("event_id", eventId.Value);
-        command.Parameters.AddWithValue("expected_state", expectedState.ToString());
-        var changed = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        if (changed != 0 && route is not null && revision is not null)
-        {
-            await SetInboxRouteRevisionAsync(
-                connection,
-                transaction,
-                route,
-                revision.Value + 1,
-                cancellationToken).ConfigureAwait(false);
-        }
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task MarkPoisonedAsync(
-        InboxRecordIdentity recordIdentity,
-        InboxRecordState expectedState,
-        string code,
-        string? detail,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(recordIdentity);
-        ArgumentException.ThrowIfNullOrWhiteSpace(code);
-        var identity = await ResolveInboxIdentityAsync(recordIdentity, cancellationToken).ConfigureAwait(false);
-        if (identity.Kind == InboxIdentityKind.Missing)
-        {
-            return;
-        }
-        if (identity.Kind == InboxIdentityKind.Root)
-        {
-            await MarkPoisonedAsync(
-                recordIdentity.EventId,
-                expectedState,
-                code,
-                detail,
-                cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        var route = identity.Route ?? throw new InvalidOperationException(
-            "A fanout-target identity resolution requires an inbox route.");
-
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection
-            .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
-            .ConfigureAwait(false);
-        var revision = await LockInboxRouteAsync(connection, transaction, route, cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            update orcacore_inbox_fanout_targets
-            set state = @state,
-                poison_code = @poison_code,
-                poison_detail = @poison_detail
-            where event_id = @event_id
-              and instance_id = @instance_id
-              and state = @expected_state;
-            """,
-            connection,
-            transaction);
-        command.Parameters.AddWithValue("state", InboxRecordState.Poisoned.ToString());
-        command.Parameters.AddWithValue("poison_code", code);
-        command.Parameters.Add("poison_detail", NpgsqlDbType.Text).Value = (object?)detail ?? DBNull.Value;
-        command.Parameters.AddWithValue("event_id", recordIdentity.EventId.Value);
-        command.Parameters.AddWithValue("instance_id", recordIdentity.TargetInstanceId!.Value);
-        command.Parameters.AddWithValue("expected_state", expectedState.ToString());
-        if (await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 0)
-        {
-            await SetInboxRouteRevisionAsync(
-                connection,
-                transaction,
-                route,
-                revision + 1,
-                cancellationToken).ConfigureAwait(false);
-        }
-
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task RecordHandoffFailureAsync(
-        EventId eventId,
-        InboxRecordState expectedState,
-        int expectedFailureCount,
-        int maxFailureCount,
-        DateTimeOffset retryNotBefore,
-        string code,
-        string? detail,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(eventId);
-        ValidateHandoffFailureArguments(expectedFailureCount, maxFailureCount, code);
-
-        var existing = await GetByEventIdAsync(eventId, cancellationToken).ConfigureAwait(false);
-        if (!existing.HasValue)
-        {
-            return;
-        }
-
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection
-            .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
-            .ConfigureAwait(false);
-        var route = existing.Value.Route;
-        var revision = route is null
-            ? (long?)null
-            : await LockInboxRouteAsync(connection, transaction, route, cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            update orcacore_inbox
-            set handoff_failure_count = handoff_failure_count + 1,
-                handoff_retry_not_before = case
-                    when handoff_failure_count + 1 >= @max_failure_count then null
-                    else @retry_not_before
-                end,
-                state = case
-                    when handoff_failure_count + 1 >= @max_failure_count then @poisoned_state
-                    else state
-                end,
-                poison_code = case
-                    when handoff_failure_count + 1 >= @max_failure_count then @poison_code
-                    else poison_code
-                end,
-                poison_detail = case
-                    when handoff_failure_count + 1 >= @max_failure_count then @poison_detail
-                    else poison_detail
-                end
-            where event_id = @event_id
-              and state = @expected_state
-              and handoff_failure_count = @expected_failure_count
-            returning state;
-            """,
-            connection,
-            transaction);
-        command.Parameters.AddWithValue("max_failure_count", maxFailureCount);
-        command.Parameters.AddWithValue("retry_not_before", retryNotBefore);
-        command.Parameters.AddWithValue("poisoned_state", InboxRecordState.Poisoned.ToString());
-        command.Parameters.AddWithValue("poison_code", code);
-        command.Parameters.Add("poison_detail", NpgsqlDbType.Text).Value = (object?)detail ?? DBNull.Value;
-        command.Parameters.AddWithValue("event_id", eventId.Value);
-        command.Parameters.AddWithValue("expected_state", expectedState.ToString());
-        command.Parameters.AddWithValue("expected_failure_count", expectedFailureCount);
-        var resultingState = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
-        if (string.Equals(resultingState, InboxRecordState.Poisoned.ToString(), StringComparison.Ordinal) &&
-            route is not null &&
-            revision is not null)
-        {
-            await SetInboxRouteRevisionAsync(
-                connection,
-                transaction,
-                route,
-                revision.Value + 1,
-                cancellationToken).ConfigureAwait(false);
-        }
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task RecordHandoffFailureAsync(
-        InboxRecordIdentity recordIdentity,
-        InboxRecordState expectedState,
-        int expectedFailureCount,
-        int maxFailureCount,
-        DateTimeOffset retryNotBefore,
-        string code,
-        string? detail,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(recordIdentity);
-        ValidateHandoffFailureArguments(expectedFailureCount, maxFailureCount, code);
-        var identity = await ResolveInboxIdentityAsync(recordIdentity, cancellationToken).ConfigureAwait(false);
-        if (identity.Kind == InboxIdentityKind.Missing)
-        {
-            return;
-        }
-        if (identity.Kind == InboxIdentityKind.Root)
-        {
-            await RecordHandoffFailureAsync(
-                recordIdentity.EventId,
-                expectedState,
-                expectedFailureCount,
-                maxFailureCount,
-                retryNotBefore,
-                code,
-                detail,
-                cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        var route = identity.Route ?? throw new InvalidOperationException(
-            "A fanout-target identity resolution requires an inbox route.");
-
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection
-            .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
-            .ConfigureAwait(false);
-        var revision = await LockInboxRouteAsync(connection, transaction, route, cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            update orcacore_inbox_fanout_targets
-            set handoff_failure_count = handoff_failure_count + 1,
-                handoff_retry_not_before = case
-                    when handoff_failure_count + 1 >= @max_failure_count then null
-                    else @retry_not_before
-                end,
-                state = case
-                    when handoff_failure_count + 1 >= @max_failure_count then @poisoned_state
-                    else state
-                end,
-                poison_code = case
-                    when handoff_failure_count + 1 >= @max_failure_count then @poison_code
-                    else poison_code
-                end,
-                poison_detail = case
-                    when handoff_failure_count + 1 >= @max_failure_count then @poison_detail
-                    else poison_detail
-                end
-            where event_id = @event_id
-              and instance_id = @instance_id
-              and state = @expected_state
-              and handoff_failure_count = @expected_failure_count
-            returning state;
-            """,
-            connection,
-            transaction);
-        command.Parameters.AddWithValue("max_failure_count", maxFailureCount);
-        command.Parameters.AddWithValue("retry_not_before", retryNotBefore);
-        command.Parameters.AddWithValue("poisoned_state", InboxRecordState.Poisoned.ToString());
-        command.Parameters.AddWithValue("poison_code", code);
-        command.Parameters.Add("poison_detail", NpgsqlDbType.Text).Value = (object?)detail ?? DBNull.Value;
-        command.Parameters.AddWithValue("event_id", recordIdentity.EventId.Value);
-        command.Parameters.AddWithValue("instance_id", recordIdentity.TargetInstanceId!.Value);
-        command.Parameters.AddWithValue("expected_state", expectedState.ToString());
-        command.Parameters.AddWithValue("expected_failure_count", expectedFailureCount);
-        var resultingState = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
-        if (string.Equals(resultingState, InboxRecordState.Poisoned.ToString(), StringComparison.Ordinal))
-        {
-            await SetInboxRouteRevisionAsync(
-                connection,
-                transaction,
-                route,
-                revision + 1,
-                cancellationToken).ConfigureAwait(false);
-        }
-
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task<InboxIdentityResolution> ResolveInboxIdentityAsync(
-        InboxRecordIdentity recordIdentity,
-        CancellationToken cancellationToken)
-    {
-        if (recordIdentity.TargetInstanceId is null)
-        {
-            return new InboxIdentityResolution(InboxIdentityKind.Root, Route: null);
-        }
-
-        var existing = await GetAsync(
-            recordIdentity.TargetInstanceId,
-            recordIdentity.EventId,
-            cancellationToken).ConfigureAwait(false);
-        if (!existing.HasValue || existing.Value.Route is not { } route)
-        {
-            return new InboxIdentityResolution(InboxIdentityKind.Missing, Route: null);
-        }
-
-        return route.Kind == InboxRouteKinds.DefinitionFanoutTarget
-            ? new InboxIdentityResolution(InboxIdentityKind.FanoutTarget, route)
-            : new InboxIdentityResolution(InboxIdentityKind.Root, Route: null);
-    }
+    public Task<IReadOnlyList<InboxRecord>> ListHandoffRetriesAsync(
+        DateTimeOffset eligibleAt, int maxCount, CancellationToken cancellationToken) =>
+        ListInboxPageAsync(null, 0, maxCount, eligibleAt, cancellationToken);
 
     private static void ValidateHandoffFailureArguments(
         int expectedFailureCount,
@@ -1565,80 +997,23 @@ internal sealed partial class PostgreSqlWorkflowStore :
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
     }
 
-    private sealed record InboxIdentityResolution(InboxIdentityKind Kind, InboxRouteKey? Route);
-
-    private enum InboxIdentityKind
-    {
-        Missing,
-        Root,
-        FanoutTarget
-    }
-
     /// <inheritdoc />
     public async Task<Option<InboxRecord>> GetAsync(
         InstanceId instanceId,
         EventId eventId,
         CancellationToken cancellationToken)
     {
-        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false))
-        await using (var command = new NpgsqlCommand(
-            """
-            select state, acceptance_sequence, poison_code, poison_detail,
-                   handoff_failure_count, handoff_retry_not_before
-            from orcacore_inbox_fanout_targets
-            where event_id = @event_id
-              and instance_id = @instance_id;
-            """,
-            connection))
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        var root = await ReadInboxRecordAsync(connection, null, eventId, cancellationToken).ConfigureAwait(false);
+        if (!root.HasValue || root.Value.InstanceId?.Equals(instanceId) == true)
+            return root;
+
+        if (root.Value.Envelope?.Route.Kind is InboxRouteKinds.DefinitionFanout or InboxRouteKinds.Subscriptions)
         {
-            command.Parameters.AddWithValue("event_id", eventId.Value);
-            command.Parameters.AddWithValue("instance_id", instanceId.Value);
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                var state = Enum.Parse<InboxRecordState>(reader.GetString(0));
-                var sequence = reader.GetInt64(1);
-                var poisonCode = reader.IsDBNull(2) ? null : reader.GetString(2);
-                var poisonDetail = reader.IsDBNull(3) ? null : reader.GetString(3);
-                var failureCount = reader.GetInt32(4);
-                DateTimeOffset? retryNotBefore = reader.IsDBNull(5)
-                    ? null
-                    : reader.GetFieldValue<DateTimeOffset>(5);
-                await reader.DisposeAsync().ConfigureAwait(false);
-                var root = await GetByEventIdAsync(eventId, cancellationToken).ConfigureAwait(false);
-                if (!root.HasValue || root.Value.Envelope is not { } envelope ||
-                    envelope.Route.DefinitionId is not { } definitionId)
-                {
-                    return Option<InboxRecord>.None;
-                }
-
-                return Option<InboxRecord>.Some(new InboxRecord(
-                    instanceId,
-                    eventId,
-                    root.Value.EnvelopeFingerprint,
-                    state)
-                {
-                    Envelope = envelope,
-                    Route = InboxRouteKey.DefinitionFanoutTarget(
-                        instanceId,
-                        definitionId,
-                        EventName.Create(envelope.EventName),
-                        new EventContractVersion(envelope.EventContractVersion),
-                        envelope.CorrelationId),
-                    AcceptanceSequence = sequence,
-                    AcceptedAt = root.Value.AcceptedAt,
-                    PoisonCode = poisonCode,
-                    PoisonDetail = poisonDetail,
-                    HandoffFailureCount = failureCount,
-                    HandoffRetryNotBefore = retryNotBefore
-                });
-            }
+            var rows = await LoadTargetsAsync(connection, root.Value, instanceId, cancellationToken).ConfigureAwait(false);
+            if (rows.Count == 1) return Option<InboxRecord>.Some(rows[0]);
         }
-
-        var record = await GetByEventIdAsync(eventId, cancellationToken).ConfigureAwait(false);
-        return record.HasValue && record.Value.InstanceId?.Equals(instanceId) == true
-            ? record
-            : Option<InboxRecord>.None;
+        return Option<InboxRecord>.None;
     }
 
     /// <inheritdoc />
@@ -1646,18 +1021,51 @@ internal sealed partial class PostgreSqlWorkflowStore :
         EventId eventId,
         CancellationToken cancellationToken)
     {
-        var targetIds = await LoadDefinitionFanoutTargetIdsAsync(eventId, cancellationToken).ConfigureAwait(false);
-        var records = new List<InboxRecord>(targetIds.Count);
-        foreach (var targetId in targetIds)
-        {
-            var target = await GetAsync(targetId, eventId, cancellationToken).ConfigureAwait(false);
-            if (target.HasValue)
-            {
-                records.Add(target.Value);
-            }
-        }
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        var root = await ReadInboxRecordAsync(connection, null, eventId, cancellationToken).ConfigureAwait(false);
+        return root.HasValue && root.Value.Envelope is not null
+            ? await LoadTargetsAsync(connection, root.Value, null, cancellationToken).ConfigureAwait(false)
+            : [];
+    }
 
-        return records;
+    private static async Task<List<InboxRecord>> LoadTargetsAsync(NpgsqlConnection connection,
+        InboxRecord root, InstanceId? instance, CancellationToken cancellationToken, NpgsqlTransaction? transaction = null)
+    {
+        await using var command = new NpgsqlCommand(
+            """
+            select instance_id, state, acceptance_sequence, poison_code, poison_detail,
+                   handoff_failure_count, handoff_retry_not_before, target_definition_id, subscription_name,
+                   generation, revision, binding_digest, matched_wait_id, matched_wait_sequence, first_failure_at, last_failure_at
+            from orcacore_inbox_fanout_targets
+            where root_sequence = @root and (@instance is null or instance_id = @instance)
+            order by instance_id
+            """, connection, transaction);
+        command.Parameters.AddWithValue("root", root.AcceptanceSequence);
+        command.Parameters.Add("instance", NpgsqlDbType.Uuid).Value = (object?)instance?.Value ?? DBNull.Value;
+        var rows = new List<InboxRecord>();
+        var envelope = root.Envelope!;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var id = InstanceId.Parse(reader.GetGuid(0).ToString());
+            var definition = DefinitionId.Parse(reader.GetGuid(7).ToString());
+            rows.Add(ReadDeliveryMetadata(reader, 9, new InboxRecord(id, root.EventId,
+                root.EnvelopeFingerprint, Enum.Parse<InboxRecordState>(reader.GetString(1)))
+            {
+                Envelope = envelope,
+                Route = reader.IsDBNull(8)
+                    ? InboxRouteKey.DefinitionFanoutTarget(id, definition, EventName.Create(envelope.EventName),
+                        new EventContractVersion(envelope.EventContractVersion), envelope.CorrelationId)
+                    : InboxRouteKey.SubscriptionTarget(id, definition, reader.GetString(8)),
+                AcceptanceSequence = reader.GetInt64(2),
+                AcceptedAt = root.AcceptedAt,
+                PoisonCode = reader.IsDBNull(3) ? null : reader.GetString(3),
+                PoisonDetail = reader.IsDBNull(4) ? null : reader.GetString(4),
+                HandoffFailureCount = reader.GetInt32(5),
+                HandoffRetryNotBefore = reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6)
+            }));
+        }
+        return rows;
     }
 
     /// <inheritdoc />
@@ -1697,7 +1105,11 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 poison_code,
                 poison_detail,
                 handoff_failure_count,
-                handoff_retry_not_before
+                handoff_retry_not_before,
+                workflow_input_schema_digest,
+                payload_schema_digest,
+                generation, revision, binding_digest, matched_wait_id, matched_wait_sequence, first_failure_at, last_failure_at,
+                occurred_ticks
             from orcacore_inbox
             where event_id = @event_id;
             """,
@@ -1720,7 +1132,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 EventContractVersion = reader.GetInt32(4),
                 CorrelationId = CorrelationId.Create(reader.GetString(5)),
                 CausationEventId = reader.IsDBNull(6) ? null : EventId.Create(reader.GetString(6)),
-                OccurredAt = reader.GetFieldValue<DateTimeOffset>(7),
+                OccurredAt = reader.IsDBNull(32) ? reader.GetFieldValue<DateTimeOffset>(7)
+                    : new DateTimeOffset(reader.GetInt64(32), TimeSpan.Zero),
                 Route = new DurableEventRouteEnvelope
                 {
                     Kind = reader.GetString(8),
@@ -1728,13 +1141,15 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     DefinitionId = reader.IsDBNull(10) ? null : DefinitionId.Parse(reader.GetGuid(10).ToString()),
                     DefinitionVersion = reader.IsDBNull(11) ? null : new DefinitionVersion(reader.GetInt32(11)),
                     StartIdempotencyKey = reader.IsDBNull(12) ? null : reader.GetString(12),
+                    WorkflowInputSchemaDigest = reader.IsDBNull(23) ? null : reader.GetString(23),
                     WorkflowInputContentType = reader.IsDBNull(13) ? null : reader.GetString(13),
                     WorkflowInputPayload = reader.IsDBNull(14) ? null : reader.GetFieldValue<byte[]>(14)
                 },
+                PayloadSchemaDigest = reader.IsDBNull(24) ? null : reader.GetString(24),
                 PayloadContentType = reader.IsDBNull(15) ? null : reader.GetString(15),
                 Payload = reader.IsDBNull(16) ? null : reader.GetFieldValue<byte[]>(16)
             };
-        return Option<InboxRecord>.Some(new InboxRecord(
+        return Option<InboxRecord>.Some(ReadDeliveryMetadata(reader, 25, new InboxRecord(
             instanceId,
             eventId,
             reader.GetString(1),
@@ -1743,6 +1158,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             Envelope = envelope,
             Route = envelope is null ||
                 envelope.Route.Kind == InboxRouteKinds.DefinitionFanout ||
+                (envelope.Route.Kind == InboxRouteKinds.Subscriptions && envelope.Route.DefinitionId is null) ||
                 (envelope.Route.Kind == InboxRouteKinds.StartOrDeliver && instanceId is null)
                 ? null
                 : CreateInboxRoute(envelope, instanceId),
@@ -1752,8 +1168,19 @@ internal sealed partial class PostgreSqlWorkflowStore :
             PoisonDetail = reader.IsDBNull(20) ? null : reader.GetString(20),
             HandoffFailureCount = reader.GetInt32(21),
             HandoffRetryNotBefore = reader.IsDBNull(22) ? null : reader.GetFieldValue<DateTimeOffset>(22)
-        });
+        }));
     }
+
+    private static InboxRecord ReadDeliveryMetadata(NpgsqlDataReader reader, int offset, InboxRecord row) => row with
+    {
+        Generation = reader.GetInt64(offset),
+        Revision = reader.GetInt64(offset + 1),
+        BindingDigest = reader.IsDBNull(offset + 2) ? null : reader.GetString(offset + 2),
+        MatchedWaitId = reader.IsDBNull(offset + 3) ? null : WaitId.Parse(reader.GetGuid(offset + 3).ToString()),
+        MatchedWaitSequence = reader.IsDBNull(offset + 4) ? null : reader.GetInt64(offset + 4),
+        FirstFailureAt = reader.IsDBNull(offset + 5) ? null : reader.GetFieldValue<DateTimeOffset>(offset + 5),
+        LastFailureAt = reader.IsDBNull(offset + 6) ? null : reader.GetFieldValue<DateTimeOffset>(offset + 6)
+    };
 
     /// <inheritdoc />
     public async Task<Option<StartedWorkflowIdempotencyRecord>> GetStartedAsync(
@@ -1785,7 +1212,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 definition_id,
                 definition_version,
                 definition_fingerprint,
-                input_fingerprint
+                input_fingerprint,
+                input_schema_digest, contract_digest
             from orcacore_start_idempotency
             where idempotency_key = @idempotency_key
             """,
@@ -1809,7 +1237,11 @@ internal sealed partial class PostgreSqlWorkflowStore :
             DefinitionId.Parse(reader.GetGuid(1).ToString()),
             new DefinitionVersion(reader.GetInt32(2)),
             reader.GetString(3),
-            reader.GetString(4)));
+            reader.GetString(4))
+        {
+            InputSchemaDigest = reader.IsDBNull(5) ? null : reader.GetString(5),
+            ContractDigest = reader.IsDBNull(6) ? null : reader.GetString(6)
+        });
     }
 
     private static async Task<Option<InboxStartIntentRecord>> GetStartIntentAsync(
@@ -1830,7 +1262,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                    instance_id,
                    definition_fingerprint,
                    poison_code,
-                   poison_detail
+                   poison_detail,
+                   workflow_input_schema_digest
             from orcacore_pending_start_intents
             where start_idempotency_key = @start_idempotency_key
             """,
@@ -1860,7 +1293,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
             InstanceId = reader.IsDBNull(6) ? null : InstanceId.Parse(reader.GetGuid(6).ToString()),
             DefinitionFingerprint = reader.IsDBNull(7) ? null : reader.GetString(7),
             PoisonCode = reader.IsDBNull(8) ? null : reader.GetString(8),
-            PoisonDetail = reader.IsDBNull(9) ? null : reader.GetString(9)
+            PoisonDetail = reader.IsDBNull(9) ? null : reader.GetString(9),
+            WorkflowInputSchemaDigest = reader.IsDBNull(10) ? null : reader.GetString(10)
         });
     }
 
@@ -1870,7 +1304,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         return await ClaimAsync(
             connection,
-            new OutboxClaimRequest(maxCount, timeProvider.GetUtcNow(), DefaultLeaseDuration),
+            new OutboxClaimRequest(maxCount, default, DefaultLeaseDuration),
             cancellationToken)
             .ConfigureAwait(false);
     }
@@ -1884,7 +1318,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         return await ClaimAsync(connection, request, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<IReadOnlyList<OutboxWrite>> ClaimAsync(
+    private async Task<IReadOnlyList<OutboxWrite>> ClaimAsync(
         NpgsqlConnection connection,
         OutboxClaimRequest request,
         CancellationToken cancellationToken)
@@ -1896,6 +1330,12 @@ internal sealed partial class PostgreSqlWorkflowStore :
         await using var transaction = await connection
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
             .ConfigureAwait(false);
+        if (request.Capabilities is { } capabilities)
+        {
+            await VerifyWorkerAsync(connection, transaction, capabilities, cancellationToken).ConfigureAwait(false);
+            if (request.KindSelector?.Matches(OutboxKinds.Continue) != false)
+                await RepairWorkerActivationsAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        }
         // Different commits for the same instance can leave multiple continuation rows.
         // SKIP LOCKED protects one row, not the host-local admission of a protected step.
         // Serialize just the continuation claim transaction for this outbox. Under READ
@@ -1920,30 +1360,42 @@ internal sealed partial class PostgreSqlWorkflowStore :
             { Exclude: not null } => " and kind <> all(@kinds)",
             _ => string.Empty
         };
+        var workerPredicate = request.Capabilities is null
+            ? "and worker_instance_id is null and worker_writer_key is null"
+            : $"""
+              and (worker_writer_key is null or worker_writer_key = any(@writers))
+              and (worker_instance_id is null or worker_instance_id in (
+                  select a.instance_id from orcacore_instance_authority a where {CanExecuteSql}
+              ))
+              """;
         var eligible = $"""
             (state in (@pending, @retryable)
-                or (state = @claimed and (claimed_until is null or claimed_until <= @claimed_at))){kindPredicate}
+                or (state = @claimed and (claimed_until is null or claimed_until <= coalesce(@test_now, statement_timestamp())))){kindPredicate}
+            {workerPredicate}
+            and (retry_not_before is null or retry_not_before <= coalesce(@test_now,statement_timestamp()))
+            and (bound_destination is null or bound_destination = @destination)
             """;
         // The continuation pump groups signals by instance. Give each available instance
         // a first turn before taking duplicates from a busy chain. Lock the base rows,
         // not the window query. Keep the live-claim exclusion and the record-count cap.
+        var attemptOrder = request.Capabilities is null ? "" : "worker_turn, ";
         var candidates = continuationOnly
             ? $"""
               select candidate.outbox_record_id
               from orcacore_outbox candidate
               join (
                   select outbox_record_id,
-                         row_number() over (partition by instance_id order by outbox_record_id) as turn
+                         row_number() over (partition by instance_id order by {attemptOrder}outbox_record_id) as turn
                   from orcacore_outbox
                   where {eligible}
               ) ranked using (outbox_record_id)
               where {eligible} and not exists (
                   select 1 from orcacore_outbox active
                   where active.state = @claimed and active.kind = any(@kinds)
-                    and active.claimed_until > @claimed_at
+                    and active.claimed_until > coalesce(@test_now, statement_timestamp())
                     and active.instance_id = candidate.instance_id
               )
-              order by ranked.turn, candidate.outbox_record_id
+              order by ranked.turn, {attemptOrder}candidate.outbox_record_id
               for update of candidate skip locked
               """
             : $"""
@@ -1951,31 +1403,42 @@ internal sealed partial class PostgreSqlWorkflowStore :
               from orcacore_outbox
               where {eligible}
                 and (kind <> 'dag-run-ready-v1' or recipient_host_id is null or recipient_host_id = @recipient_host_id)
-              order by outbox_record_id
+              order by {attemptOrder}outbox_record_id
               for update skip locked
               """;
         await using var command = new NpgsqlCommand(
             $"""
-            update orcacore_outbox
-            set
-                state = @claimed,
-                dispatch_attempt = dispatch_attempt + 1,
-                claimed_until = @claimed_until
-            where outbox_record_id in (
+            with locked as materialized (
                 {candidates}
                 limit @max_count
+            ), sampled as materialized (
+                select outbox_record_id, coalesce(@test_now, clock_timestamp()) as sampled_at from locked
             )
-            returning outbox_record_id, kind, payload, dispatch_attempt, dag_run_owner, recipient_host_id, dag_run_subscription_id;
+            update orcacore_outbox o set state = @claimed,
+                dispatch_attempt = dispatch_attempt + 1,
+                worker_turn = default,
+                claimed_until = s.sampled_at + @duration
+            from sampled s
+            where o.outbox_record_id = s.outbox_record_id
+              and (o.state <> @claimed or o.claimed_until is null or o.claimed_until <= s.sampled_at)
+            returning o.outbox_record_id, kind, payload, dispatch_attempt, dag_run_owner, recipient_host_id,
+                      dag_run_subscription_id, worker_instance_id, worker_writer_key, enqueued_at, external_metadata;
             """,
             connection,
             transaction);
+        command.Parameters.Add("test_now", NpgsqlDbType.TimestampTz).Value = (object?)InstanceAuthorityClock.TestUtcNow?.Invoke() ?? DBNull.Value;
         command.Parameters.AddWithValue("claimed", OutboxRecordState.Claimed.ToString());
         command.Parameters.AddWithValue("pending", OutboxRecordState.Pending.ToString());
         command.Parameters.AddWithValue("retryable", OutboxRecordState.Retryable.ToString());
-        command.Parameters.AddWithValue("claimed_at", request.ClaimedAt);
-        command.Parameters.AddWithValue("claimed_until", request.ClaimedAt.Add(request.LeaseDuration));
+        command.Parameters.AddWithValue("duration", request.LeaseDuration);
+        Optional(command, "destination", NpgsqlDbType.Text, request.Capabilities?.Destination);
         command.Parameters.AddWithValue("max_count", request.MaxCount);
         command.Parameters.Add(new NpgsqlParameter("recipient_host_id", NpgsqlTypes.NpgsqlDbType.Uuid) { Value = request.RecipientHostId is { } recipient ? recipient : DBNull.Value });
+        if (request.Capabilities is { } worker)
+        {
+            AddExecutorParameters(command, worker);
+            command.Parameters.AddWithValue("writers", worker.Writers.ToArray());
+        }
         if (request.KindSelector is { } selector)
         {
             command.Parameters.AddWithValue(
@@ -1987,7 +1450,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            records.Add(new OutboxWrite(
+            records.Add(RestorePublication(new OutboxWrite(
                 new OutboxRecordId(reader.GetGuid(0)),
                 reader.GetString(1),
                 reader.GetFieldValue<byte[]>(2))
@@ -1995,11 +1458,28 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 DispatchAttempt = reader.GetInt32(3),
                 DagRunOwner = reader.IsDBNull(4) ? null : reader.GetGuid(4),
                 RecipientHostId = reader.IsDBNull(5) ? null : reader.GetGuid(5),
-                DagRunSubscriptionId = reader.IsDBNull(6) ? null : reader.GetGuid(6)
-            });
+                DagRunSubscriptionId = reader.IsDBNull(6) ? null : reader.GetGuid(6),
+                WorkerInstanceId = reader.IsDBNull(7) ? null : reader.GetGuid(7),
+                WorkerWriterKey = reader.IsDBNull(8) ? null : reader.GetString(8),
+                WorkerEnqueuedAt = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9)
+            }, reader.IsDBNull(10) ? null : reader.GetString(10)));
         }
 
         await reader.DisposeAsync().ConfigureAwait(false);
+        // A replacement worker may claim long after the operator's evidence
+        // expired. Recheck under the row lock, then again at the send boundary.
+        for (var i = records.Count - 1; i >= 0; i--)
+        {
+            var record = records[i];
+            if (record.Kind != OutboxKinds.WorkflowEvent || record.Generation == 0) continue;
+            var now = await Authority.TimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+            if (RecoveryRules.SendRefusal(record, request.Capabilities?.Destination, now) is not { } refusal) continue;
+            var publication = await LockPublicationAsync(connection, transaction, record.OutboxRecordId.Value,
+                cancellationToken).ConfigureAwait(false) ?? throw new InvalidDataException("Claimed publication disappeared.");
+            await RefusePublicationAsync(connection, transaction, publication, refusal, now, cancellationToken)
+                .ConfigureAwait(false);
+            records.RemoveAt(i);
+        }
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return records;
     }
@@ -2055,54 +1535,64 @@ internal sealed partial class PostgreSqlWorkflowStore :
     }
 
     /// <inheritdoc />
-    public async Task<bool> MarkAsync(
-        OutboxRecordId outboxRecordId,
-        int dispatchAttempt,
-        OutboxRecordState state,
-        CancellationToken cancellationToken)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            update orcacore_outbox
-            set
-                state = @state,
-                claimed_until = case
-                    when @state = @claimed then claimed_until
-                    else null
-                end
-            where outbox_record_id = @outbox_record_id
-              and state = @claimed and dispatch_attempt = @attempt and @attempt > 0;
-            """,
-            connection);
-        command.Parameters.AddWithValue("outbox_record_id", outboxRecordId.Value);
-        command.Parameters.AddWithValue("state", state.ToString());
-        command.Parameters.AddWithValue("claimed", OutboxRecordState.Claimed.ToString());
+    public Task<bool> MarkAsync(OutboxRecordId outboxRecordId, int dispatchAttempt,
+        OutboxRecordState state, CancellationToken cancellationToken) =>
+        SettleOutboxAsync(outboxRecordId, dispatchAttempt, state, null, null, cancellationToken);
 
-        command.Parameters.AddWithValue("attempt", dispatchAttempt);
-        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    /// <inheritdoc />
+    public Task<bool> MarkPoisonedAsync(OutboxRecordId outboxRecordId, int dispatchAttempt,
+        string code, string? detail, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        return SettleOutboxAsync(outboxRecordId, dispatchAttempt, OutboxRecordState.Poisoned,
+            code, detail, cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<bool> ReleaseAsync(OutboxRecordId outboxRecordId, int dispatchAttempt, CancellationToken cancellationToken)
+    public Task<bool> ReleaseAsync(OutboxRecordId outboxRecordId, int dispatchAttempt,
+        CancellationToken cancellationToken) =>
+        SettleOutboxAsync(outboxRecordId, dispatchAttempt, OutboxRecordState.Retryable, null, null, cancellationToken, release: true);
+
+    private async Task<bool> SettleOutboxAsync(OutboxRecordId id, int attempt, OutboxRecordState state,
+        string? code, string? detail, CancellationToken token, bool release = false)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await dataSource.OpenConnectionAsync(token).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(token).ConfigureAwait(false);
+        if (WorkerSettlement.Current is { } grant)
+            await VerifyWorkerAsync(connection, transaction, grant, token).ConfigureAwait(false);
+        if (await LockPublicationAsync(connection, transaction, id.Value, token).ConfigureAwait(false) is { } publication)
+            return await SettlePublicationAsync(connection, transaction, publication, attempt, state, release, code, detail, token)
+                .ConfigureAwait(false);
+        // Sample after the row lock, including when another transaction made
+        // this statement wait. An expired attempt cannot revive on clock rollback.
         await using var command = new NpgsqlCommand(
             """
-            update orcacore_outbox
-            set
-                state = @retryable,
-                claimed_until = null
-            where outbox_record_id = @outbox_record_id
-              and state = @claimed and dispatch_attempt = @attempt and @attempt > 0;
-            """,
-            connection);
-        command.Parameters.AddWithValue("outbox_record_id", outboxRecordId.Value);
-        command.Parameters.AddWithValue("retryable", OutboxRecordState.Retryable.ToString());
+            with locked as materialized (
+                select outbox_record_id, claimed_until from orcacore_outbox
+                where outbox_record_id = @id and state = @claimed
+                  and dispatch_attempt = @attempt and @attempt > 0
+                for update
+            ), decision as materialized (
+                select outbox_record_id, coalesce(claimed_until > coalesce(@test_now, clock_timestamp()), false) as live from locked
+            )
+            update orcacore_outbox o set
+                state = case when d.live then @state else o.state end,
+                claimed_until = case when d.live and @state = @claimed then o.claimed_until else null end,
+                poison_code = case when d.live then @code else o.poison_code end,
+                poison_detail = case when d.live then @detail else o.poison_detail end
+            from decision d where o.outbox_record_id = d.outbox_record_id
+            returning d.live;
+            """, connection, transaction);
+        command.Parameters.AddWithValue("id", id.Value);
+        command.Parameters.AddWithValue("attempt", attempt);
+        command.Parameters.AddWithValue("state", state.ToString());
+        command.Parameters.Add("test_now", NpgsqlDbType.TimestampTz).Value = (object?)InstanceAuthorityClock.TestUtcNow?.Invoke() ?? DBNull.Value;
         command.Parameters.AddWithValue("claimed", OutboxRecordState.Claimed.ToString());
-
-        command.Parameters.AddWithValue("attempt", dispatchAttempt);
-        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+        command.Parameters.Add("code", NpgsqlDbType.Text).Value = (object?)code ?? DBNull.Value;
+        command.Parameters.Add("detail", NpgsqlDbType.Text).Value = (object?)detail ?? DBNull.Value;
+        var live = await command.ExecuteScalarAsync(token).ConfigureAwait(false) is true;
+        await transaction.CommitAsync(token).ConfigureAwait(false);
+        return live;
     }
 
     /// <inheritdoc />
@@ -2144,40 +1634,14 @@ internal sealed partial class PostgreSqlWorkflowStore :
         CancellationToken cancellationToken) =>
         projectionStore.ListLeaseRecoveryCandidatesAsync(cancellationToken);
 
-    /// <inheritdoc />
-    public Task ScheduleAsync(TimerScheduleRequest request, CancellationToken cancellationToken)
-    {
-        return timerScheduler.ScheduleAsync(request, cancellationToken);
-    }
+    public InstanceAuthorityClock InstanceAuthorityClock { get; } = new();
 
-    /// <inheritdoc />
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        DateTimeOffset dueAtOrBefore,
-        int maxCount,
-        CancellationToken cancellationToken)
-    {
-        return timerScheduler.ClaimDueAsync(dueAtOrBefore, maxCount, cancellationToken);
-    }
+    public Task<IReadOnlyList<TimerClaim>> ClaimTimersAsync(
+        int maxCount, TimeSpan leaseDuration, CancellationToken token) =>
+        timerScheduler.ClaimTimersAsync(maxCount, leaseDuration, token);
 
-    /// <inheritdoc />
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        TimerClaimRequest request,
-        CancellationToken cancellationToken)
-    {
-        return timerScheduler.ClaimDueAsync(request, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task CompleteAsync(TimerId timerId, CancellationToken cancellationToken)
-    {
-        return timerScheduler.CompleteAsync(timerId, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task ReleaseAsync(TimerId timerId, CancellationToken cancellationToken)
-    {
-        return timerScheduler.ReleaseAsync(timerId, cancellationToken);
-    }
+    public Task<bool> SettleTimerAsync(TimerClaim claim, bool complete, CancellationToken token) =>
+        timerScheduler.SettleTimerAsync(claim, complete, token);
 
     public Task<WorkflowProviderMaintenanceResult> ArchiveForMaintenanceAsync(
         WorkflowProviderMaintenanceRequest request,
@@ -2448,6 +1912,13 @@ internal sealed partial class PostgreSqlWorkflowStore :
             : null;
     }
 
+    private static void AddMatchParameters(NpgsqlCommand command, InboxWrite operation)
+    {
+        command.Parameters.AddWithValue("generation", operation.Generation);
+        command.Parameters.Add("wait_id", NpgsqlDbType.Uuid).Value = (object?)operation.MatchedWaitId?.Value ?? DBNull.Value;
+        command.Parameters.Add("wait_sequence", NpgsqlDbType.Bigint).Value = (object?)operation.MatchedWaitSequence ?? DBNull.Value;
+    }
+
     private static async Task<bool> TryApplyInboxOperationsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -2457,16 +1928,29 @@ internal sealed partial class PostgreSqlWorkflowStore :
     {
         foreach (var operation in operations)
         {
+            var original = await DeliveryAsync(connection, transaction, new(operation.EventId, operation.TargetInstanceId),
+                cancellationToken).ConfigureAwait(false);
+            // A first binding supplies the new recipient. Until that transition
+            // commits the delivery is still the unbound root, even on a combined
+            // subscription route. Check its poison and revision fences too.
+            if (original is null && operation.TargetInstanceId is not null)
+            {
+                var root = await DeliveryAsync(connection, transaction, new(operation.EventId), cancellationToken)
+                    .ConfigureAwait(false);
+                if (root is { InstanceId: null }) original = root;
+            }
+            if (original is null ? operation.Generation > 0 : !RecoveryRules.CanApply(original, operation)) return false;
             if (operation.TargetInstanceId is { } fanoutTarget)
             {
                 await using var fanoutTransition = new NpgsqlCommand(
                     """
                     update orcacore_inbox_fanout_targets
-                    set state = case
-                        when state = @applied then state
-                        else @state
-                    end
+                    set revision = revision + 1,
+                        matched_wait_id = coalesce(matched_wait_id, @wait_id),
+                        matched_wait_sequence = coalesce(matched_wait_sequence, @wait_sequence),
+                        state = case when state = @applied then state else @state end
                     where event_id = @event_id
+                      and generation = @generation and state <> 'Poisoned'
                       and instance_id = @target_instance_id
                       and (@expected_state is null or state = @expected_state);
                     """,
@@ -2475,6 +1959,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 fanoutTransition.Parameters.AddWithValue("event_id", operation.EventId.Value);
                 fanoutTransition.Parameters.AddWithValue("target_instance_id", fanoutTarget.Value);
                 fanoutTransition.Parameters.AddWithValue("state", operation.State.ToString());
+                AddMatchParameters(fanoutTransition, operation);
                 fanoutTransition.Parameters.AddWithValue("applied", InboxRecordState.Applied.ToString());
                 fanoutTransition.Parameters.Add("expected_state", NpgsqlDbType.Text).Value =
                     (object?)operation.ExpectedState?.ToString() ?? DBNull.Value;
@@ -2513,13 +1998,15 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 await using var update = new NpgsqlCommand(
                     """
                     update orcacore_inbox
-                    set state = case
-                        when state = @applied then state
-                        else @state
-                    end,
+                    set revision = revision + 1,
+                        matched_wait_id = coalesce(matched_wait_id, @wait_id),
+                        matched_wait_sequence = coalesce(matched_wait_sequence, @wait_sequence),
+                        state = case when state = @applied then state else @state end,
                         instance_id = coalesce(@target_instance_id, instance_id)
                     where event_id = @event_id
+                      and generation = @generation and state <> 'Poisoned'
                       and route_kind is distinct from @definition_fanout_route_kind
+                      and (route_kind is distinct from 'subscriptions' or route_definition_id is not null)
                       and (instance_id = @instance_id or
                            (instance_id is null and @target_instance_id = @instance_id))
                       and (@expected_state is null or state = @expected_state);
@@ -2529,6 +2016,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 update.Parameters.AddWithValue("instance_id", instanceId.Value);
                 update.Parameters.AddWithValue("event_id", operation.EventId.Value);
                 update.Parameters.AddWithValue("state", operation.State.ToString());
+                AddMatchParameters(update, operation);
                 update.Parameters.AddWithValue("applied", InboxRecordState.Applied.ToString());
                 update.Parameters.AddWithValue(
                     "definition_fanout_route_kind",
@@ -2549,6 +2037,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                                 select 1 from orcacore_inbox
                                 where event_id = @event_id
                                   and (route_kind = @fanout or
+                                       (route_kind = 'subscriptions' and route_definition_id is null) or
                                        (instance_id is not null and instance_id <> @instance_id) or
                                        (instance_id is null and @target is distinct from @instance_id)));
                             """,
@@ -2576,13 +2065,16 @@ internal sealed partial class PostgreSqlWorkflowStore :
             await using (var transition = new NpgsqlCommand(
                 """
                 update orcacore_inbox
-                set state = case
-                    when state = @applied then state
-                    else @state
-                end,
+                set revision = revision + 1,
+                    matched_wait_id = coalesce(matched_wait_id, @wait_id),
+                    matched_wait_sequence = coalesce(matched_wait_sequence, @wait_sequence),
+                    state = case when state = @applied then state else @state end,
                     instance_id = coalesce(@target_instance_id, instance_id)
                 where event_id = @event_id
+                  and generation = @generation and state <> 'Poisoned'
                   and route_kind is distinct from @definition_fanout_route_kind
+                  and (route_kind is distinct from 'subscriptions' or route_definition_id is not null)
+                  and instance_id = @instance_id
                   and envelope_fingerprint = @envelope_fingerprint
                   and (@expected_state is null or state = @expected_state);
                 """,
@@ -2593,6 +2085,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 transition.Parameters.AddWithValue("event_id", operation.EventId.Value);
                 transition.Parameters.AddWithValue("envelope_fingerprint", operation.EnvelopeFingerprint);
                 transition.Parameters.AddWithValue("state", operation.State.ToString());
+                AddMatchParameters(transition, operation);
                 transition.Parameters.AddWithValue("applied", InboxRecordState.Applied.ToString());
                 transition.Parameters.AddWithValue(
                     "definition_fanout_route_kind",
@@ -2608,7 +2101,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             }
 
             // A conditional transition must never fall through to initial acceptance.
-            if (operation.ExpectedState is not null)
+            if (operation.ExpectedState is not null || original is not null)
             {
                 return false;
             }
@@ -2620,11 +2113,15 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     event_id,
                     envelope_fingerprint,
                     state,
+                    generation,
+                    matched_wait_id,
+                    matched_wait_sequence,
                     event_name,
                     event_contract_version,
                     correlation_id,
                     causation_event_id,
                     occurred_at,
+                    occurred_ticks,
                     route_kind,
                     route_instance_id,
                     route_definition_id,
@@ -2632,6 +2129,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     start_idempotency_key,
                     workflow_input_content_type,
                     workflow_input_payload,
+                    workflow_input_schema_digest,
+                    payload_schema_digest,
                     payload_content_type,
                     payload)
                 values (
@@ -2639,11 +2138,15 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     @event_id,
                     @envelope_fingerprint,
                     @state,
+                    @generation,
+                    @wait_id,
+                    @wait_sequence,
                     @event_name,
                     @event_contract_version,
                     @correlation_id,
                     @causation_event_id,
                     @occurred_at,
+                    @occurred_ticks,
                     @route_kind,
                     @route_instance_id,
                     @route_definition_id,
@@ -2651,6 +2154,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     @start_idempotency_key,
                     @workflow_input_content_type,
                     @workflow_input_payload,
+                    @workflow_input_schema_digest,
+                    @payload_schema_digest,
                     @payload_content_type,
                     @payload);
                 """,
@@ -2660,6 +2165,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             command.Parameters.AddWithValue("event_id", operation.EventId.Value);
             command.Parameters.AddWithValue("envelope_fingerprint", operation.EnvelopeFingerprint);
             command.Parameters.AddWithValue("state", operation.State.ToString());
+            AddMatchParameters(command, operation);
             AddEnvelopeParameters(command, operation.Envelope);
 
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -2679,7 +2185,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
         command.Parameters.Add("causation_event_id", NpgsqlDbType.Text).Value =
             (object?)envelope?.CausationEventId?.Value ?? DBNull.Value;
         command.Parameters.Add("occurred_at", NpgsqlDbType.TimestampTz).Value =
-            (object?)envelope?.OccurredAt ?? DBNull.Value;
+            (object?)envelope?.OccurredAt.ToUniversalTime() ?? DBNull.Value;
+        Optional(command, "occurred_ticks", NpgsqlDbType.Bigint, envelope?.OccurredAt.UtcTicks);
         command.Parameters.Add("route_kind", NpgsqlDbType.Text).Value =
             (object?)envelope?.Route.Kind ?? DBNull.Value;
         command.Parameters.Add("route_instance_id", NpgsqlDbType.Uuid).Value =
@@ -2690,6 +2197,10 @@ internal sealed partial class PostgreSqlWorkflowStore :
             (object?)envelope?.Route.DefinitionVersion?.Value ?? DBNull.Value;
         command.Parameters.Add("start_idempotency_key", NpgsqlDbType.Text).Value =
             (object?)envelope?.Route.StartIdempotencyKey ?? DBNull.Value;
+        command.Parameters.Add("payload_schema_digest", NpgsqlDbType.Text).Value =
+            (object?)envelope?.PayloadSchemaDigest ?? DBNull.Value;
+        command.Parameters.Add("workflow_input_schema_digest", NpgsqlDbType.Text).Value =
+            (object?)envelope?.Route.WorkflowInputSchemaDigest ?? DBNull.Value;
         command.Parameters.Add("workflow_input_content_type", NpgsqlDbType.Text).Value =
             (object?)envelope?.Route.WorkflowInputContentType ?? DBNull.Value;
         command.Parameters.Add("workflow_input_payload", NpgsqlDbType.Bytea).Value =
@@ -2733,6 +2244,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         if (started.HasValue &&
             (!started.Value.DefinitionId.Equals(request.DefinitionId) ||
              !started.Value.DefinitionVersion.Equals(request.DefinitionVersion) ||
+             started.Value.InputSchemaDigest != request.Acceptance.Envelope.Route.WorkflowInputSchemaDigest ||
              !string.Equals(
                  started.Value.InputFingerprint,
                  request.WorkflowInputFingerprint,
@@ -2752,6 +2264,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             (intent.Value.State == InboxStartIntentState.Poisoned ||
              !intent.Value.DefinitionId.Equals(request.DefinitionId) ||
              !intent.Value.DefinitionVersion.Equals(request.DefinitionVersion) ||
+             intent.Value.WorkflowInputSchemaDigest != request.Acceptance.Envelope.Route.WorkflowInputSchemaDigest ||
              !string.Equals(
                  intent.Value.WorkflowInputFingerprint,
                  request.WorkflowInputFingerprint,
@@ -2786,6 +2299,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 workflow_input_content_type,
                 workflow_input_payload,
                 workflow_input_fingerprint,
+                workflow_input_schema_digest,
                 state,
                 instance_id,
                 definition_fingerprint)
@@ -2796,6 +2310,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 @workflow_input_content_type,
                 @workflow_input_payload,
                 @workflow_input_fingerprint,
+                @workflow_input_schema_digest,
                 @state,
                 @instance_id,
                 @definition_fingerprint);
@@ -2808,6 +2323,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
         command.Parameters.AddWithValue("workflow_input_content_type", request.WorkflowInputContentType);
         command.Parameters.AddWithValue("workflow_input_payload", request.WorkflowInputPayload);
         command.Parameters.AddWithValue("workflow_input_fingerprint", request.WorkflowInputFingerprint);
+        command.Parameters.Add("workflow_input_schema_digest", NpgsqlDbType.Text).Value =
+            (object?)request.Acceptance.Envelope.Route.WorkflowInputSchemaDigest ?? DBNull.Value;
         command.Parameters.AddWithValue(
             "state",
             (started is null ? InboxStartIntentState.Pending : InboxStartIntentState.Materialized).ToString());
@@ -2816,38 +2333,6 @@ internal sealed partial class PostgreSqlWorkflowStore :
         command.Parameters.Add("definition_fingerprint", NpgsqlDbType.Text).Value =
             (object?)started?.DefinitionFingerprint ?? DBNull.Value;
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task<bool> MarkPoisonedAsync(
-        OutboxRecordId outboxRecordId,
-        int dispatchAttempt,
-        string code,
-        string? detail,
-        CancellationToken cancellationToken)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(code);
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            update orcacore_outbox
-            set
-                state = @poisoned,
-                claimed_until = null,
-                poison_code = @poison_code,
-                poison_detail = @poison_detail
-            where outbox_record_id = @outbox_record_id
-              and state = @claimed and dispatch_attempt = @attempt and @attempt > 0;
-            """,
-            connection);
-        command.Parameters.AddWithValue("outbox_record_id", outboxRecordId.Value);
-        command.Parameters.AddWithValue("poisoned", OutboxRecordState.Poisoned.ToString());
-        command.Parameters.AddWithValue("claimed", OutboxRecordState.Claimed.ToString());
-        command.Parameters.AddWithValue("poison_code", code);
-        command.Parameters.Add("poison_detail", NpgsqlDbType.Text).Value = (object?)detail ?? DBNull.Value;
-
-        command.Parameters.AddWithValue("attempt", dispatchAttempt);
-        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
 
     private static async Task MarkStartIntentMaterializedAsync(
@@ -2889,7 +2374,11 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 operation.DefinitionId,
                 operation.DefinitionVersion,
                 operation.DefinitionFingerprint,
-                operation.InputFingerprint);
+                operation.InputFingerprint)
+            {
+                InputSchemaDigest = operation.InputSchemaDigest,
+                ContractDigest = operation.ContractDigest
+            };
             await MarkStartIntentMaterializedAsync(
                 connection,
                 transaction,
@@ -3042,6 +2531,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 """
                 update orcacore_inbox
                 set instance_id = @instance_id,
+                    revision = revision + 1,
                     route_key = @route_key
                 where event_id = @event_id
                   and state = @state
@@ -3065,11 +2555,9 @@ internal sealed partial class PostgreSqlWorkflowStore :
         }
     }
 
-    private async Task<IReadOnlyList<InstanceId>> LoadDefinitionFanoutTargetIdsAsync(
-        EventId eventId,
-        CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<InstanceId>> LoadTargetIdsAsync(NpgsqlConnection connection,
+        NpgsqlTransaction? transaction, EventId eventId, CancellationToken cancellationToken)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand(
             """
             select instance_id
@@ -3077,7 +2565,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             where event_id = @event_id
             order by instance_id;
             """,
-            connection);
+            connection, transaction);
         command.Parameters.AddWithValue("event_id", eventId.Value);
         var result = new List<InstanceId>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -3099,7 +2587,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 EventName.Create(envelope.EventName),
                 new EventContractVersion(envelope.EventContractVersion),
                 envelope.CorrelationId),
-            InboxRouteKinds.Correlation => InboxRouteKey.Correlation(
+            InboxRouteKinds.Correlation or InboxRouteKinds.Subscriptions => InboxRouteKey.Correlation(
                 envelope.Route.DefinitionId ?? throw new InvalidOperationException("A correlation inbox route requires a definition."),
                 EventName.Create(envelope.EventName),
                 new EventContractVersion(envelope.EventContractVersion),
@@ -3116,6 +2604,9 @@ internal sealed partial class PostgreSqlWorkflowStore :
     private static string InboxRouteStorageKey(InboxRouteKey route)
     {
         static string Encode(string value) => Convert.ToBase64String(Encoding.UTF8.GetBytes(value));
+
+        if (route.Kind == InboxRouteKinds.SubscriptionTarget)
+            return $"subscription-target|{route.InstanceId!.Value:D}|{route.DefinitionId!.Value:D}|{Encode(route.EventName.Value)}";
 
         return route.Kind == InboxRouteKinds.Direct
             ? $"{DirectRouteStoragePrefix}{route.InstanceId!.Value:D}|{route.EventContractVersion.Value}|" +
@@ -3234,37 +2725,6 @@ internal sealed partial class PostgreSqlWorkflowStore :
         }
     }
 
-    private static async Task ApplyInboxTargetPoisonOperationsAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
-        IEnumerable<InboxTargetPoisonWrite> operations,
-        CancellationToken cancellationToken)
-    {
-        foreach (var operation in operations)
-        {
-            await using var command = new NpgsqlCommand(
-                """
-                update orcacore_inbox
-                set state = @poisoned,
-                    poison_code = @poison_code,
-                    poison_detail = @poison_detail
-                where state = @received
-                  and route_kind = @direct_route_kind
-                  and route_instance_id = @instance_id;
-                """,
-                connection,
-                transaction);
-            command.Parameters.AddWithValue("poisoned", InboxRecordState.Poisoned.ToString());
-            command.Parameters.AddWithValue("received", InboxRecordState.Received.ToString());
-            command.Parameters.AddWithValue("direct_route_kind", InboxRouteKinds.Direct);
-            command.Parameters.AddWithValue("poison_code", operation.Code);
-            command.Parameters.Add("poison_detail", NpgsqlDbType.Text).Value =
-                (object?)operation.Detail ?? DBNull.Value;
-            command.Parameters.AddWithValue("instance_id", operation.InstanceId.Value);
-            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }
-    }
-
     private sealed record ExistingInboxIdentity(
         InstanceId? InstanceId,
         string EnvelopeFingerprint);
@@ -3285,14 +2745,16 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     definition_id,
                     definition_version,
                     definition_fingerprint,
-                    input_fingerprint)
+                    input_fingerprint,
+                    input_schema_digest, contract_digest)
                 values (
                     @idempotency_key,
                     @instance_id,
                     @definition_id,
                     @definition_version,
                     @definition_fingerprint,
-                    @input_fingerprint);
+                    @input_fingerprint,
+                    @input_schema_digest, @contract_digest);
                 """,
                 connection,
                 transaction);
@@ -3302,6 +2764,10 @@ internal sealed partial class PostgreSqlWorkflowStore :
             command.Parameters.AddWithValue("definition_version", operation.DefinitionVersion.Value);
             command.Parameters.AddWithValue("definition_fingerprint", operation.DefinitionFingerprint);
             command.Parameters.AddWithValue("input_fingerprint", operation.InputFingerprint);
+            command.Parameters.Add("input_schema_digest", NpgsqlDbType.Text).Value =
+                (object?)operation.InputSchemaDigest ?? DBNull.Value;
+            command.Parameters.Add("contract_digest", NpgsqlDbType.Text).Value =
+                (object?)operation.ContractDigest ?? DBNull.Value;
 
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -3326,7 +2792,12 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     state,
                     dag_run_owner,
                     recipient_host_id,
-                    dag_run_subscription_id)
+                    dag_run_subscription_id,
+                    worker_instance_id,
+                    worker_writer_key,
+                    enqueued_at,
+                    external_metadata,
+                    bound_destination)
                 values (
                     @outbox_record_id,
                     @instance_id,
@@ -3335,12 +2806,25 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     @state,
                     @dag_run_owner,
                     @recipient_host_id,
-                    @dag_run_subscription_id);
+                    @dag_run_subscription_id,
+                    @worker_instance_id,
+                    @worker_writer_key,
+                    @enqueued_at,
+                    @external_metadata,
+                    @destination);
                 """,
                 connection,
                 transaction);
             command.Parameters.AddWithValue("outbox_record_id", record.OutboxRecordId.Value);
             command.Parameters.AddWithValue("instance_id", instanceId.Value);
+            command.Parameters.Add("enqueued_at", NpgsqlDbType.TimestampTz).Value = (object?)record.WorkerEnqueuedAt?.ToUniversalTime() ?? DBNull.Value;
+            command.Parameters.Add("worker_instance_id", NpgsqlDbType.Uuid).Value = (object?)record.WorkerInstanceId ?? DBNull.Value;
+            command.Parameters.Add("worker_writer_key", NpgsqlDbType.Text).Value = (object?)record.WorkerWriterKey ?? DBNull.Value;
+            var external = record.Kind == OutboxKinds.WorkflowEvent;
+            if (external && record.FailureLimit <= 0)
+                throw new InvalidOperationException("External publications require a positive failure budget.");
+            Optional(command, "external_metadata", NpgsqlDbType.Text, external ? Metadata(record) : null);
+            Optional(command, "destination", NpgsqlDbType.Text, external ? record.Destination : null);
             command.Parameters.AddWithValue("kind", record.Kind);
             command.Parameters.AddWithValue("payload", record.Payload);
             command.Parameters.AddWithValue("state", OutboxRecordState.Pending.ToString());

@@ -280,20 +280,21 @@ definite cleanup or quarantine without waiting forever for token-ignoring bodies
 
 `WithStepTimeout` SHALL establish one absolute deadline before dispatch for a retry-policy attempt
 coordinate, including any uncertain host-loss redispatch under that coordinate. Durable mode SHALL
-persist that deadline; ephemeral mode SHALL retain it only for the in-memory run. Reaching the
+persist that deadline; ephemeral mode SHALL retain it only for the in-memory run. Subject to CR-030, reaching the
 deadline before a winning result wins the timeout race, fences and discards that attempt copy,
 and reports `StepAttemptTimeoutException`; a remaining retry
-keeps `StepOperationId`, commits the next `AttemptNumber`, and receives a new deadline. A timed-out
+keeps `StepOperationId`, commits the next `AttemptNumber`, and receives a new deadline only at dispatch admission. A timed-out
 body may
 continue physically if it ignores its token, retaining its physical step-throttle/transient slot
-until return, but it has no commit authority. Timeout uses runtime timers and `TimeProvider`, is
-not defined by Polly, and never proves protected external work stopped.
+until return, but it has no commit authority. Local scheduling uses runtime timers and `TimeProvider`. Durable elections use provider time
+under exclusion. Polly does not decide timeout. Timeout never proves external work stopped.
 
 Inside a durable lease scope, a timeout/ambiguous submit/recovered in-flight attempt moves the
 live lexical obligation to capacity-reserving `AmbiguousHeld` while retaining the same
 `StepOperationId`, `LeaseProtectionToken`, exact tickets, and units. A later retry SHALL NOT start
 in the same process until a token-ignoring prior body returns; host-loss recovery MAY redispatch
-the same attempt coordinate and identities because the old process body is gone. Retry success alone SHALL NOT erase
+the same attempt coordinate and identities only with trusted proof of return, process death
+or a resource fence excluding stale protected action under the retained token. Retry success alone SHALL NOT erase
 ambiguity. Ambiguous exit, exhaustion, cancellation, workflow deadline, forced termination, or
 abandonment transfers to `Quarantined` before progression, and only trusted stop/fence proof may
 release it.
@@ -309,7 +310,7 @@ count of physical CLR dispatches. Durable mode SHALL commit the operation ID, at
 optional absolute attempt deadline, and in-flight dispatch marker before dispatch. Uncertain
 host-loss replay reuses that same coordinate and deadline and MAY physically redispatch without consuming another attempt;
 only a committed retry transition increments the coordinate. If the persisted attempt deadline
-has expired during recovery, the runtime records that same attempt as timed out before dispatch
+has expired during recovery and no higher priority decision applies under CR-030, the runtime records that same attempt as timed out before dispatch
 and either commits the next retry coordinate or exhausts the existing budget. This remains true
 when `maxAttempts == 1`: uncertain redispatch reuses attempt one and never creates attempt two.
 Ephemeral mode uses the same public shape without claiming crash survival. `AttemptNumber` remains
@@ -351,12 +352,21 @@ The public `WorkflowInstanceStatus` set in both modes SHALL be `Pending`, `Runni
 `Completed`, `Failed`, `TimedOut`, `Cancelled`, and `Terminated` are immutable terminal states;
 v1 never reopens them. `Paused` and `Parked` are not first-release public statuses.
 
+At the serialized decision point both modes SHALL honor a prior final election through
+cleanup, then a due workflow deadline, termination, an accepted graceful request, a due
+step deadline and an eligible result, in that order. Equality is due. Cancellation suppresses
+an unelected step timeout even if overdue, and suppresses an already scheduled retry.
+A prior elected final failure stands. From `CancellationRequested` the permitted final
+transitions are `Cancelled`, `Terminated` and `TimedOut` (workflow deadline only).
+Retain the absolute workflow wake until final election. Persist any pending final decision
+with its exact cleanup intent before publishing one terminal status, fact and notice.
+
 ### CR-031 Terminal behavior is precise
 The behaviors of the terminal paths are:
 
 - **Cancellation request (graceful, both modes).** `RequestCancellationAsync` commits
   `CancellationRequested` when work remains, signals in-flight steps via `CancellationToken`,
-  cancels active runtime waits/timers, and eventually commits `Cancelled` once definite cleanup
+  cancels ordinary waits and timers, and subject to CR-030 and MG-010 commits `Cancelled` once definite cleanup
   or required `AmbiguousHeld -> Quarantined` lease transfer is recorded before progression.
   Repeated requests are idempotent.
 - **Terminate (forced, both modes).** Immediate operator stop: no cooperative wait for
@@ -398,25 +408,28 @@ observable.
 For a given `InstanceId`, committed state transitions SHALL appear in a single serial order.
 Concurrent commands/events/branch completions racing on one instance SHALL resolve into an
 outcome equivalent to some valid sequential ordering. This guarantee holds in both modes and
-across all features.
+across all features. Only the current owner selects fibers, authorizes dispatch and accepts outcomes.
+There may be no owner while idle. Owner identity is independent of thread affinity.
 
 ### CR-041 Enforcement layering
-- Ephemeral / single host: per-instance serialization primitive (lock or mailbox).
-- Durable: optimistic concurrency on the persisted version/epoch as the minimum
-  cross-provider correctness boundary (expected-version append in the event-driven core).
-- Future multi-node: optional per-instance execution lease layered on top.
-The enforcement mechanism is an implementation choice; the observable guarantee is not.
+Ephemeral execution SHALL use one process-local reader per active instance with atomic
+enqueue and retirement. Keep state and physical settlement pins alive across idle handoff.
+Durable execution SHALL additionally require provider-fenced ownership and expected
+version on advancement (DU-022). Neither reader may await user code or user cancellation
+callbacks while holding the decision turn. Control and return work SHALL remain serviceable
+when ordinary queues or dispatch slots are full. Yield after a bounded quantum.
 
 ### CR-042 Non-reentrancy by default
 While an instance is executing, new commands/events for the same instance SHALL be queued,
 retried, or rejected per explicit policy — never interleaved. Reentrancy, if ever offered,
-is a separate advanced feature.
+is a separate advanced feature. Control, deadline and return turns SHALL remain serviceable while
+a detached invocation is active. No other unfenced business invocation may enter that instance.
 
 ### CR-043 Atomic transitions
 Each accepted mutation SHALL commit atomically. Every attempt operates on a codec-detached copy;
 failed, timed-out, fenced, or late attempts MUST NOT partially advance observable state. Only
-one successful attempt owns the winning state/position commit. Concurrency conflicts SHALL
-produce retry, no-op, or rejection per explicit policy. After a crash, recovery restores the
+one successful attempt owns the winning state/position commit. A version conflict SHALL reload and revalidate the prepared decision without repeating author
+code solely due to the conflict. A stale owner must leave the driver. After a crash, recovery restores the
 last committed state plus the persisted operation/attempt coordinate and optional attempt
 deadline; an uncertain dispatch is replayed under CR-019 without inventing another retry attempt.
 
@@ -475,3 +488,13 @@ Compiler format 2 SHALL distinguish null (`null:`) from every non-null field. A 
 ### CR-005b Workflow input and state fidelity
 
 Before accepting an input or committing replacement state, the engine SHALL require that its declared fixed-codec representation survives reconstruction byte-for-byte. An unstable submission SHALL fail before start-key binding or instance creation. A lossy replacement produced by running code SHALL fail through its owning execution path before replacing committed state. [AC-328]
+
+### CR-080 Immutable role and schema binding in both modes
+
+Both compilers SHALL derive the same versioned, readable contract representation for equivalent roles. Record input, root state, output or explicit absence, branch/item/value roles and each path-specific wait, publication and subscription. Pin deployment nominal proofs per role (including family and concrete member types) separately from portable wire shapes. State revision is its schema digest pinned by the definition. The structural plan fingerprint retains its exclusions. Opaque semantics require a new authored version. Equal serialized bytes alone never establish type compatibility.
+
+Manifest format 1 SHALL use canonical UTF-8 JSON with deterministic field order, explicit null/absence, ordinal-sorted sets and maps, invariant integers, escaped UTF-16 code units and preserved authored and encoded member order. Include codec ID, primitive kind and width, collection representation, encoded names, nesting, enum values, requiredness, null representation, product converter formats and approved discriminators. Compare canonical bytes as well as SHA-256 at registration. Generated and reflection metadata SHALL agree. Reject missing metadata, unapproved polymorphism, cycles and omitted data before mutation. A shape is not authorization to reinterpret an old nominal binding.
+
+Each catalog SHALL bind a concrete event name and version to a single wire shape or explicit no-payload production. A signal-only wait claims no producer shape and grants no typed access. Static typed descriptors are trusted declarations. Dynamic waits SHALL bind the selected trusted descriptor and its nominal proof before consumption or parking. Event wire identity never depends on CLR names. Untrusted bytes cannot declare a contract. Incompatible wire changes require a new event version.
+
+Validate mode, host compatibility, structural and manifest conflicts before publishing any handle. Compare all duplicates within a staged batch. Reuse the existing typed registration conflict and report the first differing role/path and expected/actual schema digests without values. Reference lookup SHALL validate hidden binding identity as well as typed handle and plan. Verify before typed start, read and resume. Ephemeral keeps one local catalog for the host lifetime. No cross-process recovery is implied.

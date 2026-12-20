@@ -1,0 +1,159 @@
+using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Providers;
+
+namespace OrcaCore.Engine.Durable.Execution;
+
+// Only runtime decisions carry this scope. Never resolve a queued command's owner from the
+// reader thread. Capture at submission and explicitly restore around the command.
+internal sealed class DurableInstanceOwner : IAsyncDisposable
+{
+    private static readonly AsyncLocal<DurableInstanceOwner?> Slot = new();
+    private readonly CancellationTokenSource stopped = new();
+    private readonly Task renewal;
+    private readonly DurableCommandRuntime runtime;
+    private readonly InstanceId instance;
+    private volatile ExecutionGrant grant;
+    private int retired;
+    private int responsive = 1;
+
+    // One renewal per progress observation. A stalled selector cannot be kept
+    // alive indefinitely by a healthy timer thread. A supervised body can.
+    internal void Pulse() => Interlocked.Exchange(ref responsive, 1);
+
+    private DurableInstanceOwner(DurableCommandRuntime runtime, InstanceId instance, ExecutionGrant grant)
+    {
+        this.runtime = runtime;
+        this.instance = instance;
+        this.grant = grant;
+        renewal = RenewAsync(stopped.Token);
+    }
+
+    internal bool Retry { get; set; }
+    internal DispatchDecision? Decision { get; private set; }
+
+    internal IDisposable? Deciding(PhysicalDispatch? dispatch, bool timeout)
+    {
+        if (dispatch is null) return null;
+        Decision = new DispatchDecision(dispatch, timeout);
+        return new DecisionScope(this);
+    }
+
+    private sealed class DecisionScope(DurableInstanceOwner owner) : IDisposable
+    {
+        public void Dispose() => owner.Decision = null;
+    }
+    internal ExecutionGrant Grant => grant;
+    internal bool Retired => Volatile.Read(ref retired) != 0;
+    internal static DurableInstanceOwner? For(InstanceId instance) =>
+        Slot.Value is { } owner && owner.instance.Equals(instance) ? owner : null;
+
+    internal static async ValueTask<DurableInstanceOwner?> TryTakeAsync(DurableCommandRuntime runtime,
+        InstanceId instance, InstanceControl control, CancellationToken token, bool driving = false,
+        bool inboxHandoff = false)
+    {
+        var taken = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
+            // Definition-less callbacks can adopt an existing partition only for the
+            // matched inbox command. They cannot create a binding or run a definition.
+            (row, now) =>
+            {
+                // A foreign inbox observer has no authority here. Decide inside the
+                // provider lock without taking a grant or advancing the retry clock.
+                if (inboxHandoff && runtime.Partition is { } local && row.Partition is { } bound && local != bound)
+                    return null;
+                return (runtime.Partition ?? row.Partition) is { } partition
+                    ? row.Take(runtime.Boot, partition, now, control, driving) : null;
+            }, token).ConfigureAwait(false);
+        return taken is null ? null : new DurableInstanceOwner(runtime, instance, taken);
+    }
+
+    internal static async Task<T> WithinAsync<T>(DurableInstanceOwner? owner, Func<Task<T>> operation)
+    {
+        var previous = Slot.Value;
+        var previousGrant = GovernanceFence.Owner.Value;
+        GovernanceFence.Owner.Value = owner?.Grant;
+        Slot.Value = owner;
+        try { return await operation().ConfigureAwait(false); }
+        finally { Slot.Value = previous; GovernanceFence.Owner.Value = previousGrant; }
+    }
+
+    private async Task RenewAsync(CancellationToken token)
+    {
+        using var interval = new PeriodicTimer(TimeSpan.FromSeconds(10));
+        try
+        {
+            while (await interval.WaitForNextTickAsync(token).ConfigureAwait(false))
+            {
+                if (Interlocked.Exchange(ref responsive, 0) == 0) break;
+                var updated = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
+                    (row, now) => row.Renew(grant, now), token).ConfigureAwait(false);
+                if (updated is null) break;
+                grant = updated;
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+        catch (Exception) { /* Uncertain renewal permanently retires this owner. */ }
+        if (token.IsCancellationRequested) return;
+        Interlocked.Exchange(ref retired, 1);
+        runtime.RequestStepCancellation(instance, epoch: grant.Epoch);
+    }
+
+    internal async ValueTask<PhysicalDispatch?> BeginAsync(long generation, string operation, int attempt,
+        bool leased, DateTimeOffset? deadline, CancellationToken token)
+    {
+        if (Retired) return null;
+        var entry = new PhysicalDispatch(Guid.CreateVersion7(), grant, generation, operation, attempt, leased, deadline);
+        var allowed = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
+            (row, now) => row.Admit(entry, now), token).ConfigureAwait(false);
+        return allowed ? entry : null;
+    }
+
+    internal async Task WatchAsync(PhysicalDispatch entry, DurableCommandRuntime.StepCancellationScope step,
+        CancellationToken token)
+    {
+        using var interval = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await interval.WaitForNextTickAsync(token).ConfigureAwait(false))
+            {
+                var state = await runtime.Authority!.UpdateAuthorityAsync(instance.Value, (row, now) =>
+                    (Live: row.ObserveActivity(entry, now), Owner: row.Owns(entry.Grant, now),
+                     Graceful: row.Control == InstanceControl.Cancellation, row.Terminal, Current: row.IsCurrent(entry)),
+                    token).ConfigureAwait(false);
+                if (state.Current && state.Owner && state.Live && !state.Terminal) Pulse();
+                if (!state.Owner || !state.Live || state.Terminal)
+                    step.RequestOperatorCancellation(forced: state.Terminal || !state.Graceful);
+                if (!state.Live) return;
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error) { step.SignalActivity(error); }
+    }
+
+    internal async Task ReturnedAsync(PhysicalDispatch entry)
+    {
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                var recorded = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
+                    (row, now) => row.RecordReturn(entry, now), CancellationToken.None).ConfigureAwait(false);
+                if (!recorded) throw new InvalidOperationException("Physical dispatch identity mismatch.");
+                return;
+            }
+            catch (Exception) when (i < 2)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100), CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await stopped.CancelAsync().ConfigureAwait(false);
+        await renewal.ConfigureAwait(false);
+        stopped.Dispose();
+        if (Interlocked.Exchange(ref retired, 1) != 0) return;
+        await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
+            (row, now) => row.Release(grant, now, Retry), CancellationToken.None).ConfigureAwait(false);
+    }
+}

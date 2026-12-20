@@ -2,6 +2,7 @@ using OrcaCore.Engine.Durable.Outbox;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using OrcaCore.Abstractions.Diagnostics;
+using OrcaCore.Core.Concurrency;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Primitives;
@@ -58,7 +59,7 @@ internal sealed class DurableCommandProcessor
         resourcePoolStore = runtime.ResourcePoolStore;
         commitPipeline = new DurableCommitPipeline(
             eventStore,
-            new DurableCommitMaterializer(),
+            new DurableCommitMaterializer(() => Definitions?.Contracts is not null),
             new DurableResourcePoolCommitEffects(resourcePoolStore), runtime.Admissions.ObserveTerminal);
         inboxStore = eventStore as IWorkflowInboxStore;
         startIdempotencyStore = eventStore as IWorkflowStartIdempotencyStore;
@@ -66,10 +67,18 @@ internal sealed class DurableCommandProcessor
 
     internal Definitions.DurableDefinitionRegistry? Definitions { get; init; }
 
+    internal TimeProvider? DeadlineClock { get; init; }
+
+    internal ValueTask<DateTimeOffset> DecisionTimeAsync(DateTimeOffset fallback, CancellationToken token) =>
+        DeadlineClock == TimeProvider.System && runtime.Authority is { } authority
+            ? authority.UtcNowAsync(token)
+            : ValueTask.FromResult(DeadlineClock?.GetUtcNow() ?? fallback);
+
     internal int ActiveLaneCount => runtime.ActiveLaneCount;
 
     internal DurableAdmissionWitnesses Admissions => runtime.Admissions;
 
+    internal DurableCommandRuntime Runtime => runtime;
     internal IWorkflowEventStore EventStore => eventStore;
 
     internal IDurableResourceLeaseCertificationGate LeaseCertificationGate { get; init; } =
@@ -85,6 +94,9 @@ internal sealed class DurableCommandProcessor
     internal async ValueTask<bool> HasRunningStepAsync(InstanceId instanceId, CancellationToken token)
     {
         if (runtime.HasRunningStep(instanceId)) return true;
+        if (runtime.Authority is { } authority)
+            return await authority.UpdateAuthorityAsync(instanceId.Value,
+                (row, now) => row.IsActive(now), token).ConfigureAwait(false);
         if (TryEnterActivity is null) return false;
         await using var probe = await TryEnterActivity(instanceId, static _ => { }, token).ConfigureAwait(false);
         return probe is null;
@@ -260,7 +272,10 @@ internal sealed class DurableCommandProcessor
         ArgumentNullException.ThrowIfNull(command);
         return RunInLaneAsync(
             command.InstanceId,
-            aggregate => aggregate.DecideStart(command),
+            async (aggregate, token) => aggregate.DecideStart(command with
+            {
+                RequestedAt = await DecisionTimeAsync(command.RequestedAt, token).ConfigureAwait(false)
+            }, Definitions?.ResolvePlan(command.DefinitionId, command.DefinitionVersion)?.WorkflowTimeout),
             cancellationToken,
             commandType: nameof(StartWorkflowCommand));
     }
@@ -375,7 +390,7 @@ internal sealed class DurableCommandProcessor
         ArgumentNullException.ThrowIfNull(command);
         return RunInLaneAsync(
             command.InstanceId,
-            aggregate => aggregate.DecideWaitRegistered(command),
+            aggregate => aggregate.DecideWaitRegistered(command) with { WaitContract = command.WaitContract },
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion);
     }
@@ -410,7 +425,21 @@ internal sealed class DurableCommandProcessor
         ArgumentNullException.ThrowIfNull(command);
         return RunInLaneAsync(
             command.InstanceId,
-            aggregate => aggregate.DecideTimerFired(command),
+            async (aggregate, token) =>
+            {
+                if (aggregate.TimerState.FindActive(command.TimerId) is { } timer)
+                {
+                    var expired = await ElectExpiredWorkflowAsync(
+                        aggregate, command.CommandId, command.RequestedAt, token).ConfigureAwait(false);
+                    if (expired is not null) return expired;
+                    var now = await DecisionTimeAsync(command.RequestedAt, token).ConfigureAwait(false);
+                    if (now < timer.FireAt)
+                        return DurableDecision.Empty with { DeferredReason = "The timer is not due." };
+                    return aggregate.DecideTimerFired(command with { RequestedAt = now });
+                }
+
+                return DurableDecision.Empty;
+            },
             cancellationToken);
     }
 
@@ -571,6 +600,14 @@ internal sealed class DurableCommandProcessor
                         return DurableDecision.Empty;
                     }
 
+                    var expired = await ElectExpiredWorkflowAsync(
+                        aggregate, command.CommandId, command.RequestedAt, token).ConfigureAwait(false);
+                    if (expired is not null)
+                    {
+                        disposition = DurableLifecycleDisposition.AlreadyTerminal;
+                        return expired;
+                    }
+
                     if (aggregate.Status == WorkflowStatus.CancellationRequested)
                     {
                         disposition = DurableLifecycleDisposition.CancellationAlreadyRequested;
@@ -587,7 +624,21 @@ internal sealed class DurableCommandProcessor
                     return new DurableDecision(decision.Events, DurableLifecycleCommandHandler.CreateEnvelopeCheckpoint(
                         aggregate, command.InstanceId, decision.Events, payload, aggregate.LastStepPath));
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, control: InstanceControl.Cancellation).ConfigureAwait(false);
+
+            if (result.Outcome == DurableCommandOutcome.Conflict)
+            {
+                // Only a published fact can answer a duplicate. The intent itself
+                // may still be held by a worker between registration and append.
+                var current = await aggregateLoader.LoadAsync(command.InstanceId, cancellationToken).ConfigureAwait(false);
+                if (current.IsTerminal || current.Status == WorkflowStatus.CancellationRequested)
+                    return new DurableCommandResult(DurableCommandOutcome.NoOp, null, current.StreamVersion)
+                    {
+                        LifecycleDisposition = current.IsTerminal
+                            ? DurableLifecycleDisposition.AlreadyTerminal
+                            : DurableLifecycleDisposition.CancellationAlreadyRequested
+                    };
+            }
 
             if (result.Outcome == DurableCommandOutcome.Conflict &&
                 attempt < LifecycleConflictRetryLimit)
@@ -619,7 +670,8 @@ internal sealed class DurableCommandProcessor
     internal Task<DurableCommandResult> FinalizeCancellationAsync(
         InstanceId instanceId,
         DateTimeOffset requestedAt,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool physicalReturnPending = false)
     {
         return RunInLaneAsync(
             instanceId,
@@ -629,6 +681,12 @@ internal sealed class DurableCommandProcessor
                 {
                     return DurableDecision.Empty;
                 }
+
+                var expired = await ElectExpiredWorkflowAsync(
+                    aggregate, CommandId.New(), requestedAt, token).ConfigureAwait(false);
+                if (expired is not null) return expired;
+                if (physicalReturnPending)
+                    return DurableDecision.Empty with { DeferredReason = "A cooperative step is still returning." };
 
                 return aggregate.DecideTerminalLifecycle(
                     await CreateTerminalLifecycleCommandAsync(
@@ -655,7 +713,9 @@ internal sealed class DurableCommandProcessor
         ArgumentNullException.ThrowIfNull(command);
         return RunInLaneAsync(
             command.InstanceId,
-            aggregate => aggregate.DecideDeliverEvent(command),
+            aggregate => aggregate.DecideDeliverEvent(command,
+                inboxMatch?.PendingEvent?.Route is { Kind: InboxRouteKinds.SubscriptionTarget } shared
+                    ? shared.EventName.Value : null),
             cancellationToken,
             new DurableInboxDelivery(
                 command.Envelope.EventId,
@@ -691,6 +751,46 @@ internal sealed class DurableCommandProcessor
             expectedVersion: command.ExpectedStreamVersion);
     }
 
+    internal Task<DurableCommandResult> ExpireWorkflowAsync(
+        InstanceId instanceId, DateTimeOffset observedAt, CancellationToken token) =>
+        RunInLaneAsync(instanceId, async (aggregate, ct) =>
+            await ElectExpiredWorkflowAsync(aggregate, CommandId.New(), observedAt, ct).ConfigureAwait(false)
+                ?? DurableDecision.Empty, token);
+
+    // A stop can race the deadline wake, including after the wake was consumed by a
+    // previous worker. Re-read the persisted deadline inside the serialized decision.
+    private async Task<DurableDecision?> ElectExpiredWorkflowAsync(
+        DurableWorkflowAggregate aggregate, CommandId commandId, DateTimeOffset requestedAt, CancellationToken token)
+    {
+        if (aggregate.IsTerminal) return null;
+        var checkpoint = await eventStore.LoadCheckpointAsync(aggregate.InstanceId, token).ConfigureAwait(false);
+        // Init can outlive its owner before the first checkpoint or timer exists.
+        // The original absolute deadline must be readable without installing the definition.
+        var due = aggregate.StartWorkflowDeadline;
+        if (checkpoint.HasValue)
+        {
+            if (checkpoint.Value.ContentType != DurableExecutionEnvelopeV2.ContentType) return null;
+            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
+            if (DurableCommitMaterializer.HasPendingFailure(envelope))
+                return DurableDecision.Empty with { DeferredReason = "The elected failure is awaiting release evidence." };
+            due = envelope.WorkflowDeadline;
+        }
+        if (due is not { } deadline) return null;
+
+        var now = await DecisionTimeAsync(requestedAt, token).ConfigureAwait(false);
+        if (InstanceDecisionOrder.Elect(false, now >= deadline, false, false, false) != InstanceDecision.WorkflowTimeout)
+            return null;
+
+        var cleanup = await CreateTerminalLifecycleCommandAsync(
+            commandId, aggregate.InstanceId, now, WorkflowStatus.TimedOut, token).ConfigureAwait(false);
+        var error = Internal.DurableContractAdapter.WorkflowDeadline(deadline);
+        return await DecideTimeoutAsync(aggregate, new DurableTimeoutCommand(
+            commandId, aggregate.InstanceId, now, $"{error.Code}: {error.Message}", cleanup.Envelope)
+        {
+            QueuedResourceCancellations = cleanup.QueuedResourceCancellations
+        }, token).ConfigureAwait(false);
+    }
+
     internal Task<DurableCommandResult> ProcessAsync(
         DurableTimeoutCommand command,
         CancellationToken cancellationToken)
@@ -698,39 +798,42 @@ internal sealed class DurableCommandProcessor
         ArgumentNullException.ThrowIfNull(command);
         return RunInLaneAsync(
             command.InstanceId,
-            async (aggregate, token) =>
-            {
-                if (aggregate.IsTerminal || resourcePoolStore is not IScopedReservationCloser closer ||
-                    command.Envelope?.ContentType != DurableExecutionEnvelopeV2.ContentType)
-                    return aggregate.DecideTimeout(command);
-
-                // A durable, elapsed instance deadline remains due across a failed
-                // workflow append. Reuse the exact cancellation receipt on retry.
-                var envelope = DurableExecutionEnvelopeV2.Deserialize(command.Envelope.Payload);
-                var obligations = envelope.OwnedObligations.ToArray();
-                var cancelled = new List<DurableQueuedResourceCancellation>();
-                for (var i = 0; i < obligations.Length; i++)
-                {
-                    var row = obligations[i];
-                    if (row.Kind != DurableOwnedObligationKind.Resource ||
-                        row.LeasePhase is not ("Queued" or "PendingCommit") ||
-                        row.HolderKey is null || row.ProtectionToken is null) continue;
-                    if (!await closer.CancelQueuedAsync(
-                            new ResourcePoolReleaseRequest(command.InstanceId, row.HolderKey, command.RequestedAt),
-                            LeaseProtectionToken.Parse(row.ProtectionToken), token).ConfigureAwait(false)) continue;
-                    obligations[i] = row with { LeasePhase = nameof(Driver.DurableLeaseObligationPhase.CancelledBeforeGrant) };
-                    cancelled.Add(new DurableQueuedResourceCancellation(row.HolderKey, new FiberId(row.FiberId),
-                        row.ScopeId is null ? null : new ScopeId(row.ScopeId)));
-                }
-
-                return aggregate.DecideTimeout(cancelled.Count == 0 ? command : command with
-                {
-                    Envelope = envelope with { OwnedObligations = obligations },
-                    QueuedResourceCancellations = cancelled
-                });
-            },
+            (aggregate, token) => DecideTimeoutAsync(aggregate, command, token),
             cancellationToken,
             expectedVersion: command.ExpectedStreamVersion);
+    }
+
+    private async Task<DurableDecision> DecideTimeoutAsync(
+        DurableWorkflowAggregate aggregate, DurableTimeoutCommand command, CancellationToken token)
+    {
+        if (aggregate.IsTerminal || resourcePoolStore is not IScopedReservationCloser closer ||
+            command.Envelope?.ContentType != DurableExecutionEnvelopeV2.ContentType)
+            return aggregate.DecideTimeout(command);
+
+        // A durable, elapsed instance deadline remains due across a failed
+        // workflow append. Reuse the exact cancellation receipt on retry.
+        var envelope = DurableExecutionEnvelopeV2.Deserialize(command.Envelope.Payload);
+        var obligations = envelope.OwnedObligations.ToArray();
+        var cancelled = new List<DurableQueuedResourceCancellation>();
+        for (var i = 0; i < obligations.Length; i++)
+        {
+            var row = obligations[i];
+            if (row.Kind != DurableOwnedObligationKind.Resource ||
+                row.LeasePhase is not ("Queued" or "PendingCommit") ||
+                row.HolderKey is null || row.ProtectionToken is null) continue;
+            if (!await closer.CancelQueuedAsync(
+                    new ResourcePoolReleaseRequest(command.InstanceId, row.HolderKey, command.RequestedAt),
+                    LeaseProtectionToken.Parse(row.ProtectionToken), token).ConfigureAwait(false)) continue;
+            obligations[i] = row with { LeasePhase = nameof(Driver.DurableLeaseObligationPhase.CancelledBeforeGrant) };
+            cancelled.Add(new DurableQueuedResourceCancellation(row.HolderKey, new FiberId(row.FiberId),
+                row.ScopeId is null ? null : new ScopeId(row.ScopeId)));
+        }
+
+        return aggregate.DecideTimeout(cancelled.Count == 0 ? command : command with
+        {
+            Envelope = envelope with { OwnedObligations = obligations },
+            QueuedResourceCancellations = cancelled
+        });
     }
 
     public async Task<DurableCommandResult> ProcessAsync(
@@ -751,6 +854,14 @@ internal sealed class DurableCommandProcessor
                         return DurableDecision.Empty;
                     }
 
+                    var expired = await ElectExpiredWorkflowAsync(
+                        aggregate, command.CommandId, command.RequestedAt, token).ConfigureAwait(false);
+                    if (expired is not null)
+                    {
+                        disposition = DurableLifecycleDisposition.AlreadyTerminal;
+                        return expired;
+                    }
+
                     disposition = DurableLifecycleDisposition.Terminated;
                     return aggregate.DecideTerminalLifecycle(
                         await CreateTerminalLifecycleCommandAsync(
@@ -761,17 +872,12 @@ internal sealed class DurableCommandProcessor
                                 token)
                             .ConfigureAwait(false));
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, control: InstanceControl.Termination).ConfigureAwait(false);
 
             if (result.Outcome == DurableCommandOutcome.Conflict &&
                 attempt < LifecycleConflictRetryLimit)
             {
                 continue;
-            }
-
-            if (result.Outcome == DurableCommandOutcome.Committed)
-            {
-                runtime.RequestStepCancellation(command.InstanceId);
             }
 
             return result with { LifecycleDisposition = disposition };
@@ -855,7 +961,7 @@ internal sealed class DurableCommandProcessor
 
         var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
         var binding = envelope.PlanBinding;
-        var executor = Definitions?.ResolveExecutor(binding.DefinitionId, binding.DefinitionVersion, binding.PlanFingerprint);
+        var executor = Definitions?.ResolveExecutor(binding.DefinitionId, binding.DefinitionVersion, binding.PlanFingerprint, binding.ContractDigest);
         var preserveHolderKeys = new HashSet<string>(StringComparer.Ordinal);
         var queuedCancellations = new List<DurableQueuedResourceCancellation>();
         var obligations = envelope.OwnedObligations
@@ -884,7 +990,10 @@ internal sealed class DurableCommandProcessor
                     return obligation;
                 }
 
-                if (status == WorkflowStatus.Cancelled && executor?.IsWaitOnlyLease(envelope, obligation) == true)
+                if (status == WorkflowStatus.Cancelled &&
+                    (executor?.IsWaitOnlyLease(envelope, obligation) == true ||
+                     executor is null && Definitions?.Contracts?.Set is { } contracts &&
+                     DurableWaitPayloadProof.CanReleaseWaitOnlyLease(contracts, checkpoint.Value, envelope, obligation)))
                     return obligation with
                     {
                         LeasePhase = nameof(Driver.DurableLeaseObligationPhase.Released),
@@ -935,7 +1044,8 @@ internal sealed class DurableCommandProcessor
         string commandType = "DurableCommand",
         StreamVersion? expectedVersion = null,
         WorkflowRuntimeTelemetryContext? telemetryContext = null,
-        DurableLifecyclePublicationContext? lifecycleContext = null)
+        DurableLifecyclePublicationContext? lifecycleContext = null,
+        InstanceControl control = InstanceControl.None)
     {
         return await runtime.RunAsync(
             instanceId,
@@ -948,7 +1058,7 @@ internal sealed class DurableCommandProcessor
                 expectedVersion,
                 telemetryContext,
                 lifecycleContext),
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken, control, inboxHandoff: inboxDelivery is not null).ConfigureAwait(false);
     }
 
     private async Task<DurableCommandResult> ProcessCoreAsync(
@@ -1006,7 +1116,8 @@ internal sealed class DurableCommandProcessor
             }
 
             // Stage 2: load and guard the optimistic stream version.
-            var aggregate = await aggregateLoader.LoadAsync(instanceId, cancellationToken).ConfigureAwait(false);
+            var loaded = await aggregateLoader.LoadCommandStateAsync(instanceId, cancellationToken).ConfigureAwait(false);
+            var aggregate = loaded.Aggregate;
             if (aggregate.IsTerminal) runtime.Admissions.ObserveTerminal(instanceId);
             if (GuardExpectedVersion(aggregate, expectedVersion) is { } conflictResult)
             {
@@ -1024,6 +1135,39 @@ internal sealed class DurableCommandProcessor
             // Stage 3: decide and commit (one atomic durable commit per command).
             var activeWaitsById = aggregate.Snapshot.ActiveWaits.ToDictionary(wait => wait.WaitId);
             var decision = await decide(aggregate, cancellationToken).ConfigureAwait(false);
+
+            if (inboxDelivery is not null && Definitions?.Contracts is not null &&
+                decision.Events.OfType<WorkflowWaitMatchedEvent>().FirstOrDefault() is { } matched &&
+                !DurableWaitPayloadProof.CanMatch(Definitions, loaded, matched, inboxDelivery.Envelope))
+                return await CompleteWithoutCommitAsync(instanceId,
+                    new DurableCommandResult(DurableCommandOutcome.Conflict,
+                        "No matching reader for the persisted wait proof.", aggregate.StreamVersion),
+                    inboxDelivery.EventId, commandType, stopwatch, activity, inboxDuplicate: false, cancellationToken)
+                    .ConfigureAwait(false);
+
+            if (decision.DeferredReason is { } reason)
+                return await CompleteWithoutCommitAsync(instanceId,
+                    new DurableCommandResult(DurableCommandOutcome.Conflict, reason, aggregate.StreamVersion),
+                    inboxDelivery?.EventId, commandType, stopwatch, activity, inboxDuplicate: false, cancellationToken)
+                    .ConfigureAwait(false);
+
+            // A selector, merge or serialization can span the deadline even when
+            // the turn began in budget. Fence the prepared command and reload the
+            // last committed state for timeout. The store repeats this at append.
+            if (expectedVersion is not null && decision.Events.FirstOrDefault() is { } first &&
+                !decision.Events.OfType<WorkflowTerminalEvent>().Any(e => e.Status == WorkflowStatus.TimedOut) &&
+                aggregate.TimerState.ActiveTimers.FirstOrDefault(t => t.WakeupName == DurableTimerState.WorkflowDeadlineWakeup)
+                    is { } wake &&
+                wake.FireAt <= await DecisionTimeAsync(first.OccurredAt, cancellationToken).ConfigureAwait(false))
+            {
+                var persisted = await eventStore.LoadCheckpointAsync(instanceId, cancellationToken).ConfigureAwait(false);
+                if (persisted.HasValue && persisted.Value.ContentType == DurableExecutionEnvelopeV2.ContentType &&
+                    !DurableCommitMaterializer.HasPendingFailure(DurableExecutionEnvelopeV2.Deserialize(persisted.Value.Payload)))
+                    return await CompleteWithoutCommitAsync(instanceId,
+                        new DurableCommandResult(DurableCommandOutcome.Conflict, "A workflow deadline is due.", aggregate.StreamVersion),
+                        inboxDelivery?.EventId, commandType, stopwatch, activity, inboxDuplicate: false, cancellationToken)
+                        .ConfigureAwait(false);
+            }
 
             var providerCommitAttempted = HasProviderCommit(decision, inboxDelivery);
             var providerName = DurableCommandTelemetry.ProviderName(eventStore);
@@ -1057,6 +1201,9 @@ internal sealed class DurableCommandProcessor
                     cancellationToken).ConfigureAwait(false);
                 throw;
             }
+            if (result.Outcome == DurableCommandOutcome.Committed && decision.Events.Any(
+                    entry => entry is WorkflowTerminalEvent { Status: WorkflowStatus.TimedOut or WorkflowStatus.Terminated }))
+                runtime.RequestStepCancellation(instanceId, forced: true);
             providerCommitStopwatch.Stop();
             stopwatch.Stop();
             activity?.SetTag(OrcaCoreDiagnostics.CommandOutcomeKey, result.Outcome.ToString());

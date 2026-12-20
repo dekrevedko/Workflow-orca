@@ -1,0 +1,51 @@
+// Compile against OrcaCore.dll alone. NEGATIVE enables the intentional misuse cases.
+#nullable enable
+using OrcaCore;
+using System;
+using System.Collections.Generic;
+
+internal static class SubscriptionConsumer
+{
+    private interface IChange;
+    private sealed record Payment(int Amount) : IChange;
+    private sealed record Cancellation(string Reason) : IChange;
+
+    internal static void Build(EventEnvelope envelope, ActiveWaitSnapshot wait, DefinitionId id)
+    {
+        var paid = WorkflowEventContract<Payment>.Create(EventName.Create("paid"), EventContractVersion.Initial);
+        var cancelled = WorkflowEventContract<Cancellation>.Create(EventName.Create("cancelled"), EventContractVersion.Initial);
+        var family = WorkflowSubscription<IChange>.For(EventName.Create("invoice"), paid).Or(cancelled);
+        var single = WorkflowSubscription<Payment>.For(EventName.Create("one"), paid);
+        var key = CorrelationId.Create("1");
+        var limit = TimeSpan.FromSeconds(5);
+        var signal = WorkflowEventContract.Create(EventName.Create("signal"), EventContractVersion.Initial);
+        _ = Workflow.Ephemeral<int>(id, DefinitionVersion.Initial).Init<int>(n => n)
+            .Subscribe(single).Wait(single, limit).If(_ => true, b => b.Wait(single))
+            .Wait(signal, _ => key).Wait(paid, _ => key, limit).End().Build();
+        _ = Workflow.Durable<int>(id, DefinitionVersion.Initial).Init<int>(n => n)
+            .Subscribe(family, _ => key).Wait(family).While(_ => true, b => b.Wait(family, limit))
+            .Wait(paid, _ => key).Wait(signal, _ => key, limit).End().Build();
+        WorkflowEventRoute shared = new WorkflowEventRoute.Subscriptions();
+        WorkflowEventRoute reply = new WorkflowEventRoute.Subscriptions(id);
+        WorkflowEventContract? exact = wait.EventContract;
+        CorrelationId? filter = wait.CorrelationId;
+        EventName? name = wait.SubscriptionName;
+        IReadOnlyList<WorkflowEventContract> members = wait.SubscriptionContracts;
+        IChange change = envelope.GetPayload(family);
+        Payment payment = envelope.GetPayload(paid);
+#if NEGATIVE
+        _ = WorkflowSubscription<IChange>.For(family.Name, signal);
+        _ = WorkflowSubscription<Payment>.For(single.Name, cancelled);
+        _ = family.Or(WorkflowEventContract<int>.Create(family.Name, EventContractVersion.Initial));
+        _ = (WorkflowEventContract)family;
+        _ = (WorkflowSubscription<Payment>)family;
+        Payment narrow = envelope.GetPayload(family);
+        _ = new StepResult.WaitForEvent(family, key);
+        _ = Workflow.Durable<int>(id, DefinitionVersion.Initial).Init<int>(n => n)
+            .If(_ => true, b => b.Subscribe(family));
+        _ = Workflow.Ephemeral<int>(id, DefinitionVersion.Initial).Subscribe(family);
+        _ = Workflow.Durable<int>(id, DefinitionVersion.Initial).Init<int>(n => n)
+            .Wait(family, _ => key);
+#endif
+    }
+}

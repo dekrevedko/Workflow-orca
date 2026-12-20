@@ -59,7 +59,10 @@ public static partial class ResourceOwnershipCertification
             Assert.Equal(f.Original.Select(t => t.TicketId), retained.Select(t => t.TicketId));
             Assert.True(retained.Single(t => t.PoolName == "X").ReviewMarked);
             Assert.False(retained.Single(t => t.PoolName == "Y").ReviewMarked);
-            var confirmed = await f.Ownership.ConfirmOwnershipAsync(f.Owner, f.Checkpoint.StreamVersion.Value, f.Original, ct);
+            // The old writer dropped proof. Only the current workflow owner can
+            // re-confirm it. Preserve the exact old binary and all history checks.
+            var confirmed = await InstanceOwnerTests.UnderGrantAsync(f.Events, f.Instance, () =>
+                f.Ownership.ConfirmOwnershipAsync(f.Owner, f.Checkpoint.StreamVersion.Value, f.Original, ct).AsTask(), ct);
             Assert.NotNull(confirmed); Assert.True(confirmed.Created);
             Assert.Equal(written.Version + 1, confirmed.Proof.Position.Version);
             Assert.True(confirmed.Proof.Position.Version > originalConfirmation.GovernanceVersion);

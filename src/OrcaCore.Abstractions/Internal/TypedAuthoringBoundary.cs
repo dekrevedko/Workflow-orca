@@ -53,6 +53,14 @@ internal interface ITypedAuthoringOperations
         Func<ReadOnlyStateSnapshot<TState>, bool> condition,
         Action<AuthoringKernelHandle> body);
 
+    void Subscribe<TInput, TState>(
+        AuthoringKernelHandle handle,
+        SubscriptionBinding binding,
+        Func<ReadOnlyStateSnapshot<TState>, CorrelationId>? correlation);
+
+    void WaitForSubscription<TInput, TState>(
+        AuthoringKernelHandle handle, SubscriptionBinding binding, TimeSpan? timeout);
+
     void Wait<TInput, TState, TResult>(
         AuthoringKernelHandle handle,
         WorkflowEventContract eventContract,

@@ -3,19 +3,14 @@
 Define wait registration, event delivery, correlation, buffering, and deduplication semantics shared by OrcaCore orchestration flows.
 ## Requirements
 ### Requirement: Waits match by declared event identity and correlation
-The runtime SHALL register structural and dynamic waits against an explicit payloadless or typed
-`WorkflowEventContract` descriptor plus `CorrelationId`. Matching SHALL use exact ordinal contract
-name/version and correlation identity. A typed resumed payload SHALL materialize only through the
-same compatible descriptor and the fixed workflow value codec; CLR type names, assembly names,
-serializer metadata, broker destinations, attributes, and runtime discovery SHALL NOT become event
-identity.
+Exclusive structural and dynamic waits SHALL use a payloadless or typed `WorkflowEventContract` and `CorrelationId`. Exclusive matching SHALL use exact ordinal name, version and correlation. Subscription waits SHALL match a pinned concrete member and optional resolved correlation filter. Typed resumes SHALL use that compatible descriptor and the fixed workflow codec. CLR and assembly names, serializer metadata, broker destinations, attributes and discovery SHALL NOT define event identity.
 
 #### Scenario: Matching external event arrives
 - **WHEN** an accepted event has the expected contract name/version and correlation for a waiting instance
 - **THEN** the owning wait is consumed once and the workflow resumes with descriptor-checked access to its detached payload
 
 #### Scenario: A correlation pair would become ambiguous
-- **WHEN** a second active wait would use the same `(DefinitionId, event contract, CorrelationId)` as an existing active wait
+- **WHEN** a second active exclusive wait would use the same `(DefinitionId, event contract, CorrelationId)` as an existing active exclusive wait
 - **THEN** registration fails with `AmbiguousWaitRegistrationException` before the second wait parks
 
 ### Requirement: Out-of-order events can be buffered and later consumed
@@ -65,7 +60,7 @@ including fanout targets, SHALL commit at most one workflow transition.
 ### Requirement: Event routing supports direct, correlation, and fanout targeting
 `WorkflowInboundEvent` SHALL carry exactly one closed self-routing `WorkflowEventRoute`: direct
 `InstanceId`; correlation within one `DefinitionId`; committed-snapshot fanout within one
-`DefinitionId`; or exact-definition start-or-deliver containing `DefinitionId`,
+`DefinitionId`; subscriptions with an optional exclusive reply definition; or exact-definition start-or-deliver containing `DefinitionId`,
 `DefinitionVersion`, `StartIdempotencyKey`, and fixed-codec workflow input distinct from the event
 payload.
 
@@ -141,6 +136,56 @@ continuation handoff without loading workflow definitions or executing workflow 
 - **WHEN** a callback-only ingress process owns no workflow catalog or engine and accepts an event for later definition-owned work
 - **THEN** provider state retains the event and handoff until a compatible definition-owning host materializes or resumes it without upstream redelivery
 
-#### Scenario: Definition is unavailable after acceptance
-- **WHEN** a definition-owning pump cannot resolve the exact accepted definition/version/fingerprint
-- **THEN** it records observable poison against the already owned event or start intent rather than silently deleting it or changing the broker acknowledgement result
+#### Scenario: Local absence differs from durable incompatibility
+- **WHEN** a worker cannot resolve the accepted version or a required reader locally
+- **THEN** it SHALL leave the handoff eligible without failure charge, even if it knows a different version of the same definition
+- **AND** only proven irrecoverable incompatibility may poison the affected delivery or start intent without changing the acknowledgement
+
+### Requirement: Shared membership and exclusive replies are separate
+The subscription route SHALL capture matching declarations at first acceptance by exact approved member identity and optional exact correlation. It MAY include one separate exclusive reply for a named definition. All versions of that reply definition SHALL be excluded from the shared set. Declaration membership SHALL never create an exclusive index entry. A matching DefinitionFanout target copy SHALL belong to the matching shared declaration. Otherwise ordinary fanout eligibility applies.
+
+#### Scenario: Several jobs already wait for a recall
+- **WHEN** four current subscribed jobs wait on the same recall key and a fifth starts after the broadcast
+- **THEN** the first four can progress independently, the fifth is excluded on retry, and ordinary invoice reply uniqueness is unchanged
+
+#### Scenario: One reply and two observers
+- **WHEN** the shared route names a reply definition and two other definitions have matching observers before the exclusive wait is installed
+- **THEN** each observer obtains one delivery and a later matching invoice can claim the reserved reply once without reaccepting the envelope
+
+### Requirement: Matching and cancellation serialize per target
+Both engines SHALL restrict candidate routes before oldest-eligible selection. Each occurrence SHALL have one winning match or control decision, preserve first-step payload lifetime and leave losing accepted signals observable. Ephemeral SHALL serialize per-target deduplication and matching on its owner, retain the locally frozen set for retry within retention and make no cross-process promise.
+
+#### Scenario: A reply precedes an older or newer broadcast
+- **WHEN** a shared wait has an eligible copy and a different pending direct reply
+- **THEN** only its copy can satisfy that shared wait and the reply remains available for its intended receiver
+
+#### Scenario: A callback races repeated delivery
+- **WHEN** simultaneous same-ID events carry equal or changed cause during a repeated wait
+- **THEN** one fingerprint wins, the other deliveries classify as duplicate or conflict, and none consumes the next wait
+
+### Requirement: Failed event deliveries are classified independently
+Durable SHALL classify each accepted obligation independently. A proven permanent error or exhaustion of bounded delivery retries before consumption SHALL stop automatic attempts for that generation and open one dead letter. Missing local readers, incompatible workers, ordinary contention, age or absence of a matching wait SHALL NOT exhaust retries.
+
+#### Scenario: Closing a delivery to a terminal recipient
+- **WHEN** a Durable recipient is terminal
+- **THEN** Durable SHALL record the delivery as undeliverable with one closure-only episode, release pending capacity once and reuse an already open poison episode without erasing its reason.
+
+#### Scenario: Local delivery failure
+- **WHEN** an Ephemeral delivery fails
+- **THEN** Ephemeral SHALL isolate the failure and expose diagnostics within its existing local lifetime without durable operator commands.
+
+#### Scenario: Early reply and an unsupported worker
+- **WHEN** an accepted reply has no waiter or the polling host lacks the required reader
+- **THEN** the reply stays pending and visible across restarts without consuming a failure attempt
+
+#### Scenario: Broker redelivery and independent outcomes
+- **WHEN** a transport retries after durable acceptance and one observer has exhausted retries
+- **THEN** the identical envelope is Duplicate, only the failed copy has an open dead letter, and a sibling already consumed stays consumed
+
+#### Scenario: Failure after consumption
+- **WHEN** a workflow step fails after the matching transition commits
+- **THEN** workflow policy handles the failure and no new delivery is created
+
+#### Scenario: Local subscriber failure
+- **WHEN** one Ephemeral subscriber fails after local admission
+- **THEN** unaffected subscribers progress and no broker acknowledgement or persistent recovery obligation is created

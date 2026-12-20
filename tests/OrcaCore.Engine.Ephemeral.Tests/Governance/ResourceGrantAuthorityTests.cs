@@ -293,7 +293,7 @@ public sealed class ResourceGrantAuthorityTests
         Assert.Equal(1, Slot<B>(host).ActiveSlots);
 
         host.Probe.ReleaseB.TrySetResult();
-        await Until(async () => (await victim.GetSnapshotAsync(Token)).ActiveWaits.Any(wait => wait.CorrelationId.Value == "finish"));
+        await Until(async () => (await victim.GetSnapshotAsync(Token)).ActiveWaits.Any(wait => wait.CorrelationId!.Value == "finish"));
         Assert.Equal("B", Assert.Single(host.Probe.VictimCalls()).Kind);
         var delivery = await host.Router.RouteToInstanceAsync(victim.InstanceId,
             EphemeralTestEvent<Payload>.Create(EventId.Create("e04-finish"), Resume.EventName,

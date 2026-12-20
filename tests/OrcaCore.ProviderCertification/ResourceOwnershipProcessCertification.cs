@@ -127,6 +127,20 @@ public static class ResourceOwnershipProcessCertification
         Assert.False(first.HasExited);
         await first.KillAsync(); Assert.True(first.HasExited); Assert.True(first.KillIssued);
         var afterDeath = await counts(ct); Assert.Equal((0, 0), (afterDeath.Entries, afterDeath.Returns));
+        // A killed process cannot hand back its grant. Wait for the database itself
+        // to observe expiry, retaining the original authority row and ticket evidence.
+        var authority = Assert.IsAssignableFrom<IInstanceAuthorityStore>(events);
+        var dead = await authority.UpdateAuthorityAsync(instance.Value,
+            (row, _) => (row.Current, row.Until, Dispatched: row.Activity.Values.Any(
+                activity => activity.Dispatch.Protected && activity.Returned is null)), ct);
+        var grant = Assert.IsType<ExecutionGrant>(dead.Current);
+        Assert.False(dead.Dispatched);
+        DateTimeOffset observedAt;
+        while ((observedAt = await authority.UtcNowAsync(ct)) < dead.Until)
+            await Task.Delay(dead.Until - observedAt, TimeProvider.System, ct);
+        Assert.False(await authority.UpdateAuthorityAsync(instance.Value,
+            (row, now) => row.Owns(grant, now), ct));
+        Assert.Equal(marker.WorkflowVersion, (await events.LoadCheckpointAsync(instance, ct)).Value.StreamVersion.Value);
         await using var recovered = new Worker(workerAssembly, workerMethod, connection, schema, counter, p, "recover");
         var recoveredMarker = await recovered.ExpectPassAsync("recover.json", ct);
         Assert.NotEqual(first.Id, recovered.Id); Assert.Equal(instance.ToString(), recoveredMarker.Instance);
@@ -170,6 +184,7 @@ public static class ResourceOwnershipProcessCertification
         }
         await File.WriteAllBytesAsync(Path.Combine(directory, "verified.json"), JsonSerializer.SerializeToUtf8Bytes(new
         { nonce, cut, firstPid = first.Id, recoveredPid = recovered.Id, firstKilled = first.KillIssued, firstExitCode = first.ExitCode, recovered.ExitCode, afterDeath,
+            expiredEpoch = grant.Epoch, expiredAt = dead.Until, observedAt,
             physical = await counts(ct), acquired = acquired.Tickets, released = released.Tickets, successor = successor.Tickets,
             finalWorkflowVersion = final.StreamVersion.Value, confirmationCommits = 1, engineSha256 = EngineHash(), certificationSha256 = CertificationHash() }), ct);
         TestContext.Current.TestOutputHelper?.WriteLine($"R03 process cut={cut}; first PID={first.Id} killed; recovered PID={recovered.Id}; physical entries/returns=1/1; evidence={directory}");

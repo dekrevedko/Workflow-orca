@@ -10,8 +10,8 @@
     "DeadOrDuplicate"
   ],
   "expectedCounts": {
-    "families": 33,
-    "physicallyDeletedPaths": 151,
+    "families": 34,
+    "physicallyDeletedPaths": 153,
     "compileExcludedEntries": 2,
     "orphanedProductionRoots": 0,
     "retiredPackageArtifacts": 5,
@@ -115,6 +115,32 @@
         "src/OrcaCore.Abstractions/Providers/ResourcePoolModels.cs",
         "src/OrcaCore.Abstractions/Serialization/OrcaCoreJsonSerializerContext.cs",
         "src/OrcaCore.Abstractions/Serialization/WorkflowEventCodec.cs"
+      ]
+    },
+    {
+      "id": "provider-inbox-identity-relocation",
+      "disposition": "ReplaceOrRelocate",
+      "normativeIds": [
+        "quality-and-verification::Every code and test removal has complete burden-of-proof evidence",
+        "durable-persistence-and-outbox::Workflow store persists first-class durable records"
+      ],
+      "owner": "active:OrcaCore.Provider.Abstractions",
+      "recoveryPaths": [
+        "git:8c5e8998be25a14d3ed357236ef3ecbceacb7a23:src/OrcaCore.Engine.Durable/DurableInboxPoisonCodes.cs",
+        "git:8c5e8998be25a14d3ed357236ef3ecbceacb7a23:src/OrcaCore.Engine.Durable/Execution/DurableEventEnvelopeFingerprint.cs"
+      ],
+      "successorPaths": [
+        "src/OrcaCore.Provider.Abstractions/DurableInboxPoisonCodes.cs",
+        "src/OrcaCore.Provider.Abstractions/DurableEventEnvelopeFingerprint.cs"
+      ],
+      "symbolFamilies": ["DurableInboxPoisonCodes", "DurableEventEnvelopeFingerprint"],
+      "executableEvidence": [
+        "test:tests/OrcaCore.Integration.Tests/CurrentSurface/DurableInMemoryApplicationJourneyTests.cs#UnmatchedDirectEvent_RemainsObservableAsPoisonWhenItsTargetCompletes",
+        "test:tests/OrcaCore.Integration.Tests/CurrentSurface/RuntimeSignalTests.cs#Issue125_InMemoryCountsOnlyDuplicateAdmissions"
+      ],
+      "deletedPaths": [
+        "src/OrcaCore.Engine.Durable/DurableInboxPoisonCodes.cs",
+        "src/OrcaCore.Engine.Durable/Execution/DurableEventEnvelopeFingerprint.cs"
       ]
     },
     {

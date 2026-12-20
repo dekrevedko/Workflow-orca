@@ -29,6 +29,10 @@ internal sealed class InboxRouteKeyJsonConverter : JsonConverter<InboxRouteKey>
                 value.EventName,
                 value.EventContractVersion,
                 value.CorrelationId),
+            InboxRouteKinds.SubscriptionTarget => InboxRouteKey.SubscriptionTarget(
+                value.InstanceId ?? throw new JsonException("A subscription target requires an instance."),
+                value.DefinitionId ?? throw new JsonException("A subscription target requires a definition."),
+                value.EventName.Value),
             InboxRouteKinds.DefinitionFanoutTarget => InboxRouteKey.DefinitionFanoutTarget(
                 value.InstanceId ?? throw new JsonException("A fanout target route requires an instance."),
                 value.DefinitionId ?? throw new JsonException("A fanout target route requires a definition."),

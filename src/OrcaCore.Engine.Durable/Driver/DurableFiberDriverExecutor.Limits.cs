@@ -26,7 +26,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             } &&
             instruction.NextInstructionId is { } releaseId)
         {
-            var resultPayload = ProjectBranchResultPayload(execution, fiber);
+            var resultPayload = await SelectAsync(context, execution,
+                () => ProjectBranchResultPayload(execution, fiber), cancellationToken).ConfigureAwait(false);
             var stagedReturn = ClearResume(fiber) with
             {
                 InstructionId = releaseId,
@@ -69,7 +70,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         RemoveConsumedObligation(ownedObligations, consumedWaitId);
         try
         {
-            execution = ReturnBranch(execution, fiber).State;
+            execution = await SelectAsync(context, execution,
+                () => ReturnBranch(execution, fiber).State, cancellationToken).ConfigureAwait(false);
         }
         catch (StructuredExecutionLimitException exception)
         {

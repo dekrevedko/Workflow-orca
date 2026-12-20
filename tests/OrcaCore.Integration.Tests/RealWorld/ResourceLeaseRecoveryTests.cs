@@ -77,7 +77,8 @@ public sealed class ResourceLeaseRecoveryTests : IAsyncLifetime
         };
 
     private static Action<IServiceCollection> Configure(Journal journal) => services =>
-        services.AddSingleton(journal).AddTransient<ProtectedPost>().AddTransient<UnprotectedPost>();
+        services.AddSingleton(journal).AddOrcaCoreEventReader(Ready)
+            .AddTransient<ProtectedPost>().AddTransient<UnprotectedPost>();
 
     private static CancellationTokenSource Budget()
     {
@@ -458,7 +459,7 @@ public sealed class ResourceLeaseRecoveryTests : IAsyncLifetime
         for (var i = 0; i < 4; i++)
         {
             var correlation = $"four-pallets-{i}";
-            while (!(await instance.GetSnapshotAsync(ct)).ActiveWaits.Any(wait => wait.CorrelationId.Value == correlation))
+            while (!(await instance.GetSnapshotAsync(ct)).ActiveWaits.Any(wait => wait.CorrelationId?.Value == correlation))
                 await Task.Delay(TimeSpan.FromMilliseconds(40), TimeProvider.System, ct);
             var lease = await Held(peer, instance.InstanceId, ct);
             tokens.Add(lease.ProtectionToken);

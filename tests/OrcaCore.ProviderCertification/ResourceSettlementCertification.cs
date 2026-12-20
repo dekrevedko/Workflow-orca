@@ -186,8 +186,16 @@ public static partial class ResourceSettlementCertification
                 if (schedule == Case.LexicalScopeImpostor) builder.AcquireResources(request, lease => lease.Then<Body>());
                 OwnerDefinition = builder.End().Build();
             }
-            RivalDefinition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State { Role = "B" })
-                .AcquireResources(request, lease => { var step = lease.Then<Body>(); if (Throttled) step.WithStepTimeout(Timeout); }).End().Build();
+            var rival = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
+                .Init<string>(_ => new State { Role = "B" });
+            // AC-653. A pending physical permit spends only the workflow budget.
+            // The two transferred-permit schedules retain a full step budget after grant.
+            if (schedule == Case.BlockedThrottleExpiresBeforePhysicalReturn) rival.CompleteWithin(Timeout);
+            RivalDefinition = rival.AcquireResources(request, lease =>
+            {
+                var step = lease.Then<Body>();
+                if (Throttled) step.WithStepTimeout(Timeout);
+            }).End().Build();
         }
         private static ResourceLeaseRequest Request() => ResourceLeaseRequest.Create(ResourceLeaseRequirement.Require(ResourcePoolName.Create("X")), ResourceLeaseRequirement.Require(ResourcePoolName.Create("Y"), 2));
         internal ServiceProvider Root()

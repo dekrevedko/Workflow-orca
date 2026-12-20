@@ -38,6 +38,17 @@ internal sealed class DurableDagRunStore(IWorkflowEventStore events, DurableDefi
         return rows.Select(row => new DurableDagRecoverableRun(row.CreationSequence, row.RunId, row.StreamVersion, row.Definition)).ToArray();
     }
 
+    internal DurableDagDefinitionBinding VerifyChild(DagRunNodeV1 node)
+    {
+        var installed = workflows.ResolveDagBinding(node.Workflow.DefinitionId, node.Workflow.DefinitionVersion)
+            ?? throw new DurableDagDefinitionUnavailableException();
+        if (installed.ChildFingerprint != node.Workflow.Fingerprint ||
+            node.InputContractKey != DurableDagWire.ChildInputKey(node.Workflow) ||
+            node.OutputContractKey != (installed.OutputType is null ? null : DurableDagWire.ChildOutputKey(node.Workflow)))
+            throw new DurableDagDefinitionUnavailableException();
+        return installed;
+    }
+
     internal async ValueTask<DurableDagCreateResultV1> CreateOrReopenAsync(DurableDagRunCreateV1 request,
         CancellationToken token)
     {
@@ -50,15 +61,7 @@ internal sealed class DurableDagRunStore(IWorkflowEventStore events, DurableDefi
         var inputType = inputs.Resolve(request.Graph);
         if (inputType is null) throw new DurableDagDefinitionUnavailableException();
         if (inputType != request.InputType) return Conflict();
-        foreach (var node in request.Graph.Nodes)
-        {
-            var installed = workflows.ResolveDagBinding(node.Workflow.DefinitionId, node.Workflow.DefinitionVersion)
-                ?? throw new DurableDagDefinitionUnavailableException();
-            if (installed.Fingerprint != node.Workflow.Fingerprint ||
-                node.InputContractKey != DurableDagWire.ChildInputKey(node.Workflow) ||
-                node.OutputContractKey != (installed.OutputType is null ? null : DurableDagWire.ChildOutputKey(node.Workflow)))
-                throw new DurableDagDefinitionUnavailableException();
-        }
+        foreach (var node in request.Graph.Nodes) VerifyChild(node);
 
         // All user value serialization happens before any append or lease.
         var input = DurableDagValues.Normalize(request.Graph.RunInputContractKey, request.Input, inputType);

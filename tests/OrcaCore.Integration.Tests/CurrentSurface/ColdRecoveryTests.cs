@@ -93,12 +93,20 @@ public sealed class ColdRecoveryTests
         await first.StartAsync(ct);
         var instance = (await Handle(first, flow).StartOrGetAsync(42, StartIdempotencyKey.Create("parked"), ct)).GetHandleOrThrow();
         var projections = first.Services.GetRequiredService<IWorkflowProjectionStore>();
-        var summary = (await projections.GetAsync(instance.InstanceId, ct)).Value;
         const string diagnostic = "Continuation advancement failed 5 times; last: NotSupportedException: value refused";
-        await projections.ApplyAsync([new ProjectionWrite(instance.InstanceId, ProjectionOperationKind.UpsertSummary)
+        // Reproduce an old stored diagnostic. A live managed stream rejects
+        // standalone projection imports, so seed the historical row in the fixture database.
+        await using (var connection = new Npgsql.NpgsqlConnection(db.GetConnectionString()))
         {
-            InstanceSnapshot = summary with { Status = WorkflowInstanceStatus.Waiting, ErrorSummary = diagnostic }
-        }], ct);
+            await connection.OpenAsync(ct);
+            await using var seed = new Npgsql.NpgsqlCommand(
+                "update orcacore_instance_projections set error_summary=@diagnostic where instance_id=@id and status='Waiting'",
+                connection);
+            seed.Parameters.AddWithValue("id", instance.InstanceId.Value);
+            seed.Parameters.AddWithValue("diagnostic", diagnostic);
+            Assert.Equal(1, await seed.ExecuteNonQueryAsync(ct));
+        }
+        Assert.Equal(diagnostic, (await projections.GetAsync(instance.InstanceId, ct)).Value.ErrorSummary);
         Assert.Null((await instance.GetSnapshotAsync(ct)).Failure);
         await first.StopAsync(ct);
         using var next = Worker(db, flow);
@@ -110,6 +118,68 @@ public sealed class ColdRecoveryTests
         await next.StopAsync(ct);
     }
 
+    [Fact]
+    [Trait("Scenario", "INT-MN-001")]
+    [Trait("AC", "AC-315")]
+    public Task TwoHosts_RacingDeliveriesMatchTheWaitOnce() => DeliverAcrossHostsAsync(replace: false);
+
+    [Fact]
+    [Trait("Scenario", "INT-MN-015")]
+    [Trait("AC", "AC-504")]
+    public Task ColdWait_ReplacementHostCompletesTheOriginalWait() => DeliverAcrossHostsAsync(replace: true);
+
+    private static async Task DeliverAcrossHostsAsync(bool replace)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromMinutes(1));
+        var ct = limit.Token;
+        await using var db = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await db.StartAsync(ct);
+        var signal = WorkflowEventContract.Create(EventName.Create("resume"), EventContractVersion.Initial);
+        var key = CorrelationId.Create("one-wait");
+        var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(n => n).Wait(signal, _ => key).End(s => s.Value).Build();
+        using var first = Worker(db, flow);
+        await first.StartAsync(ct);
+        var started = (await Handle(first, flow).StartOrGetAsync(42, StartIdempotencyKey.Create("shared"), ct)).GetHandleOrThrow();
+        var id = started.InstanceId;
+        var original = first.Services.GetRequiredService<IWorkflowEventStore>();
+        var history = await original.LoadTailAsync(new(id), StreamVersion.Empty, ct);
+        var registration = Assert.Single(history.OfType<WorkflowWaitRegisteredEvent>());
+        Assert.Equal(WaitMode.Cold, registration.Mode);
+        Assert.Single((await started.GetSnapshotAsync(ct)).ActiveWaits);
+        if (replace) await first.StopAsync(ct);
+        using var second = Worker(db, flow);
+        await second.StartAsync(ct);
+        var restored = await Handle(second, flow).GetInstanceAsync(id, ct);
+        Assert.Single((await restored.GetSnapshotAsync(ct)).ActiveWaits);
+        var send = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<WorkflowEventAcceptanceResult> SubmitAsync(IHost host, string name)
+        {
+            var ingress = host.Services.GetRequiredService<IWorkflowEventIngress>();
+            var message = WorkflowInboundEvent.Create(signal, EventId.Create(name), key, null,
+                DateTimeOffset.UtcNow, new WorkflowEventRoute.Direct(id));
+            await send.Task.WaitAsync(ct);
+            return await ingress.AcceptAsync(message, ct);
+        }
+        var deliveries = new List<Task<WorkflowEventAcceptanceResult>> { SubmitAsync(second, "second") };
+        if (!replace) deliveries.Add(SubmitAsync(first, "first"));
+        send.SetResult();
+        Assert.Contains(await Task.WhenAll(deliveries), item => item is WorkflowEventAcceptanceResult.Accepted);
+        Assert.Equal(42, await restored.WaitForOutputAsync(ct));
+        var events = second.Services.GetRequiredService<IWorkflowEventStore>();
+        var facts = await events.LoadTailAsync(new(id), StreamVersion.Empty, ct);
+        Assert.Single(facts.OfType<WorkflowStartedEvent>());
+        Assert.Equal(registration.EventId, Assert.Single(facts.OfType<WorkflowWaitRegisteredEvent>()).EventId);
+        var match = Assert.Single(facts.OfType<WorkflowWaitMatchedEvent>());
+        Assert.Equal(registration.WaitId, match.WaitId);
+        Assert.Contains(match.MatchedEventId.Value, replace ? new[] { "second" } : new[] { "first", "second" });
+        Assert.Single(facts.OfType<WorkflowCompletedEvent>());
+        Assert.Empty((await restored.GetSnapshotAsync(ct)).ActiveWaits);
+        await second.StopAsync(ct);
+        if (!replace) await first.StopAsync(ct);
+    }
+
     private static DurableDefinitionHandle<T, T> Handle<T>(IHost host, DurableWorkflowDefinition<T, T> flow) =>
         host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
 
@@ -118,6 +188,7 @@ public sealed class ColdRecoveryTests
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>();
         builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
+        builder.Services.AddOrcaCoreEventReader(WorkflowEventContract.Create(EventName.Create("resume"), EventContractVersion.Initial));
         builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions()).AddWorkflow(flow);
         return builder.Build();
     }

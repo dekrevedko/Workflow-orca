@@ -58,6 +58,7 @@ type public sealed class OrcaCore.Abstractions.Providers.CheckpointPendingResume
   method public virtual sealed Equals([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.CheckpointPendingResume? other) -> [System.Private.CoreLib]System.Boolean
   operator public static op_Equality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.CheckpointPendingResume? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.CheckpointPendingResume? right) -> [System.Private.CoreLib]System.Boolean
   operator public static op_Inequality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.CheckpointPendingResume? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.CheckpointPendingResume? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableSubscriptionMember? SelectedMember { get:public; init:public }
   property [OrcaCore]OrcaCore.CorrelationId? CorrelationId { get:public; init:public }
   property [OrcaCore]OrcaCore.EventId! MatchedEventId { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
   property [OrcaCore]OrcaCore.EventId? OriginalCausationEventId { get:public; init:public }
@@ -233,6 +234,156 @@ type public sealed class OrcaCore.Abstractions.Providers.Dag.DagRunSubscriptionV
   property [System.Private.CoreLib]System.Guid RunId { get:public; init:public }
   property [System.Private.CoreLib]System.Guid SubscriptionId { get:public; init:public }
   property [System.Private.CoreLib]System.TimeSpan LeaseDuration { get:public; init:public }
+type public sealed class OrcaCore.Abstractions.Providers.DeadLetter interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetter~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.Guid Store, [System.Private.CoreLib]System.Guid Id, [System.Private.CoreLib]System.String! DeliveryId attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)], [System.Private.CoreLib]System.Int64 Generation, [System.Private.CoreLib]System.Int64 Revision, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterDirection Direction, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterStatus Status, [System.Private.CoreLib]System.String! EventId attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)], [System.Private.CoreLib]System.Int32 Version, [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] Target, [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] Producer, [System.Private.CoreLib]System.String! Reason attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)], [System.Private.CoreLib]System.Int32 Failures, [System.Private.CoreLib]System.Int32 Attempts, [System.Private.CoreLib]System.DateTimeOffset FailedAt, [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] FirstFailureAt, [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] ClosedAt, [System.Private.CoreLib]System.Boolean ClosureOnly, [System.Private.CoreLib]System.Boolean MayHaveSent, [System.Private.CoreLib]System.String? Destination, [System.Private.CoreLib]System.String? Resolution, [System.Private.CoreLib]System.Byte[]? Payload, [System.Private.CoreLib]System.String? Detail)
+  method public <Clone>$() -> [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetter!
+  method public Deconstruct(out [System.Private.CoreLib]System.Guid Store, out [System.Private.CoreLib]System.Guid Id, out [System.Private.CoreLib]System.String! DeliveryId attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)], out [System.Private.CoreLib]System.Int64 Generation, out [System.Private.CoreLib]System.Int64 Revision, out [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterDirection Direction, out [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterStatus Status, out [System.Private.CoreLib]System.String! EventId attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)], out [System.Private.CoreLib]System.Int32 Version, out [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] Target, out [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] Producer, out [System.Private.CoreLib]System.String! Reason attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)], out [System.Private.CoreLib]System.Int32 Failures, out [System.Private.CoreLib]System.Int32 Attempts, out [System.Private.CoreLib]System.DateTimeOffset FailedAt, out [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] FirstFailureAt, out [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] ClosedAt, out [System.Private.CoreLib]System.Boolean ClosureOnly, out [System.Private.CoreLib]System.Boolean MayHaveSent, out [System.Private.CoreLib]System.String? Destination, out [System.Private.CoreLib]System.String? Resolution, out [System.Private.CoreLib]System.Byte[]? Payload, out [System.Private.CoreLib]System.String? Detail) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetter? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetter? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetter? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetter? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetter? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterDirection Direction { get:public; init:public }
+  property [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterStatus Status { get:public; init:public }
+  property [System.Private.CoreLib]System.Boolean ClosureOnly { get:public; init:public }
+  property [System.Private.CoreLib]System.Boolean MayHaveSent { get:public; init:public }
+  property [System.Private.CoreLib]System.Byte[]? Payload { get:public; init:public }
+  property [System.Private.CoreLib]System.DateTimeOffset FailedAt { get:public; init:public }
+  property [System.Private.CoreLib]System.Guid Id { get:public; init:public }
+  property [System.Private.CoreLib]System.Guid Store { get:public; init:public }
+  property [System.Private.CoreLib]System.Int32 Attempts { get:public; init:public }
+  property [System.Private.CoreLib]System.Int32 Failures { get:public; init:public }
+  property [System.Private.CoreLib]System.Int32 Version { get:public; init:public }
+  property [System.Private.CoreLib]System.Int64 Generation { get:public; init:public }
+  property [System.Private.CoreLib]System.Int64 Revision { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] ClosedAt { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] FirstFailureAt { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] Producer { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] Target { get:public; init:public }
+  property [System.Private.CoreLib]System.String! DeliveryId { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
+  property [System.Private.CoreLib]System.String! EventId { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
+  property [System.Private.CoreLib]System.String! Reason { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
+  property [System.Private.CoreLib]System.String? Destination { get:public; init:public }
+  property [System.Private.CoreLib]System.String? Detail { get:public; init:public }
+  property [System.Private.CoreLib]System.String? Resolution { get:public; init:public }
+type public sealed class OrcaCore.Abstractions.Providers.DeadLetterAccess interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterAccess~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.Guid Store, [System.Private.CoreLib]System.String! Actor, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPermission Permissions, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResendEvidence? Resend = null attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)])
+  method public <Clone>$() -> [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterAccess!
+  method public Deconstruct(out [System.Private.CoreLib]System.Guid Store, out [System.Private.CoreLib]System.String! Actor, out [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPermission Permissions, out [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResendEvidence? Resend attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterAccess? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterAccess? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterAccess? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterAccess? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterAccess? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPermission Permissions { get:public; init:public }
+  property [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResendEvidence? Resend { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [System.Private.CoreLib]System.Guid Store { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Actor { get:public; init:public }
+type public sealed class OrcaCore.Abstractions.Providers.DeadLetterCommand interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterCommand~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.Guid RequestId, [System.Private.CoreLib]System.Guid Store, [System.Private.CoreLib]System.Guid EpisodeId, [System.Private.CoreLib]System.String! DeliveryId, [System.Private.CoreLib]System.Int64 Generation, [System.Private.CoreLib]System.Int64 ExpectedRevision, [System.Private.CoreLib]System.String! Reason)
+  method public <Clone>$() -> [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterCommand!
+  method public Deconstruct(out [System.Private.CoreLib]System.Guid RequestId, out [System.Private.CoreLib]System.Guid Store, out [System.Private.CoreLib]System.Guid EpisodeId, out [System.Private.CoreLib]System.String! DeliveryId, out [System.Private.CoreLib]System.Int64 Generation, out [System.Private.CoreLib]System.Int64 ExpectedRevision, out [System.Private.CoreLib]System.String! Reason) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterCommand? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterCommand? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterCommand? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterCommand? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterCommand? right) -> [System.Private.CoreLib]System.Boolean
+  property [System.Private.CoreLib]System.Guid EpisodeId { get:public; init:public }
+  property [System.Private.CoreLib]System.Guid RequestId { get:public; init:public }
+  property [System.Private.CoreLib]System.Guid Store { get:public; init:public }
+  property [System.Private.CoreLib]System.Int64 ExpectedRevision { get:public; init:public }
+  property [System.Private.CoreLib]System.Int64 Generation { get:public; init:public }
+  property [System.Private.CoreLib]System.String! DeliveryId { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Reason { get:public; init:public }
+type public enum OrcaCore.Abstractions.Providers.DeadLetterDirection : [System.Private.CoreLib]System.Int32
+  field public [System.Private.CoreLib]System.Int32 value__
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterDirection Inbox = 0
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterDirection Outbox = 1
+type public enum OrcaCore.Abstractions.Providers.DeadLetterOutcome : [System.Private.CoreLib]System.Int32
+  field public [System.Private.CoreLib]System.Int32 value__
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterOutcome Busy = 5
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterOutcome Conflict = 2
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterOutcome Denied = 7
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterOutcome Full = 4
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterOutcome Ineligible = 3
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterOutcome Read = 8
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterOutcome Redriven = 0
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterOutcome Resolved = 1
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterOutcome Unsafe = 6
+type public sealed class OrcaCore.Abstractions.Providers.DeadLetterPage interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPage~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetter!]! Items, [System.Private.CoreLib]System.String? NextCursor attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)])
+  method public <Clone>$() -> [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPage!
+  method public Deconstruct(out [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetter!]! Items, out [System.Private.CoreLib]System.String? NextCursor attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPage? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPage? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPage? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPage? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPage? right) -> [System.Private.CoreLib]System.Boolean
+  property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetter!]! Items { get:public; init:public }
+  property [System.Private.CoreLib]System.String? NextCursor { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+type public enum OrcaCore.Abstractions.Providers.DeadLetterPermission : [System.Private.CoreLib]System.Int32
+  field public [System.Private.CoreLib]System.Int32 value__
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPermission Metadata = 1
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPermission None = 0
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPermission Protected = 2
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPermission Redrive = 4
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPermission Resolve = 8
+type public sealed class OrcaCore.Abstractions.Providers.DeadLetterQuery interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterQuery~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.Int32 Limit = 50, [System.Private.CoreLib]System.String? Cursor = null, [System.Private.CoreLib]System.Nullable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterDirection] Direction = null, [System.Private.CoreLib]System.Nullable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterStatus] Status = null, [System.Private.CoreLib]System.String? Reason = null, [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Int32] Version = null, [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] Target = null, [System.Private.CoreLib]System.String? EventId = null)
+  method public <Clone>$() -> [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterQuery!
+  method public Deconstruct(out [System.Private.CoreLib]System.Int32 Limit, out [System.Private.CoreLib]System.String? Cursor, out [System.Private.CoreLib]System.Nullable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterDirection] Direction, out [System.Private.CoreLib]System.Nullable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterStatus] Status, out [System.Private.CoreLib]System.String? Reason, out [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Int32] Version, out [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] Target, out [System.Private.CoreLib]System.String? EventId) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterQuery? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterQuery? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterQuery? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterQuery? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterQuery? right) -> [System.Private.CoreLib]System.Boolean
+  property [System.Private.CoreLib]System.Int32 Limit { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterDirection] Direction { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterStatus] Status { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] Target { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Int32] Version { get:public; init:public }
+  property [System.Private.CoreLib]System.String? Cursor { get:public; init:public }
+  property [System.Private.CoreLib]System.String? EventId { get:public; init:public }
+  property [System.Private.CoreLib]System.String? Reason { get:public; init:public }
+type public sealed class OrcaCore.Abstractions.Providers.DeadLetterResendEvidence interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResendEvidence~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.Guid EpisodeId, [System.Private.CoreLib]System.String! Destination, [System.Private.CoreLib]System.String! Reference, [System.Private.CoreLib]System.DateTimeOffset ValidUntil, [System.Private.CoreLib]System.Boolean DeduplicatesDelayedSends, [System.Private.CoreLib]System.Boolean PriorSendersFenced, [System.Private.CoreLib]System.Boolean NoPriorEffect)
+  method public <Clone>$() -> [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResendEvidence!
+  method public Deconstruct(out [System.Private.CoreLib]System.Guid EpisodeId, out [System.Private.CoreLib]System.String! Destination, out [System.Private.CoreLib]System.String! Reference, out [System.Private.CoreLib]System.DateTimeOffset ValidUntil, out [System.Private.CoreLib]System.Boolean DeduplicatesDelayedSends, out [System.Private.CoreLib]System.Boolean PriorSendersFenced, out [System.Private.CoreLib]System.Boolean NoPriorEffect) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResendEvidence? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResendEvidence? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResendEvidence? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResendEvidence? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResendEvidence? right) -> [System.Private.CoreLib]System.Boolean
+  property [System.Private.CoreLib]System.Boolean DeduplicatesDelayedSends { get:public; init:public }
+  property [System.Private.CoreLib]System.Boolean NoPriorEffect { get:public; init:public }
+  property [System.Private.CoreLib]System.Boolean PriorSendersFenced { get:public; init:public }
+  property [System.Private.CoreLib]System.DateTimeOffset ValidUntil { get:public; init:public }
+  property [System.Private.CoreLib]System.Guid EpisodeId { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Destination { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Reference { get:public; init:public }
+type public sealed class OrcaCore.Abstractions.Providers.DeadLetterResult interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResult~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterOutcome Outcome, [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Int64] Revision)
+  method public <Clone>$() -> [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResult!
+  method public Deconstruct(out [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterOutcome Outcome, out [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Int64] Revision) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResult? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResult? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResult? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResult? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResult? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterOutcome Outcome { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Int64] Revision { get:public; init:public }
+type public enum OrcaCore.Abstractions.Providers.DeadLetterStatus : [System.Private.CoreLib]System.Int32
+  field public [System.Private.CoreLib]System.Int32 value__
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterStatus Open = 0
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterStatus Redriven = 1
+  field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterStatus Resolved = 2
 type public enum OrcaCore.Abstractions.Providers.DispatchResult : [System.Private.CoreLib]System.Int32
   field public [System.Private.CoreLib]System.Int32 value__
   field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DispatchResult PermanentFailure = 2
@@ -243,6 +394,8 @@ type public static class OrcaCore.Abstractions.Providers.EventStoreConflict attr
   method public static ExpectedVersionMismatch([OrcaCore]OrcaCore.Abstractions.Ids.StreamVersion expectedVersion, [OrcaCore]OrcaCore.Abstractions.Ids.StreamVersion actualVersion) -> [OrcaCore]OrcaCore.Abstractions.Primitives.Result`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.AppendEventsResult!] return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([0, 1])]
   method public static InboxRouteChanged([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.InboxRouteKey! route) -> [OrcaCore]OrcaCore.Abstractions.Primitives.Result`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.AppendEventsResult!] return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([0, 1])]
   method public static StartIdempotencyKeyAlreadyExists([System.Private.CoreLib]System.String! idempotencyKey) -> [OrcaCore]OrcaCore.Abstractions.Primitives.Result`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.AppendEventsResult!] return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([0, 1])]
+type public interface OrcaCore.Abstractions.Providers.IDeadLetterAuthorization
+  method public abstract AuthorizeAsync([System.Private.CoreLib]System.Guid store, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPermission permission, [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] episodeId, [System.Private.CoreLib]System.Threading.CancellationToken token) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterAccess?] return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([0, 2])]
 type public interface OrcaCore.Abstractions.Providers.IMessageDispatcher
   method public abstract DispatchAsync([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.OutboxWrite! record, [System.Private.CoreLib]System.Threading.CancellationToken cancellationToken) -> [System.Private.CoreLib]System.Threading.Tasks.Task`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DispatchResult]!
 type public interface OrcaCore.Abstractions.Providers.IResourcePoolStore
@@ -262,6 +415,11 @@ type public interface OrcaCore.Abstractions.Providers.ITimerScheduler
   method public abstract CompleteAsync([OrcaCore]OrcaCore.Abstractions.Ids.TimerId timerId, [System.Private.CoreLib]System.Threading.CancellationToken cancellationToken) -> [System.Private.CoreLib]System.Threading.Tasks.Task!
   method public abstract ReleaseAsync([OrcaCore]OrcaCore.Abstractions.Ids.TimerId timerId, [System.Private.CoreLib]System.Threading.CancellationToken cancellationToken) -> [System.Private.CoreLib]System.Threading.Tasks.Task!
   method public abstract ScheduleAsync([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.TimerScheduleRequest! request, [System.Private.CoreLib]System.Threading.CancellationToken cancellationToken) -> [System.Private.CoreLib]System.Threading.Tasks.Task!
+type public interface OrcaCore.Abstractions.Providers.IWorkflowDeadLetterStore
+  method public abstract GetAsync([System.Private.CoreLib]System.Guid episodeId, [System.Private.CoreLib]System.Boolean includeProtected = false, [System.Private.CoreLib]System.Threading.CancellationToken token = null) -> [System.Private.CoreLib]System.Threading.Tasks.Task`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetter?]! return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([1, 2])]
+  method public abstract QueryAsync([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterQuery! query, [System.Private.CoreLib]System.Threading.CancellationToken token = null) -> [System.Private.CoreLib]System.Threading.Tasks.Task`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterPage!]!
+  method public abstract RedriveAsync([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterCommand! command, [System.Private.CoreLib]System.Threading.CancellationToken token = null) -> [System.Private.CoreLib]System.Threading.Tasks.Task`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResult!]!
+  method public abstract ResolveAsync([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterCommand! command, [System.Private.CoreLib]System.Threading.CancellationToken token = null) -> [System.Private.CoreLib]System.Threading.Tasks.Task`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.DeadLetterResult!]!
 type public interface OrcaCore.Abstractions.Providers.IWorkflowEventStore
   method public abstract AcquireDagRunLeaseAsync([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.Dag.DagRunLeaseRequestV1! request, [System.Private.CoreLib]System.Threading.CancellationToken cancellationToken) -> [System.Private.CoreLib]System.Threading.Tasks.Task`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.Dag.DagRunLeaseResultV1!]!
   method public abstract AppendAsync([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.ProviderCommitBatch! batch, [System.Private.CoreLib]System.Threading.CancellationToken cancellationToken) -> [System.Private.CoreLib]System.Threading.Tasks.Task`1[[OrcaCore]OrcaCore.Abstractions.Primitives.Result`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.AppendEventsResult!]]! return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([1, 0, 1])]
@@ -518,6 +676,7 @@ type public sealed class OrcaCore.Abstractions.Providers.InboxStartIntentRecord 
   property [System.Private.CoreLib]System.String? DefinitionFingerprint { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
   property [System.Private.CoreLib]System.String? PoisonCode { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
   property [System.Private.CoreLib]System.String? PoisonDetail { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [System.Private.CoreLib]System.String? WorkflowInputSchemaDigest { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
 type public enum OrcaCore.Abstractions.Providers.InboxStartIntentState : [System.Private.CoreLib]System.Int32
   field public [System.Private.CoreLib]System.Int32 value__
   field public const [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.InboxStartIntentState Materialized = 1
@@ -631,12 +790,12 @@ type public sealed class OrcaCore.Abstractions.Providers.OutboxWrite interfaces 
   operator public static op_Equality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.OutboxWrite? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.OutboxWrite? right) -> [System.Private.CoreLib]System.Boolean
   operator public static op_Inequality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.OutboxWrite? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.OutboxWrite? right) -> [System.Private.CoreLib]System.Boolean
   property [OrcaCore]OrcaCore.Abstractions.Ids.OutboxRecordId OutboxRecordId { get:public; init:public }
-  property [System.Private.CoreLib]System.Byte[]! Payload { get:public; init:public }
+  property [System.Private.CoreLib]System.Byte[]! Payload { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
   property [System.Private.CoreLib]System.Int32 DispatchAttempt { get:public; init:public }
   property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] DagRunOwner { get:public; init:public }
   property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] DagRunSubscriptionId { get:public; init:public }
   property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] RecipientHostId { get:public; init:public }
-  property [System.Private.CoreLib]System.String! Kind { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Kind { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
 type public sealed class OrcaCore.Abstractions.Providers.ProjectionHistoryWrite interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.ProjectionHistoryWrite~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   ctor public .ctor([System.Private.CoreLib]System.Guid HistoryId, [System.Private.CoreLib]System.DateTimeOffset RecordedAt, [System.Private.CoreLib]System.String! Kind, [System.Private.CoreLib]System.String! PayloadJson)
   method public <Clone>$() -> [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.ProjectionHistoryWrite!
@@ -710,6 +869,8 @@ type public sealed class OrcaCore.Abstractions.Providers.StartIdempotencyWrite i
   property [System.Private.CoreLib]System.String! DefinitionFingerprint { get:public; init:public }
   property [System.Private.CoreLib]System.String! IdempotencyKey { get:public; init:public }
   property [System.Private.CoreLib]System.String! InputFingerprint { get:public; init:public }
+  property [System.Private.CoreLib]System.String? ContractDigest { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [System.Private.CoreLib]System.String? InputSchemaDigest { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
 type public sealed class OrcaCore.Abstractions.Providers.StartedWorkflowIdempotencyRecord interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.StartedWorkflowIdempotencyRecord~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   ctor public .ctor([System.Private.CoreLib]System.String! IdempotencyKey, [OrcaCore]OrcaCore.InstanceId! InstanceId, [OrcaCore]OrcaCore.DefinitionId! DefinitionId, [OrcaCore]OrcaCore.DefinitionVersion! DefinitionVersion, [System.Private.CoreLib]System.String! DefinitionFingerprint, [System.Private.CoreLib]System.String! InputFingerprint)
   method public <Clone>$() -> [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.StartedWorkflowIdempotencyRecord!
@@ -726,6 +887,8 @@ type public sealed class OrcaCore.Abstractions.Providers.StartedWorkflowIdempote
   property [System.Private.CoreLib]System.String! DefinitionFingerprint { get:public; init:public }
   property [System.Private.CoreLib]System.String! IdempotencyKey { get:public; init:public }
   property [System.Private.CoreLib]System.String! InputFingerprint { get:public; init:public }
+  property [System.Private.CoreLib]System.String? ContractDigest { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [System.Private.CoreLib]System.String? InputSchemaDigest { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
 type public sealed class OrcaCore.Abstractions.Providers.TimerClaimRequest interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.TimerClaimRequest~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   ctor public .ctor([System.Private.CoreLib]System.DateTimeOffset DueAtOrBefore, [System.Private.CoreLib]System.Int32 MaxCount, [System.Private.CoreLib]System.DateTimeOffset ClaimedAt, [System.Private.CoreLib]System.TimeSpan LeaseDuration)
   method public <Clone>$() -> [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.TimerClaimRequest!

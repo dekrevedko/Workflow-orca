@@ -26,7 +26,11 @@ public static partial class ResourceOwnershipCertification
             Assert.Equal(f.Checkpoint.StreamVersion, probe.Proposal!.ExpectedVersion);
             var winnerGate = new Capture(DurableResourceLeaseCommitBarrier.GovernanceOwnershipConfirmed, f);
             await using var winner = f.Actor();
-            await Assert.ThrowsAsync<Cut>(() => f.Runtime(winner, winnerGate).DriveAsync(f.Instance, f.Ct));
+            var contender = f.Runtime(winner, winnerGate);
+            Assert.Equal(DurableSegmentOutcome.BudgetExhausted, (await contender.DriveAsync(f.Instance, f.Ct)).Outcome);
+            Assert.Empty(winnerGate.Facts);
+            await InstanceOwnerTests.ExpireOwnerAsync(f.Events, f.Instance, f.Ct);
+            await Assert.ThrowsAsync<Cut>(() => contender.DriveAsync(f.Instance, f.Ct));
             var winningW = (await f.Events.LoadCheckpointAsync(f.Instance, f.Ct)).Value;
             var winningG = await f.Governance.LoadLatestAsync(f.Partition, f.Ct);
             Assert.Equal(2, winnerGate.Facts.Count);

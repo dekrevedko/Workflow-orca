@@ -118,7 +118,8 @@ public static partial class ResourceSettlementCertification
             reviewedGroup: (marked, "R07.GenuineCurrentTicketMarksRestored:"));
 
         var beforeLoss = await f.CheckpointAsync(); var beforeG = await f.Governance.LoadLatestAsync(f.Partition, f.Ct);
-        var release = await f.Pools.ReleaseAsync(new(f.Owner, f.Lease.HolderKey!, f.Clock.Now), f.Ct);
+        var release = await InstanceOwnerTests.UnderGrantAsync(f.EventStore, f.Owner,
+            () => f.Pools.ReleaseAsync(new(f.Owner, f.Lease.HolderKey!, f.Clock.Now), f.Ct), f.Ct);
         Assert.Equal(marked, release.ReleasedTickets.OrderBy(row => row.PoolName)); Assert.Equal(f.Rival, Assert.Single(release.GrantedWaiters).HolderInstanceId);
         var receipt = (await f.Pools.GetReleaseEvidenceAsync(ownerToken, f.Ct)).Value; Assert.Null(receipt.ConfirmationId);
         Assert.Equal(f.Owner, receipt.HolderInstanceId); Assert.Equal(f.Lease.HolderKey, receipt.HolderKey); Assert.Equal(ownerToken, receipt.ProtectionToken);
@@ -150,7 +151,7 @@ public static partial class ResourceSettlementCertification
         DurableExecutionEnvelopeV2 envelope)
     {
         var current = (await f.EventStore.LoadCheckpointAsync(instance, f.Ct)).Value;
-        Assert.True((await f.EventStore.AppendAsync(new ProviderCommitBatch
+        Assert.True((await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
         {
             StreamId = new(instance), ExpectedVersion = current.StreamVersion,
             Events = [new WorkflowExecutionPositionChangedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()),

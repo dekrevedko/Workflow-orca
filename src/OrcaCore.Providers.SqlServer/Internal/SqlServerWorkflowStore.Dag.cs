@@ -17,10 +17,19 @@ internal sealed partial class SqlServerWorkflowStore
     private async Task<Result<AppendEventsResult>> AppendWorkflowAsync(ProviderCommitBatch batch,
         CancellationToken cancellationToken)
     {
+        WorkflowCatalogKey? waitKey = null;
+        InstanceAuthority? authority = null;
+        DateTimeOffset observed = default;
+        var admitted = false;
         try
         {
             return await documents.ExecuteAsync(SqlServerStateDocumentStore.WorkflowStateKey, Restore,
-                engine => engine.AppendAsync(batch, cancellationToken), Capture, cancellationToken,
+                engine =>
+                {
+                    engine.ClaimTime = observed;
+                    return admitted ? engine.AppendAsync(batch, cancellationToken) : Task.FromResult(InstanceAuthority.Conflict());
+                },
+                Capture, cancellationToken,
                 async (connection, transaction) =>
                 {
                     await using var command = connection.CreateCommand();
@@ -30,7 +39,35 @@ internal sealed partial class SqlServerWorkflowStore
                     command.Parameters.Add(new SqlParameter("@id", batch.StreamId.InstanceId.Value));
                     if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null)
                         throw new DagAggregateCollisionException();
+                    var (row, now) = await Authority.LockAsync(connection, transaction,
+                        batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false);
+                    authority = row;
+                    observed = now;
+                    admitted = row.Allows(batch, now);
+                },
+                beforeLock: async (connection, transaction) =>
+                {
+                    if (batch.WaitContract is { } entry)
+                        waitKey = await Catalog.PrepareWaitAsync(connection, transaction, entry, cancellationToken)
+                            .ConfigureAwait(false);
+                    _ = await Authority.LockAsync(connection, transaction,
+                        batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false);
+                },
+                beforeCommit: async (connection, transaction, result) =>
+                {
+                    if (result.IsSuccess)
+                    {
+                        if (waitKey is not null)
+                            await Catalog.InsertWaitAsync(connection, transaction, waitKey, batch.WaitContract!.Canonical, cancellationToken)
+                                .ConfigureAwait(false);
+                        authority!.Committed(batch);
+                    }
+                    await Authority.SaveAsync(connection, transaction, authority!, cancellationToken).ConfigureAwait(false);
                 }).ConfigureAwait(false);
+        }
+        catch (WaitContractMismatchException)
+        {
+            return EventStoreConflict.WaitContractMismatch();
         }
         catch (DagAggregateCollisionException)
         {

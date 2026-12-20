@@ -237,7 +237,7 @@ public static partial class ResourceOwnershipCertification
         internal async Task RewriteOwnerAsync(DurableExecutionEnvelopeV2 updated)
         {
             var current = (await Events.LoadCheckpointAsync(Instance, Ct)).Value;
-            Assert.True((await Events.AppendAsync(new ProviderCommitBatch { StreamId = new(Instance), ExpectedVersion = current.StreamVersion,
+            Assert.True((await InstanceOwnerTests.AppendFixtureAsync(Events, new ProviderCommitBatch { StreamId = new(Instance), ExpectedVersion = current.StreamVersion,
                 Checkpoint = current with { Payload = updated.Serialize() } }, Ct)).IsSuccess);
         }
         internal async Task CompleteAsync(bool conservativeInFlight = false)

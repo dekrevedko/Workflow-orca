@@ -168,6 +168,7 @@ public static partial class DagRunCertification
 
     public static async Task WakeDeliveryAsync(IWorkflowEventStore store, Func<DateTimeOffset> now, Action<TimeSpan> advance, CancellationToken token)
     {
+        ((IFencedTimerScheduler)store).InstanceAuthorityClock.TestUtcNow = now;
         var run = await WakeRun.CreateAsync(store, 6, token);
         var sub = run.Subscription;
         var outbox = (IWorkflowOutboxStore)store;

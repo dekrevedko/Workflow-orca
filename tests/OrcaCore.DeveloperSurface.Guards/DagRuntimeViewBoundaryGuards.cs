@@ -120,7 +120,16 @@ public sealed class DagRuntimeViewBoundaryGuards
             var behavior = File.ReadAllText(behaviorPath).Replace("\r\n", "\n").Replace('\r', '\n');
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(behavior))).ToLowerInvariant()
                 .Should().Be(BehaviorSourceSha256, "the full behavior catalog must not lose a case after archival");
-            File.Copy(behaviorPath, Path.Combine(directory, "Program.cs"));
+            // Keep the reviewed harness intact. Its int -> empty State -> int child now
+            // binds the structural fingerprint to this exact v1 durable contract digest.
+            // Compute the expected coordinate independently, without any new friend access.
+            const string previous = "descriptor.ChildFingerprint == resultful.DefinitionFingerprint";
+            const string bound = """
+                descriptor.ChildFingerprint.Value == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                    System.Text.Encoding.UTF8.GetBytes($"orcacore-dag-child-binding-v1\n{resultful.DefinitionFingerprint.Value}\ne6e60029a080ce68ef945ebc287c0a0a705eb3dd6d93169e36e50076ac18103d\n")))
+                """;
+            behavior.Split(previous, StringSplitOptions.None).Should().HaveCount(2);
+            File.WriteAllText(Path.Combine(directory, "Program.cs"), behavior.Replace(previous, bound, StringComparison.Ordinal));
             var dll = Build(directory, "OrcaCore.Dag.Hosting", true,
                 typeof(OrcaCore.Dag.Dag).Assembly.Location, typeof(OrcaCore.DefinitionId).Assembly.Location,
                 Path.Combine(Path.GetDirectoryName(typeof(OrcaCore.DefinitionId).Assembly.Location)!, "OrcaCore.Core.dll"));

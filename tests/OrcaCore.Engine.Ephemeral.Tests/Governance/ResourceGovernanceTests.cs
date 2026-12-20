@@ -212,7 +212,9 @@ public sealed class ResourceGovernanceTests
         gate.ReleaseOne();
 
         (await first).Status.Should().Be(EphemeralEventRouteStatus.Accepted);
-        (await second).Status.Should().Be(EphemeralEventRouteStatus.Accepted);
+        (await second).Status.Should().Be(EphemeralEventRouteStatus.InstanceTerminal,
+            "the first owner turn completed the instance before the second delivery was admitted");
+        events.AcceptedEntryCount(instance.InstanceId).Should().Be(1);
         gate.EnteredCount.Should().Be(1);
         (await instance.GetSnapshotAsync(TestContext.Current.CancellationToken))
             .Status.Should().Be(WorkflowInstanceStatus.Completed);

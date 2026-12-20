@@ -10,10 +10,23 @@ begin
         constraint [pk_orcacore_provider_state] primary key ([state_key]),
         constraint [ck_orcacore_provider_state_revision] check ([state_revision] >= 0),
         constraint [ck_orcacore_provider_state_payload_format] check ([payload_format] = 2),
-        constraint [ck_orcacore_provider_state_payload_json] check (isjson([payload_json]) = 1)
+        constraint [ck_orcacore_provider_state_payload_json] check (isjson([payload_json]) = 1),
+        constraint [ck_orcacore_recovery_v1] check ([state_key] <> N'workflow' or
+            (json_query([payload_json], '$.recovery.episodes') is not null and
+             json_query([payload_json], '$.recovery.receipts') is not null and
+             json_query([payload_json], '$.recovery.audit') is not null))
     );
 end;
 
+
+if object_id(N'{{schema}}.[orcacore_contract_bindings]', N'U') is null
+begin
+    create table {{schema}}.[orcacore_contract_bindings] (
+        key_digest binary(32) not null primary key,
+        key_bytes varbinary(max) not null,
+        canonical nvarchar(max) not null
+    );
+end;
 
 -- DAG run aggregate: complete first-create schema; no runtime upgrade path.
 if object_id(N'{{schema}}.[dag_runs]', N'U') is null
@@ -143,4 +156,24 @@ create table {{schema}}.[dag_run_subscriptions] (
 );
 create index ix_dag_run_subscriptions_expiry on {{schema}}.[dag_run_subscriptions] (lease_expires_at,run_id);
 create index ix_dag_run_subscriptions_run on {{schema}}.[dag_run_subscriptions] (run_id,recipient_host_id);
+end;
+
+if object_id(N'{{schema}}.[orcacore_execution_store]', N'U') is null
+begin
+    create table {{schema}}.[orcacore_execution_store] (
+        singleton bit not null primary key check (singleton = 1),
+        incarnation uniqueidentifier not null,
+        protocol int not null check (protocol = 1)
+    );
+    insert into {{schema}}.[orcacore_execution_store] values (1, newid(), 1);
+end;
+if object_id(N'{{schema}}.[orcacore_instance_authority]', N'U') is null
+begin
+    create table {{schema}}.[orcacore_instance_authority] (
+        instance_id uniqueidentifier not null primary key,
+        recover_at datetimeoffset(7) null,
+        payload nvarchar(max) null
+    );
+    create index ix_orcacore_instance_recovery on {{schema}}.[orcacore_instance_authority]
+        (recover_at, instance_id) where recover_at is not null;
 end;

@@ -776,6 +776,11 @@ internal static class AuthoringContracts
         CorrelationId correlationId) =>
         new(eventContract, correlationId);
 
+    public static WorkflowWaitTimeoutException WaitTimeout(
+        EventName subscriptionName,
+        CorrelationId? correlationId) =>
+        new(subscriptionName, correlationId);
+
     public static StepAttemptTimeoutException StepTimeout(
         StepOperationId operationId,
         int attemptNumber,

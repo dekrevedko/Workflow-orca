@@ -10,6 +10,8 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using LogLevel = Microsoft.Extensions.Logging.LogLevel;
+using ILogger = Microsoft.Extensions.Logging.ILogger<OrcaCore.Hosting.Services.OrcaCoreTimerHostedService>;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -84,7 +86,9 @@ public static class DurableLifecycleOwnershipCertification
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(60)); var token = deadline.Token;
-        var clock = new Clock();
+        // Keep this retired-timer fixture due under the real provider clock.
+        // The host's simulated wall time is no longer an authority for timer claims.
+        var clock = new Clock(scenario == Scenario.TerminalCleanup ? 2020 : 2032);
         var contract = WorkflowEventContract.Create(EventName.Create("D06-resume"), EventContractVersion.Initial);
         var correlation = CorrelationId.Create("D06-one");
         var initial = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State { Value = 7 });
@@ -103,7 +107,8 @@ public static class DurableLifecycleOwnershipCertification
         (await ((IWorkflowProjectionStore)first).GetAsync(id, token)).Value.ActiveWaits.Should().ContainSingle();
         (await first.LoadCheckpointAsync(id, token)).Value.RuntimeState.ActiveWaits.Should().ContainSingle();
         // Only the later handoff may be adopted: settle the start's old signals first.
-        foreach (var old in await ((IWorkflowOutboxStore)first).ClaimAsync(new OutboxClaimRequest(100, clock.GetUtcNow(), TimeSpan.FromMinutes(1)), token))
+        foreach (var old in await ((IWorkflowOutboxStore)first).ClaimAsync(
+            a.ForWorker(new OutboxClaimRequest(100, clock.GetUtcNow(), TimeSpan.FromMinutes(1))), token))
             (await ((IWorkflowOutboxStore)first).MarkAsync(old.OutboxRecordId, old.DispatchAttempt, OutboxRecordState.Dispatched, token)).Should().BeTrue();
         var eventId = EventId.Create(Guid.NewGuid().ToString());
         if (scenario == Scenario.TerminalCleanup)
@@ -118,6 +123,7 @@ public static class DurableLifecycleOwnershipCertification
             var actual = (IWorkflowEventStore)(callbackEventDescriptor.ImplementationInstance ?? callbackEventDescriptor.ImplementationFactory!(sp));
             return new Port(actual) { Inner = actual };
         }));
+        callbackServices.AddOrcaCoreEventReader(contract);
         callbackServices.AddSingleton<TimeProvider>(clock); callbackServices.AddOrcaCoreDurableEventIngress();
         await using var callbackContainer = callbackServices.BuildServiceProvider();
         var callbackPort = (Port)callbackContainer.GetRequiredService<IWorkflowEventStore>(); var rejectedInlineMatches = 0;
@@ -165,12 +171,31 @@ public static class DurableLifecycleOwnershipCertification
             a.Recorder.Entries.Should().BeEmpty("[D06.no-post-stop-body] no new physical body starts after stop");
             (await ((IWorkflowInboxStore)other).GetAsync(id, eventId, token)).Value.State.Should().Be(InboxRecordState.Applied);
             (await ((IWorkflowOutboxStore)other).GetStateAsync(signal.OutboxRecordId, token)).Value.Should().Be(OutboxRecordState.Pending);
+            // The independent recovery scan can drive before the delivery pump.
+            // A busy owner requires a retry, with a new claim and the same bytes.
+            var dispositions = new ConcurrentQueue<(int Attempt, OutboxRecordState State, bool Applied)>();
+            var settled = NewSignal();
+            b.Outbox.AfterMark = (record, attempt, state, applied) =>
+            {
+                if (record != signal.OutboxRecordId) return;
+                dispositions.Enqueue((attempt, state, applied));
+                if (applied && state == OutboxRecordState.Dispatched) settled.TrySetResult();
+            };
             var survivor = b.Service(); await survivor.StartAsync(token);
             try
             {
                 var reopened = await b.Facade.Register(definition).GetHandleOrThrow().GetInstanceAsync(id, token);
                 (await CompleteOutput(reopened, clock, token)).Should().Be(99);
-                b.Outbox.Claims.Where(v => v.OutboxRecordId == signal.OutboxRecordId).Should().ContainSingle().Which.Payload.Should().Equal(signal.Payload);
+                await AdvanceUntilAsync(settled.Task, clock, token);
+                var attempts = b.Outbox.Claims.Where(v => v.OutboxRecordId == signal.OutboxRecordId).ToArray();
+                attempts.Should().NotBeEmpty();
+                attempts.Select(v => v.DispatchAttempt).Should().Equal(Enumerable.Range(1, attempts.Length));
+                foreach (var attempt in attempts) attempt.Payload.Should().Equal(signal.Payload);
+                dispositions.Select(v => v.Applied).Should().OnlyContain(applied => applied);
+                dispositions.Select(v => v.Attempt).Should().Equal(attempts.Select(v => v.DispatchAttempt));
+                dispositions.Select(v => v.State).Should().Equal(
+                    Enumerable.Repeat(OutboxRecordState.Retryable, attempts.Length - 1).Append(OutboxRecordState.Dispatched));
+                (await b.Outbox.GetStateAsync(signal.OutboxRecordId, token)).Value.Should().Be(OutboxRecordState.Dispatched);
                 (await ((IWorkflowProjectionStore)other).GetAsync(id, token)).Value.Status.Should().Be(WorkflowInstanceStatus.Completed);
                 b.Recorder.Entries.Should().ContainSingle();
             }
@@ -188,13 +213,21 @@ public static class DurableLifecycleOwnershipCertification
     private static async Task<int> CompleteOutput(WorkflowInstanceHandle<int> handle, Clock clock, CancellationToken token)
     {
         var output = handle.WaitForOutputAsync(token).AsTask();
-        while (!output.IsCompleted) { clock.Inner.Advance(TimeSpan.FromSeconds(1)); await Task.WhenAny(output, Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, token)); token.ThrowIfCancellationRequested(); }
+        await AdvanceUntilAsync(output, clock, token);
         return await output;
     }
-    private static async Task Entered(Actor actor, Clock clock, CancellationToken token)
+    private static Task Entered(Actor actor, Clock clock, CancellationToken token) =>
+        AdvanceUntilAsync(actor.Recorder.Entered.Task, clock, token);
+
+    private static async Task AdvanceUntilAsync(Task signal, Clock clock, CancellationToken token)
     {
-        while (!actor.Recorder.Entered.Task.IsCompleted) { clock.Inner.Advance(TimeSpan.FromSeconds(1)); await Task.WhenAny(actor.Recorder.Entered.Task, Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, token)); token.ThrowIfCancellationRequested(); }
-        await actor.Recorder.Entered.Task;
+        while (!signal.IsCompleted)
+        {
+            token.ThrowIfCancellationRequested();
+            clock.Inner.Advance(TimeSpan.FromSeconds(1));
+            await Task.WhenAny(signal, Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, token));
+        }
+        await signal;
     }
     private static async Task TerminalCleanup(Actor a, Actor b, WorkflowInstanceHandle<int> handle, InstanceId id, EventId eventId,
         WorkflowEventContract contract, CorrelationId correlation, Clock clock, CancellationToken token)
@@ -253,7 +286,7 @@ public static class DurableLifecycleOwnershipCertification
         finally { await timerService.StopAsync(token); }
         var delivered = b.Timers.Claims.Should().ContainSingle().Which;
         delivered.InstanceId.Should().Be(id); delivered.TimerId.Should().Be(timer.TimerId);
-        (await ((ITimerScheduler)other).ClaimDueAsync(clock.GetUtcNow(), 100, token)).Should().BeEmpty();
+        (await a.TimerService().RunOnceAsync(new DurableHostedServiceOptions(), token)).Should().Be(0);
         _ = await a.Ingress.AcceptAsync(unmatched, token); // Original inbox identity is deduplicated.
         var freshMatch = WorkflowInboundEvent.Create(contract, EventId.Create(Guid.NewGuid().ToString()), correlation, null,
             clock.GetUtcNow(), new WorkflowEventRoute.Direct(id));
@@ -303,7 +336,10 @@ public static class DurableLifecycleOwnershipCertification
         a.Recorder.Held = true; a.Recorder.Cooperative = true; var service = a.Service(); Task? stop = null;
         try
         {
-            await service.StartAsync(token); await Entered(a, clock, token);
+            // Stage the delivery-owned drain before the first recovery tick.
+            // Other schedules deliberately let recovery and delivery race.
+            await service.StartAsync(token);
+            await a.Recorder.Entered.Task.WaitAsync(token);
             var held = new List<OutboxWrite>();
             foreach (var row in a.Outbox.Claims)
                 if ((await a.Outbox.GetStateAsync(row.OutboxRecordId, token)).Value == OutboxRecordState.Claimed) held.Add(row);
@@ -324,8 +360,9 @@ public static class DurableLifecycleOwnershipCertification
             try
             {
                 var reopened = await b.Facade.Register(definition).GetHandleOrThrow().GetInstanceAsync(id, token);
-                (await CompleteOutput(reopened, clock, token)).Should().Be(99);
+                await b.Recorder.Entered.Task.WaitAsync(token);
                 await dispatched.Task.WaitAsync(token);
+                (await CompleteOutput(reopened, clock, token)).Should().Be(99);
                 b.Recorder.Entries.Should().ContainSingle().Which.Should().Be(physical, "[D06.drain.identity] recovery reuses the admitted logical operation and ordinal");
                 var reclaimed = b.Outbox.Claims.Where(v => v.OutboxRecordId == original.OutboxRecordId).Should().ContainSingle().Which;
                 reclaimed.Payload.Should().Equal(original.Payload); reclaimed.DispatchAttempt.Should().Be(original.DispatchAttempt + 1);
@@ -384,9 +421,9 @@ public static class DurableLifecycleOwnershipCertification
             finally { recorder.Returned.TrySetResult(); }
         }
     }
-    private sealed class Clock : TimeProvider
+    private sealed class Clock(int year) : TimeProvider
     {
-        internal readonly FakeTimeProvider Inner = new(new DateTimeOffset(2032, 1, 2, 3, 4, 5, TimeSpan.Zero));
+        internal readonly FakeTimeProvider Inner = new(new DateTimeOffset(year, 1, 2, 3, 4, 5, TimeSpan.Zero));
         internal TaskCompletionSource Draining { get; } = NewSignal();
         private int holdUtcRead;
         internal TaskCompletionSource UtcReadEntered { get; } = NewSignal();
@@ -409,9 +446,11 @@ public static class DurableLifecycleOwnershipCertification
         internal readonly Recorder Recorder = new();
         internal readonly Port Port;
         internal readonly OutboxPort Outbox;
-        internal readonly TimerPort Timers;
+        internal readonly TimerLog Timers = new();
         internal readonly IWorkflowDefinitionRegistry Facade;
         internal IWorkflowEventIngress Ingress => services.GetRequiredService<IWorkflowEventIngress>();
+        internal OutboxClaimRequest ForWorker(OutboxClaimRequest request) =>
+            services.GetRequiredService<WorkerBacklogDiagnostics>().ForWorker(request);
         internal bool HasInternalDispatcher => services.GetService<IMessageDispatcher>() is not null;
         internal bool HasInternalPump => services.GetServices<IHostedService>().OfType<OrcaCoreOutboxPumpHostedService>().Any();
         private readonly ServiceProvider services;
@@ -420,15 +459,18 @@ public static class DurableLifecycleOwnershipCertification
             var registrations = createProvider();
             var eventDescriptor = registrations.Single(v => v.ServiceType == typeof(IWorkflowEventStore));
             var outboxDescriptor = registrations.Single(v => v.ServiceType == typeof(IWorkflowOutboxStore));
-            var timerDescriptor = registrations.Single(v => v.ServiceType == typeof(ITimerScheduler));
             object Original(ServiceDescriptor descriptor, IServiceProvider provider) => descriptor.ImplementationInstance ?? descriptor.ImplementationFactory!(provider);
             registrations.Replace(ServiceDescriptor.Singleton<IWorkflowEventStore>(sp =>
             {
                 var actual = (IWorkflowEventStore)Original(eventDescriptor, sp); return new Port(actual) { Inner = actual };
             }));
             registrations.Replace(ServiceDescriptor.Singleton<IWorkflowOutboxStore>(sp => new OutboxPort((IWorkflowOutboxStore)Original(outboxDescriptor, sp))));
-            registrations.Replace(ServiceDescriptor.Singleton<ITimerScheduler>(sp => new TimerPort((ITimerScheduler)Original(timerDescriptor, sp))));
+            registrations.AddSingleton<ILogger>(Timers);
             registrations.AddSingleton<TimeProvider>(clock); registrations.AddSingleton(Recorder); registrations.AddTransient<Body>();
+            registrations.AddOrcaCoreEventReader(WorkflowEventContract.Create(
+                EventName.Create("D06-resume"), EventContractVersion.Initial));
+            registrations.AddOrcaCoreEventReader(WorkflowEventContract.Create(
+                EventName.Create("D06-unmatched"), EventContractVersion.Initial));
             registrations.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
                 StructuredExecution = new StructuredExecutionHostOptions { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [StepExecutionThrottle.For<Body>(1)] },
@@ -437,7 +479,6 @@ public static class DurableLifecycleOwnershipCertification
             registrations.Configure<DurableHostedServiceOptions>(v => { v.ContinuationDrainTimeout = TimeSpan.FromSeconds(5); v.ContinuationPumpInterval = TimeSpan.FromSeconds(1); });
             services = registrations.BuildServiceProvider();
             Port = (Port)services.GetRequiredService<IWorkflowEventStore>(); Outbox = (OutboxPort)services.GetRequiredService<IWorkflowOutboxStore>();
-            Timers = (TimerPort)services.GetRequiredService<ITimerScheduler>();
             Facade = services.GetRequiredService<IWorkflowDefinitionRegistry>();
         }
         internal async Task InitializeAsync(CancellationToken token)
@@ -493,22 +534,23 @@ public static class DurableLifecycleOwnershipCertification
     public Task RecordHandoffFailureAsync(InboxRecordIdentity id, InboxRecordState state, int count, int max, DateTimeOffset retry, string code, string? detail, CancellationToken token) =>
         ((IWorkflowInboxStore)store).RecordHandoffFailureAsync(id, state, count, max, retry, code, detail, token);
     }
-    private sealed class TimerPort(ITimerScheduler scheduler) : ITimerScheduler
+    // Observe successful fenced settlement without replacing the real provider port.
+    private sealed class TimerLog : ILogger
     {
         internal TaskCompletionSource<TimerId> Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal ConcurrentQueue<FireTimerCommand> Claims { get; } = new();
-        public Task ScheduleAsync(TimerScheduleRequest request, CancellationToken token) => scheduler.ScheduleAsync(request, token);
-        public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(DateTimeOffset due, int count, CancellationToken token) =>
-            ClaimDueAsync(new TimerClaimRequest(due, count, due, TimeSpan.FromMinutes(1)), token);
-        public async Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(TimerClaimRequest request, CancellationToken token)
+        internal ConcurrentQueue<(TimerId TimerId, InstanceId InstanceId)> Claims { get; } = new();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel level, Microsoft.Extensions.Logging.EventId eventId, TState state,
+            Exception? error, Func<TState, Exception?, string> formatter)
         {
-            var rows = await scheduler.ClaimDueAsync(request, token);
-            foreach (var row in rows) Claims.Enqueue(row);
-            return rows;
+            if (level != LogLevel.Debug || state is not IEnumerable<KeyValuePair<string, object?>> fields) return;
+            var values = fields.ToDictionary();
+            if (values.GetValueOrDefault("TimerId") is not TimerId timer ||
+                values.GetValueOrDefault("InstanceId") is not InstanceId instance) return;
+            Claims.Enqueue((timer, instance));
+            Completed.TrySetResult(timer);
         }
-        public async Task CompleteAsync(TimerId id, CancellationToken token)
-        { await scheduler.CompleteAsync(id, token); Completed.TrySetResult(id); }
-        public Task ReleaseAsync(TimerId id, CancellationToken token) => scheduler.ReleaseAsync(id, token);
     }
     private sealed class OutboxPort(IWorkflowOutboxStore store) : IWorkflowOutboxStore
     {

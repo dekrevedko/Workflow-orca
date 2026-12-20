@@ -26,14 +26,14 @@ public abstract partial class EventStoreCertificationTests
         (await fixture.EventStore.AppendAsync(KindBatch(stream, (id, OutboxKinds.Continue)), token))
             .IsSuccess.Should().BeTrue();
 
-        var first = (await store.ClaimAsync(LeaseRequest(10), token)).Should().ContainSingle().Which;
+        var first = (await store.ClaimAsync(LeaseRequest(fixture, 10), token)).Should().ContainSingle().Which;
         first.OutboxRecordId.Should().Be(id);
         first.DispatchAttempt.Should().Be(1);
-        (await store.ClaimAsync(LeaseRequest(14), token)).Should().BeEmpty();
-        var second = (await store.ClaimAsync(LeaseRequest(15), token)).Should().ContainSingle().Which;
+        (await store.ClaimAsync(LeaseRequest(fixture, 14), token)).Should().BeEmpty();
+        var second = (await store.ClaimAsync(LeaseRequest(fixture, 15), token)).Should().ContainSingle().Which;
         second.OutboxRecordId.Should().Be(id);
         second.DispatchAttempt.Should().Be(2);
-        (await store.ClaimAsync(LeaseRequest(16), token)).Should().BeEmpty();
+        (await store.ClaimAsync(LeaseRequest(fixture, 16), token)).Should().BeEmpty();
 
         var startVersion = new StreamVersion(1);
         var completion = new ProviderCommitBatch
@@ -72,7 +72,7 @@ public abstract partial class EventStoreCertificationTests
         snapshot.State.Should().Be(afterDispatch ? OutboxRecordState.Dispatched : OutboxRecordState.Claimed);
         snapshot.PoisonCode.Should().BeNull();
         snapshot.PoisonDetail.Should().BeNull();
-        (await store.ClaimAsync(LeaseRequest(17), token)).Should().BeEmpty();
+        (await store.ClaimAsync(LeaseRequest(fixture, 17), token)).Should().BeEmpty();
         if (!afterDispatch)
         {
             await FinishSecondClaim();
@@ -95,8 +95,8 @@ public abstract partial class EventStoreCertificationTests
         var stream = new WorkflowStreamId(InstanceId.Parse(Guid.CreateVersion7().ToString()));
         var id = OutboxRecordId.New();
         (await fixture.EventStore.AppendAsync(KindBatch(stream, (id, OutboxKinds.Continue)), token)).IsSuccess.Should().BeTrue();
-        var a = (await store.ClaimAsync(LeaseRequest(10), token)).Single();
-        var b = (await store.ClaimAsync(LeaseRequest(15), token)).Single();
+        var a = (await store.ClaimAsync(LeaseRequest(fixture, 10), token)).Single();
+        var b = (await store.ClaimAsync(LeaseRequest(fixture, 15), token)).Single();
         var fresh = OutboxRecordId.New();
         var destination = new WorkflowStreamId(InstanceId.Parse(Guid.CreateVersion7().ToString()));
         var collision = KindBatch(destination, (fresh, OutboxKinds.Continue), (id, OutboxKinds.Continue));
@@ -109,8 +109,8 @@ public abstract partial class EventStoreCertificationTests
         (await store.GetStateAsync(fresh, token)).HasValue.Should().BeFalse();
         (await fixture.EventStore.LoadTailAsync(stream, new StreamVersion(1), token)).Should().BeEmpty();
         (await store.ReleaseAsync(id, a.DispatchAttempt, token)).Should().BeFalse();
-        (await store.ClaimAsync(LeaseRequest(19), token)).Should().BeEmpty();
-        var c = (await store.ClaimAsync(LeaseRequest(20), token)).Should().ContainSingle().Which;
+        (await store.ClaimAsync(LeaseRequest(fixture, 19), token)).Should().BeEmpty();
+        var c = (await store.ClaimAsync(LeaseRequest(fixture, 20), token)).Should().ContainSingle().Which;
         c.OutboxRecordId.Should().Be(id);
         c.DispatchAttempt.Should().Be(3);
         (await store.MarkPoisonedAsync(id, b.DispatchAttempt, "stale", null, token)).Should().BeFalse();
@@ -123,6 +123,7 @@ public abstract partial class EventStoreCertificationTests
     {
         var token = TestContext.Current.CancellationToken;
         var fixture = CreateFixture();
+        SetClaimClock(fixture.OutboxStore, () => Timestamp(10));
         var definition = Workflow.Durable<HostBranchState>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(_ => new HostBranchState()).Then<AdvanceOnceHostStep>().End().Build();
         var starter = Host(fixture, new DurableDriverBudget(1, TimeSpan.FromSeconds(30)), definition);
@@ -131,21 +132,25 @@ public abstract partial class EventStoreCertificationTests
         var stream = new WorkflowStreamId(started.InstanceId);
         var before = await fixture.EventStore.LoadTailAsync(stream, StreamVersion.Empty, token);
         before.OfType<WorkflowCompletedEvent>().Should().BeEmpty();
-        var expiredClaims = await fixture.OutboxStore.ClaimAsync(LeaseRequest(10) with { MaxCount = 100 }, token);
+        var expiredClaims = await fixture.OutboxStore.ClaimAsync(LeaseRequest(fixture, 10) with { MaxCount = 100 }, token);
         expiredClaims.Should().NotBeEmpty().And.OnlyContain(record => record.DispatchAttempt == 1);
 
         // B's group contains reclaimed records at attempt 2 and a fresh record at attempt 1.
         var fresh = new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, expiredClaims[0].Payload);
-        (await fixture.EventStore.AppendAsync(new ProviderCommitBatch
+        var injected = new ProviderCommitBatch
         {
             StreamId = stream,
             ExpectedVersion = new StreamVersion(before.Count),
             OutboxRecords = [fresh]
-        }, token)).IsSuccess.Should().BeTrue();
+        };
+        var added = fixture.EventStore is IInstanceAuthorityStore
+            ? await InstanceOwnerTests.AppendFixtureAsync(fixture.EventStore, injected, token)
+            : await fixture.EventStore.AppendAsync(injected, token);
+        added.IsSuccess.Should().BeTrue();
         var processor = new DurableCommandProcessor(fixture.EventStore);
         var replacement = Host(fixture, new DurableDriverBudget(20, TimeSpan.FromSeconds(30)), definition);
         var pump = new DurableContinuationPump(fixture.OutboxStore, replacement, processor);
-        var request = LeaseRequest(15) with { MaxCount = 100 };
+        var request = LeaseRequest(fixture, 15) with { MaxCount = 100 };
         (await pump.PumpOnceAsync(request, token)).Should().Be(expiredClaims.Count + 1);
         (await fixture.OutboxStore.GetStateAsync(fresh.OutboxRecordId, token)).Value.Should().Be(OutboxRecordState.Dispatched);
         var completed = await fixture.EventStore.LoadTailAsync(stream, StreamVersion.Empty, token);
@@ -163,9 +168,12 @@ public abstract partial class EventStoreCertificationTests
         after.Select(e => e.EventId).Should().Equal(completed.Select(e => e.EventId));
     }
 
-    private static OutboxClaimRequest LeaseRequest(int seconds) =>
-        new(1, Timestamp(seconds), TimeSpan.FromSeconds(5))
+    private static OutboxClaimRequest LeaseRequest(IProviderCertificationFixture fixture, int seconds)
+    {
+        SetClaimClock(fixture.OutboxStore, () => Timestamp(seconds));
+        return new(1, Timestamp(seconds), TimeSpan.FromSeconds(5))
         {
             KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue)
         };
+    }
 }

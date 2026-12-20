@@ -39,7 +39,8 @@ internal sealed record StoredOutboxRecord(
     DateTimeOffset? ClaimedUntil = null,
     string? PoisonCode = null,
     string? PoisonDetail = null,
-    long? ObserverVersion = null);
+    long? ObserverVersion = null,
+    long WorkerTurn = 0);
 
 internal sealed record DagRunOperationReceipt(
     Guid OperationId,
@@ -106,7 +107,7 @@ internal static class DagRunStoreRules
     {
         ArgumentNullException.ThrowIfNull(batch);
         _ = RequireDagStream(batch.StreamId);
-        if (batch.DagRun is null || batch.Events.Count != 0 || batch.Checkpoint is not null ||
+        if (batch.DagRun is null || batch.WaitContract is not null || batch.Events.Count != 0 || batch.Checkpoint is not null ||
             batch.InboxOperations.Count != 0 || batch.InboxRouteMutations.Count != 0 ||
             batch.InboxTargetPoisonOperations.Count != 0 || batch.ProjectionOperations.Count != 0 ||
             batch.TimerSchedules.Count != 0 || batch.StartIdempotencyOperations.Count != 0)

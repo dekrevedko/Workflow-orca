@@ -11,7 +11,7 @@ using OrcaCore.Providers.PostgreSql.Internal;
 
 namespace OrcaCore.Providers.PostgreSql;
 
-internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSource)
+internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSource, RelationalInstanceAuthority authority)
 {
     private const string MaintenanceTableLockSql =
         """
@@ -31,6 +31,7 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
 
     private static readonly string[] InstanceDataDeleteStatements =
     [
+        "delete from orcacore_subscription_members where instance_id = @instance_id;",
         "delete from orcacore_active_wait_projections where instance_id = @instance_id;",
         "delete from orcacore_history_projections where instance_id = @instance_id;",
         "delete from orcacore_instance_projections where instance_id = @instance_id;",
@@ -78,6 +79,12 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
         await using var transaction = await connection
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
             .ConfigureAwait(false);
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(10));
+        cancellationToken = budget.Token;
+        await PostgreSqlWorkflowStore.LockMembershipChangeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        var (row, _) = await authority.LockAsync(connection, transaction,
+            request.InstanceId.Value, cancellationToken).ConfigureAwait(false);
         await LockMaintenanceTablesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
 
         if (!await ProjectionExistsAsync(
@@ -90,16 +97,19 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
             return new WorkflowProviderMaintenanceResult(WorkflowProviderMaintenanceDisposition.NotFound);
         }
 
-        if (await IsActiveInstanceAsync(
+        if (await FindMaintenanceBlockerAsync(
                 connection,
                 transaction,
                 request.InstanceId,
-                cancellationToken).ConfigureAwait(false))
+                cancellationToken).ConfigureAwait(false) is { } blocker)
         {
             await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-            return Rejected(WorkflowProviderMaintenanceBlocker.ActiveInstance);
+            return Rejected(blocker);
         }
 
+        var now = await authority.TimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        if (!row.CanMaintain(now)) return Rejected(WorkflowProviderMaintenanceBlocker.ActiveInstance);
+        await authority.SaveAsync(connection, transaction, row, cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand(
             """
             update orcacore_instance_projections
@@ -138,6 +148,12 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
         await using var transaction = await connection
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
             .ConfigureAwait(false);
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(10));
+        cancellationToken = budget.Token;
+        await PostgreSqlWorkflowStore.LockMembershipChangeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        var (row, _) = await authority.LockAsync(connection, transaction,
+            request.InstanceId.Value, cancellationToken).ConfigureAwait(false);
         await LockMaintenanceTablesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
 
         if (!await InstanceArtifactExistsAsync(
@@ -160,6 +176,10 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
             return Rejected(blocker);
         }
 
+        var now = await authority.TimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        if (!row.CanMaintain(now)) return Rejected(WorkflowProviderMaintenanceBlocker.ActiveInstance);
+        row.Retire();
+        await authority.SaveAsync(connection, transaction, row, cancellationToken).ConfigureAwait(false);
         await DeleteInstanceDataAsync(
             connection,
             transaction,
@@ -280,7 +300,10 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
                 union all
                 select 1
                 from orcacore_inbox_fanout_targets
-                where instance_id = @instance_id and state = @received);
+                where instance_id = @instance_id and state = @received
+                union all
+                select 1 from orcacore_failure_episodes
+                where target_id = @instance_id and status = 0);
             """,
             connection,
             transaction);
@@ -297,7 +320,13 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
         CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(
-            "select distinct state from orcacore_outbox where instance_id = @instance_id;",
+            """
+            select distinct state from orcacore_outbox o where instance_id = @instance_id
+              and (state <> 'Poisoned' or not exists (
+                  select 1 from orcacore_failure_episodes e
+                  where e.producer_id = @instance_id and e.publication_id=o.outbox_record_id
+                    and e.generation=o.recovery_generation and e.status=2))
+            """,
             connection,
             transaction);
         command.Parameters.AddWithValue("instance_id", instanceId.Value);
@@ -319,7 +348,7 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
         NpgsqlTransaction transaction,
         CancellationToken cancellationToken)
     {
-        await using var command = new NpgsqlCommand(MaintenanceTableLockSql, connection, transaction);
+        await using var command = new NpgsqlCommand(MaintenanceTableLockSql, connection, transaction) { CommandTimeout = 5 };
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 

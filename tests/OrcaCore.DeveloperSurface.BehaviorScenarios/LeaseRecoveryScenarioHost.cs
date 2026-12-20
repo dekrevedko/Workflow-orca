@@ -249,11 +249,13 @@ public static partial class LeaseExitScenarioHost
         var before = await EnvelopeAsync(fixture.Store, fixture.InstanceId);
         var obligation = before.OwnedObligations.Single(candidate =>
             candidate.ProtectionToken == fixture.Token.Value);
-        var providerRelease = await fixture.Pools.ReleaseAsync(
-            new ResourcePoolReleaseRequest(
-                fixture.InstanceId,
-                obligation.HolderKey!,
-                context.Services.TimeProvider.GetUtcNow()),
+        // Simulate the owner's committed provider release, then lose the owner
+        // before its workflow receipt. A holder key alone cannot release a lease.
+        var providerRelease = await global::OrcaCore.ProviderCertification.InstanceOwnerTests.UnderGrantAsync(
+            fixture.Store.NativeEvents, fixture.InstanceId,
+            () => fixture.Pools.ReleaseAsync(
+                new ResourcePoolReleaseRequest(fixture.InstanceId, obligation.HolderKey!,
+                    context.Services.TimeProvider.GetUtcNow()), CancellationToken.None),
             CancellationToken.None);
         if (providerRelease.ReleasedTickets.Count != 1)
         {
@@ -471,6 +473,9 @@ public static partial class LeaseExitScenarioHost
             CancellationToken.None)).Value.HeldTickets.Single();
         firstPools.HideTicket(ticket.TicketId);
 
+        // The old body is still gated. Expire its execution grant before the
+        // replacement attempts recovery, well before the pool review interval.
+        context.AdvanceTimeBy(TimeSpan.FromMinutes(1));
         var replacementGate = new LeaseGate();
         TicketHidingResourcePoolStore? replacementPools = null;
         using var replacement = CreateRuntime(

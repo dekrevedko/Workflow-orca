@@ -120,6 +120,13 @@ public sealed class StateAndCodecGreenGuards
             ["OrcaCore.Runtime.Protocol/ResourceGovernanceRecordJsonConverter.cs"] = 2,
             ["OrcaCore.Runtime.Protocol/Serialization/WorkflowEventCodec.cs"] = 2,
             ["OrcaCore.Provider.Abstractions/InboxRouteKeyJsonConverter.cs"] = 2,
+            // Envelope fingerprints, ownership state and subscription/recovery metadata.
+            // Business payloads remain opaque here and use the fixed workflow codec.
+            ["OrcaCore.Provider.Abstractions/DurableEventEnvelopeFingerprint.cs"] = 1,
+            ["OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.cs"] = 2,
+            ["OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.Projections.cs"] = 2,
+            ["OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.Recovery.cs"] = 6,
+            ["OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.RecoveryOutbox.cs"] = 2,
             // Closed DAG aggregate/checkpoint/receipt framing; never a business-value codec.
             ["OrcaCore.Provider.Abstractions/Dag/Internal/DagRunStoreRules.cs"] = 3,
             ["OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs"] = 7,

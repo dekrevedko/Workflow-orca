@@ -26,7 +26,7 @@ internal static class DagPumpRunFixture
         var inputKey = wrongInputRole ? outputKey : coordinate + ":input";
         var runKey = FormattableString.Invariant($"dag:{workflow.DefinitionId}:{workflow.DefinitionVersion.Value}:run-input:") +
             Convert.ToHexStringLower(SHA256.HashData("System.Int32\n"u8));
-        var binding = new DagRunBindingV1(workflow.DefinitionId, workflow.DefinitionVersion, workflow.DefinitionFingerprint.Value);
+        var binding = new DagRunBindingV1(workflow.DefinitionId, workflow.DefinitionVersion, ProviderCertification.DagRunCertification.ChildFingerprint(workflow).Value);
         var value = new DagRunValueV1(true, inputKey, "orcacore-json-v1", "41"u8.ToArray(), Convert.ToHexString(SHA256.HashData("41"u8)));
         var runId = Guid.NewGuid();
         var time = DateTimeOffset.UtcNow;

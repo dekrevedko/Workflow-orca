@@ -8,6 +8,7 @@ using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Providers.Dag;
 using OrcaCore.Dag;
 using OrcaCore.Durable.Hosting;
+using OrcaCore.Hosting;
 using OrcaCore.Hosting.Tests;
 using OrcaCore.TestSupport.Providers;
 using Xunit;
@@ -152,7 +153,7 @@ public static partial class DagRunCertification
                         if (joinFences[wave, run] == fence) joinReleased[wave, run].TrySetResult();
             }
         };
-        using var worker = FacadeHost(provider(), workerProbe, dagLimit: null,
+        using var worker = FacadeHost(provider().AddOrcaCoreEventReader(releaseEvent), workerProbe, dagLimit: null,
             configureEngine: engine => engine.AddWorkflow(waitingChild).AddWorkflow(immediateChild));
         workerProbe.Inbox = worker.Services.GetRequiredService<IWorkflowInboxStore>();
         await worker.StartAsync(token);

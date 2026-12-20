@@ -89,6 +89,7 @@ internal static class DagAddressedObserverCrashScenario
                     services.AddSingleton<IWorkflowOutboxStore>(sp => sp.GetRequiredService<ObserverOutbox>());
                     if (!recovering) services.AddSingleton<TimeProvider>(clock);
                 }
+                services.AddOrcaCoreEventReader(releaseEvent);
                 services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
                 {
                     StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },
@@ -190,8 +191,10 @@ internal static class DagAddressedObserverCrashScenario
         await observer.StartAsync(token);
         var bootId = await outbox.BootRecipient.Task.WaitAsync(token);
         bootId.Should().NotBe(seed.Recipient);
-        var eligible = DateTimeOffset.UtcNow.AddSeconds(5);
-        var claim = new OutboxClaimRequest(100, eligible, TimeSpan.FromSeconds(2))
+        // The previous process claimed for two seconds. The recipient check
+        // must run after real expiry, independent of the new caller's clock.
+        await Task.Delay(TimeSpan.FromSeconds(2), TimeProvider.System, token);
+        var claim = new OutboxClaimRequest(100, DateTimeOffset.UtcNow, TimeSpan.FromSeconds(2))
             { RecipientHostId = bootId, KindSelector = OutboxKindSelector.Including(Ready) };
         var wrongHost = await outbox.Inner.ClaimAsync(claim, token);
         wrongHost.Should().NotContain(write => write.OutboxRecordId == seed.Notice);

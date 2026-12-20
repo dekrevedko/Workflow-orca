@@ -6,6 +6,8 @@ namespace OrcaCore.Engine.Durable.ResourceGovernance;
 // Semantic selected-mode protocol. This is not a certification hook or a provider API.
 internal interface IDurableResourceLeaseOwnershipStore
 {
+    string? Partition => null;
+    IInstanceAuthorityStore? Authority => null;
     Task<DurableResourceLeaseAcquireResult> AcquireWithProvenanceAsync(ResourcePoolAcquireRequest request, CancellationToken cancellationToken);
     ValueTask<bool> HasReservationAsync(DurableResourceLeaseOwner owner, CancellationToken cancellationToken);
     ValueTask<DurableResourceLeasePosition> ReadPositionAsync(CancellationToken cancellationToken);

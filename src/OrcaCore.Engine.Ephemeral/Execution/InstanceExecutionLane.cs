@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Runtime.ExceptionServices;
-using System.Threading.Channels;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Hosting;
 
@@ -43,10 +42,28 @@ internal sealed class InstanceExecutionLane
             cancellationToken).ConfigureAwait(false);
     }
 
-    internal async Task<T> RunAsync<T>(
+    internal Task<T> RunAsync<T>(
         InstanceId instanceId,
         Func<CancellationToken, Task<T>> operation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        EnqueueAsync(instanceId, (_, token) => operation(token), cancellationToken, control: false);
+
+    // A control executes on the same reader. Its only privilege during a supervised
+    // invocation is to signal, fence or observe that invocation.
+    internal Task<T> RunControlAsync<T>(InstanceId id, Func<bool, T> control) =>
+        EnqueueAsync(id, (active, _) => Task.FromResult(control(active)), CancellationToken.None, control: true);
+
+    internal Task ObserveInvocationAsync(IWorkflowInstance instance, Task result) =>
+        lanes[instance.InstanceId].ObserveInvocationAsync(instance, result);
+
+    internal Task CheckpointAsync(IWorkflowInstance instance) =>
+        lanes[instance.InstanceId].ObserveInvocationAsync(instance, Task.CompletedTask, active: false);
+
+    private async Task<T> EnqueueAsync<T>(
+        InstanceId instanceId,
+        Func<bool, CancellationToken, Task<T>> operation,
+        CancellationToken cancellationToken,
+        bool control)
     {
         ArgumentNullException.ThrowIfNull(operation);
 
@@ -62,10 +79,9 @@ internal sealed class InstanceExecutionLane
                 {
                     lane = new Lane(instanceId, this);
                     lanes[instanceId] = lane;
-                    lane.Start();
                 }
             }
-            if (await lane.TryEnqueueAsync(workItem, cancellationToken).ConfigureAwait(false))
+            if (await lane.TryEnqueueAsync(workItem, control, cancellationToken).ConfigureAwait(false))
             {
                 try { onWorkItemEnqueued?.Invoke(instanceId); }
                 catch (Exception error)
@@ -98,45 +114,74 @@ internal sealed class InstanceExecutionLane
 
     private sealed class Lane
     {
-        private readonly Channel<ILaneWorkItem> channel;
+        private readonly object gate = new();
+        private readonly Queue<ILaneWorkItem> ordinary = new();
+        private readonly Queue<ILaneWorkItem> controls = new();
+        private readonly SemaphoreSlim slots = new(LaneCapacity, LaneCapacity);
+        private readonly SemaphoreSlim controlSlots = new(16, 16);
         private readonly InstanceId instanceId;
         private readonly InstanceExecutionLane owner;
-        private int accepting = 1;
         private readonly EphemeralHostLifetime.Lease? ownership;
+        private TaskCompletionSource? controlReady;
+        private bool started;
+        private bool retired;
 
         internal Lane(InstanceId instanceId, InstanceExecutionLane owner)
         {
             this.instanceId = instanceId;
             this.owner = owner;
             ownership = owner.HostLifetime?.Own();
-            channel = Channel.CreateBounded<ILaneWorkItem>(new BoundedChannelOptions(LaneCapacity)
-            {
-                AllowSynchronousContinuations = false,
-                FullMode = BoundedChannelFullMode.Wait,
-                SingleReader = true,
-                SingleWriter = false
-            });
         }
 
-        internal void Start() => _ = ProcessAsync();
-
-        internal async Task<bool> TryEnqueueAsync(
-            ILaneWorkItem workItem,
-            CancellationToken cancellationToken)
+        internal async Task<bool> TryEnqueueAsync(ILaneWorkItem workItem, bool control, CancellationToken cancellationToken)
         {
-            if (Volatile.Read(ref accepting) == 0)
+            // The first enqueue always has a free slot, even if its caller cancels
+            // concurrently. The reader observes that cancellation and retires.
+            var capacity = control ? controlSlots : slots;
+            if (!capacity.Wait(0))
+                await capacity.WaitAsync(cancellationToken).ConfigureAwait(false);
+            bool start;
+            lock (gate)
             {
-                return false;
+                if (retired)
+                {
+                    capacity.Release();
+                    return false;
+                }
+                (control ? controls : ordinary).Enqueue(workItem);
+                if (control) controlReady?.TrySetResult();
+                start = !started;
+                started = true;
             }
+            if (start) _ = Task.Run(ProcessAsync, CancellationToken.None);
+            return true;
+        }
 
-            try
+        // Invoked by the reader only, after dispatching a detached copy. A callback
+        // can never run the interpreter or drain ordinary work while it is in flight.
+        internal async Task ObserveInvocationAsync(IWorkflowInstance instance, Task result, bool active = true)
+        {
+            while (!instance.Lifetime.IsTerminal)
             {
-                await channel.Writer.WriteAsync(workItem, cancellationToken).ConfigureAwait(false);
-                return true;
-            }
-            catch (ChannelClosedException)
-            {
-                return false;
+                TaskCompletionSource? signal = null;
+                ILaneWorkItem? control;
+                lock (gate)
+                {
+                    if (!controls.TryDequeue(out control))
+                    {
+                        // A synchronous return must not bypass an earlier queued stop.
+                        if (result.IsCompleted) return;
+                        signal = controlReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    }
+                }
+                if (control is not null)
+                {
+                    controlSlots.Release();
+                    await control.ExecuteAsync(active).ConfigureAwait(false);
+                    continue;
+                }
+                await Task.WhenAny(signal!.Task, result).ConfigureAwait(false);
+                lock (gate) controlReady = null;
             }
         }
 
@@ -144,62 +189,61 @@ internal sealed class InstanceExecutionLane
         {
             try
             {
-                while (await channel.Reader.WaitToReadAsync().ConfigureAwait(false))
+                var budget = 64;
+                while (true)
                 {
-                    while (channel.Reader.TryRead(out var workItem))
+                    ILaneWorkItem? workItem;
+                    lock (gate)
                     {
-                        await workItem.ExecuteAsync().ConfigureAwait(false);
+                        if (!controls.TryDequeue(out workItem))
+                        {
+                            if (!ordinary.TryDequeue(out workItem))
+                            {
+                                // Retirement and enqueue share one linearization point.
+                                retired = true;
+                                return;
+                            }
+                            slots.Release();
+                        }
+                        else controlSlots.Release();
                     }
-
-                    if (await TryCloseWhenIdleAsync().ConfigureAwait(false))
+                    await workItem.ExecuteAsync(active: false).ConfigureAwait(false);
+                    if (--budget == 0)
                     {
-                        return;
+                        await Task.Yield();
+                        budget = 64;
                     }
                 }
             }
-            finally
-            {
-                try { owner.TryRemoveLane(instanceId, this); }
-                catch (Exception) { owner.HostLifetime?.Fault(); }
-                finally { ownership?.Dispose(); }
-            }
+            finally { Retire(); }
         }
 
-        private async Task<bool> TryCloseWhenIdleAsync()
+        private void Retire()
         {
-            if (Interlocked.CompareExchange(ref accepting, 0, 1) != 1)
-            {
-                return false;
-            }
-
-            channel.Writer.TryComplete();
-            while (channel.Reader.TryRead(out var workItem))
-            {
-                await workItem.ExecuteAsync().ConfigureAwait(false);
-            }
-
-            return true;
+            using var reader = ownership;
+            try { owner.TryRemoveLane(instanceId, this); }
+            catch (Exception) { owner.HostLifetime?.Fault(); }
         }
     }
 
     private interface ILaneWorkItem
     {
-        ValueTask ExecuteAsync();
+        ValueTask ExecuteAsync(bool active);
     }
 
     private sealed class LaneWorkItem<T>(
-        Func<CancellationToken, Task<T>> operation,
+        Func<bool, CancellationToken, Task<T>> operation,
         CancellationToken cancellationToken) : ILaneWorkItem
     {
         internal TaskCompletionSource<T> Completion { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public async ValueTask ExecuteAsync()
+        public async ValueTask ExecuteAsync(bool active)
         {
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var result = await operation(cancellationToken).ConfigureAwait(false);
+                var result = await operation(active, cancellationToken).ConfigureAwait(false);
                 Completion.TrySetResult(result);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

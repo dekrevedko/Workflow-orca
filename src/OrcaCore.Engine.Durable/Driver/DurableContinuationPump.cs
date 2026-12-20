@@ -49,6 +49,9 @@ internal sealed class DurableContinuationPump(
 
     private static TimeSpan MaximumFailureBackoff { get; } = TimeSpan.FromMinutes(1);
 
+    // Discovery and outbox claims are independent sources of work, but the
+    // configured continuation concurrency is a single worker budget per pump.
+    private readonly SemaphoreSlim workers = new(maxDegreeOfParallelism, maxDegreeOfParallelism);
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
     private readonly DurableAggregateLoader aggregateLoader = new(processor.EventStore);
     private readonly IDurableDriverObserver observer = observer ?? NullDurableDriverObserver.Instance;
@@ -59,7 +62,8 @@ internal sealed class DurableContinuationPump(
     /// Claims and processes one batch of continuation records. The claim is always restricted
     /// to the <c>continue</c> kind (DR-037), regardless of the selector on the request.
     /// </summary>
-    public async Task<int> PumpOnceAsync(OutboxClaimRequest request, CancellationToken cancellationToken)
+    public async Task<int> PumpOnceAsync(OutboxClaimRequest request, CancellationToken cancellationToken,
+        CancellationToken admissionToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.MaxCount);
@@ -71,9 +75,16 @@ internal sealed class DurableContinuationPump(
                 "Lease duration must be positive.");
         }
 
+        if (admissionToken.IsCancellationRequested) return 0;
+        var grant = runtime.Capabilities;
+        using var settlement = new WorkerSettlement(grant);
         var records = await outboxStore
             .ClaimAsync(
-                request with { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) },
+                request with
+                {
+                    KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue),
+                    Capabilities = grant
+                },
                 cancellationToken)
             .ConfigureAwait(false);
         if (records.Count == 0)
@@ -85,7 +96,7 @@ internal sealed class DurableContinuationPump(
         int processed;
         try
         {
-            processed = await AdvanceBatchAsync(records, failures, cancellationToken).ConfigureAwait(false);
+            processed = await AdvanceBatchAsync(records, failures, cancellationToken, admissionToken).ConfigureAwait(false);
         }
         catch
         {
@@ -100,11 +111,87 @@ internal sealed class DurableContinuationPump(
         return processed;
     }
 
+    internal Task DrainPhysicalAsync(CancellationToken token) => processor.Runtime.DrainPhysicalAsync(token);
+
+    // Independent of the continuation outbox. Losing a notification or a worker after
+    // taking the epoch must not require a fresh user request to discover that stream.
+    internal async Task RecoverExpiredAsync(int limit, TimeSpan interval, Action<Exception> report,
+        CancellationToken stop, CancellationToken drain)
+    {
+        if (processor.Runtime.Authority is not { } authority) return;
+        ValueTask<IReadOnlyList<Guid>> DiscoverAsync(int count, Guid? after)
+        {
+            if (runtime.Capabilities is not { } capabilities)
+                return authority.DiscoverExpiredAsync(count, stop, after);
+            // The provider keeps control, deadline and cleanup work visible independently
+            // of the installed executors. Ordinary expired owners require exact support.
+            var selection = authority as IWorkerRecoverySelection ?? processor.EventStore as IWorkerRecoverySelection
+                ?? throw new InvalidOperationException("The provider does not support eligible owner recovery.");
+            return selection.DiscoverEligibleAsync(capabilities, count, stop, after);
+        }
+
+        var active = new Dictionary<Guid, Task>();
+        Guid? cursor = null;
+        using var timer = new PeriodicTimer(interval, timeProvider);
+        try
+        {
+            // The ordinary pump already runs at startup. Give it first access to
+            // fresh claims instead of racing it for every runnable workflow.
+            // Expired owners remain discoverable even if that pump is blocked.
+            while (await timer.WaitForNextTickAsync(stop).ConfigureAwait(false))
+            {
+                foreach (var id in active.Where(entry => entry.Value.IsCompleted).Select(entry => entry.Key).ToArray())
+                    active.Remove(id);
+                if (active.Count >= maxDegreeOfParallelism) continue;
+                try
+                {
+                    // Advance over incompatible partitions and repeated failures as well
+                    // as successful drives. Never let the same failed prefix starve peers.
+                    var candidates = await DiscoverAsync(limit + active.Count, cursor).ConfigureAwait(false);
+                    if (candidates.Count == 0 && cursor.HasValue)
+                    {
+                        cursor = null;
+                        candidates = await DiscoverAsync(limit + active.Count, null).ConfigureAwait(false);
+                    }
+                    foreach (var id in candidates)
+                    {
+                        if (stop.IsCancellationRequested || active.Count >= maxDegreeOfParallelism) break;
+                        cursor = id;
+                        if (!active.ContainsKey(id))
+                            active.Add(id, Task.Run(() => RecoverOneAsync(id), CancellationToken.None));
+                    }
+                }
+                catch (Exception error) when (!stop.IsCancellationRequested) { report(error); }
+            }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        finally { await Task.WhenAll(active.Values).ConfigureAwait(false); }
+
+        async Task RecoverOneAsync(Guid id)
+        {
+            try
+            {
+                await workers.WaitAsync(stop).ConfigureAwait(false);
+                try
+                {
+                    if (!stop.IsCancellationRequested)
+                        await runtime.DriveAsync(InstanceId.Parse(id.ToString()), DurableDriveMode.RequiredShared,
+                            drain).ConfigureAwait(false);
+                }
+                finally { workers.Release(); }
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested || drain.IsCancellationRequested) { }
+            catch (Exception error) { report(error); }
+        }
+    }
+
     private async Task<int> AdvanceBatchAsync(
         IReadOnlyList<OutboxWrite> records,
         ConcurrentQueue<Exception> failures,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CancellationToken admissionToken)
     {
+        using var admission = CancellationTokenSource.CreateLinkedTokenSource(admissionToken, cancellationToken);
         var recordsByInstance = new Dictionary<InstanceId, List<OutboxWrite>>();
         foreach (var record in records)
         {
@@ -139,10 +226,26 @@ internal sealed class DurableContinuationPump(
             {
                 try
                 {
-                    // Only the caller owns cancellation. Parallel.ForEachAsync's
-                    // internal token also cancels when a different body faults.
-                    var advanced = await AdvanceAsync(group.Key, group.Value, mode, cancellationToken).ConfigureAwait(false);
-                    Interlocked.Add(ref processed, advanced);
+                    // A delivery lease may have been acquired before shutdown
+                    // while every worker was still occupied by recovery. Only
+                    // groups already admitted to execution get the drain token.
+                    try { await workers.WaitAsync(admission.Token).ConfigureAwait(false); }
+                    catch (OperationCanceledException) when (admissionToken.IsCancellationRequested)
+                    {
+                        await Outbox.OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, group.Value).ConfigureAwait(false);
+                        return;
+                    }
+                    try
+                    {
+                        if (admissionToken.IsCancellationRequested)
+                        {
+                            await Outbox.OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, group.Value).ConfigureAwait(false);
+                            return;
+                        }
+                        var advanced = await AdvanceAsync(group.Key, group.Value, mode, cancellationToken).ConfigureAwait(false);
+                        Interlocked.Add(ref processed, advanced);
+                    }
+                    finally { workers.Release(); }
                 }
                 catch (Exception error) when (!cancellationToken.IsCancellationRequested)
                 {
@@ -170,6 +273,8 @@ internal sealed class DurableContinuationPump(
             try
             {
                 signal = DurableContinuationSignal.Deserialize(record.Payload);
+                if (signal.InstanceId is null || (record.WorkerInstanceId is { } expected && signal.InstanceId.Value != expected))
+                    throw new JsonException("The continuation target differs from its lease.");
             }
             catch (JsonException)
             {
@@ -253,17 +358,17 @@ internal sealed class DurableContinuationPump(
 
         if (result.Outcome == DurableSegmentOutcome.Parked)
         {
-            var inboxPoisoned = await TryMarkVersionBindingInboxPoisonAsync(
+            var versionPark = await TryReadVersionBindingParkAsync(
                     instanceId,
                     claims,
                     cancellationToken)
                 .ConfigureAwait(false);
-            if (inboxPoisoned is null)
+            if (versionPark is null)
             {
                 return 0;
             }
 
-            if (inboxPoisoned.Value)
+            if (versionPark.Value)
             {
                 await MarkAllAsync(claims, OutboxRecordState.Poisoned, cancellationToken)
                     .ConfigureAwait(false);
@@ -280,14 +385,14 @@ internal sealed class DurableContinuationPump(
         return await MarkAllAsync(claims, OutboxRecordState.Dispatched, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<bool?> TryMarkVersionBindingInboxPoisonAsync(
+    private async Task<bool?> TryReadVersionBindingParkAsync(
         InstanceId instanceId,
         IReadOnlyList<OutboxWrite> claims,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await MarkVersionBindingInboxPoisonAsync(instanceId, cancellationToken).ConfigureAwait(false);
+            return await IsVersionBindingParkAsync(instanceId, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -302,7 +407,7 @@ internal sealed class DurableContinuationPump(
         }
     }
 
-    private async Task<bool> MarkVersionBindingInboxPoisonAsync(
+    private async Task<bool> IsVersionBindingParkAsync(
         InstanceId instanceId,
         CancellationToken cancellationToken)
     {
@@ -317,18 +422,8 @@ internal sealed class DurableContinuationPump(
             return false;
         }
 
-        foreach (var eventId in aggregate.Snapshot.PendingResumes
-                     .Select(resume => resume.MatchedEventId)
-                     .Distinct())
-        {
-            await inboxStore.MarkPoisonedAsync(
-                new InboxRecordIdentity(eventId, instanceId),
-                InboxRecordState.Applied,
-                DurableInboxPoisonCodes.DefinitionBindingUnavailable,
-                aggregate.ErrorSummary,
-                cancellationToken).ConfigureAwait(false);
-        }
-
+        // The wait match consumed the original delivery. Drift parks the workflow and
+        // poisons only its continuation. It never makes the already applied event replayable.
         return true;
     }
 

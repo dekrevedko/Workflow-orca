@@ -38,7 +38,7 @@ public sealed class EventConversationTests(ScenarioDatabase database) : IClassFi
         public ValueTask<StepResult> ExecuteAsync(StepContext<Case> context, CancellationToken token)
         {
             context.ReplaceState(context.State with { Notes = $"{context.State.Notes}ask " });
-            return new(new StepResult.WaitForEvent(Update, CorrelationId.Create(context.State.Id)));
+            return new(new StepResult.WaitForEvent<string>(Update, CorrelationId.Create(context.State.Id)));
         }
     }
 
@@ -116,7 +116,9 @@ public sealed class EventConversationTests(ScenarioDatabase database) : IClassFi
         var market = new Market { Supplier = supplier, Buyer = buyer.DefinitionId };
         await using var workers = new WorkerGroup(await database.CreateAsync(ct), engine => engine.AddWorkflow(supplier).AddWorkflow(buyer))
         {
-            Services = services => services.AddTransient<ReadQuote>().AddSingleton<IWorkflowEventDispatcher>(market)
+            Services = services => services.AddTransient<ReadQuote>()
+                .AddOrcaCoreEventWriter(Request).AddOrcaCoreEventWriter(Reply)
+                .AddSingleton<IWorkflowEventDispatcher>(market)
         };
         for (var n = 0; n < 3; n++) market.Receivers.Add(await workers.AddAsync(ct));
 
@@ -289,9 +291,21 @@ public sealed class EventConversationTests(ScenarioDatabase database) : IClassFi
         var definition = work.End(s => s.Value.Id).Build();
         await using var workers = await Workers(ct, definition);
 
+        async Task<WorkflowInstanceSnapshot> WaitUntilParked(WorkflowInstanceHandle instance)
+        {
+            // Start can return while the execution owner is still advancing the workflow.
+            var snapshot = await instance.GetSnapshotAsync(ct);
+            while (snapshot.Status != WorkflowInstanceStatus.Waiting && snapshot.CompletedAt is null)
+            {
+                await Scenario.Takes(50, ct);
+                snapshot = await instance.GetSnapshotAsync(ct);
+            }
+            Assert.Equal(WorkflowInstanceStatus.Waiting, snapshot.Status);
+            return snapshot;
+        }
+
         var first = await workers[0].StartAsync(definition, "first", "first", ct);
-        var parked = await first.GetSnapshotAsync(ct);
-        Assert.Equal(WorkflowInstanceStatus.Waiting, parked.Status);
+        var parked = await WaitUntilParked(first);
         var elsewhere = await workers[1].Registry().GetRequiredHandle(definition.Reference).GetInstanceAsync(first.InstanceId, ct);
         Assert.Equal(WorkflowCancellationRequestStatus.Requested, await elsewhere.RequestCancellationAsync(ct));
         var (_, cancelled) = await first.SettleAsync(ct);
@@ -302,8 +316,7 @@ public sealed class EventConversationTests(ScenarioDatabase database) : IClassFi
         Assert.IsType<WorkflowEventAcceptanceRejection.DirectInstanceTerminal>(Assert.IsType<WorkflowEventAcceptanceResult.Rejected>(late).Reason);
 
         var replacement = await workers[2].StartAsync(definition, "second", "second", ct);
-        var reparked = await replacement.GetSnapshotAsync(ct);
-        Assert.Equal(WorkflowInstanceStatus.Waiting, reparked.Status);
+        var reparked = await WaitUntilParked(replacement);
         Assert.Equal(parked.ActiveWaits.Count, reparked.ActiveWaits.Count);
         await replacement.TerminateAsync(ct);
     }
@@ -317,7 +330,7 @@ public sealed class EventConversationTests(ScenarioDatabase database) : IClassFi
     private static void Accepted(WorkflowEventAcceptanceResult result) => Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(result);
 
     private static Action<IServiceCollection> Steps(Journal journal) => services => services.AddSingleton(journal)
-        .AddTransient<Append>().AddTransient<AskSupplier>().AddTransient<CallCarrier>();
+        .AddOrcaCoreEventReader(Update).AddTransient<Append>().AddTransient<AskSupplier>().AddTransient<CallCarrier>();
 
     private async Task<WorkerGroup> Workers<TOutput>(CancellationToken token, DurableWorkflowDefinition<string, TOutput> definition, Journal? journal = null)
     {

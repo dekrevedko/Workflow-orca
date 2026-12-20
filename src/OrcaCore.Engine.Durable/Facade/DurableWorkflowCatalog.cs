@@ -1,3 +1,4 @@
+using OrcaCore.Core.Compilation;
 using OrcaCore.Engine.Durable.Diagnostics;
 
 namespace OrcaCore.Engine.Durable;
@@ -10,7 +11,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
     // constructor before the host has even acquired its list of services.
     internal void StageCatalog(IEnumerable<IDurableStagedWorkflowDefinition> definitions)
     {
-        if (BindDefinitions is null) InstallStagedBatch(definitions);
+        if (runtime.Contracts is null) InstallStagedBatch(definitions);
         else pendingCatalog = definitions.ToArray();
     }
 
@@ -45,7 +46,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
             var candidates = new Dictionary<DefinitionKey, IDurableStagedWorkflowDefinition>();
             foreach (var definition in staged)
             {
-                if (ContainsPublish(definition.RuntimeDefinition) && !hasWorkflowEventDispatcher)
+                if (ContainsPublish(definition.RuntimeDefinition) && !CanDispatch(definition.RuntimeDefinition))
                 {
                     throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.HostCompatibility(
                         new DefinitionHostCompatibilityFailure.MissingWorkflowEventDispatcher());
@@ -62,24 +63,30 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
                 if (registrations.TryGetValue(key, out var existing))
                 {
                     if (existing.Fingerprint.Equals(definition.DefinitionFingerprint) &&
+                        WorkflowContractSet.Same(existing.Manifest, WorkflowContractSet.Manifest(definition.RuntimeDefinition)) &&
                         existing.StateType == definition.RuntimeStateType &&
                         definition.HandleType.IsInstanceOfType(existing.Handle))
                     {
                         continue;
                     }
 
+                    WorkflowContractSet.ReportMismatch(existing.Manifest, definition.RuntimeDefinition);
                     throw StagedRegistrationConflict(definition, existing.Fingerprint);
                 }
 
                 if (candidates.TryGetValue(key, out var earlier))
                 {
                     if (earlier.DefinitionFingerprint.Equals(definition.DefinitionFingerprint) &&
+                        WorkflowContractSet.Same(WorkflowContractSet.Manifest(earlier.RuntimeDefinition),
+                            WorkflowContractSet.Manifest(definition.RuntimeDefinition)) &&
                         earlier.RuntimeStateType == definition.RuntimeStateType &&
                         earlier.HandleType == definition.HandleType)
                     {
                         continue;
                     }
 
+                    WorkflowContractSet.ReportMismatch(WorkflowContractSet.Manifest(earlier.RuntimeDefinition),
+                        definition.RuntimeDefinition);
                     throw StagedRegistrationConflict(definition, earlier.DefinitionFingerprint);
                 }
 
@@ -87,9 +94,13 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
             }
 
             var batch = candidates.Values.ToArray();
-            if (BindDefinitions?.Invoke(batch.Select(d =>
-                    (d.DefinitionId.Value, d.DefinitionVersion.Value, d.DefinitionFingerprint.Value)).ToArray()) is { } conflict)
-                throw StagedRegistrationConflict(batch[conflict.Index], new DefinitionFingerprint(conflict.Existing));
+            if (BindContracts(batch.Select(d => WorkflowContractCandidate.Create(
+                    d.DefinitionId.Value, d.DefinitionVersion.Value, d.DefinitionFingerprint.Value, d.RuntimeDefinition))
+                    .ToArray()) is { } conflict)
+            {
+                System.Diagnostics.Trace.TraceWarning(conflict.Diagnostic);
+                throw StagedRegistrationConflict(batch[conflict.Index], new DefinitionFingerprint(conflict.Fingerprint));
+            }
 
             foreach (var definition in batch)
             {

@@ -8,6 +8,7 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <ProjectReference Include="../../../src/OrcaCore.Providers.InMemory/OrcaCore.Providers.InMemory.csproj" />
     <Compile Include="../../../src/OrcaCore.Runtime.Protocol/Durable/Dag/DagRunStateReducer.cs" Link="Internal/DagRunStateReducer.cs" />
+    <Compile Include="../VerificationWaitContract.cs" Link="Internal/VerificationWaitContract.cs" />
     <Compile Include="../../../src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunStoreRules.cs" Link="Internal/DagRunStoreRules.cs" />
   </ItemGroup>
 </Project>

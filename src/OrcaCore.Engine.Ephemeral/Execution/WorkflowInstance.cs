@@ -5,6 +5,7 @@ using OrcaCore.Core.Definitions;
 using OrcaCore.Core.Execution;
 using OrcaCore.Core.Lifecycle;
 using OrcaCore.Core.Internal;
+using OrcaCore.Engine.Ephemeral.Diagnostics;
 
 namespace OrcaCore.Engine.Ephemeral.Execution;
 
@@ -40,6 +41,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
     private (RuntimeWaitRecord Wait, EventEnvelope Event)? currentDelivery;
     private long nextWaitSequence;
     private EphemeralRoutingIndex? correlationIndex;
+    internal EphemeralSubscriptionRouting? Subscriptions { get; set; }
     private EphemeralWorkflowInstanceSnapshot? publishedSnapshot;
     private TState? publishedState;
     private bool hasPublishedState;
@@ -175,19 +177,28 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
 
     internal RuntimeWaitRecord EnterWait(
         WorkflowEventContract eventContract,
-        CorrelationId correlationId,
+        CorrelationId? correlationId,
         BranchId? branchId,
         DateTimeOffset registeredAt,
         string authoredPath,
         DateTimeOffset? deadline,
         Func<EventEnvelope, CancellationToken, Task> resumeAsync,
         FiberId? fiberId = null,
-        ScopeId? scopeId = null)
+        ScopeId? scopeId = null,
+        CompiledSubscription? subscription = null)
     {
-        if (correlationIndex is not null && activeWaits.Any(wait =>
-            wait.EventContract.Equals(eventContract) && wait.CorrelationId.Equals(correlationId)))
+        if (correlationIndex is not null)
         {
-            throw FacadeValueFactory.AmbiguousWait(DefinitionId, eventContract, correlationId);
+            foreach (var current in activeWaits)
+            {
+                if (correlationId is not null && current.CorrelationId is { } key && !key.Equals(correlationId)) continue;
+                var overlap = (subscription?.Contracts ?? [eventContract])
+                    .FirstOrDefault(member => current.Subscription?.Contracts.Contains(member) ?? current.EventContract.Equals(member));
+                if (overlap is null) continue;
+                if ((correlationId ?? current.CorrelationId) is { } sharedKey)
+                    throw FacadeValueFactory.AmbiguousWait(DefinitionId, overlap, sharedKey);
+                throw new InvalidOperationException("Two unfiltered waits overlap on the same event contract.");
+            }
         }
 
         var wait = new RuntimeWaitRecord(
@@ -200,14 +211,17 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
             resumeAsync,
             checked(++nextWaitSequence),
             fiberId,
-            scopeId);
-        wait.ReleaseCorrelation = correlationIndex?.Reserve(DefinitionId, InstanceId, wait);
+            scopeId,
+            subscription);
+        if (subscription is null) wait.ReleaseCorrelation = correlationIndex?.Reserve(DefinitionId, InstanceId, wait);
+        if (Subscriptions is not null && (subscription is not null || correlationIndex is not null))
+            wait.ReleaseCorrelation = Subscriptions.Park(this, DefinitionId, wait, wait.ReleaseCorrelation);
         if (currentDelivery is { } predecessor)
         {
             try { CommitWaitEvent(predecessor.Wait, predecessor.Event); }
             catch
             {
-                wait.ReleaseCorrelation?.Invoke();
+                wait.DischargeCorrelation();
                 throw;
             }
         }
@@ -223,7 +237,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         ArgumentNullException.ThrowIfNull(wait);
         if (activeWaits.Remove(wait))
         {
-            wait.ReleaseCorrelation?.Invoke();
+            wait.DischargeCorrelation();
             wait.CancelLoser();
         }
 
@@ -285,11 +299,42 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
             .ConfigureAwait(false);
     }
 
+    async Task<EphemeralWorkflowInstanceSnapshot?> IWorkflowInstance.MatchSubscriptionAsync(
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        foreach (var wait in activeWaits)
+            if (Subscriptions?.Oldest(InstanceId, wait) is { } delivery)
+                return await MatchDeliveryAsync(wait, delivery, now, cancellationToken).ConfigureAwait(false);
+        return null;
+    }
+
+    private async Task<EphemeralWorkflowInstanceSnapshot> MatchDeliveryAsync(RuntimeWaitRecord wait,
+        EphemeralSubscriptionRouting.Delivery delivery, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        wait.Delivery = delivery;
+        try
+        {
+            return await ResumeWaitAsync(wait, delivery.Envelope, now, removePendingAfterCommit: false, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally { wait.Delivery = null; }
+    }
+
     internal async Task<EphemeralWorkflowInstanceSnapshot> MatchPendingEventAsync(
         RuntimeWaitRecord wait,
         DateTimeOffset processedAt,
         CancellationToken cancellationToken)
     {
+        if (Lifetime.WorkflowDeadline is { } deadline && processedAt >= deadline)
+            return Timeout(deadline, processedAt);
+
+        if (Subscriptions?.Oldest(InstanceId, wait) is { } delivery)
+        {
+            wait.MatchingDuringRegistration = true;
+            try { return await MatchDeliveryAsync(wait, delivery, processedAt, cancellationToken).ConfigureAwait(false); }
+            finally { wait.MatchingDuringRegistration = false; }
+        }
+
         var envelope = pendingEvents.FirstOrDefault(wait.Matches);
         if (envelope is null)
         {
@@ -391,7 +436,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         }
 
         wait.MarkMatched();
-        var signature = new WaitSignature(wait.EventContract, wait.CorrelationId, wait.BranchId);
+        var signature = new WaitSignature(wait.EventContract, wait.CorrelationId, wait.BranchId, wait.Subscription?.Name);
         var consumedWaitAdded = consumedWaits.Add(signature);
         var hadPreviousTimeout = timedOutWaits.TryGetValue(signature, out var previousTimeout);
         timedOutWaits[signature] = firedAt;
@@ -442,10 +487,10 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         }
         finally
         {
-            if (wait.TimeoutCommitted) wait.ReleaseCorrelation?.Invoke();
+            if (wait.TimeoutCommitted) wait.DischargeCorrelation();
         }
 
-        if (!wait.TimeoutCommitted) wait.ReleaseCorrelation?.Invoke();
+        if (!wait.TimeoutCommitted) wait.DischargeCorrelation();
         if (Status == global::OrcaCore.WorkflowInstanceStatus.Running && (activeWaits.Count > 0 || activeTimers.Count > 0))
         {
             Status = global::OrcaCore.WorkflowInstanceStatus.Waiting;
@@ -502,7 +547,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         finally
         {
             currentDelivery = previousDelivery;
-            if (wait.EventCommitted) wait.ReleaseCorrelation?.Invoke();
+            if (wait.EventCommitted) wait.DischargeCorrelation();
         }
 
         if (Status == global::OrcaCore.WorkflowInstanceStatus.Running && (activeWaits.Count > 0 || activeTimers.Count > 0))
@@ -519,9 +564,20 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
     internal void CommitWaitEvent(RuntimeWaitRecord wait, EventEnvelope envelope)
     {
         if (wait.EventCommitted) return;
-        RecordConsumedEvent(envelope.EventId);
-        consumedWaits.Add(new WaitSignature(wait.EventContract, wait.CorrelationId, wait.BranchId));
-        wait.MarkEventCommitted();
+        if (wait.Delivery is { } delivery)
+        {
+            // Route-level receipts own deduplication for these deliveries. Recording
+            // a second, longer-lived key would incorrectly suppress replay after eviction.
+            wait.MarkEventCommitted();
+            Subscriptions!.Resolve(delivery, consumed: true);
+        }
+        else
+        {
+            RecordConsumedEvent(envelope.EventId);
+            consumedWaits.Add(new WaitSignature(wait.EventContract, wait.CorrelationId, wait.BranchId));
+            wait.MarkEventCommitted();
+        }
+        if (wait.Subscription is not null) wait.DischargeCorrelation();
         wait.CancelLoser();
     }
 
@@ -656,7 +712,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         foreach (var wait in activeWaits.Where(wait => wait.BranchId == branchId).ToArray())
         {
             activeWaits.Remove(wait);
-            wait.ReleaseCorrelation?.Invoke();
+            wait.DischargeCorrelation();
             wait.CancelLoser();
         }
 
@@ -699,6 +755,10 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         }
     }
 
+    // While the reader is supervising an attempt, either the invocation or a
+    // control turn can elect workflow expiry before the normal result path runs.
+    internal OrcaCoreEphemeralDiagnostics.StepObservation? SupervisedStep { private get; set; }
+
     internal void StartStep(string stepPath, DateTimeOffset startedAt, TimeSpan? expectedTimeout)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(stepPath);
@@ -737,6 +797,11 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         DateTimeOffset updatedAt,
         StructuredSerializedValue? output = null)
     {
+        if (Lifetime.WorkflowDeadline is { } deadline && updatedAt >= deadline)
+        {
+            Timeout(deadline, updatedAt);
+            return;
+        }
         lock (snapshotGate)
         {
             if (LifecycleMachine.TerminalStatuses.Contains(Status) || IsCancellationRequested) return;
@@ -751,9 +816,10 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         }
         RecordLifecycleEvent("InstanceCompleted", null, global::OrcaCore.WorkflowInstanceStatus.Completed, updatedAt);
         Lifetime.SignalTerminal();
+        Subscriptions?.Retire(InstanceId);
     }
 
-    internal EphemeralWorkflowInstanceSnapshot Timeout(
+    public EphemeralWorkflowInstanceSnapshot Timeout(
         DateTimeOffset deadline,
         DateTimeOffset observedAt)
     {
@@ -762,8 +828,10 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
             return ToSnapshot();
         }
 
-        SignalCancellation();
         var exception = global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WorkflowDeadline(deadline);
+        // Publish the logical outcome and close the span before waking output observers.
+        SupervisedStep?.Complete(exception);
+        SignalCancellation();
         ApplyTerminalTrigger(LifecycleTrigger.Timeout, observedAt, new WorkflowErrorDetails(
             exception.Code,
             exception.Message,
@@ -774,6 +842,11 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
 
     internal void Fail(WorkflowErrorDetails errorDetails, FiberFailure? electedFailure = null)
     {
+        if (Lifetime.WorkflowDeadline is { } deadline && errorDetails.OccurredAt >= deadline)
+        {
+            Timeout(deadline, errorDetails.OccurredAt);
+            return;
+        }
         lock (snapshotGate)
         {
             if (IsCancellationRequested) return;
@@ -832,7 +905,8 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
 
             UpdatedAt = requestedAt;
             CurrentStatusEnteredAt = requestedAt;
-            ToSnapshot();
+            // The facade projects the request flag over the immutable published snapshot.
+            // Only the reader may enumerate active waits and other live collections.
         }
 
         SignalCancellation();
@@ -1022,9 +1096,11 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
     private void ClearRuntimeWork()
     {
         Lifetime.SignalTerminal();
+        Subscriptions?.Retire(InstanceId);
+        if (currentDelivery is { Wait.EventCommitted: true } delivery) delivery.Wait.DischargeCorrelation();
         foreach (var wait in activeWaits)
         {
-            wait.ReleaseCorrelation?.Invoke();
+            wait.DischargeCorrelation();
             wait.CancelLoser();
         }
 
@@ -1047,6 +1123,8 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
             throw result.Error;
         }
     }
+
+    internal bool HasConsumedEvent(EventId eventId) => consumedEventIds.Contains(eventId);
 
     private bool HasSeen(EventId eventId)
     {
@@ -1097,12 +1175,13 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
 
     private readonly record struct WaitSignature(
         WorkflowEventContract EventContract,
-        CorrelationId CorrelationId,
-        BranchId? BranchId)
+        CorrelationId? CorrelationId,
+        BranchId? BranchId,
+        EventName? Subscription = null)
     {
         internal bool Matches(EventEnvelope envelope) =>
-            EventContract.Equals(envelope.EventContract) &&
-            CorrelationId.Equals(envelope.CorrelationId);
+            Subscription is null && EventContract.Equals(envelope.EventContract) &&
+            envelope.CorrelationId.Equals(CorrelationId);
     }
 
     internal sealed class ForEachGroupRecord

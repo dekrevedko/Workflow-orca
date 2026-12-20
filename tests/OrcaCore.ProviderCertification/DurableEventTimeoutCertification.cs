@@ -63,23 +63,24 @@ public static class DurableEventTimeoutCertification
             (await fixture.InboxStore.GetByEventIdAsync(inbound.EventId, token)).Value.State.Should().Be(InboxRecordState.Received);
         }
 
-        async Task<FireTimerCommand> ClaimTimeout(WorkflowWaitRegisteredEvent wait)
+        async Task<DurableTimerDelivery> ClaimTimeout(WorkflowWaitRegisteredEvent wait)
         {
             var scheduled = (await History()).OfType<WorkflowTimerScheduledEvent>()
                 .Single(timer => timer.TimerId == wait.TimeoutTimerId);
             clock.Now = scheduled.FireAt;
-            var due = await scheduler.ClaimDueAsync(new TimerClaimRequest(clock.Now, 10, clock.Now, timeout), token);
+            ((IFencedTimerScheduler)scheduler).InstanceAuthorityClock.TestUtcNow = clock.GetUtcNow;
+            var due = await DurableTimerDelivery.ClaimAsync(scheduler, 10, timeout, token);
             var fire = due.Should().ContainSingle().Which;
-            fire.TimerId.Should().Be(scheduled.TimerId);
-            fire.InstanceId.Should().Be(id);
+            fire.Command.TimerId.Should().Be(scheduled.TimerId);
+            fire.Command.InstanceId.Should().Be(id);
             return fire;
         }
 
-        async Task Dispatch(FireTimerCommand fire, DurableCommandOutcome expected)
+        async Task Dispatch(DurableTimerDelivery fire, DurableCommandOutcome expected)
         {
             var worker = new DurableCommandProcessor(fixture.EventStore);
-            (await worker.ProcessAsync(fire, token)).Outcome.Should().Be(expected, "[D02.timer.occurrence] only the exact live timer occurrence may advance");
-            await scheduler.CompleteAsync(fire.TimerId, token);
+            (await worker.ProcessAsync(fire.Command, token)).Outcome.Should().Be(expected, "[D02.timer.occurrence] only the exact live timer occurrence may advance");
+            Assert.True(await fire.CompleteAsync(token));
         }
 
         async Task<WorkflowProjectionSnapshot> AssertRetired(WorkflowInstanceStatus status)
@@ -95,7 +96,7 @@ public static class DurableEventTimeoutCertification
             return snapshot;
         }
 
-        async Task AssertTimeout(WorkflowWaitRegisteredEvent wait, FireTimerCommand fire)
+        async Task AssertTimeout(WorkflowWaitRegisteredEvent wait, DurableTimerDelivery fire)
         {
             await Dispatch(fire, DurableCommandOutcome.Committed);
             await runtime.DriveAsync(id, token);
@@ -126,7 +127,8 @@ public static class DurableEventTimeoutCertification
                 entered.TrySetResult(batch); await release.Task.WaitAsync(ct);
                 return await fixture.EventStore.AppendAsync(batch, ct);
             };
-            var matcher = new DurableWorkflowRuntime(new DurableCommandProcessor(gate), new DurableDefinitionRegistry(), clock,
+            var matcher = new DurableWorkflowRuntime(new DurableCommandProcessor(new DurableCommandRuntime(gate)
+                { AuthorityPort = (IInstanceAuthorityStore)fixture.EventStore }), new DurableDefinitionRegistry(), clock,
                 projectionStore: fixture.ProjectionStore);
             matcher.RegisterDefinition(definition);
             var heldTask = matcher.RaiseFacadeEventAsync(id, accepted.Envelope, token, false, accepted.Fingerprint, saved);
@@ -135,7 +137,8 @@ public static class DurableEventTimeoutCertification
             var held = await entered.Task.WaitAsync(token);
             var heldMatch = held.Events.OfType<WorkflowWaitMatchedEvent>().Should().ContainSingle().Which;
             heldMatch.WaitId.Should().Be(a.WaitId); heldMatch.MatchedEventId.Should().Be(e1.EventId);
-            held.Events.OfType<WorkflowTimerCancelledEvent>().Should().ContainSingle().Which.TimerId.Should().Be(oldFire.TimerId);
+            held.Events.OfType<WorkflowTimerCancelledEvent>().Should().ContainSingle().Which.TimerId.Should().Be(oldFire.Command.TimerId);
+            await InstanceOwnerTests.ExpireOwnerAsync(fixture.EventStore, id, token);
             await Dispatch(oldFire, DurableCommandOutcome.Committed);
             var timeoutBoundary = await History();
             timeoutBoundary.OfType<WorkflowTimerFiredEvent>().Should().ContainSingle().Which.TimerId.Should().Be(a.TimeoutTimerId!.Value);
@@ -150,7 +153,10 @@ public static class DurableEventTimeoutCertification
             release.TrySetResult();
             var rejected = await heldTask;
             rejected.Outcome.Should().Be(DurableCommandOutcome.Conflict);
-            rejected.Message.Should().Be(EventStoreConflict.ExpectedVersionMismatch(held.ExpectedVersion,
+            rejected.Message.Should().BeOneOf(InstanceAuthority.Conflict().Error.Message,
+                EventStoreConflict.ExpectedVersionMismatch(held.ExpectedVersion, new StreamVersion(timeoutBoundary.Count)).Error.Message);
+            var currentOwner = await InstanceOwnerTests.AppendFixtureAsync(fixture.EventStore, held, token);
+            currentOwner.Error.Message.Should().Be(EventStoreConflict.ExpectedVersionMismatch(held.ExpectedVersion,
                 new StreamVersion(timeoutBoundary.Count)).Error.Message);
             var fresh = new DurableWorkflowRuntime(new DurableCommandProcessor(fixture.EventStore), new DurableDefinitionRegistry(), clock,
                 projectionStore: fixture.ProjectionStore);
@@ -178,7 +184,7 @@ public static class DurableEventTimeoutCertification
         // Capture the other possible loser: a worker that already decided on version A.
         var before = await loader.LoadAsync(id, token);
         var staleBatch = new DurableCommitMaterializer().CreateBatch(id, before.StreamVersion,
-            before.DecideTimerFired(oldFire), before, inboxDelivery: null);
+            before.DecideTimerFired(oldFire.Command), before, inboxDelivery: null);
 
         (await ingress.AcceptAsync(e1, token)).Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
         var baseline = await History();
@@ -192,7 +198,7 @@ public static class DurableEventTimeoutCertification
         match.WaitId.Should().Be(a.WaitId);
         match.MatchedEventId.Should().Be(e1.EventId);
         var cancelledTimer = baseline.OfType<WorkflowTimerCancelledEvent>().Single();
-        cancelledTimer.TimerId.Should().Be(oldFire.TimerId);
+        cancelledTimer.TimerId.Should().Be(oldFire.Command.TimerId);
         cancelledTimer.CommandId.Should().Be(match.CommandId);
         baseline.OfType<WorkflowResumeConsumedEvent>().Single().WaitId.Should().Be(a.WaitId);
         var e2 = Envelope();
@@ -208,7 +214,13 @@ public static class DurableEventTimeoutCertification
             (await fixture.InboxStore.GetByEventIdAsync(e1.EventId, token)).Value.State.Should().Be(InboxRecordState.Applied);
         }
 
-        var staleCommit = await fixture.EventStore.AppendAsync(staleBatch, token);
+        var unowned = await fixture.EventStore.AppendAsync(staleBatch with
+        {
+            ExpectedVersion = new StreamVersion(baseline.Count)
+        }, token);
+        unowned.IsFailure.Should().BeTrue();
+        unowned.Error.Message.Should().Be(InstanceAuthority.Conflict().Error.Message);
+        var staleCommit = await InstanceOwnerTests.AppendFixtureAsync(fixture.EventStore, staleBatch, token);
         staleCommit.IsFailure.Should().BeTrue();
         staleCommit.Error.Message.Should().Be(EventStoreConflict.ExpectedVersionMismatch(
             staleBatch.ExpectedVersion, new StreamVersion(baseline.Count)).Error.Message);
@@ -246,7 +258,7 @@ public static class DurableEventTimeoutCertification
             .Should().Equal((a.WaitId, e1.EventId), (b.WaitId, e2.EventId));
         completed.OfType<WorkflowResumeConsumedEvent>().Select(r => r.WaitId).Should().Equal(a.WaitId, b.WaitId);
         completed.OfType<WorkflowTimerCancelledEvent>().Select(t => t.TimerId)
-            .Should().Equal(oldFire.TimerId, b.TimeoutTimerId!.Value);
+            .Should().Equal(oldFire.Command.TimerId, b.TimeoutTimerId!.Value);
         completed.OfType<WorkflowTimerFiredEvent>().Should().BeEmpty();
         completed.OfType<WorkflowCompletedEvent>().Should().ContainSingle();
         await AssertRetired(WorkflowInstanceStatus.Completed);

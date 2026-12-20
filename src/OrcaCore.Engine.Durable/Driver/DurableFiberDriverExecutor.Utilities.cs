@@ -11,6 +11,7 @@ namespace OrcaCore.Engine.Durable.Driver;
 internal sealed partial class DurableFiberDriverExecutor<TState>
 {
     private static EventEnvelope? ReadResumedEvent(
+        WorkflowContractSet? contracts,
         CompiledWorkflowPlan plan,
         FiberRecord fiber,
         IReadOnlyList<DurableOwnedObligationState> ownedObligations,
@@ -18,9 +19,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         out WaitId? consumedWaitId)
     {
         consumedWaitId = null;
-        if (fiber.ResumeFromWaitId is not { } waitId ||
-            pendingResumes.FirstOrDefault(pending => pending.WaitId.ToString() == waitId) is not { } pending)
+        if (fiber.ResumeFromWaitId is not { } waitId) return null;
+        if (pendingResumes.SingleOrDefault(item => item.WaitId.ToString() == waitId) is not { } pending)
         {
+            if (contracts is not null) throw new InvalidDataException("A selected resume has no pending event.");
             return null;
         }
 
@@ -29,17 +31,45 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         if (obligation is not null && obligation.FiberId != fiber.Id.Value)
             throw new InvalidOperationException($"Pending resume '{pending.WaitId}' is owned by a different fiber.");
         var payloadTypeBinding = obligation?.PayloadTypeBinding;
-        var authoredContract = obligation?.InstructionId is { } instructionId
-            ? plan.GetInstruction(new InstructionId(instructionId)).EventContract
+        var instruction = obligation?.InstructionId is { } instructionId
+            ? plan.GetInstruction(new InstructionId(instructionId))
             : null;
+        var authoredContract = instruction?.EventContract;
+        if (contracts is not null && (pending.EventName is null || pending.EventContractVersion is null))
+            throw new InvalidDataException("A selected resume has no exact event identity.");
         var eventName = EventName.Create(pending.EventName ?? "(unnamed)");
         var eventVersion = new EventContractVersion(pending.EventContractVersion ?? 1);
+        if (instruction?.Subscription is { } subscription)
+        {
+            if (obligation?.SubscriptionBindingDigest != subscription.BindingDigest)
+                throw new InvalidDataException("The pending subscription changed.");
+            authoredContract = subscription.Contracts.SingleOrDefault(m =>
+                m.EventName.Equals(eventName) && m.Version.Equals(eventVersion))
+                ?? throw new InvalidDataException("The pending event is outside the declared family.");
+            payloadTypeBinding = global::OrcaCore.Internal.ResumedPayloadBinding.For(authoredContract);
+            if (pending.SelectedMember is not { } selected ||
+                selected.EventName != eventName.Value || selected.Version != eventVersion.Value ||
+                selected.Nominal != payloadTypeBinding ||
+                selected.WireDigest != WorkflowWireSchema.Digest(authoredContract.BoundPayloadType) ||
+                pending.Payload is not { Length: > 0 } ||
+                pending.PayloadContentType != JsonWorkflowPayloadSerializer.JsonContentType)
+                throw new InvalidDataException("The retained member does not prove the selected subscription payload.");
+        }
         if (authoredContract is not null &&
             (!authoredContract.EventName.Equals(eventName) || !authoredContract.Version.Equals(eventVersion)))
         {
             throw new InvalidOperationException(
                 $"Pending resume '{pending.WaitId}' does not match its authored event contract.");
         }
+
+        if (contracts is not null &&
+            (obligation is not { Kind: DurableOwnedObligationKind.PendingResume } ||
+             obligation.FiberId != pending.FiberId?.Value || obligation.ScopeId != pending.ScopeId?.Value ||
+             obligation.RegistrationSequence != pending.WaitSequence ||
+             (obligation.PayloadSchemaDigest is not null && (pending.Payload is not { Length: > 0 } ||
+                 pending.PayloadContentType != JsonWorkflowPayloadSerializer.JsonContentType)) ||
+             !DurableWaitPayloadProof.CanResume(contracts, obligation, instruction, eventName.Value, eventVersion.Value)))
+            throw new InvalidOperationException("No matching reader for the persisted wait proof.");
 
         return StepContextContracts.CreateResumedEvent(
             pending.MatchedEventId,
@@ -48,7 +78,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             pending.OriginalOccurredAt ?? pending.MatchedAt,
             pending.Payload ?? [],
             pending.OriginalCausationEventId,
-            global::OrcaCore.Internal.ResumedPayloadBinding.Resolve(payloadTypeBinding, authoredContract));
+            global::OrcaCore.Internal.ResumedPayloadBinding.Resolve(payloadTypeBinding, authoredContract),
+            obligation?.PayloadSchemaDigest ?? (authoredContract?.BoundPayloadType is { } type
+                ? WorkflowWireSchema.Digest(type) : null), instruction?.Subscription?.BindingDigest);
     }
 
     private static FiberRecord ClearResume(FiberRecord fiber)

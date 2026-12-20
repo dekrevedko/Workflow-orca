@@ -10,6 +10,7 @@ using OrcaCore.Core.Internal;
 using OrcaCore.Core.Lifecycle;
 using OrcaCore.Engine.Ephemeral.Diagnostics;
 using OrcaCore.Engine.Ephemeral.Governance;
+using OrcaCore.Engine.Ephemeral.Timers;
 
 namespace OrcaCore.Engine.Ephemeral.Execution;
 
@@ -20,10 +21,12 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
     YieldContinuationScheduler yieldContinuationScheduler,
     Action<EphemeralWorkflowInstanceSnapshot> onSnapshotCommitted,
     EphemeralWorkflowEngineOptions options,
-    IServiceProvider? serviceProvider)
+    IServiceProvider? serviceProvider,
+    WorkflowContractSet? contracts = null)
 {
     private StructuredEphemeralValueCodec codec = null!;
     private readonly Dictionary<FiberId, EventEnvelope> resumedEvents = [];
+    private readonly Dictionary<EventName, CorrelationId?> filters = [];
     private readonly Dictionary<FiberId, GovernanceLease> grantedStepLeases = [];
     private readonly Dictionary<FiberId, RuntimeWaitRecord> waitsByFiber = [];
     private readonly Dictionary<FiberId, RuntimeTimerRecord> timersByFiber = [];
@@ -31,6 +34,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
     private CompiledWorkflowPlan? activePlan;
     private StructuredExecutionState? activeExecution;
     private long irreversibleProgress;
+    private ScheduledTimer? workflowAlarm;
 
     internal async Task<WorkflowInstance<TState>> RunAsync<TInput>(
         WorkflowDefinition<TState> definition,
@@ -54,6 +58,9 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         try
         {
             initialState = init.CreateInitialState<TState>(input);
+            // A single failed selector aborts Init before any routing key becomes visible.
+            foreach (var subscription in plan.Subscriptions)
+                filters.Add(subscription.Name, subscription.Resolve(initialState));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -71,7 +78,10 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             options.MaxPendingEventsPerInstance,
             options.MaxConsumedEventIdsPerInstance,
             options.MaxLifecycleEventsPerInstance);
+        instance.Lifetime.WorkflowDeadline = plan.WorkflowTimeout is { } limit ? instance.CreatedAt.Add(limit) : null;
         onInitialized(instance);
+        instance.Subscriptions?.Activate(instance, definition.DefinitionId, plan.Subscriptions, filters);
+        onSnapshotCommitted(instance.ToSnapshot());
 
         activeInstance = instance;
         activePlan = plan;
@@ -82,7 +92,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             activePlan.Instructions[0].Id);
         if (activePlan.WorkflowTimeout is { } workflowTimeout)
         {
-            suspensionScheduler.RegisterWorkflowDeadline(
+            workflowAlarm = suspensionScheduler.RegisterWorkflowDeadline(
                 instance,
                 instance.CreatedAt.Add(workflowTimeout));
         }
@@ -105,9 +115,11 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             throw new InvalidOperationException("The structured execution plan is not initialized.");
         DateTimeOffset? workflowDeadline = plan.WorkflowTimeout is { } lifetime ? instance.CreatedAt.Add(lifetime) : null;
         var quantumBudget = new FiberQuantumBudget(
-            plan.CompilerOptions.MaxInternalInstructionsPerQuantum);
+            Math.Min(64, plan.CompilerOptions.MaxInternalInstructionsPerQuantum));
         while (true)
         {
+            await yieldContinuationScheduler.CheckpointAsync(instance).ConfigureAwait(false);
+            if (instance.Lifetime.IsTerminal) return;
             instance.Lifetime.RequireExecution();
             cancellationToken.ThrowIfCancellationRequested();
             // The accepted request is authoritative before asynchronous linked-token callbacks run.
@@ -161,7 +173,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                         "Structured ephemeral execution has no runnable, blocked, or joinable work.");
                 }
 
-                activeExecution = MergeAndResume(plan, execution, joinable, instance);
+                activeExecution = await MergeAndResumeAsync(plan, execution, joinable, instance).ConfigureAwait(false);
                 if (!LifecycleMachine.TerminalStatuses.Contains(instance.Status))
                 {
                     ApplyDerivedStatus(activeExecution, instance);
@@ -195,7 +207,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                     break;
                 case CompiledInstructionKind.Wait:
                 {
-                    if (instruction.Operation is null || instruction.EventContract is null)
+                    if ((instruction.Operation is null && instruction.Subscription is null) || instruction.EventContract is null)
                     {
                         throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.DefinitionException(
                             $"Compiled wait '{instruction.Path}' has no typed executable binding.");
@@ -203,6 +215,11 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
 
                     try
                     {
+                        var correlation = instruction.Subscription is { } subscription
+                            ? filters[subscription.Name]
+                            : await EvaluateAsync(instance, copy =>
+                                ResolveWaitCorrelation(plan, execution, fiber, copy, instruction)).ConfigureAwait(false);
+                        if (instance.Lifetime.IsTerminal) return;
                         activeExecution = await RegisterFiberWaitAsync(
                             plan,
                             execution,
@@ -210,7 +227,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                             instruction,
                             instance,
                             instruction.EventContract,
-                            ResolveWaitCorrelation(plan, execution, fiber, instance.State, instruction),
+                            correlation,
                             cancellationToken).ConfigureAwait(false);
                     }
                     catch (Exception exception) when (exception is not (OperationCanceledException or AmbiguousWaitRegistrationException))
@@ -261,16 +278,13 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                             $"Compiled condition '{instruction.Path}' has no typed executable binding.");
                     }
 
-                    var conditionState = ResolveFiberState(
-                        plan,
-                        execution,
-                        fiber,
-                        instance.State);
                     try
                     {
-                        var matched = StructuredInvocationCache.Invoke(condition, conditionState) as bool? ??
+                        var matched = await EvaluateAsync(instance, copy =>
+                            StructuredInvocationCache.Invoke(condition, ResolveFiberState(plan, execution, fiber, copy)) as bool? ??
                             throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.DefinitionException(
-                                $"Compiled condition '{instruction.Path}' did not return a Boolean value.");
+                                $"Compiled condition '{instruction.Path}' did not return a Boolean value.")).ConfigureAwait(false);
+                        if (instance.Lifetime.IsTerminal) return;
                         var target = matched
                             ? instruction.NextInstructionId
                             : instruction.AlternateInstructionId;
@@ -291,12 +305,10 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 case CompiledInstructionKind.StartScope:
                     try
                     {
-                        activeExecution = StartScope(
-                            plan,
-                            execution,
-                            fiber,
-                            instruction,
-                            instance.State);
+                        var started = await EvaluateAsync(instance,
+                            copy => StartScope(plan, execution, fiber, instruction, copy)).ConfigureAwait(false);
+                        if (instance.Lifetime.IsTerminal) return;
+                        activeExecution = started;
                     }
                     catch (Exception exception) when (exception is not OperationCanceledException)
                     {
@@ -307,7 +319,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                     break;
                 case CompiledInstructionKind.BranchReturn:
                 {
-                    if (!HandleBranchReturn(plan, execution, fiber, instance))
+                    if (!await HandleBranchReturnAsync(plan, execution, fiber, instance).ConfigureAwait(false))
                     {
                         return;
                     }
@@ -332,15 +344,19 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                     string? outcomeName;
                     try
                     {
-                        if (instruction.OutputSelector is { } outputSelector &&
-                            instruction.OutputType is { } outputType &&
-                            instruction.OutputSchemaIdentity is { } outputSchemaIdentity)
+                        (output, outcomeName) = await EvaluateAsync(instance, copy =>
                         {
-                            var projected = StructuredInvocationCache.Invoke(outputSelector, instance.State);
-                            output = codec.Serialize(projected, outputType, outputSchemaIdentity);
-                        }
-
-                        outcomeName = instruction.ResolveOutcome(instance.State);
+                            StructuredSerializedValue? projectedOutput = null;
+                            if (instruction.OutputSelector is { } outputSelector &&
+                                instruction.OutputType is { } outputType &&
+                                instruction.OutputSchemaIdentity is { } outputSchemaIdentity)
+                            {
+                                var projected = StructuredInvocationCache.Invoke(outputSelector, copy);
+                                projectedOutput = codec.Serialize(projected, outputType, outputSchemaIdentity);
+                            }
+                            return (projectedOutput, instruction.ResolveOutcome(copy));
+                        }).ConfigureAwait(false);
+                        if (instance.Lifetime.IsTerminal) return;
                     }
                     catch (TargetInvocationException error)
                     {
@@ -429,6 +445,9 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         }
 
         await using var ownedGovernanceLease = governanceLease;
+        if (fiber.RetryNotBefore is { } retryAt && timeProvider.GetUtcNow() < retryAt)
+            return BlockUntilRetry(state, fiber, instruction, instance, retryAt);
+
         irreversibleProgress++;
         var resumedEvent = resumedEvents.Remove(fiber.Id, out var envelope) ? envelope : null;
         var timedOut = 0;
@@ -442,10 +461,10 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             {
                 Interlocked.Exchange(ref timedOut, 1);
                 _ = timeoutCancellation.CancelAsync();
-            })
+            }, () => instance.IsCancellationRequested, workflowDeadline)
             : null;
         ITimer? timeoutTimer = null;
-        using var ownedTimeoutTimer = expires.HasValue
+        using var ownedTimeoutTimer = expires.HasValue && expires != workflowDeadline
             ? timeoutTimer = timeProvider.CreateTimer(
                 _ =>
                 {
@@ -465,22 +484,53 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 Timeout.InfiniteTimeSpan,
                 Timeout.InfiniteTimeSpan)
             : null;
-        if (expires is { } due)
-            ownedTimeoutTimer!.Change(ExecutionDeadline.NextWake(due - timeProvider.GetUtcNow()), Timeout.InfiniteTimeSpan);
-        var executionToken = timeoutTimer is null ? cancellationToken : timeoutCancellation.Token;
+        if (ownedTimeoutTimer is not null && expires is { } due)
+            ownedTimeoutTimer.Change(ExecutionDeadline.NextWake(due - timeProvider.GetUtcNow()), Timeout.InfiniteTimeSpan);
+        var executionToken = timeoutCancellation.Token;
         Task<TResult> ObserveAsync<TResult>(Func<Task<TResult>> operation)
         {
-            if (decision is null) return operation();
-            // Both lifetime leases are already held. Queue only the timed body
-            // so a synchronous prefix cannot block the logical deadline.
+            // Both lifetime leases are already held. Synchronous prefixes, including
+            // untimed ones, must leave the reader free for control turns.
             return Task.Run(async () =>
             {
                 // A busy scheduler may dispatch after the deadline won.
-                if (decision.OnTimer() is null) return default!;
+                if (instance.IsCancellationRequested || instance.Lifetime.IsTerminal ||
+                    decision is not null && decision.OnTimer() is null) return default!;
                 executionToken.ThrowIfCancellationRequested();
-                return await decision.ObserveAsync(operation).ConfigureAwait(false);
+                using var author = new AuthoredInvocation(instance.Lifetime);
+                return decision is null
+                    ? await operation().ConfigureAwait(false)
+                    : await decision.ObserveAsync(operation).ConfigureAwait(false);
             }, CancellationToken.None);
         }
+        async Task<bool> AcceptResultAsync(Task physical)
+        {
+            var elected = decision?.WaitForResultAsync(physical);
+            await ObserveUntilDeadlineAsync(instance, elected ?? physical).ConfigureAwait(false);
+            if (!instance.Lifetime.IsTerminal && elected is { IsCompletedSuccessfully: true, Result: true })
+                await ObserveUntilDeadlineAsync(instance, physical).ConfigureAwait(false);
+            if (instance.Lifetime.IsTerminal)
+            {
+                _ = timeoutCancellation.CancelAsync();
+                if (elected is not null) _ = ObserveLateAsync(elected);
+                instance.Lifetime.ObserveFencedInvocation(physical, executionToken);
+                return false;
+            }
+            if (instance.IsCancellationRequested)
+            {
+                // A previously elected step timeout leaves a fenced residual body.
+                // Once cancellation wins, only the workflow alarm can end live rollback.
+                var at = timeProvider.GetUtcNow();
+                onSnapshotCommitted(workflowDeadline is { } dueAt && at >= dueAt
+                    ? instance.Timeout(dueAt, at)
+                    : instance.Cancel(at));
+                if (elected is not null) _ = ObserveLateAsync(elected);
+                _ = ObserveLateAsync(physical);
+                return false;
+            }
+            return elected is null || await elected.ConfigureAwait(false);
+        }
+
         var maxAttempts = instruction.Policy.Retry?.MaxAttempts ?? 1;
         var attempt = checked(updatedFiber.RetryAttempt + 1);
         var operationId = StepOperationId.Parse(
@@ -506,18 +556,11 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             : null;
         using var observation = OrcaCoreEphemeralDiagnostics.StartStep(
             instance.DefinitionId, instruction.Path, stepExecution);
+        instance.SupervisedStep = observation;
         try
         {
-            var step = ResolveStep(instruction);
             if (fiber.OwningScopeId is null)
             {
-                if (step is not IStep<TState> rootStep)
-                {
-                    throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.DefinitionException(
-                        $"Compiled root step '{instruction.Path}' does not implement " +
-                        $"IStep<{typeof(TState).Name}>.");
-            }
-
                 var attemptState = plan.DetachedAttemptState
                     ? (TState)(CoreWorkflowValueCodec.Detach(instance.State, typeof(TState))
                         ?? throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.DefinitionException(
@@ -530,13 +573,20 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                     timeProvider,
                     forEachItem);
                 var physicalAttempt = instance.Lifetime.RunAsync(EphemeralWorkKind.PhysicalAttempt,
-                    () => timeoutCancellation.RunAsync(() => ObserveAsync(() => InvokeBusinessStepAsync(
-                        () => rootStep.ExecuteAsync(stepContext, executionToken).AsTask(),
-                        executionToken, instruction.Policy.Retry is not null || instance.Lifetime.IsAccepted))));
-                if (decision is not null && !await decision.WaitForResultAsync(physicalAttempt).ConfigureAwait(false))
+                    () => timeoutCancellation.RunAsync(() => ObserveAsync(() =>
+                    {
+                        if (ResolveStep(instruction) is not IStep<TState> rootStep)
+                            throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.DefinitionException(
+                                $"Compiled root step '{instruction.Path}' does not implement IStep<{typeof(TState).Name}>.");
+                        return InvokeBusinessStepAsync(
+                            () => rootStep.ExecuteAsync(stepContext, executionToken).AsTask(),
+                            executionToken, instruction.Policy.Retry is not null || instance.Lifetime.IsAccepted);
+                    })));
+                if (!await AcceptResultAsync(physicalAttempt).ConfigureAwait(false))
                 {
                     _ = instance.Lifetime.RunAsync(EphemeralWorkKind.CapacityRelease,
                         () => ownedGovernanceLease.RetainUntil(physicalAttempt));
+                    if (instance.Lifetime.IsTerminal) return new StepTransition(state, InstanceTerminated: true);
                     result = TimeoutResult();
                 }
                 else
@@ -571,7 +621,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 var physicalAttempt = instance.Lifetime.RunAsync(EphemeralWorkKind.PhysicalAttempt,
                     () => timeoutCancellation.RunAsync(() => ObserveAsync(() => StructuredInvocationCache.ExecuteStepAsync(
                     branch.Input.BranchStateType,
-                    step,
+                    ResolveStep(instruction),
                     localState,
                     stepExecution,
                     resumedEvent,
@@ -580,10 +630,11 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                     resourceLease: null,
                     cancellationToken: executionToken, wrapExceptions: false,
                     stepFailure: static error => new BusinessStepException(error)).AsTask())));
-                if (decision is not null && !await decision.WaitForResultAsync(physicalAttempt).ConfigureAwait(false))
+                if (!await AcceptResultAsync(physicalAttempt).ConfigureAwait(false))
                 {
                     _ = instance.Lifetime.RunAsync(EphemeralWorkKind.CapacityRelease,
                         () => ownedGovernanceLease.RetainUntil(physicalAttempt));
+                    if (instance.Lifetime.IsTerminal) return new StepTransition(state, InstanceTerminated: true);
                     result = TimeoutResult();
                 }
                 else
@@ -632,6 +683,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             result = new StepResult.Failed(
                 failure as OrcaCoreException ?? new WorkflowLifecycleException(failure.Message, failure));
         }
+        finally { instance.SupervisedStep = null; }
 
         StepResult TimeoutResult() => workflowDeadline is { } end && end == expires
             ? new StepResult.Failed(global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WorkflowDeadline(end))
@@ -716,7 +768,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                         var updatedScope = state.Scopes[scopeId];
                         if (transition.ScopeBecameJoinable)
                         {
-                            state = MergeAndResume(plan, state, updatedScope, instance);
+                            state = await MergeAndResumeAsync(plan, state, updatedScope, instance).ConfigureAwait(false);
                             return new StepTransition(state, InstanceTerminated: false);
                         }
 
@@ -735,7 +787,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                         CancelTerminalFiberWaits(state);
                         if (transition.ScopeBecameJoinable)
                         {
-                            state = MergeAndResume(plan, state, state.Scopes[scopeId], instance);
+                            state = await MergeAndResumeAsync(plan, state, state.Scopes[scopeId], instance).ConfigureAwait(false);
                             return new StepTransition(state, InstanceTerminated: false);
                         }
 
@@ -905,7 +957,11 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             [fiberId] = FiberReducer.Resume(blocked)
         };
         waitsByFiber.Remove(fiberId);
-        resumedEvents[fiberId] = envelope;
+        // A signal can observe a typed publication, never its bytes or concrete reader.
+        resumedEvents[fiberId] = wait.EventContract.BoundPayloadType is null
+            ? new EventEnvelope(envelope.EventId, wait.EventContract, envelope.CorrelationId,
+                envelope.OccurredAt, ReadOnlyMemory<byte>.Empty, envelope.CausationEventId)
+            : envelope;
         activeExecution = execution with
         {
             Fibers = fibers,
@@ -917,7 +973,12 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         {
             try { instance.CommitWaitEvent(wait, envelope); }
             finally { if (wait.EventCommitted) irreversibleProgress++; }
+            // The interpreter is already on the stack for a buffered match. Let that
+            // loop take the next turn, even with a full queue of consecutive waits.
+            if (wait.MatchingDuringRegistration) return;
             await RunUntilBoundaryAsync(executionToken.Token).ConfigureAwait(false);
+            if (instance.Status is WorkflowInstanceStatus.Terminated or WorkflowInstanceStatus.Cancelled)
+                throw new OperationCanceledException(instance.Lifetime.TerminalCancellation);
         }
         catch (Exception error) when (instance.Lifetime.IsAccepted &&
             !executionToken.IsCancellationRequested && !instance.Lifetime.IsTerminal &&

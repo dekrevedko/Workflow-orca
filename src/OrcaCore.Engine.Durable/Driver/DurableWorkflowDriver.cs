@@ -49,6 +49,41 @@ internal sealed class DurableWorkflowDriver(
         DurableDriveFailureCursor? failureCursor,
         CancellationToken cancellationToken)
     {
+        if (processor.Runtime.Authority is null)
+            return await DriveOwnedAsync(instanceId, mode, failureCursor, cancellationToken).ConfigureAwait(false);
+
+        await using var owner = await DurableInstanceOwner.TryTakeAsync(processor.Runtime,
+            instanceId, InstanceControl.None, cancellationToken, driving: true).ConfigureAwait(false);
+        if (owner is null)
+            return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
+                "A live activation owns the workflow.", CommittedProgress: false);
+        owner.Retry = true;
+        var result = await DurableInstanceOwner.WithinAsync(owner, async () =>
+        {
+            // Reconstruct a stop whose registering worker died before the workflow append.
+            if (owner.Grant.Control != InstanceControl.None)
+            {
+                var now = await processor.Runtime.Authority.UtcNowAsync(cancellationToken).ConfigureAwait(false);
+                var stop = owner.Grant.Control == InstanceControl.Deadline
+                    ? await processor.ExpireWorkflowAsync(instanceId, now, cancellationToken).ConfigureAwait(false)
+                    : owner.Grant.Control == InstanceControl.Termination
+                    ? await processor.ProcessAsync(new TerminateWorkflowCommand
+                        { CommandId = CommandId.New(), InstanceId = instanceId, RequestedAt = now }, cancellationToken).ConfigureAwait(false)
+                    : await processor.ProcessAsync(new CancelWorkflowCommand
+                        { CommandId = CommandId.New(), InstanceId = instanceId, RequestedAt = now }, cancellationToken).ConfigureAwait(false);
+                if (stop.Outcome == DurableCommandOutcome.Conflict)
+                    return new DurableSegmentResult(DurableSegmentOutcome.Conflict, stop.Message);
+            }
+            return await DriveOwnedAsync(instanceId, mode, failureCursor, cancellationToken).ConfigureAwait(false);
+        }).ConfigureAwait(false);
+        owner.Retry = result.Outcome == DurableSegmentOutcome.Conflict ||
+            result.Outcome == DurableSegmentOutcome.BudgetExhausted && !result.CommittedProgress;
+        return result;
+    }
+
+    private async Task<DurableSegmentResult> DriveOwnedAsync(InstanceId instanceId, DurableDriveMode mode,
+        DurableDriveFailureCursor? failureCursor, CancellationToken cancellationToken)
+    {
         failureCursor ??= new DurableDriveFailureCursor();
         var conflictRetries = 0;
         DurableLoadedExecutionState? previousUnreconciled = null;
@@ -56,6 +91,8 @@ internal sealed class DurableWorkflowDriver(
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            if (DurableInstanceOwner.For(instanceId)?.Retired == true)
+                return new DurableSegmentResult(DurableSegmentOutcome.Conflict, "Owner retired.");
             var loaded = await aggregateLoader.LoadExecutionStateAsync(instanceId, cancellationToken).ConfigureAwait(false);
             var checkpointOption = loaded.Checkpoint;
             var aggregate = loaded.Aggregate;
@@ -79,7 +116,12 @@ internal sealed class DurableWorkflowDriver(
 
             if (aggregate.Status == WorkflowStatus.CancellationRequested)
             {
-                if (await processor.HasRunningStepAsync(instanceId, cancellationToken).ConfigureAwait(false))
+                var deadline = checkpointOption.HasValue && checkpointOption.Value.ContentType == DurableExecutionEnvelopeV2.ContentType
+                    ? DurableExecutionEnvelopeV2.Deserialize(checkpointOption.Value.Payload).WorkflowDeadline
+                    : aggregate.StartWorkflowDeadline;
+                var pending = await processor.HasRunningStepAsync(instanceId, cancellationToken).ConfigureAwait(false);
+                var now = await processor.DecisionTimeAsync(timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                if (pending && !(deadline <= now))
                 {
                     // The persisted request owns the logical race, but cooperative user code
                     // still has the physical step. Keep the continuation claim retryable.
@@ -91,8 +133,9 @@ internal sealed class DurableWorkflowDriver(
 
                 var cancelled = await processor.FinalizeCancellationAsync(
                     instanceId,
-                    timeProvider.GetUtcNow(),
-                    cancellationToken).ConfigureAwait(false);
+                    now,
+                    cancellationToken,
+                    physicalReturnPending: pending).ConfigureAwait(false);
                 return cancelled.Outcome is DurableCommandOutcome.Committed or DurableCommandOutcome.NoOp
                     ? DurableSegmentResult.Terminal
                     : new DurableSegmentResult(
@@ -143,8 +186,13 @@ internal sealed class DurableWorkflowDriver(
                 // A locally registered, incompatible fingerprint remains a binding failure.
                 var driverOwned = aggregate.StartInputPayload is not null ||
                     (checkpointOption.HasValue && checkpointOption.Value.ContentType == DurableExecutionEnvelopeV2.ContentType);
-                if (mode == DurableDriveMode.Opportunistic || !driverOwned)
-                    return DurableSegmentResult.Suspended;
+                if (!driverOwned) return DurableSegmentResult.Suspended;
+                // A full host may opportunistically match a direct event for a
+                // version it cannot execute. Preserve recovery independently of
+                // an older, still leased continuation from a dead process.
+                if (mode == DurableDriveMode.Opportunistic)
+                    return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
+                        "An eligible reader is required for this workflow.", CommittedProgress: false);
                 if (aggregate.DefinitionId is { } id && aggregate.DefinitionVersion is { } version &&
                     catalog.Resolve(id, version) is null)
                     return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
@@ -183,6 +231,24 @@ internal sealed class DurableWorkflowDriver(
                 }
             }
 
+            WorkerActivation? activation = null;
+            if (processor.Definitions?.Capabilities is not null)
+            {
+                if (fiberEnvelope is not null)
+                {
+                    DurableWaitPayloadProof.ValidateSelectedEvents(fiberEnvelope, aggregate);
+                    activation = WorkerActivation.From(fiberEnvelope);
+                }
+                else if (aggregate.DefinitionId is { } id && aggregate.DefinitionVersion is { } version &&
+                    aggregate.StartPlanFingerprint is { } plan && aggregate.StartContractDigest is { } digest)
+                {
+                    activation = new(WorkerCapabilities.DefinitionKey(id.Value, version.Value),
+                        WorkerCapabilities.ExecutionKey(id.Value, version.Value, plan, digest), []);
+                }
+                if (activation is null)
+                    throw new InvalidDataException("A durable execution is missing its activation binding.");
+            }
+
             var context = new DurableDriverContext(
                 instanceId,
                 aggregate,
@@ -196,7 +262,11 @@ internal sealed class DurableWorkflowDriver(
                     DurableDriveMode.ImmediateDispatch => budget.ForSharedTurn() with { MaxCommandsPerSegment = 1 },
                     _ => budget
                 },
-                failureCursor);
+                failureCursor) { Activation = activation };
+            if (!context.CanEnter(DurableInstanceOwner.For(instanceId)))
+                return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
+                    "A compatible worker is required for this activation.", CommittedProgress: false);
+
             var segmentElapsed = Stopwatch.StartNew();
             DurableSegmentResult result;
             try
@@ -325,12 +395,20 @@ internal sealed class DurableWorkflowDriver(
         DurableWorkflowAggregate aggregate,
         Abstractions.Primitives.Option<CheckpointWrite> checkpoint)
     {
-        var planFingerprint = checkpoint.HasValue &&
+        var binding = checkpoint.HasValue &&
             checkpoint.Value.ContentType == DurableExecutionEnvelopeV2.ContentType
-                ? DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload).PlanBinding.PlanFingerprint
+                ? DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload).PlanBinding
                 : null;
+        if (binding is not null && (binding.ContractDigest is null ||
+            (aggregate.StartContractDigest is not null && aggregate.StartContractDigest != binding.ContractDigest)))
+            return null;
+        if (binding is null && processor.Definitions?.Contracts is not null &&
+            (aggregate.StartContractDigest is null || aggregate.StartPlanFingerprint is null ||
+                aggregate.StartInputPayload is null || aggregate.StartInputContentType != JsonWorkflowPayloadSerializer.JsonContentType))
+            return null;
         return aggregate.DefinitionId is { } definitionId && aggregate.DefinitionVersion is { } definitionVersion
-            ? catalog.Resolve(definitionId, definitionVersion, planFingerprint)
+            ? catalog.Resolve(definitionId, definitionVersion, binding?.PlanFingerprint ?? aggregate.StartPlanFingerprint,
+                binding?.ContractDigest ?? aggregate.StartContractDigest)
             : null;
     }
 
@@ -340,6 +418,15 @@ internal sealed class DurableWorkflowDriver(
         DurableRearmRequest request,
         CancellationToken cancellationToken)
     {
+        if (processor.Definitions?.Capabilities is { } capabilities)
+        {
+            var persisted = await processor.EventStore.LoadCheckpointAsync(aggregate.InstanceId, cancellationToken)
+                .ConfigureAwait(false);
+            if (persisted.HasValue && persisted.Value.ContentType == DurableExecutionEnvelopeV2.ContentType &&
+                WorkerActivation.From(DurableExecutionEnvelopeV2.Deserialize(persisted.Value.Payload)) is { } activation &&
+                !capabilities.CanExecute(activation))
+                return "A compatible worker is required to re-arm this instance.";
+        }
         switch (reason)
         {
             case DurableParkReason.VersionBinding:

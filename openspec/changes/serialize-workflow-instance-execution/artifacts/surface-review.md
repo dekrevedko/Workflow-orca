@@ -1,0 +1,23 @@
+# Public surface and behavior review
+
+## Package and contract scope
+
+The [public contract](../../../../tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json) changed from `4224315b` by six internal friend edges from Provider.Abstractions. They cover Engine.Durable, Durable.Hosting, Providers.InMemory, Providers.PostgreSql, Providers.SqlServer and ProviderCertification as specified by the [capability matrix](../../../../docs/specs/17-selected-mode-capability-matrix.md). The 12 package IDs and approved public signatures are unchanged.
+
+- The [phase-zero packer](../../../../tests/OrcaCore.DeveloperSurface.Guards/pack-exact-package-feed.ps1) and [capture](../../../../tests/OrcaCore.DeveloperSurface.Guards/capture-package-source-provenance.ps1) checked all 12 packages at `0.0.0-phase0` against their Release builds. Reviewing the candidate at `99eed4b0` found eight changed source digests against `4224315b`, matching Core, both engines, Durable.Hosting, Provider.Abstractions and all three providers. The shared DAG edit at `c2ee4409` changed three digests for Provider.Abstractions and the two relational providers that link its file. The SQL Server update at `1603a4e3` changed only that provider's digest.
+- The [provenance fixture](../../../../tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json) at `21c93515` has SHA-256 `dae0cda253e48f33f194eff0b47c33cf67035bfcb0c6337ee4dd5511b4587c81`. The focused phase-zero run on `1603a4e3` plus the updated guard records passed 19/19 checks, including drift controls, internal access, public signatures and source accounting. Its TRX SHA-256 is `61ce274d772fdc8370384af98e3080d04ac3521d1e42fdb0d039e88fe91ef85e`.
+- Separately, all 12 local `1.0.0-rc.2` packages from [Pack-Packages](../../../../eng/Pack-Packages.ps1) had the expected IDs, version and nuspec commit `1603a4e3cf7023b6ece0745f4943610f9cd9dd5a`. Each packaged implementation DLL matched its Release build by SHA-256. The [existing comparator](../../../../tests/OrcaCore.DeveloperSurface.Guards/PublicApiBaseline.cs) returned an empty diff against the [approved inventory](../../../../tests/OrcaCore.DeveloperSurface.Guards/Fixtures/PublicApi/v1) for those 12 assemblies. Product source was unchanged through `21c93515`.
+
+The [discovery guard](../../../../tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs) now counts 682 physical test files with 2,246 declarations, including 526 active files with 1,558 declarations. Relative to `4224315b`, 30 new active files and 12 existing files account for 68 additional declarations. The [crosswalk](../../../../tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json) retains the historical inventory, relocations, all 866 retired dispositions and zero replacement credits. The [task 7.20 record](../../reshape-developer-facing-interfaces/tasks.md) preserves previous counts. Theories can expand into multiple executed rows.
+
+## Executed checks
+
+[CI qualification](ci-qualification.md) details the exact lanes, revisions and negative controls. D07 Hosting passed 177/177 at `c2ee4409` before the SQL Server update. E07 at `21c93515` passed 721/721 Ephemeral tests, 424/424 Core tests and 47/47 guards.
+
+At `21c93515`, [ExecutableBehaviorInfrastructureGuards](../../../../tests/OrcaCore.DeveloperSurface.Guards/ExecutableBehaviorContractGuards.cs) passed all 89 rows, comprising 81 scenario rows and eight infrastructure checks. The native status, counters and ordinal identities matched the prior 89-row run, with no missing, duplicate, skipped or extra rows. TRX SHA-256 `6a0378e4dd7d5fcb1255541a5cc30e444384f2cc17f1d8a9aeb3272c0b407673`.
+
+[Issue #20](../../../../tests/OrcaCore.DeveloperSurface.BehaviorScenarios/ApplicationJourneyScenarioHost.cs) ran once in that set and 10 separate times. Each repeat used `FullyQualifiedName=OrcaCore.DeveloperSurface.Guards.ExecutableBehaviorInfrastructureGuards.Section7Scenario_HasOneRuntimeRecordedExactProductDriverAndPassingAssertion&DisplayName~definitionless-continuation-handoff` and required exactly one passing TRX row for task `3.8`, scenario `definitionless-continuation-handoff`. The combined report of all 11 test runs has SHA-256 `28b7d5a93611852e5af0235d2ecacfb7a9529c75082203f3543247895a89c1c7`.
+
+An ingress host without a definition accepts the event while the original owner is offline. Two replacement hosts contend for the continuation. The test requires a completed workflow, at least one invocation and one committed step completion.
+
+These runs cover the selected local schedules. They do not establish exactly-once external effects, exhaustive interleavings, provider promotion, hosted CI success or release authorization.

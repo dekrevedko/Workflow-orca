@@ -207,7 +207,8 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
     }
 
     private static Action<IServiceCollection> Configure(BankLedger ledger) =>
-        services => services.AddSingleton(ledger).AddTransient<BookPosting>().AddTransient<RejectPosting>().AddTransient<SendReceipt>();
+        services => services.AddSingleton(ledger).AddOrcaCoreEventReader(CommitOrder)
+            .AddTransient<BookPosting>().AddTransient<RejectPosting>().AddTransient<SendReceipt>();
 
     private static DurableWorkflowDefinition<Posting, int> Definition(TimeSpan? backoff = null) =>
         Workflow.Durable<Posting>(DefinitionId.New(), DefinitionVersion.Initial)
@@ -429,7 +430,7 @@ public sealed class ProtectedTransactionTests : IAsyncLifetime
         var held = Assert.Single(diagnostics);
         Assert.Equal(DurableResourceLeaseObligationStatus.Held, held.Status);
         await cluster.RemoveAsync(first);
-        var ingress = await cluster.AddAsync(ct, ingressOnly: true);
+        var ingress = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(CommitOrder));
         Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.Services.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(
             WorkflowInboundEvent.Create(CommitOrder, EventId.Create("offline-transfer"), CorrelationId.Create("offline-transfer"),
                 null, DateTimeOffset.UtcNow, new WorkflowEventRoute.Direct(instance.InstanceId)), ct));

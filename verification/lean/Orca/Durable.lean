@@ -9,7 +9,7 @@ inductive Fact where
   deriving DecidableEq, Repr
 
 inductive Phase where
-  | empty | started | firstWait | matched | moved | scheduled | retry | fired | recovered
+  | empty | started | firstWait | matched | moved | scheduled | retry | fired | recovered | resumed
   | committed | secondWait | matchedAgain | consumed | success | cancelling | dropped
   | done | stopped
   deriving DecidableEq, Repr
@@ -25,7 +25,8 @@ def advance : Phase → Fact → Option Phase
   | scheduled, .consume => some retry
   | retry, .fire => some fired
   | fired, .recover => some recovered
-  | recovered, .step => some committed
+  | recovered, .position => some resumed
+  | resumed, .step => some committed
   | committed, .register => some secondWait
   | secondWait, .matchWait => some matchedAgain
   | matchedAgain, .consume => some consumed
@@ -191,6 +192,8 @@ def check (input : List Int) : List Int := Id.run do
 
 #guard check [2,2,0,1,2] == [3,1,0,1,0,0,0]
 #guard check [2,1,0,1,2] == [-1]
-#guard check [0,0,0,1,2,3,4,5,6,7,8,8] == [-1]
+#guard check [0,0,0,1,2,3,4,5,6,7,3,8] == [10,1,0,0,0,1,0]
+#guard check [0,0,0,1,2,3,4,5,6,7,8] == [-1]
+#guard check [0,0,0,1,2,3,4,5,6,7,3,8,8] == [-1]
 
 end Orca.Durable

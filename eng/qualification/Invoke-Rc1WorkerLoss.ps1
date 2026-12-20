@@ -106,7 +106,27 @@ try {
         if ($LASTEXITCODE -or !$observed -or @($restored).Count -ne 1 -or $restored -cne $observed.observations.record) {
             throw 'Restored poison record identity mismatch.'
         }
-        [ordered]@{ source=$source; image=$imageId; server=$server; restoredRecord=$restored; passed=$true; logSha256=(Get-FileHash operator.log).Hash } |
+        # Keep the historical pre-ownership package drill runnable.
+        $inventory = "select count(*) from pg_tables where schemaname='drill' and tablename in ('orcacore_execution_store','orcacore_instance_authority')"
+        $before = docker exec $container psql -U backup_role -d postgres -Atc $inventory
+        if ($LASTEXITCODE -or $before -notin @('0','2')) { throw 'Incomplete source authority inventory.' }
+        $after = docker exec $container psql -U restore_role -d recovery -Atc $inventory
+        if ($LASTEXITCODE -or $after -cne $before) { throw 'Restored authority inventory differs from source.' }
+        if ($before -ceq '0') {
+            $historical = Get-ChildItem "$root/docs/releases" -Filter '1.0.0-rc.*' -Directory |
+                ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Filter build.json -File -Recurse } |
+                Where-Object { (Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json).source -ceq $source }
+            if (!$historical) { throw 'Only a recorded pre-ownership build may omit authority tables.' }
+        }
+        $rotation = $null
+        if ($before -ceq '2') {
+            $original = docker exec $container psql -U backup_role -d postgres -Atc "select incarnation from drill.orcacore_execution_store"
+            if ($LASTEXITCODE -or !$original) { throw 'Missing source identity.' }
+            $rotation = Get-Content "$PSScriptRoot/Rc1Operator/RotateRestoredAuthority.sql" -Raw |
+                docker exec -i $container psql -XqAt -v ON_ERROR_STOP=1 -U restore_role -d recovery
+            if ($LASTEXITCODE -or !$rotation -or [guid]$rotation -eq [guid]$original) { throw 'Restore identity was reused.' }
+        }
+        [ordered]@{ source=$source; image=$imageId; server=$server; restoredRecord=$restored; newIncarnation=$rotation; passed=$true; logSha256=(Get-FileHash operator.log).Hash } |
             ConvertTo-Json -Compress | Tee-Object -FilePath operator.json
         return
     }

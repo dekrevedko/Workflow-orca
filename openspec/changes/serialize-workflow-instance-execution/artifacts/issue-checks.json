@@ -1,0 +1,493 @@
+{
+  "asOf": "2026-12-19",
+  "product": "1603a4e3cf7023b6ece0745f4943610f9cd9dd5a",
+  "integrationTrxSha256": "3dfb40ff2899690062d4ad0be45d00461555383097acfee80913db63266247f5",
+  "integrationPassed": 141,
+  "numberedCases": 126,
+  "issues": [
+    {
+      "number": 1,
+      "title": "Define bounded retention for completed ephemeral instances and start bindings",
+      "state": "CLOSED",
+      "integrationNameMatches": 0
+    },
+    {
+      "number": 2,
+      "title": "Define cooperative ephemeral host shutdown and settlement semantics",
+      "state": "CLOSED",
+      "integrationNameMatches": 0
+    },
+    {
+      "number": 3,
+      "title": "Assess Native AOT and trimming support for public ephemeral consumers",
+      "state": "CLOSED",
+      "integrationNameMatches": 0
+    },
+    {
+      "number": 13,
+      "title": "Support trimming and Native AOT for the public ephemeral workflow journey",
+      "state": "CLOSED",
+      "integrationNameMatches": 0
+    },
+    {
+      "number": 16,
+      "title": "Expose original step exceptions and per-instance physical settlement to in-process ephemeral callers",
+      "state": "CLOSED",
+      "integrationNameMatches": 0
+    },
+    {
+      "number": 20,
+      "title": "Investigate intermittent durable continuation-handoff CI failure",
+      "state": "CLOSED",
+      "integrationNameMatches": 0
+    },
+    {
+      "number": 76,
+      "title": "Investigate invoice DAG retries expiring behind long durable continuations",
+      "state": "OPEN",
+      "integrationNameMatches": 0
+    },
+    {
+      "number": 77,
+      "title": "Investigate protected ledger quarantine and stalled DAG invoices with two active workers",
+      "state": "OPEN",
+      "integrationNameMatches": 0
+    },
+    {
+      "number": 78,
+      "title": "Malformed UTF-16 payloads falsely match the same durable workflow start",
+      "state": "CLOSED",
+      "integrationNameMatches": 0
+    },
+    {
+      "number": 79,
+      "title": "Oversized durable checkpoints leave accepted starts without handles and repeat step work",
+      "state": "CLOSED",
+      "integrationNameMatches": 0
+    },
+    {
+      "number": 80,
+      "title": "Durable resource acquisition consumes a matched payment before the first protected step",
+      "state": "OPEN",
+      "integrationNameMatches": 2
+    },
+    {
+      "number": 81,
+      "title": "Durable Publish clears the matched event before the first business step can read it",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 82,
+      "title": "Workflow registries throw InvalidCastException or silently reuse the wrong state type after contract changes",
+      "state": "OPEN",
+      "integrationNameMatches": 6
+    },
+    {
+      "number": 83,
+      "title": "Durable ForEach throws KeyNotFoundException in Build and TryBuild for item-only Publish payload types",
+      "state": "OPEN",
+      "integrationNameMatches": 4
+    },
+    {
+      "number": 84,
+      "title": "Concurrent durable continuations register two active waits for the same payment reference and block ingress",
+      "state": "OPEN",
+      "integrationNameMatches": 2
+    },
+    {
+      "number": 85,
+      "title": "A durable start that throws AmbiguousWaitRegistrationException later consumes a payment without a caller retry",
+      "state": "OPEN",
+      "integrationNameMatches": 2
+    },
+    {
+      "number": 86,
+      "title": "PostgreSQL fails with SQLSTATE 54000 on valid identifiers and leaves a started workflow without its wait",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 87,
+      "title": "PostgreSQL concurrent worker startup fails on fresh schema with SQLSTATE 23505 during migration journal creation",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 88,
+      "title": "Concurrent PostgreSQL batch starts throw already-running-step InvalidOperationException for compatible start keys",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 89,
+      "title": "PostgreSQL concurrent StartOrDeliver callbacks return StartConflict instead of EventConflict on first rejection",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 90,
+      "title": "Durable cancellation from another worker leaves the original step token active after Cancelled",
+      "state": "OPEN",
+      "integrationNameMatches": 4
+    },
+    {
+      "number": 91,
+      "title": "Durable ForEach WhenAll loses failed item causes and identity in snapshots and output errors",
+      "state": "OPEN",
+      "integrationNameMatches": 2
+    },
+    {
+      "number": 92,
+      "title": "Durable WhenAllOutcomes maps thrown business errors to WF-LEGACY-LIFECYCLE before and after worker replacement",
+      "state": "OPEN",
+      "integrationNameMatches": 3
+    },
+    {
+      "number": 93,
+      "title": "A healthy PostgreSQL batch is parked as poison while its only active step waits for a row lock",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 94,
+      "title": "CompleteWithin leaves the running step token active after TimedOut and a blocked posting transaction can still commit",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 95,
+      "title": "Durable root step bypasses WithRetry and parks after a database command cancels its own query",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 96,
+      "title": "Fixed-delay retries can time out without entering the step on a healthy durable worker",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 97,
+      "title": "A synchronous database call before the first await blocks the durable step timeout outcome",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 98,
+      "title": "A timed-out leased final attempt remains Held and delays logical failure until the transaction physically returns",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 99,
+      "title": "One long durable SQL step blocks unrelated starts and even completed-key replays on the same host",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 100,
+      "title": "A one-slot step throttle turns a two-second durable timeout into Waiting and eventual parking",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 101,
+      "title": "CompleteWithin stops waking an idle PostgreSQL workflow after ContinueAsNew",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 102,
+      "title": "A matched root Wait followed directly by ContinueAsNew fails with SFE-RUN-001",
+      "state": "OPEN",
+      "integrationNameMatches": 2
+    },
+    {
+      "number": 103,
+      "title": "A durable step longer than a second is executed again after it completes, and can fail its own timeout, on one healthy host",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 104,
+      "title": "A worker without the new definition version permanently parks its workflows during a rolling deployment",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 105,
+      "title": "Cancelling a wait-only lease quarantines the sole pool slot and queues the next batch",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 106,
+      "title": "An unconfigured pool selected by one ForEach item parks the whole batch despite WhenAllOutcomes",
+      "state": "OPEN",
+      "integrationNameMatches": 2
+    },
+    {
+      "number": 107,
+      "title": "GetSnapshotAsync returns a continuation diagnostic sentence as WorkflowFailure.Code after parking",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 108,
+      "title": "Durable root wait timeout loses its exact authored location after worker replacement",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 109,
+      "title": "Durable workflows park instead of failing when an If, End, ForEach selector or item Return throws or MaxItems is exceeded",
+      "state": "OPEN",
+      "integrationNameMatches": 7
+    },
+    {
+      "number": 110,
+      "title": "Ephemeral workflow stays Waiting forever when an If condition or End selector throws after a delay",
+      "state": "OPEN",
+      "integrationNameMatches": 6
+    },
+    {
+      "number": 111,
+      "title": "PostgreSQL cannot record a step failure whose message contains NUL or a lone surrogate, so the step repeats and the workflow parks",
+      "state": "OPEN",
+      "integrationNameMatches": 3
+    },
+    {
+      "number": 112,
+      "title": "Durations above 49.7 days pass Build but throw or hang at run time",
+      "state": "OPEN",
+      "integrationNameMatches": 2
+    },
+    {
+      "number": 113,
+      "title": "Graceful workflow event dispatcher shutdown strands unentered claimed batch records for five minutes",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 114,
+      "title": "Tuples and public fields silently lose their values in workflow state, input, items, events and output",
+      "state": "OPEN",
+      "integrationNameMatches": 18
+    },
+    {
+      "number": 115,
+      "title": "Graceful timer worker shutdown strands unprocessed due timers behind five-minute claim leases",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 116,
+      "title": "Continuation drain timeout strands claimed unentered invoice imports after graceful worker shutdown",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 117,
+      "title": "Hosted ForEach recovery exhausts all three zero-delay attempts for untouched items before Post ever runs",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 118,
+      "title": "Ephemeral CompleteWithin has no effect while steps are running, so workflows overrun their limit and endless loops never stop",
+      "state": "OPEN",
+      "integrationNameMatches": 4
+    },
+    {
+      "number": 119,
+      "title": "Ephemeral timers are dispatched one at a time per host, so one slow workflow delays every other delay and deadline",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 120,
+      "title": "DefinitionFanout can wake at most one parked instance, because waits must be unique per definition and correlation",
+      "state": "OPEN",
+      "integrationNameMatches": 2
+    },
+    {
+      "number": 122,
+      "title": "One transient database error while firing a timer delays the rest of the due batch by five minutes",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 123,
+      "title": "One failed continuation update cancels running steps of unrelated workflows and can fail them permanently",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 124,
+      "title": "A changed workflow structure under the same version is accepted on another worker and permanently parks running instances",
+      "state": "OPEN",
+      "integrationNameMatches": 2
+    },
+    {
+      "number": 125,
+      "title": "Step metrics and spans are never emitted in memory, and duplicate events are never counted",
+      "state": "OPEN",
+      "integrationNameMatches": 11
+    },
+    {
+      "number": 126,
+      "title": "Required host settings, including the five-minute claim lease and worker concurrency, cannot be configured",
+      "state": "OPEN",
+      "integrationNameMatches": 2
+    },
+    {
+      "number": 127,
+      "title": "Reviewed multi-pool lease still reports Held obligation status after worker replacement",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 128,
+      "title": "Definite pre-effect leased failure becomes terminal before atomic resource release commits",
+      "state": "OPEN",
+      "integrationNameMatches": 2
+    },
+    {
+      "number": 129,
+      "title": "Concurrent payment match produces impossible Waiting snapshot with zero authored waits",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 130,
+      "title": "Two-worker PostgreSQL deadlock example intermittently requires attempt 2 after both transfers settle correctly",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 132,
+      "title": "An ephemeral timer whose clock callback arrives slightly early is lost, so Delay, wait timeouts and CompleteWithin can hang forever",
+      "state": "OPEN",
+      "integrationNameMatches": 4
+    },
+    {
+      "number": 133,
+      "title": "Whole-workflow deadline publishes TimedOut before cancelling never-granted multi-pool demand",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 134,
+      "title": "Ephemeral WithStepTimeout cannot publish logical failure while a synchronous SQL transaction remains blocked",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    },
+    {
+      "number": 135,
+      "title": "Ephemeral root query cancellation bypasses configured retry despite an active workflow token",
+      "state": "OPEN",
+      "integrationNameMatches": 2
+    },
+    {
+      "number": 136,
+      "title": "Durable workflows keep starting new steps for up to three seconds after their CompleteWithin deadline",
+      "state": "OPEN",
+      "integrationNameMatches": 1
+    }
+  ],
+  "invoiceReproductions": [
+    {
+      "hosts": 1,
+      "firstRun": {
+        "batches": 8,
+        "invoices": 32,
+        "lines": 384,
+        "draftEntries": 768,
+        "retries": 8,
+        "published": 32,
+        "signoffs": 0,
+        "seconds": 328.0916744,
+        "maxBatchSeconds": 42.0823995,
+        "logSha256": "89214d9b63977e982ca58e88e5d4397c9931c096697adf8e2d879c30c209dd53",
+        "ledger": {
+          "records": 97,
+          "queued": 1,
+          "released": 32,
+          "confirmed": 32
+        }
+      },
+      "scriptedReplay": {
+        "scenario": "Dag",
+        "source": "1603a4e3cf7023b6ece0745f4943610f9cd9dd5a",
+        "version": "1.0.0-rc.2",
+        "manifestSha256": "4d6d9bdb69e267062e0e163f17b159a23631e6351f96551bb82efd68a66160c7",
+        "logSha256": "945772c46e9da3ad07ad36945d4d36397a41f58c3d0ceb9f67c68683accf063a",
+        "receiptSha256": "42490df4f496533d00501385f626974db6fe42801c0921bb7812ac89b35d15e4",
+        "batches": 8,
+        "invoices": 32,
+        "lines": 384,
+        "draftEntries": 768,
+        "retries": 8,
+        "published": 32,
+        "signoffs": 0,
+        "seconds": 334.086358,
+        "maxBatchSeconds": 43.00662009999999,
+        "hosts": 1,
+        "pilot": "76fa666dd80801afac6cfce0fce7ffb1ebf63988",
+        "ledger": {
+          "records": 97,
+          "queued": 2,
+          "released": 32,
+          "confirmed": 32
+        }
+      }
+    },
+    {
+      "hosts": 2,
+      "firstRun": {
+        "batches": 8,
+        "invoices": 32,
+        "lines": 384,
+        "draftEntries": 768,
+        "retries": 8,
+        "published": 32,
+        "signoffs": 0,
+        "seconds": 313.0584021,
+        "maxBatchSeconds": 40.009766299999995,
+        "logSha256": "2fae9859a46a8afac0fe26b376df54df2b47bd929f51d8a364582b9e003e88d8",
+        "ledger": {
+          "records": 97,
+          "queued": 4,
+          "released": 32,
+          "confirmed": 32
+        }
+      },
+      "scriptedReplay": {
+        "scenario": "Dag",
+        "source": "1603a4e3cf7023b6ece0745f4943610f9cd9dd5a",
+        "version": "1.0.0-rc.2",
+        "manifestSha256": "4d6d9bdb69e267062e0e163f17b159a23631e6351f96551bb82efd68a66160c7",
+        "logSha256": "af924b2c6a685ae12c93e2750696f1e9c133a34b8d7012629076060c45bbd6e9",
+        "receiptSha256": "d155376166404018c48d08485f91923a889e80736caa4c402f8424a953e8dc86",
+        "batches": 8,
+        "invoices": 32,
+        "lines": 384,
+        "draftEntries": 768,
+        "retries": 8,
+        "published": 32,
+        "signoffs": 0,
+        "seconds": 308.0535996,
+        "maxBatchSeconds": 39.99922219999999,
+        "hosts": 2,
+        "pilot": "76fa666dd80801afac6cfce0fce7ffb1ebf63988",
+        "ledger": {
+          "records": 97,
+          "queued": 0,
+          "released": 32,
+          "confirmed": 32
+        }
+      }
+    }
+  ]
+}

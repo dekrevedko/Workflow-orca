@@ -1,6 +1,7 @@
 using OrcaCore.Abstractions.Durable.Dag;
 using OrcaCore.Abstractions.Providers.Dag;
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Primitives;
@@ -106,12 +107,14 @@ public sealed class DurableRecoveryTests
         events.OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle();
     }
 
-    [Fact]
-    public async Task InboxPump_IsolatesRecordsAndRevisitsFailuresWithoutDrainingNewAcceptance()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InboxPump_IsolatesRecordsAndRevisitsFailuresWithoutDrainingNewAcceptance(bool returnFailure)
     {
         var clock = new Clock(DateTimeOffset.Parse("2026-08-06T12:00:00Z"));
         var store = new InMemoryWorkflowProvider();
-        var eventStore = new SelectivelyFailingEventStore(store);
+        var eventStore = new SelectivelyFailingEventStore(store, returnFailure);
         var eventName = EventName.Create("isolated-handoff");
         var definition = WaitingDefinition(DefinitionId.New(), eventName);
         var owner = CreateFacade(eventStore, store, store, driveAfterDelivery: false, clock.TimeProvider);
@@ -464,41 +467,163 @@ public sealed class DurableRecoveryTests
             .OfType<WorkflowStartedEvent>().Should().ContainSingle();
     }
 
-    [Fact]
-    [Trait("AC", "AC-120")]
-    public async Task OwningStartPump_PoisonsAcceptedIntentWhenExactVersionIsUnavailable()
+    [Theory]
+    [Trait("AC", "AC-657")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Issue104_V1CannotPoisonOrClaimAcceptedV2Start(bool catalog)
     {
-        var store = new InMemoryWorkflowProvider();
-        var definitionId = DefinitionId.New();
-        var eventName = EventName.Create("start-or-deliver-missing-version");
-        var startKey = StartIdempotencyKey.Create("start-or-deliver-missing-version");
-        var callbackOnly = CreateFacade(store, store, store, driveAfterDelivery: false);
-        var inbound = WorkflowInboundEvent.Create(
-            WorkflowEventContract.Create(eventName, EventContractVersion.Initial),
-            EventId.Create("start-or-deliver-missing-version-event"),
-            CorrelationId.Create("start-or-deliver-missing-version"),
-            causationEventId: null,
-            DateTimeOffset.Parse("2026-08-07T12:00:00Z"),
-            new WorkflowEventRoute.StartOrDeliver<Input>(
-                definitionId,
-                new DefinitionVersion(2),
-                startKey,
-                new Input("start-or-deliver-missing-version")));
-        _ = await callbackOnly.Events.AcceptAsync(inbound, TestContext.Current.CancellationToken);
+        using var store = new InMemoryWorkflowProvider();
+        var token = TestContext.Current.CancellationToken;
+        var id = DefinitionId.New();
+        var name = EventName.Create("versioned-payment");
+        var contract = WorkflowEventContract.Create(name, EventContractVersion.Initial);
+        var key = StartIdempotencyKey.Create("unavailable-version");
+        var prior = CreateFacade(store, store, store, true, reader: catalog ? contract : null);
+        _ = prior.Registry.Register(WaitingDefinition(id, name)).GetHandleOrThrow();
+        var inbound = WorkflowInboundEvent.Create(contract, EventId.Create("v2-start"),
+            CorrelationId.Create("invoice"), null, DateTimeOffset.UnixEpoch,
+            new WorkflowEventRoute.StartOrDeliver<Input>(id, new DefinitionVersion(2), key, new Input("invoice")));
+        (await prior.Events.AcceptAsync(inbound, token)).Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
+        (await prior.Events.AcceptAsync(inbound, token)).Should().BeOfType<WorkflowEventAcceptanceResult.Duplicate>();
 
-        var owner = CreateFacade(store, store, store, driveAfterDelivery: false);
-        _ = owner.Registry.Register(WaitingDefinition(definitionId, eventName)).GetHandleOrThrow();
-        var pump = new DurableInboxContinuationPump(store, store, owner.Runtime);
-        (await pump.PumpOnceAsync(10, TestContext.Current.CancellationToken)).Should().Be(0);
+        var oldPump = new DurableInboxContinuationPump(store.Inbox, store, prior.Runtime, maxFailuresBeforePoison: 1);
+        for (var i = 0; i < 4; i++) (await oldPump.PumpOnceAsync(1, token)).Should().Be(0);
+        var pending = (await store.GetStartIntentAsync(key.Value, token)).Value;
+        pending.State.Should().Be(InboxStartIntentState.Pending);
+        pending.PoisonCode.Should().BeNull();
+        var accepted = (await store.GetByEventIdAsync(inbound.EventId, token)).Value;
+        accepted.State.Should().Be(InboxRecordState.Received);
+        accepted.HandoffFailureCount.Should().Be(0);
+        accepted.HandoffRetryNotBefore.Should().BeNull();
+        (await store.GetStartedAsync(key.Value, token)).HasValue.Should().BeFalse();
 
-        var intent = await store.GetStartIntentAsync(startKey.Value, TestContext.Current.CancellationToken);
-        var ownedEvent = await store.GetByEventIdAsync(inbound.EventId, TestContext.Current.CancellationToken);
-        intent.Value.State.Should().Be(InboxStartIntentState.Poisoned);
-        intent.Value.PoisonCode.Should().Be("start-definition-version-unavailable");
-        ownedEvent.Value.State.Should().Be(InboxRecordState.Poisoned);
-        ownedEvent.Value.PoisonCode.Should().Be("start-definition-version-unavailable");
-        (await store.GetStartedAsync(startKey.Value, TestContext.Current.CancellationToken))
-            .HasValue.Should().BeFalse();
+        var replacement = CreateFacade(store, store, store, true, reader: catalog ? contract : null);
+        _ = replacement.Registry.Register(WaitingDefinition(id, new DefinitionVersion(2), name)).GetHandleOrThrow();
+        var eligible = new DurableInboxContinuationPump(store.Inbox, store, replacement.Runtime);
+        (await eligible.PumpOnceAsync(1, token)).Should().Be(1);
+        var instance = (await store.GetStartIntentAsync(key.Value, token)).Value;
+        instance.State.Should().Be(InboxStartIntentState.Materialized);
+        var facts = await store.LoadTailAsync(new WorkflowStreamId(instance.InstanceId!), StreamVersion.Empty, token);
+        facts.OfType<WorkflowStartedEvent>().Should().ContainSingle().Which.DefinitionVersion.Should().Be(new DefinitionVersion(2));
+        facts.OfType<WorkflowWaitMatchedEvent>().Should().ContainSingle();
+        (await store.GetByEventIdAsync(inbound.EventId, token)).Value.State.Should().Be(InboxRecordState.Applied);
+    }
+
+    [Theory]
+    [Trait("AC", "AC-659")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ForeignInboxPolls_DeferToBoundPartitionOrCallbackWithoutChargingAttempts(bool callback)
+    {
+        using var store = new InMemoryWorkflowProvider();
+        var token = TestContext.Current.CancellationToken;
+        var name = EventName.Create("partitioned");
+        var contract = WorkflowEventContract.Create(name, EventContractVersion.Initial);
+        var correlation = CorrelationId.Create("invoice");
+        var definition = WaitingDefinition(DefinitionId.New(), name);
+        var a = CreateFacade(store, store, store, false, reader: contract, partition: "A");
+        var b = CreateFacade(store, store, store, false, reader: contract, partition: "B");
+        var handle = a.Registry.Register(definition).GetHandleOrThrow();
+        _ = b.Registry.Register(definition).GetHandleOrThrow();
+        var id = (await handle.StartOrGetAsync(new Input(correlation.Value),
+            StartIdempotencyKey.Create("bound-to-A"), token)).GetHandleOrThrow().InstanceId;
+        var authority = (IInstanceAuthorityStore)store.Events;
+        var epoch = await authority.UpdateAuthorityAsync(id.Value, (row, _) => row.Epoch, token);
+        var item = RecoveryEvent(id, "foreign-observer", name, correlation);
+        (await b.Events.AcceptAsync(item, token)).Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
+        var foreign = new DurableInboxContinuationPump(store.Inbox, store, b.Runtime, maxFailuresBeforePoison: 2);
+        for (var i = 0; i < 8; i++) (await foreign.PumpOnceAsync(1, token)).Should().Be(0);
+        var after = (await store.GetByEventIdAsync(item.EventId, token)).Value;
+        after.State.Should().Be(InboxRecordState.Received);
+        after.HandoffFailureCount.Should().Be(0);
+        after.HandoffRetryNotBefore.Should().BeNull();
+        (await authority.UpdateAuthorityAsync(id.Value, (row, _) => row.Epoch, token)).Should().Be(epoch);
+        var eligible = callback
+            ? CreateFacade(store, store, store, false, reader: contract, partition: null) : a;
+        var pump = new DurableInboxContinuationPump(store.Inbox, store, eligible.Runtime);
+        (await pump.PumpOnceAsync(1, token)).Should().Be(1);
+        (await pump.PumpOnceAsync(1, token)).Should().Be(0);
+        (await authority.UpdateAuthorityAsync(id.Value, (row, _) => row.Partition, token)).Should().Be("A");
+        (await store.GetByEventIdAsync(item.EventId, token)).Value.State.Should().Be(InboxRecordState.Applied);
+        (await store.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, token))
+            .OfType<WorkflowWaitMatchedEvent>().Should().ContainSingle();
+    }
+
+    [Fact]
+    [Trait("AC", "AC-659")]
+    public async Task BusySibling_DoesNotExhaustInboxFailureBudget()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new InMemoryWorkflowProvider();
+        var name = EventName.Create("busy-sibling");
+        var contract = WorkflowEventContract.Create(name, EventContractVersion.Initial);
+        var correlation = CorrelationId.Create("invoice");
+        var key = StartIdempotencyKey.Create("busy-sibling-start");
+        var gate = new SiblingGate();
+        using var services = new ServiceCollection().AddSingleton(gate).AddTransient<HoldSibling>().BuildServiceProvider();
+        var definition = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(i => i)
+            .Parallel<int>(branches => branches
+                .Branch(AuthoredBranchId.Create("approval"), s => s.Value,
+                    b => b.Wait(contract, _ => correlation).Return(s => s.Value))
+                .Branch(AuthoredBranchId.Create("hold"), s => s.Value,
+                    b => b.Then<HoldSibling>().Return(s => s.Value)))
+            .WhenAll((s, _) => s.Value).End().Build();
+        var worker = CreateFacade(store, store, store, true, reader: contract, services: services);
+        var peer = CreateFacade(store, store, store, false, reader: contract, services: services);
+        var handle = worker.Registry.Register(definition).GetHandleOrThrow();
+        _ = peer.Registry.Register(definition).GetHandleOrThrow();
+        var starter = Task.Run(async () =>
+        {
+            var instance = (await handle.StartOrGetAsync(42, key, token)).GetHandleOrThrow();
+            for (var i = 0; i < 8 && !gate.Entered.Task.IsCompleted; i++)
+                await worker.Runtime.DriveAsync(instance.InstanceId, token);
+        }, token);
+        var inbox = new DurableInboxContinuationPump(store.Inbox, store, peer.Runtime, maxFailuresBeforePoison: 2);
+        WorkflowInboundEvent inbound;
+        InstanceId id;
+        try
+        {
+            await gate.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
+            id = (await store.GetStartedAsync(key.Value, token)).Value.InstanceId;
+            (await store.GetAsync(id, token)).Value.ActiveWaits.Should().ContainSingle();
+            inbound = RecoveryEvent(id, "busy-sibling-confirmation", name, correlation);
+            (await peer.Events.AcceptAsync(inbound, token)).Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
+            for (var turn = 0; turn < 8; turn++)
+                (await inbox.PumpOnceAsync(1, token)).Should().Be(0);
+            var current = (await store.GetByEventIdAsync(inbound.EventId, token)).Value;
+            current.State.Should().Be(InboxRecordState.Received);
+            current.HandoffFailureCount.Should().Be(0);
+            current.HandoffRetryNotBefore.Should().BeNull();
+            current.PoisonCode.Should().BeNull();
+        }
+        finally
+        {
+            gate.Release.TrySetResult();
+            await starter.WaitAsync(TimeSpan.FromSeconds(10), token);
+        }
+
+        (await inbox.PumpOnceAsync(1, token)).Should().Be(1);
+        (await inbox.PumpOnceAsync(1, token)).Should().Be(0);
+        (await store.GetByEventIdAsync(inbound.EventId, token)).Value.State.Should().Be(InboxRecordState.Applied);
+        (await store.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, token))
+            .OfType<WorkflowWaitMatchedEvent>().Should().ContainSingle();
+    }
+
+    private sealed class SiblingGate
+    {
+        internal TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    private sealed class HoldSibling(SiblingGate gate) : IStep<int>
+    {
+        public async ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken token)
+        {
+            gate.Entered.TrySetResult();
+            await gate.Release.Task.WaitAsync(token);
+            return new StepResult.Completed();
+        }
     }
 
     [Theory]
@@ -560,13 +685,13 @@ public sealed class DurableRecoveryTests
 
         snapshot.Status.Should().Be(WorkflowInstanceStatus.Waiting,
             "parked version binding remains a nonterminal operational wait on the application surface");
-        poisoned.Value.State.Should().Be(InboxRecordState.Poisoned);
-        poisoned.Value.PoisonCode.Should().Be("definition-binding-unavailable");
+        poisoned.Value.State.Should().Be(InboxRecordState.Applied);
+        poisoned.Value.PoisonCode.Should().BeNull();
         events.OfType<WorkflowResumeConsumedEvent>().Should().BeEmpty();
     }
 
     [Fact]
-    public async Task VersionBindingInboxPoisonFailure_RemainsRetryableInsteadOfBeingDispatched()
+    public async Task VersionBindingParkReadFailure_RetriesContinuationWithoutReopeningAppliedInbox()
     {
         var clock = new Clock(DateTimeOffset.Parse("2026-08-06T13:00:00Z"));
         var store = new InMemoryWorkflowProvider();
@@ -611,7 +736,7 @@ public sealed class DurableRecoveryTests
             replacement.Processor,
             clock.TimeProvider,
             inboxStore: eventStore);
-        eventStore.FailNextPoisonWrite();
+        eventStore.FailReadAfterPark();
 
         _ = await pump.PumpOnceAsync(
             new OutboxClaimRequest(10, clock.Now, TimeSpan.FromMinutes(1)),
@@ -634,7 +759,7 @@ public sealed class DurableRecoveryTests
                 .Value.Should().Be(OutboxRecordState.Poisoned);
         }
         (await store.GetByEventIdAsync(inbound.EventId, TestContext.Current.CancellationToken))
-            .Value.PoisonCode.Should().Be("definition-binding-unavailable");
+            .Value.State.Should().Be(InboxRecordState.Applied);
     }
 
     [Fact]
@@ -790,14 +915,32 @@ public sealed class DurableRecoveryTests
         IWorkflowProjectionStore projectionStore,
         IWorkflowInboxStore inboxStore,
         bool driveAfterDelivery,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        WorkflowEventContract? reader = null,
+        IServiceProvider? services = null,
+        string? partition = "default")
     {
         timeProvider ??= TimeProvider.System;
         var notifications = new DurableFacadeNotificationHub();
-        var processor = new DurableCommandProcessor(eventStore, runtimeObserver: notifications);
+        var registry = new DurableDefinitionRegistry();
+        if (reader is not null)
+        {
+            var store = (InMemoryWorkflowProvider)eventStore;
+            eventStore = store.Events;
+            inboxStore = store.Inbox;
+            var bindings = new DurableContractBindings(store.ContractCatalog,
+                [new EventAdapterMapping(reader, false, null)]);
+            bindings.InstallReaders();
+            registry = services is null
+                ? new DurableDefinitionRegistry { Contracts = bindings, Partition = partition }
+                : new DurableDefinitionRegistry(services) { Contracts = bindings, Partition = partition };
+        }
+        var commandRuntime = new DurableCommandRuntime(eventStore) { Partition = partition };
+        var processor = new DurableCommandProcessor(commandRuntime, notifications)
+            { Definitions = reader is null ? null : registry };
         var runtime = new DurableWorkflowRuntime(
             processor,
-            new DurableDefinitionRegistry(),
+            registry,
             timeProvider,
             projectionStore: projectionStore);
         return new FacadeServices(
@@ -873,16 +1016,16 @@ public sealed class DurableRecoveryTests
             inner.PruneExpiredDagRunObserversAsync(maxCount, cancellationToken);
 
         private int failNextCommit;
-        private int failNextPoison;
+        private int failParkRead;
 
         internal void FailNextCommitBeforeApply(bool throwProviderFailure)
         {
             Interlocked.Exchange(ref failNextCommit, throwProviderFailure ? 2 : 1);
         }
 
-        internal void FailNextPoisonWrite()
+        internal void FailReadAfterPark()
         {
-            Interlocked.Exchange(ref failNextPoison, 1);
+            Interlocked.Exchange(ref failParkRead, 1);
         }
 
         public Task<Option<CheckpointWrite>> LoadCheckpointAsync(
@@ -909,7 +1052,16 @@ public sealed class DurableRecoveryTests
             WorkflowStreamId streamId,
             StreamVersion afterVersion,
             CancellationToken cancellationToken) =>
-            inner.LoadTailAsync(streamId, afterVersion, cancellationToken);
+            ReadTailAsync(streamId, afterVersion, cancellationToken);
+
+        private async Task<IReadOnlyList<DurableWorkflowEvent>> ReadTailAsync(
+            WorkflowStreamId streamId, StreamVersion afterVersion, CancellationToken cancellationToken)
+        {
+            var tail = await inner.LoadTailAsync(streamId, afterVersion, cancellationToken);
+            if (tail.OfType<WorkflowParkedEvent>().Any() && Interlocked.Exchange(ref failParkRead, 0) == 1)
+                throw new InvalidOperationException("Injected failure while observing a committed park.");
+            return tail;
+        }
 
         public Task<Option<StartedWorkflowIdempotencyRecord>> GetStartedAsync(
             string idempotencyKey,
@@ -956,9 +1108,7 @@ public sealed class DurableRecoveryTests
             string? detail,
             CancellationToken cancellationToken)
         {
-            return Interlocked.Exchange(ref failNextPoison, 0) == 1
-                ? Task.FromException(new InvalidOperationException("Injected inbox poison-write failure."))
-                : inner.MarkPoisonedAsync(eventId, expectedState, code, detail, cancellationToken);
+            return inner.MarkPoisonedAsync(eventId, expectedState, code, detail, cancellationToken);
         }
 
         public Task RecordHandoffFailureAsync(
@@ -981,7 +1131,7 @@ public sealed class DurableRecoveryTests
                 cancellationToken);
     }
 
-    private sealed class SelectivelyFailingEventStore(InMemoryWorkflowProvider inner) :
+    private sealed class SelectivelyFailingEventStore(InMemoryWorkflowProvider inner, bool returnFailure) :
         IWorkflowEventStore,
         IWorkflowInboxStore
     {
@@ -1058,6 +1208,9 @@ public sealed class DurableRecoveryTests
                         remainingFailures[batch.StreamId.InstanceId] = remaining - 1;
                     }
 
+                    if (returnFailure)
+                        return Task.FromResult(Result<AppendEventsResult>.Failure(
+                            new global::OrcaCore.Abstractions.Errors.WorkflowLifecycleException("Provider write failed.")));
                     return Task.FromException<Result<AppendEventsResult>>(
                         new InvalidOperationException("Injected persistent provider failure."));
                 }

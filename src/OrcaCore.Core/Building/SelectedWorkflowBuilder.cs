@@ -473,6 +473,20 @@ internal abstract class WorkflowAuthoringSession<TState, TSelf>
         nodes.Add(new SelectedResourceLeaseAuthoringNode<TState>(null, request, bodyNodes));
     }
 
+    internal void AddSubscription(
+        SubscriptionBinding binding, Func<ReadOnlyStateSnapshot<TState>, CorrelationId>? correlation)
+    {
+        using var operation = Mutate();
+        nodes.Add(new SelectedSubscriptionAuthoringNode<TState>(new CompiledSubscription(binding, correlation)));
+    }
+
+    internal void AddSubscriptionWait(SubscriptionBinding binding, TimeSpan? timeout)
+    {
+        using var operation = Mutate();
+        nodes.Add(new SelectedSubscriptionWaitAuthoringNode<TState>(binding,
+            authoring.Mode == WorkflowExecutionMode.Durable ? WaitMode.Cold : WaitMode.Resident, timeout));
+    }
+
     internal void AddWait(
         global::OrcaCore.WorkflowEventContract eventContract,
         Func<TState, CorrelationId> correlationSelector,

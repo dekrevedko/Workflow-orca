@@ -295,3 +295,11 @@ Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-dura
 ### CP-021a DAG input representation fidelity
 
 Run inputs and mapped node inputs SHALL pass the shared declared-type byte-stability rule before admission. Reopening a run retains the binding and integrity checks of CP-021. An invalid mapped value SHALL fail its owning mapping before the child is admitted. [AC-328]
+
+## Composition under CR-040–044
+
+A suspended fiber releases its path token. A parked ForEach item retains its admitted
+item slot. Only the owner selects runnable siblings and commits merges. DAG FIFO and
+lease turns remain independent of workflow grants. A child has its own instance owner.
+Release a run turn before awaiting a child. Parent progression requires the exact child
+disposition and notice. No cross-stream transaction is implied.

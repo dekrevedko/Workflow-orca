@@ -29,7 +29,9 @@ internal static class DurableTestHosts
             provider.GetRequiredService<IDurableResourceGovernanceStore>());
     }
 
-    internal static ServiceProvider BuildInMemory(SharedInMemoryDurableStores stores)
+    internal static ServiceProvider BuildInMemory(
+        SharedInMemoryDurableStores stores,
+        params WorkflowEventContract[] signalReaders)
     {
         ArgumentNullException.ThrowIfNull(stores);
         var services = new ServiceCollection();
@@ -43,18 +45,21 @@ internal static class DurableTestHosts
         services.AddSingleton(stores.ResourcePoolStore);
         services.AddSingleton(stores.ResourceGovernanceStore);
         services.AddSingleton<IDurableProviderRole>(SharedInMemoryDurableProviderRole.Instance);
+        foreach (var signal in signalReaders) services.AddOrcaCoreEventReader(signal);
         services.AddOrcaCoreDurableEngine(CreateOptions());
         return services.BuildServiceProvider();
     }
 
     internal static async Task<RunningDurableHost> StartPostgreSqlAsync(
         string connectionString,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        params WorkflowEventContract[] signalReaders)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddOrcaCorePostgreSqlDurableProvider(
             new PostgreSqlDurableProviderOptions(connectionString, "public"));
+        foreach (var signal in signalReaders) builder.Services.AddOrcaCoreEventReader(signal);
         builder.Services.AddOrcaCoreDurableEngine(CreateOptions());
         var host = builder.Build();
         try

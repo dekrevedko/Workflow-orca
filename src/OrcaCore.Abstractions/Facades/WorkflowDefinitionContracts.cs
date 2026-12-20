@@ -1,5 +1,11 @@
 namespace OrcaCore;
 
+internal interface ICompiledContractSource
+{
+    object ContractProof { get; }
+    string ContractDigest { get; }
+}
+
 internal interface IWorkflowDefinitionRuntimeMetadata
 {
     object RuntimeDefinition { get; }
@@ -91,7 +97,10 @@ public sealed class EphemeralWorkflowRef<TInput>
         DefinitionVersion = definition.DefinitionVersion;
         DefinitionFingerprint = definition.DefinitionFingerprint;
         RuntimeStateType = definition.RuntimeStateType;
+        ContractProof = (definition.RuntimeDefinition as ICompiledContractSource)?.ContractProof;
     }
+
+    internal object? ContractProof { get; }
 
     internal Type RuntimeStateType { get; }
 
@@ -114,7 +123,10 @@ public sealed class EphemeralWorkflowRef<TInput, TOutput>
         DefinitionVersion = definition.DefinitionVersion;
         DefinitionFingerprint = definition.DefinitionFingerprint;
         RuntimeStateType = definition.RuntimeStateType;
+        ContractProof = (definition.RuntimeDefinition as ICompiledContractSource)?.ContractProof;
     }
+
+    internal object? ContractProof { get; }
 
     internal Type RuntimeStateType { get; }
 
@@ -211,7 +223,16 @@ public sealed class DurableWorkflowRef<TInput>
         DefinitionVersion = definition.DefinitionVersion;
         DefinitionFingerprint = definition.DefinitionFingerprint;
         RuntimeStateType = definition.RuntimeStateType;
+        var source = definition.RuntimeDefinition as ICompiledContractSource;
+        ContractProof = source?.ContractProof;
+        contractDigest = source?.ContractDigest;
     }
+
+    private readonly string? contractDigest;
+    internal DefinitionFingerprint DagChildFingerprint =>
+        DefinitionFingerprint.ForDagChild(DefinitionFingerprint.Value, contractDigest);
+
+    internal object? ContractProof { get; }
 
     internal Type RuntimeStateType { get; }
 
@@ -234,7 +255,16 @@ public sealed class DurableWorkflowRef<TInput, TOutput>
         DefinitionVersion = definition.DefinitionVersion;
         DefinitionFingerprint = definition.DefinitionFingerprint;
         RuntimeStateType = definition.RuntimeStateType;
+        var source = definition.RuntimeDefinition as ICompiledContractSource;
+        ContractProof = source?.ContractProof;
+        contractDigest = source?.ContractDigest;
     }
+
+    private readonly string? contractDigest;
+    internal DefinitionFingerprint DagChildFingerprint =>
+        DefinitionFingerprint.ForDagChild(DefinitionFingerprint.Value, contractDigest);
+
+    internal object? ContractProof { get; }
 
     internal Type RuntimeStateType { get; }
 

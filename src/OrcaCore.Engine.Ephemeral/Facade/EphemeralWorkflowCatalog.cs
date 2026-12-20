@@ -1,3 +1,4 @@
+using OrcaCore.Core.Compilation;
 
 namespace OrcaCore.Engine.Ephemeral;
 
@@ -32,31 +33,46 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry
                 if (registrations.TryGetValue(key, out var existing))
                 {
                     if (existing.Fingerprint.Equals(definition.DefinitionFingerprint) &&
+                        WorkflowContractSet.Same(existing.Manifest, WorkflowContractSet.Manifest(definition.RuntimeDefinition)) &&
                         existing.StateType == definition.RuntimeStateType &&
                         definition.HandleType.IsInstanceOfType(existing.Handle))
                     {
                         continue;
                     }
 
+                    WorkflowContractSet.ReportMismatch(existing.Manifest, definition.RuntimeDefinition);
                     throw StagedRegistrationConflict(definition, existing.Fingerprint);
                 }
 
                 if (candidates.TryGetValue(key, out var earlier))
                 {
                     if (earlier.DefinitionFingerprint.Equals(definition.DefinitionFingerprint) &&
+                        WorkflowContractSet.Same(WorkflowContractSet.Manifest(earlier.RuntimeDefinition),
+                            WorkflowContractSet.Manifest(definition.RuntimeDefinition)) &&
                         earlier.RuntimeStateType == definition.RuntimeStateType &&
                         earlier.HandleType == definition.HandleType)
                     {
                         continue;
                     }
 
+                    WorkflowContractSet.ReportMismatch(WorkflowContractSet.Manifest(earlier.RuntimeDefinition),
+                        definition.RuntimeDefinition);
                     throw StagedRegistrationConflict(definition, earlier.DefinitionFingerprint);
                 }
 
                 candidates.Add(key, definition);
             }
 
-            foreach (var definition in candidates.Values)
+            var batch = candidates.Values.ToArray();
+            if (engine.Contracts.Bind(batch.Select(d => WorkflowContractCandidate.Create(
+                d.DefinitionId.Value, d.DefinitionVersion.Value, d.DefinitionFingerprint.Value, d.RuntimeDefinition))
+                .ToArray()) is { } failure)
+            {
+                System.Diagnostics.Trace.TraceWarning(failure.Diagnostic);
+                throw StagedRegistrationConflict(batch[failure.Index], new DefinitionFingerprint(failure.Fingerprint));
+            }
+
+            foreach (var definition in batch)
             {
                 definition.Install(this);
             }

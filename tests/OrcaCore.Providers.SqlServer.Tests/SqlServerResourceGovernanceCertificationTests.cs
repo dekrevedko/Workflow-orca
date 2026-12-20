@@ -34,6 +34,14 @@ public sealed class SqlServerResourceGovernanceCertificationTests :
         store ?? throw new InvalidOperationException("SQL Server resource-governance store is not initialized.");
 
     [Fact]
+    [Trait("AC", "AC-650")]
+    public async Task RejectedUnknownWorkflowPreservesRestorableIdentity()
+    {
+        await using var connection = new SqlConnection(container.ConnectionString);
+        await VerifyRejectedUnknownWorkflowAsync(connection, $"[{schema}].");
+    }
+
+    [Fact]
     public async Task ReadingEmptyOrPopulatedHeadDoesNotCreateOrRewriteTheStateDocument()
     {
         var token = TestContext.Current.CancellationToken;
@@ -133,6 +141,80 @@ public sealed class SqlServerResourceGovernanceCertificationTests :
         Assert.Equal("latest"u8.ToArray(), head.Record!.Payload.ToArray());
         await Assert.ThrowsAnyAsync<ArgumentException>(() => restarted.LoadAsync(partition, token).AsTask());
         Assert.Equal(before, await ReadStoredRowAsync(token));
+    }
+
+    [Fact]
+    public async Task QueuedGovernanceWriterDoesNotReserveASecondConnectionAndCanCancel()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var partition = ResourceGovernancePartitionId.Create("queued-writer");
+        var connectionString = new SqlConnectionStringBuilder(container.ConnectionString)
+        {
+            ApplicationName = schema, Pooling = true, MaxPoolSize = 2
+        }.ConnectionString;
+        var documents = new SqlServerStateDocumentStore(connectionString, schema);
+        await documents.InitializeAsync(token);
+        var writer = new SqlServerResourceGovernanceStore(documents);
+
+        // Warm both slots so the probe measures contention, not login time.
+        await using (var a = new SqlConnection(documents.ConnectionString))
+        await using (var b = new SqlConnection(documents.ConnectionString))
+        {
+            await a.OpenAsync(token);
+            await b.OpenAsync(token);
+        }
+        await using var controller = new SqlConnection(container.ConnectionString);
+        await controller.OpenAsync(token);
+        await using var transaction = (SqlTransaction)await controller.BeginTransactionAsync(token);
+        await SqlServerSchema.AcquireTransactionLockAsync(controller, transaction,
+            $"orcacore:state:{schema}:resource-governance", token);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var first = writer.AppendAsync(partition, 0, [Record(1, "first")], token).AsTask();
+        var queued = writer.AppendAsync(partition, 0, [Record(1, "cancelled")], stop.Token).AsTask();
+        try
+        {
+            // Another operation can still use the second connection while the first
+            // writer is blocked on the native five-second application lock.
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+            budget.CancelAfter(TimeSpan.FromSeconds(2));
+            await using var spare = new SqlConnection(documents.ConnectionString);
+            await spare.OpenAsync(budget.Token);
+            Assert.False(queued.IsCompleted);
+            stop.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued);
+            Assert.False(first.IsCompleted);
+        }
+        finally
+        {
+            stop.Cancel();
+            await transaction.RollbackAsync(CancellationToken.None);
+            // Observe both tasks without masking a failed pool probe with cleanup errors.
+            await Task.WhenAll((Task)first, queued).ConfigureAwait(
+                ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        }
+        Assert.Equal(new ResourceGovernanceAppendResult.Committed(1), await first);
+        Assert.Equal(new ResourceGovernanceAppendResult.Committed(2),
+            await writer.AppendAsync(partition, 1, [Record(2, "next")], token));
+    }
+
+    [Fact]
+    public async Task LosingCompareAndSwapDoesNotRewriteTheCommittedHistory()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var partition = ResourceGovernancePartitionId.Create("losing-writer");
+        var first = CreateStore();
+        var rival = new SqlServerResourceGovernanceStore(await container.CreateDocumentsAsync(schema));
+        Assert.Equal(new ResourceGovernanceAppendResult.Committed(1),
+            await first.AppendAsync(partition, 0, [Record(1, "winner")], token));
+        var before = await ReadStoredRowAsync(token);
+
+        Assert.Equal(new ResourceGovernanceAppendResult.Conflict(1),
+            await rival.AppendAsync(partition, 0, [Record(1, "lost")], token));
+        Assert.Equal(before, await ReadStoredRowAsync(token));
+        Assert.Equal(new ResourceGovernanceAppendResult.Committed(2),
+            await rival.AppendAsync(partition, 1, [Record(2, "retry")], token));
+        Assert.Equal(before.Revision + 1, (await ReadStoredRowAsync(token)).Revision);
+        Assert.Equal("retry"u8.ToArray(), (await first.LoadLatestAsync(partition, token)).Record!.Payload.ToArray());
     }
 
     private async Task RewriteStreamAsync(Action<JsonObject> change, CancellationToken token)

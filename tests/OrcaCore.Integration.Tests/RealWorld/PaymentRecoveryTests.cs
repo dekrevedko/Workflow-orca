@@ -69,6 +69,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
         services.AddSingleton(journal);
         services.AddTransient<PostSettlement>();
         services.AddTransient<PostAdjustment>();
+        services.AddOrcaCoreEventReader(Payment);
         services.AddTransient<DynamicPaymentWait>();
     };
 
@@ -146,7 +147,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
         Assert.Equal(WorkflowInstanceStatus.Waiting, (await instance.GetSnapshotAsync(ct)).Status);
         Assert.Equal(2, (await instance.GetStateAsync<Settlement>(ct)).Period);
         await cluster.RemoveAsync(first);
-        var receiver = await cluster.AddAsync(ct, ingressOnly: true);
+        var receiver = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(Payment));
         await Deliver(receiver, Event(Payment, "dynamic-1", "dynamic-paid", 3150,
             new WorkflowEventRoute.Direct(instance.InstanceId)), ct);
         var replacement = await cluster.AddAsync(ct);
@@ -197,8 +198,8 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
         for (var i = 0; i < 24; ++i)
             accounts.Add(await cluster.StartAsync(first, $"offline-{i}", $"offline-{i}", ct));
         await cluster.RemoveAsync(first);
-        var receiver1 = await cluster.AddAsync(ct, ingressOnly: true);
-        var receiver2 = await cluster.AddAsync(ct, ingressOnly: true);
+        var receiver1 = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(Payment));
+        var receiver2 = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(Payment));
         var senders = new[] { receiver1, receiver2 };
         await Task.WhenAll(Enumerable.Range(0, accounts.Count).Reverse().Select(i =>
             Deliver(senders[i % 2], Event(Payment, $"offline-{i}", $"offline-payment-{i}", 1000 + i,
@@ -399,7 +400,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
         Assert.NotEmpty(snapshots);
         Assert.All(snapshots, wait =>
         {
-            Assert.Equal(contract.Version, wait.EventContract.Version);
+            Assert.Equal(contract, wait.EventContract);
             Assert.NotNull(wait.Deadline);
         });
         Assert.All(await Task.WhenAll(remote.Select(instance => instance.WaitForOutputAsync(ct).AsTask())), value =>
@@ -451,7 +452,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
         for (var i = 0; i < size; i++)
             invoices.Add(await cluster.StartAsync(first, $"import-{i}", $"import-{i}", ct));
         await cluster.RemoveAsync(first);
-        var receiver = await cluster.AddAsync(ct, ingressOnly: true);
+        var receiver = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(Payment));
         await Task.WhenAll(invoices.Select((invoice, i) =>
             Deliver(receiver, Event(Payment, $"import-{i}", $"import-receipt-{i}", 100,
                 new WorkflowEventRoute.Direct(invoice.InstanceId)), ct)));
@@ -509,7 +510,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
         var waiting = await Observe(instance, s => s.ActiveWaits.Count == lines.Length, ct);
         Assert.Equal(lines.Length, waiting.ActiveWaits.Count);
         await cluster.RemoveAsync(original);
-        var receiver = await cluster.AddAsync(ct, ingressOnly: true);
+        var receiver = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(Payment));
         foreach (var line in lines.Reverse())
         {
             var index = Array.IndexOf(lines, line);
@@ -542,7 +543,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
         var original = await cluster.AddAsync(ct);
         var instance = await cluster.StartAsync(original, "conditional-payment", "conditional-payment", ct);
         await cluster.RemoveAsync(original);
-        var receiver = await cluster.AddAsync(ct, ingressOnly: true);
+        var receiver = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(Payment));
         await Deliver(receiver, Event(Payment, "conditional-payment", "conditional-paid", 910,
             new WorkflowEventRoute.Direct(instance.InstanceId)), ct);
         var replacement = await cluster.AddAsync(ct);
@@ -571,7 +572,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
         await using var cluster = new RecoveryWorkers<string, Settlement>(database, definition, Configure(journal));
         var original = await cluster.AddAsync(ct);
         var instance = await cluster.StartAsync(original, "projection-payment", "projection-payment", ct);
-        var receiver = await cluster.AddAsync(ct, ingressOnly: true);
+        var receiver = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(Payment));
         await Deliver(receiver, Event(Payment, "projection-payment", "projection-paid", 840,
             new WorkflowEventRoute.Direct(instance.InstanceId)), ct);
         Assert.Equal(new Settlement("projection-payment", 840, 3), await instance.WaitForOutputAsync(ct));

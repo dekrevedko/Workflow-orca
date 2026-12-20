@@ -114,6 +114,41 @@ public sealed class ContinuationCommitTests
         changed.Status.Should().Be(EphemeralEventRouteStatus.EventConflict);
     }
 
+    [Fact]
+    public async Task ConcurrentDuplicateAndConflict_AreClassifiedBeforeTheSuccessorCanConsumeThem()
+    {
+        await using var host = new Host();
+        var entered = Signal();
+        var resume = Signal();
+        var calls = 0;
+        var definition = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(role => new State { Role = role })
+            .Wait(Ready, _ => Key).Then(async _ =>
+            {
+                calls++;
+                entered.TrySetResult();
+                await resume.Task.WaitAsync(Guard, Token);
+            })
+            .Wait(Ready, _ => Key).Then(_ => { calls++; return ValueTask.CompletedTask; })
+            .End().Build();
+        var instance = await host.Start(definition, "concurrent-duplicates");
+        WorkflowInboundEvent Event(string id, EventId? cause = null) =>
+            WorkflowInboundEvent.Create(Ready, EventId.Create(id), Key, cause, Now,
+                new WorkflowEventRoute.Direct(instance.InstanceId));
+        var first = host.Router.RouteAsync(Event("one"), Token).AsTask();
+        await entered.Task.WaitAsync(Guard, Token);
+        var duplicate = host.Router.RouteAsync(Event("one"), Token).AsTask();
+        var conflict = host.Router.RouteAsync(Event("one", EventId.Create("changed")), Token).AsTask();
+        resume.TrySetResult();
+        (await first.WaitAsync(Guard, Token)).Status.Should().Be(EphemeralEventRouteStatus.Accepted);
+        (await duplicate.WaitAsync(Guard, Token)).Status.Should().Be(EphemeralEventRouteStatus.Duplicate);
+        (await conflict.WaitAsync(Guard, Token)).Status.Should().Be(EphemeralEventRouteStatus.EventConflict);
+        calls.Should().Be(1);
+        (await instance.GetSnapshotAsync(Token)).ActiveWaits.Should().ContainSingle();
+        (await host.Router.RouteAsync(Event("two"), Token)).Status.Should().Be(EphemeralEventRouteStatus.Accepted);
+        calls.Should().Be(2);
+    }
+
     [Trait("AC", "AC-640")]
     [Theory]
     [InlineData("wait")]
@@ -505,6 +540,10 @@ public sealed class ContinuationCommitTests
             (await instance.RequestCancellationAsync(Token)).Should().Be(WorkflowCancellationRequestStatus.AlreadyRequested);
             releaseSelector.Set();
             (await request.WaitAsync(Guard, Token)).Should().Be(WorkflowCancellationRequestStatus.Requested);
+            // Requested acknowledges the stop while the detached selector may still be
+            // returning. Publication must not wait for the blocked cancellation handler.
+            await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(() =>
+                instance.WaitForOutputAsync(Token).AsTask().WaitAsync(Guard, Token));
             earlierLink.IsCancellationRequested.Should().BeFalse("the held callback must not have escaped through its guard timeout");
             var snapshot = await instance.GetSnapshotAsync(Token);
             snapshot.Status.Should().Be(WorkflowInstanceStatus.Cancelled);
@@ -572,6 +611,36 @@ public sealed class ContinuationCommitTests
             if (termination is not null) await Record.ExceptionAsync(async () => await termination.WaitAsync(Guard, Token));
             if (request is not null) await Record.ExceptionAsync(async () => await request.WaitAsync(Guard, Token));
         }
+    }
+
+    [Fact]
+    [Trait("AC", "AC-641")]
+    public async Task CommittedTimeout_ReleasesRouteBeforeContinuationAndCannotEraseSuccessor()
+    {
+        var clock = new FakeTimeProvider(Now);
+        var gate = new BodyGate();
+        await using var host = new Host(clock, gate: gate);
+        var definition = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(role => new State { Role = role }).Parallel<string>(branches => branches
+                .Branch<State>(AuthoredBranchId.Create("timed"), _ => new State(),
+                    body => body.Wait(Ready, _ => Key, TimeSpan.FromSeconds(1)).Return(_ => "unreachable"))
+                .Branch<State>(AuthoredBranchId.Create("success"), _ => new State(),
+                    body => body.Return(_ => "success")))
+            .WhenAllOutcomes((parent, _) => parent.Value).Then<GateStep>().End().Build();
+        var first = await host.Start(definition, "first");
+        try
+        {
+            clock.Advance(TimeSpan.FromSeconds(1));
+            await gate.Entered.Task.WaitAsync(Guard, Token);
+            var successor = await host.Start(definition, "second").WaitAsync(Guard, Token);
+            host.Engine.FindCorrelationTarget(definition.DefinitionId, Ready, Key).Should().Be(successor.InstanceId);
+            (await first.TerminateAsync(Token).AsTask().WaitAsync(Guard, Token)).Should().Be(WorkflowTerminationStatus.Terminated);
+            gate.Release.TrySetResult();
+            await first.WaitForSettlementAsync(Token).AsTask().WaitAsync(Guard, Token);
+            host.Engine.FindCorrelationTarget(definition.DefinitionId, Ready, Key).Should().Be(successor.InstanceId);
+            await successor.TerminateAsync(Token);
+        }
+        finally { gate.Release.TrySetResult(); }
     }
 
     [Trait("AC", "AC-641")]
@@ -644,12 +713,21 @@ public sealed class ContinuationCommitTests
                 }, Token);
                 await observerQueued.Task.WaitAsync(Guard, Token);
                 Volatile.Write(ref armObserver, false);
+                // Inspect the discharged obligation while the body remains blocked.
+                // A priority control can now publish before an ordinary queued observer.
+                var discharged = await lane.RunControlAsync(instance.InstanceId, active =>
+                    (active, count: actual.ToSnapshot().ActiveWaits.Count)).WaitAsync(Guard, Token);
+                discharged.active.Should().BeTrue();
+                discharged.count.Should().Be(0);
+                host.Engine.FindCorrelationTarget(definition.DefinitionId, Ready, Key).Should().BeNull();
                 command = mode == "terminate" ? instance.TerminateAsync(Token).AsTask() : instance.RequestCancellationAsync(Token).AsTask();
                 await gate.Cancelled.Task.WaitAsync(Guard, Token);
                 gate.ExecutionToken.IsCancellationRequested.Should().BeTrue();
+                await command.WaitAsync(Guard, Token);
+                (await instance.GetSnapshotAsync(Token)).Status.Should().Be(mode == "terminate"
+                    ? WorkflowInstanceStatus.Terminated : WorkflowInstanceStatus.CancellationRequested);
                 gate.Release.TrySetResult();
                 await observerEntered.Task.WaitAsync(Guard, Token);
-                command.IsCompleted.Should().BeFalse("the observer is ahead of the actual terminal lane command");
                 oldWaits.Should().Be(0, "terminal cleanup cannot conceal a restored timeout arm");
                 oldOwner.Should().BeNull();
                 releaseObserver.TrySetResult();

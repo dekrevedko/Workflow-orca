@@ -239,6 +239,18 @@ def run_controls(evidence, output):
             reject('two wait IDs collapsed', lambda t: edit_response(t, lambda d: d.update(secondWait=d['firstWait'])), 'P02 wait occurrence evidence mismatch')
             reject('duplicate matched event', lambda t: edit_response(t, lambda d: d.update(matchEvents=[d['eventId'], d['eventId']])), 'P02 matched identity mismatch')
             reject('postterminal inbox changed', lambda t: edit_response(t, lambda d: d['afterTerminalRecord'].update(state=3)), 'P02 immutable inbox record changed')
+            def wrong_match(data):
+                for key in ('appliedRecord', 'afterTerminalRecord'):
+                    data[key]['matchedWaitId'] = data['secondWait']
+            reject('delivery bound to second wait', lambda t: edit_response(t, wrong_match),
+                   'P02 applied delivery revision or wait binding mismatch')
+            for key, value in [('generation', False), ('matchedWaitSequence', True), ('revision', 2.0)]:
+                def alias(data, k=key, v=value):
+                    for stage in ('appliedRecord', 'afterTerminalRecord'): data[stage][k] = v
+                reject('noninteger applied ' + key, lambda t: edit_response(t, alias),
+                       'P02 applied delivery revision or wait binding mismatch')
+            reject('noninteger received revision', lambda t: edit_response(t, lambda d: d['beforeRecord'].update(revision=True)),
+                   'P02 Received-to-Applied identity changed')
             reject('Received stage fabricated', lambda t: edit_response(t, lambda d: d['beforeRecord'].update(state=1)), 'P02 Received-to-Applied identity changed')
             def wrong_cause(data):
                 for key in ['beforeRecord', 'appliedRecord', 'afterTerminalRecord']: data[key]['envelope']['causationEventId'] = data['originalCause']
@@ -269,10 +281,14 @@ def run_controls(evidence, output):
         reject('wrong positive assertion', lambda t: edit_output(t, lambda s: s.replace('positiveMember=Payload', 'positiveMember=unrelated')), 'Wrong/duplicate control identity')
         reject('missing DAG replay', lambda t: edit_output(t, lambda s: '\n'.join(l for l in s.splitlines() if not l.startswith('FRAME_REPLAY=')), 'dag'), 'Missing/duplicate cold frame: FRAME_REPLAY')
         reject('malformed frame', lambda t: edit_output(t, lambda s: gate.re.sub(r'^FRAME_ABORT=.*$', 'FRAME_ABORT={"a":"12345678"}', s, flags=gate.re.M)), 'Malformed/truncated cold frame')
-        def coherent_retry(s, unrelated=False):
+        def coherent_retry(s, unrelated=False, alter=None):
             before = next(l[len('FRAME_BEFORE='):] for l in s.splitlines() if l.startswith('FRAME_BEFORE='))
             old = next(l.split(';')[0].split('=')[1] for l in s.splitlines() if l.startswith('retry='))
-            if unrelated:
+            if alter:
+                frame = json.loads(next(l.split('=', 1)[1] for l in s.splitlines() if l.startswith('FRAME_RETRY=')))
+                alter(frame, json.loads(before))
+                replacement = json.dumps(frame)
+            elif unrelated:
                 frame = json.loads(before)
                 key = 'orcacore_schema_migrations' if provider == 'PostgreSql' else 'orcacore_migrations'
                 row = json.loads(frame[key][0]); row['oracle'] = 'unrelated-only'; frame[key][0] = json.dumps(row)
@@ -281,6 +297,21 @@ def run_controls(evidence, output):
             new = gate.hashlib.sha256(replacement.encode()).hexdigest()
             s = gate.re.sub(r'^FRAME_(RETRY|REPLAY)=.*$', lambda m: m.group(0).split('=', 1)[0] + '=' + replacement, s, flags=gate.re.M)
             return s.replace(old, new)
+        if provider == 'SqlServer':
+            def counter(frame, before):
+                key = 'doc:workflow:nextInboxAcceptanceSequence'
+                frame[key] = before[key]
+            def sequence(frame, before):
+                key = 'doc:workflow:inbox'
+                added = next(row for row in frame[key] if row not in before[key])
+                record = json.loads(added)
+                record['acceptanceSequence'] = float(record['acceptanceSequence'])
+                frame[key][frame[key].index(added)] = json.dumps(record)
+            def raw_document(frame, before):
+                frame['orcacore_provider_state'] = before['orcacore_provider_state']
+            for name, alter in [('unchanged counter', counter), ('float sequence', sequence), ('stale raw document', raw_document)]:
+                message = 'native inbox differs from logical slices' if alter is raw_document else 'inbox acceptance sequence mismatch'
+                reject('workflow ' + name, lambda t: edit_output(t, lambda s: coherent_retry(s, alter=alter)), message)
         for domain in gate.DOMAINS:
             reject(domain + ' coherently rehashed unchanged retry', lambda t, d=domain: edit_output(t, coherent_retry, d), 'Vacuous retry frame')
             reject(domain + ' unrelated-only retry', lambda t, d=domain: edit_output(t, lambda s: coherent_retry(s, True), d), 'Positive')

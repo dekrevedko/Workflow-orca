@@ -20,8 +20,8 @@ in the same target or the infrastructure guards fail.
 
 | Inventory | Exact count | Enforcement |
 |---|---:|---|
-| Disposition families | 33 | unique family IDs and one closed disposition each |
-| Physically deleted production paths | 151 | union of the three production trees compared with the current filesystem |
+| Disposition families | 34 | unique family IDs and one closed disposition each |
+| Physically deleted production paths | 153 | union of the three production trees compared with the current filesystem |
 | Production `<Compile Remove>` entries | 2 | every `src/` and `samples/` project parsed as XML |
 | Orphaned production roots | 0 | source/SQL roots with no project file |
 | Retired/deferred package artifacts | 5 | deleted project identities absent from the exact v1 manifest |
@@ -36,7 +36,7 @@ metadata absence are executable. The ledger pins their field names, counts, orde
 owners, and test methods so they cannot drift independently.
 
 Every declaration contained by a physically deleted `.cs` path inherits that path's one family
-disposition; this is enforced by the exact 151-path comparison. The four ordered symbol
+disposition; this is enforced by the exact 153-path comparison. The four ordered symbol
 inventories separately cover public/member and internal removals that are not safely represented by
 file accounting alone, including in-place member removal and forbidden compatibility bridges.
 
@@ -47,6 +47,7 @@ file accounting alone, including in-place member removal and forbidden compatibi
 | Runtime commands, facts, continuation envelope, park reason, wait mode | Replace/relocate | `OrcaCore.Runtime.Protocol` | Runtime protocol moved out of the application assembly; application APIs remain protocol-free. |
 | Application project identity | Replace/relocate | `OrcaCore` | `OrcaCore.Abstractions.csproj` became the exact `OrcaCore` package/assembly project. |
 | Provider ports, commit/resource records, protocol JSON framing | Replace/relocate | `OrcaCore.Provider.Abstractions` and `OrcaCore.Runtime.Protocol` | Provider-author and runtime-protocol ownership is explicit. |
+| Inbox poison codes and envelope fingerprints | Replace/relocate | `OrcaCore.Provider.Abstractions` | Providers and the durable engine share event identity and poison classification. Duplicate admissions and unmatched target delivery exercise the shared rules. |
 | Archive/purge vocabulary and provider retention behavior | Replace / relocate | `OrcaCore.Provider.Abstractions` + certified providers | Public archive/purge stays absent. Provider maintenance owns inspection, archival, and reference-safe cleanup; accepted-event and monotonic route-revision tombstones remain durable. |
 | Saga authoring, protocol, state, and audit source | Defer | task 9.6 registry | Saga is future/non-v1; recovery source remains addressable and earns no current capability credit. |
 | Public children and generic external jobs | Defer | task 9.6 registry | The public concepts are future/non-v1; excluded runtime source is retained only for recovery. |

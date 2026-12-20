@@ -18,6 +18,9 @@ public abstract record WorkflowEventRoute
     /// <summary>Routes to a committed snapshot of current nonterminal definition instances.</summary>
     public sealed record DefinitionFanout(DefinitionId DefinitionId) : WorkflowEventRoute;
 
+    /// <summary>Routes to current shared subscribers and optionally one exclusive reply definition.</summary>
+    public sealed record Subscriptions(DefinitionId? ReplyDefinitionId = null) : WorkflowEventRoute;
+
     /// <summary>Routes to, or starts, one exact durable workflow definition.</summary>
     public sealed record StartOrDeliver<TInput>(
         DefinitionId DefinitionId,
@@ -25,6 +28,11 @@ public abstract record WorkflowEventRoute
         StartIdempotencyKey StartIdempotencyKey,
         TInput WorkflowInput) : WorkflowEventRoute, IWorkflowEventRouteNormalizer
     {
+        DefinitionId IWorkflowEventRouteNormalizer.DefinitionId => DefinitionId;
+        DefinitionVersion IWorkflowEventRouteNormalizer.DefinitionVersion => DefinitionVersion;
+        StartIdempotencyKey IWorkflowEventRouteNormalizer.StartIdempotencyKey => StartIdempotencyKey;
+        Type IWorkflowEventRouteNormalizer.InputType => typeof(TInput);
+
         void IWorkflowEventRouteNormalizer.Validate()
         {
             ArgumentNullException.ThrowIfNull(DefinitionId);
@@ -153,6 +161,8 @@ public class WorkflowInboundEvent
             case WorkflowEventRoute.DefinitionFanout fanout:
                 ArgumentNullException.ThrowIfNull(fanout.DefinitionId);
                 break;
+            case WorkflowEventRoute.Subscriptions:
+                break;
             case IWorkflowEventRouteNormalizer normalizer:
                 normalizer.Validate();
                 break;
@@ -245,6 +255,11 @@ public abstract record WorkflowEventAcceptanceResult
 
 internal interface IWorkflowEventRouteNormalizer
 {
+    DefinitionId DefinitionId { get; }
+    DefinitionVersion DefinitionVersion { get; }
+    StartIdempotencyKey StartIdempotencyKey { get; }
+    Type InputType { get; }
+
     void Validate();
 
     WorkflowEventRoute Normalize(out byte[] bytes);

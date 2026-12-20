@@ -12,6 +12,16 @@ namespace OrcaCore.Abstractions.Providers;
 /// </summary>
 public sealed record ProviderCommitBatch
 {
+    [JsonIgnore] internal DurableSubscription[]? Subscriptions { get; init; }
+    [JsonIgnore] internal WorkerActivation? Activation { get; init; }
+    [JsonIgnore] internal WorkflowCatalogEntry? WaitContract { get; init; }
+    [JsonIgnore] internal bool? OwnerCleanupPending { get; init; }
+    [JsonIgnore] internal ExecutionGrant? Owner { get; init; }
+    [JsonIgnore] internal DateTimeOffset? OwnerDeadline { get; init; }
+    [JsonIgnore] internal bool OwnerFailureElected { get; init; }
+    [JsonIgnore] internal DispatchDecision? OwnerDecision { get; init; }
+    [JsonIgnore] internal IReadOnlyDictionary<string, AttemptPosition>? OwnerCurrentAttempts { get; init; }
+
     /// <summary>Gets the separate, versioned DAG aggregate append, absent for workflow streams.</summary>
     public global::OrcaCore.Abstractions.Providers.Dag.DagRunAppendV1? DagRun { get; init; }
 
@@ -78,7 +88,14 @@ public sealed record StartIdempotencyWrite(
     DefinitionId DefinitionId,
     DefinitionVersion DefinitionVersion,
     string DefinitionFingerprint,
-    string InputFingerprint);
+    string InputFingerprint)
+{
+    /// <summary>References the declared wire schema separately from the input bytes.</summary>
+    public string? InputSchemaDigest { get; init; }
+
+    /// <summary>References the admitted definition manifest independently of the plan.</summary>
+    public string? ContractDigest { get; init; }
+}
 
 /// <summary>
 /// Describes the result of a successful append.
@@ -218,6 +235,9 @@ public sealed record CheckpointPendingResume(
     /// <summary>Gets the original accepted event's nullable causation identity.</summary>
     public EventId? OriginalCausationEventId { get; init; }
 
+    /// <summary>Exact concrete subscription member proven at the original match.</summary>
+    public DurableSubscriptionMember? SelectedMember { get; init; }
+
     /// <summary>Gets the matched application-owned event-contract version, when event-backed.</summary>
     public int? EventContractVersion { get; init; }
 
@@ -254,6 +274,9 @@ public sealed record CheckpointActiveWait(
     string? BranchId,
     TimerId? TimeoutTimerId = null)
 {
+    [JsonInclude]
+    internal DurableSubscription? Subscription { get; init; }
+
     /// <summary>Gets the positive application-owned event-contract version.</summary>
     public int EventContractVersion { get; init; } = 1;
 
@@ -269,6 +292,11 @@ public sealed record CheckpointActiveWait(
 /// </summary>
 public sealed record InboxWrite(EventId EventId, InboxRecordState State)
 {
+    [JsonIgnore] internal WaitId? MatchedWaitId { get; init; }
+    [JsonIgnore] internal long? MatchedWaitSequence { get; init; }
+    [JsonIgnore] internal long Generation { get; init; }
+    [JsonIgnore] internal long? ExpectedDeliveryRevision { get; init; }
+
     /// <summary>
     /// Gets the deterministic normalized envelope fingerprint for an initial inbox write.
     /// State-only transitions preserve the fingerprint already stored for the target/event pair.
@@ -330,6 +358,24 @@ public enum InboxRecordState
 /// </summary>
 public sealed record OutboxWrite(OutboxRecordId OutboxRecordId, string Kind, byte[] Payload)
 {
+    [JsonInclude] internal string? Destination { get; init; }
+    [JsonInclude] internal int FailureLimit { get; init; } = 5;
+    [JsonInclude] internal int FailureCount { get; init; }
+    [JsonInclude] internal long Generation { get; init; }
+    [JsonInclude] internal bool MayHaveSent { get; init; }
+    [JsonInclude] internal int EnteredAttempt { get; init; }
+    [JsonInclude] internal DateTimeOffset? FirstFailureAt { get; init; }
+    [JsonInclude] internal DateTimeOffset? LastFailureAt { get; init; }
+    [JsonInclude] internal DateTimeOffset? RetryNotBefore { get; init; }
+    [JsonInclude] internal string? EventIdentity { get; init; }
+    [JsonInclude] internal int EventVersion { get; init; }
+    [JsonInclude] internal string? ContentDigest { get; init; }
+    [JsonInclude] internal int? ReconciledThroughAttempt { get; init; }
+    [JsonInclude] internal string? SafetyReference { get; init; }
+    [JsonInclude] internal DateTimeOffset? SafetyUntil { get; init; }
+    [JsonInclude] internal string? WorkerWriterKey { get; init; }
+    [JsonInclude] internal Guid? WorkerInstanceId { get; init; }
+    [JsonInclude] internal DateTimeOffset? WorkerEnqueuedAt { get; init; }
     public Guid? DagRunOwner { get; init; }
     public Guid? RecipientHostId { get; init; }
     public Guid? DagRunSubscriptionId { get; init; }

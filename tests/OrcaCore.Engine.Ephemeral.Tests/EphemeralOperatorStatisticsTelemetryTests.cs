@@ -33,7 +33,12 @@ public sealed class EphemeralOperatorStatisticsTelemetryTests
         OrcaCoreMetrics.GovernanceConfiguredLimit,
         OrcaCoreMetrics.GovernanceActiveSlots,
         OrcaCoreMetrics.GovernanceWaitDepth,
-        OrcaCoreMetrics.GovernanceCancellations
+        OrcaCoreMetrics.GovernanceCancellations,
+        "orca.subscription.pending",
+        "orca.subscription.oldest_age",
+        "orca.subscription.undeliverable",
+        "orca.subscription.consumed",
+        "orca.subscription.capacity_failures"
     ];
 
     [Fact]
@@ -52,7 +57,7 @@ public sealed class EphemeralOperatorStatisticsTelemetryTests
             }
         };
         listener.Start();
-        _ = new EphemeralWorkflowEngine(TimeProvider.System);
+        using var engine = new EphemeralWorkflowEngine(TimeProvider.System);
 
         published.Keys.OrderBy(name => name, StringComparer.Ordinal)
             .Should().Equal(RequiredInstrumentNames.OrderBy(name => name, StringComparer.Ordinal));

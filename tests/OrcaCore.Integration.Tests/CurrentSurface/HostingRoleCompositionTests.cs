@@ -28,7 +28,7 @@ public sealed class HostingRoleCompositionTests
         using var ingress = ingressServices.BuildServiceProvider();
         ingress.GetRequiredService<IWorkflowEventIngress>().Should().NotBeNull();
         ingress.GetService<IWorkflowDefinitionRegistry>().Should().BeNull();
-        ingress.GetServices<IHostedService>().Should().BeEmpty();
+        ingress.GetServices<IHostedService>().Select(s => s.GetType().Name).Should().Equal("DurableCallbackReadiness");
 
         var ephemeralServices = new ServiceCollection();
         ephemeralServices.AddOrcaCoreEphemeralEngine(new EphemeralEngineHostOptions

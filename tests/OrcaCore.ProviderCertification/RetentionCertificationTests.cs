@@ -87,8 +87,7 @@ public abstract class RetentionCertificationTests
     {
         var fixture = CreateFixture();
         var instanceId = InstanceIdValue(3);
-        await SeedInstanceAsync(fixture, instanceId, WorkflowInstanceStatus.Completed);
-        await fixture.TimerScheduler.ScheduleAsync(
+        await SeedInstanceAsync(fixture, instanceId, WorkflowInstanceStatus.Completed, timer:
             new TimerScheduleRequest
             {
                 TimerId = TimerIdValue(1),
@@ -96,14 +95,12 @@ public abstract class RetentionCertificationTests
                 CommandId = CommandIdValue(3),
                 FireAt = Timestamp(5),
                 WakeupName = "retention-timeout"
-            },
-            TestContext.Current.CancellationToken);
+            });
 
         var result = await fixture.PurgeForRetentionAsync(instanceId, TestContext.Current.CancellationToken);
-        var claimed = await fixture.TimerScheduler.ClaimDueAsync(
-            Timestamp(6),
-            maxCount: 10,
-            TestContext.Current.CancellationToken);
+        var scheduler = (IFencedTimerScheduler)fixture.TimerScheduler;
+        scheduler.InstanceAuthorityClock.TestUtcNow = () => Timestamp(6);
+        var claimed = await scheduler.ClaimTimersAsync(10, TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
 
         result.Purged.Should().BeTrue();
         claimed.Should().BeEmpty();
@@ -113,7 +110,7 @@ public abstract class RetentionCertificationTests
         IRetentionCertificationFixture fixture,
         InstanceId instanceId,
         WorkflowInstanceStatus status,
-        OutboxRecordId? outboxRecordId = null)
+        OutboxRecordId? outboxRecordId = null, TimerScheduleRequest? timer = null)
     {
         var definitionId = DefinitionIdValue(1);
         await fixture.EventStore.AppendAsync(
@@ -138,6 +135,7 @@ public abstract class RetentionCertificationTests
                         }
                     }
                 ],
+                TimerSchedules = timer is null ? [] : [timer],
                 OutboxRecords = outboxRecordId is { } recordId
                     ? [new OutboxWrite(recordId, "external-message", [1])]
                     : []

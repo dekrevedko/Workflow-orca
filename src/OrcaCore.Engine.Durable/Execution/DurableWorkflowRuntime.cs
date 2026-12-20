@@ -69,6 +69,13 @@ internal sealed class DurableWorkflowRuntime
             driverObserver);
     }
 
+    internal DurableContractBindings? Contracts => definitions.Contracts;
+    internal WorkerCapabilities? Capabilities => definitions.Capabilities;
+    internal CompiledWorkflowPlan? ResolvePlan(DefinitionId id, DefinitionVersion version) =>
+        definitions.ResolvePlan(id, version);
+
+    internal void EnsureCatalogInstalled() => definitions.EnsureInstalled();
+
     internal DateTimeOffset UtcNow => timeProvider.GetUtcNow();
 
     /// <summary>
@@ -113,6 +120,9 @@ internal sealed class DurableWorkflowRuntime
         var definition = definitions.Resolve<TState>(definitionId, definitionVersion);
         var plan = (CompiledWorkflowPlan)WorkflowDefinitionRuntime.GetPlan(definition);
         var captured = DurableStartInput.Capture(input);
+        if (definitions.ResolveBinding(definitionId, definitionVersion)?.InputType is { } expected &&
+            captured.Payload.SchemaDigest != WorkflowWireSchema.Digest(expected))
+            throw new WorkflowVersionException("The start input schema does not match the registered initializer.");
         var result = await StartOrGetSerializedCoreAsync(
                 idempotencyKey,
                 definitionId,
@@ -237,13 +247,21 @@ internal sealed class DurableWorkflowRuntime
         }
 
         var binding = definitions.ResolveBinding(definitionId, definitionVersion);
-        if (binding is null)
+        // A host that owns another version cannot pronounce this accepted intent invalid.
+        // Inline delivery, autonomous discovery and retries all cross this same boundary.
+        if (binding is null || Capabilities is { } local &&
+            (binding.ContractDigest is not { } digest ||
+             !local.Executions.Contains(WorkerCapabilities.ExecutionKey(
+                 definitionId.Value, definitionVersion.Value, binding.Fingerprint, digest)) ||
+             commandProcessor.EventStore is IWorkflowContractCatalog catalog && local.Incarnation != catalog.Incarnation))
+            return PendingStartMaterializationResult.NotOwned;
+
+        if (binding.InputType is null ||
+            route.WorkflowInputSchemaDigest != WorkflowWireSchema.Digest(binding.InputType))
         {
-            return definitions.OwnsDefinition(definitionId)
-                ? PendingStartMaterializationResult.Unresolvable(
-                    DurableInboxPoisonCodes.StartDefinitionVersionUnavailable,
-                    $"Definition '{definitionId}' version '{definitionVersion}' is not registered on its owning host.")
-                : PendingStartMaterializationResult.NotOwned;
+            return PendingStartMaterializationResult.Unresolvable(
+                DurableInboxPoisonCodes.StartBindingIncompatible,
+                "The accepted start input schema does not match the exact definition.");
         }
 
         var inputFingerprint = DurableWorkflowInputFingerprint.Create(route.WorkflowInputPayload);
@@ -253,7 +271,10 @@ internal sealed class DurableWorkflowRuntime
             definitionVersion,
             binding.Fingerprint,
             inputFingerprint,
-            new SerializedPayload(route.WorkflowInputContentType, [.. route.WorkflowInputPayload]),
+            new SerializedPayload(route.WorkflowInputContentType, [.. route.WorkflowInputPayload])
+            {
+                SchemaDigest = route.WorkflowInputSchemaDigest
+            },
             cancellationToken).ConfigureAwait(false);
         if (result.ConflictingBinding is { } conflict)
         {
@@ -343,6 +364,7 @@ internal sealed class DurableWorkflowRuntime
             CorrelationId = correlationId,
             Payload = serialized?.Payload,
             PayloadContentType = serialized?.ContentType,
+            PayloadSchemaDigest = serialized?.SchemaDigest ?? WorkflowWireSchema.Digest(null),
             OccurredAt = occurredAt,
             Route = new DurableEventRouteEnvelope
             {

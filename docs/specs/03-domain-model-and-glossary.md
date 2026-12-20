@@ -206,7 +206,7 @@ output. Unnamed completion is represented by absence, not an empty/default name.
   optimization, never an author-selected semantic.
 - **Matching rule** — within an instance, events match waits by contract name, contract version, and `CorrelationId`.
 - **Routing modes** — a closed `WorkflowEventRoute` carried by the durable inbound envelope:
-  *direct instance*, *correlation*, *definition fanout*, or *start-or-deliver*. Correlation resolves
+  *direct instance*, *correlation*, *definition fanout*, *subscriptions*, or *start-or-deliver*. Correlation resolves
   one active wait; fanout snapshots the complete current nonterminal target set atomically;
   start-or-deliver binds an exact definition/version/idempotency key and fixed-codec workflow input.
 - **Pre-wait delivery** — durable ingress accepts and retains ownership before a matching wait
@@ -422,3 +422,20 @@ The 2026-10-25 catalogue amendment makes the existing sealed product strong-stri
   not substitute for physical proof. MG-070/071 and CR-014/016 govern this amendment.
 
 **Workflow value representation.** A boundary captures the fixed-codec bytes for the declared type. A faithful detached value re-encodes to exactly those bytes, including ordered collections. Application equality and unencoded CLR members do not define this representation.
+
+## Instance execution authority
+
+A turn is one bounded, non-reentrant decision interval for one workflow. A local activation
+identifies a live reader, including its incarnation. A durable execution grant binds a store
+incarnation and workflow stream InstanceId to a boot identity and an increasing epoch.
+Generation, partition settings and definition version do not subdivide the key. A physical
+dispatch identifies one invocation under that grant. Its activity record and return receipt
+carry evidence only. A resource ticket reserves business capacity. A queue claim assigns
+delivery work. Neither confers permission to advance a workflow. See CR-040, DU-060 and DR-035.
+
+## Typed event and catalog vocabulary
+
+- **Manifest** — immutable role-to-schema bindings for a versioned workflow, separate from the structural plan fingerprint. A schema describes supported serialized values. A nominal proof identifies a particular deployed reader.
+- **Subscription** — named instance interest in a fixed set of typed concrete events, optionally filtered by one exact correlation. The declaration can exist without a waiting fiber.
+- **Delivery** — one independently settled obligation to one recipient. An unresolved exclusive reply can await a recipient by key.
+- **Capability** — verified boot-local ability to execute a definition or read or write a concrete event. The execution grant remains necessary for authoritative progression.

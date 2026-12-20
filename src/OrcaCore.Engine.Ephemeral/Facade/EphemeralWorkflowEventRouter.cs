@@ -11,9 +11,6 @@ internal sealed class EphemeralWorkflowEventRouter(
     EphemeralWorkflowEngine engine,
     EphemeralWorkflowDefinitionRegistry registry)
 {
-    private readonly object gate = new();
-    private readonly Dictionary<(InstanceId InstanceId, string EventId), string> accepted = [];
-
     internal async ValueTask<EphemeralEventRouteResult> RouteAsync(
         WorkflowInboundEvent inboundEvent,
         CancellationToken cancellationToken = default)
@@ -54,8 +51,10 @@ internal sealed class EphemeralWorkflowEventRouter(
                 inboundEvent,
                 payloadBytes,
                 cancellationToken),
+            WorkflowEventRoute.Subscriptions subscriptions => engine.Subscriptions.RouteAsync(
+                inboundEvent, subscriptions, EventFingerprint(inboundEvent, payloadBytes), cancellationToken),
             _ => throw new InvalidOperationException(
-                "Ephemeral routing supports only direct and correlation routes without durable ownership.")
+                "Ephemeral routing supports only direct, correlation and subscription routes.")
         };
 
     private async ValueTask<EphemeralEventRouteResult> RouteByCorrelationCoreAsync(
@@ -94,38 +93,44 @@ internal sealed class EphemeralWorkflowEventRouter(
         using var retainedTerminal = terminalPin;
         using var ownedRoute = routingOwnership;
         if (routingOwnership is not null)
-            instance.Lifetime.RegisterCleanup(this, () => ForgetAcceptedInstance(instanceId));
+            instance.Lifetime.RegisterCleanup(engine.Subscriptions, () => engine.Subscriptions.ForgetExact(instanceId));
 
         var fingerprint = EventFingerprint(inboundEvent, payloadBytes);
-        lock (gate)
+        WaitId? reserved = null;
+
+        EphemeralEventRouteStatus? Classify(EphemeralWorkflowInstanceSnapshot snapshot)
         {
-            if (accepted.TryGetValue((instanceId, inboundEvent.EventId.Value), out var existing))
-            {
-                return new EphemeralEventRouteResult(
-                    string.Equals(existing, fingerprint, StringComparison.Ordinal)
-                        ? EphemeralEventRouteStatus.Duplicate
-                        : EphemeralEventRouteStatus.EventConflict,
-                    instanceId);
-            }
+            if (engine.Subscriptions.ClassifyExact(instanceId, inboundEvent.EventId, fingerprint) is { } prior)
+                return prior;
+
+            if (snapshot.Status is LegacyStatus.Completed or LegacyStatus.Failed or LegacyStatus.TimedOut or
+                LegacyStatus.Cancelled or LegacyStatus.Terminated)
+                return EphemeralEventRouteStatus.InstanceTerminal;
+
+            var wait = snapshot.ActiveWaits.FirstOrDefault(candidate => candidate.SubscriptionName is null &&
+                candidate.EventContract.Equals(inboundEvent.EventContract) &&
+                inboundEvent.CorrelationId.Equals(candidate.CorrelationId));
+            if (wait is null)
+                return EphemeralEventRouteStatus.NoActiveWait;
+
+            engine.HostLifetime.RequireRunning();
+            engine.Contracts.Verify(binding!.DefinitionId.Value, binding.DefinitionVersion.Value);
+            var contract = inboundEvent.EventContract;
+            var known = engine.Contracts.TryGetReader(contract.EventName.Value, contract.Version.Value, out var reader);
+            if (known ? contract.BoundPayloadType != reader : contract.BoundPayloadType is not null)
+                throw new NotSupportedException("The incoming event does not match the registered reader.");
+            if (routingOwnership is null || binding.Runtime is null) return EphemeralEventRouteStatus.InstanceTerminal;
+            if (engine.Subscriptions.BeginExact(instanceId, inboundEvent.EventId, fingerprint, wait.WaitId) is { } result)
+                return result;
+            reserved = wait.WaitId;
+            return null;
         }
 
-        var snapshot = instance!.GetPublishedSnapshot();
-        if (snapshot.Status is LegacyStatus.Completed or
-            LegacyStatus.Failed or
-            LegacyStatus.TimedOut or
-            LegacyStatus.Cancelled or
-            LegacyStatus.Terminated)
-        {
-            return new EphemeralEventRouteResult(EphemeralEventRouteStatus.InstanceTerminal, instanceId);
-        }
-
-        var hasWait = snapshot.ActiveWaits.Any(wait =>
-            wait.EventContract.Equals(inboundEvent.EventContract) &&
-            wait.CorrelationId.Equals(inboundEvent.CorrelationId));
-        if (!hasWait)
-        {
-            return new EphemeralEventRouteResult(EphemeralEventRouteStatus.NoActiveWait, instanceId);
-        }
+        // A settled instance has no runnable owner, but a retained duplicate still
+        // takes precedence over its terminal status. Live routes classify on the lane.
+        if (routingOwnership is null || binding!.Runtime is null)
+            return new EphemeralEventRouteResult(
+                Classify(instance.GetPublishedSnapshot()) ?? EphemeralEventRouteStatus.InstanceTerminal, instanceId);
 
         var envelope = global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.EventEnvelope(
             inboundEvent.EventId,
@@ -134,28 +139,14 @@ internal sealed class EphemeralWorkflowEventRouter(
             inboundEvent.OccurredAt,
             payloadBytes ?? [],
             inboundEvent.CausationEventId);
-        await binding!.Runtime!.RaiseEventAsync(instanceId, envelope, cancellationToken).ConfigureAwait(false);
-        lock (gate)
-        {
-            accepted[(instanceId, inboundEvent.EventId.Value)] = fingerprint;
-        }
-
-        return new EphemeralEventRouteResult(EphemeralEventRouteStatus.Accepted, instanceId);
+        var status = await binding.Runtime.RaiseEventAsync(instanceId, envelope,
+            new EphemeralDeliveryAdmission(Classify, committed =>
+                engine.Subscriptions.EndExact(instanceId, inboundEvent.EventId, reserved!, committed)),
+            cancellationToken).ConfigureAwait(false);
+        return new EphemeralEventRouteResult(status, instanceId);
     }
 
-    internal int AcceptedEntryCount(InstanceId instanceId)
-    {
-        lock (gate) return accepted.Keys.Count(key => key.InstanceId.Equals(instanceId));
-    }
-
-    private void ForgetAcceptedInstance(InstanceId instanceId)
-    {
-        lock (gate)
-        {
-            foreach (var key in accepted.Keys.Where(key => key.InstanceId.Equals(instanceId)).ToArray())
-                accepted.Remove(key);
-        }
-    }
+    internal int AcceptedEntryCount(InstanceId instanceId) => engine.Subscriptions.Count(instanceId);
 
     private static string EventFingerprint(
         WorkflowInboundEvent inboundEvent,
@@ -163,8 +154,14 @@ internal sealed class EphemeralWorkflowEventRouter(
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        if (inboundEvent.Route is WorkflowEventRoute.Subscriptions subscriptions)
+        {
+            WriteText(subscriptions.ReplyDefinitionId?.Value.ToString("N"));
+            WriteText(WorkflowWireSchema.Nominal(inboundEvent.EventContract.BoundPayloadType));
+        }
         WriteText(inboundEvent.EventContract.EventName.Value);
         writer.Write(inboundEvent.EventContract.Version.Value);
+        WriteText(WorkflowWireSchema.Digest(inboundEvent.EventContract.BoundPayloadType));
         WriteText(inboundEvent.CorrelationId.Value);
         WriteText(inboundEvent.CausationEventId?.Value);
         writer.Write(inboundEvent.OccurredAt.UtcTicks);

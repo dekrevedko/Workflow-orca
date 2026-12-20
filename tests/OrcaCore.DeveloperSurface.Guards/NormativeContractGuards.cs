@@ -74,6 +74,13 @@ public sealed partial class NormativeContractInfrastructureGuards
             "OrcaCore.Engine.Durable->OrcaCore.Engine.Durable.Tests",
             "OrcaCore.Engine.Durable->OrcaCore.ProviderCertification",
             "OrcaCore.Engine.Ephemeral->OrcaCore.Engine.Ephemeral.Tests",
+            "OrcaCore.Provider.Abstractions->OrcaCore.Durable.Hosting",
+            "OrcaCore.Provider.Abstractions->OrcaCore.Engine.Durable",
+            "OrcaCore.Provider.Abstractions->OrcaCore.Engine.Durable.Tests",
+            "OrcaCore.Provider.Abstractions->OrcaCore.Providers.InMemory",
+            "OrcaCore.Provider.Abstractions->OrcaCore.Providers.PostgreSql",
+            "OrcaCore.Provider.Abstractions->OrcaCore.Providers.SqlServer",
+            "OrcaCore.Provider.Abstractions->OrcaCore.ProviderCertification",
             "OrcaCore.Providers.PostgreSql->OrcaCore.Providers.PostgreSql.Tests",
             "OrcaCore.Providers.SqlServer->OrcaCore.Providers.SqlServer.Tests");
         Contract.Diagnostics.Select(x => x.Code).Should().Equal(

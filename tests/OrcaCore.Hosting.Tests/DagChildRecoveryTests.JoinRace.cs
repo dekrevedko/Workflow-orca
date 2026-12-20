@@ -115,6 +115,7 @@ public sealed partial class DagChildRecoveryTests
         cancels.Should().HaveCount(loseAcknowledgement ? 1 : 2);
         var recorder = new RecordingChildHandler(handler);
         var pump = new DurableDagChildPump(outbox, recorder);
+        ProviderCertification.InstanceOwnerTests.AdvanceClaimClock(events, poll.LeaseDuration);
         var delivered = await pump.PumpOnceAsync(poll with { ClaimedAt = poll.ClaimedAt + poll.LeaseDuration }, token);
         var notice = recorder.Handled.Should().ContainSingle().Which;
         notice.Kind.Should().Be("dag-child-join-v1");
@@ -157,7 +158,7 @@ public sealed partial class DagChildRecoveryTests
         DurableWorkflowDefinition<int, int> workflow, int capacity, CancellationToken token)
     {
         var plan = new DagRunBindingV1(DefinitionId.New(), DefinitionVersion.Initial, new string('A', 64));
-        var child = new DagRunBindingV1(workflow.DefinitionId, workflow.DefinitionVersion, workflow.DefinitionFingerprint.Value);
+        var child = new DagRunBindingV1(workflow.DefinitionId, workflow.DefinitionVersion, ProviderCertification.DagRunCertification.ChildFingerprint(workflow).Value);
         var key = services.GetRequiredService<DurableDagRunInputCatalog>().Install(plan, typeof(int));
         var prefix = $"workflow:{child.DefinitionId}:{child.DefinitionVersion.Value}";
         var graph = new DagRunGraphV1(plan, key,
@@ -169,7 +170,7 @@ public sealed partial class DagChildRecoveryTests
             .Should().Be(DurableDagCreateOutcomeV1.Created);
         var bridge = services.GetRequiredService<IDurableDagRunBridgeV1>();
         var binding = new DurableDagWorkflowBindingV1(workflow.DefinitionId, workflow.DefinitionVersion,
-            workflow.DefinitionFingerprint, typeof(int), typeof(int));
+            ProviderCertification.DagRunCertification.ChildFingerprint(workflow), typeof(int), typeof(int));
         for (var ordinal = 0; ordinal < 2; ordinal++)
         {
             var receipt = await bridge.PrepareMappingAsync(new(new(id, ordinal), binding, []), new(7, typeof(int)), false, token);
@@ -236,11 +237,12 @@ public sealed partial class DagChildRecoveryTests
         var checkpoint = (await events.LoadCheckpointAsync(child, token)).Value;
         var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
         var changed = envelope with { Output = envelope.Output! with { Payload = "43"u8.ToArray() } };
-        (await events.AppendAsync(new ProviderCommitBatch
+        (await ProviderCertification.InstanceOwnerTests.AppendFixtureAsync(events, new ProviderCommitBatch
         {
             StreamId = new(child), ExpectedVersion = checkpoint.StreamVersion,
             Checkpoint = checkpoint with { Payload = changed.Serialize() }
         }, token)).IsSuccess.Should().BeTrue();
+        ProviderCertification.InstanceOwnerTests.AdvanceClaimClock(events, poll.LeaseDuration);
         (await pump.PumpOnceAsync(poll with { ClaimedAt = poll.ClaimedAt + poll.LeaseDuration }, token)).Should().Be(0);
         var disposition = (await outbox.GetDispatchSnapshotAsync(original.OutboxRecordId, token)).Value;
         disposition.State.Should().Be(OutboxRecordState.Poisoned);

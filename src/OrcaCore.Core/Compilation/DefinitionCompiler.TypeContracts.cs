@@ -11,11 +11,33 @@ internal static partial class DefinitionCompiler
         // Wait payloads are input contracts. They must validate but were never
         // included in the persisted definition fingerprint.
         internal List<(Type Type, string Path)> Inbound { get; } = [];
+        internal List<WorkflowEventBinding> Events { get; } = [];
+        internal List<WorkflowValueBinding> Values { get; } = [];
+
+        internal void Value(Type type, string path)
+        {
+            Add((type, path));
+            Values.Add(new WorkflowValueBinding(path, type));
+        }
+
+        internal void Event(WorkflowEventContract descriptor, Type? type, string path, bool writer)
+        {
+            if (type is not null)
+            {
+                var payload = (type, $"{path}/payload");
+                if (writer) Add(payload);
+                else Inbound.Add(payload);
+            }
+
+            Events.Add(new WorkflowEventBinding(descriptor.EventName.Value, descriptor.Version.Value, type,
+                writer, path + (writer ? "/publish" : "/wait")));
+        }
     }
 
     private static IReadOnlyDictionary<Type, string> ValidateTypeContracts<TState>(
         SelectedWorkflowAuthoring<TState> authoring,
-        List<ValidationError> errors)
+        List<ValidationError> errors,
+        out WorkflowContractManifest? contracts)
     {
         var requiredTypes = new RequiredTypes { (typeof(TState), "root/state") };
         CollectTypes(authoring.RootNodes, "root", requiredTypes);
@@ -41,17 +63,32 @@ internal static partial class DefinitionCompiler
                     continue;
                 }
 
+                _ = WorkflowWireSchema.Describe(required.Type);
                 if (!requiredTypes.Inbound.Contains(required)) schemaIdentities.Add(required.Type, schemaIdentity);
             }
             catch (global::OrcaCore.Internal.WorkflowJsonContractException exception)
             {
                 errors.Add(Error(exception.DiagnosticCode, exception.Message, required.Path));
             }
+            catch (Exception exception) when (exception is NotSupportedException or InvalidOperationException)
+            {
+                errors.Add(Error(DefinitionCompilerCodes.SerializerUnavailable, exception.Message, required.Path));
+            }
         }
 
         // Internal snapshot metadata is required, but does not enter the established schema/fingerprint input.
         if (errors.Count == 0 && global::OrcaCore.Internal.WorkflowJsonMetadataRegistry.Seal() is not null)
             ValidateSnapshotContracts(authoring.RootNodes, "root", errors);
+        contracts = null;
+        if (errors.Count == 0)
+        {
+            var input = authoring.RootNodes.OfType<SelectedInitAuthoringNode<TState>>().Single().InputType;
+            var output = authoring.RootNodes.OfType<SelectedEndAuthoringNode<TState>>().SingleOrDefault()?.OutputType;
+            contracts = new WorkflowContractManifest(authoring.Mode,
+                [new("root/input", input), new("root/state", typeof(TState)), new("root/output", output), .. requiredTypes.Values],
+                requiredTypes.Events,
+                authoring.RootNodes.OfType<SelectedSubscriptionAuthoringNode<TState>>().Select(n => n.Declaration));
+        }
         return schemaIdentities;
     }
 
@@ -100,11 +137,23 @@ internal static partial class DefinitionCompiler
                 case SelectedEndAuthoringNode<TState> end when end.OutputType is not null:
                     requiredTypes.Add((end.OutputType, $"{nodePath}/output"));
                     break;
-                case SelectedWaitAuthoringNode<TState> wait when wait.EventContract.BoundPayloadType is { } payload:
-                    requiredTypes.Inbound.Add((payload, $"{nodePath}/payload"));
+                case SelectedSubscriptionAuthoringNode<TState> interest:
+                    foreach (var member in interest.Declaration.Contracts)
+                        if (member.BoundPayloadType is { } type)
+                            requiredTypes.Inbound.Add((type, $"{nodePath}/member"));
                     break;
-                case SelectedPublishAuthoringNode<TState> publish when publish.PayloadType is not null:
-                    requiredTypes.Add((publish.PayloadType, $"{nodePath}/payload"));
+                case SelectedSubscriptionWaitAuthoringNode<TState> shared:
+                    for (var i = 0; i < shared.Binding.Contracts.Count; i++)
+                    {
+                        var member = shared.Binding.Contracts[i];
+                        requiredTypes.Event(member, member.BoundPayloadType, $"{nodePath}/members/{i}", writer: false);
+                    }
+                    break;
+                case SelectedWaitAuthoringNode<TState> wait:
+                    requiredTypes.Event(wait.EventContract, wait.EventContract.BoundPayloadType, nodePath, writer: false);
+                    break;
+                case SelectedPublishAuthoringNode<TState> publish:
+                    requiredTypes.Event(publish.EventContract, publish.PayloadType, nodePath, writer: true);
                     break;
                 case SelectedIfAuthoringNode<TState> conditional:
                     CollectTypes(conditional.Then, $"{nodePath}/then", requiredTypes);
@@ -117,14 +166,14 @@ internal static partial class DefinitionCompiler
                     CollectTypes(lease.Body, $"{nodePath}/lease", requiredTypes);
                     break;
                 case SelectedStructuredScopeAuthoringNode<TState> scope:
-                    requiredTypes.Add((scope.ResultType, $"{nodePath}/result"));
+                    requiredTypes.Value(scope.ResultType, $"{nodePath}/result");
                     CollectBranchTypes(scope.Branches, nodePath, requiredTypes);
 
                     break;
                 case SelectedForEachAuthoringNode<TState> forEach:
-                    requiredTypes.Add((forEach.ItemType, $"{nodePath}/item"));
-                    requiredTypes.Add((forEach.ItemStateType, $"{nodePath}/item-state"));
-                    requiredTypes.Add((forEach.ResultType, $"{nodePath}/result"));
+                    requiredTypes.Value(forEach.ItemType, $"{nodePath}/item");
+                    requiredTypes.Value(forEach.ItemStateType, $"{nodePath}/item-state");
+                    requiredTypes.Value(forEach.ResultType, $"{nodePath}/result");
                     CollectBranchInstructionTypes(forEach.Body, $"{nodePath}/item", requiredTypes);
                     break;
             }
@@ -138,8 +187,9 @@ internal static partial class DefinitionCompiler
     {
         foreach (var branch in branches)
         {
-            var branchPath = $"{path}/branches/{branch.BranchId}";
-            requiredTypes.Add((branch.BranchStateType, $"{branchPath}/state"));
+            var segment = branch.BranchId.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
+            var branchPath = $"{path}/branches/{segment}";
+            requiredTypes.Value(branch.BranchStateType, $"{branchPath}/state");
             CollectBranchInstructionTypes(branch.Instructions, branchPath, requiredTypes);
         }
     }
@@ -153,17 +203,20 @@ internal static partial class DefinitionCompiler
         {
             switch (instructions[index])
             {
-                case BranchWaitAuthoringInstruction wait when wait.EventContract.BoundPayloadType is { } payload:
-                    requiredTypes.Inbound.Add((payload, $"{path}/{index}/payload"));
+                case BranchReturnAuthoringInstruction result:
+                    requiredTypes.Values.Add(new WorkflowValueBinding($"{path}/{index}/return", result.ResultType));
                     break;
-                case BranchPublishAuthoringInstruction publish when publish.PayloadType is not null:
-                    requiredTypes.Add((publish.PayloadType, $"{path}/{index}/payload"));
+                case BranchWaitAuthoringInstruction wait:
+                    requiredTypes.Event(wait.EventContract, wait.EventContract.BoundPayloadType, $"{path}/{index}", writer: false);
+                    break;
+                case BranchPublishAuthoringInstruction publish:
+                    requiredTypes.Event(publish.EventContract, publish.PayloadType, $"{path}/{index}", writer: true);
                     break;
                 case BranchStructuredScopeAuthoringInstruction nested:
                 {
                     var nestedPath = $"{path}/{index}";
-                    requiredTypes.Add((nested.ParentStateType, $"{nestedPath}/parent-state"));
-                    requiredTypes.Add((nested.ResultType, $"{nestedPath}/result"));
+                    requiredTypes.Value(nested.ParentStateType, $"{nestedPath}/parent-state");
+                    requiredTypes.Value(nested.ResultType, $"{nestedPath}/result");
                     CollectBranchTypes(nested.Branches, nestedPath, requiredTypes);
                     break;
                 }

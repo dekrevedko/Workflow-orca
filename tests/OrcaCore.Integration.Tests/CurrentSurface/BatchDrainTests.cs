@@ -50,6 +50,7 @@ public sealed class BatchDrainTests
             builder.Services.AddSingleton(handler).AddSingleton<IWorkflowEventDispatcher>(handler)
                 .AddSingleton<IMessageDispatcher, Lifecycle>();
             builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(connectionString, "public"));
+            builder.Services.AddOrcaCoreEventWriter(paid);
             builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions()).AddWorkflow(flow);
             return builder.Build();
         }
@@ -73,6 +74,7 @@ public sealed class BatchDrainTests
         {
             var builder = Host.CreateEmptyApplicationBuilder(null);
             builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(connectionString, "public"));
+            builder.Services.AddOrcaCoreEventReader(paid);
             builder.Services.AddOrcaCoreDurableEventIngress();
             using var callbacks = builder.Build();
             await callbacks.StartAsync(ct);

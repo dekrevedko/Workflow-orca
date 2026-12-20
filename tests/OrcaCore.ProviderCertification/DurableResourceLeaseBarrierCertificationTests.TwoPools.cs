@@ -95,7 +95,7 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
         {
             // Older Held writers kept both tickets in the workflow grant and omitted the lexical ticket list.
             var legacy = envelope with { OwnedObligations = [obligation with { LeaseTickets = [] }] };
-            Assert.True((await workflows.AppendAsync(new ProviderCommitBatch
+            Assert.True((await InstanceOwnerTests.AppendFixtureAsync(workflows, new ProviderCommitBatch
             {
                 StreamId = stream, ExpectedVersion = checkpoint.StreamVersion,
                 Checkpoint = checkpoint with { Payload = legacy.Serialize() }

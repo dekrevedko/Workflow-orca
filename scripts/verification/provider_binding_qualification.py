@@ -1,6 +1,6 @@
 """P06 current-package missing-binding deferral, real PostgreSQL and public ports only.
 
-The controller independently reads native rows after a real claim is committed.
+The controller independently reads native rows after both a filtered poll and a committed claim.
 It never writes product tables. This complements the separate preview cutover.
 """
 import sys
@@ -47,7 +47,9 @@ def write(path, value):
 PRODUCTS = {'OrcaCore', 'OrcaCore.Core', 'OrcaCore.Durable.Hosting', 'OrcaCore.Engine.Durable',
             'OrcaCore.Provider.Abstractions', 'OrcaCore.Providers.PostgreSql', 'OrcaCore.Runtime.Protocol'}
 RELATIONS = set('''dag_run_events dag_run_lease_requests dag_run_nodes dag_run_operations dag_run_subscriptions dag_runs
-orcacore_active_wait_projections orcacore_checkpoints orcacore_definition_bindings orcacore_events orcacore_history_projections orcacore_inbox
+orcacore_active_wait_projections orcacore_checkpoints orcacore_contract_bindings orcacore_events orcacore_history_projections orcacore_inbox
+orcacore_execution_store orcacore_instance_authority orcacore_subscription_members orcacore_failure_episodes
+orcacore_recovery_receipts orcacore_recovery_audit sequence:orcacore_recovery_audit_position_seq sequence:orcacore_outbox_worker_turn_seq
 orcacore_inbox_fanout_targets orcacore_inbox_routes orcacore_instance_projections orcacore_outbox orcacore_pending_start_intents
 orcacore_resource_audit orcacore_resource_expired_tickets orcacore_resource_governance_records orcacore_resource_governance_streams
 orcacore_resource_pools orcacore_resource_tickets orcacore_resource_waiters orcacore_schema_migrations orcacore_start_idempotency
@@ -358,6 +360,59 @@ def instant(value):
     return dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
 
 
+TURN = 'sequence:orcacore_outbox_worker_turn_seq'
+
+
+def verify_catalog(frame, definitions, name):
+    # Both qualification clients use int inputs and exactly one typed event per definition.
+    rows = frame['orcacore_contract_bindings']
+    catalog = {}
+    for row in rows:
+        key = binary(row['key_bytes'])
+        require(binary(row['key_digest']).hex() == sha(key), name+' key digest')
+        catalog[key.decode('utf-16-le')] = row['canonical']
+    require(len(catalog) == len(rows) == 2*len(definitions), name+' exact key count')
+    schema = '{"format":1,"codec":"orcacore-json-v1","type":{"kind":"int32","nullable":false}}'
+    for descriptor, event, writer in definitions:
+        key = uuid.UUID(descriptor['definition_id']).hex+'/'+str(descriptor['definition_version'])
+        require('definition/'+key in catalog and catalog.get('event/1/'+event) == schema, name+' exact keys and schema')
+        raw = catalog['definition/'+key]
+        binding = json.loads(raw)
+        manifest = binding['manifest']
+        require(binding['plan'] == descriptor['fingerprint'] and manifest['mode'] == 'durable' and
+                binding['digest'] == sha(json.dumps(manifest, separators=(',',':')).encode()), name+' plan and contract digest')
+        wire = only(manifest['events'], name+' event')
+        require(wire['name'] == event and wire['version'] == 1 and wire['writer'] is writer and
+                not wire['signalOnly'] and wire['schema'] == json.loads(schema), name+' typed event')
+        starts = [r['payload'] for r in frame['orcacore_events'] if r['event_type'] == 'WorkflowStartedEvent' and
+                  r['payload']['definitionId'] == descriptor['definition_id']]
+        require(starts, name+' start proof')
+        for start in starts:
+            row = only([r for r in frame['orcacore_start_idempotency'] if r['instance_id'] == start['instanceId']], name+' start')
+            require(start['contractDigest'] == row['contract_digest'] == binding['digest'] and
+                    start['inputSchemaDigest'] == row['input_schema_digest'] == sha(schema.encode()), name+' start digests')
+
+
+def match_metadata(expected, actual, instance, continued, resumed):
+    # One ingress turn takes and releases the original owner, leaving a pending drive.
+    def owner(frame):
+        return only([r for r in frame['orcacore_instance_authority'] if r['instance_id'] == instance], 'matched owner')
+    previous, observed = owner(expected), owner(actual)
+    prior, current = (json.loads(r['payload']) for r in [previous, observed])
+    require(not prior['DrivePending'] and prior['Current'] is None and prior['RecoverAt'] is None and
+            instant(current['Floor']) >= instant(prior['Floor']) and instant(current['Until']) > instant(current['Floor']),
+            'matched owner granted and released')
+    prior.update(Epoch=prior['Epoch']+1, Until=current['Until'], Floor=current['Floor'],
+                 RecoverAt=current['Floor'], DrivePending=True)
+    require(current == prior and instant(observed['recover_at']) == instant(current['RecoverAt']), 'matched owner exact wake')
+    previous.update(payload=observed['payload'], recover_at=observed['recover_at'])
+    sequence = only(expected[TURN], 'matched worker sequence')
+    turn = sequence['last_value']
+    require(sequence['is_called'] and continued['worker_turn'] == turn+1 and resumed['worker_turn'] == turn+2 and
+            continued['worker_instance_id'] == instance and resumed['worker_instance_id'] is None, 'matched worker order')
+    sequence.update(last_value=turn+2)
+
+
 def event_after(before, after, kind, instance, version):
     prior = {r['event_id']:r for r in before['orcacore_events']}
     event = only([r for r in after['orcacore_events'] if r['event_id'] not in prior], kind)
@@ -402,7 +457,7 @@ def verify_case(proof):
             binding['planFingerprint'] == start['definitionFingerprint'], 'original checkpoint/start descriptor binding')
     registration = dict(definition_id=start['definitionId'], definition_version=start['definitionVersion'],
                         fingerprint=start['definitionFingerprint'])
-    require(before['orcacore_definition_bindings'] == [registration], 'original registered definition binding')
+    verify_catalog(before, [(registration, 'p06.binding.release', False)], 'original registered definition binding')
     require(json.loads(base64.b64decode(start['inputPayload'])) == input_value and
             all(r['state'] == 'Dispatched' for r in before['orcacore_outbox']), 'original typed start and drained outbox')
     original_version = only(before['orcacore_stream_heads'], 'original stream head')['stream_version']
@@ -412,7 +467,8 @@ def verify_case(proof):
             checkpoint['stream_version'] == original_version and start['instanceId'] == instance and start['idempotencyKey'] == proof['seed']['Nonce'], 'original head/projection/start binding')
     require(only(before['orcacore_start_idempotency'], 'original start key') == dict(idempotency_key=proof['seed']['Nonce'],instance_id=instance,
             definition_id=start['definitionId'],definition_version=start['definitionVersion'],definition_fingerprint=start['definitionFingerprint'],
-            input_fingerprint=start['inputFingerprint']), 'exact original start idempotency row')
+            input_fingerprint=start['inputFingerprint'], input_schema_digest=start['inputSchemaDigest'],
+            contract_digest=start['contractDigest']), 'exact original start idempotency row')
     match = event_after(before, matched, 'WorkflowWaitMatchedEvent', instance, original_version+1)
     mp = match['payload']; inbox = only(matched['orcacore_inbox'], 'matched inbox')
     route = 'direct|'+instance+'|1|'+base64.b64encode(b'p06.binding.release').decode()+'|'+base64.b64encode(wait['correlation_id'].encode()).decode()
@@ -452,7 +508,16 @@ def verify_case(proof):
     resumed = only([r for r in fresh if r['kind'] == 'workflow-lifecycle-v1'], 'matched lifecycle')
     lifecycle(resumed, 'InstanceResumed', match, projected)
     expected['orcacore_outbox'].extend(fresh)
+    match_metadata(expected, matched, instance, continued, resumed)
     rows_equal(matched, expected, 'ingress exact frame')
+
+    ledger_before = [json.loads(line) for line in proof['ledgerBefore'].splitlines()]
+    ledger_after = [json.loads(line) for line in proof['ledgerAfter'].splitlines()]
+    require(any(r['Phase'] == 'init' for r in ledger_before) and sum(r['Phase'] == 'enter' for r in ledger_before) == 1 and
+            all(r['Phase'] in {'init','enter'} and r['Pid'] == proof['seed']['Pid'] and r['Nonce'] == proof['seed']['Nonce'] for r in ledger_before), 'seed author ledger')
+    if proof['arm'] == 'missing':
+        verify_deferral(proof, start, binding, ledger_before, ledger_after)
+        return
 
     claim = proof['claim']; require(claim is not None, 'actual committed claim evidence')
     require(claim['ContinueId'] == continuation and claim['InstanceId'] == instance and claim['DispatchAttempt'] == 1 and
@@ -462,31 +527,27 @@ def verify_case(proof):
     expected = copy.deepcopy(matched)
     claimed_row = only([r for r in expected['orcacore_outbox'] if r['outbox_record_id'] == continuation], 'claimed record')
     observed_claim = only([r for r in claimed['orcacore_outbox'] if r['outbox_record_id'] == continuation], 'native claimed record')
-    require(instant(observed_claim['claimed_until']) == instant(claim['ClaimedAt'])+lease, 'actual native lease equals request at PG precision')
-    claimed_row.update(state='Claimed', dispatch_attempt=1, claimed_until=observed_claim['claimed_until'])
+    # Provider time, not the consumer's wall clock, determines the lease boundary.
+    require(lease == dt.timedelta(minutes=5) and
+            instant(proof['dbBefore']) <= instant(observed_claim['claimed_until'])-lease <= instant(proof['dbAfter']),
+            'actual native lease bounded by independent provider samples')
+    sequence = only(expected[TURN], 'claim worker sequence')
+    sequence['last_value'] += 1
+    claimed_row.update(state='Claimed', dispatch_attempt=1, claimed_until=observed_claim['claimed_until'],
+                       worker_turn=sequence['last_value'])
     rows_equal(claimed, expected, 'committed claim exact frame')
-    ledger_before = [json.loads(line) for line in proof['ledgerBefore'].splitlines()]
-    ledger_after = [json.loads(line) for line in proof['ledgerAfter'].splitlines()]
-    require(any(r['Phase'] == 'init' for r in ledger_before) and sum(r['Phase'] == 'enter' for r in ledger_before) == 1 and
-            all(r['Phase'] in {'init','enter'} and r['Pid'] == proof['seed']['Pid'] and r['Nonce'] == proof['seed']['Nonce'] for r in ledger_before), 'seed author ledger')
-    if proof['arm'] == 'missing':
-        verify_deferral(proof, start, binding, ledger_before, ledger_after)
-    else:
-        verify_compatible(proof, mp, ledger_before, ledger_after)
+    verify_compatible(proof, mp, ledger_before, ledger_after)
 
 
 def verify_deferral(proof, start, binding, ledger_before, ledger_after):
     continuation = proof['continuation']
     marks = [e for e in proof['workerEvents'] if e['Kind'] in {'mark','mark-poisoned','release'} and e['Value']['Id'] == continuation]
-    # The periodic pump can tick again before shutdown. Every claim must be
-    # returned intact, with consecutive attempts and no lost disposition.
-    require(marks and all(e['Kind'] == 'mark' and e['Value'] ==
-            dict(Id=continuation, Attempt=n, State='Retryable', Applied=True)
-            for n,e in enumerate(marks, 1)), 'missing binding retries each claim exactly once')
-    expected = copy.deepcopy(proof['claimed'])
-    row = only([r for r in expected['orcacore_outbox'] if r['outbox_record_id'] == continuation], 'deferred continuation')
-    row.update(state='Retryable', dispatch_attempt=len(marks), claimed_until=None)
-    rows_equal(proof['final'], expected, 'deferred exact frame')
+    skipped = [r['Value'] for r in proof['workerEvents'] if r['Kind'] == 'skipped']
+    require(skipped == [dict(ContinueId=continuation, InstanceId=proof['instance'], Count=0)], 'missing binding observed filtered poll')
+    require(proof['claim'] is None and not marks and not any(r['Kind']=='claim' for r in proof['workerEvents']),
+            'missing binding never claims or settles')
+    rows_equal(proof['claimed'], proof['matched'], 'filtered poll exact frame')
+    rows_equal(proof['final'], proof['matched'], 'deferred exact frame')
     require(ledger_after == ledger_before, 'missing binding executes no author callback')
     missing = [r['Value'] for r in proof['workerEvents'] if r['Kind'] == 'missing-reference']
     require(len(missing) == 1 and missing[0]['Code'] == 'WF-DEFINITION-NOT-REGISTERED' and
@@ -515,11 +576,17 @@ def verify_compatible(proof, match, ledger_before, ledger_after):
     require(proof['worker']['Result'] == output and proof['cold']['Result'] == output, 'compatible cold typed original output')
     require(final['orcacore_inbox'] == proof['claimed']['orcacore_inbox'], 'compatible exact original Applied inbox')
     outbox = {r['outbox_record_id']:r for r in final['orcacore_outbox']}
+    claimed_turn = only(proof['claimed'][TURN], 'compatible claimed turn')['last_value']
     for row in proof['claimed']['orcacore_outbox']:
         expected = dict(row)
         if row['state'] != 'Dispatched': expected.update(state='Dispatched', claimed_until=None, dispatch_attempt=1)
+        if row['state'] == 'Pending':
+            actual = outbox.get(row['outbox_record_id'])
+            require(actual and actual['worker_turn'] > claimed_turn, 'compatible lifecycle newly claimed')
+            expected.update(worker_turn=actual['worker_turn'])
         require(outbox.get(row['outbox_record_id']) == expected, 'compatible preserves and settles original outbox '+row['kind'])
     require(outbox and all(r['state'] == 'Dispatched' and r['claimed_until'] is None for r in outbox.values()), 'compatible continuations and lifecycle settled')
+    verify_turns(proof['claimed'], final)
     marks = [r['Value'] for r in proof['workerEvents'] if r['Kind'] in {'mark','mark-poisoned','release'} and r['Value']['Id'] == proof['continuation']]
     require(marks == [dict(Id=proof['continuation'],Attempt=1,State='Dispatched',Applied=True)], 'compatible original continue successful matching mark')
     head = only(final['orcacore_stream_heads'], 'compatible final head')
@@ -535,9 +602,84 @@ def verify_compatible(proof, match, ledger_before, ledger_after):
     expected_routes = copy.deepcopy(proof['claimed']['orcacore_inbox_routes'])
     only([r for r in expected_routes if r['route_key'] == 'direct-target|'+instance], 'compatible terminal target revision')['revision'] += 1
     require(sorted(map(canonical,final['orcacore_inbox_routes'])) == sorted(map(canonical,expected_routes)), 'compatible exact terminal target route revision')
-    allowed = {'orcacore_events','orcacore_stream_heads','orcacore_checkpoints','orcacore_instance_projections','orcacore_outbox','orcacore_inbox_routes'}
+    verify_terminal_owners(proof['claimed'], final)
+    allowed = {'orcacore_events','orcacore_stream_heads','orcacore_checkpoints','orcacore_instance_projections',
+               'orcacore_outbox','orcacore_inbox_routes','orcacore_instance_authority',TURN}
     for table in RELATIONS-allowed:
         require(final[table] == proof['claimed'][table], 'compatible unrelated relation preserved '+table)
+
+
+def verify_turns(before, final):
+    # An insert and every successful claim each consume one turn in these isolated runs.
+    def count(frame):
+        attempts = [r['dispatch_attempt'] for r in frame['orcacore_outbox']]
+        require(all(type(n) is int and n >= 0 for n in attempts), 'valid dispatch attempt counters')
+        return len(attempts) + sum(attempts)
+    initial = only(before[TURN], 'original turn')['last_value']
+    require(type(initial) is int and initial > 0 and before[TURN][0]['is_called'] is True, 'valid original worker sequence')
+    total = initial + count(final) - count(before)
+    prior = {r['outbox_record_id']:r for r in before['orcacore_outbox']}
+    current = {r['outbox_record_id']:r for r in final['orcacore_outbox']}
+    require(len(prior) == len(before['orcacore_outbox']) and len(current) == len(final['orcacore_outbox']) and
+            prior.keys() <= current.keys(), 'original outbox identities retained')
+    for ident, row in current.items():
+        old = prior.get(ident)
+        turn = row['worker_turn']
+        # Settling an already claimed row keeps its turn. Inserting or reclaiming
+        # must use a fresh value from this run's sequence.
+        require(type(turn) is int and 0 < turn <= total and row['dispatch_attempt'] > 0,
+                'worker turn in original or fresh range')
+        if old is None or row['dispatch_attempt'] > old['dispatch_attempt']:
+            require(turn > initial, 'fresh worker turn must follow original sequence')
+        else:
+            require(turn == old['worker_turn'] <= initial and row['dispatch_attempt'] == old['dispatch_attempt'],
+                    'previous worker turn and attempt retained')
+    turns = [r['worker_turn'] for r in final['orcacore_outbox']]
+    require(final[TURN] == [dict(last_value=total, is_called=True)] and max(turns) == total and
+            len(turns) == len(set(turns)), 'exact consumed worker turns')
+
+
+def verify_terminal_owners(before, final):
+    def owners(frame):
+        rows = frame['orcacore_instance_authority']
+        result = {r['instance_id']:r for r in rows}
+        require(len(rows) == len(result), 'unique instance authorities')
+        return result
+    original, current = owners(before), owners(final)
+    store = only(before['orcacore_execution_store'], 'execution store')['incarnation']
+    require(current.keys() == original.keys() == {r['instance_id'] for r in before['orcacore_instance_projections']},
+            'original owners preserved')
+    for instance, row in current.items():
+        prior = original[instance]
+        old, new = (json.loads(r['payload']) for r in [prior, row])
+        require(row == dict(prior, payload=row['payload'], recover_at=None) and
+                new['Store'] == store and new['Instance'] == instance and
+                all(old[k] == new[k] for k in ['Store','Instance','Partition','Activation','Control','ControlRevision','WorkflowDeadline']) and
+                (row == prior if old['Terminal'] else new['Epoch'] > old['Epoch']) and
+                instant(new['Floor']) >= instant(old['Floor']) and new['Terminal'] is True and
+                all(new[k] is False for k in ['DrivePending','Reserved','PendingFailure','CleanupPending','Purged']) and
+                all(new[k] is None for k in ['Current','RecoverAt','AcknowledgeBy']) and not new['Attempts'],
+                'terminal owner retains activation and has no wake or grant')
+        activity = new['Activity']
+        require(all(activity.get(k) == v for k,v in old['Activity'].items()) and
+                (old['Terminal'] or len(activity) == 2), 'original activity and both business steps retained')
+        for key, evidence in activity.items():
+            dispatch = evidence['Dispatch']
+            grant = dispatch['Grant']
+            require(dispatch['Id'] == key and grant['Instance'] == instance and grant['Store'] == store and
+                    0 < grant['Epoch'] <= new['Epoch'] and evidence['Returned'] is not None and
+                    instant(evidence['Returned']) <= instant(new['Floor']), 'terminal activity returned under original owner')
+
+
+def leak_reservation(proof):
+    row = proof['final']['orcacore_instance_authority'][0]
+    row['payload'] = canonical(dict(json.loads(row['payload']), Reserved=True))
+
+
+def invalidate_fresh_turn(proof):
+    initial = proof['claimed'] if 'claimed' in proof else proof['beforeIngress']
+    original = {r['outbox_record_id'] for r in initial['orcacore_outbox']}
+    next(r for r in proof['final']['orcacore_outbox'] if r['outbox_record_id'] not in original)['worker_turn'] = -1
 
 
 def negative_controls(runs, packages, dll, consumer):
@@ -551,16 +693,21 @@ def negative_controls(runs, packages, dll, consumer):
             controls.append(dict(name=name, decision='ExpectedRed', property=str(error)))
         else: raise AssertionError('survived artifact control '+name)
         verify_case(positive)
-    rejected('missing-claim', lambda p:p.update(claim=None), 'actual committed claim evidence')
+    compatible = only([r for r in runs if r['arm'] == 'compatible'], 'compatible positive control')
+    rejected('missing-claim', lambda p:p.update(claim=None), 'actual committed claim evidence', compatible)
+    rejected('missing-poll', lambda p:p.update(workerEvents=[r for r in p['workerEvents'] if r['Kind']!='skipped']), 'missing binding observed filtered poll')
+    rejected('changed-contract-key', lambda p:p['before']['orcacore_contract_bindings'][0].update(key_digest='\\x'+'00'*32), 'original registered definition binding key digest')
+    rejected('incorrect-turn', lambda p:p['final'][TURN][0].update(last_value=0), 'exact consumed worker turns', compatible)
+    rejected('invalid-fresh-turn', invalidate_fresh_turn, 'worker turn in original or fresh range', compatible)
+    rejected('leaked-terminal-reservation', leak_reservation, 'terminal owner retains activation', compatible)
     rejected('unexpected-park', lambda p:p['final']['orcacore_events'].append(dict(event_type='WorkflowParkedEvent')), 'deferred exact frame orcacore_events')
-    rejected('wrong-binding', lambda p:p['final']['orcacore_definition_bindings'][0].update(fingerprint='foreign'), 'deferred exact frame orcacore_definition_bindings')
+    rejected('wrong-binding', lambda p:p['final']['orcacore_contract_bindings'][0].update(canonical='foreign'), 'deferred exact frame orcacore_contract_bindings')
     rejected('wrong-route-revision', lambda p:next(r for r in p['final']['orcacore_inbox_routes'] if r['route_key'].startswith('direct|')).update(revision=-1), 'deferred exact frame orcacore_inbox_routes')
     rejected('poisoned-inbox', lambda p:p['final']['orcacore_inbox'][0].update(state='Poisoned'), 'deferred exact frame orcacore_inbox')
     rejected('checkpoint-write', lambda p:p['final']['orcacore_checkpoints'][0].update(runtime_state={}), 'deferred exact frame orcacore_checkpoints')
     rejected('lost-retry', lambda p:next(r for r in p['final']['orcacore_outbox'] if r['outbox_record_id']==p['continuation']).update(state='Dispatched'), 'deferred exact frame orcacore_outbox')
-    rejected('false-retry', lambda p:next(e['Value'] for e in p['workerEvents'] if e['Kind']=='mark' and e['Value']['Id']==p['continuation']).update(Applied=False), 'missing binding retries each claim exactly once')
+    rejected('false-retry', lambda p:p['workerEvents'].append(dict(Kind='mark', Value=dict(Id=p['continuation'], State='Retryable', Applied=True))), 'missing binding never claims or settles')
     rejected('duplicate-author-entry', lambda p:p.update(ledgerAfter=p['ledgerAfter']+canonical(dict(Phase='resume',Pid=p['worker']['Pid']))+'\n'), 'missing binding executes no author callback')
-    compatible = only([r for r in runs if r['arm'] == 'compatible'], 'compatible positive control')
     rejected('compatible-lost-continue', lambda p:p['final'].update(orcacore_outbox=[r for r in p['final']['orcacore_outbox'] if r['outbox_record_id']!=p['continuation']]), 'compatible preserves and settles original outbox continue', compatible)
     rejected('compatible-substituted-inbox', lambda p:p['final']['orcacore_inbox'][0].update(event_id='foreign-event'), 'compatible exact original Applied inbox', compatible)
     rejected('compatible-lost-history-prefix', lambda p:p['final'].update(orcacore_events=[r for r in p['final']['orcacore_events'] if r['event_type']!='WorkflowStartedEvent']), 'compatible preserves original immutable event prefix', compatible)
@@ -615,14 +762,17 @@ def execute_cases(dll, packages, consumer, out):
             require(len(pending) == 1, 'one new pending matched continuation')
             continuation = pending[0]['outbox_record_id']; gate = folder/'release-claim'
             settings = dict(settings, Role=arm, Nonce=uuid.uuid4().hex, Gate=str(gate), ContinueId=continuation)
+            db_before = database.sql('select clock_timestamp();')
             worker = role(folder/'worker', settings)
-            claim = worker.until('claim'); worker.until('ready')
+            claim = None
+            if arm == 'missing': worker.until('skipped')
+            else: claim = worker.until('claim')
+            worker.until('ready')
+            db_after = database.sql('select clock_timestamp();')
             claimed = database.frame(schema, folder/'claimed.json')
-            require(dt.datetime.now(dt.timezone.utc) < instant(claim['ClaimedAt'])+dt.timedelta(minutes=4), 'release claim well inside actual five-minute lease')
+            require(instant(db_after) < instant(db_before)+dt.timedelta(minutes=4), 'release claim well inside actual five-minute lease')
             gate.write_text('release', encoding='ascii')
-            if arm == 'missing':
-                worker.until('mark')
-            else:
+            if arm == 'compatible':
                 worker.send('output'); worker.until('output')
                 settled = wait_frame(database, schema, folder/'settled-poll.json', lambda f:
                     all(r['state'] == 'Dispatched' for r in f['orcacore_outbox'] if r['kind'] == 'continue'))
@@ -643,7 +793,7 @@ def execute_cases(dll, packages, consumer, out):
                 cold_frame = database.frame(schema, folder/'cold.json')
                 require(cold_frame == final, 'cold typed output read leaves all rows and sequences unchanged')
             proof = dict(arm=arm, instance=instance, event=event, continuation=continuation, claim=claim,
-                before=before, matched=matched, claimed=claimed, final=final,
+                before=before, matched=matched, claimed=claimed, final=final, dbBefore=db_before, dbAfter=db_after,
                 ledgerBefore=ledger_before.decode(), ledgerAfter=ledger.read_text(encoding='utf-8'),
                 workerEvents=worker.events, workerSettings=settings, workerLaunch=worker.launch,
                 seed=seed_receipt, ingress=ingress_receipt, worker=worker_receipt, drain=drain_receipt, cold=cold_receipt)

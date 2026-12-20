@@ -7,8 +7,12 @@
       "sha256": "c8bee7d90891b5cce75c043fabe3b6c0c23f01ba0e59de567039490c8eb09bfd"
     },
     {
+      "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.ColdOwnership.cs",
+      "sha256": "d81e24f5f59c01077991947b00955eea927e8095f976d7ca72a74ea2b5e359da"
+    },
+    {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.QueueResize.cs",
-      "sha256": "cd58d7b1412814693d3c0989fb009f2cfb2fb3c14ecffd28e7278a609a2711f6"
+      "sha256": "fa8e1312d6bce6769c9e0892c34148705096c878d2df585112dd81c02f764468"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.Recovery.cs",
@@ -20,35 +24,35 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.ResizeRaces.cs",
-      "sha256": "84702233102ae670872881de4d0f3b1a00dfc2d550b73017d26044683b2e3627"
+      "sha256": "1888fde3af310ade4b9cc1f4fd8e07ee1cca2fc04f30ffa5ce5f71f58481c646"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.cs",
-      "sha256": "16f13aca38e4ab76716ca653384d179ea3972ed2fc10057429b22170754183d8"
+      "sha256": "fce04ef62fac7a2153bd1c16e53a62d31599e5553601c3ccbc1d6e08b59f5bab"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceQueueResizeTests.cs",
-      "sha256": "ccebdbf1b1af01c11ccbae438d4e905365719cb518eac3389b8bed3640452d42"
+      "sha256": "723ca7dace63adab6e5a543ded1fdd828137294b8e43d646e4ee96fcad2320a8"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceQueueResizeTests.cs",
-      "sha256": "bba8bfb077f5ad3a9256767d9bf8a5ffcce75803b00a572e5c2951da68798578"
+      "sha256": "bb48be93955887c161fd649bfa3709cedda94b957703911e72278b9ea7722744"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceQueueResizeTests.cs",
-      "sha256": "ad7379224f9e0cb8f7713435f51c4ccb2bacffc1cfb11111114cbe3c590964b9"
+      "sha256": "1b4ec15c86b09c45aee9b39d9af9478a2af3258e975b2cc08132e972c9520bc6"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceGovernanceCertificationTests.cs",
-      "sha256": "ae17bdc79bb8c6858d328099451115b09f09551dfba9f6b02f71033cdd8bc8cb"
+      "sha256": "e2cd937c128c2608acd1372efb1cd528776b0fa8741bdb509121a788f630ec85"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-      "sha256": "fc4eb20b64a6803d241036a8177abb641b6f3f8f3070458bbc0c2eeddb65e440"
+      "sha256": "95ccb7358012406aae026895b4f242a842cbbf4e316e579ec6f0e4ad51a02be5"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-      "sha256": "6b23fc10e25c19b945fd4d04361e1ea88b3f948a51bf80e155c0cb77af867a6f"
+      "sha256": "58fa4c2884840fd82ce0cde9843023c8582777c9d6fcb2cb1988f9c96b654297"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
@@ -61,6 +65,14 @@
       "project": "tests/OrcaCore.ProviderCertification",
       "filter": "FullyQualifiedName~InMemoryResourceQueueResizeTests",
       "names": [
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.Governance_ColdOwnership(resize: False, deadline: False, reserveFirst: False)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.Governance_ColdOwnership(resize: False, deadline: False, reserveFirst: True)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.Governance_ColdOwnership(resize: False, deadline: True, reserveFirst: False)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.Governance_ColdOwnership(resize: False, deadline: True, reserveFirst: True)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.Governance_ColdOwnership(resize: True, deadline: False, reserveFirst: False)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.Governance_ColdOwnership(resize: True, deadline: False, reserveFirst: True)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.Governance_ColdOwnership(resize: True, deadline: True, reserveFirst: False)",
+        "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.Governance_ColdOwnership(resize: True, deadline: True, reserveFirst: True)",
         "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: ClosedHeadPrefix)",
         "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: HistoricalOperationBinding)",
         "OrcaCore.ProviderCertification.InMemoryResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: MixedPoolDebt)",
@@ -74,12 +86,20 @@
     {
       "id": "PostgreSql",
       "project": "tests/OrcaCore.Providers.PostgreSql.Tests",
-      "filter": "FullyQualifiedName~ResourceResize_|FullyQualifiedName~ResourceQueueResize_MixedPool",
+      "filter": "FullyQualifiedName~ResourceResize_|FullyQualifiedName~ResourceQueueResize_MixedPool|FullyQualifiedName~ResourceQueueResizeTests.Governance_ColdOwnership",
       "names": [
         "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceResize_FifoRace(schedule: BlockedHead)",
         "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceResize_FifoRace(schedule: HolderReleases)",
         "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceResize_FifoRace(schedule: OwnerCancels)",
         "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlProviderCertificationTests.ResourceResize_GrantsEligiblePartitionQueue",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.Governance_ColdOwnership(resize: False, deadline: False, reserveFirst: False)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.Governance_ColdOwnership(resize: False, deadline: False, reserveFirst: True)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.Governance_ColdOwnership(resize: False, deadline: True, reserveFirst: False)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.Governance_ColdOwnership(resize: False, deadline: True, reserveFirst: True)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.Governance_ColdOwnership(resize: True, deadline: False, reserveFirst: False)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.Governance_ColdOwnership(resize: True, deadline: False, reserveFirst: True)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.Governance_ColdOwnership(resize: True, deadline: True, reserveFirst: False)",
+        "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.Governance_ColdOwnership(resize: True, deadline: True, reserveFirst: True)",
         "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: ClosedHeadPrefix)",
         "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: HistoricalOperationBinding)",
         "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: MixedPoolDebt)",
@@ -89,12 +109,20 @@
     {
       "id": "SqlServer",
       "project": "tests/OrcaCore.Providers.SqlServer.Tests",
-      "filter": "FullyQualifiedName~ResourceResize_|FullyQualifiedName~ResourceQueueResize_MixedPool",
+      "filter": "FullyQualifiedName~ResourceResize_|FullyQualifiedName~ResourceQueueResize_MixedPool|FullyQualifiedName~ResourceQueueResizeTests.Governance_ColdOwnership",
       "names": [
         "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceResize_FifoRace(schedule: BlockedHead)",
         "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceResize_FifoRace(schedule: HolderReleases)",
         "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceResize_FifoRace(schedule: OwnerCancels)",
         "OrcaCore.Providers.SqlServer.Tests.SqlServerProviderCertificationTests.ResourceResize_GrantsEligiblePartitionQueue",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.Governance_ColdOwnership(resize: False, deadline: False, reserveFirst: False)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.Governance_ColdOwnership(resize: False, deadline: False, reserveFirst: True)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.Governance_ColdOwnership(resize: False, deadline: True, reserveFirst: False)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.Governance_ColdOwnership(resize: False, deadline: True, reserveFirst: True)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.Governance_ColdOwnership(resize: True, deadline: False, reserveFirst: False)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.Governance_ColdOwnership(resize: True, deadline: False, reserveFirst: True)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.Governance_ColdOwnership(resize: True, deadline: True, reserveFirst: False)",
+        "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.Governance_ColdOwnership(resize: True, deadline: True, reserveFirst: True)",
         "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: ClosedHeadPrefix)",
         "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: HistoricalOperationBinding)",
         "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceQueueResizeTests.ResourceQueueResize_MixedPool(schedule: MixedPoolDebt)",

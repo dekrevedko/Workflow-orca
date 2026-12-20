@@ -1,3 +1,4 @@
+using OrcaCore.Abstractions.Providers;
 using System.Security.Cryptography;
 using Compact = OrcaCore.Providers.PostgreSql.PostgreSqlCompactGovernancePayload;
 using OrcaCore.Abstractions.Ids;
@@ -214,6 +215,39 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
             .BeginTransactionAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(10));
+        cancellationToken = budget.Token;
+        await using (var bounds = new NpgsqlCommand("set local lock_timeout='5s'", connection, transaction))
+            await bounds.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        var authority = new RelationalInstanceAuthority(
+            async token => await dataSource.OpenConnectionAsync(token).ConfigureAwait(false), "", true, new());
+        var fence = new GovernanceFence(partitionId.Value, checkpoints?.Keys ?? [], workflowHead?.Instance);
+        await fence.LockAsync(authority, connection, transaction, cancellationToken).ConfigureAwait(false);
+        var workflowCurrent = true;
+        if (checkpoints is not null)
+        {
+            foreach (var (instance, version) in checkpoints.OrderBy(pair => pair.Key.Value))
+            {
+                await using var check = new NpgsqlCommand(
+                    "select stream_version from orcacore_checkpoints where instance_id = @id for share", connection, transaction);
+                check.Parameters.AddWithValue("id", instance.Value);
+                if (await check.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long current || current != version)
+                    workflowCurrent = false;
+            }
+        }
+
+        if (workflowHead is { } head)
+        {
+            // Workflow appends update this row in the same transaction as their journal facts.
+            await using var check = new NpgsqlCommand(
+                "select stream_version from orcacore_stream_heads where instance_id = @id for share", connection, transaction);
+            check.Parameters.AddWithValue("id", head.Instance.Value);
+            if (await check.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long current || current != head.Version)
+                workflowCurrent = false;
+        }
+
         await using (var ensureHead = new NpgsqlCommand(
                          """
                          insert into orcacore_resource_governance_streams (partition_id, version)
@@ -275,26 +309,11 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
             return new ResourceGovernanceAppendResult.Conflict(actualVersion);
         }
 
-        if (checkpoints is not null)
+        if (!workflowCurrent ||
+            !await fence.ValidateAsync(authority, connection, transaction, cancellationToken).ConfigureAwait(false))
         {
-            foreach (var (instance, version) in checkpoints.OrderBy(pair => pair.Key.Value))
-            {
-                await using var check = new NpgsqlCommand(
-                    "select stream_version from orcacore_checkpoints where instance_id = @id for share", connection, transaction);
-                check.Parameters.AddWithValue("id", instance.Value);
-                if (await check.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long current || current != version)
-                    return new ResourceGovernanceAppendResult.Conflict(actualVersion);
-            }
-        }
-
-        if (workflowHead is { } head)
-        {
-            // Workflow appends update this row in the same transaction as their journal facts.
-            await using var check = new NpgsqlCommand(
-                "select stream_version from orcacore_stream_heads where instance_id = @id for share", connection, transaction);
-            check.Parameters.AddWithValue("id", head.Instance.Value);
-            if (await check.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long current || current != head.Version)
-                return new ResourceGovernanceAppendResult.Conflict(actualVersion);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return new ResourceGovernanceAppendResult.Conflict(actualVersion);
         }
 
         foreach (var record in copied)

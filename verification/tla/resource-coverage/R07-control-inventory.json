@@ -615,8 +615,8 @@
       "path": "src/OrcaCore.Runtime.Protocol/Durable/DurableExecutionEnvelopeV2.cs",
       "edits": [
         {
-          "before": "    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]\n",
-          "after": "    [JsonIgnore]\n"
+          "before": "    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]\n    public DateTimeOffset? LeaseQuarantinedAt { get; init; }\n",
+          "after": "    [JsonIgnore]\n    public DateTimeOffset? LeaseQuarantinedAt { get; init; }\n"
         }
       ],
       "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",

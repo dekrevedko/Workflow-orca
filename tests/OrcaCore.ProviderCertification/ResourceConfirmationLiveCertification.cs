@@ -56,6 +56,7 @@ public static partial class ResourceSettlementCertification
             // This root owns only the parent continuation; the failed child's physical Task is joined.
             await using var root = ConfirmationRoot(f, () => services().AddTransient(_ => new Body(f)).AddTransient(_ => new AfterMerge(f)),
                 pools, new ConfirmationEventView { Inner = f.EventStore });
+            await InstanceOwnerTests.ExpireOwnerAsync(f.EventStore, f.Owner, f.Ct);
             var fresh = root.GetRequiredService<DurableWorkflowRuntime>(); fresh.RegisterDefinition(f.OwnerDefinition);
             await f.ObserveAsync("R06-live-parent-before-mismatched-receipt");
             await fresh.DriveAsync(f.Owner, f.Ct);

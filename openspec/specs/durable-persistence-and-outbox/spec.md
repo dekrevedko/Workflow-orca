@@ -53,7 +53,8 @@ SDK owned by OrcaCore.
 
 The dispatcher SHALL receive only `WorkflowOutboundEvent` and return the
 closed `Succeeded`, `RetryableFailure`, or `PermanentFailure` result. Success marks the record
-dispatched; retryable failure or exception retains retryability; cancellation releases the claim;
+dispatched. A retryable failure or adapter exception retains retryability only below the durable
+external publication failure limit under DU-083. Cancellation releases the claim and
 permanent failure commits observable poison. Ambiguous send recovery SHALL reuse the same outbound
 `EventId`. Internal continuation records SHALL use their own runtime pump and SHALL never reach the
 application dispatcher.
@@ -335,3 +336,178 @@ The provider SHALL accept a fresh cancellation barrier only from Running under t
 #### Scenario: Historical records contain a redundant barrier
 - **WHEN** a previously valid V1 history with a redundant empty barrier is read or replayed
 - **THEN** the history keeps its stored versions and remains readable without migration
+
+### Requirement: A provider grants exclusive execution authority
+Exactly one authority record SHALL exist per store incarnation and workflow stream InstanceId. Creation SHALL bind the governance partition immutably. Host configuration SHALL NOT split the authority key. Each acquisition or takeover SHALL issue a strictly increasing epoch bound to a unique worker boot identity. A grant SHALL have a renewable expiry and revision. Only a fresh store incarnation isolated from prior writers SHALL resume a restored copy.
+
+#### Scenario: Renewal and expiry
+- **WHEN** a host renews, releases or attempts to reuse a grant
+- **THEN** renewal and release SHALL compare the exact live grant, revision and current provider time under serialization. A grant SHALL be invalid at expiry
+- **AND** stale operations SHALL never resurrect authority, including after cold eviction, ContinueAsNew, compaction, same-host restart or restore.
+
+#### Scenario: Provider startup and store selection
+- **WHEN** a store accepts workflow execution
+- **THEN** PostgreSQL and experimental SQL Server SHALL use native first-create schemas, journal digest checks, authoritative time under exclusion, expiry discovery and conditional transactions
+- **AND** InMemory SHALL enforce equivalent ordering within one shared development store
+- **AND** a writer incapable of the protocol SHALL be excluded before accepting work. No role SHALL silently fall back to a version-only write.
+
+#### Scenario: Host configuration disagrees
+- **WHEN** two hosts address the same stream with different governance partitions
+- **THEN** only the bound partition SHALL be eligible and the incompatible host SHALL fail before grant or dispatch without creating a second key
+
+#### Scenario: Reacquisition without a stream change
+- **WHEN** A pauses, B takes epoch 42 after 41 expires and A resumes with the same expected workflow version
+- **THEN** A's renewal, release, dispatch authorization and mutation SHALL all fail even if B has not changed the workflow
+- **AND** the next grant after B releases SHALL have a greater epoch even when A reacquires
+
+#### Scenario: The old worker loses its renewal response
+- **WHEN** a worker cannot prove its current ownership
+- **THEN** it SHALL stop new dispatch, signal affected local work, retain physical accounting and reconcile before acting again
+- **AND** a worker unable to process control requests SHALL NOT indefinitely renew through a separate healthy heartbeat
+
+### Requirement: Conditional writes serialize with takeover and control
+Every owner-authorized decision SHALL compare the live grant, control revision and pending intents, expected position and version, relevant absolute deadlines and exact operation, dispatch or obligation predicates in the same serialization domain as the write. The provider SHALL order grant changes, control registration, these checks and the resulting records atomically.
+
+#### Scenario: Concurrent writers
+- **WHEN** a provider attempts any write, including a grant, claim or control change, even if rejected at expiry
+- **THEN** stale owners SHALL NOT write checkpoints, workflow events, inbox matches, successor records, governance effects or notices
+- **AND** external admission and exact control intent registration MAY occur independently but SHALL NOT advance the interpreter
+- **AND** grant bookkeeping SHALL NOT advance the workflow version.
+- **AND** All writers SHALL acquire shared route and binding keys, sorted instance authorities, workflow records, governance and claim records in that order where applicable
+- **AND** changed dependencies SHALL cause a fresh ordered attempt
+- **AND** an observed expiry rejection SHALL persist a nondecreasing provider time floor or irrevocable retirement before acknowledgement.
+
+#### Scenario: Rollback of clock after a rejected renewal
+- **WHEN** provider time moves backwards after a worker received an expired-grant rejection
+- **THEN** no operation SHALL reuse that grant even without an intervening takeover
+
+#### Scenario: A transaction waits across takeover
+- **WHEN** an old result is sent before takeover but its write acquires serialization after takeover
+- **THEN** the provider SHALL reject the old authority even if a separate activity check succeeded earlier
+- **AND** if the result instead commits first, the successor SHALL observe it and avoid redispatch
+
+#### Scenario: A remote stop arrives before a result
+- **WHEN** a stop intent is stored while the active body finishes
+- **THEN** the owner SHALL re-evaluate that control before the next ordinary decision and the provider SHALL reject any stale result bypassing that intent
+
+### Requirement: Claims have separate fenced dispositions
+Every timer, continuation and application outbox claim SHALL have a unique attempt identity, expiry and an exact conditional disposition. A workflow owner SHALL NOT gain claim authority from its epoch. A claim SHALL NOT grant workflow advancement authority. Acknowledgement or release SHALL compare the current unexpired claim attempt and require its appropriate durable disposition.
+
+#### Scenario: Recovery during a batch
+- **WHEN** a claimant loses ownership, a batch is cancelled or one record fails
+- **THEN** lost-owner discovery SHALL take over the outstanding duty without letting an old claim undo a new assignment
+- **AND** batch cancellation or a failed record SHALL leave unrelated entries independent and every unfinished claim released if possible or durably recoverable.
+
+#### Scenario: An advanced timer client holds only a TimerId
+- **WHEN** the same process reclaims a timer and a legacy client attempts an unfenced claim, completion or release on the new store
+- **THEN** the provider SHALL reject the operation explicitly before mutation and SHALL NOT infer current claim authority from the TimerId
+
+#### Scenario: A delayed timer release reaches the provider
+- **WHEN** a worker pauses after a client-side time check and a successor reclaims the timer before release
+- **THEN** the old acknowledgement and release SHALL leave the replacement claim untouched
+
+#### Scenario: A batch is interrupted
+- **WHEN** the first acknowledgement fails or the host reaches its drain limit with unentered siblings
+- **THEN** no unrelated failure SHALL cancel a running workflow and each unfinished record SHALL be accounted for by exact release or bounded recovery without losing a durable signal
+
+### Requirement: Revoked dispatches can report physical return
+The store SHALL bind each durable dispatch to its original supervisor, store incarnation, InstanceId, boot, epoch, generation, operation, attempt and unique dispatch ID. It SHALL accept an authenticated append-only return receipt from that supervisor against the original identity even after revocation or terminal publication.
+
+#### Scenario: A late return races disposition
+- **WHEN** the supervisor reports physical return
+- **THEN** receipt recording SHALL serialize with disposition, reject substitutions, deduplicate identical submissions and retain a recoverable wake while a decision is pending
+- **AND** it SHALL convey no workflow, grant, result, successor or resource authority.
+
+#### Scenario: A revoked worker finishes rollback
+- **WHEN** B takes over, A returns and A's receipt acknowledgement or notification is lost
+- **THEN** B SHALL recover the exact receipt by rereading the store and a repeat submission SHALL have no additional effect
+- **AND** an attempt to name a successor dispatch SHALL fail and a late receipt after terminal publication SHALL leave the outcome and all tickets unchanged
+
+### Requirement: Durable catalogs protect every access path
+Each Durable adapter SHALL implement DU-080 atomic compare-and-bind and exact read checks for the store incarnation. All direct and staged registrations, lazy first use, pending starts, DAG children, checkpoints, outputs, rollover and terminal reads SHALL preserve the original contract references. A backend with no binding capability SHALL fail closed before serving work. Stored input content identity SHALL remain distinct from schema identity.
+
+#### Scenario: Competing first registrations
+- **WHEN** overlapping batches concurrently declare incompatible bindings in an empty store
+- **THEN** one compatible transaction wins, no losing-only row or handle escapes, and an identical retry can recover the committed result after a lost reply
+
+#### Scenario: Reopening a completed workflow
+- **WHEN** a second worker requests the state of a completed instance using a mismatched contract or a stale cache after store replacement
+- **THEN** it reloads authoritative bindings and refuses an incompatible read before invoking any decoder
+
+### Requirement: Eligible selection and independent dispatch
+Durable adapters SHALL filter by role and exact binding before ranking, limiting and claiming executable or typed dispatch work. Inline, retry and recovery paths SHALL apply the same eligibility decision. Owner contention, a stale revision and missing local support SHALL preserve recoverability without charging handoff failure or a global delay. Real failures SHALL be isolated per record under DR-080.
+
+#### Scenario: Incompatible burst precedes eligible work
+- **WHEN** a batch limit of one encounters thousands of earlier incompatible items
+- **THEN** a compatible record can progress without any unsupported claim and the unsupported items stay visible to their own worker
+
+#### Scenario: A dispatcher cannot read an outbound type
+- **WHEN** an old dispatcher lacks a valid stored concrete mapping
+- **THEN** it does not poison or acknowledge the record, a matching dispatcher can send with the original EventId, and genuinely corrupt bytes remain diagnosable independently
+
+#### Scenario: Busy owner holds a sibling branch
+- **WHEN** another host retries a matching inbox handoff beyond the poison threshold while the owner remains live
+- **THEN** contention consumes no failure attempts and the delivery remains eligible for one committed application
+
+### Requirement: Inbox recovery preserves a single destination
+A Durable redrive SHALL atomically close one eligible poisoned episode and schedule only its original unconsumed delivery. It SHALL revalidate immutable bytes, contract proof, recipient, active subscription or exact original wait, eligibility, capacity and owner authority. It SHALL preserve event and delivery IDs, order, cause, correlation and the frozen audience.
+
+#### Scenario: Capturing the exclusive destination
+- **WHEN** an exclusive handoff fails or the store poisons the exclusive delivery
+- **THEN** the store SHALL capture the exact candidate instance, WaitId and revision under the owner fence
+- **AND** it SHALL NOT infer a missing binding from a later lookup.
+
+#### Scenario: Reserving the original destination
+- **WHEN** a redrive succeeds
+- **THEN** the store SHALL persist a new generation, pending reservation, destination restriction, wake, command receipt and audit in one transaction
+- **AND** prior attempts, outcomes and deduplication SHALL survive.
+- **AND** the consumer SHALL recheck the destination at consumption.
+
+#### Scenario: New observers and a competing timeout
+- **WHEN** an operator retries a failed delivery after membership changes and the bound exclusive wait times out before consumption
+- **THEN** no new observer or later wait receives it and the expired destination cannot be resumed, even when no future wait occurs. The transition or a bounded durable sweep releases capacity once and opens a single closure-only episode
+
+#### Scenario: A shared wait times out
+- **WHEN** one wait on a still-live subscription expires during repair
+- **THEN** its subscription delivery remains available for the next eligible occurrence
+
+#### Scenario: Capacity and stale claims
+- **WHEN** the target is full or an active claim, stale owner, ambiguous binding or missing proof prevents safe repair
+- **THEN** the operation leaves the original episode open without any new pending work or partial reservation
+
+#### Scenario: Recovery crashes
+- **WHEN** a host dies immediately before or after a successful redrive commit
+- **THEN** recovery sees either the original failure or exactly one discoverable new generation and rejects stale writes from older attempts
+
+### Requirement: External publication recovery preserves dispatch identity
+Only committed external workflow-event publications SHALL qualify for outbox redrive. The store SHALL preserve the original publication, payload, contract, destination proof and EventId, fence prior claim attempts and atomically make one new dispatch generation eligible. An uncertain send SHALL require verified downstream deduplication or reconciliation proving safe resend. Internal work SHALL remain outside event administration.
+
+#### Scenario: Transport proof on reclaim
+- **WHEN** a dispatcher considers a redriven publication
+- **THEN** the dispatcher SHALL filter before claim by the pinned transport mapping
+- **AND** on every reclaim and immediately before every resend verify the immutable destination and continuing safety evidence
+- **AND** block changed destinations and expired evidence
+- **AND** a negative lookup without fencing or quiescence of prior senders is insufficient.
+
+#### Scenario: Lost acknowledgement
+- **WHEN** an earlier send could have reached a sink with no proven duplicate protection or reconciliation
+- **THEN** the operator cannot blindly resend it and can record a reconciled resolution without reporting a new send
+
+#### Scenario: Dispatcher replacement after scheduling
+- **WHEN** another host would dispatch through a changed destination or a prior sender may still act after deduplication coverage expires
+- **THEN** no unsafe resend occurs and failure remains inspectable while mere absence of local support defers
+
+#### Scenario: Stale failure write
+- **WHEN** a previous generation attempts settlement after a redrive
+- **THEN** the provider rejects the stale attempt without changing current eligibility, budget or outcome
+
+#### Scenario: Producer completed
+- **WHEN** a verified recoverable publication remains after its publishing workflow completes
+- **THEN** dispatch can retry that publication under its original identity without reactivating the workflow or changing an internal continuation
+
+### Requirement: Maintenance preserves unresolved evidence
+Poison SHALL release its pending capacity once and retain evidence, identity and all referenced data needed for repair. Maintenance SHALL protect open episodes, pending redrives, active claims and shared references. Disposal after settlement SHALL require the existing retention and reference checks and preserve duplicate decisions, previous dispositions, command receipts and required audit history.
+
+#### Scenario: Shared payload survives a sibling resolution
+- **WHEN** an operator closes one failed recipient and another still needs its payload
+- **THEN** cleanup cannot remove the shared data or erase prior consumption and duplicate detection

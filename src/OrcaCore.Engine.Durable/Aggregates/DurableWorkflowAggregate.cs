@@ -30,6 +30,10 @@ internal sealed class DurableWorkflowAggregate
         OutcomeName = state.OutcomeName;
         ContinueAsNewGeneration = state.ContinueAsNewGeneration;
         StartInputContentType = state.StartInputContentType;
+        StartInputSchemaDigest = state.StartInputSchemaDigest;
+        StartContractDigest = state.StartContractDigest;
+        StartWorkflowDeadline = state.StartWorkflowDeadline;
+        StartPlanFingerprint = state.StartPlanFingerprint;
         StartInputPayload = state.StartInputPayload;
         ParkReason = state.ParkReason;
         ContinuationFailureCount = state.ContinuationFailureCount;
@@ -70,6 +74,11 @@ internal sealed class DurableWorkflowAggregate
     /// Gets or sets the serialized start input content type recorded by the start fact.
     /// </summary>
     internal string? StartInputContentType { get; set; }
+
+    internal string? StartInputSchemaDigest { get; set; }
+    internal string? StartContractDigest { get; set; }
+    internal DateTimeOffset? StartWorkflowDeadline { get; set; }
+    internal string? StartPlanFingerprint { get; set; }
 
     /// <summary>
     /// Gets or sets the serialized start input recorded by the start fact.
@@ -112,6 +121,10 @@ internal sealed class DurableWorkflowAggregate
     {
         PendingResumes = waitState.PendingResumes,
         StartInputContentType = StartInputContentType,
+        StartInputSchemaDigest = StartInputSchemaDigest,
+        StartContractDigest = StartContractDigest,
+        StartWorkflowDeadline = StartWorkflowDeadline,
+        StartPlanFingerprint = StartPlanFingerprint,
         StartInputPayload = StartInputPayload,
         ParkReason = ParkReason
     };
@@ -217,6 +230,10 @@ internal sealed class DurableWorkflowAggregate
             ActiveResourceTickets = resourcePoolState.ActiveTickets,
             PendingResumes = waitState.PendingResumes,
             StartInputContentType = StartInputContentType,
+            StartInputSchemaDigest = StartInputSchemaDigest,
+            StartContractDigest = StartContractDigest,
+        StartWorkflowDeadline = StartWorkflowDeadline,
+            StartPlanFingerprint = StartPlanFingerprint,
             StartInputPayload = StartInputPayload,
             ParkReason = ParkReason,
             ContinuationFailureCount = ContinuationFailureCount,
@@ -254,8 +271,8 @@ internal sealed class DurableWorkflowAggregate
         };
     }
 
-    internal DurableDecision DecideStart(StartWorkflowCommand command) =>
-        DurableLifecycleCommandHandler.Handle(this, command);
+    internal DurableDecision DecideStart(StartWorkflowCommand command, TimeSpan? timeout = null) =>
+        DurableLifecycleCommandHandler.Handle(this, command, timeout);
 
     internal DurableDecision DecideStepCompleted(DurableStepCompletedCommand command) =>
         DurableLifecycleCommandHandler.Handle(this, command);
@@ -287,8 +304,8 @@ internal sealed class DurableWorkflowAggregate
     internal DurableDecision DecideTimerFired(FireTimerCommand command) =>
         DurableWaitTimerCommandHandler.Handle(this, command);
 
-    internal DurableDecision DecideDeliverEvent(DeliverEventCommand command) =>
-        DurableWaitTimerCommandHandler.Handle(this, command);
+    internal DurableDecision DecideDeliverEvent(DeliverEventCommand command, string? subscription = null) =>
+        DurableWaitTimerCommandHandler.Handle(this, command, subscription);
 
     internal DurableDecision DecideComplete(DurableCompleteCommand command) =>
         DurableLifecycleCommandHandler.Handle(this, command);

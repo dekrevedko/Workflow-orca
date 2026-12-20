@@ -34,6 +34,36 @@ public sealed class PostgreSqlTimerSchedulerCertificationTests : TimerSchedulerC
         await container.DisposeAsync();
     }
 
+    [Fact]
+    [Trait("AC", "AC-648")]
+    public async Task BlockedOwnerRenewalTimesOutAndCannotReviveAfterTakeover()
+    {
+        await using var peer = new PostgreSqlWorkflowStore(container.GetConnectionString());
+        await peer.InitializeAsync(TestContext.Current.CancellationToken);
+        await InstanceOwnerTests.VerifyBlockedRenewalAsync((IWorkflowEventStore)CreateTimerScheduler(),
+            peer, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-648")]
+    public async Task CompetingStoresRejectExpiredExecutionAuthority()
+    {
+        await using var peer = new PostgreSqlWorkflowStore(container.GetConnectionString());
+        await peer.InitializeAsync(TestContext.Current.CancellationToken);
+        await using var dataSource = Npgsql.NpgsqlDataSource.Create(container.GetConnectionString());
+        await InstanceOwnerTests.VerifyStoreAsync((IWorkflowEventStore)CreateTimerScheduler(),
+            TestContext.Current.CancellationToken, peer, new PostgreSqlResourceGovernanceStore(dataSource));
+    }
+
+    [Fact]
+    [Trait("AC", "AC-651")]
+    public async Task ReplacementRejectsStaleTimerAndContinuationDisposition()
+    {
+        await using var peer = new PostgreSqlWorkflowStore(container.GetConnectionString());
+        await peer.InitializeAsync(TestContext.Current.CancellationToken);
+        await VerifyCompetingStoresAsync(CreateTimerScheduler(), peer, TestContext.Current.CancellationToken);
+    }
+
     protected override ITimerScheduler CreateTimerScheduler()
     {
         return store ?? throw new InvalidOperationException("PostgreSQL timer scheduler is not initialized.");

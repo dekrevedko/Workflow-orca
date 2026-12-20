@@ -91,7 +91,8 @@ public static partial class ResourceSettlementCertification
             foreach (var sample in retainedSamples)
                 Assert.Equal(marked, sample.SelectMany(pool => pool.HeldTickets).Where(row => row.HolderInstanceId.Equals(f.Owner)).OrderBy(row => row.PoolName));
             Assert.Equal(preFrame, await CaptureFrameAsync("both-gates"));
-            var release = await f.Pools.ReleaseAsync(new(f.Owner, f.Lease.HolderKey!, f.Clock.Now), f.Ct);
+            var release = await InstanceOwnerTests.UnderGrantAsync(f.EventStore, f.Owner,
+                () => f.Pools.ReleaseAsync(new(f.Owner, f.Lease.HolderKey!, f.Clock.Now), f.Ct), f.Ct);
             Assert.Equal(marked, release.ReleasedTickets.OrderBy(row => row.PoolName)); Assert.Equal(f.Rival, Assert.Single(release.GrantedWaiters).HolderInstanceId);
             var promoted = await f.TicketsAsync(f.Rival); Assert.Equal(2, promoted.Length);
             Assert.Equal(new[] { "X", "Y" }, promoted.Select(row => row.PoolName)); Assert.Equal(2, promoted.Select(row => row.TicketId).Distinct().Count());

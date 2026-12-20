@@ -112,6 +112,8 @@ internal sealed record CompiledInstruction(
 
     public global::OrcaCore.WorkflowEventContract? EventContract { get; init; }
 
+    public CompiledSubscription? Subscription { get; init; }
+
     public WaitMode? WaitMode { get; init; }
 
     public TimeSpan? WaitTimeout { get; init; }

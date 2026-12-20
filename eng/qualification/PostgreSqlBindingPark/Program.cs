@@ -63,7 +63,7 @@ if (engine)
     });
     if (settings.Role != "missing") registration.AddWorkflow(definition);
 }
-else if (settings.Role == "ingress") builder.Services.AddOrcaCoreDurableEventIngress();
+else if (settings.Role == "ingress") builder.Services.AddOrcaCoreEventReader(Proof.Release).AddOrcaCoreDurableEventIngress();
 else Proof.Require(settings.Role == "preflight", "known role");
 
 if (settings.Role is "missing" or "compatible")
@@ -247,9 +247,17 @@ internal sealed class ClaimBarrier(IWorkflowOutboxStore inner, Settings settings
     public async Task<IReadOnlyList<OutboxWrite>> ClaimAsync(OutboxClaimRequest request, CancellationToken token)
     {
         var rows = await inner.ClaimAsync(request, token);
-        if (request.KindSelector?.Include is { Count: 1 } include && include.Contains(OutboxKinds.Continue) && rows.Count != 0 &&
+        if (request.KindSelector?.Include is { Count: 1 } include && include.Contains(OutboxKinds.Continue) &&
+            (settings.Role == "missing" || rows.Count != 0) &&
             Interlocked.CompareExchange(ref gated, 1, 0) == 0)
         {
+            if (settings.Role == "missing")
+            {
+                Proof.Require(rows.Count == 0, "ineligible worker must not claim a continuation");
+                Proof.Emit("skipped", new { settings.ContinueId, settings.InstanceId, Count = rows.Count });
+                while (!File.Exists(settings.Gate!)) await Task.Delay(25, token);
+                return rows;
+            }
             Proof.Require(rows.Count == 1 && rows[0].OutboxRecordId.Value.ToString() == settings.ContinueId &&
                 rows[0].Kind == OutboxKinds.Continue && rows[0].DispatchAttempt == 1, "exact first committed continue claim");
             var signal = DurableContinuationSignal.Deserialize(rows[0].Payload);

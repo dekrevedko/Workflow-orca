@@ -62,21 +62,32 @@ public static partial class DurableResourceGrantRaceCertification
             AssertHeadEqual(previous, await Head());
             await Resize("Y", 2, "idle-Y");
             Assert.Equal(previous.Version + 1, (await Head()).Version);
-            Assert.True((await Tickets(b)).Length == 0 && (await Tickets(c)).Length == 0, "R02.LiveHeadBlocksDisjoint: live nonfit B must block C on idle Y");
+            Assert.Empty(await Tickets(b));
+            Assert.Empty(await Tickets(c));
             var remaining = (await pools.GetPoolAsync("X", ct)).Value.QueuedWaiters;
-            Assert.Equal(wb.WaiterId, Assert.Single(remaining, w => w.HolderInstanceId.Equals(b.HolderInstanceId)).WaiterId);
-            Assert.All(remaining, w => Assert.True(w.WaiterId == wa.WaiterId || w.WaiterId == wb.WaiterId));
-            Assert.Equal(remaining.Count, remaining.Select(w => w.WaiterId).Distinct().Count());
-            var closedRemaining = remaining.Count(w => w.WaiterId == wa.WaiterId);
-            Assert.InRange(closedRemaining, 0, 1);
+            Assert.Equal(new[] { wa.WaiterId, wb.WaiterId }, remaining.Select(w => w.WaiterId));
             Assert.Equal(wc.WaiterId, Assert.Single((await pools.GetPoolAsync("Y", ct)).Value.QueuedWaiters).WaiterId);
-            await Snapshot("X", 1, 0, 0, 1 + closedRemaining, null); await Snapshot("Y", 2, 0, 0, 1, null);
+            await Snapshot("X", 1, 0, 0, 2, null); await Snapshot("Y", 2, 0, 0, 1, null);
+            // B and C fit now, but stopped A still owns the head until withdrawal.
+            await Resize("X", 2, "fit-behind-stopped");
+            Assert.True((await Tickets(b)).Length == 0 && (await Tickets(c)).Length == 0,
+                "R02.StoppedHeadBlocksFollowers: cancellation intent alone cannot release the head");
+            await Resize("X", 1, "restore-before-withdrawal");
+            await new DurableCommandProcessor(events, pools).ProcessAsync(new CancelWorkflowCommand
+            { InstanceId = a.HolderInstanceId, CommandId = CommandId.New(), RequestedAt = clock.GetUtcNow() }, ct);
+            Assert.Equal(WorkflowInstanceStatus.Cancelled, (await events.LoadCheckpointAsync(a.HolderInstanceId, ct)).Value.Status);
+            Assert.Empty((await pools.GetReleaseEvidenceAsync(a.ProtectionToken!, ct)).Value.ReleasedTickets);
+            Assert.True((await Tickets(b)).Length == 0 && (await Tickets(c)).Length == 0,
+                "R02.LiveHeadBlocksDisjoint: live nonfit B must block C on idle Y");
+            Assert.Equal(wb.WaiterId, Assert.Single((await pools.GetPoolAsync("X", ct)).Value.QueuedWaiters).WaiterId);
+            Assert.Equal(wc.WaiterId, Assert.Single((await pools.GetPoolAsync("Y", ct)).Value.QueuedWaiters).WaiterId);
+            await Snapshot("X", 1, 0, 0, 1, null); await Snapshot("Y", 2, 0, 0, 1, null);
             var before = await Head(); await Resize("X", 2, "fit-X");
             Assert.Equal(before.Version + 1, (await Head()).Version);
-            Assert.True((await Tickets(b)).Length == 1 && (await Tickets(c)).Length == 1, "R02.SkipClosedHead: ineligible A must not stop B and C");
+            Assert.True((await Tickets(b)).Length == 1 && (await Tickets(c)).Length == 1, "R02.WithdrawClosedHead: withdrawn A must not stop B and C");
             AssertWhole(b, await Tickets(b)); AssertWhole(c, await Tickets(c)); Assert.Empty(await Tickets(a));
             var afterPrefix = (await pools.GetPoolAsync("X", ct)).Value.QueuedWaiters;
-            Assert.InRange(afterPrefix.Count, 0, 1); Assert.All(afterPrefix, waiter => Assert.Equal(wa.WaiterId, waiter.WaiterId));
+            Assert.Empty(afterPrefix);
             Assert.Empty((await pools.GetPoolAsync("Y", ct)).Value.QueuedWaiters);
             await Snapshot("X", 2, 2, 0, afterPrefix.Count, clock.GetUtcNow().AddHours(1));
             await Snapshot("Y", 2, 1, 0, 0, clock.GetUtcNow().AddHours(2));
@@ -150,7 +161,9 @@ public static partial class DurableResourceGrantRaceCertification
                 Assert.Empty(await Tickets(t)); Assert.Empty(await Tickets(disjoint));
                 Assert.Equal(wt.WaiterId, Assert.Single((await pools.GetPoolAsync("X", ct)).Value.QueuedWaiters).WaiterId);
                 Assert.Equal(new[] { wt.WaiterId, wd.WaiterId }, (await pools.GetPoolAsync("Y", ct)).Value.QueuedWaiters.Select(w => w.WaiterId));
-                prior = await Head(); var release = await pools.ReleaseAsync(new(h.HolderInstanceId, h.HolderKey, clock.GetUtcNow()), ct);
+                prior = await Head();
+                var release = await InstanceOwnerTests.UnderGrantAsync(events, h.HolderInstanceId,
+                    () => pools.ReleaseAsync(new(h.HolderInstanceId, h.HolderKey, clock.GetUtcNow()), ct), ct);
                 Assert.Equal(prior.Version + 1, (await Head()).Version); AssertOriginalQueueTickets(original, release.ReleasedTickets);
                 Assert.Equal(new[] { t.HolderInstanceId, disjoint.HolderInstanceId }, release.GrantedWaiters.Select(w => w.HolderInstanceId));
                 Assert.Empty(await Tickets(h)); var tt = await Tickets(t); var dt = await Tickets(disjoint); AssertWhole(t, tt); AssertWhole(disjoint, dt);
@@ -170,7 +183,9 @@ public static partial class DurableResourceGrantRaceCertification
                 {
                     if (++attempts != 1) return;
                     await using var releaser = Host();
-                    var release = await releaser.GetRequiredService<IResourcePoolStore>().ReleaseAsync(new(h.HolderInstanceId, h.HolderKey, clock.GetUtcNow()), ct);
+                    var release = await InstanceOwnerTests.UnderGrantAsync(events, h.HolderInstanceId,
+                        () => releaser.GetRequiredService<IResourcePoolStore>().ReleaseAsync(
+                            new(h.HolderInstanceId, h.HolderKey, clock.GetUtcNow()), ct), ct);
                     AssertOriginalQueueTickets(original, release.ReleasedTickets);
                     Assert.Equal(t.HolderInstanceId, Assert.Single(release.GrantedWaiters).HolderInstanceId);
                     winning = await Head(); Assert.Equal(baseline.Version + 1, winning.Version);

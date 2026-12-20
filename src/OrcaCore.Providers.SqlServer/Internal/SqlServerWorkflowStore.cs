@@ -3,6 +3,7 @@ using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Abstractions.Providers.Dag.Internal;
 using DurableWorkflowEvent = global::OrcaCore.Abstractions.Durable.WorkflowEvent;
 
 namespace OrcaCore.Providers.SqlServer.Internal;
@@ -10,12 +11,13 @@ namespace OrcaCore.Providers.SqlServer.Internal;
 internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore documents, TimeProvider timeProvider) :
     IWorkflowEventStore,
     IWorkflowInboxStore,
+    ISubscriptionInbox,
     IWorkflowStartIdempotencyStore,
     IWorkflowOutboxStore,
     IWorkflowProjectionStore,
     IWorkflowOperationalStore,
     IWorkflowProviderMaintenanceStore,
-    ITimerScheduler
+    IFencedTimerScheduler
 {
     public Task<Option<CheckpointWrite>> LoadCheckpointAsync(
         InstanceId instanceId,
@@ -31,6 +33,9 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
             return DagStore.AppendAsync(batch, cancellationToken);
         _ = batch.StreamId.InstanceId;
         if (batch.DagRun is not null) throw new InvalidOperationException("Workflow append cannot contain a DAG append.");
+        batch = WorkflowWriteSet.Capture(batch);
+        if (!WorkflowWriteSet.TargetsOnlyStream(batch))
+            return Task.FromResult(InstanceAuthority.Conflict());
         return AppendWorkflowAsync(batch, cancellationToken);
     }
 
@@ -47,6 +52,10 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         InboxAcceptance acceptance,
         CancellationToken cancellationToken) =>
         ExecuteAsync(engine => engine.AcceptAsync(acceptance, cancellationToken), cancellationToken);
+
+    public Task<InboxAcceptanceCommitResult> AcceptSubscriptionsAsync(
+        InboxAcceptance acceptance, int maximumTargetCount, CancellationToken token) =>
+        ExecuteAsync(engine => engine.AcceptSubscriptionsAsync(acceptance, maximumTargetCount, token), token);
 
     public Task<InboxAcceptanceCommitResult> AcceptDefinitionFanoutAsync(
         InboxDefinitionFanoutAcceptance acceptance,
@@ -104,7 +113,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         string code,
         string? detail,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(
+        ExecuteInboxFailureAsync(
             engine => engine.MarkPoisonedAsync(eventId, expectedState, code, detail, cancellationToken),
             cancellationToken);
 
@@ -114,7 +123,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         string code,
         string? detail,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(
+        ExecuteInboxFailureAsync(
             engine => engine.MarkPoisonedAsync(recordIdentity, expectedState, code, detail, cancellationToken),
             cancellationToken);
 
@@ -127,7 +136,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         string code,
         string? detail,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(
+        ExecuteInboxFailureAsync(
             engine => engine.RecordHandoffFailureAsync(
                 eventId,
                 expectedState,
@@ -148,7 +157,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         string code,
         string? detail,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(
+        ExecuteInboxFailureAsync(
             engine => engine.RecordHandoffFailureAsync(
                 recordIdentity,
                 expectedState,
@@ -168,12 +177,37 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
     public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(
         int maxCount,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ClaimAsync(maxCount, cancellationToken), cancellationToken);
+        ExecuteClaimAsync(engine => engine.ClaimAsync(maxCount, cancellationToken), cancellationToken);
 
-    public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(
+    public async Task<IReadOnlyList<OutboxWrite>> ClaimAsync(
         OutboxClaimRequest request,
-        CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ClaimAsync(request, cancellationToken), cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        // Never let a successful claim wait on an unrelated repair transaction.
+        // Give one missing binding a turn even under sustained eligible traffic.
+        if (request.Capabilities is { } worker && request.KindSelector?.Matches(OutboxKinds.Continue) != false)
+        {
+            Guid? deferred;
+            lock (repairGate) { deferred = pendingRepair; pendingRepair = null; }
+            if (deferred is { } id) await RepairAsync(id, worker, cancellationToken).ConfigureAwait(false);
+        }
+        List<Guid>? missing = null;
+        SqlServerWorkflowStateEngine? transactionState = null;
+        var result = await ExecuteClaimAsync(engine =>
+        {
+            transactionState = engine;
+            missing = engine.MissingActivations;
+            return engine.ClaimAsync(request, cancellationToken);
+        }, cancellationToken, request, rows => rows.Count != 0 || transactionState!.RecordedRefusal).ConfigureAwait(false);
+        if (request.Capabilities is { } capabilities && missing is { Count: > 0 })
+        {
+            var next = ChooseRepair(missing);
+            if (result.Count == 0) await RepairAsync(next, capabilities, cancellationToken).ConfigureAwait(false);
+            else lock (repairGate) pendingRepair = next;
+        }
+        return result;
+    }
 
     public Task<Option<OutboxRecordState>> GetStateAsync(
         OutboxRecordId outboxRecordId,
@@ -190,7 +224,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         int dispatchAttempt,
         OutboxRecordState state,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.MarkAsync(outboxRecordId, dispatchAttempt, state, cancellationToken), cancellationToken);
+        ExecuteClaimAsync(engine => engine.MarkAsync(outboxRecordId, dispatchAttempt, state, cancellationToken), cancellationToken);
 
     public Task<bool> MarkPoisonedAsync(
         OutboxRecordId outboxRecordId,
@@ -198,18 +232,27 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         string code,
         string? detail,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.MarkPoisonedAsync(outboxRecordId, dispatchAttempt, code, detail, cancellationToken), cancellationToken);
+        ExecuteClaimAsync(engine => engine.MarkPoisonedAsync(outboxRecordId, dispatchAttempt, code, detail, cancellationToken), cancellationToken);
 
     public Task<bool> ReleaseAsync(
         OutboxRecordId outboxRecordId,
         int dispatchAttempt,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ReleaseAsync(outboxRecordId, dispatchAttempt, cancellationToken), cancellationToken);
+        ExecuteClaimAsync(engine => engine.ReleaseAsync(outboxRecordId, dispatchAttempt, cancellationToken), cancellationToken);
 
     public Task ApplyAsync(
         IReadOnlyList<ProjectionWrite> operations,
-        CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ApplyAsync(operations, cancellationToken), cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var captured = WorkflowWriteSet.CaptureProjections(operations);
+        return documents.ExecuteAsync(SqlServerStateDocumentStore.WorkflowStateKey, Restore,
+            async engine =>
+            {
+                await engine.ApplyAsync(captured, cancellationToken).ConfigureAwait(false);
+                return true;
+            }, Capture, cancellationToken, beforeLock: (connection, transaction) =>
+                Authority.LockProjectionImportAsync(connection, transaction, captured, cancellationToken));
+    }
 
     public Task<Option<WorkflowProjectionSnapshot>> GetAsync(
         InstanceId instanceId,
@@ -244,25 +287,54 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         CancellationToken cancellationToken) =>
         ReadAsync(engine => engine.ListLeaseRecoveryCandidatesAsync(cancellationToken), cancellationToken);
 
-    public Task ScheduleAsync(TimerScheduleRequest request, CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ScheduleAsync(request, cancellationToken), cancellationToken);
+    public InstanceAuthorityClock InstanceAuthorityClock { get; } = new();
 
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        DateTimeOffset dueAtOrBefore,
-        int maxCount,
-        CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ClaimDueAsync(dueAtOrBefore, maxCount, cancellationToken), cancellationToken);
+    public Task<IReadOnlyList<TimerClaim>> ClaimTimersAsync(
+        int maxCount, TimeSpan leaseDuration, CancellationToken token) =>
+        ExecuteClaimAsync(engine => engine.ClaimTimersAsync(maxCount, leaseDuration, token), token);
 
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        TimerClaimRequest request,
-        CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ClaimDueAsync(request, cancellationToken), cancellationToken);
+    public Task<bool> SettleTimerAsync(TimerClaim claim, bool complete, CancellationToken token) =>
+        ExecuteClaimAsync(engine => engine.SettleTimerAsync(claim, complete, token), token);
 
-    public Task CompleteAsync(TimerId timerId, CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.CompleteAsync(timerId, cancellationToken), cancellationToken);
-
-    public Task ReleaseAsync(TimerId timerId, CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ReleaseAsync(timerId, cancellationToken), cancellationToken);
+    // Capture the transaction after the workflow lock, sample time after loading
+    // the document, and apply the claim before releasing the same exclusion.
+    private Task<TResult> ExecuteClaimAsync<TResult>(
+        Func<SqlServerWorkflowStateEngine, Task<TResult>> operation, CancellationToken token,
+        OutboxClaimRequest? request = null, Func<TResult, bool>? shouldSave = null)
+    {
+        Func<Task<DateTimeOffset>> readClock = null!;
+        Func<SqlServerWorkflowStateEngine, Task>? loadTargets = null;
+        // External claims can close a redrive whose proof expired since scheduling.
+        // Such a claim must save its episode and audit even when it returns no rows.
+        var outboxOnly = request?.Capabilities is not null &&
+            request.KindSelector?.Matches(OutboxKinds.WorkflowEvent) == false;
+        return documents.ExecuteAsync<SqlServerWorkflowStateEngine, TResult>(
+            SqlServerStateDocumentStore.WorkflowStateKey, outboxOnly ? RestoreOutbox : Restore,
+            async engine =>
+            {
+                if (loadTargets is not null) await loadTargets(engine).ConfigureAwait(false);
+                engine.ClaimTime = InstanceAuthorityClock.TestUtcNow?.Invoke() ?? await readClock().ConfigureAwait(false);
+                return await operation(engine).ConfigureAwait(false);
+            }, outboxOnly ? CaptureOutbox : Capture, token,
+            async (connection, transaction) =>
+            {
+                if (request is null && WorkerSettlement.Current is { } grant)
+                    await CheckIncarnationAsync(connection, transaction, grant, token).ConfigureAwait(false);
+                if (request?.Capabilities is { } capabilities)
+                {
+                    await CheckIncarnationAsync(connection, transaction, capabilities, token).ConfigureAwait(false);
+                    if (request.KindSelector?.Matches(OutboxKinds.Continue) != false)
+                        loadTargets = engine => LoadTargetsAsync(connection, transaction, engine, capabilities, token);
+                }
+                readClock = async () =>
+                {
+                    await using var command = connection.CreateCommand();
+                    command.Transaction = transaction;
+                    command.CommandText = "select todatetimeoffset(sysutcdatetime(), '+00:00')";
+                    return (DateTimeOffset)(await command.ExecuteScalarAsync(token).ConfigureAwait(false))!;
+                };
+            }, shouldSave: shouldSave, outboxOnly: outboxOnly);
+    }
 
     public async Task RefreshStuckStateAsync(
         WorkflowOperatorStatisticsRequest request,
@@ -283,12 +355,40 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
     public Task<WorkflowProviderMaintenanceResult> ArchiveForMaintenanceAsync(
         WorkflowProviderMaintenanceRequest request,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.ArchiveForMaintenanceAsync(request, cancellationToken), cancellationToken);
+        MaintainAsync(request, false, cancellationToken);
 
     public Task<WorkflowProviderMaintenanceResult> PurgeForMaintenanceAsync(
         WorkflowProviderMaintenanceRequest request,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(engine => engine.PurgeForMaintenanceAsync(request, cancellationToken), cancellationToken);
+        MaintainAsync(request, true, cancellationToken);
+
+    private Task<WorkflowProviderMaintenanceResult> MaintainAsync(WorkflowProviderMaintenanceRequest request,
+        bool purge, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        InstanceAuthority? row = null;
+        var allowed = false;
+        return documents.ExecuteAsync(SqlServerStateDocumentStore.WorkflowStateKey, Restore,
+            engine => !allowed
+                ? Task.FromResult(new WorkflowProviderMaintenanceResult(WorkflowProviderMaintenanceDisposition.Rejected,
+                    WorkflowProviderMaintenanceBlocker.ActiveInstance))
+                : purge ? engine.PurgeForMaintenanceAsync(request, token) : engine.ArchiveForMaintenanceAsync(request, token),
+            Capture, token, validate: async (connection, transaction) =>
+            {
+                var now = await Authority.TimeAsync(connection, transaction, token).ConfigureAwait(false);
+                allowed = row!.CanMaintain(now);
+            }, beforeLock: async (connection, transaction) =>
+            {
+                (row, _) = await Authority.LockAsync(connection, transaction, request.InstanceId.Value, token)
+                    .ConfigureAwait(false);
+            }, beforeCommit: async (connection, transaction, result) =>
+            {
+                if (result.Disposition is not (WorkflowProviderMaintenanceDisposition.Archived or
+                    WorkflowProviderMaintenanceDisposition.Purged)) return;
+                if (result.Disposition == WorkflowProviderMaintenanceDisposition.Purged) row!.Retire();
+                await Authority.SaveAsync(connection, transaction, row!, token).ConfigureAwait(false);
+            });
+    }
 
     private Task<TResult> ExecuteAsync<TResult>(
         Func<SqlServerWorkflowStateEngine, Task<TResult>> operation,
@@ -327,10 +427,21 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
                 ReadSnapshot(payload),
                 timeProvider);
 
+    private SqlServerWorkflowStateEngine RestoreOutbox(string? payload) =>
+        payload is null
+            ? new SqlServerWorkflowStateEngine(timeProvider)
+            : new SqlServerWorkflowStateEngine(ReadDocument<StoredOutboxRecord[]>(payload), timeProvider);
+
     internal static SqlServerWorkflowStateEngine.StateSnapshot ReadSnapshot(string payload) =>
-        JsonSerializer.Deserialize<SqlServerWorkflowStateEngine.StateSnapshot>(payload, SqlServerStateDocumentStore.JsonOptions)
+        ReadDocument<SqlServerWorkflowStateEngine.StateSnapshot>(payload);
+
+    private static string Capture(SqlServerWorkflowStateEngine engine) => WriteDocument(engine.Capture());
+
+    private static string CaptureOutbox(SqlServerWorkflowStateEngine engine) => WriteDocument(engine.Capture().Outbox);
+
+    private static T ReadDocument<T>(string payload) where T : class =>
+        JsonSerializer.Deserialize<T>(payload, SqlServerStateDocumentStore.JsonOptions)
         ?? throw new InvalidOperationException("The SQL Server workflow state document was empty.");
 
-    private static string Capture(SqlServerWorkflowStateEngine engine) =>
-        JsonSerializer.Serialize(engine.Capture(), SqlServerStateDocumentStore.JsonOptions);
+    private static string WriteDocument<T>(T document) => JsonSerializer.Serialize(document, SqlServerStateDocumentStore.JsonOptions);
 }

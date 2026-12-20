@@ -73,6 +73,7 @@ internal static class DagResourceBudgetScenario
             services.AddTransient<Submit>();
             services.AddTransient<Validate>();
             services.AddTransient<AssertReleased>();
+            services.AddOrcaCoreEventReader(Parent).AddOrcaCoreEventReader(Report);
             services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
                 StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 3, StepThrottles = [] },

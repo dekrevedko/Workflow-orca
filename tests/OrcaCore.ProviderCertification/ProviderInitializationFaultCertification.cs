@@ -32,7 +32,7 @@ public static class ProviderInitializationFaultCertification
             var engine = application.Services.AddOrcaCoreDurableEngine(new()
             {
                 StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [] },
-                ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create("p03"), Pools = [] }
+                ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create(ProviderResponseFaultCertification.SeedPartition), Pools = [] }
             });
             configure?.Invoke(engine);
             host = application.Build();
@@ -169,14 +169,14 @@ public static class ProviderInitializationFaultCertification
         var effects = 0;
         using var startStop = CancellationTokenSource.CreateLinkedTokenSource(token);
         using var releaseInit = new ManualResetEventSlim();
-        var bothEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var actor = new AsyncLocal<string?>();
         var actors = new System.Collections.Concurrent.ConcurrentQueue<string>();
         var definition = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<int>(v =>
             {
                 actors.Enqueue(actor.Value ?? "Hosted");
-                if (Interlocked.Increment(ref effects) == 2) bothEntered.TrySetResult();
+                if (Interlocked.Increment(ref effects) == 1) entered.TrySetResult();
                 releaseInit.Wait(startStop.Token);
                 return v;
             }).End(v => v.Value + 1).Build();
@@ -189,17 +189,27 @@ public static class ProviderInitializationFaultCertification
         WorkflowStartedEvent? firstOrigin = null;
         try
         {
-            await bothEntered.Task.WaitAsync(token);
+            await entered.Task.WaitAsync(token);
             var binding = (await host.Services.GetRequiredService<IWorkflowStartIdempotencyStore>().GetStartedAsync(key.Value, token)).Value;
+            // Force a real second host to retry the key before the owner can
+            // commit normalization. The busy reader must return the binding
+            // without speculatively evaluating the selector a second time.
+            await using var contender = new HostRoot(provider, e => e.AddWorkflow(definition));
+            await contender.StartAsync(token);
+            var duplicate = Assert.IsType<WorkflowStartResult<WorkflowInstanceHandle<int>>.Accepted>(
+                await contender.Services.GetRequiredService<IWorkflowDefinitionRegistry>()
+                    .GetRequiredHandle(definition.Reference).StartOrGetAsync(41, key, token));
+            Assert.True(duplicate.WasExisting);
+            Assert.Equal(binding.InstanceId, duplicate.Handle.InstanceId);
             var storeBefore = host.Services.GetRequiredService<IWorkflowEventStore>();
             var factsBefore = await storeBefore.LoadTailAsync(new(binding.InstanceId), StreamVersion.Empty, token);
             var originBefore = Assert.IsType<WorkflowStartedEvent>(Assert.Single(factsBefore));
             firstOrigin = originBefore;
             var checkpointAbsent = !(await storeBefore.LoadCheckpointAsync(binding.InstanceId, token)).HasValue;
             Assert.True(checkpointAbsent);
-            Assert.Equal(new[] { "Hosted", "Public" }, actors.Order());
-            Assert.Equal(2, effects);
-            initSpeculation = new { evaluationsBeforeCommit = effects, actors = actors.Order().ToArray(), preCommitW = factsBefore.Count, checkpointAbsent, originBefore, binding };
+            Assert.Contains(Assert.Single(actors), new[] { "Public", "Hosted" });
+            Assert.Equal(1, effects);
+            initSpeculation = new { secondHostReplayed = duplicate.WasExisting, evaluationsBeforeCommit = effects, actors = actors.Order().ToArray(), preCommitW = factsBefore.Count, checkpointAbsent, originBefore, binding };
         }
         catch
         {
@@ -212,8 +222,8 @@ public static class ProviderInitializationFaultCertification
         finally { releaseInit.Set(); }
         var start = await pending;
         var output = await start.WaitForOutputAsync(token);
-        Assert.Equal(42, output); Assert.Equal(2, effects);
-        // Both evaluations were held before any normalized result committed. Stop/join
+        Assert.Equal(42, output); Assert.Equal(1, effects);
+        // The sole evaluation was held through the duplicate start. Stop/join
         // the old host before an independent terminal read and idempotent public retry.
         await host.DisposeAsync();
         await using var reader = new HostRoot(provider, e => e.AddWorkflow(definition));
@@ -227,11 +237,11 @@ public static class ProviderInitializationFaultCertification
         Assert.Equal(firstOrigin!.EventId, origin.EventId);
         var checkpoint = (await store.LoadCheckpointAsync(start.GetHandleOrThrow().InstanceId, token)).Value;
         Assert.Equal(WorkflowInstanceStatus.Completed, checkpoint.Status); Assert.Equal(facts.Count, checkpoint.StreamVersion.Value);
-        Assert.Equal(2, effects);
+        Assert.Equal(1, effects);
         var repeat = Assert.IsType<WorkflowStartResult<WorkflowInstanceHandle<int>>.Accepted>(
             await reader.Services.GetRequiredService<IWorkflowDefinitionRegistry>().Register(definition).GetHandleOrThrow().StartOrGetAsync(41, key, token));
         Assert.True(repeat.WasExisting); Assert.Equal(start.GetHandleOrThrow().InstanceId, repeat.Handle.InstanceId);
-        Assert.Equal(42, await repeat.WaitForOutputAsync(token)); Assert.Equal(2, effects);
+        Assert.Equal(42, await repeat.WaitForOutputAsync(token)); Assert.Equal(1, effects);
         (await store.LoadTailAsync(new(repeat.Handle.InstanceId), StreamVersion.Empty, token)).Should().BeEquivalentTo(facts, o => o.WithStrictOrdering());
         return new { instance = start.GetHandleOrThrow().InstanceId.Value, key = key.Value, input = 41, output, effects,
             initSpeculation, evaluationsAfterTerminalRetry = effects, retryWasExisting = repeat.WasExisting,

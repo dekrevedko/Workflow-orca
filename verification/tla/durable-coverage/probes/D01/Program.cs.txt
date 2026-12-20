@@ -46,13 +46,19 @@ var services = new ServiceCollection().AddSingleton<TimeProvider>(clock).AddSing
 if (providerName == "PostgreSQL") services.AddOrcaCorePostgreSqlDurableProvider(new PostgreSqlDurableProviderOptions(connection, schema));
 else if (providerName == "SQLServer") services.AddOrcaCoreSqlServerDurableProvider(new SqlServerDurableProviderOptions(connection, schema));
 else throw new ArgumentException("Unknown provider.");
+// Only the seed process accepts an event. Recovery must enter the dynamic
+// consumer without constructing its awaited descriptor.
+if (stage == "seed") services.AddOrcaCoreEventReader(Descriptors.Create());
 services.AddOrcaCoreDurableEventIngress();
 await using var container = services.BuildServiceProvider();
 foreach (var service in container.GetServices<IHostedService>()) await service.StartAsync(CancellationToken.None);
 var events = container.GetRequiredService<IWorkflowEventStore>();
 var projections = container.GetRequiredService<IWorkflowProjectionStore>();
 var inbox = container.GetRequiredService<IWorkflowInboxStore>();
-var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(events), new DurableDefinitionRegistry(container), clock,
+// Persist the definition and plan binding that callback-only ingress verifies.
+// Keep the original direct, single-command driver for the checkpoint boundaries.
+var definitions = new DurableDefinitionRegistry(container) { Contracts = container.GetRequiredService<DurableContractBindings>() };
+var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(events), definitions, clock,
     new DurableDriverBudget(1, TimeSpan.FromMinutes(1)), projectionStore: projections);
 var initial = Workflow.Durable<State>(DefinitionId.Parse(info.DefinitionId), DefinitionVersion.Initial).Init<string>(_ => new State()).Then<Gate>();
 var definition = (dynamic ? initial.Then<DynamicWait>() : initial.Wait(Descriptors.Create(), _ => Contracts.Correlation)).Then<Consumer>().Then<Following>().End().Build();

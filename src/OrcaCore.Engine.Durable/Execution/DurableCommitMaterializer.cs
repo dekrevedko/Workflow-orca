@@ -12,8 +12,14 @@ namespace OrcaCore.Engine.Durable.Execution;
 
 using WorkflowStatus = global::OrcaCore.WorkflowInstanceStatus;
 
-internal sealed class DurableCommitMaterializer
+internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = null)
 {
+    // A returned protected root failure is elected before the exact ticket
+    // release. Its runnable position owns only the outstanding cleanup.
+    internal static bool HasPendingFailure(DurableExecutionEnvelopeV2 envelope) =>
+        envelope.Fibers.Any(fiber => fiber.FiberId == envelope.RootFiberId &&
+            fiber.Phase == DurableFiberPhase.Runnable && fiber.Failure is not null && !fiber.AttemptInFlight);
+
     internal ProviderCommitBatch CreateBatch(
         InstanceId instanceId,
         StreamVersion expectedVersion,
@@ -26,12 +32,34 @@ internal sealed class DurableCommitMaterializer
         ArgumentNullException.ThrowIfNull(aggregate);
 
         var projectionOperations = aggregate.CreateProjectionWrites(decision.Events, decision.Checkpoint);
+        var position = decision.Checkpoint is { ContentType: DurableExecutionEnvelopeV2.ContentType } checkpoint
+            ? DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload) : null;
+        // Recovery may construct a materializer without a local definition registry.
+        // The persisted binding is authoritative for those continuations too.
+        var select = workerSelection?.Invoke() ?? (position?.PlanBinding.ContractDigest is not null);
+        var start = decision.Events.OfType<WorkflowStartedEvent>().SingleOrDefault();
+        var activation = !select ? null : position is not null ? WorkerActivation.From(position) :
+            start is not null ? WorkerActivation.From(start) : null;
         return new ProviderCommitBatch
         {
+            Activation = activation,
+            Subscriptions = position is { ActivatingSubscriptions: true } ? position.Subscriptions : null,
+            Owner = DurableInstanceOwner.For(instanceId)?.Grant,
             StreamId = new WorkflowStreamId(instanceId),
             ExpectedVersion = expectedVersion,
             Events = decision.Events,
+            WaitContract = decision.Events.Any(e => e is WorkflowWaitRegisteredEvent) ? decision.WaitContract : null,
             Checkpoint = decision.Checkpoint,
+            OwnerDeadline = position?.WorkflowDeadline ?? start?.WorkflowDeadline,
+            // Only the matching compensation append can acknowledge a stopped reservation.
+            OwnerCleanupPending = position is not null &&
+                DurableScopedReservationRecovery.NeedsSettlement(decision.Checkpoint!, position) ? true : null,
+            OwnerDecision = DurableInstanceOwner.For(instanceId)?.Decision,
+            OwnerFailureElected = position is not null && HasPendingFailure(position),
+            OwnerCurrentAttempts = position?.Fibers
+                .Where(fiber => fiber.AttemptInFlight && fiber.LogicalOperationKey is not null)
+                .ToDictionary(fiber => fiber.LogicalOperationKey!, fiber => new AttemptPosition(
+                    position.ContinueAsNewGeneration, Math.Max(1, fiber.RetryAttempt), fiber.TimeoutDeadline), StringComparer.Ordinal),
             InboxOperations = CreateInboxOperations(inboxDelivery, decision),
             InboxRouteMutations = inboxDelivery?.Match?.RouteRevisions
                 .Select(revision => new InboxRouteMutation(revision.Route, revision.Revision))
@@ -47,7 +75,13 @@ internal sealed class DurableCommitMaterializer
                         "The direct target became terminal before this accepted event matched a wait.")
                 ]
                 : [],
-            OutboxRecords = CreateOutboxRecords(decision, aggregate, projectionOperations, expectedVersion, lifecycleContext),
+            OutboxRecords = CreateOutboxRecords(decision, aggregate, projectionOperations, expectedVersion, lifecycleContext)
+                .Select(row => select && row.Kind == OutboxKinds.Continue
+                    ? row with
+                    {
+                        WorkerInstanceId = instanceId.Value,
+                        WorkerEnqueuedAt = decision.Events.LastOrDefault()?.OccurredAt ?? aggregate.UpdatedAt
+                    } : row).ToArray(),
             ProjectionOperations = projectionOperations,
             StartIdempotencyOperations = CreateStartIdempotencyWrites(decision.Events),
             TimerSchedules = CreateTimerSchedules(decision.Events)
@@ -67,6 +101,7 @@ internal sealed class DurableCommitMaterializer
     {
         return new ProviderCommitBatch
         {
+            Owner = DurableInstanceOwner.For(instanceId)?.Grant,
             StreamId = new WorkflowStreamId(instanceId),
             ExpectedVersion = expectedVersion,
             InboxOperations =
@@ -93,7 +128,11 @@ internal sealed class DurableCommitMaterializer
                 started.DefinitionFingerprint ?? throw new InvalidOperationException(
                     "An idempotent start must carry its definition fingerprint."),
                 started.InputFingerprint ?? throw new InvalidOperationException(
-                    "An idempotent start must carry its fixed-codec input fingerprint.")))
+                    "An idempotent start must carry its fixed-codec input fingerprint."))
+            {
+                InputSchemaDigest = started.InputSchemaDigest,
+                ContractDigest = started.ContractDigest
+            })
             .ToArray();
     }
 
@@ -228,6 +267,10 @@ internal sealed class DurableCommitMaterializer
                 new InboxWrite(delivery.EventId, InboxRecordState.Applied)
                 {
                     ExpectedState = InboxRecordState.Received,
+                    MatchedWaitId = decision.Events.OfType<WorkflowWaitMatchedEvent>().FirstOrDefault()?.WaitId,
+                    MatchedWaitSequence = decision.Events.OfType<WorkflowWaitMatchedEvent>().FirstOrDefault()?.WaitSequence,
+                    Generation = delivery.Match.PendingEvent?.Generation ?? 0,
+                    ExpectedDeliveryRevision = delivery.Match.PendingEvent?.Revision,
                     TargetInstanceId = delivery.TargetInstanceId
                 },
                 .. decision.InboxOperations

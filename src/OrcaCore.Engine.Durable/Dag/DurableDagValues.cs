@@ -69,6 +69,9 @@ internal static class DurableDagValues
 
     internal static DefinitionFingerprint DefinitionFingerprint(string value) => new(value);
 
+    internal static DefinitionFingerprint ChildFingerprint<TInput, TOutput>(
+        DurableWorkflowDefinition<TInput, TOutput> workflow) => workflow.Reference.DagChildFingerprint;
+
     internal static StartIdempotencyConflict StartConflict(StartIdempotencyKey key, DagRunBindingV1 existing,
         string existingInputFingerprint, DefinitionId id, DefinitionVersion version, DefinitionFingerprint attempted,
         string attemptedInputFingerprint) =>

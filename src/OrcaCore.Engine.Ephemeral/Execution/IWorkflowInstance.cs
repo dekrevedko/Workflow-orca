@@ -24,6 +24,8 @@ internal interface IWorkflowInstance
 
     void PublishState();
 
+    EphemeralWorkflowInstanceSnapshot Timeout(DateTimeOffset deadline, DateTimeOffset observedAt);
+
     EphemeralWorkflowInstanceSnapshot Cancel(DateTimeOffset updatedAt);
 
     EphemeralWorkflowInstanceSnapshot Terminate(DateTimeOffset updatedAt);
@@ -37,6 +39,9 @@ internal interface IWorkflowInstance
     global::OrcaCore.WorkflowCancellationRequestStatus TryRequestCancellation(DateTimeOffset requestedAt);
 
     void SignalCancellation();
+
+    Task<EphemeralWorkflowInstanceSnapshot?> MatchSubscriptionAsync(DateTimeOffset now,
+        CancellationToken cancellationToken) => Task.FromResult<EphemeralWorkflowInstanceSnapshot?>(null);
 
     EphemeralWorkflowInstanceSnapshot ToSnapshot();
 

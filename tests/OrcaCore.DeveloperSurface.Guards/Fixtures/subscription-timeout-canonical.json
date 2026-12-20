@@ -1,0 +1,18 @@
+{
+  "docs/specs/17-selected-mode-capability-matrix.md": {
+    "Current": "7b2508c354f1944a21d2221d470161ad4bb24be111e7c988b100599d34b04a2f",
+    "Original": "ade81508131be0296c275a3da3c22baa0e8400758b5ad6fb649e0bea8d9e0cec",
+    "Edits": [
+      {
+        "Start": 38630,
+        "Length": 504,
+        "Previous": "`WorkflowWaitTimeoutException`; the event obligation is cancelled before progression. If the\nworkflow deadline wins, neither the event nor wait timeout may progress the now-terminal instance.\n"
+      },
+      {
+        "Start": 31106,
+        "Length": 272,
+        "Previous": "    public WorkflowEventContract EventContract { get; }\n    public CorrelationId CorrelationId { get; }\n"
+      }
+    ]
+  }
+}

@@ -59,13 +59,14 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
     [Fact]
     public async Task CorrelationEventAcceptedBeforeStart_IsAppliedWhenPostgreSqlWaitRegisters()
     {
-        await using var host = await DurableTestHosts.StartPostgreSqlAsync(
-            container.GetConnectionString(),
-            TestContext.Current.CancellationToken);
         var definitionId = DefinitionId.New();
         var eventContract = WorkflowEventContract.Create(
             EventName.Create("postgres-before-wait"),
             new EventContractVersion(2));
+        await using var host = await DurableTestHosts.StartPostgreSqlAsync(
+            container.GetConnectionString(),
+            TestContext.Current.CancellationToken,
+            eventContract);
         var correlation = CorrelationId.Create("postgres-before-wait");
         var definition = Workflow.Durable<JourneyState>(definitionId, DefinitionVersion.Initial)
             .Init<JourneyInput>(input => new JourneyState(input.Value))
@@ -114,12 +115,15 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
     public async Task ReplacementHost_ReopensAndCompletesPersistedWorkflow()
     {
         var continueEvent = EventName.Create("continue");
+        var resume = WorkflowEventContract.Create(continueEvent, EventContractVersion.Initial);
+        var pendingSignal = WorkflowEventContract.Create(
+            EventName.Create("not-currently-awaited"), EventContractVersion.Initial);
         var correlation = CorrelationId.Create("durable-postgresql-replacement");
         var definition = Workflow.Durable<JourneyState>(
                 DefinitionId.New(),
                 DefinitionVersion.Initial)
             .Init<JourneyInput>(input => new JourneyState(input.Value))
-            .Wait(WorkflowEventContract.Create(continueEvent, EventContractVersion.Initial), _ => correlation)
+            .Wait(resume, _ => correlation)
             .End(
                 state => new JourneyOutput(state.Value.Value + 1),
                 WorkflowOutcomeName.Create("finished"))
@@ -148,7 +152,9 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
         await using var replacementHost =
             await DurableTestHosts.StartPostgreSqlAsync(
                 container.GetConnectionString(),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken,
+                resume,
+                pendingSignal);
         var replacementDefinitions =
             replacementHost.Services.GetRequiredService<IWorkflowDefinitionRegistry>();
         var replacementHandle = replacementDefinitions.Register(definition).GetHandleOrThrow();
@@ -165,9 +171,7 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
         var pendingEventId = EventId.Create("durable-postgresql-pending-before-terminal");
         var pending = await ingress.AcceptAsync(
             WorkflowInboundEvent.Create(
-                WorkflowEventContract.Create(
-                    EventName.Create("not-currently-awaited"),
-                    EventContractVersion.Initial),
+                pendingSignal,
                 pendingEventId,
                 CorrelationId.Create("durable-postgresql-pending-before-terminal"),
                 causationEventId: null,
@@ -177,7 +181,7 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
 
         var delivery = await ingress.AcceptAsync(
                 WorkflowInboundEvent.Create(
-                    WorkflowEventContract.Create(continueEvent, EventContractVersion.Initial),
+                    resume,
                     EventId.Create("durable-postgresql-continue"),
                     correlation,
                     causationEventId: null,
@@ -227,7 +231,7 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
 
         var afterTerminal = await ingress.AcceptAsync(
             WorkflowInboundEvent.Create(
-                WorkflowEventContract.Create(continueEvent, EventContractVersion.Initial),
+                resume,
                 EventId.Create("durable-postgresql-after-terminal"),
                 correlation,
                 causationEventId: null,

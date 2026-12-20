@@ -20,7 +20,7 @@ public sealed class DagRunCreationTests
             .Init<int>(input => input).End(state => state.Value).Build();
         await using var services = Services(workflow);
         var catalog = services.GetRequiredService<DurableDagRunInputCatalog>();
-        var child = new DagRunBindingV1(workflow.DefinitionId, workflow.DefinitionVersion, workflow.DefinitionFingerprint.Value);
+        var child = new DagRunBindingV1(workflow.DefinitionId, workflow.DefinitionVersion, ProviderCertification.DagRunCertification.ChildFingerprint(workflow).Value);
         var plan = new DagRunBindingV1(DefinitionId.New(), DefinitionVersion.Initial, new string('A', 64));
         var key = catalog.Install(plan, typeof(string));
         var childKey = $"workflow:{child.DefinitionId}:1";
@@ -51,7 +51,7 @@ public sealed class DagRunCreationTests
 
         var reader = services.GetRequiredService<DurableDagMappingReader>();
         var descriptor = new DurableDagNodeContractV1(new(request.RunId, 0),
-            new(workflow.DefinitionId, workflow.DefinitionVersion, workflow.DefinitionFingerprint, typeof(int), typeof(int)), []);
+            new(workflow.DefinitionId, workflow.DefinitionVersion, ProviderCertification.DagRunCertification.ChildFingerprint(workflow), typeof(int), typeof(int)), []);
         var available = (await reader.ReadMappingInputsAsync(descriptor, token))
             .Should().BeOfType<DurableDagMappingInputsV1.Available>().Subject;
         available.RunInputType.Should().Be(typeof(string));
@@ -79,7 +79,7 @@ public sealed class DagRunCreationTests
             .Init<int>(input => input).End(state => state.Value).Build();
         await using var services = Services(workflow);
         var plan = new DagRunBindingV1(DefinitionId.New(), DefinitionVersion.Initial, new string('A', 64));
-        var child = new DagRunBindingV1(workflow.DefinitionId, workflow.DefinitionVersion, workflow.DefinitionFingerprint.Value);
+        var child = new DagRunBindingV1(workflow.DefinitionId, workflow.DefinitionVersion, ProviderCertification.DagRunCertification.ChildFingerprint(workflow).Value);
         var key = services.GetRequiredService<DurableDagRunInputCatalog>().Install(plan, typeof(int));
         var childKey = $"workflow:{child.DefinitionId}:1";
         var graph = new DagRunGraphV1(plan, key,
@@ -92,7 +92,7 @@ public sealed class DagRunCreationTests
         var admission = services.GetRequiredService<DurableDagAdmission>();
         var turns = services.GetRequiredService<DurableDagRunTurns>();
         var binding = new DurableDagWorkflowBindingV1(workflow.DefinitionId, workflow.DefinitionVersion,
-            workflow.DefinitionFingerprint, typeof(int), typeof(int));
+            ProviderCertification.DagRunCertification.ChildFingerprint(workflow), typeof(int), typeof(int));
         var later = await admission.PrepareMappingAsync(new(new(runId, 1), binding, []), new(8, typeof(int)), false, token);
         var earlier = await admission.PrepareMappingAsync(new(new(runId, 0), binding, []), new(7, typeof(int)), false, token);
         var unadmitted = await admission.PrepareMappingAsync(new(new(runId, 2), binding, []), new(9, typeof(int)), false, token);

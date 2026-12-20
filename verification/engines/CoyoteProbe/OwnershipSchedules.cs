@@ -10,6 +10,10 @@ namespace OrcaCore.Verification.CoyoteProbe;
 internal enum ShutdownSchedule
 {
     ResidentLane,
+    ContinuationRunning,
+    ContinuationCommitted,
+    ContinuationPolling,
+    ContinuationHostDrain,
     ConcurrentEviction,
     EvictedBeforeStop
 }
@@ -22,7 +26,12 @@ internal static class OwnershipSchedules
 
     internal static async Task<(bool ContinuationFirst, int LaneEvictions)> ShutdownAsync(ShutdownSchedule schedule)
     {
-        var holdLane = schedule == ShutdownSchedule.ResidentLane;
+        var admitted = schedule == ShutdownSchedule.ContinuationRunning;
+        var committed = schedule is ShutdownSchedule.ContinuationCommitted or ShutdownSchedule.ContinuationPolling
+            or ShutdownSchedule.ContinuationHostDrain;
+        var holdLane = schedule == ShutdownSchedule.ResidentLane || committed || admitted;
+        var enteredContinuation = Signal();
+        var releaseContinuation = Signal();
         var laneEntered = Signal();
         var releaseLane = Signal();
         var bothQueued = Signal();
@@ -36,8 +45,8 @@ internal static class OwnershipSchedules
         var terminalCommitted = Signal();
         var lane = new InstanceExecutionLane(onWorkItemEnqueued: _ =>
         {
-            // One blocking turn followed by the two competing submissions.
-            if (Interlocked.Increment(ref enqueued) == 3)
+            // The committed case parks the same reader a second time.
+            if (Interlocked.Increment(ref enqueued) == (committed ? 4 : 3))
                 bothQueued.SetResult();
         }, onLaneEvicted: _ =>
         {
@@ -65,7 +74,9 @@ internal static class OwnershipSchedules
             {
                 Specification.Assert(!instance.Lifetime.IsTerminal, "A continuation ran after the terminal fence.");
                 resumes++;
-                return Task.CompletedTask;
+                if (!admitted) return Task.CompletedTask;
+                enteredContinuation.SetResult();
+                return releaseContinuation.Task;
             }, snapshot =>
             {
                 Specification.Assert(!instance.Lifetime.IsTerminal && snapshot.Status == WorkflowInstanceStatus.Running,
@@ -85,6 +96,10 @@ internal static class OwnershipSchedules
         });
         var stopping = Task.Run(async () =>
         {
+            if (admitted)
+                await enteredContinuation.Task;
+            if (committed)
+                await continuationFinished.Task;
             if (schedule == ShutdownSchedule.EvictedBeforeStop)
                 await firstEviction.Task;
             var observation = host.StopAsync(TimeSpan.Zero);
@@ -92,8 +107,9 @@ internal static class OwnershipSchedules
             return await observation;
         });
 
-        // Keep one lane alive until both submissions reach it.
-        if (holdLane)
+        // With both messages waiting, stop has priority. The complementary
+        // cut admits the continuation and parks it until stop is enqueued.
+        if (schedule == ShutdownSchedule.ResidentLane)
         {
             await bothQueued.Task;
         }
@@ -103,8 +119,17 @@ internal static class OwnershipSchedules
             if (schedule == ShutdownSchedule.ConcurrentEviction)
                 await shutdownStarted.Task;
         }
+        // A second blocker keeps this cut on the resident lane after the
+        // continuation returns and until shutdown has enqueued its control.
+        var parked = committed ? lane.RunAsync(Id, _ => bothQueued.Task, CancellationToken.None) : Task.CompletedTask;
         releaseLane.SetResult();
+        if (admitted)
+        {
+            await bothQueued.Task;
+            releaseContinuation.SetResult();
+        }
         await blocker;
+        await parked;
         await continuationFinished.Task;
         await terminalCommitted.Task;
         Specification.Assert(await stopping is EphemeralHostShutdownResult.Incomplete
@@ -117,7 +142,13 @@ internal static class OwnershipSchedules
             "The producer did not keep the terminal instance owned.");
         releaseProducer.SetResult();
         await producer;
-        var completed = await host.StopAsync(holdLane ? TimeSpan.Zero : Timeout.InfiniteTimeSpan);
+        // Wait for real instance settlement before observing host retirement.
+        // The polling diagnostic skips this wait, and the host-drain
+        // diagnostic waits on the host's retirement notification as well.
+        if (schedule is ShutdownSchedule.ContinuationCommitted or ShutdownSchedule.ContinuationHostDrain)
+            await instance.Lifetime.FinalSettlement;
+        var poll = holdLane && schedule != ShutdownSchedule.ContinuationHostDrain;
+        var completed = await host.StopAsync(poll ? TimeSpan.Zero : Timeout.InfiniteTimeSpan);
         for (var attempt = 0; attempt < 100 && completed is EphemeralHostShutdownResult.Incomplete; attempt++)
         {
             await Task.Yield();

@@ -5,15 +5,29 @@ import json
 import re
 import uuid
 
-DIGESTS = {'PostgreSql': 'f91e22ecf56cea704ad46c237756567c01499b3c06dca322c1471f5343c42633',
-           'SqlServer': '530f917a54e378bc4826fddbfb4f732f4c2e07f7301ed59d4d6d3902882e69bc'}
+DIGESTS = {'PostgreSql': '60079e48c19b57c0a979e08eaa777f3b0f3e7b3f203d8ccab9ab4eeb6a57878d',
+           'SqlServer': 'ca07b462d8e36ae6b85285b9b4409c5d908d29f635b016e03dc1629025ea78fd'}
 DIAGNOSTICS = {'PostgreSql': "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id.",
                'SqlServer': "Applied SQL Server migration '001_initial' has a different content digest."}
 # Independently reviewed native catalog semantics for the separately pinned 001 sources.
 # Generated SQL constraint names, namespace and unstable OIDs were normalized by the native
 # fixture; columns, constraints, ordered index membership and sequence ownership remain.
-CATALOGS = {'PostgreSql': 'b6992367974d75c886dc7fc10400fa5699af26e764f6974703931ae5f43d5ae5',
-            'SqlServer': '874fd631ca51e97de6b1dcdec938be686dac13e8ec22e72ec6ef75c6711184cf'}
+CATALOGS = {'PostgreSql': 'a01c662f1c88304180134ce30f7a4252710d36209df82e5b5a0387cd59e87563',
+            'SqlServer': 'f2189770b94fb46b6ca8a30959d6b89b57b52a90ad50f94587bfe1c28dfd3961'}
+
+
+def validate_workflow_catalog(catalog, binding, require, case):
+    require(len(catalog) == 1, f'{case} workflow contract binding missing')
+    key = f"definition/{uuid.UUID(binding['definitionId']).hex}/{binding['definitionVersion']}".encode('utf-16-le')
+    record = json.loads(catalog[0]['canonical'])
+    require(base64.b64decode(catalog[0]['key_bytes']) == key and
+            base64.b64decode(catalog[0]['key_digest']) == hashlib.sha256(key).digest() and
+            record['plan'] == binding['definitionFingerprint'] and record['digest'] == binding['contractDigest'] ==
+            hashlib.sha256(json.dumps(record['manifest'], separators=(',', ':')).encode()).hexdigest(),
+            f'{case} workflow catalog identity mismatch')
+    inputs = [v['schema'] for v in record['manifest']['values'] if v['path'] == 'root/input']
+    require(len(inputs) == 1 and hashlib.sha256(json.dumps(inputs[0], separators=(',', ':')).encode()).hexdigest() ==
+            binding['inputSchemaDigest'], f'{case} catalog input schema mismatch')
 
 
 def validate_work_frame(frame, sql, origin, binding, completed, require):
@@ -45,13 +59,21 @@ def validate_work_frame(frame, sql, origin, binding, completed, require):
         starts = [json.loads(r['payload']) for r in facts if r['event_type'] == 'WorkflowStartedEvent']
         require(rows('orcacore_stream_heads') == [{'instance_id': instance, 'stream_version': 3 if completed else 1}], 'P03 native W mismatch')
         fields = {'idempotencyKey': 'idempotency_key', 'instanceId': 'instance_id', 'definitionId': 'definition_id',
-                  'definitionVersion': 'definition_version', 'definitionFingerprint': 'definition_fingerprint', 'inputFingerprint': 'input_fingerprint'}
+                  'definitionVersion': 'definition_version', 'definitionFingerprint': 'definition_fingerprint', 'inputFingerprint': 'input_fingerprint',
+                  'inputSchemaDigest': 'input_schema_digest', 'contractDigest': 'contract_digest'}
         require(rows('orcacore_start_idempotency') == [{native: binding[field] for field, native in fields.items()}], 'P03 native start binding mismatch')
+        authorities = rows('orcacore_instance_authority')
+        key = f"{uuid.UUID(binding['definitionId']).hex}/{binding['definitionVersion']}"
+        require(len(authorities) == 1 and authorities[0]['instance_id'] == instance and
+                authorities[0]['worker_definition'] == key and
+                authorities[0]['worker_execution'] == f"{key}/{binding['definitionFingerprint']}/{binding['contractDigest']}" and
+                json.loads(authorities[0]['worker_readers']) == [], 'P03 native worker activation mismatch')
         checkpoints = rows('orcacore_checkpoints')
+    validate_workflow_catalog(rows('orcacore_contract_bindings'), binding, require, 'P03')
     expected_types = ['WorkflowStartedEvent', 'WorkflowCompletedEvent', 'WorkflowTerminalEvent'] if completed else ['WorkflowStartedEvent']
     require(types == expected_types and len(starts) == 1 and all(starts[0][key] == origin[key] for key in
         ['instanceId', 'eventId', 'commandId', 'causationId', 'definitionId', 'definitionVersion', 'definitionFingerprint',
-         'idempotencyKey', 'inputPayload', 'inputContentType', 'inputFingerprint']), 'P03 native origin/facts mismatch')
+         'idempotencyKey', 'inputPayload', 'inputContentType', 'inputFingerprint', 'inputSchemaDigest', 'contractDigest']), 'P03 native origin/facts mismatch')
     if completed:
         require(len(checkpoints) == 1 and checkpoints[0]['instanceId' if sql else 'instance_id'] == instance and
                 checkpoints[0]['streamVersion' if sql else 'stream_version'] == 3 and checkpoints[0]['status'] == (4 if sql else 'Completed'), 'P03 native terminal checkpoint mismatch')
@@ -90,7 +112,7 @@ def validate_initialization_output(text, provider, name, require):
         instance = str(uuid.UUID(data['instance'])); start = str(uuid.UUID(data['startEvent']))
         require(origin['instanceId'] == binding['instanceId'] == seed_binding['instanceId'] == instance and origin['eventId'] == start and
                 origin['idempotencyKey'] == binding['idempotencyKey'] == seed_binding['idempotencyKey'] == data['key'], 'P03 original start owner mismatch')
-        for field in ['definitionId', 'definitionVersion', 'definitionFingerprint', 'inputFingerprint']:
+        for field in ['definitionId', 'definitionVersion', 'definitionFingerprint', 'inputFingerprint', 'inputSchemaDigest', 'contractDigest']:
             require(origin[field] == binding[field] == seed_binding[field], 'P03 original start binding mismatch')
         require(origin['inputPayload'] == base64.b64encode(b'41').decode() and origin['inputFingerprint'] == hashlib.sha256(b'41').hexdigest().upper(), 'P03 original input mismatch')
         validate_work_frame(seed, sql, origin, seed_binding, False, require)
@@ -105,6 +127,11 @@ def validate_initialization_output(text, provider, name, require):
             require(len(found) == 1, 'P03 original continuation missing/duplicate')
             return found[0]
         pending = selected(seed)
+        if not sql:
+            require(write['workerInstanceId'] == pending['worker_instance_id'] == final['worker_instance_id'] == instance and
+                    pending['worker_writer_key'] is None and final['worker_writer_key'] is None and
+                    pending['enqueued_at'] == final['enqueued_at'] and pending['enqueued_at'] is not None,
+                    'P03 native continuation worker binding mismatch')
         require(pending['state'] == (0 if sql else 'Pending') and pending['claimedUntil' if sql else 'claimed_until'] is None and
                 (pending['write']['dispatchAttempt'] if sql else pending['dispatch_attempt']) == 0 and
                 (pending['write']['payload'] if sql else pending['payload']) == write['payload'], 'P03 native pending work mismatch')
@@ -119,7 +146,7 @@ def validate_initialization_output(text, provider, name, require):
         schema, reference = data['schema'], data['reference']
         require(schema == reference and all(isinstance(v, list) for v in schema.values()), 'P03 native schema/reference mismatch')
         required = {'tables', 'columns', 'indexes', 'index_columns', 'identity', 'checks', 'foreign_keys'} if sql else {'tables', 'columns', 'constraints', 'indexes', 'sequences'}
-        require(set(schema) == required and len(schema['tables']) == (8 if sql else 28) and len(schema['columns']) > 40 and
+        require(set(schema) == required and len(schema['tables']) == (11 if sql else 34) and len(schema['columns']) > 40 and
                 len(schema['indexes']) >= (7 if sql else 28), 'P03 incomplete native schema')
         require(hashlib.sha256(json.dumps(schema, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == CATALOGS[provider],
                 'P03 reviewed native catalog differs')
@@ -154,7 +181,7 @@ def validate_initialization_output(text, provider, name, require):
         cold = data['cold']
         require(all(type(cold[key]) is int for key in ['effects', 'evaluationsAfterTerminalRetry', 'version']) and
                 cold['ready'] is True and cold['coldReaderReady'] is True and cold['input'] == 41 and cold['output'] == 42 and
-                cold['effects'] == cold['evaluationsAfterTerminalRetry'] == 2 and cold['retryWasExisting'] is True and
+                cold['effects'] == cold['evaluationsAfterTerminalRetry'] == 1 and cold['retryWasExisting'] is True and
                 cold['status'] == 'Completed' and cold['version'] == len(cold['finalFacts']) and
                 cold['finalFacts'].count('WorkflowStartedEvent') == cold['finalFacts'].count('WorkflowCompletedEvent') == 1 and
                 cold['finalFacts'].count('WorkflowTerminalEvent') == 1 and
@@ -163,7 +190,8 @@ def validate_initialization_output(text, provider, name, require):
                 cold['origin']['inputFingerprint'] == hashlib.sha256(b'41').hexdigest().upper(), 'P03 cold usable persistence mismatch')
         speculative = cold['initSpeculation']
         require(type(speculative['evaluationsBeforeCommit']) is int and type(speculative['preCommitW']) is int and
-                speculative['evaluationsBeforeCommit'] == 2 and speculative['actors'] == ['Hosted', 'Public'] and speculative['preCommitW'] == 1 and
+                speculative['secondHostReplayed'] is True and speculative['evaluationsBeforeCommit'] == 1 and
+                speculative['actors'] in (['Hosted'], ['Public']) and speculative['preCommitW'] == 1 and
                 speculative['checkpointAbsent'] is True and speculative['originBefore'] == cold['origin'] and
                 speculative['binding']['instanceId'] == cold['instance'] and speculative['binding']['idempotencyKey'] == cold['key'] and
                 all(speculative['binding'][key] == cold['origin'][key] for key in ['definitionId', 'definitionVersion', 'definitionFingerprint', 'inputFingerprint']),

@@ -30,7 +30,8 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
     internal ScheduledTimer Schedule(
         InstanceId instanceId,
         TimeSpan delay,
-        Func<CancellationToken, Task<EphemeralWorkflowInstanceSnapshot>> fireAsync)
+        Func<DateTimeOffset, CancellationToken, Task<EphemeralWorkflowInstanceSnapshot>> fireAsync,
+        DateTimeOffset? absoluteDeadline = null)
     {
         ArgumentNullException.ThrowIfNull(fireAsync);
         ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
@@ -38,7 +39,7 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
         var scheduledTimer = new ScheduledTimer(
             Guid.CreateVersion7(),
             instanceId,
-            timeProvider.GetUtcNow().Add(delay),
+            absoluteDeadline ?? timeProvider.GetUtcNow().Add(delay),
             fireAsync);
         scheduledTimer.AttachClockTimer(timeProvider.CreateTimer(
             state => ((EphemeralTimerService)state!).SignalDue(scheduledTimer.InstanceId, scheduledTimer),
@@ -50,6 +51,7 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
             scheduledTimers.Add(scheduledTimer);
         }
 
+        if (absoluteDeadline.HasValue) delay = scheduledTimer.FireAt - timeProvider.GetUtcNow();
         scheduledTimer.Rearm(delay > TimeSpan.Zero ? delay : TimeSpan.Zero);
 
         return scheduledTimer;
@@ -89,6 +91,22 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
         foreach (var timer in cancelled) timer.Dispose();
     }
 
+    // A claim only authorizes queueing. UTC can move backwards, or a competing
+    // turn can cancel the position before the reader gets to it.
+    internal bool TryBeginFiring(ScheduledTimer timer, DateTimeOffset observedAt)
+    {
+        lock (gate)
+        {
+            if (disposed != 0 || !claimedTimerTokens.Contains(timer.Token)) return false;
+            if (observedAt >= timer.FireAt) return true;
+            claimedTimerTokens.Remove(timer.Token);
+            timer.WakeConsumed = false;
+        }
+
+        timer.Rearm(TimeSpan.FromMilliseconds(Math.Ceiling((timer.FireAt - observedAt).TotalMilliseconds)));
+        return false;
+    }
+
     internal void Release(ScheduledTimer scheduledTimer)
     {
         lock (gate)
@@ -115,6 +133,7 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
             foreach (var timer in due)
             {
                 claimedTimerTokens.Add(timer.Token);
+                timer.NotifyDue();
             }
 
             return due;
@@ -168,6 +187,7 @@ internal sealed class EphemeralTimerService(TimeProvider timeProvider) : IDispos
                 return;
             }
         }
+        signal?.NotifyDue();
         // Coalesce wakeups only for the owning instance. A resumed step can
         // hold its own lane indefinitely without blocking unrelated timers.
         bool admitted;
@@ -250,9 +270,10 @@ internal sealed class ScheduledTimer(
     Guid token,
     InstanceId instanceId,
     DateTimeOffset fireAt,
-    Func<CancellationToken, Task<EphemeralWorkflowInstanceSnapshot>> fireAsync) : IDisposable
+    Func<DateTimeOffset, CancellationToken, Task<EphemeralWorkflowInstanceSnapshot>> fireAsync) : IDisposable
 {
     private ITimer? clockTimer;
+    private TaskCompletionSource? dueSignal;
 
     internal Guid Token { get; } = token;
 
@@ -262,7 +283,25 @@ internal sealed class ScheduledTimer(
 
     internal DateTimeOffset FireAt { get; } = fireAt;
 
-    internal Func<CancellationToken, Task<EphemeralWorkflowInstanceSnapshot>> FireAsync { get; } = fireAsync;
+    internal Func<DateTimeOffset, CancellationToken, Task<EphemeralWorkflowInstanceSnapshot>> FireAsync { get; } = fireAsync;
+
+    // A timer pump may already be inside its owner's interpreter. A detached
+    // invocation must receive the same absolute wake without a second clock timer.
+    // Only the reader subscribes. Both manual and automatic claims may signal it.
+    internal Task ObserveDue(TimeProvider clock)
+    {
+        var current = Volatile.Read(ref dueSignal);
+        if (current is not null && !current.Task.IsCompleted) return current.Task;
+        var next = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Volatile.Write(ref dueSignal, next);
+        var remaining = FireAt - clock.GetUtcNow();
+        if (remaining <= TimeSpan.Zero) next.TrySetResult();
+        else if (current is not null) // UTC moved back after a notification.
+            Rearm(TimeSpan.FromMilliseconds(Math.Ceiling(remaining.TotalMilliseconds)));
+        return next.Task;
+    }
+
+    internal void NotifyDue() => Volatile.Read(ref dueSignal)?.TrySetResult();
 
     internal void AttachClockTimer(ITimer timer)
     {

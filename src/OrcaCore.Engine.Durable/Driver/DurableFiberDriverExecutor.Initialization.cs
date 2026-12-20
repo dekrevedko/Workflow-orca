@@ -48,11 +48,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         var ownedObligations = context.FiberEnvelope?.OwnedObligations.ToList() ?? [];
         if (context.FiberEnvelope is not { } persisted)
         {
-            DateTimeOffset? workflowDeadline = plan.WorkflowTimeout is { } timeout
-                ? (context.Aggregate.CreatedAt ??
+            var workflowDeadline = context.Aggregate.StartWorkflowDeadline;
+            if (workflowDeadline is null && plan.WorkflowTimeout is { } timeout)
+            {
+                // Legacy start facts predate the independent start deadline.
+                workflowDeadline = (context.Aggregate.CreatedAt ??
                     throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                        "A started durable workflow has no creation timestamp.")).Add(timeout)
-                : null;
+                        "A started durable workflow has no creation timestamp.")).Add(timeout);
+            }
             var initialExecution = StructuredExecutionState.Create(
                 context.InstanceId,
                 context.Aggregate.ContinueAsNewGeneration,
@@ -60,7 +63,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 WorkflowDeadline = workflowDeadline
             };
-            if (workflowDeadline is not null &&
+            if ((workflowDeadline is not null || plan.Subscriptions.Count != 0) &&
                 plan.Instructions[0] is { Kind: CompiledInstructionKind.Init } init)
             {
                 return await ExecuteInitInstructionAsync(
@@ -293,10 +296,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             return null;
         }
 
-        var correlation = ResolveWaitCorrelation(execution, fiber, state, instruction);
-        var exception = global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WaitTimeout(
-            instruction.EventContract,
-            correlation);
+        var exception = instruction.Subscription is { } shared
+            ? global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.SubscriptionTimeout(shared.Name,
+                context.FiberEnvelope!.Subscriptions!.Single(s => s.BindingDigest == shared.BindingDigest).Correlation is { } key
+                    ? CorrelationId.Create(key) : null)
+            : global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WaitTimeout(
+                instruction.EventContract, ResolveWaitCorrelation(execution, fiber, state, instruction));
         var failure = FailureProvenance.Create(
             plan,
             execution,

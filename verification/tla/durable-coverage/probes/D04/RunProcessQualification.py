@@ -1,12 +1,17 @@
 """Exact eight explicit application-process replacement cases, live relational stores."""
 from pathlib import Path
 import argparse,hashlib,json,re,subprocess,xml.etree.ElementTree as E
+import sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from ownership_inventory import current_expectation, SUCCESSOR_SHA256
+
 p=argparse.ArgumentParser();p.add_argument('--output',required=True);a=p.parse_args()
 repo=Path.cwd();out=Path(a.output).resolve()
 def git(*args):return subprocess.check_output(['git',*args],cwd=repo).decode().strip()
 if git('status','--porcelain') or out.exists():raise RuntimeError('Clean source and fresh output required')
 source=git('rev-parse','HEAD');out.mkdir(parents=True)
-fixture=json.loads((repo/'verification/tla/durable-coverage/probes/D04/expected-process.json').read_text(encoding='utf-8-sig'))
+fixture=current_expectation('verification/tla/durable-coverage/probes/D04/expected-process.json', repo)
 expected_names={f'OrcaCore.Hosting.Tests.DurableStepOutcomeTests.{p}ProcessRestart(loseAcknowledgement: {loss}, maxAttempts: {n})' for p in ['PostgreSql','SqlServer'] for loss in ['False','True'] for n in [1,2]}
 required_inputs={'tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.ProcessRestart.cs','tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.Scenarios.cs'}
 if fixture['schemaVersion']!=1 or len(fixture['names'])!=8 or set(fixture['names'])!=expected_names or len(fixture['sourceInputs'])!=2 or {r['path'] for r in fixture['sourceInputs']}!=required_inputs:raise RuntimeError('Exact eight names and two process sources required')
@@ -43,4 +48,4 @@ for tag in ['postgres:17-alpine','mcr.microsoft.com/mssql/server:2022-latest']:
  image=json.loads(subprocess.check_output(['docker','image','inspect',tag]))[0]
  images.append(dict(tag=tag,id=image['Id'],repoDigests=image.get('RepoDigests',[])))
 if git('status','--porcelain') or git('rev-parse','HEAD')!=source:raise RuntimeError('Frozen source changed')
-(out/'qualification.json').write_text(json.dumps(dict(status='passed',sourceRevision=source,count=8,processBoundary='hard-killed seed and distinct recovery process; database server remains running',results=results,images=images),indent=2)+'\n',encoding='utf-8',newline='\n')
+(out/'qualification.json').write_text(json.dumps(dict(status='passed',sourceRevision=source,successorSha256=SUCCESSOR_SHA256,count=8,processBoundary='hard-killed seed and distinct recovery process; database server remains running',results=results,images=images),indent=2)+'\n',encoding='utf-8',newline='\n')

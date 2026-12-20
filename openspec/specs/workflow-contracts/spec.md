@@ -502,7 +502,7 @@ The generic form SHALL bind the fixed-codec payload type. Contract identity SHAL
 - **WHEN** verifying a workflow contract against this requirement
 - **THEN** verify every applicable constraint below across all cases, including those without a separate example
 
-Routes SHALL be direct instance, definition/correlation, definition fanout, or exact-definition start-or-deliver carrying definition identity/version, start idempotency key, and fixed-codec typed start input distinct from event payload. `WorkflowOutboundEvent` SHALL contain contract, replay-stable runtime event identity, correlation, optional causation, origin instance/definition/version, deterministic occurrence time, and contract-checked payload materialization. Neither envelope SHALL expose wait/fiber/scope/provider/checkpoint/outbox-record identities.
+Routes SHALL be direct instance, definition/correlation, definition fanout, subscriptions with an optional exclusive reply definition, or exact-definition start-or-deliver carrying definition identity/version, start idempotency key, and fixed-codec typed start input distinct from event payload. `WorkflowOutboundEvent` SHALL contain contract, replay-stable runtime event identity, correlation, optional causation, origin instance/definition/version, deterministic occurrence time, and contract-checked payload materialization. Neither envelope SHALL expose wait/fiber/scope/provider/checkpoint/outbox-record identities.
 
 #### Scenario: Broker handler forwards a self-routing event
 - **WHEN** an upstream envelope already carries its route and identifiers
@@ -623,3 +623,36 @@ Encoding the reconstructed value SHALL produce exactly the submitted bytes, incl
 #### Scenario: An immutable value can reconstruct its bytes
 - **WHEN** a constructor-bound, nested collection, polymorphic or nullable value satisfies the declared shape rules and re-encodes exactly
 - **THEN** it uses the original fixed-codec bytes and an independent detached object whenever the boundary requires detachment
+
+### Requirement: Definition contracts bind schema identities to roles
+Both engines SHALL compute the same role-labelled manifest under CR-080 from supported fixed-codec metadata. It SHALL bind the distinct input, state, output or resultless marker, nested values, event directions, authored coordinates and subscription member set separately from structural fingerprint and opaque code. A manifest revision SHALL be immutable for an exact definition ID/version within its catalog.
+
+#### Scenario: Definition admission
+- **WHEN** a host admits a definition directly or as part of a staged set
+- **THEN** direct and staged admission SHALL check local typed references and exact manifest, rejecting incompatible bindings with typed conflict before exposing any handle.
+
+#### Scenario: Identical type inventory with a different assignment
+- **WHEN** input or root state changes between integer and string under the same key and plan fingerprint while the inventory stays unchanged
+- **THEN** local and cross-host admission reject the new binding, identify the role and leave the original registration usable
+
+#### Scenario: A field changes without a type rename
+- **WHEN** a nested value or static wait payload changes its serialized schema under an unchanged type name
+- **THEN** comparison catches the change before a start, cold read or execution can reinterpret earlier bytes
+
+### Requirement: Concrete event schemas are immutable
+The trusted application catalog SHALL bind each exact wire name and positive version to one fixed-codec schema or explicit no-payload publication. Both engines SHALL check compatible generated and reflection metadata. No message SHALL nominate executable types or modify a schema. A signal-only wait SHALL ignore bytes without claiming a payload schema or authorizing typed access. A dynamic selection SHALL validate the concrete binding before consuming or parking.
+
+#### Scenario: Two deployments assign different shapes to one event
+- **WHEN** two publications or typed readers disagree on the serialized data of the same event version
+- **THEN** the second registration fails atomically and requires a new event version for an incompatible contract
+
+#### Scenario: Signal-only and typed observers
+- **WHEN** a trusted typed event satisfies an untyped signal wait
+- **THEN** the wait can resume but every typed payload request through that signal fails before decoding, including after replacement
+
+### Requirement: Subscription access uses a verified concrete descriptor
+A resumed shared wait SHALL retain exact event identity, resolved subscription, original cause, correlation, occurrence time, nominal proof and concrete wire binding. The common typed view SHALL decode only through the captured concrete reader and expose a detached assignable value. Missing proof SHALL fail closed. Envelope identity SHALL include route and reply definition when present.
+
+#### Scenario: A replacement worker resumes an interface wait
+- **WHEN** an invoice family accepted a concrete paid event before restart
+- **THEN** both the concrete identity and paid-specific members survive and a different subscription or JSON-compatible undeclared type cannot materialize the value

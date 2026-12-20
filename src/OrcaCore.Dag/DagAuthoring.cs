@@ -40,7 +40,7 @@ public sealed class WorkflowDagBuilder<TRunInput>
         ArgumentNullException.ThrowIfNull(workflow);
         var reference = new DagNodeRef(nodeId, planToken, nodes.Count);
         var draft = AddNode(reference,
-            workflow.DefinitionId, workflow.DefinitionVersion, workflow.DefinitionFingerprint,
+            workflow.DefinitionId, workflow.DefinitionVersion, workflow.DagChildFingerprint,
             typeof(TNodeInput), null);
         return new DagNodeBuilder<TRunInput, TNodeInput>(draft);
     }
@@ -53,7 +53,7 @@ public sealed class WorkflowDagBuilder<TRunInput>
         ArgumentNullException.ThrowIfNull(workflow);
         var reference = new DagNodeRef<TNodeOutput>(nodeId, planToken, nodes.Count);
         var draft = AddNode(reference,
-            workflow.DefinitionId, workflow.DefinitionVersion, workflow.DefinitionFingerprint,
+            workflow.DefinitionId, workflow.DefinitionVersion, workflow.DagChildFingerprint,
             typeof(TNodeInput), typeof(TNodeOutput));
         return new DagNodeBuilder<TRunInput, TNodeInput, TNodeOutput>(draft);
     }

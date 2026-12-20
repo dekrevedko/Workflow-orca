@@ -25,6 +25,12 @@ namespace OrcaCore.ProviderCertification;
 // checkpoint writer, operation hash, clock or lease implementation.
 public static partial class DagRunCertification
 {
+    // Fetch the same opaque child proof as an authored node, even in synthetic runs
+    // which intentionally omit the executor. Framing and operation hashes remain independent.
+    public static DefinitionFingerprint ChildFingerprint<TInput, TOutput>(
+        DurableWorkflowDefinition<TInput, TOutput> workflow) =>
+        Engine.Durable.Dag.DurableDagValues.ChildFingerprint(workflow);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
@@ -173,7 +179,7 @@ public static partial class DagRunCertification
         var outputKey = coordinate + ":output";
         var runKey = FormattableString.Invariant($"dag:{workflow.DefinitionId}:{workflow.DefinitionVersion.Value}:run-input:") +
             Convert.ToHexStringLower(SHA256.HashData("System.Int32\n"u8));
-        var binding = new DagRunBindingV1(workflow.DefinitionId, workflow.DefinitionVersion, workflow.DefinitionFingerprint.Value);
+        var binding = new DagRunBindingV1(workflow.DefinitionId, workflow.DefinitionVersion, ChildFingerprint(workflow).Value);
         var value = new DagRunValueV1(true, inputKey, "orcacore-json-v1", "41"u8.ToArray(), Convert.ToHexString(SHA256.HashData("41"u8)));
 
         async Task<(DagRunSnapshotV1 Run, OutboxWrite Start)> SeedAsync(bool faulted)
@@ -230,7 +236,9 @@ public static partial class DagRunCertification
             await pump.StopAsync(CancellationToken.None);
         }
 
-        var expired = await outbox.ClaimAsync(new OutboxClaimRequest(batchSize, DateTimeOffset.UtcNow.AddHours(1), TimeSpan.FromSeconds(5))
+        var afterExpiry = DateTimeOffset.UtcNow.AddHours(1);
+        InstanceOwnerTests.AdvanceClaimClock(store, TimeSpan.FromHours(1));
+        var expired = await outbox.ClaimAsync(new OutboxClaimRequest(batchSize, afterExpiry, TimeSpan.FromSeconds(5))
             { KindSelector = OutboxKindSelector.Including("dag-child-start-v1") }, token);
         expired.Select(write => write.OutboxRecordId).Should().BeEquivalentTo(retained.Select(item => item.Start.OutboxRecordId),
             "deferred records remain recoverable after the claim expires");
@@ -519,6 +527,7 @@ public static partial class DagRunCertification
     public static async Task ObserverCleanupAsync(IWorkflowEventStore store, IWorkflowOutboxStore outbox,
         Func<DateTimeOffset> now, Action<TimeSpan> advance, CancellationToken token)
     {
+        ((IFencedTimerScheduler)store).InstanceAuthorityClock.TestUtcNow = now;
         var start = Initial();
         (await store.AppendAsync(Creation(start), token)).IsSuccess.Should().BeTrue();
         var host = Guid.NewGuid();

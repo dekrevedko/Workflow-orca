@@ -23,9 +23,13 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
     IWorkflowEventStore? workflows = null,
     TimeProvider? clock = null,
     IDurableResourceLeaseCertificationGate? promotionGate = null,
-    ScopedReservationPromotionQueue? promotionQueue = null) :
+    ScopedReservationPromotionQueue? promotionQueue = null,
+    IInstanceAuthorityStore? authorityPort = null) :
     IResourcePoolStore, IScopedReservationCloser, IDurableResourceLeaseOwnershipStore
 {
+    string IDurableResourceLeaseOwnershipStore.Partition => options.PartitionId.Value;
+    IInstanceAuthorityStore? IDurableResourceLeaseOwnershipStore.Authority => authorityPort ?? workflows as IInstanceAuthorityStore;
+
     private const int MaxConflictRetries = 32;
     private const string StateCommitted = "state-committed";
     private static readonly JsonSerializerOptions RecoveryJson = new()
@@ -367,14 +371,20 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
 
             var waiter = FindWaiter(state, instance, holder);
             if (waiter is null || waiter.ProtectionToken != token.Value) return false;
-            var admissions = await ReadWaiterAdmissionsAsync(state, cancellationToken).ConfigureAwait(false);
+            var admissions = await ReadWaiterAdmissionsAsync(state, cancellationToken, instance).ConfigureAwait(false);
             if (!admissions.Tokens.Contains(token.Value)) return false;
             var (next, _, granted) = ReleaseHolder(state, instance, holder, request.ReleasedAt,
                 null, admissions, version + 1, token.Value);
             var checkpoints = admissions.ForPromotions(granted);
             checkpoints[instance] = admissions.Versions[instance];
-            if (!await TryAppendAsync(version, "holder-released", next, cancellationToken, checkpoints)
-                    .ConfigureAwait(false)) continue;
+            var priorWithdrawal = GovernanceFence.Withdrawal.Value;
+            try
+            {
+                GovernanceFence.Withdrawal.Value = instance.Value;
+                if (!await TryAppendAsync(version, "holder-released", next, cancellationToken, checkpoints)
+                        .ConfigureAwait(false)) continue;
+            }
+            finally { GovernanceFence.Withdrawal.Value = priorWithdrawal; }
             QueuePromotions(admissions, granted);
             return true;
         }
@@ -414,6 +424,15 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                     TicketsFor(state, request.HolderInstanceId, request.HolderKey).Any(t => t.ProtectionToken != closingToken))
                     throw new InvalidOperationException("Lease closure conflicts with current reservation identity.");
             }
+
+            // A holder key is observable in pool diagnostics. It is not an
+            // execution grant. The append fence validates the captured grant
+            // again under the provider lock, including after a takeover.
+            if (GovernanceFence.Owner.Value?.Instance != request.HolderInstanceId.Value &&
+                (closingToken is not null ||
+                 FindWaiter(state, request.HolderInstanceId, request.HolderKey)?.ProtectionToken is not null ||
+                 TicketsFor(state, request.HolderInstanceId, request.HolderKey).Any(t => t.ProtectionToken is not null)))
+                throw new InvalidOperationException("A scoped release requires the workflow execution grant.");
 
             var admissions = await ReadWaiterAdmissionsAsync(state, cancellationToken).ConfigureAwait(false);
             var (working, released, granted) = ReleaseHolder(
@@ -602,6 +621,18 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                 return;
             }
 
+            // A released ticket can precede the matching workflow commit.
+            // Retirement is irreversible, so a successful check stays valid
+            // through the governance compare-and-append and its retries.
+            if ((removedTokens.Count != 0 ||
+                 state.ReservationProvenance.Any(p => p.InstanceId == instance) ||
+                 state.OwnershipConfirmations.Any(p => p.InstanceId == instance)) &&
+                ((authorityPort ?? workflows as IInstanceAuthorityStore) is not { } authority ||
+                 !await authority.UpdateAuthorityAsync(instanceId.Value,
+                     (row, _) => row.Purged && row.Partition == options.PartitionId.Value,
+                     cancellationToken).ConfigureAwait(false)))
+                throw new InvalidOperationException("Scoped release evidence must survive until workflow retirement.");
+
             var updated = state with
             {
                 ReleaseEvidence = state.ReleaseEvidence
@@ -730,17 +761,22 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         }
     }
 
-    private Task<AdmissionRead> ReadWaiterAdmissionsAsync(GovernanceDocument state, CancellationToken cancellationToken) =>
+    private Task<AdmissionRead> ReadWaiterAdmissionsAsync(GovernanceDocument state, CancellationToken cancellationToken,
+        InstanceId? withdrawal = null) =>
         ReadAdmissionsAsync(state.Waiters.Where(w => w.ProtectionToken is not null)
-            .Select(w => (InstanceId.Parse(w.InstanceId), w.HolderKey, w.ProtectionToken)), cancellationToken);
+            .Select(w => (InstanceId.Parse(w.InstanceId), w.HolderKey, w.ProtectionToken)), cancellationToken, withdrawal);
 
     private async Task<AdmissionRead> ReadAdmissionsAsync(IEnumerable<(InstanceId Instance, string Holder, string? Token)> candidates,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, InstanceId? withdrawal = null)
     {
         var result = new AdmissionRead([], [], workflows is not null);
         if (workflows is null) return result;
         foreach (var group in candidates.Where(c => c.Token is not null).GroupBy(c => c.Instance))
         {
+            if (!group.Key.Equals(withdrawal) && (authorityPort ?? workflows as IInstanceAuthorityStore) is { } authority &&
+                !await authority.UpdateAuthorityAsync(group.Key.Value,
+                    (row, now) => row.CanReserve(options.PartitionId.Value, now), cancellationToken).ConfigureAwait(false))
+                continue;
             var current = await workflows.LoadCheckpointAsync(group.Key, cancellationToken).ConfigureAwait(false);
             if (!current.HasValue || current.Value.ContentType != DurableExecutionEnvelopeV2.ContentType ||
                 (DurableScopedReservationRecovery.IsTerminal(current.Value) || current.Value.Status == WorkflowInstanceStatus.CancellationRequested)) continue;
@@ -1389,7 +1425,9 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
             {
                 ReleaseEvidence =
                 [
+                    // Reusing a holder key cannot overwrite an earlier scoped receipt.
                     .. working.ReleaseEvidence.Where(candidate =>
+                        candidate.ProtectionToken is not null ||
                         !string.Equals(
                             candidate.InstanceId,
                             holderInstanceId.ToString(),
@@ -1416,7 +1454,9 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         var granted = new List<WaiterDocument>();
         foreach (var waiter in working.Waiters)
         {
-            if (waiter.ProtectionToken is { } token && !admissions.Allows(token)) continue;
+            // A stop or expiry makes the request ineligible, not withdrawn.
+            // Its exact owner must remove it before any follower can reserve.
+            if (waiter.ProtectionToken is { } token && !admissions.Allows(token)) break;
             var requirements = waiter.Requirements
                 .Select(requirement => new ResourcePoolRequirement(requirement.PoolName, requirement.Units))
                 .ToArray();
@@ -1434,7 +1474,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                     : LeaseProtectionToken.Parse(waiter.ProtectionToken)
             };
             if (waiterRequest.ProtectionToken is { } pendingToken && admissions.CheckOwner &&
-                (!admissions.Owners.TryGetValue(pendingToken.Value, out var selectedOwner) || !RequestMatchesProof(waiterRequest, selectedOwner))) continue;
+                (!admissions.Owners.TryGetValue(pendingToken.Value, out var selectedOwner) || !RequestMatchesProof(waiterRequest, selectedOwner))) break;
             if (!CanGrant(working, requirements))
             {
                 break;

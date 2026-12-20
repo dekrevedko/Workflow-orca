@@ -15,12 +15,13 @@ namespace OrcaCore.Providers.InMemory;
 internal sealed partial class InMemoryWorkflowProvider :
     IWorkflowEventStore,
     IWorkflowInboxStore,
+    ISubscriptionInbox,
     IWorkflowStartIdempotencyStore,
     IWorkflowOutboxStore,
     IWorkflowProjectionStore,
     IWorkflowOperationalStore,
     IWorkflowProviderMaintenanceStore,
-    ITimerScheduler,
+    IFencedTimerScheduler,
     IMessageDispatcher
 {
     private static readonly TimeSpan DefaultLeaseDuration = TimeSpan.FromMinutes(5);
@@ -29,6 +30,7 @@ internal sealed partial class InMemoryWorkflowProvider :
     private readonly Dictionary<EventId, InboxRecord> inbox = [];
     private readonly Dictionary<(EventId EventId, InstanceId InstanceId), InboxRecord> definitionFanoutTargets = [];
     private readonly Dictionary<InboxRouteKey, long> inboxRouteRevisions = [];
+    private readonly SubscriptionIndex subscriptions = new();
     private long nextInboxAcceptanceSequence;
     private readonly Dictionary<string, StartedWorkflowIdempotencyRecord> startIdempotency = new(StringComparer.Ordinal);
     private readonly Dictionary<string, InboxStartIntentRecord> startIntents = new(StringComparer.Ordinal);
@@ -39,7 +41,7 @@ internal sealed partial class InMemoryWorkflowProvider :
     private readonly Dictionary<InstanceId, WorkflowProjectionSnapshot> summaries = [];
     private readonly Dictionary<InstanceId, CheckpointWrite> checkpoints = [];
     private readonly Dictionary<WorkflowStreamId, List<DurableWorkflowEvent>> streams = [];
-    private readonly Dictionary<TimerId, InMemoryTimerSchedule> timers = [];
+    private readonly Dictionary<TimerId, StoredTimerSchedule> timers = [];
     private readonly TimeProvider timeProvider;
 
     internal T WithCurrentCheckpoints<T>(IReadOnlyDictionary<InstanceId, long> expected, Func<bool, T> operation)
@@ -89,10 +91,16 @@ internal sealed partial class InMemoryWorkflowProvider :
             return AppendDagRunAsync(batch, cancellationToken);
         _ = batch.StreamId.InstanceId;
         if (batch.DagRun is not null) throw new InvalidOperationException("A workflow append cannot contain a DAG append.");
+        batch = WorkflowWriteSet.Capture(batch);
+        if (!WorkflowWriteSet.TargetsOnlyStream(batch))
+            return Task.FromResult(InstanceAuthority.Conflict());
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (gate)
         {
+            if (batch.WaitContract is { } contract &&
+                contracts.TryGetValue(contract.Key, out var prior) && prior != contract.Canonical)
+                return Task.FromResult(EventStoreConflict.WaitContractMismatch());
             if (dagRuns.ContainsKey(batch.StreamId.InstanceId.Value))
                 return Task.FromResult(global::OrcaCore.Abstractions.Providers.Dag.Internal.DagRunStoreRules.Failure(
                     "DAG_INTEGRITY_CONFLICT", "DAG run owns this aggregate identity"));
@@ -123,8 +131,13 @@ internal sealed partial class InMemoryWorkflowProvider :
             }
 
             var invalidInboxTransition = batch.InboxOperations.FirstOrDefault(operation =>
-                operation.ExpectedState is { } expected &&
-                (!TryGetInboxOperationRecord(operation, out var existing) || existing.State != expected));
+            {
+                if (!TryGetInboxOperationRecord(operation, out var existing))
+                    return operation.ExpectedState.HasValue || string.IsNullOrWhiteSpace(operation.EnvelopeFingerprint);
+                return !RecoveryRules.CanApply(existing, operation) ||
+                    !WorkflowWriteSet.OwnsInboxRecord(batch.StreamId.InstanceId, operation, existing) ||
+                    operation.ExpectedState is { } expected && existing.State != expected;
+            });
             if (invalidInboxTransition is not null)
             {
                 var route = batch.InboxRouteMutations.FirstOrDefault()?.Route ??
@@ -155,6 +168,9 @@ internal sealed partial class InMemoryWorkflowProvider :
             {
                 return Task.FromResult(EventStoreConflict.StartIdempotencyKeyAlreadyExists(incompatiblePendingStart));
             }
+            if (!StoredTimerSchedule.CanSchedule(timers, batch))
+                return Task.FromResult(InstanceAuthority.Conflict());
+
             if (batch.OutboxRecords.Count > 0)
             {
                 var newIds = new HashSet<OutboxRecordId>();
@@ -168,25 +184,47 @@ internal sealed partial class InMemoryWorkflowProvider :
                 }
             }
 
+            var managed = authorities.TryGetValue(batch.StreamId.InstanceId.Value, out var authority);
+            if (managed ? !authority!.Allows(batch, ClaimNow()) : batch.Owner is not null)
+                return Task.FromResult(InstanceAuthority.Conflict());
+            // Unlike a disk store there is no pre-existing backlog on boot.
+            // Repair a missing activation once, when the stream enters the store.
+            if (batch.Activation is null && batch.OutboxRecords.Any(write => write.WorkerInstanceId.HasValue))
+            {
+                var persisted = batch.Checkpoint ?? checkpoints.GetValueOrDefault(batch.StreamId.InstanceId);
+                var start = (existingStream?.FirstOrDefault() ?? batch.Events.FirstOrDefault()) as WorkflowStartedEvent;
+                var activation = persisted is null
+                    ? start is null ? null : WorkerActivation.From(start)
+                    : RestoreActivation(persisted);
+                if (activation is not null) batch = batch with { Activation = activation };
+            }
+            if (authority is null && batch.Activation is not null)
+            {
+                var instance = batch.StreamId.InstanceId.Value;
+                authorities[instance] = authority = new InstanceAuthority { Instance = instance, Store = incarnation };
+            }
+            authority?.Committed(batch);
             var stream = existingStream ?? GetStream(batch.StreamId);
             stream.AddRange(batch.Events);
             ApplyInboxOperations(batch.StreamId.InstanceId, batch.InboxOperations);
             AdvanceInboxRoutes(batch.InboxRouteMutations);
-            ApplyInboxTargetPoisonOperations(batch.InboxTargetPoisonOperations);
             ApplyStartIdempotencyOperations(batch.StartIdempotencyOperations);
             MaterializePendingStarts(batch.StartIdempotencyOperations);
+            var workerTurn = batch.OutboxRecords.Count == 0 || outbox.Count == 0
+                ? 0L : outbox.Values.Max(r => r.WorkerTurn);
             foreach (var record in batch.OutboxRecords)
             {
                 outbox[record.OutboxRecordId] = new StoredOutboxRecord(
                     batch.StreamId.InstanceId,
                     CloneOutboxWrite(record) with { DispatchAttempt = 0 },
-                    OutboxRecordState.Pending);
+                    OutboxRecordState.Pending, WorkerTurn: checked(++workerTurn));
             }
 
             ApplyProjectionOperations(batch.ProjectionOperations);
+            Recovery.Commit(batch, ClaimNow());
             foreach (var timer in batch.TimerSchedules)
             {
-                timers[timer.TimerId] = new InMemoryTimerSchedule(timer, ClaimedUntil: null);
+                timers[timer.TimerId] = new StoredTimerSchedule(timer, ClaimedUntil: null);
             }
 
             if (batch.Checkpoint is { } checkpoint)
@@ -194,6 +232,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 checkpoints[checkpoint.InstanceId] = CloneCheckpointWrite(checkpoint);
             }
 
+            if (batch.WaitContract is { } binding) contracts.TryAdd(binding.Key, binding.Canonical);
             return Task.FromResult(Result<AppendEventsResult>.Success(
                 new AppendEventsResult(new StreamVersion(stream.Count))));
         }
@@ -206,6 +245,8 @@ internal sealed partial class InMemoryWorkflowProvider :
     {
         ArgumentNullException.ThrowIfNull(acceptance);
         cancellationToken.ThrowIfCancellationRequested();
+        if (acceptance.Envelope.Route.Kind == InboxRouteKinds.Subscriptions)
+            return AcceptSubscriptionsAsync(acceptance, 1024, cancellationToken);
 
         lock (gate)
         {
@@ -217,7 +258,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                     StringComparison.Ordinal)
                     ? InboxAcceptanceCommitDisposition.Duplicate
                     : InboxAcceptanceCommitDisposition.Conflict;
-                return Task.FromResult(new InboxAcceptanceCommitResult(disposition, existing));
+                return Task.FromResult(new InboxAcceptanceCommitResult(disposition, CloneInboxRecord(existing)));
             }
 
             var route = CreateInboxRoute(acceptance.Envelope);
@@ -257,7 +298,7 @@ internal sealed partial class InMemoryWorkflowProvider :
             inboxRouteRevisions[route] = CurrentRouteRevision(route) + 1;
             return Task.FromResult(new InboxAcceptanceCommitResult(
                 InboxAcceptanceCommitDisposition.Accepted,
-                record));
+                CloneInboxRecord(record)));
         }
     }
 
@@ -279,69 +320,23 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         lock (gate)
         {
-            var acceptance = request.Acceptance;
-            if (inbox.TryGetValue(acceptance.Envelope.EventId, out var existing))
-            {
-                var disposition = string.Equals(
-                    existing.EnvelopeFingerprint,
-                    acceptance.EnvelopeFingerprint,
-                    StringComparison.Ordinal)
-                    ? InboxAcceptanceCommitDisposition.Duplicate
-                    : InboxAcceptanceCommitDisposition.Conflict;
-                return Task.FromResult(new InboxAcceptanceCommitResult(disposition, CloneInboxRecord(existing))
-                {
-                    DefinitionFanoutTargets = LoadDefinitionFanoutTargetIds(existing.EventId)
-                });
-            }
+            var targets = summaries.Values.Where(s => s.DefinitionId.Equals(request.DefinitionId) && !IsTerminal(s.Status));
+            return Task.FromResult(subscriptions.Accept(request.Acceptance, request.MaximumTargetCount, inbox,
+                definitionFanoutTargets, inboxRouteRevisions, ref nextInboxAcceptanceSequence, targets, checkpoints.ContainsKey));
+        }
+    }
 
-            var targetIds = summaries.Values
-                .Where(snapshot => snapshot.DefinitionId.Equals(request.DefinitionId) && !IsTerminal(snapshot.Status))
-                .Select(snapshot => snapshot.InstanceId)
-                .OrderBy(instanceId => instanceId.Value)
-                .ToArray();
-            if (targetIds.Length > request.MaximumTargetCount)
-            {
-                return Task.FromResult(new InboxAcceptanceCommitResult(
-                    InboxAcceptanceCommitDisposition.FanoutLimitExceeded,
-                    null));
-            }
-
-            var root = new InboxRecord(
-                null,
-                acceptance.Envelope.EventId,
-                acceptance.EnvelopeFingerprint,
-                InboxRecordState.Received)
-            {
-                Envelope = CloneEnvelope(acceptance.Envelope),
-                AcceptedAt = acceptance.AcceptedAt
-            };
-            inbox.Add(root.EventId, root);
-
-            foreach (var instanceId in targetIds)
-            {
-                var route = InboxRouteKey.DefinitionFanoutTarget(
-                    instanceId,
-                    request.DefinitionId,
-                    EventName.Create(acceptance.Envelope.EventName),
-                    new EventContractVersion(acceptance.Envelope.EventContractVersion),
-                    acceptance.Envelope.CorrelationId);
-                definitionFanoutTargets.Add(
-                    (root.EventId, instanceId),
-                    root with
-                    {
-                        InstanceId = instanceId,
-                        Route = route,
-                        AcceptanceSequence = ++nextInboxAcceptanceSequence
-                    });
-                inboxRouteRevisions[route] = CurrentRouteRevision(route) + 1;
-            }
-
-            return Task.FromResult(new InboxAcceptanceCommitResult(
-                InboxAcceptanceCommitDisposition.Accepted,
-                CloneInboxRecord(root))
-            {
-                DefinitionFanoutTargets = targetIds
-            });
+    public Task<InboxAcceptanceCommitResult> AcceptSubscriptionsAsync(
+        InboxAcceptance acceptance, int maximumTargetCount, CancellationToken token)
+    {
+        if (acceptance.Envelope.Route.Kind != InboxRouteKinds.Subscriptions)
+            throw new ArgumentException("Expected a subscription route.", nameof(acceptance));
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumTargetCount);
+        lock (gate)
+        {
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(subscriptions.Accept(acceptance, maximumTargetCount, inbox,
+                definitionFanoutTargets, inboxRouteRevisions, ref nextInboxAcceptanceSequence, null, checkpoints.ContainsKey));
         }
     }
 
@@ -388,6 +383,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                     request.WorkflowInputFingerprint,
                     started is null ? InboxStartIntentState.Pending : InboxStartIntentState.Materialized)
                 {
+                    WorkflowInputSchemaDigest = request.Acceptance.Envelope.Route.WorkflowInputSchemaDigest,
                     InstanceId = started?.InstanceId,
                     DefinitionFingerprint = started?.DefinitionFingerprint
                 };
@@ -451,7 +447,7 @@ internal sealed partial class InMemoryWorkflowProvider :
         lock (gate)
         {
             var events = streams.TryGetValue(streamId, out var stream)
-                ? stream.Skip((int)afterVersion.Value).ToArray()
+                ? stream.Skip((int)afterVersion.Value).Select(WorkflowWriteSet.DetachEvent).ToArray()
                 : [];
             return Task.FromResult<IReadOnlyList<DurableWorkflowEvent>>(events);
         }
@@ -475,7 +471,7 @@ internal sealed partial class InMemoryWorkflowProvider :
             }
 
             return Task.FromResult(inbox.TryGetValue(eventId, out var record) && record.InstanceId?.Equals(instanceId) == true
-                ? Option<InboxRecord>.Some(record)
+                ? Option<InboxRecord>.Some(CloneInboxRecord(record))
                 : Option<InboxRecord>.None);
         }
     }
@@ -509,7 +505,7 @@ internal sealed partial class InMemoryWorkflowProvider :
         lock (gate)
         {
             return Task.FromResult(inbox.TryGetValue(eventId, out var record)
-                ? Option<InboxRecord>.Some(record)
+                ? Option<InboxRecord>.Some(CloneInboxRecord(record))
                 : Option<InboxRecord>.None);
         }
     }
@@ -527,12 +523,13 @@ internal sealed partial class InMemoryWorkflowProvider :
             var routes = request.Routes.ToHashSet();
             var pending = DeliveryRecords()
                 .Where(record => record.State == InboxRecordState.Received &&
+                    (record.InstanceId is null || request.InstanceId.Equals(record.InstanceId)) &&
                     record.Route is not null && routes.Contains(record.Route))
                 .OrderBy(record => record.AcceptanceSequence)
                 .ThenBy(record => record.EventId.Value, StringComparer.Ordinal)
                 .FirstOrDefault();
             return Task.FromResult(new InboxMatchSnapshot(
-                pending,
+                pending is null ? null : CloneInboxRecord(pending),
                 request.Routes.Select(route => new InboxRouteRevision(route, CurrentRouteRevision(route))).ToArray()));
         }
     }
@@ -606,13 +603,17 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         lock (gate)
         {
-            if (inbox.TryGetValue(eventId, out var record) && record.State == expectedState)
+            if (inbox.TryGetValue(eventId, out var record) && record.State == expectedState &&
+                record.State == InboxRecordState.Received && RecoveryRules.CanFail(record) &&
+                !(record.Envelope?.Route.Kind is InboxRouteKinds.Subscriptions or InboxRouteKinds.DefinitionFanout &&
+                    record.Route is null))
             {
                 if (record.Envelope?.Route is
                         { Kind: InboxRouteKinds.StartOrDeliver, StartIdempotencyKey: { } startKey } &&
                     startIntents.TryGetValue(startKey, out var intent) &&
                     intent.State == InboxStartIntentState.Pending)
                 {
+                    Recovery.RejectStart(startKey, ClaimNow());
                     startIntents[startKey] = intent with
                     {
                         State = InboxStartIntentState.Poisoned,
@@ -628,27 +629,13 @@ internal sealed partial class InMemoryWorkflowProvider :
                                          StringComparison.Ordinal))
                                  .ToArray())
                     {
-                        inbox[pending.Key] = pending.Value with
-                        {
-                            State = InboxRecordState.Poisoned,
-                            PoisonCode = code,
-                            PoisonDetail = detail
-                        };
+                        inbox[pending.Key] = Recovery.Fail(pending.Value, code, detail, ClaimNow(), unboundStart: true);
                     }
 
                     return Task.CompletedTask;
                 }
 
-                inbox[eventId] = record with
-                {
-                    State = InboxRecordState.Poisoned,
-                    PoisonCode = code,
-                    PoisonDetail = detail
-                };
-                if (record.Route is { } route)
-                {
-                    inboxRouteRevisions[route] = CurrentRouteRevision(route) + 1;
-                }
+                inbox[eventId] = Recovery.Fail(record, code, detail, ClaimNow());
             }
         }
 
@@ -696,13 +683,7 @@ internal sealed partial class InMemoryWorkflowProvider :
             var key = (recordIdentity.EventId, recordIdentity.TargetInstanceId!);
             if (definitionFanoutTargets.TryGetValue(key, out var record) && record.State == expectedState)
             {
-                definitionFanoutTargets[key] = record with
-                {
-                    State = InboxRecordState.Poisoned,
-                    PoisonCode = code,
-                    PoisonDetail = detail
-                };
-                inboxRouteRevisions[record.Route!] = CurrentRouteRevision(record.Route!) + 1;
+                definitionFanoutTargets[key] = Recovery.Fail(record, code, detail, ClaimNow());
             }
         }
 
@@ -727,26 +708,14 @@ internal sealed partial class InMemoryWorkflowProvider :
         lock (gate)
         {
             if (!inbox.TryGetValue(eventId, out var record) ||
+                record.Envelope?.Route.Kind is InboxRouteKinds.Subscriptions or InboxRouteKinds.DefinitionFanout && record.Route is null ||
                 record.State != expectedState ||
                 record.HandoffFailureCount != expectedFailureCount)
             {
                 return Task.CompletedTask;
             }
 
-            var failureCount = expectedFailureCount + 1;
-            var poisoned = failureCount >= maxFailureCount;
-            inbox[eventId] = record with
-            {
-                State = poisoned ? InboxRecordState.Poisoned : record.State,
-                HandoffFailureCount = failureCount,
-                HandoffRetryNotBefore = poisoned ? null : retryNotBefore,
-                PoisonCode = poisoned ? code : record.PoisonCode,
-                PoisonDetail = poisoned ? detail : record.PoisonDetail
-            };
-            if (poisoned && record.Route is { } route)
-            {
-                inboxRouteRevisions[route] = CurrentRouteRevision(route) + 1;
-            }
+            inbox[eventId] = Recovery.Fail(record, code, detail, ClaimNow(), maxFailureCount, retryNotBefore);
         }
 
         return Task.CompletedTask;
@@ -807,20 +776,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 return Task.CompletedTask;
             }
 
-            var failureCount = expectedFailureCount + 1;
-            var poisoned = failureCount >= maxFailureCount;
-            definitionFanoutTargets[key] = record with
-            {
-                State = poisoned ? InboxRecordState.Poisoned : record.State,
-                HandoffFailureCount = failureCount,
-                HandoffRetryNotBefore = poisoned ? null : retryNotBefore,
-                PoisonCode = poisoned ? code : record.PoisonCode,
-                PoisonDetail = poisoned ? detail : record.PoisonDetail
-            };
-            if (poisoned)
-            {
-                inboxRouteRevisions[record.Route!] = CurrentRouteRevision(record.Route!) + 1;
-            }
+            definitionFanoutTargets[key] = Recovery.Fail(record, code, detail, ClaimNow(), maxFailureCount, retryNotBefore);
         }
 
         return Task.CompletedTask;
@@ -893,7 +849,7 @@ internal sealed partial class InMemoryWorkflowProvider :
     public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(int maxCount, CancellationToken cancellationToken)
     {
         return ClaimAsync(
-            new OutboxClaimRequest(maxCount, timeProvider.GetUtcNow(), DefaultLeaseDuration),
+            new OutboxClaimRequest(maxCount, default, DefaultLeaseDuration),
             cancellationToken);
     }
 
@@ -909,16 +865,33 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         lock (gate)
         {
+            var now = ClaimNow();
+            request.Capabilities?.EnsureIncarnation(incarnation);
+            var until = now.Add(request.LeaseDuration);
+            var busy = outbox.Values
+                .Where(row => row.Write.WorkerInstanceId.HasValue && row.State == OutboxRecordState.Claimed &&
+                              row.ClaimedUntil > now)
+                .Select(row => row.Write.WorkerInstanceId!.Value)
+                .ToHashSet();
+            if (request.MaxCount > 0 && request.KindSelector?.Matches(OutboxKinds.WorkflowEvent) != false)
+                RefuseUnsafeRedrives(request, now);
             var claimed = outbox.Values
-                .Where(record => IsOutboxClaimable(record, request.ClaimedAt))
+                .Where(record => CanClaim(record.Write, request.Capabilities))
+                .Where(record => IsOutboxClaimable(record, now) &&
+                    RecoveryRules.CanClaim(record.Write, request.Capabilities, now))
                 .Where(record => request.KindSelector is null || request.KindSelector.Matches(record.Write.Kind))
                 .Where(record => record.Write.Kind != "dag-run-ready-v1" || record.Write.RecipientHostId is null || record.Write.RecipientHostId == request.RecipientHostId)
+                // A repeatedly released or retryable row must yield to an
+                // eligible sibling, including with a one-row claim budget.
+                .OrderBy(record => request.Capabilities is null ? 0 : record.WorkerTurn)
+                .Where(record => record.Write.WorkerInstanceId is not { } id || busy.Add(id))
                 .Take(request.MaxCount)
                 .Select(record => CloneOutboxWrite(record.Write) with
                 {
                     DispatchAttempt = checked(record.Write.DispatchAttempt + 1)
                 })
                 .ToArray();
+            var turn = claimed.Length == 0 ? 0L : outbox.Values.Max(r => r.WorkerTurn);
             foreach (var record in claimed)
             {
                 var stored = outbox[record.OutboxRecordId];
@@ -926,7 +899,8 @@ internal sealed partial class InMemoryWorkflowProvider :
                 {
                     Write = stored.Write with { DispatchAttempt = record.DispatchAttempt },
                     State = OutboxRecordState.Claimed,
-                    ClaimedUntil = request.ClaimedAt.Add(request.LeaseDuration)
+                    WorkerTurn = checked(++turn),
+                    ClaimedUntil = until
                 };
             }
 
@@ -979,10 +953,19 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         lock (gate)
         {
-            if (outbox.TryGetValue(outboxRecordId, out var record) &&
-                record.State == OutboxRecordState.Claimed &&
-                dispatchAttempt > 0 && record.Write.DispatchAttempt == dispatchAttempt)
+            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
+                if (record.Write.Kind == OutboxKinds.WorkflowEvent && record.Write.EventIdentity is not null &&
+                    (record.Write.EnteredAttempt != dispatchAttempt ||
+                     state is not (OutboxRecordState.Dispatched or OutboxRecordState.Retryable or OutboxRecordState.Poisoned)))
+                    return Task.FromResult(false);
+                if (record.Write.Kind == OutboxKinds.WorkflowEvent &&
+                    state is OutboxRecordState.Retryable or OutboxRecordState.Poisoned)
+                {
+                    ExternalFailure(record, state == OutboxRecordState.Poisoned, "dispatch-failed", null);
+                    return Task.FromResult(true);
+                }
+
                 outbox[outboxRecordId] = record with
                 {
                     State = state,
@@ -1008,10 +991,22 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         lock (gate)
         {
-            if (outbox.TryGetValue(outboxRecordId, out var record) &&
-                record.State == OutboxRecordState.Claimed &&
-                dispatchAttempt > 0 && record.Write.DispatchAttempt == dispatchAttempt)
+            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
+                if (record.Write.Kind == OutboxKinds.WorkflowEvent)
+                {
+                    if (record.Write.EventIdentity is not null && record.Write.EnteredAttempt != dispatchAttempt)
+                    {
+                        // Deserialization failed before adapter entry, under the current worker grant.
+                        if (code != RecoveryRules.MaterializationFailed || WorkerSettlement.Current is null)
+                            return Task.FromResult(false);
+                        Refuse(record, code, ClaimNow(), detail);
+                        return Task.FromResult(true);
+                    }
+                    ExternalFailure(record, true, code, detail);
+                    return Task.FromResult(true);
+                }
+
                 outbox[outboxRecordId] = record with
                 {
                     State = OutboxRecordState.Poisoned,
@@ -1033,9 +1028,7 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         lock (gate)
         {
-            if (outbox.TryGetValue(outboxRecordId, out var record) &&
-                record.State == OutboxRecordState.Claimed &&
-                dispatchAttempt > 0 && record.Write.DispatchAttempt == dispatchAttempt)
+            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
                 outbox[outboxRecordId] = record with
                 {
@@ -1055,9 +1048,12 @@ internal sealed partial class InMemoryWorkflowProvider :
         ArgumentNullException.ThrowIfNull(operations);
         cancellationToken.ThrowIfCancellationRequested();
 
+        var captured = WorkflowWriteSet.CaptureProjections(operations);
         lock (gate)
         {
-            ApplyProjectionOperations(operations);
+            foreach (var instance in WorkflowWriteSet.ImportTargets(captured))
+                if (authorities.TryGetValue(instance, out var row)) WorkflowWriteSet.RequireUnmanaged(row);
+            ApplyProjectionOperations(captured);
         }
 
         return Task.CompletedTask;
@@ -1096,7 +1092,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 summaries.Values
                     .Where(snapshot => definitionId is null || snapshot.DefinitionId.Equals(definitionId))
                     .Where(snapshot => snapshot.ActiveWaits.Any(wait =>
-                        string.Equals(wait.EventName, eventName.Value, StringComparison.Ordinal) &&
+                        wait.Subscription is null && string.Equals(wait.EventName, eventName.Value, StringComparison.Ordinal) &&
                         wait.CorrelationId.Equals(correlationId)))
                     .Select(CloneSnapshot)
                     .ToArray());
@@ -1122,7 +1118,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 summaries.Values
                     .Where(snapshot => definitionId is null || snapshot.DefinitionId.Equals(definitionId))
                     .Where(snapshot => snapshot.ActiveWaits.Any(wait =>
-                        string.Equals(wait.EventName, eventName.Value, StringComparison.Ordinal) &&
+                        wait.Subscription is null && string.Equals(wait.EventName, eventName.Value, StringComparison.Ordinal) &&
                         wait.EventContractVersion == eventContractVersion.Value &&
                         wait.CorrelationId.Equals(correlationId)))
                     .Select(CloneSnapshot)
@@ -1143,95 +1139,21 @@ internal sealed partial class InMemoryWorkflowProvider :
         }
     }
 
-    /// <inheritdoc />
-    public Task ScheduleAsync(TimerScheduleRequest request, CancellationToken cancellationToken)
+    public InstanceAuthorityClock InstanceAuthorityClock { get; } = new();
+
+    public Task<IReadOnlyList<TimerClaim>> ClaimTimersAsync(
+        int maxCount, TimeSpan leaseDuration, CancellationToken token)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        cancellationToken.ThrowIfCancellationRequested();
-
+        token.ThrowIfCancellationRequested();
         lock (gate)
-        {
-            timers[request.TimerId] = new InMemoryTimerSchedule(request, ClaimedUntil: null);
-        }
-
-        return Task.CompletedTask;
+            return Task.FromResult(StoredTimerSchedule.Claim(timers, ClaimNow(), maxCount, leaseDuration));
     }
 
-    /// <inheritdoc />
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        DateTimeOffset dueAtOrBefore,
-        int maxCount,
-        CancellationToken cancellationToken)
+    public Task<bool> SettleTimerAsync(TimerClaim claim, bool complete, CancellationToken token)
     {
-        return ClaimDueAsync(
-            new TimerClaimRequest(dueAtOrBefore, maxCount, dueAtOrBefore, DefaultLeaseDuration),
-            cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<FireTimerCommand>> ClaimDueAsync(
-        TimerClaimRequest request,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentOutOfRangeException.ThrowIfNegative(request.MaxCount);
-        ThrowIfInvalidLease(request.LeaseDuration);
-        cancellationToken.ThrowIfCancellationRequested();
-
+        token.ThrowIfCancellationRequested();
         lock (gate)
-        {
-            var due = timers.Values
-                .Where(timer => timer.Request.FireAt <= request.DueAtOrBefore &&
-                    (timer.ClaimedUntil is null || timer.ClaimedUntil <= request.ClaimedAt))
-                .OrderBy(timer => timer.Request.FireAt)
-                .ThenBy(timer => timer.Request.TimerId.Value)
-                .Take(request.MaxCount)
-                .ToArray();
-            foreach (var timer in due)
-            {
-                timers[timer.Request.TimerId] = timer with
-                {
-                    ClaimedUntil = request.ClaimedAt.Add(request.LeaseDuration)
-                };
-            }
-
-            return Task.FromResult<IReadOnlyList<FireTimerCommand>>(due.Select(timer => new FireTimerCommand
-            {
-                CommandId = timer.Request.CommandId,
-                InstanceId = timer.Request.InstanceId,
-                RequestedAt = request.ClaimedAt,
-                TimerId = timer.Request.TimerId
-            }).ToArray());
-        }
-    }
-
-    /// <inheritdoc />
-    public Task CompleteAsync(TimerId timerId, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (gate)
-        {
-            timers.Remove(timerId);
-        }
-
-        return Task.CompletedTask;
-    }
-
-    /// <inheritdoc />
-    public Task ReleaseAsync(TimerId timerId, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (gate)
-        {
-            if (timers.TryGetValue(timerId, out var timer))
-            {
-                timers[timerId] = timer with { ClaimedUntil = null };
-            }
-        }
-
-        return Task.CompletedTask;
+            return Task.FromResult(StoredTimerSchedule.Settle(timers, ClaimNow(), claim, complete));
     }
 
     /// <inheritdoc />
@@ -1381,10 +1303,14 @@ internal sealed partial class InMemoryWorkflowProvider :
                     WorkflowProviderMaintenanceDisposition.NotFound));
             }
 
-            if (IsActive(request.InstanceId))
+            if (IsActive(request.InstanceId) ||
+                authorities.TryGetValue(request.InstanceId.Value, out var row) && !row.CanMaintain(ClaimNow()))
             {
                 return Task.FromResult(Rejected(WorkflowProviderMaintenanceBlocker.ActiveInstance));
             }
+
+            if (FindMaintenanceBlocker(request.InstanceId) is { } blocker)
+                return Task.FromResult(Rejected(blocker));
 
             summaries[request.InstanceId] = summaries[request.InstanceId] with
             {
@@ -1416,6 +1342,12 @@ internal sealed partial class InMemoryWorkflowProvider :
                 return Task.FromResult(Rejected(blocker));
             }
 
+            if (authorities.TryGetValue(request.InstanceId.Value, out var row))
+            {
+                if (!row.CanMaintain(ClaimNow()))
+                    return Task.FromResult(Rejected(WorkflowProviderMaintenanceBlocker.ActiveInstance));
+                row.Retire();
+            }
             DeleteInstanceData(request.InstanceId);
             return Task.FromResult(new WorkflowProviderMaintenanceResult(
                 WorkflowProviderMaintenanceDisposition.Purged));
@@ -1485,6 +1417,8 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         var states = outbox.Values
             .Where(record => record.InstanceId.Equals(instanceId))
+            .Where(record => record.State != OutboxRecordState.Poisoned || record.Write.Kind != OutboxKinds.WorkflowEvent ||
+                recovery.Protects(instanceId.Value))
             .Select(record => record.State)
             .ToHashSet();
         if (states.Contains(OutboxRecordState.Claimed))
@@ -1497,9 +1431,9 @@ internal sealed partial class InMemoryWorkflowProvider :
             return WorkflowProviderMaintenanceBlocker.PendingOutboxDispatch;
         }
 
-        return states.Contains(OutboxRecordState.Poisoned)
-            ? WorkflowProviderMaintenanceBlocker.PoisonedOutboxDispatch
-            : null;
+        if (states.Contains(OutboxRecordState.Poisoned))
+            return WorkflowProviderMaintenanceBlocker.PoisonedOutboxDispatch;
+        return recovery.Protects(instanceId.Value) ? WorkflowProviderMaintenanceBlocker.PendingInboxDelivery : null;
     }
 
     private static WorkflowProviderMaintenanceResult Rejected(WorkflowProviderMaintenanceBlocker blocker) =>
@@ -1527,6 +1461,9 @@ internal sealed partial class InMemoryWorkflowProvider :
                 {
                     definitionFanoutTargets[(operation.EventId, fanoutTarget)] = fanoutRecord with
                     {
+                        MatchedWaitId = fanoutRecord.MatchedWaitId ?? operation.MatchedWaitId,
+                        MatchedWaitSequence = fanoutRecord.MatchedWaitSequence ?? operation.MatchedWaitSequence,
+                        Revision = fanoutRecord.Revision + 1,
                         State = fanoutRecord.State == InboxRecordState.Applied
                             ? fanoutRecord.State
                             : operation.State
@@ -1540,6 +1477,9 @@ internal sealed partial class InMemoryWorkflowProvider :
             {
                 inbox[operation.EventId] = existing with
                 {
+                    MatchedWaitId = existing.MatchedWaitId ?? operation.MatchedWaitId,
+                    MatchedWaitSequence = existing.MatchedWaitSequence ?? operation.MatchedWaitSequence,
+                    Revision = existing.Revision + 1,
                     State = existing.State == InboxRecordState.Applied
                         ? existing.State
                         : operation.State,
@@ -1561,7 +1501,8 @@ internal sealed partial class InMemoryWorkflowProvider :
                 operation.EnvelopeFingerprint,
                 operation.State)
             {
-                Envelope = CloneEnvelope(operation.Envelope)
+                Envelope = CloneEnvelope(operation.Envelope),
+                AcceptanceSequence = ++nextInboxAcceptanceSequence
             };
         }
     }
@@ -1580,7 +1521,8 @@ internal sealed partial class InMemoryWorkflowProvider :
             return false;
         }
 
-        if (string.Equals(
+        if (record.Envelope?.Route.Kind == InboxRouteKinds.Subscriptions && record.Route is null ||
+            string.Equals(
                 record.Envelope?.Route.Kind,
                 InboxRouteKinds.DefinitionFanout,
                 StringComparison.Ordinal))
@@ -1604,26 +1546,6 @@ internal sealed partial class InMemoryWorkflowProvider :
         }
     }
 
-    private void ApplyInboxTargetPoisonOperations(IEnumerable<InboxTargetPoisonWrite> operations)
-    {
-        foreach (var operation in operations)
-        {
-            foreach (var record in inbox.Values
-                         .Where(record => record.State == InboxRecordState.Received &&
-                             record.Route?.Kind == InboxRouteKinds.Direct &&
-                             record.Route.InstanceId?.Equals(operation.InstanceId) == true)
-                         .ToArray())
-            {
-                inbox[record.EventId] = record with
-                {
-                    State = InboxRecordState.Poisoned,
-                    PoisonCode = operation.Code,
-                    PoisonDetail = operation.Detail
-                };
-            }
-        }
-    }
-
     private static InboxRouteKey CreateInboxRoute(DurableEventEnvelope envelope) =>
         envelope.Route.Kind switch
         {
@@ -1643,10 +1565,8 @@ internal sealed partial class InMemoryWorkflowProvider :
 
     private IEnumerable<InboxRecord> DeliveryRecords() =>
         inbox.Values
-            .Where(record => !string.Equals(
-                record.Envelope?.Route.Kind,
-                InboxRouteKinds.DefinitionFanout,
-                StringComparison.Ordinal))
+            .Where(record => record.Envelope?.Route.Kind != InboxRouteKinds.DefinitionFanout &&
+                !(record.Envelope?.Route.Kind == InboxRouteKinds.Subscriptions && record.Route is null))
             .Concat(definitionFanoutTargets.Values);
 
     private IReadOnlyList<InstanceId> LoadDefinitionFanoutTargetIds(EventId eventId) =>
@@ -1707,6 +1627,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 started.DefinitionId,
                 started.DefinitionVersion,
                 started.InputFingerprint,
+                started.InputSchemaDigest,
                 request))
         {
             conflict = new InboxStartBindingConflict(
@@ -1725,6 +1646,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                  intent.DefinitionId,
                  intent.DefinitionVersion,
                  intent.WorkflowInputFingerprint,
+                 intent.WorkflowInputSchemaDigest,
                  request) ||
              intent.State == InboxStartIntentState.Poisoned))
         {
@@ -1747,7 +1669,9 @@ internal sealed partial class InMemoryWorkflowProvider :
         DefinitionId definitionId,
         DefinitionVersion definitionVersion,
         string inputFingerprint,
+        string? inputSchemaDigest,
         InboxStartOrDeliverAcceptance request) =>
+        inputSchemaDigest == request.Acceptance.Envelope.Route.WorkflowInputSchemaDigest &&
         definitionId.Equals(request.DefinitionId) &&
         definitionVersion.Equals(request.DefinitionVersion) &&
         string.Equals(inputFingerprint, request.WorkflowInputFingerprint, StringComparison.Ordinal);
@@ -1764,6 +1688,7 @@ internal sealed partial class InMemoryWorkflowProvider :
             if (intent.State == InboxStartIntentState.Poisoned ||
                 !intent.DefinitionId.Equals(operation.DefinitionId) ||
                 !intent.DefinitionVersion.Equals(operation.DefinitionVersion) ||
+                intent.WorkflowInputSchemaDigest != operation.InputSchemaDigest ||
                 !string.Equals(intent.WorkflowInputFingerprint, operation.InputFingerprint, StringComparison.Ordinal))
             {
                 return operation.IdempotencyKey;
@@ -1809,6 +1734,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 inbox[pair.Key] = pair.Value with
                 {
                     InstanceId = operation.InstanceId,
+                    Revision = pair.Value.Revision + 1,
                     Route = route
                 };
                 inboxRouteRevisions[route] = CurrentRouteRevision(route) + 1;
@@ -1831,7 +1757,11 @@ internal sealed partial class InMemoryWorkflowProvider :
                      operation.DefinitionId,
                      operation.DefinitionVersion,
                      operation.DefinitionFingerprint,
-                     operation.InputFingerprint));
+                     operation.InputFingerprint)
+                {
+                    InputSchemaDigest = operation.InputSchemaDigest,
+                    ContractDigest = operation.ContractDigest
+                });
         }
     }
 
@@ -1884,7 +1814,7 @@ internal sealed partial class InMemoryWorkflowProvider :
     private static WorkflowProjectionActiveWaitSnapshot CloneActiveWait(
         WorkflowProjectionActiveWaitSnapshot snapshot)
     {
-        return snapshot with { };
+        return snapshot with { Subscription = WorkflowWriteSet.Detach(snapshot.Subscription) };
     }
 
     private static OutboxWrite CloneOutboxWrite(OutboxWrite record)
@@ -1908,7 +1838,7 @@ internal sealed partial class InMemoryWorkflowProvider :
             CreatedAt = state.CreatedAt,
             UpdatedAt = state.UpdatedAt,
             ActiveTimers = state.ActiveTimers.Select(timer => timer with { }).ToArray(),
-            ActiveWaits = state.ActiveWaits.Select(wait => wait with { }).ToArray(),
+            ActiveWaits = state.ActiveWaits.Select(wait => wait with { Subscription = WorkflowWriteSet.Detach(wait.Subscription) }).ToArray(),
             ActiveResourceTickets = state.ActiveResourceTickets.Select(ticket => ticket with { }).ToArray(),
             PendingResumes = state.PendingResumes.Select(pending => pending with
             {
@@ -1970,6 +1900,21 @@ internal sealed partial class InMemoryWorkflowProvider :
         }
     }
 
+    private DateTimeOffset ClaimNow() => InstanceAuthorityClock.TestUtcNow?.Invoke() ?? timeProvider.GetUtcNow();
+
+    private StoredOutboxRecord? CurrentClaim(OutboxRecordId id, int attempt)
+    {
+        WorkerSettlement.Current?.EnsureIncarnation(incarnation);
+        if (attempt <= 0 || !outbox.TryGetValue(id, out var record) ||
+            record.State != OutboxRecordState.Claimed || record.Write.DispatchAttempt != attempt ||
+            !RecoveryRules.CanSettle(record.Write))
+            return null;
+        if (record.ClaimedUntil > ClaimNow()) return record;
+        // Retire the expired lease permanently. A later clock rollback cannot restore it.
+        outbox[id] = record with { ClaimedUntil = null };
+        return null;
+    }
+
     private static bool IsOutboxClaimable(StoredOutboxRecord record, DateTimeOffset claimedAt)
     {
         return record.State is OutboxRecordState.Pending or OutboxRecordState.Retryable ||
@@ -1985,5 +1930,4 @@ internal sealed partial class InMemoryWorkflowProvider :
         }
     }
 
-    private sealed record InMemoryTimerSchedule(TimerScheduleRequest Request, DateTimeOffset? ClaimedUntil);
 }

@@ -102,7 +102,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
         try
         {
-            (execution, state) = MergeAndResume(execution, joinable, state);
+            (execution, state) = await SelectAsync(context, execution,
+                () => MergeAndResume(execution, joinable, state), cancellationToken).ConfigureAwait(false);
             quantumBudget.EndTurn();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

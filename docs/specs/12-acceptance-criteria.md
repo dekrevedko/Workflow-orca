@@ -189,7 +189,7 @@ Closed are distinct from later Stopping cancellation/join.
   deduplicates each retained target independently. [EV-031]
 - **AC-106** *Correlation routing resumes exactly one* — With multiple waiting instances on
   distinct correlations, a correlation route resumes only the unique match. [EV-010/011]
-- **AC-107** *Ambiguous wait registration is rejected* — A second active registration for
+- **AC-107** *Ambiguous wait registration is rejected* — A second active exclusive registration for
   `(DefinitionId, WorkflowEventContract, CorrelationId)`, including inside one instance, throws
   `AmbiguousWaitRegistrationException` before parking or changing the index. [EV-011]
 - **AC-108** *Definition fanout has stable membership* — **[provider]** First acceptance snapshots
@@ -233,7 +233,7 @@ Closed are distinct from later Stopping cancellation/join.
   same result through every certified provider regardless of its default collation.
   [EV-003/020, PR-024]
 - **AC-118** *Route union is exact* — Reflection and fresh-package consumers expose exactly direct,
-  correlation, definition-fanout, and start-or-deliver routes. Start-or-deliver keeps fixed-codec
+  correlation, definition-fanout, subscriptions and start-or-deliver routes. Start-or-deliver keeps fixed-codec
   workflow input and `StartIdempotencyKey` distinct from the event payload and rejects
   incompatible existing bindings before ownership. [EV-010]
 - **AC-119** *Durable Publish is transactional and isolated* — A durable authored `Publish` commits
@@ -313,8 +313,8 @@ Closed are distinct from later Stopping cancellation/join.
 - **AC-314** *Retention-safe cleanup; public purge absent* — **[provider]** Provider cleanup
   never removes active instances, in-flight handling, lease obligations, or required tombstones;
   public `Archive`/`Purge` members and fixtures are absent. [DU-051, PR-022]
-- **AC-315** *Multi-node single mutator* — **[provider, advanced]** With multiple hosts able
-  to process one instance, only one committed execution path succeeds at a time. [DU-060]
+- **AC-315** *Multi-node single mutator* — **[provider]** With multiple hosts able
+  to process one instance, only one live grant authorizes dispatch and commit at a time. [DU-060]
 - **AC-316** *No critical persistence in shutdown hooks* — A host killed before deactivation
   hooks run loses nothing: transitions were committed at safe boundaries. [DU-021]
 
@@ -440,7 +440,7 @@ first-release evidence for AC-512…517.
   ticket/unit set once before branch/item return, merge, or parent resume. Retryable timeout,
   ambiguous submit, or recoverable host loss first retains same operation/token/tickets/capacity
   as `AmbiguousHeld`; no next in-process leased retry overlaps a still-running prior body, host-
-  loss retry may proceed, and success alone does not erase ambiguity. Ambiguous scope exit,
+  loss retry requires CR-018 proof, and success alone does not erase ambiguity. Ambiguous scope exit,
   exhaustion, cancellation, deadline, forced termination, or abandonment transfers to a
   capacity-reserving `Quarantined` state before progression; terminal status alone never frees it.
   Confirmed stop or an end-to-end protected-resource fence then permits exact release once. An isolated
@@ -877,3 +877,49 @@ Each assertion remains a source/package/native obligation, with both retention m
 - **AC-644** A cold process resumes an otherwise undeclared dynamic typed descriptor and rejects a distinct JSON-compatible nominal payload type with the same wire header before codec. Payloadless typed bytes, absent legacy dynamic proof, malformed/unknown tokens and authored-proof conflict fail closed; structural legacy exact-descriptor and no-payload/kernel controls remain. Nominal type rename/assembly compatibility and wire identity are qualified separately. [DR-063]
 - **AC-645** Entered-body failures with zero/positive backoff consume exactly once; inspect journal and reloaded pending state before timer firing, then verify null retry context, stable StepOperationId and next ordinal. Delay/admission/throttle controls retain the resume before eligible consumption; stale/repeated input cannot consume its successor. [DR-064]
 - **AC-646** Actual pre-change codec/provider JSON bytes, positive/negative source controls, exact no-skip/nonzero names and four real PostgreSQL/SQL Server cold-process schedules accompany the tested source/API/package cut. No old-reader/rolling/rename/native/hosted/external approval claim follows from an unexecuted lane or same-session agent review. [DR-065]
+
+## Execution ownership acceptance
+
+- **AC-647** Hold a one-attempt invocation across duplicate wakes and key replay. Require
+  one body, one correct outcome, unrelated progress and no poison or budget charge.
+- **AC-648** [provider] Pause A, transfer at the same version to B, resume A and reject stale writes,
+  releases and receipts for B. Reverse the order and retain A's earlier committed result.
+  Repeat across both relational stores, restart, restore and backward clock movement.
+- **AC-649** Cancel at time 4, expire the step at 5 and the workflow at 6. Check live
+  rollback, takeover, terminal election during cleanup and physical settlement separately.
+  Repeat with prior final failure, scheduled retry, no deadline and forced termination.
+- **AC-650** [provider] Inject loss before and after dispatch, effects, result, receipt and publication.
+  Crash after authorization before entry and expire the attempt or withhold protected
+  evidence. Zero invocations are possible. Compare live, paused and dead workers, protected
+  quarantine and late exact returns.
+- **AC-651** [provider] Race cold FIFO grant with stop and deadline in both orders. Reject stale timer
+  reschedule, claim acknowledgements and releases. Check early wake and sealed shutdown.
+- **AC-652** [provider] Prove grant, control and wake checks with failing negative controls. Run the
+  provider, public, package and load matrix in the ownership verification requirement.
+
+- **AC-653** Commit a retry at time 4, eligible at 5, restart and wait for capacity until
+  time 20. With a three-unit budget no deadline exists before admission. The deadline is 23.
+  Skew local clocks and verify provider time decides durable admission and expiry.
+
+## Typed events and worker eligibility
+
+- **AC-654** Both modes reject input/state role swaps, same-shaped nominal substitutions, changed nested fields and incompatible staged duplicates. Generated and reflection fixtures agree on canonical schema bytes. [CR-080]
+- **AC-655** A losing catalog batch, interrupted install and stale incarnation cannot expose partial handles or decode incompatible state, including a completed workflow, DAG child and rollover. Repeat with two independent hosts and real stores. [DU-080, PR-080]
+- **AC-656** Static and dynamic wire mismatches and changed input schema with equal bytes fail before use. Identical redelivery wins over changed target state. Preserve signal-only access denial and missing metadata controls. [CR-080, EV-071]
+- **AC-657** A worker with only v1 polls first. Verify v2 pending start, cold continuation, inbox and publication survive and an eligible worker completes once. A corrupt publication still fails independently. [DU-081]
+- **AC-658** Prove eligible progress with a long unsupported prefix, a batch of one, an expired owner, and a renamed dynamic reader. Hold an owner beyond the poison threshold. Verify no penalty for contention or absence and no stale release. [DR-080, OB-090]
+- **AC-659** Control-only hosts preserve deadlines, cancellation, wake, exact release and ambiguous reservations across loss. Verify DAG child control and addressed coordinator separation. Ephemeral loses no sibling on failed local readiness. [DR-080]
+- **AC-660** Verify four parked shared recipients and an excluded fifth, both sides of Init including failure and crash, buffered DefinitionFanout, exact invoice exclusivity and an early reply. [EV-070/071]
+- **AC-661** One acceptance routes a pending exclusive reply and independent observers. Redelivery never recaptures membership. Verify overlapping declarations, full targets, empty audiences, changed envelopes and no partial acceptance. [EV-071]
+- **AC-662** Both engines preserve ordered concrete family payloads, one-use access, cause and deadline. Reject forged descriptors. Race cancellation, timeout and duplicate delivery. Test Durable cold rollover. With one long-lived local consumer, settle 4097 events in sequence and admit an unrelated event. Check unresolved protection, bounded deduplication and coordinated eviction followed by fresh admission. [EV-072, DR-081]
+- **AC-663** A reader spanning a match sees the complete prior family wait or consistent successor status, never a fabricated contract, correlation or missing wait. [MG-080]
+- **AC-664** Verify the exact authoring surface, generated reader closure, real broker redelivery through an application adapter, missing dispatcher mapping and independent recipient failure without adding broker dependencies. [EV-060, DR-080, document 17]
+
+## Event dead-letter recovery
+
+- **AC-665** Verify independent copies, unbound early reply, pre-Init fanout, missing reader and contention, bounded failure, successful sibling, failure after committed consumption, broker duplicate and Ephemeral isolation. [DU-082, EV-073]
+- **AC-666** Race a redrive against a new subscriber, full target, timeout, cancellation, rollover, terminal cleanup and a later wait with the same correlation. Prove original WaitId capture, no-next-wait cleanup, single capacity release, shared subscription survival and no retargeting across crash. [PR-081]
+- **AC-667** Race two operators, repeat after lost acknowledgement and reject changed key reuse, stale authority, old incarnation and obsolete generations. Race unbound closure with binding, reject old generation-blind writes and crash either side of the commit. Repeated poison opens a distinct episode. [MG-082, PR-081]
+- **AC-668** Reconcile an uncertain external send, block unproven repeat effects and destination changes, then dispatch a safe original publication after producer completion. Exercise delayed old senders, expired proof, mapping change after scheduling and manual/automatic retry exhaustion across restart. Preserve EventId and exclude internal work. [PR-081, DU-083]
+- **AC-669** Verify bounded scope-safe paging, denied access, permission revocation before retry, payload redaction, audit integrity and separate backlog metrics. No operator commands on public handles or Ephemeral. [MG-081, OB-091]
+- **AC-670** Resolve a failed sibling with another still pending, race purge with redrive and verify retention, duplicate decisions and audit across provider restart and cutover at each supported tier. [DU-082, PR-081]

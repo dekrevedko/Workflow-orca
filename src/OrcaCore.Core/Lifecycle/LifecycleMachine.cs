@@ -22,6 +22,7 @@ internal static class LifecycleMachine
             [new(global::OrcaCore.WorkflowInstanceStatus.Waiting, LifecycleTrigger.Unpark)] = global::OrcaCore.WorkflowInstanceStatus.Running,
             [new(global::OrcaCore.WorkflowInstanceStatus.CancellationRequested, LifecycleTrigger.Cancel)] = global::OrcaCore.WorkflowInstanceStatus.Cancelled,
             [new(global::OrcaCore.WorkflowInstanceStatus.CancellationRequested, LifecycleTrigger.Terminate)] = global::OrcaCore.WorkflowInstanceStatus.Terminated,
+            [new(global::OrcaCore.WorkflowInstanceStatus.CancellationRequested, LifecycleTrigger.Timeout)] = global::OrcaCore.WorkflowInstanceStatus.TimedOut,
             [new(global::OrcaCore.WorkflowInstanceStatus.Running, LifecycleTrigger.Timeout)] = global::OrcaCore.WorkflowInstanceStatus.TimedOut,
             [new(global::OrcaCore.WorkflowInstanceStatus.Waiting, LifecycleTrigger.Timeout)] = global::OrcaCore.WorkflowInstanceStatus.TimedOut
         }.ToFrozenDictionary();

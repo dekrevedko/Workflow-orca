@@ -23,8 +23,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
     {
         var grants = new Dictionary<StepThrottleOwner, DurableStepThrottleLease>();
         try { return await RunSegmentCoreAsync(context, grants, cancellationToken).ConfigureAwait(false); }
+        catch (SelectorStopped stop) { return stop.Result; }
+        catch (SelectorObservationFailed failure)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure.InnerException!).Throw();
+            throw;
+        }
         finally { foreach (var grant in grants.Values) await grant.DisposeAsync().ConfigureAwait(false); }
     }
+
+    private static ValueTask<DateTimeOffset> DecisionTimeAsync(DurableDriverContext context, CancellationToken token) =>
+        context.Processor.DecisionTimeAsync(context.TimeProvider.GetUtcNow(), token);
 
     private async Task<DurableSegmentResult> RunSegmentCoreAsync(
         DurableDriverContext context, Dictionary<StepThrottleOwner, DurableStepThrottleLease> grantedStepThrottles,
@@ -63,7 +72,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
 
         if (execution.WorkflowDeadline is { } workflowDeadline)
         {
-            var now = context.TimeProvider.GetUtcNow();
+            var now = await DecisionTimeAsync(context, cancellationToken).ConfigureAwait(false);
             if (workflowDeadline <= now)
             {
                 QuarantineCapacityReservations(ownedObligations, now);
@@ -122,6 +131,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (execution.WorkflowDeadline is { } end)
+            {
+                var now = await DecisionTimeAsync(context, cancellationToken).ConfigureAwait(false);
+                if (now >= end)
+                {
+                    QuarantineCapacityReservations(ownedObligations, now);
+                    return await TimeoutWorkflowAsync(context, end, currentVersion,
+                        BuildEnvelope(context, execution, state, ownedObligations),
+                        HasQuarantinedCapacity(ownedObligations), now).ConfigureAwait(false);
+                }
+            }
             execution = ReconcileAdmission(execution);
             if (BudgetReached(context, commands, elapsed))
             {
@@ -196,6 +216,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
             }
 
             var resumedEvent = ReadResumedEvent(
+                context.Processor.Definitions?.Contracts?.Set,
                 plan,
                 fiber,
                 ownedObligations,
@@ -231,7 +252,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     }
                     case CompiledInstructionKind.Wait:
                     {
-                        if (instruction.Operation is null ||
+                        if ((instruction.Operation is null && instruction.Subscription is null) ||
                             instruction.EventContract is null ||
                             instruction.WaitMode is not { } waitMode)
                         {
@@ -247,7 +268,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             state,
                             ownedObligations,
                             instruction.EventContract,
-                            ResolveWaitCorrelation(execution, fiber, state, instruction),
+                            instruction.Subscription is not null ? CorrelationId.Create(context.InstanceId.Value.ToString("N")) :
+                            await SelectAsync(context, execution,
+                                () => ResolveWaitCorrelation(execution, fiber, state, instruction), cancellationToken)
+                                .ConfigureAwait(false),
                             waitMode,
                             currentVersion,
                             consumedWaitId,
@@ -283,7 +307,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         var definitionVersion = context.Aggregate.DefinitionVersion ??
                             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
                                 "A durable publish cannot execute before its definition version is available.");
-                        var resolved = ResolvePublish(execution, fiber, state, instruction);
+                        var resolved = await SelectAsync(context, execution,
+                            () => ResolvePublish(execution, fiber, state, instruction), cancellationToken).ConfigureAwait(false);
                         var now = context.TimeProvider.GetUtcNow();
                         var outboundEventId = EventId.Create(Guid.CreateVersion7().ToString());
                         var outbound = new DurableWorkflowOutboundEventData(
@@ -298,7 +323,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             context.InstanceId.Value.ToString(),
                             definitionId.Value.ToString(),
                             definitionVersion.Value,
-                            resolved.Payload);
+                            resolved.Payload,
+                            WorkflowWireSchema.Digest(instruction.PublishPayloadType));
                         // Publication reads causation, but a later business step owns
                         // delivery. Retire the resume here only for a proven terminal tail.
                         var retire = consumedWaitId is not null && IsTerminalPublicationTail(instruction);
@@ -320,10 +346,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 ConsumedResumeWaitIds = retire ? ConsumedWaitIds(consumedWaitId) : [],
                                 OutboxRecords =
                                 [
-                                    new OutboxWrite(
-                                        OutboxRecordId.New(),
-                                        OutboxKinds.WorkflowEvent,
-                                        DurableWorkflowOutboundEventCodec.Encode(outbound))
+                                    DurableWorkflowOutboundEventCodec.Publication(outbound, context.Processor.Definitions)
                                 ]
                             },
                             CancellationToken.None)).ConfigureAwait(false);
@@ -426,8 +449,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     : Conflict(rejected);
                             }
 
-                            var request = NormalizeLeaseRequest(
-                                ResolveLeaseRequest(execution, fiber, instruction, state));
+                            var request = await SelectAsync(context, execution, () => NormalizeLeaseRequest(
+                                ResolveLeaseRequest(execution, fiber, instruction, state)), cancellationToken).ConfigureAwait(false);
                             try
                             {
                                 await context.Processor.ValidateResourcePoolsAsync(request, cancellationToken)
@@ -735,7 +758,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     }
                     case CompiledInstructionKind.If:
                     case CompiledInstructionKind.LoopCheck:
-                        execution = ExecuteConditionInstruction(execution, fiber, instruction, state);
+                        execution = await SelectAsync(context, execution,
+                            () => ExecuteConditionInstruction(execution, fiber, instruction, state), cancellationToken).ConfigureAwait(false);
                         break;
                     case CompiledInstructionKind.IfJoin:
                     case CompiledInstructionKind.LoopBack:
@@ -744,80 +768,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         break;
                     case CompiledInstructionKind.Step:
                     {
-                        if (!fiber.AttemptInFlight)
-                        {
-                            var now = context.TimeProvider.GetUtcNow();
-                            var admittedFiber = fiber with
-                            {
-                                RetryAttempt = fiber.RetryAttempt > 0 ? fiber.RetryAttempt : 1,
-                                TimeoutDeadline = instruction.Policy.Timeout is { } stepTimeout
-                                    ? now.Add(stepTimeout)
-                                    : null,
-                                LogicalOperationKey = fiber.LogicalOperationKey ??
-                                    LogicalOperationKey(execution, fiber, instruction),
-                                AttemptInFlight = true
-                            };
-                            execution = execution with
-                            {
-                                Fibers = new Dictionary<FiberId, FiberRecord>(execution.Fibers)
-                                {
-                                    [fiber.Id] = admittedFiber
-                                },
-                                // A timed admission and its first dispatch share a scheduler turn.
-                                // Rotating here spends a sibling's budget before any author can run.
-                                Scheduler = instruction.Policy.Timeout is not null ? execution.Scheduler : FiberScheduler.CompleteTurn(
-                                    execution.Scheduler,
-                                    fiber.Id,
-                                    requeueSelected: true)
-                            };
-                            var admissionLease = FindActiveScopedLease(admittedFiber, ownedObligations);
-                            // A delayed retry has two different facts to preserve. The wake
-                            // starts its clock, but cannot prove the previous owner returned.
-                            if (fiber.RetryAttempt > 1 && admissionLease?.LeasePhase is "Held" or "ReviewMarked")
-                            {
-                                var prior = context.Processor.Admissions.Inspect(
-                                    AdmissionCoordinate(execution, fiber, instruction, admissionLease), currentVersion);
-                                if (prior == DurableAdmissionWitnesses.Observation.Busy) return LocalAdmissionBusy();
-                                if (prior == DurableAdmissionWitnesses.Observation.Missing)
-                                {
-                                    var index = ownedObligations.IndexOf(admissionLease);
-                                    admissionLease = admissionLease with { LeasePhase = nameof(DurableLeaseObligationPhase.AmbiguousHeld) };
-                                    ownedObligations[index] = admissionLease;
-                                }
-                            }
-                            using var freshAdmission = admissionLease?.LeasePhase is "Held" or "ReviewMarked"
-                                ? context.Processor.Admissions.Begin(AdmissionCoordinate(execution, admittedFiber, instruction, admissionLease), currentVersion)
-                                : null;
-                            if ((admissionLease?.LeasePhase is "Held" or "ReviewMarked") && freshAdmission is null) return LocalAdmissionBusy();
-                            var admitted = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
-                                new DurableYieldCommand(
-                                    CommandId.New(),
-                                    context.InstanceId,
-                                    now,
-                                    $"{instruction.Path}:attempt-admission",
-                                    BuildEnvelope(context, execution, state, ownedObligations))
-                                {
-                                    ExpectedStreamVersion = currentVersion
-                                },
-                                cancellationToken)).ConfigureAwait(false);
-                            if (admitted.Outcome != DurableCommandOutcome.Committed)
-                            {
-                                return Conflict(admitted);
-                            }
-
-                            freshAdmission?.Acknowledge(admitted.StreamVersion);
-                            immediateDispatchPending = freshAdmission is not null;
-                            if (instruction.Policy.Timeout is not null)
-                            {
-                                return DurableSegmentResult.PolicyBoundary with { ImmediateDispatchPending = true };
-                            }
-
-                            currentVersion = admitted.StreamVersion;
-                            commands++;
-                            continue;
-                        }
-
-                        var dispatchLease = FindActiveScopedLease(fiber, ownedObligations);
+                        var dispatchLease = fiber.AttemptInFlight ? FindActiveScopedLease(fiber, ownedObligations) : null;
                         DurableAdmissionWitnesses.Coordinate? dispatchCoordinate = dispatchLease is null ? null
                             : AdmissionCoordinate(execution, fiber, instruction, dispatchLease);
                         // Inspection grants no ownership. Recheck by claiming after taking
@@ -826,22 +777,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             ? context.Processor.Admissions.Inspect(coordinate, currentVersion)
                             : (DurableAdmissionWitnesses.Observation?)null;
                         if (observedAdmission == DurableAdmissionWitnesses.Observation.Busy) return LocalAdmissionBusy();
-                        // Acquire before throttle or checkpoint mutation and hold through outcome commit.
-                        // A second local driver observes a busy instance, never a failed continuation.
-                        using var stepCancellation = context.Processor.TryEnterStep(context.InstanceId, cancellationToken);
-                        if (stepCancellation is null) return LocalAdmissionBusy();
-                        var register = context.Processor.TryEnterActivity;
-                        await using var activity = register is null ? null :
-                            await register(context.InstanceId, stepCancellation.SignalActivity, cancellationToken).ConfigureAwait(false);
-                        if (register is not null && activity is null) return LocalAdmissionBusy();
-                        if (observedAdmission == DurableAdmissionWitnesses.Observation.Missing &&
-                            dispatchLease!.LeasePhase is "Held" or "ReviewMarked")
-                            return await CommitRecoveredAmbiguityAsync(context, execution, fiber, instruction, state,
-                                ownedObligations, dispatchLease, currentVersion, cancellationToken).ConfigureAwait(false);
-                        var expiredBeforeDispatch = fiber.TimeoutDeadline is { } originalDeadline && originalDeadline <= context.TimeProvider.GetUtcNow();
+                        // A pending retry has an ordinal and eligibility instant, but no
+                        // attempt budget until capacity is available. Recovered admissions
+                        // retain their original deadline and can expire without taking a slot.
+                        var expiredBeforeDispatch = fiber.TimeoutDeadline is { } originalDeadline &&
+                            originalDeadline <= await DecisionTimeAsync(context, cancellationToken).ConfigureAwait(false);
                         var stepThrottleOwner = new StepThrottleOwner(context.InstanceId, fiber.Id);
-                        var alreadyGranted = grantedStepThrottles.Remove(stepThrottleOwner, out var stepThrottleLease);
-                        if (!expiredBeforeDispatch && !alreadyGranted && !stepThrottles.TryEnter(instruction.StepType, out stepThrottleLease))
+                        if (!expiredBeforeDispatch &&
+                            !ReserveStepThrottle(instruction, stepThrottleOwner, grantedStepThrottles))
                         {
                             var obligation = StepThrottleObligation(fiber, instruction);
                             var blockedFiber = FiberReducer.Block(
@@ -880,6 +823,98 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             continue;
                         }
 
+                        if (!fiber.AttemptInFlight)
+                        {
+                            var now = await DecisionTimeAsync(context, cancellationToken).ConfigureAwait(false);
+                            if (execution.WorkflowDeadline <= now) continue;
+                            if (fiber.RetryNotBefore > now)
+                                return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
+                                    "Retry eligibility is still pending.", CommittedProgress: commands != 0);
+                            var admittedFiber = fiber with
+                            {
+                                RetryAttempt = fiber.RetryAttempt > 0 ? fiber.RetryAttempt : 1,
+                                RetryNotBefore = null,
+                                TimeoutDeadline = instruction.Policy.Timeout is { } stepTimeout
+                                    ? now.Add(stepTimeout)
+                                    : null,
+                                LogicalOperationKey = fiber.LogicalOperationKey ??
+                                    LogicalOperationKey(execution, fiber, instruction),
+                                AttemptInFlight = true
+                            };
+                            execution = execution with
+                            {
+                                Fibers = new Dictionary<FiberId, FiberRecord>(execution.Fibers)
+                                {
+                                    [fiber.Id] = admittedFiber
+                                },
+                                // A timed admission and its first dispatch share a scheduler turn.
+                                // Rotating here spends a sibling's budget before any author can run.
+                                Scheduler = instruction.Policy.Timeout is not null ? execution.Scheduler : FiberScheduler.CompleteTurn(
+                                    execution.Scheduler,
+                                    fiber.Id,
+                                    requeueSelected: true)
+                            };
+                            var admissionLease = FindActiveScopedLease(admittedFiber, ownedObligations);
+                            // Eligibility alone cannot prove the previous owner returned.
+                            if (fiber.RetryAttempt > 1 && admissionLease?.LeasePhase is "Held" or "ReviewMarked")
+                            {
+                                var prior = context.Processor.Admissions.Inspect(
+                                    AdmissionCoordinate(execution, fiber, instruction, admissionLease), currentVersion);
+                                if (prior == DurableAdmissionWitnesses.Observation.Busy) return LocalAdmissionBusy();
+                                if (prior == DurableAdmissionWitnesses.Observation.Missing)
+                                {
+                                    var index = ownedObligations.IndexOf(admissionLease);
+                                    admissionLease = admissionLease with { LeasePhase = nameof(DurableLeaseObligationPhase.AmbiguousHeld) };
+                                    ownedObligations[index] = admissionLease;
+                                }
+                            }
+                            using var freshAdmission = admissionLease?.LeasePhase is "Held" or "ReviewMarked"
+                                ? context.Processor.Admissions.Begin(AdmissionCoordinate(execution, admittedFiber, instruction, admissionLease), currentVersion)
+                                : null;
+                            if ((admissionLease?.LeasePhase is "Held" or "ReviewMarked") && freshAdmission is null) return LocalAdmissionBusy();
+                            var admitted = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
+                                new DurableYieldCommand(
+                                    CommandId.New(),
+                                    context.InstanceId,
+                                    now,
+                                    $"{instruction.Path}:attempt-admission",
+                                    BuildEnvelope(context, execution, state, ownedObligations))
+                                {
+                                    ExpectedStreamVersion = currentVersion
+                                },
+                                cancellationToken)).ConfigureAwait(false);
+                            if (admitted.Outcome != DurableCommandOutcome.Committed)
+                            {
+                                return Conflict(admitted);
+                            }
+
+                            freshAdmission?.Acknowledge(admitted.StreamVersion);
+                            immediateDispatchPending = freshAdmission is not null;
+                            if (instruction.Policy.Timeout is not null &&
+                                (!stepThrottles.IsConfigured(instruction.StepType) || BudgetReached(context, commands + 1, elapsed)))
+                            {
+                                return DurableSegmentResult.PolicyBoundary with { ImmediateDispatchPending = true };
+                            }
+
+                            currentVersion = admitted.StreamVersion;
+                            commands++;
+                            continue;
+                        }
+
+                        // Acquire before dispatch and hold through outcome commit.
+                        // A second local driver observes a busy instance, never a failed continuation.
+                        using var stepCancellation = context.Processor.TryEnterStep(context.InstanceId, cancellationToken);
+                        if (stepCancellation is null) return LocalAdmissionBusy();
+                        var register = context.Processor.Runtime.Authority is null
+                            ? context.Processor.TryEnterActivity : null;
+                        await using var activity = register is null ? null :
+                            await register(context.InstanceId, stepCancellation.SignalActivity, cancellationToken).ConfigureAwait(false);
+                        if (register is not null && activity is null) return LocalAdmissionBusy();
+                        if (observedAdmission == DurableAdmissionWitnesses.Observation.Missing &&
+                            dispatchLease!.LeasePhase is "Held" or "ReviewMarked")
+                            return await CommitRecoveredAmbiguityAsync(context, execution, fiber, instruction, state,
+                                ownedObligations, dispatchLease, currentVersion, cancellationToken).ConfigureAwait(false);
+                        grantedStepThrottles.Remove(stepThrottleOwner, out var stepThrottleLease);
                         await using var ownedStepThrottleLease = stepThrottleLease;
                         DurableAdmissionWitnesses.Claim? dispatchClaim = null;
                         if (dispatchCoordinate is { } claimedCoordinate)
@@ -947,6 +982,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 : Conflict(cancelled);
                         }
 
+                        using var decisionScope = DurableInstanceOwner.For(context.InstanceId)?
+                            .Deciding(stepCancellation.Dispatch, executed.StepExpired);
                         var result = executed.Result;
                         var stepOperationId = StepOperationId.Parse(
                             fiber.LogicalOperationKey ?? LogicalOperationKey(execution, fiber, instruction));
@@ -1020,24 +1057,18 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     IsRetryEligible(failed.Error))
                                 {
                                     var nextAttempt = checked(attempt + 1);
-                                    var retryAdmissionAt = context.TimeProvider.GetUtcNow()
-                                        .Add(retry.Backoff);
-                                    // A delayed retry is eligible at RetryNotBefore. Its attempt clock
-                                    // starts only when admitted after the wake. Previously admitted
-                                    // attempts keep their persisted absolute deadline on recovery.
-                                    var deferAdmission = retry.Backoff > TimeSpan.Zero && instruction.Policy.Timeout is not null;
+                                    var failedAt = await DecisionTimeAsync(context, commitCancellationToken).ConfigureAwait(false);
+                                    var retryAdmissionAt = failedAt.Add(retry.Backoff);
+                                    // Even a zero-backoff retry may have to wait for the previous
+                                    // physical invocation to release its throttle slot.
                                     var retryFiber = ClearResume(fiber) with
                                     {
                                         RetryAttempt = nextAttempt,
-                                        RetryNotBefore = retry.Backoff > TimeSpan.Zero
-                                            ? retryAdmissionAt
-                                            : null,
+                                        RetryNotBefore = retryAdmissionAt,
                                         LogicalOperationKey = fiber.LogicalOperationKey ??
                                             LogicalOperationKey(execution, fiber, instruction),
-                                        AttemptInFlight = !deferAdmission,
-                                        TimeoutDeadline = !deferAdmission && instruction.Policy.Timeout is { } retryTimeout
-                                            ? retryAdmissionAt.Add(retryTimeout)
-                                            : null
+                                        AttemptInFlight = false,
+                                        TimeoutDeadline = null
                                     };
                                     RemoveConsumedObligation(ownedObligations, consumedWaitId);
                                     var retryLease = FindActiveScopedLease(retryFiber, ownedObligations);
@@ -1186,7 +1217,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     }
                     case CompiledInstructionKind.StartScope:
                     {
-                        execution = StartScope(execution, fiber, instruction, state);
+                        execution = await SelectAsync(context, execution,
+                            () => StartScope(execution, fiber, instruction, state), cancellationToken).ConfigureAwait(false);
                         var started = await CommitScopeStartAsync(
                             context, execution, state, ownedObligations, instruction, currentVersion, cancellationToken)
                             .ConfigureAwait(false);

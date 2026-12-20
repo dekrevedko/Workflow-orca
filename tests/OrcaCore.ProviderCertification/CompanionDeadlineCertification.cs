@@ -55,7 +55,7 @@ public static class CompanionDeadlineCertification
                     Pools = [DurableResourcePoolDefinition.Create(Pool, 1, TimeSpan.FromHours(1))]
                 }
             }).AddWorkflow(definition);
-            return services.BuildServiceProvider();
+            return BuildWithClock(services, clock);
         }
         DurableDefinitionHandle<int, string> Bind(IServiceProvider services) =>
             services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference);
@@ -103,7 +103,7 @@ public static class CompanionDeadlineCertification
         {
             clock.Advance(workflowLimit);
             Assert.Null(api.ObserveTerminal());
-            await FireOnlyDueAsync(replacement, workflowTimer, clock.Now, token);
+            await FireOnlyDueAsync(replacement, workflowTimer, token);
             await DriveUntilAsync(replacement, instance, async () => (await reopened.GetSnapshotAsync(token)).Status == WorkflowInstanceStatus.TimedOut, token);
             var timedOut = Assert.Single((await HistoryAsync(replacement, instance, token)).OfType<WorkflowTerminalEvent>());
             Assert.Equal(WorkflowInstanceStatus.TimedOut, timedOut.Status);
@@ -129,7 +129,7 @@ public static class CompanionDeadlineCertification
             Assert.NotNull(retry);
             Assert.Equal(new State(null, null, null), await reopened.GetStateAsync<State>(token));
             clock.Advance(Backoff);
-            await FireOnlyDueAsync(replacement, retry.TimerId, clock.Now, token);
+            await FireOnlyDueAsync(replacement, retry.TimerId, token);
             await DriveUntilAsync(replacement, instance, async () => (await reopened.GetSnapshotAsync(token)).ActiveWaits.Count == 1, token);
             Assert.Equal(2, api.Attempts.Count);
             var retried = api.Attempts[1];
@@ -163,14 +163,14 @@ public static class CompanionDeadlineCertification
     private static async Task<DurableExecutionEnvelopeV2> CheckpointAsync(IWorkflowEventStore events, InstanceId instance, CancellationToken token) =>
         DurableExecutionEnvelopeV2.Deserialize((await events.LoadCheckpointAsync(instance, token)).Value.Payload);
 
-    private static async Task FireOnlyDueAsync(IServiceProvider services, TimerId expected, DateTimeOffset now, CancellationToken token)
+    private static async Task FireOnlyDueAsync(IServiceProvider services, TimerId expected, CancellationToken token)
     {
         var timers = services.GetRequiredService<ITimerScheduler>();
-        var due = Assert.Single(await timers.ClaimDueAsync(new TimerClaimRequest(now, 10, now, TimeSpan.FromMinutes(1)), token));
-        Assert.Equal(expected, due.TimerId);
-        var fired = await services.GetRequiredService<DurableCommandProcessor>().ProcessAsync(due, token);
+        var due = Assert.Single(await DurableTimerDelivery.ClaimAsync(timers, 10, TimeSpan.FromMinutes(1), token));
+        Assert.Equal(expected, due.Command.TimerId);
+        var fired = await services.GetRequiredService<DurableCommandProcessor>().ProcessAsync(due.Command, token);
         Assert.Equal(DurableCommandOutcome.Committed, fired.Outcome);
-        await timers.CompleteAsync(due.TimerId, token);
+        Assert.True(await due.CompleteAsync(token));
     }
 
     private static ValueTask<WorkflowEventAcceptanceResult> PublishAsync(IServiceProvider services, JobApi api, InstanceId instance,

@@ -6,13 +6,15 @@ $repo=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 if ((Get-Location).Path -cne $repo) { throw 'Run qualification from the repository root.' }
 $revision=Assert-EphemeralRepositoryClean $repo
 $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,$repo))
-$registry=Get-Content (Join-Path $repo 'verification/tla/durable-coverage/probes/D03/runtime-suites.json') -Raw | ConvertFrom-Json
-$expectedSuites=@{InMemory=26;PostgreSQL=20;SQLServer=20;Recovery=30}
+$registry=(& python (Join-Path $repo 'verification/tla/durable-coverage/probes/ownership_inventory.py') --suites D03) | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw 'Current suite inventory validation failed.' }
+$expectedSuites=@{InMemory=26;PostgreSQL=20;SQLServer=20;Recovery=35}
 if ($registry.schemaVersion -ne 1 -or @($registry.suites).Count -ne 4 -or @($registry.suites.id | Sort-Object -Unique).Count -ne 4) { throw 'Exact four-suite runtime registry required.' }
 foreach($suite in $registry.suites){if(!$expectedSuites.ContainsKey([string]$suite.id) -or $expectedSuites[$suite.id] -ne $suite.count){throw 'Unknown/changed required backend or case count'}}
 $commands=@();$results=@()
 foreach ($suite in $registry.suites) {
-    $expectation=Get-Content (Join-Path $repo $suite.expectation) -Raw | ConvertFrom-Json
+    $expectation = (& python (Join-Path $repo 'verification/tla/durable-coverage/probes/ownership_inventory.py') $suite.expectation) | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0) { throw 'Current source inventory validation failed.' }
     if ($expectation.schemaVersion -ne 1 -or @($expectation.names).Count -ne $suite.count -or $expectation.expectedCount -ne $suite.count) { throw 'Wrong exact case inventory.' }
     $text=[IO.File]::ReadAllText((Join-Path $repo $expectation.sourceTestPath)).Replace("`r`n","`n").Replace("`r","`n")
     $hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text))).ToLowerInvariant()
@@ -34,7 +36,7 @@ foreach ($suite in $registry.suites) {
     $commands+=[ordered]@{suite=$suite.id;stage='test';arguments=$arguments;nativeExit=$code}
     $summary=Assert-EphemeralTrx (Join-Path $directory 'runtime.trx') ([string[]]$expectation.names) $code
     if($summary.total -ne $suite.count -or $summary.extraPassed -ne 0){throw 'Exact suite count required; extra passing rows are not accepted'}
-    $results+=[ordered]@{id=$suite.id;passed=$summary.passed;expectation=$suite.expectation;expectationSha256=(Get-FileHash (Join-Path $repo $suite.expectation)).Hash.ToLowerInvariant();trxSha256=(Get-FileHash (Join-Path $directory 'runtime.trx')).Hash.ToLowerInvariant()}
+    $results+=[ordered]@{id=$suite.id;passed=$summary.passed;expectation=$suite.expectation;expectationSha256=(Get-FileHash (Join-Path $repo $suite.expectation)).Hash.ToLowerInvariant();successorSha256=$expectation.successorSha256;trxSha256=(Get-FileHash (Join-Path $directory 'runtime.trx')).Hash.ToLowerInvariant()}
     Write-Output "$($suite.id) passed its exact$($suite.count) names, with no skipped/empty credit."
 }
 if ((Assert-EphemeralRepositoryClean $repo) -cne $revision) { throw 'Frozen qualification source changed.' }

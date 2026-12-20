@@ -71,11 +71,11 @@ public static class CompanionReplayCertification
             Assert.Equal(instance, handle.InstanceId);
             clock.Advance(RetryDelay);
             var timers = replacement.GetRequiredService<ITimerScheduler>();
-            var due = Assert.Single(await timers.ClaimDueAsync(new TimerClaimRequest(clock.Now, 10, clock.Now, TimeSpan.FromMinutes(1)), token));
-            Assert.Equal(retry, due.TimerId);
-            var outcome = await replacement.GetRequiredService<DurableCommandProcessor>().ProcessAsync(due, token);
+            var due = Assert.Single(await DurableTimerDelivery.ClaimAsync(timers, 10, TimeSpan.FromMinutes(1), token));
+            Assert.Equal(retry, due.Command.TimerId);
+            var outcome = await replacement.GetRequiredService<DurableCommandProcessor>().ProcessAsync(due.Command, token);
             Assert.Equal(DurableCommandOutcome.Committed, outcome.Outcome);
-            await timers.CompleteAsync(due.TimerId, token);
+            Assert.True(await due.CompleteAsync(token));
 
             if (!early)
             {
@@ -133,7 +133,7 @@ public static class CompanionReplayCertification
         Assert.Equal(oldTicket, Assert.Single(release.ReleasedTickets));
         Assert.Equal(confirmation, release.ConfirmationId);
         await DriveUntilAsync(next, instance, async () => jobs.Created.Count == 2 &&
-            (await reopened.GetSnapshotAsync(token)).ActiveWaits.Any(wait => wait.CorrelationId.Equals(CorrelationId.Create(jobs.Created[1].Uid))),
+            (await reopened.GetSnapshotAsync(token)).ActiveWaits.Any(wait => wait.CorrelationId?.Equals(CorrelationId.Create(jobs.Created[1].Uid)) == true),
             token);
 
         Assert.Equal(3, jobs.Attempts.Count);
@@ -185,7 +185,17 @@ public static class CompanionReplayCertification
                 Pools = [DurableResourcePoolDefinition.Create(Pool, 1, TimeSpan.FromHours(1))]
             }
         }).AddWorkflow(definition);
-        return services.BuildServiceProvider();
+        return BuildWithClock(services, clock);
+    }
+
+    internal static ServiceProvider BuildWithClock(IServiceCollection services, Clock clock)
+    {
+        var provider = services.BuildServiceProvider();
+        // The provider decides deadlines and claim expiry from the first grant.
+        // Follow the same test clock across every initial and replacement host.
+        var scheduler = (IFencedTimerScheduler)provider.GetRequiredService<ITimerScheduler>();
+        scheduler.InstanceAuthorityClock.TestUtcNow = () => clock.Now;
+        return provider;
     }
 
     private static DurableDefinitionHandle<int, int> Definition(IServiceProvider provider, DurableWorkflowDefinition<int, int> definition) =>
@@ -217,8 +227,9 @@ public static class CompanionReplayCertification
     {
         var services = createProvider();
         services.AddSingleton<TimeProvider>(clock.TimeProvider);
+        services.AddOrcaCoreEventReader(Status);
         services.AddOrcaCoreDurableEventIngress();
-        await using var watcher = services.BuildServiceProvider();
+        await using var watcher = BuildWithClock(services, clock);
         var id = EventId.Create($"completed-{job.Uid}");
         var report = WorkflowInboundEvent<TerminalReport>.Create(Status, id, CorrelationId.Create(job.Uid), null,
             job.CompletedAt!.Value, new WorkflowEventRoute.Direct(instance), new(job.Uid, job.Operation, job.Protection));

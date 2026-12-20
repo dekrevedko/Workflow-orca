@@ -1,5 +1,6 @@
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Hosting;
+using OrcaCore.Core.Compilation;
 using OrcaCore.Engine.Ephemeral.Diagnostics;
 
 namespace OrcaCore.Engine.Ephemeral.Execution;
@@ -27,6 +28,7 @@ internal sealed class EphemeralInstanceLifetime(InstanceId instanceId)
     private int pins;
     private int owned = 1; // The provisional start owns publication until acceptance or definitive abort.
     private bool startPending = true;
+    private List<WorkflowContractSet.WaitRegistration>? provisionalReaders;
     private bool accepted;
     private bool aborting;
     private bool terminal;
@@ -36,6 +38,7 @@ internal sealed class EphemeralInstanceLifetime(InstanceId instanceId)
     private EphemeralHostLifetime.Lease? activeOwner;
 
     internal InstanceId InstanceId => instanceId;
+    internal DateTimeOffset? WorkflowDeadline { get; set; }
     internal bool IsAccepted { get { lock (gate) return accepted; } }
     internal bool IsPhysicallySettled { get { lock (gate) return accepted && terminal && owned == 0 && !retired; } }
     internal bool IsEligible { get { lock (gate) return IsPhysicallySettled && pins == 0; } }
@@ -122,6 +125,16 @@ internal sealed class EphemeralInstanceLifetime(InstanceId instanceId)
         }
     }
 
+    internal void PublishReader(WorkflowContractSet.WaitRegistration registration)
+    {
+        lock (gate)
+        {
+            if (accepted) registration.Commit();
+            else if (startPending && !aborting)
+                (provisionalReaders ??= []).Add(registration.Transfer());
+        }
+    }
+
     internal bool TryAccept(CancellationToken callerToken)
     {
         TaskCompletionSource? completed;
@@ -131,6 +144,11 @@ internal sealed class EphemeralInstanceLifetime(InstanceId instanceId)
             if (retired || host?.IsStopping == true) return false;
             if (!startPending) return accepted;
             if (aborting || callerToken.IsCancellationRequested) return false;
+            if (provisionalReaders is not null)
+            {
+                foreach (var reader in provisionalReaders) reader.Commit();
+                provisionalReaders = null;
+            }
             accepted = true;
             startPending = false;
             owned--;
@@ -175,6 +193,11 @@ internal sealed class EphemeralInstanceLifetime(InstanceId instanceId)
         {
             if (!startPending) return;
             if (!terminal) throw new InvalidOperationException("Abort requires the owning-lane terminal fence.");
+            if (provisionalReaders is not null)
+            {
+                foreach (var reader in provisionalReaders) reader.Dispose();
+                provisionalReaders = null;
+            }
             startPending = false;
             publication = provisionalOwner;
             provisionalOwner = null;
@@ -279,6 +302,29 @@ internal sealed class EphemeralInstanceLifetime(InstanceId instanceId)
         {
             private CancellationScope? owner = scope;
             public void Dispose() => Interlocked.Exchange(ref owner, null)?.Release();
+        }
+    }
+
+    // The reader can publish a provisional shutdown fence immediately. The
+    // start caller still owns the original invocation's return and any unrelated
+    // cancellation error. Join it outside the reader, before deciding the start.
+    internal Task ProvisionalReturn { get; private set; } = Task.CompletedTask;
+
+    internal void ObserveFencedInvocation(Task physical, CancellationToken executionToken)
+    {
+        if (!IsAccepted && host?.IsStopping == true)
+            ProvisionalReturn = ObserveAsync(propagateCancellation: true);
+        else
+            _ = ObserveAsync(propagateCancellation: false);
+
+        async Task ObserveAsync(bool propagateCancellation)
+        {
+            try { await physical.ConfigureAwait(false); }
+            catch (OperationCanceledException error) when (propagateCancellation && !IsStoppingCancellation(error, executionToken))
+            {
+                throw;
+            }
+            catch (Exception) { /* Fenced work cannot replace the elected outcome. */ }
         }
     }
 

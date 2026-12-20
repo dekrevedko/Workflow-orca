@@ -54,6 +54,11 @@ internal sealed record DurableAggregateState
     /// </summary>
     internal string? StartInputContentType { get; init; }
 
+    internal string? StartInputSchemaDigest { get; init; }
+    internal string? StartContractDigest { get; init; }
+    internal DateTimeOffset? StartWorkflowDeadline { get; init; }
+    internal string? StartPlanFingerprint { get; init; }
+
     /// <summary>
     /// Gets the serialized start input; restored only by replaying the start fact.
     /// </summary>

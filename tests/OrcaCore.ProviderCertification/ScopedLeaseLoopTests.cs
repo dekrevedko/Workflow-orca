@@ -89,6 +89,60 @@ public sealed class ScopedLeaseLoopTests
         Assert.Empty(settled.QueuedWaiters);
     }
 
+    [Fact]
+    public async Task UntimedRetryOnSameWorkerRetainsCleanLeaseAndReleasesCapacity()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var pool = ResourcePoolName.Create("untimed-retry");
+        var definition = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(_ => 0)
+            .AcquireResources(ResourceLeaseRequest.Create(ResourceLeaseRequirement.Require(pool)),
+                lease => lease.Then<RetryOnce>().WithRetry(2))
+            .End(state => state.Value).Build();
+        var registrations = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider();
+        var step = new RetryOnce();
+        registrations.AddSingleton(step);
+        registrations.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
+        {
+            StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [] },
+            ResourcePools = new()
+            {
+                PartitionId = ResourceGovernancePartitionId.Create("untimed-retry"),
+                Pools = [DurableResourcePoolDefinition.Create(pool, 1, TimeSpan.FromHours(1))]
+            }
+        }).AddWorkflow(definition);
+        await using var services = registrations.BuildServiceProvider();
+        var facade = services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference);
+        var run = (await facade.StartOrGetAsync(0, StartIdempotencyKey.Create("untimed"), token)).GetHandleOrThrow();
+        var runtime = services.GetRequiredService<DurableWorkflowRuntime>();
+        for (var i = 0; i < 12 && (await run.GetSnapshotAsync(token)).Status != WorkflowInstanceStatus.Completed; i++)
+            await runtime.DriveAsync(run.InstanceId, token);
+
+        Assert.Equal([1, 2], step.Attempts);
+        Assert.Single(step.Tokens.Distinct());
+        Assert.Equal(WorkflowInstanceStatus.Completed, (await run.GetSnapshotAsync(token)).Status);
+        Assert.Equal(2, await run.WaitForOutputAsync(token));
+        var settled = (await services.GetRequiredService<IResourcePoolStore>().GetPoolAsync(pool.Value, token)).Value;
+        Assert.Empty(settled.HeldTickets);
+        Assert.Empty(settled.QueuedWaiters);
+    }
+
+    private sealed class RetryOnce : IStep<int>
+    {
+        public List<int> Attempts { get; } = [];
+        public List<LeaseProtectionToken> Tokens { get; } = [];
+
+        public ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken cancellationToken)
+        {
+            Attempts.Add(context.Execution.AttemptNumber);
+            Tokens.Add(context.ResourceLease!.ProtectionToken);
+            if (context.Execution.AttemptNumber == 1)
+                throw new InvalidOperationException("Transaction rolled back.");
+            context.ReplaceState(context.Execution.AttemptNumber);
+            return ValueTask.FromResult<StepResult>(new StepResult.Completed());
+        }
+    }
+
     private sealed class Increment(bool ambiguous, Clock clock) : IStep<int>
     {
         public ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken cancellationToken)

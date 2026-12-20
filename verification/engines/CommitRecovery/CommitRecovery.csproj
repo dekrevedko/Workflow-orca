@@ -12,6 +12,8 @@
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Npgsql" />
+    <ProjectReference Include="../../../tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj"
+                      ExcludeAssets="build;buildTransitive" />
     <ProjectReference Include="../../../src/OrcaCore.Engine.Durable/OrcaCore.Engine.Durable.csproj" />
     <ProjectReference Include="../../../src/OrcaCore.Providers.InMemory/OrcaCore.Providers.InMemory.csproj" />
     <ProjectReference Include="../../../src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj" />

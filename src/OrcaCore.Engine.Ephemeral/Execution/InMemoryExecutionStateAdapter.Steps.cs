@@ -15,9 +15,20 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         CompiledInstruction instruction,
         WorkflowInstance<TState> instance,
         WorkflowEventContract eventContract,
-        CorrelationId correlationId,
+        CorrelationId? correlationId,
         CancellationToken cancellationToken)
     {
+        ContractMismatch? mismatch = null;
+        using var registration = contracts?.PrepareWait(eventContract, out mismatch);
+        if (mismatch is not null)
+        {
+            var error = global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter
+                .DefinitionException(mismatch.Diagnostic);
+            if (!instance.Lifetime.IsAccepted) throw error;
+            FailExecutionBoundary(state, fiber, instruction, instance, error);
+            return activeExecution!;
+        }
+
         var advanced = Advance(plan, state, fiber, instruction);
         var advancedFiber = advanced.Fibers[fiber.Id];
         if (instance.Status == global::OrcaCore.WorkflowInstanceStatus.Running)
@@ -41,7 +52,8 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
                 deadline,
                 (matched, resumeToken) => ResumeFiberAsync(fiber.Id, runtimeWait!, matched, resumeToken),
                 fiber.Id,
-                fiber.OwningScopeId);
+                fiber.OwningScopeId,
+                instruction.Subscription);
         }
         catch (AmbiguousWaitRegistrationException exception) when (instance.Lifetime.IsAccepted)
         {
@@ -81,6 +93,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
                 fiber.Id,
                 requeueSelected: false)
         };
+        if (registration is not null) instance.Lifetime.PublishReader(registration);
         await instance.MatchPendingEventAsync(
             runtimeWait,
             timeProvider.GetUtcNow(),
@@ -93,7 +106,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         RuntimeWaitRecord wait,
         CompiledInstruction instruction,
         WorkflowEventContract eventContract,
-        CorrelationId correlationId,
+        CorrelationId? correlationId,
         CancellationToken cancellationToken)
     {
         var execution = activeExecution ??
@@ -107,9 +120,10 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
             return;
         }
 
-        var exception = global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WaitTimeout(
-            eventContract,
-            correlationId);
+        var exception = wait.Subscription is { } subscription
+            ? global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WaitTimeout(subscription.Name, correlationId)
+            : global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WaitTimeout(
+                eventContract, correlationId!);
         var failure = CreateFiberFailure(execution, fiber, instruction, exception);
         var failedExecution = fiber.OwningScopeId is { } owner
             ? execution.Scopes[owner].Kind == CompiledScopeKind.ForEach

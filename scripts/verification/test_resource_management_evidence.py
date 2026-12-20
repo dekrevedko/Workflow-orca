@@ -57,9 +57,14 @@ def verify_admission_and_age(directory, *, read_only=False):
         age = facts('QuarantineAge'); times = [p for p in age if p.get('phase') == 'R07-Q-time-native-discriminator']
         assert len(times) == 3 and {p['legacyMode'] for p in times} == {None, 'absent', 'explicit-null'}
         witnesses = [p for p in age if p.get('phase') == 'R07-first-Q-native-entry-witness']; assert len(witnesses) == 3
+        parked = [v for v in age if v.get('phase') == 'R07-Q-unbound-parked']
+        assert len(parked) == 1, '[R07.UnboundPark]'
         for p, witness in zip(times, witnesses):
             assert p['enteredAt'] == p['firstTime'] == '2030-01-01T00:00:30+00:00' and p['parentUpdatedAt'] == '2030-01-01T00:05:30+00:00'
-            assert p['entryW'] == 8 and p['parentW'] == (13 if p['legacyMode'] is None else 14) and p['G'] == 6
+            # The old writer arm adds a real VersionBinding park and a fixture-only
+            # operator migration between the raw historical checkpoint and parent.
+            parent_w = {None: 13, 'absent': 16, 'explicit-null': 14}
+            assert p['entryW'] == 8 and p['parentW'] == parent_w[p['legacyMode']] and p['G'] == 6
             assert p['existingTime'] == p['coldTime'] == (p['enteredAt'] if p['legacyMode'] is None else None)
             assert (p['OwnerCalls'], p['RivalCalls'], p['LiveCalls'], p['MergeCalls'], p['AfterMergeCalls']) == (1, 0, 0, 1, 1)
             assert (witness['entryAt'], witness['entryW']) == (p['enteredAt'], p['entryW'])
@@ -88,6 +93,19 @@ def verify_admission_and_age(directory, *, read_only=False):
                 raw_legacy = selected('R07-Q-legacy-before-parent-' + p['legacyMode'] + '-raw-native')
                 obligation = next(v for v in json.loads(raw_legacy['workflow'])['ownedObligations'] if v.get('protectionToken') == token)
                 assert obligation.get('leaseQuarantinedAt') is None and ('leaseQuarantinedAt' in obligation) is (p['legacyMode'] == 'explicit-null')
+
+            if p['legacyMode'] == 'absent':
+                assert parked[0] == dict(phase='R07-Q-unbound-parked', InstanceId=instance, checkpointW=9, W=10,
+                    reason='VersionBinding', OwnerCalls=1, LiveCalls=0, MergeCalls=0, AfterMergeCalls=0), '[R07.UnboundPark]'
+                rebound = selected('R07-Q-rebound-before-parent-raw-native')
+                assert rebound['W'] == rebound['checkpointW'] == 11 and rebound['G'] == p['G'], '[R07.ReboundHead]'
+                original = json.loads(selected('R07-Q-time-before-parent-progress-raw-native')['workflow'])
+                lease, = original['ownedObligations']
+                assert lease['protectionToken'] == token and lease.pop('leaseQuarantinedAt') == p['enteredAt']
+                assert json.loads(rebound['workflow']) == original, '[R07.ExactRebound]'
+                for phase in ['R07-Q-time-after-parent-existing-root', 'R07-Q-time-after-parent-cold-root']:
+                    parent = json.loads(selected(phase + '-raw-native')['workflow'])
+                    assert parent['planBinding'] == original['planBinding'], '[R07.ReboundParentBinding]'
 
         summaries.append({'provider': provider, 'independentB2': proof['Position'], 'workflowBeforeG': proof['WorkflowVersion'], 'ageDiscriminators': times})
     write_proof(directory / 'admission-age-proofs.json', summaries, read_only)

@@ -9,6 +9,10 @@ namespace OrcaCore.Abstractions.Providers;
 /// </summary>
 public static class EventStoreConflict
 {
+    internal static Result<AppendEventsResult> WaitContractMismatch() =>
+        Result<AppendEventsResult>.Failure(new WorkflowConcurrencyException(
+            "The event contract bound by another registration differs from this wait."));
+
     /// <summary>
     /// Creates an expected-version mismatch result.
     /// </summary>

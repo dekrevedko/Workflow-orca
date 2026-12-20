@@ -409,11 +409,14 @@ public sealed class DurableOutputObservationTests : IDisposable
         services.AddLogging();
         services.AddSingleton<TimeProvider>(clock);
         services.AddOrcaCoreInMemoryDurableProvider();
-        services.AddSingleton(storage.GetRequiredService<IWorkflowEventStore>());
+        var shared = storage.GetRequiredService<IWorkflowEventStore>();
+        services.AddSingleton(shared.GetType(), shared);
+        services.AddSingleton(shared);
         services.AddSingleton(storage.GetRequiredService<IWorkflowInboxStore>());
         services.AddSingleton(storage.GetRequiredService<IWorkflowOutboxStore>());
         services.AddSingleton(storage.GetRequiredService<IWorkflowStartIdempotencyStore>());
         services.AddSingleton(projections);
+        services.AddOrcaCoreEventReader(approval);
         services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
         {
             StructuredExecution = new StructuredExecutionHostOptions

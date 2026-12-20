@@ -1,4 +1,4 @@
-namespace OrcaCore.Engine.Durable.Internal;
+namespace OrcaCore.Abstractions.Providers;
 
 internal static class DurableInboxPoisonCodes
 {
@@ -14,6 +14,5 @@ internal static class DurableInboxPoisonCodes
     internal const string StartTargetMissing = "start-target-missing";
     internal const string StartTargetTerminal = "start-target-terminal";
     internal const string StartIntentInvalid = "start-intent-invalid";
-    internal const string StartDefinitionVersionUnavailable = "start-definition-version-unavailable";
     internal const string StartBindingIncompatible = "start-binding-incompatible";
 }

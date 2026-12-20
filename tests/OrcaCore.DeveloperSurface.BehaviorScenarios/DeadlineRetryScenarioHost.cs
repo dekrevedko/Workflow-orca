@@ -2,6 +2,7 @@ using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.DeveloperSurface.BehaviorContracts;
+using OrcaCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace OrcaCore.DeveloperSurface.BehaviorScenarios;
@@ -114,6 +115,19 @@ public static class DeadlineRetryScenarioHost
             "Resume",
             CorrelationId.Create("deadline"),
             cancellationToken: CancellationToken.None);
+        // Inbox acceptance may defer delivery. This fixture has no hosted pump,
+        // so give the replacement an explicit recovery turn on the same key.
+        var resumed = await replacement.StartOrGetAsync<string, ScenarioState>(
+            "deadline-replacement",
+            definition.DefinitionId,
+            definition.DefinitionVersion,
+            "input",
+            CancellationToken.None);
+        if (!resumed.InstanceId.Equals(started.InstanceId))
+        {
+            throw new InvalidOperationException("The recovery turn opened a different instance.");
+        }
+
         var definitionHandle = DurableFacadeScenarioAdapter.Register(
             replacement,
             definition);
@@ -533,7 +547,10 @@ public static class DeadlineRetryScenarioHost
             store,
             timeProvider,
             configureServices: services =>
-                services.AddTransient<ProbeStep>(_ => new ProbeStep(probe)));
+            {
+                services.AddOrcaCoreEventReader(WorkflowEventContract.Create(EventName.Create("Resume"), EventContractVersion.Initial));
+                services.AddTransient<ProbeStep>(_ => new ProbeStep(probe));
+            });
         runtime.Register(definition);
         return runtime;
     }

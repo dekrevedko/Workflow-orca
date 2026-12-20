@@ -22,11 +22,7 @@ internal sealed class OrcaCoreWorkflowEventOutboxPumpHostedService(
             return;
         }
 
-        var pump = new WorkflowEventOutboxPump(
-            services.GetRequiredService<IWorkflowOutboxStore>(),
-            dispatcher,
-            services.GetService<IOutboxPumpObserver>(),
-            timeProvider);
+        var pump = WorkflowEventOutboxPump.ForHost(services, dispatcher, timeProvider);
         var value = options.Value;
         value.Validate();
         var failureBoundary = new HostedServiceFailureBoundary(

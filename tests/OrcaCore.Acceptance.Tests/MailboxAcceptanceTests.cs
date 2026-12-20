@@ -85,7 +85,7 @@ public sealed class MailboxAcceptanceTests
         global::OrcaCore.Workflow
             .Ephemeral<TestState>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(_ => new TestState())
-            .Wait(WorkflowEventContract.Create(EventName.Create("First"), EventContractVersion.Initial), _ => FirstCorrelation)
+            .Wait(WorkflowEventContract<string>.Create(EventName.Create("First"), EventContractVersion.Initial), _ => FirstCorrelation)
             .Then(CapturePayload)
             .End()
             .Build();
@@ -94,9 +94,9 @@ public sealed class MailboxAcceptanceTests
         global::OrcaCore.Workflow
             .Ephemeral<TestState>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(_ => new TestState())
-            .Wait(WorkflowEventContract.Create(EventName.Create("First"), EventContractVersion.Initial), _ => FirstCorrelation)
+            .Wait(WorkflowEventContract<string>.Create(EventName.Create("First"), EventContractVersion.Initial), _ => FirstCorrelation)
             .Then(CapturePayload)
-            .Wait(WorkflowEventContract.Create(EventName.Create("Second"), EventContractVersion.Initial), _ => SecondCorrelation)
+            .Wait(WorkflowEventContract<string>.Create(EventName.Create("Second"), EventContractVersion.Initial), _ => SecondCorrelation)
             .Then(CapturePayload)
             .End()
             .Build();

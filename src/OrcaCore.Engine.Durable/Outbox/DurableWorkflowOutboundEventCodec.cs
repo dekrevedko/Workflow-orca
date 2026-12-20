@@ -1,4 +1,8 @@
+using System.Security.Cryptography;
 using System.Text.Json;
+using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Providers;
+using OrcaCore.Engine.Durable.Definitions;
 
 namespace OrcaCore.Engine.Durable.Outbox;
 
@@ -14,10 +18,28 @@ internal sealed record DurableWorkflowOutboundEventData(
     string OriginInstanceId,
     string OriginDefinitionId,
     int OriginDefinitionVersion,
-    byte[] Payload);
+    byte[] Payload,
+    string? WireSchemaDigest = null);
 
 internal static class DurableWorkflowOutboundEventCodec
 {
+    internal static OutboxWrite Publication(DurableWorkflowOutboundEventData data,
+        DurableDefinitionRegistry? definitions)
+    {
+        var payload = Encode(data);
+        return new OutboxWrite(OutboxRecordId.New(), OutboxKinds.WorkflowEvent, payload)
+        {
+            WorkerEnqueuedAt = data.OccurredAt,
+            WorkerWriterKey = definitions?.Contracts is null ? null :
+                WorkerCapabilities.WriterKey(data.EventName, data.EventContractVersion, data.WireSchemaDigest!),
+            Destination = definitions?.WorkflowEventDestination,
+            FailureLimit = definitions?.WorkflowEventFailureLimit ?? 5,
+            EventIdentity = data.EventId,
+            EventVersion = data.EventContractVersion,
+            ContentDigest = Convert.ToHexStringLower(SHA256.HashData(payload))
+        };
+    }
+
     internal static byte[] Encode(DurableWorkflowOutboundEventData outboundEvent)
     {
         ArgumentNullException.ThrowIfNull(outboundEvent);

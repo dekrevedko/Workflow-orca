@@ -76,6 +76,8 @@ static async Task RunAsync(ReportCase scenario, CancellationToken token)
         var first = start.GetHandleOrThrow();
         var wait = await ObserveAsync("the original callback wait", async () => CheckActiveWaits(await first.GetSnapshotAsync(token))
             .SingleOrDefault(), token);
+        Require(request.Correlation.Equals(wait.CorrelationId),
+            "The callback wait must match the original job correlation ID.");
         var job = jobs.Get(request.Name);
         var leaseToken = LeaseProtectionToken.Parse(job.ProtectionToken);
         var pools = provider.GetRequiredService<IDurableResourcePoolManagement>();
@@ -94,7 +96,7 @@ static async Task RunAsync(ReportCase scenario, CancellationToken token)
         var report = new JobTerminal(scenario == ReportCase.StaleUid ? "stale-uid" : job.Uid,
             job.OperationId, job.ProtectionToken, IsTerminal: scenario != ReportCase.Nonterminal);
         var input = WorkflowInboundEvent<JobTerminal>.Create(EventContracts.JobTerminal, EventId.Create("terminal"),
-            wait.CorrelationId, null, DateTimeOffset.UtcNow, new WorkflowEventRoute.Direct(first.InstanceId), report);
+            request.Correlation, null, DateTimeOffset.UtcNow, new WorkflowEventRoute.Direct(first.InstanceId), report);
         var accepted = await provider.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(input, token);
         Require(accepted is WorkflowEventAcceptanceResult.Accepted, "Terminal event was not accepted.");
 
@@ -114,7 +116,7 @@ static async Task RunAsync(ReportCase scenario, CancellationToken token)
                 held.Tickets.Single() == original, "An unproven report changed the original held ticket.");
             await RequireWaitingAsync(pools, jobs, pool, nextRequest.Name, token);
             var secondReport = WorkflowInboundEvent<JobTerminal>.Create(EventContracts.JobTerminal,
-                EventId.Create("terminal-again"), wait.CorrelationId, null, DateTimeOffset.UtcNow,
+                EventId.Create("terminal-again"), request.Correlation, null, DateTimeOffset.UtcNow,
                 new WorkflowEventRoute.Direct(first.InstanceId), report);
             Require(await provider.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(secondReport, token)
                 is WorkflowEventAcceptanceResult.Accepted, "The second report was not independently accepted.");

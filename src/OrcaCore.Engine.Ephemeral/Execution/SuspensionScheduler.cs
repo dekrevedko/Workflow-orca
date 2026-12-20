@@ -25,25 +25,26 @@ internal sealed class SuspensionScheduler<TState>(
         var scheduledTimer = timerService.Schedule(
             instance.InstanceId,
             duration,
-            cancellationToken => instance.FireDelayAsync(
+            (observedAt, cancellationToken) => instance.FireDelayAsync(
                 timer,
-                timeProvider.GetUtcNow(),
+                observedAt,
                 resumeAsync,
                 cancellationToken));
         timer.SetCancel(() => timerService.Cancel(scheduledTimer));
         return timer;
     }
 
-    internal void RegisterWorkflowDeadline(
+    internal ScheduledTimer RegisterWorkflowDeadline(
         WorkflowInstance<TState> instance,
         DateTimeOffset deadline)
     {
         ArgumentNullException.ThrowIfNull(instance);
         var remaining = deadline - timeProvider.GetUtcNow();
-        timerService.Schedule(
+        return timerService.Schedule(
             instance.InstanceId,
             remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero,
-            _ => Task.FromResult(instance.Timeout(deadline, timeProvider.GetUtcNow())));
+            (observedAt, _) => Task.FromResult(instance.Timeout(deadline, observedAt)),
+            deadline);
     }
 
     internal void RegisterStructuredWaitTimeout(
@@ -58,9 +59,9 @@ internal sealed class SuspensionScheduler<TState>(
         var scheduledTimer = timerService.Schedule(
             instance.InstanceId,
             timeout,
-            cancellationToken => instance.FireWaitTimeoutAsync(
+            (observedAt, cancellationToken) => instance.FireWaitTimeoutAsync(
                 wait,
-                timeProvider.GetUtcNow(),
+                observedAt,
                 timeoutAsync,
                 cancellationToken));
         wait.SetCancelLoser(() => timerService.Cancel(scheduledTimer));

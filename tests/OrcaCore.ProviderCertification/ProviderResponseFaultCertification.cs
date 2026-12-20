@@ -25,6 +25,7 @@ public static class ProviderResponseFaultCertification
     public enum Protocol { Start, Inbox }
     public enum Schedule { NoCommit, Committed, Competitor }
     private const string LostReply = "P02 selected provider response unavailable";
+    internal const string SeedPartition = "p02";
     private static readonly DateTimeOffset Now = new(2026, 12, 6, 14, 0, 0, TimeSpan.Zero);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -74,7 +75,7 @@ public static class ProviderResponseFaultCertification
             Assert.True(competitor.Committed);
             Assert.NotEqual(original.Batch!.StreamId, competitor.Batch!.StreamId);
         }
-        await using var cold = await Root.CreateAsync(create(), token);
+        await using var cold = await Root.CreateAsync(create().AddOrcaCoreEventReader(contract), token);
         var registered = cold.Registry.Register(definition).GetHandleOrThrow();
         var binding = await cold.Fixture.StartIdempotencyStore.GetStartedAsync(key.Value, token);
         var originalId = original.Batch!.StreamId.InstanceId;
@@ -198,7 +199,7 @@ public static class ProviderResponseFaultCertification
         var changedNormalized = DurableInboundEventNormalizer.Normalize(changed);
         Assert.NotEqual(originalNormalized.Fingerprint, changedNormalized.Fingerprint);
         var originalCommitted = false;
-        await using (var first = await Root.CreateAsync(create(), token))
+        await using (var first = await Root.CreateAsync(create().AddOrcaCoreEventReader(contract), token))
         {
             first.Registry.Register(definition).GetHandleOrThrow();
             var hits = 0;
@@ -217,7 +218,7 @@ public static class ProviderResponseFaultCertification
         }
         if (schedule == Schedule.Competitor)
         {
-            await using var competitor = await Root.CreateAsync(create(), token);
+            await using var competitor = await Root.CreateAsync(create().AddOrcaCoreEventReader(contract), token);
             competitor.Registry.Register(definition).GetHandleOrThrow();
             var hits = 0;
             competitor.Inbox.Accept = async (value, ct) =>
@@ -230,7 +231,7 @@ public static class ProviderResponseFaultCertification
             Assert.Equal(LostReply, (await Assert.ThrowsAsync<IOException>(() => competitor.Ingress.AcceptAsync(changed, token).AsTask())).Message);
             Assert.Equal(1, hits);
         }
-        await using var cold = await Root.CreateAsync(create(), token);
+        await using var cold = await Root.CreateAsync(create().AddOrcaCoreEventReader(contract), token);
         cold.Registry.Register(definition).GetHandleOrThrow();
         var beforeFacts = await History(cold, id, token);
         Assert.Equal(parkedVersion, (await cold.Fixture.EventStore.LoadCheckpointAsync(id, token)).Value.StreamVersion.Value);
@@ -416,7 +417,7 @@ public static class ProviderResponseFaultCertification
             services.AddOrcaCoreDurableEngine(new()
             {
                 StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [] },
-                ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create("p02"), Pools = [] }
+                ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create(SeedPartition), Pools = [] }
             });
             var provider = services.BuildServiceProvider();
             try
@@ -430,13 +431,16 @@ public static class ProviderResponseFaultCertification
         public ValueTask DisposeAsync() => services.DisposeAsync();
     }
 
-    private sealed class InboxProbe(IWorkflowInboxStore inner) : IWorkflowInboxStore
+    private sealed class InboxProbe(IWorkflowInboxStore inner) : IWorkflowInboxStore, IWorkerInboxSelection
     {
         internal Func<InboxAcceptance, CancellationToken, Task<InboxAcceptanceCommitResult>>? Accept { get; set; }
         public Task<InboxAcceptanceCommitResult> AcceptAsync(InboxAcceptance value, CancellationToken token) => Accept?.Invoke(value, token) ?? inner.AcceptAsync(value, token);
         public Task<Option<InboxRecord>> GetByEventIdAsync(EventId id, CancellationToken token) => inner.GetByEventIdAsync(id, token);
         public Task<Option<InboxRecord>> GetAsync(InstanceId instance, EventId id, CancellationToken token) => inner.GetAsync(instance, id, token);
         public Task<InboxMatchSnapshot> GetMatchSnapshotAsync(InboxMatchRequest request, CancellationToken token) => inner.GetMatchSnapshotAsync(request, token);
+        public Task<IReadOnlyList<InboxRecord>> ListEligibleAsync(WorkerCapabilities capabilities,
+            long after, int limit, DateTimeOffset? retryAt, CancellationToken token) =>
+            ((IWorkerInboxSelection)inner).ListEligibleAsync(capabilities, after, limit, retryAt, token);
         public Task<IReadOnlyList<InboxRecord>> ListReceivedAsync(long after, int max, CancellationToken token) => inner.ListReceivedAsync(after, max, token);
         public Task<IReadOnlyList<InboxRecord>> ListHandoffRetriesAsync(DateTimeOffset at, int max, CancellationToken token) => inner.ListHandoffRetriesAsync(at, max, token);
     }

@@ -102,7 +102,7 @@ public sealed class SnapshotInterleavingTests(JobDatabase database) : IClassFixt
         var worker = await workerCluster.AddAsync(ct);
         var handle = await observerCluster.StartAsync(observer, 0, "transfer-2026", ct);
         var before = Assert.Single((await handle.GetSnapshotAsync(ct)).ActiveWaits);
-        Assert.Equal(Transfer.Version, before.EventContract.Version);
+        Assert.Equal(Transfer, before.EventContract);
         Assert.NotNull(before.Deadline);
 
         // Delay only this public read after its genuine PostgreSQL projection SELECT.
@@ -135,7 +135,7 @@ public sealed class SnapshotInterleavingTests(JobDatabase database) : IClassFixt
         foreach (var reported in observed.ActiveWaits)
         {
             Assert.Equal(before.WaitId, reported.WaitId);
-            Assert.Equal(before.EventContract.Version, reported.EventContract.Version);
+            Assert.Equal(before.EventContract, reported.EventContract);
             Assert.Equal(before.Deadline, reported.Deadline);
         }
     }

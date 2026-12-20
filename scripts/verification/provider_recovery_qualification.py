@@ -210,7 +210,9 @@ def verify_suffix(proof):
     continuation=only([r for r in added if r['kind']=='continue'],'source suffix continue')
     require(continuation['state']=='Pending' and continuation['dispatch_attempt']==0 and continuation['claimed_until'] is None and
             json.loads(binary(continuation['payload']))==dict(instanceId=a,occurredAt=mp['occurredAt'],notBefore=None),'P07.SourcePendingContinue')
-    shared.lifecycle(only([r for r in added if r['kind']=='workflow-lifecycle-v1'],'source suffix lifecycle'),'InstanceResumed',match,projection)
+    resumed=only([r for r in added if r['kind']=='workflow-lifecycle-v1'],'source suffix lifecycle')
+    shared.lifecycle(resumed,'InstanceResumed',match,projection)
+    shared.match_metadata(expected,after,a,continuation,resumed)
     expected['orcacore_outbox'].extend(added)
     shared.rows_equal(after,expected,'P07.SourceSuffixExactFrame')
 
@@ -219,8 +221,8 @@ def verify_source_cut(cut,ids,source_physical,sink):
     a,b,c=[ids[k] for k in ['A','B','C']];g=governance(cut)
     descriptors = {name:dict(definition_id=ids[name+'Definition'], definition_version=ids[name+'Version'],
                              fingerprint=ids[name+'Fingerprint']['Value']) for name in ['Resource','Publication']}
-    require(sorted(map(canonical,cut['orcacore_definition_bindings'])) == sorted(map(canonical,descriptors.values())),
-            'P07.OriginalCatalogBindings')
+    shared.verify_catalog(cut,[(descriptors['Resource'],'p07.release',False),
+                               (descriptors['Publication'],'p07.effect',True)],'P07.OriginalCatalogBindings')
     for instance, name in [(a,'Resource'), (b,'Resource'), (c,'Publication')]:
         row,envelope=checkpoint(cut,instance)
         plan=envelope['planBinding']
@@ -263,8 +265,18 @@ def verify_ready(cut,ready):
     expected=copy.deepcopy(cut)
     original=only([r for r in expected['orcacore_outbox'] if r['kind']=='workflow-event'],'C original outbound')
     observed=only([r for r in ready['orcacore_outbox'] if r['outbox_record_id']==original['outbox_record_id']],'C acknowledged original outbound')
-    require(original['state']=='Retryable' and observed['state']=='Dispatched' and observed['dispatch_attempt']>original['dispatch_attempt'] and observed['claimed_until'] is None,'P07.CActualRedeliveryAcknowledgement')
-    original.update(state='Dispatched',dispatch_attempt=observed['dispatch_attempt'],claimed_until=None)
+    attempt=original['dispatch_attempt']+1
+    require(original['state']=='Retryable' and observed['state']=='Dispatched' and observed['dispatch_attempt']==attempt and observed['claimed_until'] is None,'P07.CActualRedeliveryAcknowledgement')
+    metadata=json.loads(original['external_metadata'])
+    require(metadata['MayHaveSent'] and metadata['EnteredAttempt']==metadata['DispatchAttempt']==attempt-1 and
+            metadata['ContentDigest']==sha(binary(original['payload'])) and metadata['EventIdentity']==json.loads(binary(original['payload']))['EventId'],
+            'P07.COriginalSendEvidence')
+    metadata.update(EnteredAttempt=attempt,DispatchAttempt=attempt)
+    require(json.loads(observed['external_metadata'])==metadata,'P07.CExactResendEvidence')
+    sequence=only(expected[shared.TURN],'target redelivery sequence')
+    sequence['last_value']+=1
+    original.update(state='Dispatched',dispatch_attempt=attempt,claimed_until=None,
+                    worker_turn=sequence['last_value'],external_metadata=observed['external_metadata'])
     shared.rows_equal(ready,expected,'P07.WorkersBeforeIngressExactFrame')
 
 
@@ -374,13 +386,16 @@ def verify(proof):
         require(only([r for r in final['orcacore_instance_projections'] if r['instance_id']==instance],'terminal projection')['status']=='Completed','P07.TerminalProjection')
     for table,key in [('orcacore_events',lambda r:r['event_id']),('orcacore_resource_governance_records',lambda r:(r['partition_id'],r['sequence']))]:
         prefix(cut,final,table,key,'P07.ImmutableOriginalHistory '+table)
-    for table in ['orcacore_start_idempotency','orcacore_definition_bindings','orcacore_schema_migrations','orcacore_history_projections']:
+    for table in ['orcacore_start_idempotency','orcacore_contract_bindings','orcacore_schema_migrations','orcacore_history_projections',
+                  'orcacore_execution_store','orcacore_subscription_members','orcacore_failure_episodes','orcacore_recovery_receipts',
+                  'orcacore_recovery_audit','sequence:orcacore_recovery_audit_position_seq']:
         require(final[table]==cut[table],'P07.OriginalIdentityAndSchema '+table)
-    for row in cut['orcacore_outbox']:
+    # verify_ready has already proved the single authorized retransmission.
+    for row in ready['orcacore_outbox']:
         observed=only([r for r in final['orcacore_outbox'] if r['outbox_record_id']==row['outbox_record_id']],'original outbox retained')
-        expected=dict(row)
-        if row['kind']=='workflow-event':expected.update(state='Dispatched',claimed_until=None,dispatch_attempt=observed['dispatch_attempt'])
-        require(observed==expected,'P07.OriginalOutboxRetained')
+        require(observed==row,'P07.OriginalOutboxRetained')
+    shared.verify_turns(ready,final)
+    shared.verify_terminal_owners(ready,final)
     require(all(r['state']=='Dispatched' and r['claimed_until'] is None for r in final['orcacore_outbox']) and
             not final['orcacore_active_wait_projections'],'P07.DrainedFinalOutboxAndWaits')
     require(final['orcacore_timers']==cut['orcacore_timers'] and len(final['orcacore_timers'])==2 and
@@ -445,8 +460,12 @@ def evidence_controls(proof):
         verify(proof)
     rejected('changed-pre-provider-checkpoint',lambda p:p['restored']['orcacore_checkpoints'][0].update(stream_version=-1),'P07.PreProviderRestoreEquality')
     rejected('changed-resource-descriptor',lambda p:p['identities']['ResourceFingerprint'].update(Value='foreign'),'P07.OriginalCatalogBindings')
-    rejected('missing-restored-binding',lambda p:p['restored']['orcacore_definition_bindings'].pop(),'P07.PreProviderRestoreEquality orcacore_definition_bindings')
-    rejected('changed-final-binding',lambda p:p['final']['orcacore_definition_bindings'][0].update(fingerprint='foreign'),'P07.OriginalIdentityAndSchema orcacore_definition_bindings')
+    rejected('missing-restored-binding',lambda p:p['restored']['orcacore_contract_bindings'].pop(),'P07.PreProviderRestoreEquality orcacore_contract_bindings')
+    rejected('changed-final-binding',lambda p:p['final']['orcacore_contract_bindings'][0].update(canonical='foreign'),'P07.OriginalIdentityAndSchema orcacore_contract_bindings')
+    rejected('missing-terminal-owner',lambda p:p['final']['orcacore_instance_authority'].pop(),'original owners preserved')
+    rejected('invalid-fresh-turn',shared.invalidate_fresh_turn,'worker turn in original or fresh range')
+    rejected('leaked-terminal-reservation',shared.leak_reservation,'terminal owner retains activation')
+    rejected('lost-send-evidence',lambda p:next(r for r in p['beforeIngress']['orcacore_outbox'] if r['kind']=='workflow-event').update(external_metadata='{}'),'P07.CExactResendEvidence')
     def reset_deadline(candidate):
         row,envelope=checkpoint(candidate['physical'][1]['frame'],candidate['identities']['A'])
         envelope['workflowDeadline']='2000-01-01T00:00:00Z';row['payload']='\\x'+canonical(envelope).encode().hex()

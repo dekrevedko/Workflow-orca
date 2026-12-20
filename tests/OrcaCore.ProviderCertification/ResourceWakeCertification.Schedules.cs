@@ -131,9 +131,14 @@ public static partial class ResourceWakeCertification
         Assert.Equal(InboxRecordState.Applied, operation.State); Assert.Equal(f.Instance, operation.TargetInstanceId);
         var beforeRoutes = (await f.MatchSnapshotAsync()).RouteRevisions;
         Assert.Equal(prepared.InboxRouteMutations.Select(row => (row.Route, row.ExpectedRevision)), beforeRoutes.Select(row => (row.Route, row.Revision)));
-        Assert.Equal(InboxRecordState.Received, (await f.InboxStore.GetByEventIdAsync(e1.EventId, f.Ct)).Value.State);
+        var received = (await f.InboxStore.GetByEventIdAsync(e1.EventId, f.Ct)).Value;
+        Assert.Equal(InboxRecordState.Received, received.State);
+        Assert.Equal(InboxRouteKinds.Direct, received.Route!.Kind);
+        Assert.Equal(received.Revision, operation.ExpectedDeliveryRevision);
+        Assert.Equal(received.Generation, operation.Generation);
         Assert.Equal(prepared.ExpectedVersion, await f.VersionAsync());
         f.Clock.Now = f.Deadline;
+        await InstanceOwnerTests.ExpireOwnerAsync(f.EventStore, f.Instance, f.Ct);
         var owner = new Port(f) { Inner = f.EventStore }; await f.Runtime(f.Actor(owner), owner).DriveAsync(f.Instance, f.Ct);
         var terminal = await f.CheckpointAsync(); var terminalW = await f.VersionAsync(); var terminalG = await f.Governance.LoadLatestAsync(f.Partition, f.Ct);
         Assert.Equal(WorkflowInstanceStatus.TimedOut, terminal.Status);
@@ -145,14 +150,49 @@ public static partial class ResourceWakeCertification
         Assert.Equal(e1.EventId, poisoned.EventId); Assert.Equal(f.Instance, poisoned.InstanceId);
         Assert.Equal(DurableInboundEventNormalizer.Normalize(e1).Fingerprint, poisoned.EnvelopeFingerprint);
         var afterRoutes = (await f.MatchSnapshotAsync()).RouteRevisions;
-        Assert.Equal(beforeRoutes, afterRoutes); // Isolate Received-state vs W precedence, not a changed route.
+        Assert.Equal(received.Revision + 1, poisoned.Revision);
+        Assert.Equal(received.Generation, poisoned.Generation);
+        Assert.Equal(received.Route, poisoned.Route);
+        Assert.Equal(beforeRoutes.Select(r => r.Route == received.Route ? r with { Revision = r.Revision + 1 } : r),
+            afterRoutes);
         await f.ObserveAsync("deadline-won-before-stale-match"); release.TrySetResult();
         Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await accept);
         var rejected = Assert.Single(port.Returned).Result; Assert.True(rejected.IsFailure);
         var expected = providerType?.Name.StartsWith("PostgreSql", StringComparison.Ordinal) == true
             ? EventStoreConflict.ExpectedVersionMismatch(prepared.ExpectedVersion, terminalW)
             : EventStoreConflict.InboxRouteChanged(prepared.InboxRouteMutations.First().Route);
-        Assert.Equal(expected.Error.Message, rejected.Error.Message);
+        Assert.True(stopped.IsCancellationRequested);
+        // The blocked append has its original owner, route and stream fences.
+        // SQL Server validates ownership before opening the document. The other
+        // providers see the stale Direct route before they check the owner.
+        var blocked = providerType?.Name.StartsWith("SqlServer", StringComparison.Ordinal) == true
+            ? InstanceAuthority.Conflict() : EventStoreConflict.InboxRouteChanged(received.Route);
+        Assert.Equal(blocked.Error.Message, rejected.Error.Message);
+        await AssertExpiredGrantAsync(f, prepared, terminalW);
+
+        // Isolate stale stream version versus lost Received state in a separate
+        // probe. Refresh only the revision checks that now also fence poison.
+        var currentRevisions = prepared with
+        {
+            InboxRouteMutations = afterRoutes.Select(r => new InboxRouteMutation(r.Route, r.Revision)).ToArray(),
+            InboxOperations = [operation with { ExpectedDeliveryRevision = poisoned.Revision }]
+        };
+        var replay = await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, currentRevisions, f.Ct);
+        Assert.True(replay.IsFailure);
+        Assert.Equal(expected.Error.Message, replay.Error.Message);
+        var versionOnly = await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+        {
+            StreamId = prepared.StreamId, ExpectedVersion = prepared.ExpectedVersion
+        }, f.Ct);
+        Assert.True(versionOnly.IsFailure);
+        Assert.Equal(EventStoreConflict.ExpectedVersionMismatch(prepared.ExpectedVersion, terminalW).Error.Message, versionOnly.Error.Message);
+        var inboxOnly = await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+        {
+            StreamId = prepared.StreamId, ExpectedVersion = terminalW, InboxOperations = currentRevisions.InboxOperations,
+            InboxRouteMutations = currentRevisions.InboxRouteMutations
+        }, f.Ct);
+        Assert.True(inboxOnly.IsFailure);
+        Assert.Equal(EventStoreConflict.InboxRouteChanged(prepared.InboxRouteMutations.First().Route).Error.Message, inboxOnly.Error.Message);
         Assert.Equal(terminalW, await f.VersionAsync());
         Assert.Equal(terminalG.Version, (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version);
         Assert.Equal(poisoned, (await f.InboxStore.GetByEventIdAsync(e1.EventId, f.Ct)).Value);

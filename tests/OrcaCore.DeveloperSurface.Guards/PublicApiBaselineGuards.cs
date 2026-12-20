@@ -851,7 +851,7 @@ public sealed class PublicApiBaselineInfrastructureGuards
         route.GetNestedTypes(BindingFlags.Public)
             .Select(type => type.Name)
             .Order(StringComparer.Ordinal)
-            .Should().Equal("Correlation", "DefinitionFanout", "Direct", "StartOrDeliver`1");
+            .Should().Equal("Correlation", "DefinitionFanout", "Direct", "StartOrDeliver`1", "Subscriptions");
     }
 
     [Fact]

@@ -220,6 +220,16 @@ public static partial class DagRunCertification
             StructuredExecution = new StructuredExecutionHostOptions { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },
             ResourcePools = new DurableResourcePoolOptions { PartitionId = ResourceGovernancePartitionId.Create("dag-facade-certification"), Pools = [] }
         });
+        if (dagLimit is not null && provider.Last(d => d.ServiceType == typeof(IWorkflowOutboxStore))
+                .ImplementationInstance is OrcaCore.TestSupport.Providers.FakeWorkflowEventStore)
+        {
+            // These split-host schedules require a scheduler-only host and a
+            // separate child worker. A fake outbox no longer suppresses the
+            // independent recovery scan. Keep both sources on the worker.
+            var pump = provider.Single(d => d.ServiceType == typeof(IHostedService) &&
+                d.ImplementationType?.FullName == "OrcaCore.Hosting.Services.OrcaCoreContinuationPumpHostedService");
+            provider.Remove(pump);
+        }
         if (child is not null) engine.AddWorkflow(child);
         configureEngine?.Invoke(engine);
         if (gate is not null) provider.AddSingleton(gate);

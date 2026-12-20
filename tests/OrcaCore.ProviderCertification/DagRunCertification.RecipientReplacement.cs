@@ -15,6 +15,8 @@ public static partial class DagRunCertification
         var a = run.Subscription;
         var b = a with { RecipientHostId = Guid.NewGuid(), AfterVersion = new(2) };
         var outbox = (IWorkflowOutboxStore)reader;
+        // Claim expiry and observer pruning share the controlled native instant.
+        EventStoreCertificationTests.SetClaimClock(outbox, now);
         var operations = (IWorkflowOperationalStore)reader;
         var starts = new List<OutboxWrite>();
         var stream = WorkflowStreamId.ForDagRun(run.Head.RunId);

@@ -165,8 +165,9 @@ public sealed partial class GovernanceRecoveryTests
             "R07.InheritedReplayFullGroup: replay must return the complete independently observed second-owner grant");
         Assert.All(duplicate.Tickets, ticket => Assert.Equal(2, ticket.ProviderGeneration));
         Assert.All(duplicate.Tickets, ticket => Assert.DoesNotContain(active.Tickets, old => old.TicketId == ticket.TicketId));
-        var transferred = await replacement.ReleaseAsync(
-            new ResourcePoolReleaseRequest(second.HolderInstanceId, second.HolderKey, time.AddMinutes(4)), token);
+        var transferred = await ProviderCertification.InstanceOwnerTests.UnderGrantAsync(workflows, second.HolderInstanceId,
+            () => replacement.ReleaseAsync(
+                new ResourcePoolReleaseRequest(second.HolderInstanceId, second.HolderKey, time.AddMinutes(4)), token), token);
         Assert.Equal(third.HolderInstanceId, Assert.Single(transferred.GrantedWaiters).HolderInstanceId);
         foreach (var pool in await Restart().ListPoolsAsync(token))
         {
@@ -322,7 +323,8 @@ public sealed partial class GovernanceRecoveryTests
         var checkpoints = await CaptureScopedCheckpointsAsync(workflows, request);
         var granted = await original.AcquireAsync(request, token);
         Assert.Equal(ResourcePoolAcquireStatus.Granted, granted.Status); Assert.Single(granted.Tickets);
-        await original.ReleaseAsync(new ResourcePoolReleaseRequest(owner, request.HolderKey, request.RequestedAt), token);
+        await ProviderCertification.InstanceOwnerTests.UnderGrantAsync(workflows, owner,
+            () => original.ReleaseAsync(new ResourcePoolReleaseRequest(owner, request.HolderKey, request.RequestedAt), token), token);
         var retained = (await original.GetReleaseEvidenceAsync(occurrence, token)).Value;
         Assert.Equal(owner, retained.HolderInstanceId); Assert.Equal(request.HolderKey, retained.HolderKey);
         Assert.Equal(occurrence, retained.ProtectionToken); Assert.Null(retained.ConfirmationId);

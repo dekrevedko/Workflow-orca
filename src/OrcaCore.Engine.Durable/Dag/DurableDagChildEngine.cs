@@ -34,7 +34,7 @@ internal sealed class DurableDagChildEngine(IWorkflowEventStore store, DurableDe
         if (await ReadBoundStartAsync(run, ordinal, token).ConfigureAwait(false) is not null) return true;
         var installed = definitions.ResolveDagBinding(graph.Workflow.DefinitionId, graph.Workflow.DefinitionVersion);
         if (installed is null) return false; // An exact definition may be installed on another host.
-        if (installed.Fingerprint != graph.Workflow.Fingerprint ||
+        if (installed.ChildFingerprint != graph.Workflow.Fingerprint ||
             (graph.OutputContractKey is null) != (installed.OutputType is null))
             throw new InvalidDataException("DAG child definition/type binding differs from the installed definition.");
         var anchor = InstanceId.Parse(run.RunId.ToString("D"));
@@ -42,8 +42,10 @@ internal sealed class DurableDagChildEngine(IWorkflowEventStore store, DurableDe
         {
             CommandId = CommandId.New(), InstanceId = child, RequestedAt = timeProvider.GetUtcNow(),
             DefinitionId = graph.Workflow.DefinitionId, DefinitionVersion = graph.Workflow.DefinitionVersion,
-            DefinitionFingerprint = graph.Workflow.Fingerprint, InputFingerprint = input.Fingerprint,
+            DefinitionFingerprint = installed.Fingerprint, InputFingerprint = input.Fingerprint,
             InputContentType = input.CodecFormat, InputPayload = input.Bytes,
+            InputSchemaDigest = WorkflowWireSchema.Digest(installed.InputType),
+            ContractDigest = installed.ContractDigest,
             ParentInstanceId = anchor, RootInstanceId = anchor
             // No caller start key: the deterministic workflow stream itself owns the identity.
         }, token).ConfigureAwait(false);
@@ -76,14 +78,25 @@ internal sealed class DurableDagChildEngine(IWorkflowEventStore store, DurableDe
                 throw new InvalidDataException("DAG child output has the wrong logical workflow role.");
             var installed = definitions.ResolveDagBinding(graph.Workflow.DefinitionId, graph.Workflow.DefinitionVersion);
             if (installed is null) return null; // Another durable host can validate the exact output schema.
-            if (installed.Fingerprint != graph.Workflow.Fingerprint || installed.OutputSchemaIdentity is null)
+            if (installed.ChildFingerprint != graph.Workflow.Fingerprint || installed.OutputSchemaIdentity is null)
                 throw new InvalidDataException("DAG child output binding differs from the installed definition.");
             var checkpoint = await store.LoadCheckpointAsync(started.InstanceId, token).ConfigureAwait(false);
             if (!checkpoint.HasValue || checkpoint.Value.ContentType != DurableExecutionEnvelopeV2.ContentType)
                 throw new InvalidDataException("A resultful DAG child has no terminal output checkpoint.");
             var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
+            var plan = definitions.ResolvePlan(graph.Workflow.DefinitionId, graph.Workflow.DefinitionVersion)
+                ?? throw new InvalidDataException("DAG terminal child definition is unavailable.");
+            if (checkpoint.Value.DefinitionId != graph.Workflow.DefinitionId ||
+                checkpoint.Value.DefinitionVersion != graph.Workflow.DefinitionVersion ||
+                checkpoint.Value.InstanceId.Value != started.InstanceId.Value ||
+                envelope.InstanceId is null || envelope.PlanBinding?.DefinitionId is null ||
+                envelope.PlanBinding.DefinitionVersion is null ||
+                envelope.StateContentType != CoreWorkflowValueCodec.Format ||
+                !Driver.DurableFiberEnvelopeValidator.Validate(envelope, plan, started.InstanceId).IsValid)
+                throw new InvalidDataException("DAG terminal checkpoint belongs to a different child binding.");
             if (envelope.Output is not { } value) throw new InvalidDataException("A resultful DAG child has no output.");
-            if (value.SchemaIdentity != installed.OutputSchemaIdentity)
+            if (value.Payload is null || installed.OutputType is not { } type || value.SchemaIdentity != installed.OutputSchemaIdentity ||
+                value.TypeName != (type.AssemblyQualifiedName ?? type.FullName ?? type.Name))
                 throw new InvalidDataException("DAG output contract differs from its terminal checkpoint.");
             // These are already fixed-codec committed bytes. Decoding belongs to the
             // later mapping bridge; a join never executes the mapper or reserializes output.
@@ -198,11 +211,23 @@ internal sealed class DurableDagChildEngine(IWorkflowEventStore store, DurableDe
         var anchor = InstanceId.Parse(run.RunId.ToString("D"));
         if (started.InstanceId.Value != child.Value || facts.Skip(1).Any(f => f is WorkflowStartedEvent) ||
             started.DefinitionId != binding.DefinitionId || started.DefinitionVersion != binding.DefinitionVersion ||
-            started.DefinitionFingerprint != binding.Fingerprint || started.InputFingerprint != input.Fingerprint ||
+            started.DefinitionFingerprint is not { Length: > 0 } plan || started.ContractDigest is not { Length: > 0 } digest ||
+            DefinitionFingerprint.ForDagChild(plan, digest).Value != binding.Fingerprint ||
+            started.InputSchemaDigest is null || started.InputFingerprint != input.Fingerprint ||
             started.InputContentType != input.CodecFormat || started.InputPayload is not { } bytes ||
             !bytes.AsSpan().SequenceEqual(input.Bytes) || started.ParentInstanceId?.Value != anchor.Value ||
             started.RootInstanceId?.Value != anchor.Value || started.IdempotencyKey is not null)
             throw new InvalidDataException("DAG deterministic child collision: complete binding differs.");
+        var installed = definitions.ResolveDagBinding(binding.DefinitionId, binding.DefinitionVersion);
+        // A role-independent pump can observe an existing child without its executor,
+        // but must still verify the original contract in this store incarnation.
+        if (installed is null && definitions.Contracts?.Set.VerifyStored(
+                binding.DefinitionId.Value, binding.DefinitionVersion.Value, plan, digest) != true)
+            return (null, facts);
+        if (installed is not null && (installed.Fingerprint != plan || installed.ContractDigest != digest ||
+            WorkflowWireSchema.Digest(installed.InputType) != started.InputSchemaDigest ||
+            (installed.OutputType is null) != (run.Graph.Nodes[ordinal].OutputContractKey is null)))
+            throw new InvalidDataException("DAG child start does not match its installed contract.");
         return (started, facts);
     }
 }

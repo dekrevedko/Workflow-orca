@@ -66,9 +66,37 @@ public sealed partial class OpenSpecCorpusGuards
     public void EphemeralContinuationAmendment_PreservesReviewedHistoryAndExactExecutionStages()
         => ValidateContinuationAmendment(FixtureDefinitions.RepositoryRoot());
 
+    // The four event changes followed the reviewed continuation and state-query
+    // APIs. Undo only their pinned edits, in descending line order, before replaying
+    // the older approvals. Verify both complete snapshots for every assembly.
+    private sealed record ApiLineEdit(int Line, int Remove, string[] Previous);
+    private sealed record EventApiAmendment(string Current, string Original, ApiLineEdit[] Edits);
+    private static readonly Lazy<Dictionary<string, EventApiAmendment>> EventApiAmendments = new(() =>
+    {
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(FixtureDefinitions.RepositoryRoot(),
+            "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/event-contract-api-amendments.json")));
+        Sha256(text).Should().Be("8ba17c183e4e7c440e700ed9f0eeeed182add36bce5e591aee84d613eee7518a");
+        return JsonSerializer.Deserialize<Dictionary<string, EventApiAmendment>>(text)!;
+    });
+
+    private static string BeforeEventContractApi(string assembly, string current)
+    {
+        var amendment = EventApiAmendments.Value[assembly];
+        Sha256(current).Should().Be(amendment.Current, $"the current {assembly} API is pinned");
+        var lines = current.Split('\n').ToList();
+        foreach (var edit in amendment.Edits)
+        {
+            lines.RemoveRange(edit.Line - 1, edit.Remove);
+            lines.InsertRange(edit.Line - 1, edit.Previous);
+        }
+        var original = string.Join('\n', lines);
+        Sha256(original).Should().Be(amendment.Original, $"the predecessor {assembly} API is pinned");
+        return original;
+    }
+
     internal static string BeforeContinuationApi(string current)
     {
-        current = BeforeDurableStateQueryApi(current);
+        current = BeforeDurableStateQueryApi(BeforeEventContractApi("OrcaCore", current));
         const string oldBlock = "  property [OrcaCore]OrcaCore.EventId! EventId { get:public }\n  property [OrcaCore]OrcaCore.WorkflowEventContract! EventContract { get:public }";
         const string newBlock = "  property [OrcaCore]OrcaCore.EventId! EventId { get:public }\n  property [OrcaCore]OrcaCore.EventId? CausationEventId { get:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]\n  property [OrcaCore]OrcaCore.WorkflowEventContract! EventContract { get:public }";
         if (!current.Contains(newBlock, StringComparison.Ordinal)) return current;
@@ -138,10 +166,18 @@ public sealed partial class OpenSpecCorpusGuards
         var canonical = NormalizeLineEndings(OpenSpec24History.ReadAllText(Path.Combine(root, "openspec/specs/ephemeral-continuation-ownership/spec.md")));
         canonical.Should().Be(DagFacadeApprovedHistory.TextAt(root, "efc2694ceb93e2bf2a9fe56c544301a1ac9a9142",
             "openspec/specs/ephemeral-continuation-ownership/spec.md"));
-        var currentApi = NormalizeLineEndings(File.ReadAllText(Path.Combine(root,
-            "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/PublicApi/v1/OrcaCore.api.txt")));
-        Sha256(BeforeDurableStateQueryApi(currentApi)).Should().Be("6163324bef696547da680a5128ffa96ca7c65e7f32050a155b21b2f594a48fb1");
-        BeforeContinuationApi(currentApi).Should().NotBe(currentApi);
+        var approved = PublicApiBaseline.ReadApproved();
+        var captured = PublicApiBaseline.CaptureCurrent();
+        foreach (var assembly in EventApiAmendments.Value.Keys)
+        {
+            var predecessor = DagFacadeApprovedHistory.TextAt(root, "065cf1f4f0a59ade0851dccff13f4b2a289a7a42",
+                $"tests/OrcaCore.DeveloperSurface.Guards/Fixtures/PublicApi/v1/{assembly}.api.txt");
+            BeforeEventContractApi(assembly, approved[assembly]).Should().Be(predecessor);
+            BeforeEventContractApi(assembly, captured[assembly]).Should().Be(predecessor);
+        }
+        var continuationApi = BeforeDurableStateQueryApi(BeforeEventContractApi("OrcaCore", approved["OrcaCore"]));
+        Sha256(continuationApi).Should().Be("6163324bef696547da680a5128ffa96ca7c65e7f32050a155b21b2f594a48fb1");
+        BeforeContinuationApi(approved["OrcaCore"]).Should().NotBe(continuationApi);
         canonical[canonical.IndexOf("### Requirement:", StringComparison.Ordinal)..].Should()
             .Be(delta[delta.IndexOf("### Requirement:", StringComparison.Ordinal)..]);
         Regex.Matches(canonical, "(?m)^### Requirement:").Count.Should().Be(4);

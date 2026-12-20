@@ -10,7 +10,7 @@ persistence guarantees (see document 06).
 A durable inbound event SHALL be represented by `WorkflowInboundEvent`: one contract name/version,
 a globally unique caller-created `EventId`, required `CorrelationId`, optional causation `EventId`,
 non-default UTC occurrence time, fixed-codec payload, and one closed `WorkflowEventRoute`. The route
-SHALL be direct instance, correlation, definition fanout, or start-or-deliver. Application code
+SHALL be direct instance, correlation, definition fanout, start-or-deliver or subscriptions (EV-010). Application code
 supplies the transport-independent envelope but never provider record identities, wait/fiber/scope
 identities, or continuation details.
 
@@ -21,7 +21,7 @@ matches on it. APIs and docs SHALL use the name `CorrelationId` consistently.
 
 ### EV-003 Exact event contract identity
 Authoring, `StepResult.WaitForEvent`, event envelopes, application routing operations,
-correlation indexes, and active-wait projections SHALL use `WorkflowEventContract`. Its identity
+correlation indexes, and active-wait projections SHALL use `WorkflowEventContract` for each concrete member. Its identity
 consists of `EventName` and `EventContractVersion`. Names use exact ordinal, case-sensitive
 equality and versions must have the same positive integer value. `EventName.Create(string)`
 rejects leading or trailing whitespace. Providers SHALL certify equivalent lookup behavior
@@ -30,8 +30,8 @@ overload is permitted.
 
 ## 5.2 Routing (how events reach instances)
 
-### EV-010 Four self-routing durable routes
-`IWorkflowEventIngress` SHALL accept exactly four route variants:
+### EV-010 Five self-routing durable routes
+`IWorkflowEventIngress` SHALL accept exactly five route variants:
 
 1. **Direct** — one `InstanceId`;
 2. **Correlation** — one `(DefinitionId, WorkflowEventContract, CorrelationId)` wait route;
@@ -39,14 +39,15 @@ overload is permitted.
    `DefinitionId`, snapshotted atomically on first acceptance and reused on redelivery;
 4. **Start-or-deliver** — exact `DefinitionId`, `DefinitionVersion`, `StartIdempotencyKey`, and
    fixed-codec workflow input distinct from the event payload.
+5. **Subscriptions** — matching shared interests with an optional exclusive reply definition (EV-071).
 
 An empty fanout snapshot is valid. Instances created later are excluded. Start-or-deliver SHALL
 atomically reserve or reuse a compatible pending start intent and reject incompatible bindings
 before any inbox ownership is created.
 
 ### EV-011 Correlation index
-The engine SHALL maintain a unique correlation index over active waits keyed by
-`(DefinitionId, WorkflowEventContract, CorrelationId)`. Registration of a second active wait for that key,
+The engine SHALL maintain a unique correlation index over active exclusive waits keyed by
+`(DefinitionId, WorkflowEventContract, CorrelationId)`. Registration of a second active exclusive wait for that key,
 including a second wait for the same key within one instance, SHALL fail deterministically with
 `AmbiguousWaitRegistrationException` before parking or changing the index. The index is updated
 on wait registration, match, and cancellation. In durable mode it SHALL be derivable from
@@ -69,17 +70,18 @@ multi-ID retrieval, and bulk management remain deferred with no v1 member or pla
 ## 5.3 Matching (how events match waits within an instance)
 
 ### EV-020 Matching rule
-Within an instance, an event matches an `Active` wait if and only if the contract name, contract
+Within an instance, a route-eligible event matches an ordinary `Active` wait if and only if the contract name, contract
 version, and `CorrelationId` all match. Contract equality follows EV-003 and `CorrelationId`
 uses its own exact value equality.
 Additional dimensions (payload predicates) MAY be added later without breaking this rule.
 
 ### EV-021 Wait records
-Entering a wait SHALL create a runtime-owned wait record with at least: `WaitId`,
-`WorkflowEventContract`, `CorrelationId`, registration timestamp, branch identity when inside parallel
-execution, optional timeout deadline, and `WaitStatus`
+Entering a wait SHALL create one runtime-owned record with a `WaitId`, registration timestamp,
+applicable branch identity, optional deadline and `WaitStatus`
 (`Active`/`Matched`/`Cancelled`). Durable residency is not authored or recorded as workflow
-meaning. Wait records SHALL be inspectable while active.
+meaning. An ordinary wait stores one `WorkflowEventContract` and its required `CorrelationId`.
+A subscription wait stores its declaration, complete member contracts and optional resolved
+correlation filter under MG-080. Both kinds SHALL be inspectable while active.
 
 ### EV-022 Payload delivery on resume
 When a wait matches, the matched envelope SHALL be available to the next executing step
@@ -143,7 +145,7 @@ signal stream rather than an iteration occurrence. After one event consumes the 
 later iteration MAY register the same pair and a later-arriving event MAY satisfy it. OrcaCore
 does not claim that an envelope without a wait-occurrence identity can distinguish iterations;
 authors requiring occurrence-specific matching SHALL encode that occurrence in `CorrelationId`.
-At no time may two active same-key registrations coexist (EV-011).
+At no time may two active same-key exclusive registrations coexist (EV-011). Shared interests follow EV-070.
 
 ### EV-044 Wait cancellation
 Wait records SHALL be cancellable by their own timeout, instance cancellation request,
@@ -256,3 +258,38 @@ remain owned and joined. Successor ownership precedes predecessor release. After
 Completed, late sealed trampolines only check the gate and return, without user/DI
 access, rearming or commits. This changes no durable acceptance/reminder guarantee.
 The timing and handoff tests are AC-547/548/550/552, not wall-clock sleeps.
+
+## Owner handoff for EV-032, EV-050, EV-050a, EV-051 and EV-052
+
+Acceptance, timer claims and notifications SHALL convey no execution authority. Only the
+owner consumes the exact obligation, checking deadline, generation, wait and route revision
+under serialization. Preserve distinct deliveries, match/timeout exclusion and the original
+workflow wake through rollover. Coalesce only redundant readiness hints. Early callbacks
+rearm the exact wake. Hold settlement through restoration and successor admission.
+Transfer a still-needed workflow deadline to tracked control-only shutdown work before
+sealing ephemeral producers. Durable suspension, runnable commits and pending dispositions
+must leave a recoverable obligation independent of a busy observation or missed notification.
+
+### EV-070 Subscription declaration and lifetime
+
+In both engines a named typed subscription SHALL declare one nonempty, closed set of concrete event contracts assignable to its family type. Limit each concrete name/version to one shared declaration per workflow. Each declaration has an optional exact correlation filter. Freeze the expanded list in the manifest. A future type or version cannot change existing membership. Evaluate selectors once per successful initialization from detached state. Publish the resolved set atomically with successful Init, preserving DR-081. A failed initialization exposes no membership. Preserve interest through successive waits, recovery and ContinueAsNew until terminal election. No implicit interrupt or execution on arrival.
+
+EV-011 and EV-043 exclusive uniqueness SHALL remain in force for ordinary waits only. Shared registrations create no exclusive index entries. Multiple instances can park for the same event and filter. Inside an instance reject overlapping active consumers of the same concrete contract and correlation before parking, including an unfiltered family. Distinct reply and shared delivery lanes cannot consume each other's copies. One explicit shared wait creates one fresh occurrence with the complete declared member set, filter and optional timeout. Select the oldest eligible target delivery across all members and correlations after filtering routes. Include empty observations in subscription revision checks. Apply EV-022/023 and EV-044/051 to the winning occurrence. Losing cancellation or timeout cannot erase an independently accepted signal.
+
+### EV-071 Durable routing and receipt identity
+
+The Subscriptions route SHALL atomically snapshot all active matching declarations in one application store. A non-null ReplyDefinitionId additionally reserves one ordinary correlation reply for that definition, excluding all its versions from shared membership even before the payee exists. The reply can be claimed later under EV-030. Shared-only empty membership is valid. Each other definition may have many recipients. Redelivery uses the first committed membership. Never route a second envelope with the same EventId to obtain observer copies.
+
+Direct, Correlation and StartOrDeliver retain exclusive eligibility. DefinitionFanout retains all current nonterminal instances across versions. Assign each target copy to its matching shared declaration if present, otherwise to ordinary delivery. For a pre-Init target, retain the copy unassigned until successful activation or terminal disposition. A Subscriptions event accepted before activation excludes this target. Preserve early exclusive replies in either order.
+
+Resolve accepted EventId first, including on every route-state rejection race. Compare complete normalized envelope including the concrete wire schema proof, pending input schema where applicable, and optional reply definition. Same ID with changed content conflicts. An identical retry stays Duplicate. Cap one acceptance at 1024 targets including a possible reply. Excess returns FanoutLimitExceeded. At 1024 pending shared copies per target, reject new capacity demand exceptionally before ownership with InvalidOperationException. Count unassigned fanout reservations against that bound until resolved. This transient admission failure permits a new snapshot on retry. A full observer can therefore delay a combined reply. Use Correlation alone for independently available replies. An already accepted obligation never expires by age. One event permits at most one committed consumption per instance. Disable membership at terminal election and drain unresolved deliveries to observable terminal disposition with bounded recoverable cleanup.
+
+### EV-072 Ephemeral shared delivery
+
+Use the internal local route and current process only. Atomically reserve the frozen targets, pins and target capacity and publish the event fingerprint, receipt and pending references under the routing gate before releasing it. Do not hold that gate across author execution or owner waits. An exclusive local reply requires a matching live wait. A combined request without that wait returns NoActiveWait without inserting any copies. Owner turns serialize per-target identity, classification and consumption. Limit fanout and pending copies as in EV-071. Cancellation before acceptance releases reservations. After acceptance it stops only the caller, preserving host-owned completion or terminal disposition. Duplicate/changed-cause decisions precede recapture. Retire pins after each disposition. Bound host receipts as specified in document 17. No broker acknowledgement, new public Ephemeral ingress or cross-process progress is implied.
+
+### EV-073 Independent delivery failures
+
+EV-030 and EV-032 poison applies to proven permanent failures and exhausted bounded delivery attempts before consumption. Each affected Durable delivery generation SHALL stop automatic processing with one open dead letter. A proven terminal target before consumption has an observable Undeliverable disposition eligible only for closure. Preserve the original acceptance and every unrelated obligation. Failed workflow execution after a committed match SHALL NOT create a new delivery. A rejected envelope creates no accepted work. Preserve Duplicate and EventConflict before routing, including after administrative actions.
+
+Unmatched waits, a missing local capability, ownership contention and elapsed age SHALL NOT consume failure budgets or retire accepted work. Report these separately. Broker acknowledgement after Accepted or Duplicate is independent of later recipient outcomes. Ephemeral isolates failed local copies and reports bounded local diagnostics under EV-072. It provides no persistent dead letters, repair commands or broker acknowledgement.

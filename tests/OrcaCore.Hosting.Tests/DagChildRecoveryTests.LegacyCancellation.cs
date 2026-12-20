@@ -47,7 +47,7 @@ public sealed partial class DagChildRecoveryTests
         if (conflictingTerminal)
             facts.Add(terminal with { EventId = EventId.Create(Guid.NewGuid().ToString()), Status = WorkflowInstanceStatus.Terminated });
         var notice = DagPumpRunFixture.ChildWrite("dag-child-join-v1", run.RunId);
-        (await store.AppendAsync(new ProviderCommitBatch
+        (await ProviderCertification.InstanceOwnerTests.AppendFixtureAsync(store, new ProviderCommitBatch
         {
             StreamId = new(child), ExpectedVersion = new(history.Count), Events = facts, OutboxRecords = [notice]
         }, token)).IsSuccess.Should().BeTrue();

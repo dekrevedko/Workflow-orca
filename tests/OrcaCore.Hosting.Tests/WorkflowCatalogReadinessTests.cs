@@ -25,7 +25,8 @@ public sealed class WorkflowCatalogReadinessTests
             "OrcaCore.Engine.Durable.Driver.DurableInboxContinuationPump");
         callback.Select(descriptor => descriptor.ServiceType.FullName).Should().NotContain(
             "OrcaCore.Engine.Durable.Driver.DurableInboxContinuationPump");
-        callback.Where(descriptor => descriptor.ServiceType == typeof(IHostedService)).Should().BeEmpty();
+        callback.Where(descriptor => descriptor.ServiceType == typeof(IHostedService))
+            .Select(descriptor => descriptor.ImplementationType!.Name).Should().Equal("DurableCallbackReadiness");
     }
 
     [Fact]

@@ -1,0 +1,360 @@
+{
+  "docs/specs/03-domain-model-and-glossary.md": {
+    "Current": "63994e96dfbbef3e2f03d95ec07305a9db02aa54429c00d03899fdebf20a21cc",
+    "Original": "24004ce3096b2e8b267e6f993483589b462d7cf9cbaa4a0a033c220e8a31c72d",
+    "Edits": [
+      {
+        "Start": 36442,
+        "Length": 759,
+        "Previous": ""
+      },
+      {
+        "Start": 15096,
+        "Length": 118,
+        "Previous": "  *direct instance*, *correlation*, *definition fanout*, or *start-or-deliver*. Correlation resolves\n"
+      }
+    ]
+  },
+  "docs/specs/04-requirements-core-runtime.md": {
+    "Current": "12ec0dc242a9326c910d613142df63f2d1a09c23f3883d44c38f036d0f7197f8",
+    "Original": "b1215ed6096fc574dc84388ad66fe299337100368883ceafcd9ec8d326b8cbfe",
+    "Edits": [
+      {
+        "Start": 38538,
+        "Length": 2359,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/05-requirements-events-waits-timers.md": {
+    "Current": "98a4038e4b63d82aeb70f0229271a0f8f904bf75f85f33ce322de407add90852",
+    "Original": "b082e631f2544526f765750a1b6e38acb3c998fa2e2433b2877379167b8736d7",
+    "Edits": [
+      {
+        "Start": 20858,
+        "Length": 4721,
+        "Previous": ""
+      },
+      {
+        "Start": 9288,
+        "Length": 109,
+        "Previous": "At no time may two active same-key registrations coexist (EV-011).\n"
+      },
+      {
+        "Start": 4499,
+        "Length": 120,
+        "Previous": "Within an instance, an event matches an `Active` wait if and only if the contract name, contract\n"
+      },
+      {
+        "Start": 2807,
+        "Length": 207,
+        "Previous": "The engine SHALL maintain a unique correlation index over active waits keyed by\n`(DefinitionId, WorkflowEventContract, CorrelationId)`. Registration of a second active wait for that key,\n"
+      },
+      {
+        "Start": 2443,
+        "Length": 103,
+        "Previous": ""
+      },
+      {
+        "Start": 1870,
+        "Length": 110,
+        "Previous": "### EV-010 Four self-routing durable routes\n`IWorkflowEventIngress` SHALL accept exactly four route variants:\n"
+      },
+      {
+        "Start": 1317,
+        "Length": 122,
+        "Previous": "correlation indexes, and active-wait projections SHALL use `WorkflowEventContract`. Its identity\n"
+      }
+    ]
+  },
+  "docs/specs/06-requirements-durable-execution.md": {
+    "Current": "a28372f6e2bcf5cbbbbb6bf63c965f9dfc17611f586b6c12db769d8cac644b4b",
+    "Original": "3a49bddc18ddb0062717a1426f3e2ec0d78cb9cc3813922a2887cd85a4e9ca6f",
+    "Edits": [
+      {
+        "Start": 22904,
+        "Length": 2356,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/09-requirements-management-operations.md": {
+    "Current": "cbf9630651396a88e55c40a42f3cc21b0166f28b4b6cebe41c821f64a16eb835",
+    "Original": "b901c3885a15472b732d2116f7201df42920f46d187ca4b7bb4907fad2fad475",
+    "Edits": [
+      {
+        "Start": 55704,
+        "Length": 649,
+        "Previous": ""
+      },
+      {
+        "Start": 1392,
+        "Length": 98,
+        "Previous": "carry `WaitId`, `AuthoredLocation`, the event contract (name and version), `CorrelationId`, registration time, and optional\n"
+      }
+    ]
+  },
+  "docs/specs/10-provider-model-and-extensibility.md": {
+    "Current": "7c501932c9870e397f1283aae5dbc5a300dc278c693c5b0b29e17c44a593cbcc",
+    "Original": "f893758c2da87bcb4229aa08dbe66140f8c036dcd5dcdac925bc3285cce67f6e",
+    "Edits": [
+      {
+        "Start": 34023,
+        "Length": 1570,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "66877162fefccd64e7548e6d2a269bc875c6c1271331e7d46c3ff394af36dea0",
+    "Original": "bd450c67d39f24c98f9fa461450beea3ddb921e2b3da7f6ae8c767922d37a7c8",
+    "Edits": [
+      {
+        "Start": 81120,
+        "Length": 2815,
+        "Previous": ""
+      },
+      {
+        "Start": 18680,
+        "Length": 112,
+        "Previous": "  correlation, definition-fanout, and start-or-deliver routes. Start-or-deliver keeps fixed-codec\n"
+      },
+      {
+        "Start": 14932,
+        "Length": 100,
+        "Previous": "- **AC-107** *Ambiguous wait registration is rejected* — A second active registration for\n"
+      }
+    ]
+  },
+  "docs/specs/15-requirements-observability-otel.md": {
+    "Current": "531e8669da39f8160598153226966a01972be30552693b158d04a044216ab6ee",
+    "Original": "d22a438945a337208b0a9ef70a46e86345021aaad2add37db0288b3a26ac27d9",
+    "Edits": [
+      {
+        "Start": 27532,
+        "Length": 534,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/16-requirements-durable-driver.md": {
+    "Current": "195a2acb09b5bc35fa30ec8384ba92c55f1a3d8daba56f59cdcf78b2120d55c2",
+    "Original": "99c76c077d37fcc01ba16aca8d4a00c249e115d7f30b37ce94ec3fd688842a37",
+    "Edits": [
+      {
+        "Start": 68331,
+        "Length": 2306,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/17-public-authoring-contract.cs": {
+    "Current": "87dc6bdefffc2db7f3962ccb0db3e84e4383389aecf3bb8db7593e8b30c86b5a",
+    "Original": "6f5f5bc5b3d31fbac2918c0ab090aaaa3320a203c24324c4f636e334038d3536",
+    "Edits": [
+      {
+        "Start": 21042,
+        "Length": 283,
+        "Previous": ""
+      },
+      {
+        "Start": 18388,
+        "Length": 287,
+        "Previous": ""
+      },
+      {
+        "Start": 12896,
+        "Length": 629,
+        "Previous": ""
+      },
+      {
+        "Start": 8069,
+        "Length": 637,
+        "Previous": ""
+      },
+      {
+        "Start": 2205,
+        "Length": 474,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/17-selected-mode-capability-matrix.md": {
+    "Current": "28b57ef0644cc19b13151791c3898ead9ece1cf47b646bba47b7f9c66592566e",
+    "Original": "8b93297d9b6f08ac2e697b28a1458e6822b06cc54a563892305b5a98e6b89361",
+    "Edits": [
+      {
+        "Start": 197953,
+        "Length": 4639,
+        "Previous": ""
+      },
+      {
+        "Start": 165706,
+        "Length": 101,
+        "Previous": ""
+      },
+      {
+        "Start": 161857,
+        "Length": 128,
+        "Previous": "    DateTimeOffset? Deadline);\n"
+      },
+      {
+        "Start": 161748,
+        "Length": 76,
+        "Previous": "    WorkflowEventContract EventContract,\n    CorrelationId CorrelationId,\n"
+      },
+      {
+        "Start": 140900,
+        "Length": 588,
+        "Previous": ""
+      },
+      {
+        "Start": 140131,
+        "Length": 95,
+        "Previous": "The seven first-release Microsoft-hosting entry points are exact and role-specific:\n"
+      },
+      {
+        "Start": 15278,
+        "Length": 66,
+        "Previous": ""
+      },
+      {
+        "Start": 4405,
+        "Length": 273,
+        "Previous": "| Durable event ingress | Absent | Durable hosting only | `IWorkflowEventIngress` accepts one self-routing envelope using direct, correlation, definition-fanout, or exact-definition start-or-deliver routing and returns a closed acknowledgement-safe result. |\n"
+      },
+      {
+        "Start": 3550,
+        "Length": 124,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Current": "1f1c2403b7eae44f1280b1754a9fa1166ce1ddc0bc88123df9b6ce1246b4cda6",
+    "Original": "b3a2534f4e72ff9d03f6599a164efb34493e6a58d957e6a30886590c878e3570",
+    "Edits": [
+      {
+        "Start": 38260,
+        "Length": 2418,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-runtime/spec.md": {
+    "Current": "659533d4bf415fd83c592a3603432aad8d4146037146a08afe990127ea279dbd",
+    "Original": "37579665254b0d195d9034af14cbfe6dab097081143710a48ba457a1a34c398e",
+    "Edits": [
+      {
+        "Start": 83866,
+        "Length": 2240,
+        "Previous": ""
+      },
+      {
+        "Start": 26054,
+        "Length": 130,
+        "Previous": "- **WHEN** the definition-owning pump cannot resolve the accepted intent's exact definition/version or discovers another semantic incompatibility unavailable to callback ingress\n"
+      },
+      {
+        "Start": 23579,
+        "Length": 128,
+        "Previous": "- **WHEN** a workflow attempts to register an active wait whose definition/contract/correlation key is already active\n"
+      },
+      {
+        "Start": 22956,
+        "Length": 567,
+        "Previous": "Matching SHALL be exact ordinal and case-sensitive on event contract name/version and correlation. Correlation routing SHALL resolve at most one active wait by `(DefinitionId, event contract, CorrelationId)`; registering a second active wait for that key, including in one instance, SHALL fail with `AmbiguousWaitRegistrationException` before parking. Public input SHALL never contain wait sequence, fiber, scope, provider generation, checkpoint, or raw command identity.\n"
+      },
+      {
+        "Start": 22425,
+        "Length": 290,
+        "Previous": "`IWorkflowEventIngress` SHALL expose payloadless and typed `AcceptAsync` overloads over one immutable envelope whose closed route is direct instance, definition/correlation, definition fanout, or exact-definition start-or-deliver.\n"
+      }
+    ]
+  },
+  "openspec/specs/event-routing-and-waits/spec.md": {
+    "Current": "53507eaa6e618dfa2f4fdad203a6e6315042530d488a6ef4c1a06afd32ee96e7",
+    "Original": "57b34fe5b19e8e4fc364dfa4bcb61fac503cecf7e18537388461d244d69f394e",
+    "Edits": [
+      {
+        "Start": 10199,
+        "Length": 2605,
+        "Previous": "#### Scenario: Definition is unavailable after acceptance\n- **WHEN** a definition-owning pump cannot resolve the exact accepted definition/version/fingerprint\n- **THEN** it records observable poison against the already owned event or start intent rather than silently deleting it or changing the broker acknowledgement result\n"
+      },
+      {
+        "Start": 4698,
+        "Length": 139,
+        "Previous": "`DefinitionId`; or exact-definition start-or-deliver containing `DefinitionId`,\n"
+      },
+      {
+        "Start": 1190,
+        "Length": 146,
+        "Previous": "- **WHEN** a second active wait would use the same `(DefinitionId, event contract, CorrelationId)` as an existing active wait\n"
+      },
+      {
+        "Start": 234,
+        "Length": 317,
+        "Previous": "The runtime SHALL register structural and dynamic waits against an explicit payloadless or typed\n`WorkflowEventContract` descriptor plus `CorrelationId`. Matching SHALL use exact ordinal contract\n"
+      }
+    ]
+  },
+  "openspec/specs/management-and-querying/spec.md": {
+    "Current": "6c055fa104f7712f25f0da042135789839ac770af31ca5170c1dd0dbdc6282a2",
+    "Original": "d6293c86d230ac6649045757f02d5bc72429414671a0030da5818a5b49d3c202",
+    "Edits": [
+      {
+        "Start": 13228,
+        "Length": 228,
+        "Previous": ""
+      },
+      {
+        "Start": 12450,
+        "Length": 534,
+        "Previous": "`WorkflowInstanceSnapshot.ActiveWaits` SHALL expose opaque `WaitId`, immutable `AuthoredLocation`, `EventName`, `CorrelationId`, registration time, and optional deadline. It SHALL NOT expose `FiberId`, `ScopeId`, wait sequence, raw park reason, or obligation ownership.\n"
+      }
+    ]
+  },
+  "openspec/specs/state-driven-runtime/spec.md": {
+    "Current": "fa4f63eb2bcaeb2ad0cb5728e3ae2f4039963ae85088f7ac0810ab3a6aae82cb",
+    "Original": "6c92c93a1ffdfd9c986d383d03cafd220f7f228790915986cc4fe4b5b4178cd6",
+    "Edits": [
+      {
+        "Start": 13676,
+        "Length": 679,
+        "Previous": ""
+      },
+      {
+        "Start": 7549,
+        "Length": 572,
+        "Previous": "Persistence residency and durable-only compatibility handling SHALL be the only mode-specific differences for those shared behaviors. Durable mode MAY enter `Parked` for definition, plan-fingerprint, envelope-version, poison, or unsupported-capability diagnostics; ephemeral mode SHALL instead report a typed definition-start or execution failure and SHALL NOT enter `Parked`.\n"
+      }
+    ]
+  },
+  "openspec/specs/workflow-authoring/spec.md": {
+    "Current": "518c9100a0906592b40fb00f16b8ecb0e9b4371f4162a2c8474186d3d540765f",
+    "Original": "9cd7f7015f5f60a247316c68717fd4b9d5f3e83f5b7740a0d6abb0c8d374eec1",
+    "Edits": [
+      {
+        "Start": 38004,
+        "Length": 1071,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/workflow-contracts/spec.md": {
+    "Current": "ec59cf3abd14027277cd797178eb57d179b66fff12c1fa36a49837785cba35dd",
+    "Original": "debec78818e74b222ee97f6853a53355d9909454ca28f2c43ba9340f3c5a3fc4",
+    "Edits": [
+      {
+        "Start": 61660,
+        "Length": 3078,
+        "Previous": ""
+      },
+      {
+        "Start": 46706,
+        "Length": 621,
+        "Previous": "Routes SHALL be direct instance, definition/correlation, definition fanout, or exact-definition start-or-deliver carrying definition identity/version, start idempotency key, and fixed-codec typed start input distinct from event payload. `WorkflowOutboundEvent` SHALL contain contract, replay-stable runtime event identity, correlation, optional causation, origin instance/definition/version, deterministic occurrence time, and contract-checked payload materialization. Neither envelope SHALL expose wait/fiber/scope/provider/checkpoint/outbox-record identities.\n"
+      }
+    ]
+  }
+}

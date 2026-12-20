@@ -318,7 +318,7 @@ public sealed partial class DagFacadeTests
         { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
         var snapshot = System.Text.Json.JsonSerializer.Deserialize<DagRunSnapshotV1>(document.RootElement.GetProperty("snapshot"), json)!;
         var node = new DurableDagNodeContractV1(new(run.RunId.Value, 0),
-            new(child.DefinitionId, child.DefinitionVersion, child.DefinitionFingerprint, typeof(int), typeof(int)), []);
+            new(child.DefinitionId, child.DefinitionVersion, ProviderCertification.DagRunCertification.ChildFingerprint(child), typeof(int), typeof(int)), []);
         Action inspect = () => mapping.Inspect(snapshot, node);
         inspect.Should().Throw<InvalidDataException>().WithMessage(DagCanonicalIntegrityAssertions.Error(corruption));
         probe.RewriteCheckpoint = _ => corrupt;
@@ -332,6 +332,39 @@ public sealed partial class DagFacadeTests
         }
         finally { await probe.Inner.ReleaseDagRunLeaseAsync(lease.Fence!, token); probe.RewriteCheckpoint = null; }
         await DagCanonicalIntegrityAssertions.RunAsync(host, probe, observer, definition, run, key, corruption, () => Volatile.Read(ref maps), token);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-655")]
+    public async Task SameWorkflowFingerprintWithDifferentRoles_IsRejectedBeforeMappingOrRunCreation()
+    {
+        using var deadline = Deadline();
+        var token = deadline.Token;
+        var id = DefinitionId.New();
+        var authored = Workflow.Durable<string>(id, DefinitionVersion.Initial)
+            .Init<int>(v => v.ToString()).End(v => int.Parse(v.Value)).Build();
+        var installed = Workflow.Durable<int>(id, DefinitionVersion.Initial)
+            .Init<string>(int.Parse).End(v => v.Value).Build();
+        Assert.Equal(authored.DefinitionFingerprint, installed.DefinitionFingerprint);
+
+        var calls = 0;
+        var dag = global::OrcaCore.Dag.Dag.Define<int>(DefinitionId.New(), DefinitionVersion.Initial);
+        dag.Node(DagNodeId.Create("child"), authored.Reference)
+            .MapInput(value => { Interlocked.Increment(ref calls); return value.RunInput; });
+        var plan = dag.Build();
+        var other = global::OrcaCore.Dag.Dag.Define<int>(plan.DefinitionId, DefinitionVersion.Initial);
+        other.Node(DagNodeId.Create("child"), installed.Reference).MapInput(value => value.RunInput.ToString());
+        Assert.NotEqual(plan.DefinitionFingerprint, other.Build().DefinitionFingerprint);
+
+        using var host = CreateHost(1, _ => { });
+        host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().Register(installed).GetHandleOrThrow();
+        var handle = host.Services.GetRequiredService<IDagDefinitionRegistry>().Register(plan).GetHandleOrThrow();
+        var key = StartIdempotencyKey.Create("dag-contract");
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => handle.StartOrGetAsync(17, key, token).AsTask());
+        Assert.Contains("child workflow", failure.Message);
+        Assert.False((await host.Services.GetRequiredService<IWorkflowEventStore>()
+            .GetDagRunByStartKeyAsync(new(key.Value), token)).HasValue);
+        Assert.Equal(0, Volatile.Read(ref calls));
     }
 
     [Theory]

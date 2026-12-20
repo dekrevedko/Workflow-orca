@@ -1,3 +1,4 @@
+using OrcaCore.Core.Compilation;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -96,7 +97,7 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
             reference.DefinitionId,
             reference.DefinitionVersion,
             reference.DefinitionFingerprint,
-            reference.RuntimeStateType);
+            reference.RuntimeStateType, reference.ContractProof);
     }
 
     public EphemeralDefinitionHandle<TInput, TOutput> GetRequiredHandle<TInput, TOutput>(
@@ -107,7 +108,7 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
             reference.DefinitionId,
             reference.DefinitionVersion,
             reference.DefinitionFingerprint,
-            reference.RuntimeStateType);
+            reference.RuntimeStateType, reference.ContractProof);
     }
 
     public DurableDefinitionHandle<TInput> GetRequiredHandle<TInput>(
@@ -118,7 +119,7 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
             reference.DefinitionId,
             reference.DefinitionVersion,
             reference.DefinitionFingerprint,
-            reference.RuntimeStateType);
+            reference.RuntimeStateType, reference.ContractProof);
     }
 
     public DurableDefinitionHandle<TInput, TOutput> GetRequiredHandle<TInput, TOutput>(
@@ -129,7 +130,7 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
             reference.DefinitionId,
             reference.DefinitionVersion,
             reference.DefinitionFingerprint,
-            reference.RuntimeStateType);
+            reference.RuntimeStateType, reference.ContractProof);
     }
 
     internal IReadOnlyList<InstanceBinding> ListInstances() =>
@@ -166,9 +167,11 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
             using var registrationOwnership = engine.HostLifetime.AdmitStart();
             if (registrations.TryGetValue(key, out var existing))
             {
-                return existing.Resolve<THandle>(fingerprint, stateType) is { } registered
-                    ? new WorkflowRegistrationResult<THandle>.Registered(registered)
-                    : new WorkflowRegistrationResult<THandle>.Conflict(
+                if (WorkflowContractSet.Same(existing.Manifest, WorkflowContractSet.Manifest(runtimeDefinition)) &&
+                    existing.Resolve<THandle>(fingerprint, stateType) is { } registered)
+                    return new WorkflowRegistrationResult<THandle>.Registered(registered);
+                WorkflowContractSet.ReportMismatch(existing.Manifest, runtimeDefinition);
+                return new WorkflowRegistrationResult<THandle>.Conflict(
                         FacadeValueFactory.RegistrationConflict(
                             definitionId,
                             definitionVersion,
@@ -176,12 +179,20 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
                             fingerprint));
             }
 
+            if (engine.Contracts.Bind([WorkflowContractCandidate.Create(
+                definitionId.Value, definitionVersion.Value, fingerprint.Value, runtimeDefinition)]) is { } mismatch)
+            {
+                System.Diagnostics.Trace.TraceWarning(mismatch.Diagnostic);
+                return new WorkflowRegistrationResult<THandle>.Conflict(
+                    FacadeValueFactory.RegistrationConflict(definitionId, definitionVersion,
+                        new DefinitionFingerprint(mismatch.Fingerprint), fingerprint));
+            }
             typedRuntime.Register();
 
             var handle = createHandle();
             registrations.Add(
                 key,
-                new Registration(handle!, fingerprint, stateType, runtimeDefinition, typedRuntime));
+                new Registration(handle!, WorkflowContractSet.Manifest(runtimeDefinition), fingerprint, stateType, runtimeDefinition, typedRuntime));
             return new WorkflowRegistrationResult<THandle>.Registered(handle);
         }
     }
@@ -190,7 +201,7 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
         DefinitionId definitionId,
         DefinitionVersion definitionVersion,
         DefinitionFingerprint definitionFingerprint,
-        Type stateType)
+        Type stateType, object? proof)
         where THandle : class
     {
         lock (gate)
@@ -198,6 +209,7 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
             if (registrations.TryGetValue(
                     new DefinitionKey(definitionId, definitionVersion),
                     out var registration) &&
+                WorkflowContractSet.Same(registration.Manifest, proof) &&
                 registration.Resolve<THandle>(definitionFingerprint, stateType) is { } handle)
             {
                 return handle;
@@ -279,6 +291,7 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
         using var startOwnership = engine.HostLifetime.AdmitStart();
         var inputBytes = CoreWorkflowValueCodec.Serialize(input, typeof(TInput), out var detached);
         var inputFingerprint = FacadeValueFactory.PayloadFingerprint(inputBytes);
+        var inputSchemaDigest = WorkflowWireSchema.Digest(typeof(TInput));
 
         TaskCompletionSource? reservation = null;
         LegacySnapshot? provisional = null;
@@ -304,6 +317,7 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
                         else if (existing.DefinitionId.Equals(definitionId) &&
                             existing.DefinitionVersion.Equals(definitionVersion) &&
                             existing.DefinitionFingerprint.Equals(definitionFingerprint) &&
+                            existing.InputSchemaDigest == inputSchemaDigest &&
                             existing.InputFingerprint.Equals(inputFingerprint))
                             replay = new StartCoreResult(instances[existing.InstanceId], true, null);
                         else
@@ -360,7 +374,8 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
                         definitionId,
                         definitionVersion,
                         definitionFingerprint,
-                        inputFingerprint));
+                        inputFingerprint,
+                        inputSchemaDigest));
             }
 
             return new StartCoreResult(instance, false, null);
@@ -475,10 +490,12 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
         new(
             wait.WaitId,
             FailureProvenance.LocationFromCompilerPath(wait.AuthoredPath),
-            wait.EventContract,
+            wait.SubscriptionName is null ? wait.EventContract : null,
             wait.CorrelationId,
             wait.RegisteredAt,
-            wait.Deadline);
+            wait.Deadline,
+            wait.SubscriptionName,
+            wait.SubscriptionContracts);
 
     private static WorkflowFailure? MapFailure(LegacySnapshot snapshot)
     {
@@ -531,6 +548,7 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
     private sealed record DefinitionKey(DefinitionId Id, DefinitionVersion Version);
     private sealed record Registration(
         object Handle,
+        WorkflowContractManifest Manifest,
         DefinitionFingerprint Fingerprint,
         Type StateType,
         object RuntimeDefinition,
@@ -562,7 +580,8 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
         DefinitionId DefinitionId,
         DefinitionVersion DefinitionVersion,
         DefinitionFingerprint DefinitionFingerprint,
-        PayloadFingerprint InputFingerprint);
+        PayloadFingerprint InputFingerprint,
+        string InputSchemaDigest);
 }
 
 internal enum EphemeralEventRouteStatus
@@ -571,7 +590,8 @@ internal enum EphemeralEventRouteStatus
     Duplicate,
     NoActiveWait,
     InstanceTerminal,
-    EventConflict
+    EventConflict,
+    FanoutLimitExceeded
 }
 
 internal sealed record EphemeralEventRouteResult(

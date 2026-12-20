@@ -1,5 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
@@ -13,6 +15,13 @@ namespace OrcaCore.Hosting.Tests;
 
 public sealed class WorkflowEventDispatcherTests
 {
+    private static WorkflowEventContract Writer(string name, int version)
+    {
+        Assert.Equal("invoice-issued", name);
+        Assert.Equal(4, version);
+        return WorkflowEventContract<DispatchPayload>.Create(EventName.Create(name), new EventContractVersion(version));
+    }
+
     private const string MaterializationFailureCode = "workflow-event-materialization-failed";
 
     [Fact]
@@ -69,7 +78,7 @@ public sealed class WorkflowEventDispatcherTests
                 cancellationToken.ThrowIfCancellationRequested();
                 return ValueTask.FromResult(outcomes.Dequeue());
             });
-        var adapter = new WorkflowEventMessageDispatcher(application);
+        var adapter = new WorkflowEventMessageDispatcher(application, Writer);
         var record = Outbox(contract, new DispatchPayload("invoice-19"));
 
         (await adapter.DispatchAsync(record, TestContext.Current.CancellationToken))
@@ -116,7 +125,7 @@ public sealed class WorkflowEventDispatcherTests
                 WorkflowEventDispatchFailure.Create("broker-unavailable", "try again")),
             new WorkflowEventDispatchResult.PermanentFailure(
                 WorkflowEventDispatchFailure.Create("route-rejected")));
-        var adapter = new WorkflowEventMessageDispatcher(application);
+        var adapter = new WorkflowEventMessageDispatcher(application, Writer);
         var record = Outbox(contract, new DispatchPayload("invoice-19"));
 
         (await adapter.DispatchAsync(record, TestContext.Current.CancellationToken))
@@ -149,7 +158,7 @@ public sealed class WorkflowEventDispatcherTests
     public async Task Adapter_RejectsInternalContinuationBeforeInvokingTheApplication()
     {
         var application = new RecordingDispatcher(new WorkflowEventDispatchResult.Succeeded());
-        var adapter = new WorkflowEventMessageDispatcher(application);
+        var adapter = new WorkflowEventMessageDispatcher(application, Writer);
 
         Func<Task> act = () => adapter.DispatchAsync(
             new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, []),
@@ -167,7 +176,7 @@ public sealed class WorkflowEventDispatcherTests
             EventName.Create("invoice-issued"),
             new EventContractVersion(4));
         var application = new RecordingDispatcher(new WorkflowEventDispatchResult.Succeeded());
-        var adapter = new WorkflowEventMessageDispatcher(application);
+        var adapter = new WorkflowEventMessageDispatcher(application, Writer);
         var record = Outbox(
             contract,
             new DispatchPayload("invoice-19"),
@@ -212,7 +221,7 @@ public sealed class WorkflowEventDispatcherTests
             outboxStore,
             application,
             observer: null,
-            TimeProvider.System);
+            TimeProvider.System, Writer);
 
         var count = await pump.PumpOnceAsync(
             new OutboxClaimRequest(2, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1)),
@@ -262,7 +271,7 @@ public sealed class WorkflowEventDispatcherTests
             outboxStore,
             application,
             observer: null,
-            TimeProvider.System);
+            TimeProvider.System, Writer);
         var claim = new OutboxClaimRequest(1, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
 
         await pump.PumpOnceAsync(claim, TestContext.Current.CancellationToken);
@@ -277,6 +286,30 @@ public sealed class WorkflowEventDispatcherTests
     }
 
     [Fact]
+    public async Task StoreFailureDuringWriterResolutionDoesNotPoison()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var original = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var first = original.GetRequiredService<IWorkflowEventStore>();
+        var contract = WorkflowEventContract<DispatchPayload>.Create(EventName.Create("invoice-issued"), new EventContractVersion(4));
+        var publication = Outbox(contract, new DispatchPayload("invoice-19"));
+        var batch = new ProviderCommitBatch
+        {
+            StreamId = new WorkflowStreamId(InstanceId.Parse(Guid.NewGuid().ToString())),
+            ExpectedVersion = StreamVersion.Empty, OutboxRecords = [publication]
+        };
+        Assert.True((await first.AppendAsync(batch, token)).IsSuccess);
+        var request = new OutboxClaimRequest(1, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+        var outbox = original.GetRequiredService<IWorkflowOutboxStore>();
+        var app = new RecordingDispatcher();
+        var pump = new WorkflowEventOutboxPump(outbox, app, null, TimeProvider.System,
+            (_, _) => throw new InvalidOperationException("Store replaced during writer lookup."));
+        await pump.PumpOnceAsync(request, token);
+        Assert.Empty(app.Events);
+        Assert.Equal(OutboxRecordState.Retryable, (await outbox.GetStateAsync(publication.OutboxRecordId, token)).Value);
+    }
+
+    [Fact]
     public async Task LifecyclePublications_UseOnlyTheConfiguredInternalDispatcher()
     {
         var token = TestContext.Current.CancellationToken; var services = new ServiceCollection();
@@ -284,6 +317,7 @@ public sealed class WorkflowEventDispatcherTests
         var application = new RecordingDispatcher(new WorkflowEventDispatchResult.Succeeded());
         var internalDispatcher = new InternalRecorder(3);
         services.AddSingleton<IWorkflowEventDispatcher>(application); services.AddSingleton<IMessageDispatcher>(internalDispatcher);
+        services.AddOrcaCoreEventWriter(WorkflowEventContract.Create(EventName.Create("published"), EventContractVersion.Initial));
         services.AddOrcaCoreDurableEngine(HostOptions());
         await using var provider = services.BuildServiceProvider();
         var definition = PublishDefinition(); var registered = provider.GetRequiredService<IWorkflowDefinitionRegistry>().Register(definition).GetHandleOrThrow();
@@ -297,7 +331,7 @@ public sealed class WorkflowEventDispatcherTests
         var lifecycle = await outbox.ClaimAsync(request with { KindSelector = OutboxKindSelector.Including("workflow-lifecycle-v1") }, token);
         lifecycle.Should().HaveCount(3, "start, publication-step completion and one terminal completion are durable internal product records");
         foreach (var row in lifecycle) (await outbox.ReleaseAsync(row.OutboxRecordId, row.DispatchAttempt, token)).Should().BeTrue();
-        var publicPump = new WorkflowEventOutboxPump(outbox, application, null, TimeProvider.System);
+        var publicPump = WorkflowEventOutboxPump.ForHost(provider, application, TimeProvider.System);
         await publicPump.PumpOnceAsync(request, token); await publicPump.PumpOnceAsync(request, token);
         application.Events.Should().ContainSingle("[D06.lifecycle.isolation] public dispatcher receives only the one authored workflow event");
         var retained = await outbox.ClaimAsync(request with { KindSelector = OutboxKindSelector.Including("workflow-lifecycle-v1") }, token);
@@ -360,7 +394,7 @@ public sealed class WorkflowEventDispatcherTests
             outboxStore,
             application,
             observer: null,
-            TimeProvider.System);
+            TimeProvider.System, Writer);
         var claim = new OutboxClaimRequest(1, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
 
         await pump.PumpOnceAsync(claim, TestContext.Current.CancellationToken);
@@ -384,6 +418,7 @@ public sealed class WorkflowEventDispatcherTests
         var definition = PublishDefinition();
         var services = new ServiceCollection();
         services.AddOrcaCoreInMemoryDurableProvider();
+        services.AddOrcaCoreEventWriter(WorkflowEventContract.Create(EventName.Create("published"), EventContractVersion.Initial));
         services.AddOrcaCoreDurableEngine(HostOptions()).AddWorkflow(definition);
         using var provider = services.BuildServiceProvider();
 
@@ -402,6 +437,7 @@ public sealed class WorkflowEventDispatcherTests
         services.AddSingleton<IWorkflowEventDispatcher>(
             new RecordingDispatcher(new WorkflowEventDispatchResult.Succeeded()));
         services.AddOrcaCoreInMemoryDurableProvider();
+        services.AddOrcaCoreEventWriter(WorkflowEventContract.Create(EventName.Create("published"), EventContractVersion.Initial));
         services.AddOrcaCoreDurableEngine(HostOptions()).AddWorkflow(definition);
         using var provider = services.BuildServiceProvider();
 
@@ -418,6 +454,7 @@ public sealed class WorkflowEventDispatcherTests
         var definition = PublishDefinition();
         var services = new ServiceCollection();
         services.AddOrcaCoreInMemoryDurableProvider();
+        services.AddOrcaCoreEventWriter(WorkflowEventContract.Create(EventName.Create("published"), EventContractVersion.Initial));
         services.AddOrcaCoreDurableEngine(HostOptions()).AddWorkflow(definition);
         services.AddSingleton<IWorkflowEventDispatcher>(
             new RecordingDispatcher(new WorkflowEventDispatchResult.Succeeded()));
@@ -437,6 +474,92 @@ public sealed class WorkflowEventDispatcherTests
         create.Should().Throw<ArgumentException>();
     }
 
+    [Fact]
+    [Trait("AC", "AC-657")]
+    public async Task WriterOnlyWorkers_FilterBeforeClaimAndPreserveIdentityOnResend()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        using var shared = new ServiceCollection().AddSingleton<TimeProvider>(clock)
+            .AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var store = shared.GetRequiredService<IWorkflowEventStore>();
+        var name = EventName.Create("invoice-issued");
+        var prior = WorkflowEventContract<int>.Create(name, EventContractVersion.Initial);
+        var current = WorkflowEventContract<int>.Create(name, new EventContractVersion(2));
+        ServiceProvider Worker(RecordingDispatcher? dispatcher, params WorkflowEventContract<int>[] writers)
+        {
+            var services = new ServiceCollection();
+            services.AddOrcaCoreInMemoryDurableProvider();
+            services.Replace(ServiceDescriptor.Singleton(store.GetType(), store));
+            services.AddSingleton<TimeProvider>(clock);
+            if (dispatcher is not null) services.AddSingleton<IWorkflowEventDispatcher>(dispatcher);
+            foreach (var mapping in writers) services.AddOrcaCoreEventWriter(mapping);
+            services.AddOrcaCoreDurableEngine(HostOptions());
+            return services.BuildServiceProvider();
+        }
+
+        var none = new RecordingDispatcher();
+        using var producer = Worker(none, current);
+        var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(input => input)
+            .Publish(current, _ => CorrelationId.Create("invoice-7"), s => s.Value)
+            .End(s => s.Value).Build();
+        var handle = producer.GetRequiredService<IWorkflowDefinitionRegistry>().Register(flow).GetHandleOrThrow();
+        var invoice = (await handle.StartOrGetAsync(7, StartIdempotencyKey.Create("invoice-7"), token)).GetHandleOrThrow();
+        Assert.Equal(7, await invoice.WaitForOutputAsync(token));
+
+        var request = new OutboxClaimRequest(1, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+        using var unmapped = Worker(none);
+        using var downlevel = Worker(none, prior);
+        using var mappingOnly = Worker(null, current);
+        foreach (var host in new[] { unmapped, downlevel, mappingOnly })
+        {
+            var pump = WorkflowEventOutboxPump.ForHost(host, none, TimeProvider.System);
+            Assert.Equal(0, await pump.PumpOnceAsync(request, token));
+        }
+        Assert.Empty(none.Events);
+        var send = new RecordingDispatcher(
+            new WorkflowEventDispatchResult.RetryableFailure(WorkflowEventDispatchFailure.Create("lost-ack")),
+            new WorkflowEventDispatchResult.Succeeded());
+        using var sender = Worker(send, current);
+        var compatible = WorkflowEventOutboxPump.ForHost(sender, send, TimeProvider.System);
+        await compatible.PumpOnceAsync(request, token);
+        Assert.Equal(0, await compatible.PumpOnceAsync(request, token));
+        clock.Advance(TimeSpan.FromSeconds(1));
+        request = request with { ClaimedAt = clock.GetUtcNow() };
+        await compatible.PumpOnceAsync(request, token);
+        Assert.Equal(2, send.Events.Count);
+        Assert.Equal(send.Events[0].EventId, send.Events[1].EventId);
+        Assert.All(send.Events, e => Assert.Equal(7, e.GetPayload(current)));
+        Assert.Equal(0, await compatible.PumpOnceAsync(request, token));
+    }
+
+    [Fact]
+    [Trait("AC", "AC-657")]
+    public async Task MalformedPublicationDoesNotPreventAHealthySiblingDispatch()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var provider = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var outbox = provider.GetRequiredService<IWorkflowOutboxStore>();
+        var contract = WorkflowEventContract<DispatchPayload>.Create(
+            EventName.Create("invoice-issued"), new EventContractVersion(4));
+        var healthy = Outbox(contract, new DispatchPayload("invoice-20"));
+        var corrupt = new OutboxWrite(OutboxRecordId.New(), OutboxKinds.WorkflowEvent, [0xff]);
+        var append = await provider.GetRequiredService<IWorkflowEventStore>().AppendAsync(new ProviderCommitBatch
+        {
+            StreamId = new WorkflowStreamId(InstanceId.Parse(Guid.CreateVersion7().ToString())),
+            ExpectedVersion = StreamVersion.Empty,
+            OutboxRecords = [corrupt, healthy]
+        }, token);
+        Assert.True(append.IsSuccess);
+        var dispatcher = new RecordingDispatcher(new WorkflowEventDispatchResult.Succeeded());
+        var pump = new WorkflowEventOutboxPump(outbox, dispatcher, null, TimeProvider.System, Writer);
+        Assert.Equal(2, await pump.PumpOnceAsync(new(2, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1)), token));
+        Assert.Equal(OutboxRecordState.Poisoned, (await outbox.GetStateAsync(corrupt.OutboxRecordId, token)).Value);
+        Assert.Equal(OutboxRecordState.Dispatched, (await outbox.GetStateAsync(healthy.OutboxRecordId, token)).Value);
+        Assert.Equal(new DispatchPayload("invoice-20"), Assert.Single(dispatcher.Events).GetPayload(contract));
+    }
+
     private static OutboxWrite Outbox(
         WorkflowEventContract<DispatchPayload> contract,
         DispatchPayload payload,
@@ -451,6 +574,8 @@ public sealed class WorkflowEventDispatcherTests
                 EventContractVersion = contract.Version.Value,
                 PayloadTypeName = payloadTypeName ?? typeof(DispatchPayload).AssemblyQualifiedName,
                 PayloadSchemaIdentity = payloadSchemaIdentity ?? typeof(DispatchPayload).AssemblyQualifiedName,
+                WireSchemaDigest = payloadTypeName is null
+                    ? WorkflowEventMessageDispatcher.WireDigest(typeof(DispatchPayload)) : null,
                 EventId = "outbound-event-19",
                 CorrelationId = "invoice-correlation-19",
                 CausationEventId = "inbound-event-18",

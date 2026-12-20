@@ -27,7 +27,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         }
         Add(execution.ContinueAsNewGeneration); Add(fiber.Id.Value); Add(fiber.OwningScopeId?.Value);
         Add(instruction.Id.Value); Add(instruction.Path); Add(fiber.LoopIteration);
-        Add(fiber.LogicalOperationKey); Add(fiber.RetryAttempt); Add(fiber.TimeoutDeadline);
+        // Eligibility and admission share the retry ordinal. Without a step timeout both also
+        // have a null deadline, so distinguish the two transitions explicitly.
+        Add(fiber.LogicalOperationKey); Add(fiber.RetryAttempt); Add(fiber.AttemptInFlight); Add(fiber.TimeoutDeadline);
         Add(lease.ObligationId); Add(lease.FiberId); Add(lease.ScopeId); Add(lease.InstructionId);
         Add(lease.AuthoredPath); Add(lease.HolderKey); Add(lease.ProtectionToken);
         Add(lease.RegistrationSequence); Add(lease.AcceptedConfirmationId);

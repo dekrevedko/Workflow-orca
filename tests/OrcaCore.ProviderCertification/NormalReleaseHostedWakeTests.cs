@@ -75,9 +75,15 @@ public sealed class NormalReleaseHostedWakeTests
         var pump = services.GetRequiredService<DurableContinuationPump>();
         var outbox = services.GetRequiredService<IWorkflowOutboxStore>();
         OutboxClaimRequest Claim() => new(100, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
-        var pending = await outbox.ClaimAsync(Claim() with { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) }, ct);
+        var worker = runtime.Capabilities;
+        var request = Claim() with { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue), Capabilities = worker };
+        var pending = await outbox.ClaimAsync(request, ct);
         Assert.Contains(pending, e => DurableContinuationSignal.Deserialize(e.Payload).InstanceId.Equals(second.InstanceId));
-        foreach (var entry in pending) Assert.True(await outbox.ReleaseAsync(entry.OutboxRecordId, entry.DispatchAttempt, ct));
+        using (new WorkerSettlement(worker))
+        {
+            foreach (var entry in pending)
+                Assert.True(await outbox.ReleaseAsync(entry.OutboxRecordId, entry.DispatchAttempt, ct));
+        }
         var drained = false;
         for (var i = 0; i < 50; i++) if (await pump.PumpOnceAsync(Claim(), ct) == 0) { drained = true; break; }
         Assert.True(drained);
@@ -89,7 +95,7 @@ public sealed class NormalReleaseHostedWakeTests
         if (promotion == "release")
         {
             Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(WorkflowInboundEvent<Report>.Create(
-                status, EventId.Create("first-report"), firstWait.CorrelationId, null, DateTimeOffset.UtcNow,
+                status, EventId.Create("first-report"), Assert.IsType<CorrelationId>(firstWait.CorrelationId), null, DateTimeOffset.UtcNow,
                 new WorkflowEventRoute.Direct(first.InstanceId), new Report("job-1", firstOperation, firstToken, true)), ct));
             for (var i = 0; i < 24 && (await first.GetOutputAsync(ct)) is not WorkflowOutputResult<State>.Available; i++) await runtime.DriveAsync(first.InstanceId, ct);
             Assert.IsType<WorkflowOutputResult<State>.Available>(await first.GetOutputAsync(ct));
@@ -130,7 +136,7 @@ public sealed class NormalReleaseHostedWakeTests
         var secondOperation = Assert.IsType<string>(observed.Operation);
         var secondToken = Assert.IsType<string>(observed.Token);
         Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(WorkflowInboundEvent<Report>.Create(
-            status, EventId.Create("second-report"), successorWait.CorrelationId, null, DateTimeOffset.UtcNow,
+            status, EventId.Create("second-report"), Assert.IsType<CorrelationId>(successorWait.CorrelationId), null, DateTimeOffset.UtcNow,
             new WorkflowEventRoute.Direct(second.InstanceId), new Report("job-1", secondOperation, secondToken, true)), ct));
         for (var i = 0; i < 24 && (await second.GetOutputAsync(ct)) is not WorkflowOutputResult<State>.Available; i++)
             await runtime.DriveAsync(second.InstanceId, ct);
@@ -148,7 +154,7 @@ public sealed class NormalReleaseHostedWakeTests
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             var timer = TimeProvider.System.CreateTimer(callback, state, dueTime, period);
-            if (period != Timeout.InfiniteTimeSpan) StartupComplete.TrySetResult();
+            if (period == TimeSpan.FromSeconds(1)) StartupComplete.TrySetResult();
             return timer;
         }
     }

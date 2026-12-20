@@ -31,6 +31,12 @@ public sealed record DurableCheckpointPayload
 /// </summary>
 public sealed record DurableExecutionEnvelopeV2
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DurableSubscription[]? Subscriptions { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ActivatingSubscriptions { get; init; }
+
     public const string ContentType = "application/vnd.orcacore.durable-envelope.v2+json";
 
     public const int CurrentVersion = 2;
@@ -114,6 +120,9 @@ public sealed record DurablePlanBinding
     public required string CompilerProfileId { get; init; }
 
     public required string PlanFingerprint { get; init; }
+
+    /// <summary>Identifies the exact role-labelled contract at admission.</summary>
+    public string? ContractDigest { get; init; }
 }
 
 public sealed record DurableFiberState
@@ -302,8 +311,31 @@ public sealed record DurableFiberSchedulerState
 
 public sealed record DurableOwnedObligationState
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? SubscriptionBindingDigest { get; init; }
+
     /// <summary>Gets the versioned nominal awaited payload binding; absent on legacy obligations.</summary>
     public string? PayloadTypeBinding { get; init; }
+
+    /// <summary>Gets the awaited wire schema, absent for signal-only waits and legacy obligations.</summary>
+    public string? PayloadSchemaDigest { get; init; }
+
+    /// <summary>Gets the concrete event selected by a dynamic step, independent of delivery metadata.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SelectedEventName { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SelectedEventVersion { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SelectedSignalOnly { get; init; }
+
+    /// <summary>Integrity reference for byte-only matching on a host without the application plan.</summary>
+    public string? WaitProofDigest { get; init; }
+
+    /// <summary>Identifies a verified static wait in a lease scope containing no protected step.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? WaitOnlyLeaseDigest { get; init; }
 
     public required DurableOwnedObligationKind Kind { get; init; }
 

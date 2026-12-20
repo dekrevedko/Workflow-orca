@@ -311,6 +311,65 @@ public sealed class RetryCapacityTests
         Assert.Equal(0, Assert.Single(coordinator.Snapshot()).ActiveSlots);
     }
 
+    [Theory]
+    [Trait("AC", "AC-649")]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task CancellationPreservesFinalFailureAndWithdrawsPendingRetry(int budget)
+    {
+        await using var host = new Host("none", firstOutcome: "returned");
+        var victim = (await host.Start("root", budget, true).WaitAsync(Guard, Token)).GetHandleOrThrow();
+        var request = await victim.RequestCancellationAsync(Token).AsTask().WaitAsync(Guard, Token);
+        Assert.Equal(budget == 1 ? WorkflowCancellationRequestStatus.AlreadyTerminal
+            : WorkflowCancellationRequestStatus.Requested, request);
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        var unavailable = await Unavailable(victim);
+        Assert.Equal(budget == 1 ? WorkflowInstanceStatus.Failed : WorkflowInstanceStatus.Cancelled, unavailable.Status);
+        if (budget == 1) Assert.Equal(host.Probe.Error.Code, unavailable.Failure!.Code);
+        await victim.WaitForSettlementAsync(Token).AsTask().WaitAsync(Guard, Token);
+        Assert.Single(host.Probe.VictimCalls());
+        Assert.Equal(17, (await victim.GetStateAsync<State>(Token)).Value);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-653")]
+    public async Task CapacityWaitDoesNotSpendTheRetryBudget()
+    {
+        await using var host = new Host("pool", firstOutcome: "failure");
+        using var registry = new EphemeralWorkflowDefinitionRegistry(host.Engine);
+        var definition = registry.Register(Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(role => new State(17, role)).Then<RetryStep>()
+            .WithRetry(2, Attempt).WithStepTimeout(Attempt * 3).WithTransientPool(Pool)
+            .End(s => s.Value.Value).Build()).GetHandleOrThrow();
+        var holder = registry.Register(Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(role => new State(17, role)).Then<RetryStep>().WithTransientPool(Pool)
+            .End(s => s.Value.Value).Build()).GetHandleOrThrow();
+
+        host.Clock.Advance(Attempt * 4);
+        var victim = (await definition.StartOrGetAsync("victim", StartIdempotencyKey.Create("retry"), Token)).GetHandleOrThrow();
+        Assert.Single(host.Probe.VictimCalls());
+        var rival = holder.StartOrGetAsync("rival", StartIdempotencyKey.Create("holder"), Token).AsTask();
+        await host.Probe.RivalEntered.Task.WaitAsync(Guard, Token);
+        host.Clock.Advance(Attempt); // eligible at 5
+        await host.FailedGrant.Reader.ReadAsync(Token).AsTask().WaitAsync(Guard, Token);
+        host.Clock.Advance(Attempt * 15);
+        Assert.Single(host.Probe.VictimCalls());
+        host.Probe.ReleaseRival.TrySetResult();
+        await host.Probe.SecondEntered.Task.WaitAsync(Guard, Token); // admitted at 20
+        AssertCoordinate(host.Probe.VictimCalls(), 2);
+        Assert.Equal(33, await (await rival.WaitAsync(Guard, Token)).GetHandleOrThrow().WaitForOutputAsync(Token));
+        var output = victim.WaitForOutputAsync(Token).AsTask();
+        host.Clock.Advance(Attempt * 2);
+        Assert.False(output.IsCompleted);
+        host.Clock.Advance(Attempt);
+        var unavailable = await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(() => output.WaitAsync(Guard, Token));
+        Assert.Equal("WF-STEP-TIMEOUT", unavailable.Failure!.Code);
+        Assert.False(victim.WaitForSettlementAsync(Token).IsCompleted);
+        host.Probe.ReleaseSecond.TrySetResult();
+        await victim.WaitForSettlementAsync(Token).AsTask().WaitAsync(Guard, Token);
+        Assert.Equal(17, (await victim.GetStateAsync<State>(Token)).Value);
+    }
+
     private static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
     private static async Task<WorkflowOutputUnavailableException> Unavailable(WorkflowInstanceHandle<int> handle) =>
         await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(() => handle.WaitForOutputAsync(Token).AsTask().WaitAsync(Guard, Token));

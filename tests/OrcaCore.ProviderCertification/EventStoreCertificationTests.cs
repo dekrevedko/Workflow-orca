@@ -316,11 +316,11 @@ public abstract partial class EventStoreCertificationTests
             "definition-binding-unavailable",
             "The exact continuation binding is unavailable.",
             TestContext.Current.CancellationToken);
-        var poisoned = await fixture.InboxStore.GetByEventIdAsync(
+        var consumed = await fixture.InboxStore.GetByEventIdAsync(
             eventId,
             TestContext.Current.CancellationToken);
-        poisoned.Value.State.Should().Be(InboxRecordState.Poisoned);
-        poisoned.Value.PoisonCode.Should().Be("definition-binding-unavailable");
+        consumed.Value.State.Should().Be(InboxRecordState.Applied);
+        consumed.Value.PoisonCode.Should().BeNull();
     }
 
     [Fact]
@@ -902,15 +902,22 @@ public abstract partial class EventStoreCertificationTests
                 outboxRecordId: outboxRecordId),
             TestContext.Current.CancellationToken);
 
-        var first = await fixture.OutboxStore.ClaimAsync(
-            new OutboxClaimRequest(1, Timestamp(10), TimeSpan.FromSeconds(5)),
-            TestContext.Current.CancellationToken);
-        var stillLeased = await fixture.OutboxStore.ClaimAsync(
-            new OutboxClaimRequest(1, Timestamp(14), TimeSpan.FromSeconds(5)),
-            TestContext.Current.CancellationToken);
-        var reclaimed = await fixture.OutboxStore.ClaimAsync(
-            new OutboxClaimRequest(1, Timestamp(16), TimeSpan.FromSeconds(5)),
-            TestContext.Current.CancellationToken);
+        var token = TestContext.Current.CancellationToken;
+        var now = Timestamp(10);
+        SetClaimClock(fixture.OutboxStore, () => now);
+        var request = new OutboxClaimRequest(1, now, TimeSpan.FromSeconds(5));
+        var first = await fixture.OutboxStore.ClaimAsync(request, token);
+        now = Timestamp(14);
+        var stillLeased = await fixture.OutboxStore.ClaimAsync(request with { ClaimedAt = now.AddDays(1) }, token);
+        now = Timestamp(15);
+        Assert.False(await fixture.OutboxStore.MarkAsync(outboxRecordId, 1, OutboxRecordState.Dispatched, token));
+        now = Timestamp(14);
+        Assert.False(await fixture.OutboxStore.MarkPoisonedAsync(outboxRecordId, 1, "invalid", null, token));
+        now = Timestamp(16);
+        var reclaimed = await fixture.OutboxStore.ClaimAsync(request, token);
+        Assert.False(await fixture.OutboxStore.ReleaseAsync(outboxRecordId, 1, token));
+        Assert.False(await fixture.OutboxStore.MarkAsync(outboxRecordId, 1, OutboxRecordState.Dispatched, token));
+        Assert.True(await fixture.OutboxStore.MarkAsync(outboxRecordId, 2, OutboxRecordState.Dispatched, token));
 
         first.Should().ContainSingle(record => record.OutboxRecordId == outboxRecordId);
         first.Single().DispatchAttempt.Should().Be(1);
@@ -1350,6 +1357,12 @@ public abstract partial class EventStoreCertificationTests
             .End(WorkflowOutcomeName.Create("done"))
             .Build();
         return definition;
+    }
+
+    internal static void SetClaimClock(IWorkflowOutboxStore store, Func<DateTimeOffset> now)
+    {
+        if (store is FakeWorkflowEventStore fake) fake.ClaimClock = now;
+        else Assert.IsAssignableFrom<IFencedTimerScheduler>(store).InstanceAuthorityClock.TestUtcNow = now;
     }
 
     private static DurableWorkflowRuntime Host(

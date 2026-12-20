@@ -30,7 +30,6 @@ public sealed class Section7BSemanticValueGuards
         "start-target-missing",
         "start-target-terminal",
         "start-intent-invalid",
-        "start-definition-version-unavailable",
         "start-binding-incompatible"
     ];
 
@@ -46,11 +45,21 @@ public sealed class Section7BSemanticValueGuards
     public void Section7BSemanticValues_HaveOneNamedProductOwnerAndPermanentPolicy()
     {
         var productText = ProductSourceText();
+        // The two complementary PostgreSQL partial-index predicates must use DDL
+        // literals. Pin both predicates and still require exactly one C# owner.
+        var ddl = File.ReadAllText(Path.Combine(FixtureDefinitions.RepositoryRoot(),
+            "src", "OrcaCore.Providers.PostgreSql", "Migrations", "001_initial.sql"));
+        var start = InboxRouteKinds.StartOrDeliver;
+        ddl.Should().Contain($"where route_kind = '{start}' and instance_id is null;");
+        ddl.Should().Contain($"where route_kind is distinct from '{start}' or instance_id is not null;");
         foreach (var routeKind in RouteKinds)
         {
-            CountRepresentations(productText, routeKind).Should().Be(1,
+            CountRepresentations(productText, routeKind).Should().Be(routeKind == start ? 3 : 1,
                 $"route discriminator '{routeKind}' is declared once by InboxRouteKinds");
         }
+
+        CountRepresentations(productText, "start-definition-version-unavailable").Should().Be(0,
+            "a missing local definition defers work to a compatible worker");
 
         foreach (var poisonCode in PoisonCodes)
         {
@@ -94,7 +103,12 @@ public sealed class Section7BSemanticValueGuards
         postgreSqlStore.Should().Contain("attempt >= options.StartIntentConflictRetryLimit");
         postgreSqlStore.Should().Contain("AcceptStartOrDeliverCoreAsync(request, attempt + 1");
         postgreSqlStore.Should().NotContain("return await AcceptStartOrDeliverAsync(request");
-        postgreSqlStore.Should().Contain("ResolveInboxIdentityAsync(recordIdentity");
+        var inboxRecovery = File.ReadAllText(Path.Combine(root, "src", "OrcaCore.Providers.PostgreSql",
+            "PostgreSqlWorkflowStore.RecoveryInbox.cs"));
+        Count(inboxRecovery, "FailDeliveryAsync(recordIdentity, expectedState").Should().Be(2);
+        inboxRecovery.Should().Contain("await DeliveryAsync(connection, transaction, identity, token)");
+        inboxRecovery.Should().Contain("await LoadTargetsAsync(connection, row, target, token, transaction)");
+        postgreSqlStore.Should().Contain("RecoveryRules.CanApply(original, operation)");
 
         var postgreSqlOptions = File.ReadAllText(Path.Combine(
             root,

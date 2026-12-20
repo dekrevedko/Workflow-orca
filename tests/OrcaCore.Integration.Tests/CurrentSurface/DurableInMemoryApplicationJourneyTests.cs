@@ -46,11 +46,16 @@ public sealed class DurableInMemoryApplicationJourneyTests
         {
             await reached.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
             var committed = (await b.StartOrGetAsync(new JourneyInput(1), key, token)).GetHandleOrThrow();
-            var wait = (await committed.GetSnapshotAsync(token)).ActiveWaits.Single();
+            // A compatible replay may return the durable binding. It cannot execute
+            // a second copy of the selector to manufacture a wait before the owner.
+            Volatile.Read(ref calls).Should().Be(1);
+            (await committed.GetSnapshotAsync(token)).ActiveWaits.Should().BeEmpty();
             resume.Set();
             var replay = (await slow).GetHandleOrThrow();
             replay.InstanceId.Should().Be(committed.InstanceId);
+            var wait = (await committed.GetSnapshotAsync(token)).ActiveWaits.Single();
             (await replay.GetSnapshotAsync(token)).ActiveWaits.Single().WaitId.Should().Be(wait.WaitId);
+            Volatile.Read(ref calls).Should().Be(1);
 
             var different = async () => await b.StartOrGetAsync(
                 new JourneyInput(2), StartIdempotencyKey.Create("competing-instance"), token);
@@ -66,11 +71,11 @@ public sealed class DurableInMemoryApplicationJourneyTests
     public async Task CorrelationEventsAcceptedBeforeStart_ConsumeOldestWhenTheWaitRegisters()
     {
         using var stores = DurableTestHosts.CreateSharedInMemoryStores();
-        using var host = DurableTestHosts.BuildInMemory(stores);
         var definitionId = DefinitionId.New();
         var eventContract = WorkflowEventContract.Create(
             EventName.Create("before-wait-correlation"),
             EventContractVersion.Initial);
+        using var host = DurableTestHosts.BuildInMemory(stores, eventContract);
         var correlation = CorrelationId.Create("before-wait-correlation");
         var definition = Workflow.Durable<JourneyState>(definitionId, DefinitionVersion.Initial)
             .Init<JourneyInput>(input => new JourneyState(input.Value))
@@ -119,12 +124,12 @@ public sealed class DurableInMemoryApplicationJourneyTests
     public async Task DirectEventAcceptedBeforeItsWait_RemainsPendingAndResumesTheLaterWait()
     {
         using var stores = DurableTestHosts.CreateSharedInMemoryStores();
-        using var host = DurableTestHosts.BuildInMemory(stores);
         var definitionId = DefinitionId.New();
         var eventName = EventName.Create("before-wait-direct");
         var correlation = CorrelationId.Create("before-wait-direct");
         var v1 = WorkflowEventContract.Create(eventName, EventContractVersion.Initial);
         var v2 = WorkflowEventContract.Create(eventName, new EventContractVersion(2));
+        using var host = DurableTestHosts.BuildInMemory(stores, v1, v2);
         var definition = Workflow.Durable<JourneyState>(definitionId, DefinitionVersion.Initial)
             .Init<JourneyInput>(input => new JourneyState(input.Value))
             .Wait(v1, _ => correlation)
@@ -179,11 +184,11 @@ public sealed class DurableInMemoryApplicationJourneyTests
     public async Task UnmatchedDirectEvent_RemainsObservableAsPoisonWhenItsTargetCompletes()
     {
         using var stores = DurableTestHosts.CreateSharedInMemoryStores();
-        using var host = DurableTestHosts.BuildInMemory(stores);
         var eventName = EventName.Create("terminal-pending-direct");
         var correlation = CorrelationId.Create("terminal-pending-direct");
         var v1 = WorkflowEventContract.Create(eventName, EventContractVersion.Initial);
         var v2 = WorkflowEventContract.Create(eventName, new EventContractVersion(2));
+        using var host = DurableTestHosts.BuildInMemory(stores, v1, v2);
         var definition = Workflow.Durable<JourneyState>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<JourneyInput>(input => new JourneyState(input.Value))
             .Wait(v1, _ => correlation)
@@ -229,11 +234,11 @@ public sealed class DurableInMemoryApplicationJourneyTests
     public async Task ParallelDuplicateWaits_AreRejectedBeforeEitherWaitBecomesRoutable()
     {
         using var stores = DurableTestHosts.CreateSharedInMemoryStores();
-        using var host = DurableTestHosts.BuildInMemory(stores);
         var definitionId = DefinitionId.New();
         var eventContract = WorkflowEventContract.Create(
             EventName.Create("ambiguous-durable-wait"),
             new EventContractVersion(2));
+        using var host = DurableTestHosts.BuildInMemory(stores, eventContract);
         var correlation = CorrelationId.Create("ambiguous-durable-wait");
         var definition = Workflow.Durable<JourneyState>(definitionId, DefinitionVersion.Initial)
             .Init<JourneyInput>(input => new JourneyState(input.Value))
@@ -289,8 +294,9 @@ public sealed class DurableInMemoryApplicationJourneyTests
     public async Task PublicV2Ingress_ResumesOnlyTheMatchingV2WaitAndNeverTheV1Wait()
     {
         using var stores = DurableTestHosts.CreateSharedInMemoryStores();
-        using var host = DurableTestHosts.BuildInMemory(stores);
         var eventName = EventName.Create("versioned-approval");
+        var v2Contract = WorkflowEventContract.Create(eventName, new EventContractVersion(2));
+        using var host = DurableTestHosts.BuildInMemory(stores, v2Contract);
         var correlation = CorrelationId.Create("versioned-approval");
         var definitions = host.GetRequiredService<IWorkflowDefinitionRegistry>();
         var v1 = definitions.Register(VersionedDefinition(
@@ -312,7 +318,6 @@ public sealed class DurableInMemoryApplicationJourneyTests
             StartIdempotencyKey.Create("versioned-v2"),
             TestContext.Current.CancellationToken)).GetHandleOrThrow();
         var ingress = host.GetRequiredService<IWorkflowEventIngress>();
-        var v2Contract = WorkflowEventContract.Create(eventName, new EventContractVersion(2));
 
         var wrongVersion = await ingress.AcceptAsync(
             WorkflowInboundEvent.Create(
@@ -353,13 +358,13 @@ public sealed class DurableInMemoryApplicationJourneyTests
     public async Task ReplacementHost_PreservesStartBindingAndCompletesThroughPublicFacade()
     {
         using var stores = DurableTestHosts.CreateSharedInMemoryStores();
-        var continueEvent = EventName.Create("continue");
+        var resume = WorkflowEventContract.Create(EventName.Create("continue"), EventContractVersion.Initial);
         var correlation = CorrelationId.Create("durable-in-memory-replacement");
         var definition = Workflow.Durable<JourneyState>(
                 DefinitionId.New(),
                 DefinitionVersion.Initial)
             .Init<JourneyInput>(input => new JourneyState(input.Value))
-            .Wait(WorkflowEventContract.Create(continueEvent, EventContractVersion.Initial), _ => correlation)
+            .Wait(resume, _ => correlation)
             .End(
                 state => new JourneyOutput(state.Value.Value + 1),
                 WorkflowOutcomeName.Create("finished"))
@@ -380,7 +385,7 @@ public sealed class DurableInMemoryApplicationJourneyTests
             firstInstanceId = firstStart.GetHandleOrThrow().InstanceId;
         }
 
-        using var replacementHost = DurableTestHosts.BuildInMemory(stores);
+        using var replacementHost = DurableTestHosts.BuildInMemory(stores, resume);
         var replacementDefinitions =
             replacementHost.GetRequiredService<IWorkflowDefinitionRegistry>();
         var replacementHandle = replacementDefinitions.Register(definition).GetHandleOrThrow();
@@ -404,7 +409,7 @@ public sealed class DurableInMemoryApplicationJourneyTests
             .GetRequiredService<IWorkflowEventIngress>()
             .AcceptAsync(
                 WorkflowInboundEvent.Create(
-                    WorkflowEventContract.Create(continueEvent, EventContractVersion.Initial),
+                    resume,
                     EventId.Create("durable-in-memory-continue"),
                     correlation,
                     causationEventId: null,

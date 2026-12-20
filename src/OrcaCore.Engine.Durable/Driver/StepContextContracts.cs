@@ -30,6 +30,8 @@ internal static class StepContextContracts
         DateTimeOffset occurredAt,
         ReadOnlyMemory<byte> payload,
         EventId? causationEventId,
-        string? payloadTypeBinding) =>
-        new(eventId, eventContract, correlationId, occurredAt, payload, causationEventId, payloadTypeBinding, strictDurableBinding: true);
+        string? payloadTypeBinding,
+        string? payloadSchemaDigest, string? subscriptionBindingDigest = null) =>
+        new(eventId, eventContract, correlationId, occurredAt, payload, causationEventId, payloadTypeBinding,
+            strictDurableBinding: true, payloadSchemaDigest, subscriptionBindingDigest);
 }

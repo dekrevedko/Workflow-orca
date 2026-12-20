@@ -7,6 +7,12 @@ namespace OrcaCore.ProviderCertification;
 public sealed class InMemoryResourceQueueResizeTests
 {
     [Theory]
+    [Trait("AC", "AC-651")]
+    [ClassData<DurableResourceGrantRaceCertification.ColdOwnershipSchedules>]
+    public Task Governance_ColdOwnership(bool resize, bool deadline, bool reserveFirst) =>
+        Run(f => DurableResourceGrantRaceCertification.ColdOwnershipAsync(f, null, resize, deadline, reserveFirst));
+
+    [Theory]
     [ClassData<DurableResourceGrantRaceCertification.QueueResizeSchedules>]
     public Task ResourceQueueResize_MixedPool(DurableResourceGrantRaceCertification.QueueResizeCase schedule) =>
         Run(f => DurableResourceGrantRaceCertification.QueueResizeAsync(f, null, schedule));

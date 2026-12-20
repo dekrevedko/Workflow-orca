@@ -23,4 +23,10 @@
     <ProjectReference Include="..\OrcaCore.ProviderCertification\OrcaCore.ProviderCertification.csproj" />
     <ProjectReference Include="..\OrcaCore.Dag.ProcessProbe\OrcaCore.Dag.ProcessProbe.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Keep the captured D01 bytes available when the test output is outside the checkout. -->
+    <None Include="../../verification/tla/durable-coverage/fixtures/D01-legacy/*-runtime.json"
+          Link="verification/tla/durable-coverage/fixtures/D01-legacy/%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

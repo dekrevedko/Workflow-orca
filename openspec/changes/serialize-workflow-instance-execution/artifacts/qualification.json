@@ -1,0 +1,428 @@
+{
+  "scope": "Local preflight only. No release or production qualification. Test source updates are described in implementation-evidence.md.",
+  "product": "ce21afe61a7f450fe3ee6df6e273140e59ed8507",
+  "sdk": "10.0.403",
+  "localPackageSha256": {
+    "OrcaCore.1.0.0-rc.2.nupkg": "caa70b97a3e11ab52dcbe8a50ba8428e9b1cd72046f1c25ed45e12cd35257fe7",
+    "OrcaCore.Core.1.0.0-rc.2.nupkg": "c2fa8de9328c07dbb1197bba7263ac7f07bc13f0eedb3085d895460cf1440fd4",
+    "OrcaCore.Dag.1.0.0-rc.2.nupkg": "5ba9fc8560ad936770ceedace3fcdc5b17e27541f4475e9e7d7d32fac4c1d409",
+    "OrcaCore.Dag.Hosting.1.0.0-rc.2.nupkg": "2c0fe51375fffcea3b32eb859b4cf2739123b6437b3b546e10cbad4d08b989e6",
+    "OrcaCore.Durable.Hosting.1.0.0-rc.2.nupkg": "8fed872df071b1feba2008281ed294af630736895440cc703e572d17a4503bbb",
+    "OrcaCore.Engine.Durable.1.0.0-rc.2.nupkg": "803d2bf009aeff94fe821b3ebd2bb208b73521681c6d0720ce6240942331f687",
+    "OrcaCore.Engine.Ephemeral.1.0.0-rc.2.nupkg": "6de70dfef6c0241504cd5fd433b314f84a5dc2b1550aa770af5c36563d110e21",
+    "OrcaCore.Provider.Abstractions.1.0.0-rc.2.nupkg": "1db9b6a566090ff76fb186a1d74c62f26fee0f7f4b9f7a0f126a1faa4fdcec2b",
+    "OrcaCore.Providers.InMemory.1.0.0-rc.2.nupkg": "7397c58bf9d3d6382671189aadd1b6119cb1c3e3c56c616cb3e81a11139211ec",
+    "OrcaCore.Providers.PostgreSql.1.0.0-rc.2.nupkg": "f12c7577621e351017b0748f4348e32b3f1a1a970077c2f459ea70a417b19c3d",
+    "OrcaCore.Providers.SqlServer.1.0.0-rc.2.nupkg": "ed8b8f542b33e21a8f5b1c5d0542bfc738979549722ba27c2a72698539500f55",
+    "OrcaCore.Runtime.Protocol.1.0.0-rc.2.nupkg": "e5a2146988c4f336b6e6b27267901f4284a3e3605d943c2c62d38efc02ad6fbf"
+  },
+  "testRuns": {
+    "Core": {
+      "passed": 424,
+      "notExecuted": 0,
+      "trxSha256": "f88a75eea50fc17524965b30ca75d4337b22eb521f53afcd92127197ee7bde85"
+    },
+    "Ephemeral": {
+      "passed": 721,
+      "notExecuted": 0,
+      "trxSha256": "52b7417837c3f2f202f99083c8cecd47f9de945407fab52133830b1b97491a25"
+    },
+    "Durable": {
+      "passed": 346,
+      "notExecuted": 0,
+      "trxSha256": "ae7d565b57da83ddbfcd409c4ecc1938b63c4896e3acd864bc1e18404706ad17"
+    },
+    "Hosting": {
+      "passed": 177,
+      "notExecuted": 64,
+      "trxSha256": "6815a49affd6b06653bc134e964e4cb20935cd1eff9bbebe7601e89ff9bc4391"
+    },
+    "Provider certification": {
+      "passed": 344,
+      "notExecuted": 2,
+      "trxSha256": "9e86cf04134541e99d0ac174abfb05d820aeb18c396d3c0392ac8d855fb34070"
+    },
+    "Acceptance": {
+      "passed": 44,
+      "notExecuted": 0,
+      "trxSha256": "886a31b15801b1ff5b12f670379fed2f9d5a3c363b1a84ff2261d1e81bbf75b5"
+    },
+    "Integration": {
+      "passed": 138,
+      "notExecuted": 0,
+      "trxSha256": "5b3e66ad680edf9ccf221eb03c7f3e4b460b465bb48d98ec04f222a175e95e67"
+    },
+    "Selected contract and surface guards": {
+      "passed": 41,
+      "notExecuted": 0,
+      "trxSha256": "20c4c0a493ef651c857dd61641c80b48df4475b4bfb7bfe4a1f39c20faaea36d"
+    },
+    "InMemory owner": {
+      "passed": 3,
+      "notExecuted": 0,
+      "trxSha256": "6eeeddfa5e9f94ca1cae6a4747f964f5f3321c17cd534733d8306f8a02bae89a"
+    },
+    "PostgreSQL owner with cold promotion": {
+      "passed": 1,
+      "notExecuted": 0,
+      "trxSha256": "584d2a5d07fc37094e13f311238070cdf4fd09650a4bfa1bc6895a0597b59741"
+    },
+    "SQL Server owner with cold promotion": {
+      "passed": 1,
+      "notExecuted": 0,
+      "trxSha256": "9d6517d57eb8afbbac526fc36cfee14fc095cf49ec21e6804e611ce400498708"
+    },
+    "PostgreSQL blocked renewal and replacement": {
+      "passed": 3,
+      "notExecuted": 0,
+      "trxSha256": "bd06cf14136b281b5bac6b54b39502a26d9cdfa006524451c84dc9d5b34855a6"
+    },
+    "SQL Server timer and ownership": {
+      "passed": 12,
+      "notExecuted": 0,
+      "trxSha256": "b0a195c2142a9a8dc788be94cb1e016098327122db058c48a1d0193e04acdcba"
+    },
+    "PostgreSQL native rollback and retry": {
+      "passed": 3,
+      "notExecuted": 0,
+      "trxSha256": "63b94652668dc7fe024ccb0df287c6dfdc97c54b8f06d91afc7425fa16ce40d3"
+    },
+    "SQL Server native rollback and retry": {
+      "passed": 3,
+      "notExecuted": 0,
+      "trxSha256": "f242cb54320a13eb7a9201450653c4b63472d53024a92d66430223f389447acf"
+    }
+  },
+  "issueCoverage": {
+    "distinctReports": 54,
+    "numberedCases": 125,
+    "otherCases": 13
+  },
+  "separateProtectedStepRuns": {
+    "PostgreSql": {
+      "product": "1b697f11",
+      "passed": 8,
+      "xmlSha256": "23cd28d19b0972df57a513e60ed56b7bd03256f5cafe720b0fd404c382dbad24"
+    },
+    "SqlServer": {
+      "product": "1b697f11",
+      "passed": 8,
+      "xmlSha256": "0f236b99a8f192f8135c790b9d1a45b32a2281cd988c28c92a737ff5b6ac40d1"
+    }
+  },
+  "nativeWindowsPreflight": {
+    "gate": "Unqualified native host",
+    "jit": {
+      "harnessHead": "210210143dc5bce13444636dcd3c88a0610812d1",
+      "passed": 84,
+      "packageDllsVerified": true,
+      "reportSha256": "296bc9a9bcbfa3c0400b9eb38cca0831017a86f9f1bebd4b354b2702d5e2f477"
+    },
+    "trimmed": {
+      "harnessHead": "210210143dc5bce13444636dcd3c88a0610812d1",
+      "passed": 56,
+      "packageDllsVerified": true,
+      "reportSha256": "8d95da09186204e3d79809b8034ef219635d18fbe6faeb73f94a0dee4d3079da"
+    },
+    "aot": {
+      "harnessHead": "210210143dc5bce13444636dcd3c88a0610812d1",
+      "passed": 56,
+      "packageDllsVerified": true,
+      "reportSha256": "c0807e4899d5d501d85c0ae65a3e9b7047e86fc4d244252526181a9a54598854"
+    }
+  },
+  "postgresql": {
+    "image": "sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317",
+    "server": "17.10 (Debian 17.10-1.pgdg13+1)",
+    "workerLoss": [
+      {
+        "trial": 1,
+        "crashToTerminalMs": 6105.2859,
+        "drained": true,
+        "logSha256": "54271150d5f915363a46b32d8a140614d0956f5a1150797e19de0b1bbfcb5785"
+      },
+      {
+        "trial": 2,
+        "crashToTerminalMs": 7928.5984,
+        "drained": true,
+        "logSha256": "dadee87661bbb84df3a619c04aaaf2a42c879d77edfb790c8b761962057d014e"
+      },
+      {
+        "trial": 3,
+        "crashToTerminalMs": 5622.545,
+        "drained": true,
+        "logSha256": "8919b8795de76bdf5082dcd2b3c9a8c9ac406d6b72e48fca533aafe1dc4cf236"
+      }
+    ],
+    "isolatedRestore": {
+      "passed": true,
+      "newIncarnation": "0187d08b-d56c-4691-8aae-3a570934a6c8",
+      "logSha256": "356029007E8A5E4B5FB834D94EDDF1F28A46927D5A070BAE52D11DC3F333A821"
+    }
+  },
+  "invoicePreflight": {
+    "harness": "7ef9c7fc8802b05e97c1a8806e88d2eae158ff94",
+    "scope": "Ephemeral on Windows. Durable and Dag on Linux with a substituted local PostgreSQL connection and ephemeral storage. No sustained performance claim.",
+    "Ephemeral": {
+      "profile": [
+        {
+          "phase": "warmup",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 4,
+          "seconds": 0.7057123,
+          "invoicesPerSecond": 5.668032142843479,
+          "p50Ms": 115.1764,
+          "p95Ms": 347.407,
+          "maxMs": 347.407
+        },
+        {
+          "phase": "ramp",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 4.3636985,
+          "invoicesPerSecond": 7.33322891120915,
+          "p50Ms": 137.336,
+          "p95Ms": 186.0305,
+          "maxMs": 186.2664
+        },
+        {
+          "phase": "ramp",
+          "limit": 2,
+          "peak": 2,
+          "invoices": 32,
+          "seconds": 1.9256613,
+          "invoicesPerSecond": 16.617667914913177,
+          "p50Ms": 109.2433,
+          "p95Ms": 162.7152,
+          "maxMs": 164.078
+        },
+        {
+          "phase": "ramp",
+          "limit": 4,
+          "peak": 4,
+          "invoices": 32,
+          "seconds": 0.9696735,
+          "invoicesPerSecond": 33.00079872245658,
+          "p50Ms": 109.1781,
+          "p95Ms": 156.5563,
+          "maxMs": 162.001
+        },
+        {
+          "phase": "ramp",
+          "limit": 8,
+          "peak": 8,
+          "invoices": 32,
+          "seconds": 0.586591,
+          "invoicesPerSecond": 54.55249057690963,
+          "p50Ms": 143.3521,
+          "p95Ms": 172.3913,
+          "maxMs": 180.213
+        },
+        {
+          "phase": "ramp",
+          "limit": 16,
+          "peak": 16,
+          "invoices": 32,
+          "seconds": 0.4615357,
+          "invoicesPerSecond": 69.33374818025995,
+          "p50Ms": 217.5976,
+          "p95Ms": 244.4305,
+          "maxMs": 248.9934
+        },
+        {
+          "phase": "recovery",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 3.8070911,
+          "invoicesPerSecond": 8.405367552144996,
+          "p50Ms": 107.7918,
+          "p95Ms": 156.0092,
+          "maxMs": 161.0493
+        }
+      ],
+      "invoices": 196,
+      "published": 0,
+      "retries": 49,
+      "recoveryP95Ratio": 0.8386216238735046,
+      "recoveryThroughputRatio": 1.1462028056013684,
+      "logSha256": "800ea8fe6db4fbb214c3d70cc5364a2d5bddb5fce10b2e9379ab45ba53175e3a"
+    },
+    "Durable": {
+      "profile": [
+        {
+          "phase": "warmup",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 4,
+          "seconds": 22.103845,
+          "invoicesPerSecond": 0.1809639906541147,
+          "p50Ms": 5007.3714,
+          "p95Ms": 7091.631,
+          "maxMs": 7091.631
+        },
+        {
+          "phase": "ramp",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 175.9991841,
+          "invoicesPerSecond": 0.18181902469399006,
+          "p50Ms": 5007.6726,
+          "p95Ms": 7013.0824,
+          "maxMs": 7017.2411
+        },
+        {
+          "phase": "ramp",
+          "limit": 2,
+          "peak": 2,
+          "invoices": 32,
+          "seconds": 120.0083175,
+          "invoicesPerSecond": 0.26664818461437056,
+          "p50Ms": 7011.9287,
+          "p95Ms": 9007.684,
+          "maxMs": 9009.8267
+        },
+        {
+          "phase": "ramp",
+          "limit": 4,
+          "peak": 4,
+          "invoices": 32,
+          "seconds": 61.0082682,
+          "invoicesPerSecond": 0.5245190683842423,
+          "p50Ms": 7001.4242,
+          "p95Ms": 9992.7153,
+          "maxMs": 9993.1086
+        },
+        {
+          "phase": "ramp",
+          "limit": 8,
+          "peak": 8,
+          "invoices": 32,
+          "seconds": 32.9916195,
+          "invoicesPerSecond": 0.9699432912046042,
+          "p50Ms": 7008.4021,
+          "p95Ms": 9977.797,
+          "maxMs": 9990.4591
+        },
+        {
+          "phase": "ramp",
+          "limit": 16,
+          "peak": 16,
+          "invoices": 32,
+          "seconds": 20.9834924,
+          "invoicesPerSecond": 1.5250082965216982,
+          "p50Ms": 7983.1657,
+          "p95Ms": 12989.7863,
+          "maxMs": 13002.3923
+        },
+        {
+          "phase": "recovery",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 197.0116999,
+          "invoicesPerSecond": 0.1624269016319472,
+          "p50Ms": 5016.6847,
+          "p95Ms": 8991.3703,
+          "maxMs": 9023.8755
+        }
+      ],
+      "invoices": 196,
+      "published": 196,
+      "retries": 49,
+      "recoveryP95Ratio": 1.282085363776704,
+      "recoveryThroughputRatio": 0.893343817597302,
+      "logSha256": "e6a016c03bcaf4d2efe9b7efaa91595ae0b99c411c3e41bdd8e82e695c92dc79"
+    },
+    "Dag": {
+      "profile": [
+        {
+          "phase": "warmup",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 4,
+          "seconds": 46.0895191,
+          "invoicesPerSecond": 0.08678762716793025,
+          "p50Ms": 10999.3388,
+          "p95Ms": 13086.4781,
+          "maxMs": 13086.4781
+        },
+        {
+          "phase": "ramp",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 359.9922932,
+          "invoicesPerSecond": 0.08889079184320715,
+          "p50Ms": 11000.5044,
+          "p95Ms": 12001.5456,
+          "maxMs": 12002.2346
+        },
+        {
+          "phase": "ramp",
+          "limit": 2,
+          "peak": 2,
+          "invoices": 32,
+          "seconds": 206.0027282,
+          "invoicesPerSecond": 0.15533774858036078,
+          "p50Ms": 12999.3079,
+          "p95Ms": 13999.6018,
+          "maxMs": 13999.9893
+        },
+        {
+          "phase": "ramp",
+          "limit": 4,
+          "peak": 4,
+          "invoices": 32,
+          "seconds": 103.9963754,
+          "invoicesPerSecond": 0.30770303173470026,
+          "p50Ms": 12997.3779,
+          "p95Ms": 14000.1927,
+          "maxMs": 15001.6826
+        },
+        {
+          "phase": "ramp",
+          "limit": 8,
+          "peak": 8,
+          "invoices": 32,
+          "seconds": 54.9983021,
+          "invoicesPerSecond": 0.5818361436288776,
+          "p50Ms": 12999.4878,
+          "p95Ms": 15008.6348,
+          "maxMs": 16002.6103
+        },
+        {
+          "phase": "ramp",
+          "limit": 16,
+          "peak": 16,
+          "invoices": 32,
+          "seconds": 34.0032997,
+          "invoicesPerSecond": 0.9410851382755656,
+          "p50Ms": 13999.7948,
+          "p95Ms": 19012.9035,
+          "maxMs": 20009.2995
+        },
+        {
+          "phase": "recovery",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 351.998532,
+          "invoicesPerSecond": 0.09090947004290348,
+          "p50Ms": 11000.0333,
+          "p95Ms": 13001.6293,
+          "maxMs": 13997.5428
+        }
+      ],
+      "invoices": 196,
+      "published": 196,
+      "retries": 49,
+      "recoveryP95Ratio": 1.083329575484011,
+      "recoveryThroughputRatio": 1.0227096435731728,
+      "logSha256": "dda9ab0baad28ec815dad8fb90e22d4bb78a50455bcebf47b7ce0298edaac2ee"
+    }
+  }
+}

@@ -4,6 +4,7 @@ using System.Reflection;
 using OrcaCore.Abstractions.Diagnostics;
 using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
+using OrcaCore.Core.Concurrency;
 using OrcaCore.Core.Definitions;
 using OrcaCore.Core.Execution;
 using OrcaCore.Core.Internal;
@@ -24,10 +25,12 @@ namespace OrcaCore.Engine.Ephemeral;
 internal sealed class EphemeralWorkflowEngine : IDisposable
 {
     private readonly ConcurrentDictionary<DefinitionKey, RegisteredDefinition> definitions = [];
+    internal OrcaCore.Core.Compilation.WorkflowContractSet Contracts { get; } = new();
     private readonly InstanceExecutionLane executionLane;
     private readonly ResourceGovernanceCoordinator governance;
     private readonly EphemeralRetentionCoordinator retention;
     internal object VisibilityGate => retention.Gate;
+    internal EphemeralSubscriptionRouting Subscriptions { get; }
 
     internal InstanceId? FindCorrelationTarget(
         DefinitionId definitionId,
@@ -125,6 +128,7 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         this.serviceProvider = serviceProvider;
         HostLifetime = new EphemeralHostLifetime(timeProvider, new object(), StopOwnedWorkAsync);
         retention = new EphemeralRetentionCoordinator(timeProvider, options.TerminalRetention, HostLifetime);
+        Subscriptions = new(this, timeProvider);
         executionLane.HostLifetime = HostLifetime;
         governance = new ResourceGovernanceCoordinator(options);
         timerService = new EphemeralTimerService(timeProvider);
@@ -141,7 +145,7 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         return new InstanceExecutionLane(options.LaneWorkItemEnqueued);
     }
 
-    public void Dispose() { HostLifetime.Dispose(); retention.Dispose(); timerService.Dispose(); }
+    public void Dispose() { HostLifetime.Dispose(); retention.Dispose(); timerService.Dispose(); Subscriptions.Dispose(); }
 
     private async Task StopOwnedWorkAsync()
     {
@@ -149,36 +153,95 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         // remaining producers from sealing or other instances from cancelling.
         try { retention.Dispose(); }
         catch (Exception) { HostLifetime.Fault(); }
+        // Capture per-instance ownership and its absolute workflow deadline before
+        // disposing ordinary wakes. Shutdown can then finish the election independently.
+        var sealedTimers = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = instanceRegistry.List().OfType<IWorkflowInstance>()
+            .Select(instance => StopInstanceAsync(instance, sealedTimers.Task)).ToArray();
         try { timerService.Dispose(); }
         catch (Exception) { HostLifetime.Fault(); }
-        var pending = instanceRegistry.List().OfType<IWorkflowInstance>().Select(StopInstanceAsync).ToArray();
+        finally { sealedTimers.TrySetResult(); }
         await Task.WhenAll(pending).ConfigureAwait(false);
     }
 
-    private async Task StopInstanceAsync(IWorkflowInstance instance)
+    private async Task StopInstanceAsync(IWorkflowInstance instance, Task sealedTimers)
     {
         if (!instance.Lifetime.TryOwn(out var ownership)) return;
         using var stopOwnership = ownership;
-        instance.SignalCancellation();
+        var deadlineOwner = instance.Lifetime.IsAccepted && instance.Lifetime.WorkflowDeadline is { } deadline
+            ? WatchShutdownDeadlineAsync(instance, deadline)
+            : Task.CompletedTask;
+        await sealedTimers.ConfigureAwait(false);
         if (!instance.Lifetime.IsAccepted)
         {
+            instance.SignalCancellation();
             instance.Lifetime.TryBeginAbort();
-            await executionLane.RunAsync(instance.InstanceId, _ =>
+            await executionLane.RunControlAsync(instance.InstanceId, _ =>
             {
-                if (!LifecycleMachine.TerminalStatuses.Contains(instance.ToSnapshot().Status))
+                if (!instance.Lifetime.IsTerminal)
                     CommitSnapshot(instance.Terminate(timeProvider.GetUtcNow()));
-                return Task.CompletedTask;
-            }, CancellationToken.None).ConfigureAwait(false);
+                return true;
+            }).ConfigureAwait(false);
             // The start owns publication until its own error/acceptance decision.
             // Fencing cannot retire it while its return path still uses the unit.
         }
         else
-            await executionLane.RunAsync(instance.InstanceId, _ =>
+        {
+            instance.TryRequestCancellation(timeProvider.GetUtcNow());
+            await executionLane.RunControlAsync(instance.InstanceId,
+                active => ApplyStop(instance, active, terminate: false)).ConfigureAwait(false);
+
+            await deadlineOwner.ConfigureAwait(false);
+        }
+    }
+
+    private async Task WatchShutdownDeadlineAsync(IWorkflowInstance instance, DateTimeOffset deadline)
+    {
+        // Arm before the ordinary producers are sealed. A blocked Dispose must
+        // not hide expiry from a reader supervising a still-running invocation.
+        var terminal = instance.Lifetime.TerminalCancellation;
+        while (!instance.Lifetime.IsTerminal)
+        {
+            var remaining = deadline - timeProvider.GetUtcNow();
+            if (remaining <= TimeSpan.Zero)
             {
-                if (!LifecycleMachine.TerminalStatuses.Contains(instance.ToSnapshot().Status))
-                    CommitSnapshot(instance.Cancel(timeProvider.GetUtcNow()));
-                return Task.CompletedTask;
-            }, CancellationToken.None).ConfigureAwait(false);
+                await executionLane.RunControlAsync(instance.InstanceId,
+                    active => ApplyStop(instance, active, terminate: false)).ConfigureAwait(false);
+                continue;
+            }
+            using var cancelWake = CancellationTokenSource.CreateLinkedTokenSource(terminal);
+            var due = TimeSpan.FromMilliseconds(Math.Ceiling(ExecutionDeadline.NextWake(remaining).TotalMilliseconds));
+            var wake = Task.Delay(due, timeProvider, cancelWake.Token);
+            if (timeProvider.GetUtcNow() >= deadline)
+            {
+                await cancelWake.CancelAsync().ConfigureAwait(false);
+                continue;
+            }
+            try { await wake.ConfigureAwait(false); }
+            catch (OperationCanceledException) when (terminal.IsCancellationRequested) { return; }
+        }
+    }
+
+    private (InstanceDecision Decision, EphemeralWorkflowInstanceSnapshot Snapshot) ApplyStop(
+        IWorkflowInstance instance, bool active, bool terminate)
+    {
+        var now = timeProvider.GetUtcNow();
+        var deadline = instance.Lifetime.WorkflowDeadline;
+        var decision = InstanceDecisionOrder.Elect(instance.Lifetime.IsTerminal,
+            now >= deadline, terminate, cancel: true, stepExpired: false);
+        switch (decision)
+        {
+            case InstanceDecision.Final:
+                return (decision, instance.GetPublishedSnapshot());
+            case InstanceDecision.WorkflowTimeout:
+                return (decision, CommitSnapshot(instance.Timeout(deadline!.Value, now)));
+            case InstanceDecision.Terminate:
+                instance.SignalCancellation();
+                return (decision, CommitSnapshot(instance.Terminate(now)));
+            default:
+                if (!active) return (decision, CommitSnapshot(instance.Cancel(now)));
+                return (decision, instance.ToSnapshot());
+        }
     }
 
     internal bool IsTimerDispatching => timerService.IsDispatching;
@@ -193,6 +256,11 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
 
         var plan = (global::OrcaCore.Core.Compilation.CompiledWorkflowPlan)
             WorkflowDefinitionRuntime.GetPlan(definition);
+        if (Contracts.Bind([new global::OrcaCore.Core.Compilation.WorkflowContractCandidate(
+            definition.DefinitionId.Value, definition.DefinitionVersion.Value, plan.Fingerprint, plan.Contracts)])
+            is { } mismatch)
+            throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.DefinitionException(
+                mismatch.Diagnostic);
         var registered = new RegisteredDefinition(
             definition,
             definition.DefinitionVersion,
@@ -356,7 +424,8 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                         yieldContinuationScheduler,
                         committed => CommitSnapshot(committed),
                         options,
-                        serviceProvider);
+                        serviceProvider,
+                        Contracts);
                     instance = await adapter.RunAsync(
                         definition,
                         input,
@@ -365,10 +434,10 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                         {
                             instance = initializedInstance;
                             if (enforceUniqueWaits) initializedInstance.SetCorrelationIndex(routingIndex);
+                            initializedInstance.Subscriptions = Subscriptions;
                             initializedInstance.Lifetime.Initialize(
                                 () => RemoveReleasedInstance(initializedInstance), options.WorkCompletionPending, retention);
                             instanceRegistry.Save(initializedInstance);
-                            CommitSnapshot(initializedInstance.ToSnapshot());
                             if (HostLifetime.IsStopping) initializedInstance.SignalCancellation();
                         },
                         laneCancellationToken).ConfigureAwait(false);
@@ -377,7 +446,12 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                 },
                 cancellationToken).ConfigureAwait(false);
 
-            if (HostLifetime.IsStopping) throw new EphemeralHostStoppingException();
+            if (HostLifetime.IsStopping)
+            {
+                if (instance is not null) await instance.Lifetime.ProvisionalReturn.ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                throw new EphemeralHostStoppingException();
+            }
             snapshot = instance is null
                 ? snapshot
                 : await yieldContinuationScheduler
@@ -484,10 +558,12 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
             snapshot.ActiveWaits.Select(wait => new global::OrcaCore.ActiveWaitSnapshot(
                 wait.WaitId,
                 FailureProvenance.LocationFromCompilerPath(wait.AuthoredPath),
-                wait.EventContract,
+                wait.SubscriptionName is null ? wait.EventContract : null,
                 wait.CorrelationId,
                 wait.RegisteredAt,
-                wait.Deadline)).ToArray());
+                wait.Deadline,
+                wait.SubscriptionName,
+                wait.SubscriptionContracts)).ToArray());
     }
 
     private static global::OrcaCore.WorkflowFailure? ToApplicationFailure(string? errorSummary)
@@ -584,30 +660,27 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
             var timerCompleted = false;
             try
             {
-                instanceRegistry.TryGet(timer.InstanceId, out var registeredInstance);
-                var snapshot = await executionLane.RunAsync(
+                var snapshot = await executionLane.RunAsync<EphemeralWorkflowInstanceSnapshot?>(
                         timer.InstanceId,
                         async laneCancellationToken =>
                         {
-                            if (registeredInstance is IWorkflowInstance instanceForToken)
-                            {
-                                using var linkedCancellation = instanceForToken.CreateLinkedExecutionToken(
-                                    instanceForToken.Lifetime.IsAccepted ? CancellationToken.None : laneCancellationToken);
-                                return CommitSnapshot(await timer.FireAsync(linkedCancellation.Token).ConfigureAwait(false));
-                            }
+                            var now = timeProvider.GetUtcNow();
+                            if (!timerService.TryBeginFiring(timer, now)) return null;
+                            if (timerInstance.Lifetime.WorkflowDeadline is { } deadline && now >= deadline)
+                                return CommitSnapshot(timerInstance.Timeout(deadline, now));
 
-                            return CommitSnapshot(await timer.FireAsync(laneCancellationToken).ConfigureAwait(false));
+                            using var linkedCancellation = timerInstance.CreateLinkedExecutionToken(
+                                timerInstance.Lifetime.IsAccepted ? CancellationToken.None : laneCancellationToken);
+                            return CommitSnapshot(await timer.FireAsync(now, linkedCancellation.Token).ConfigureAwait(false));
                         },
                         cancellationToken).ConfigureAwait(false);
 
+                if (snapshot is null) continue;
                 timerService.Complete(timer);
                 timerCompleted = true;
-                if (registeredInstance is IWorkflowInstance instance)
-                {
-                    snapshot = await yieldContinuationScheduler
-                        .ReadSnapshotOnLaneAsync(instance, timer.InstanceId, cancellationToken)
-                        .ConfigureAwait(false);
-                }
+                snapshot = await yieldContinuationScheduler
+                    .ReadSnapshotOnLaneAsync(timerInstance, timer.InstanceId, cancellationToken)
+                    .ConfigureAwait(false);
 
                 snapshots.Add(snapshot);
                 commandStopwatch.Stop();
@@ -642,7 +715,47 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
     internal async Task<EphemeralWorkflowInstanceSnapshot> RaiseEventCoreAsync<TState>(
         InstanceId instanceId,
         EventEnvelope envelope,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        (await DeliverEventAsync<TState>(instanceId, envelope, cancellationToken).ConfigureAwait(false)).Snapshot;
+
+    internal async Task WakeSubscriptionAsync(EphemeralSubscriptionRouting.Delivery delivery)
+    {
+        var instance = delivery.Target;
+        if (!instance.Lifetime.TryOwn(out var ownership)) return;
+        using (ownership)
+        {
+            try
+            {
+                await executionLane.RunAsync(instance.InstanceId, async _ =>
+                {
+                    if (instance.Lifetime.IsTerminal || instance.IsCancellationRequested) return;
+                    var now = timeProvider.GetUtcNow();
+                    if (instance.Lifetime.WorkflowDeadline is { } deadline && now >= deadline)
+                    {
+                        CommitSnapshot(instance.Timeout(deadline, now));
+                        return;
+                    }
+                    using var execution = instance.CreateLinkedExecutionToken(CancellationToken.None);
+                    if (await instance.MatchSubscriptionAsync(now, execution.Token).ConfigureAwait(false) is { } snapshot)
+                        CommitSnapshot(snapshot);
+                }, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (instance.Lifetime.IsTerminal || instance.IsCancellationRequested || HostLifetime.IsStopping)
+            {
+                // The terminal election drains the target independently of the sender.
+            }
+            catch (Exception)
+            {
+                Subscriptions.Resolve(delivery, consumed: false);
+            }
+        }
+    }
+
+    internal async Task<(EphemeralWorkflowInstanceSnapshot Snapshot, EphemeralEventRouteStatus Status)> DeliverEventAsync<TState>(
+        InstanceId instanceId,
+        EventEnvelope envelope,
+        CancellationToken cancellationToken,
+        EphemeralDeliveryAdmission? admission = null)
     {
         var commandStopwatch = Stopwatch.StartNew();
         using var activity = OrcaCoreEphemeralDiagnostics.StartOperation(OrcaCoreDiagnostics.RaiseEventOperation);
@@ -662,22 +775,48 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                 $"Workflow instance '{instanceId}' is not using state type '{typeof(TState).Name}'.");
         }
 
+        if (AuthoredInvocation.Contains(instance.Lifetime))
+            throw new WorkflowRoutingException("A workflow callback cannot route an event to its own active instance.");
+
         using var eventOwnership = instance.Lifetime.Own();
 
         var matchedWait = ((IWorkflowInstance)instance).GetPublishedSnapshot().ActiveWaits.FirstOrDefault(wait =>
-            wait.EventContract.Equals(envelope.EventContract) &&
-            wait.CorrelationId.Equals(envelope.CorrelationId));
+            wait.SubscriptionName is null && wait.EventContract.Equals(envelope.EventContract) &&
+            envelope.CorrelationId.Equals(wait.CorrelationId));
 
-        var snapshot = await executionLane.RunAsync(
+        var (snapshot, status) = await executionLane.RunAsync(
                 instanceId,
                 async laneCancellationToken =>
                 {
-                    using var linkedCancellation = instance.CreateLinkedExecutionToken(laneCancellationToken);
-                    return CommitSnapshot(await instance
-                        .RaiseEventAsync(envelope, timeProvider.GetUtcNow(), linkedCancellation.Token)
-                        .ConfigureAwait(false));
+                    // Deduplication, current-wait validation, match and successful admission
+                    // are one owner turn. A queued duplicate cannot take a successor wait.
+                    if (admission is not null)
+                    {
+                        var current = ((IWorkflowInstance)instance).GetPublishedSnapshot();
+                        if (admission.Classify(current) is { } rejected)
+                            return (current, rejected);
+                    }
+                    try
+                    {
+                        var now = timeProvider.GetUtcNow();
+                        if (instance.Lifetime.WorkflowDeadline is { } deadline && now >= deadline)
+                            return (CommitSnapshot(instance.Timeout(deadline, now)), EphemeralEventRouteStatus.InstanceTerminal);
+
+                        using var linkedCancellation = instance.CreateLinkedExecutionToken(laneCancellationToken);
+                        var committed = CommitSnapshot(await instance
+                            .RaiseEventAsync(envelope, now, linkedCancellation.Token)
+                            .ConfigureAwait(false));
+                        return (committed, EphemeralEventRouteStatus.Accepted);
+                    }
+                    finally
+                    {
+                        // Finish before a queued successor can classify the same ID. A
+                        // post-match cancellation cannot undo a committed consumption.
+                        admission?.Complete(instance.HasConsumedEvent(envelope.EventId));
+                    }
                 },
                 cancellationToken).ConfigureAwait(false);
+        if (status != EphemeralEventRouteStatus.Accepted) return (snapshot, status);
 
         snapshot = await yieldContinuationScheduler
             .ReadSnapshotOnLaneAsync(instance, instanceId, CancellationToken.None)
@@ -704,7 +843,7 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                 timeProvider.GetUtcNow() - matchedWait.RegisteredAt);
         }
 
-        return snapshot;
+        return (snapshot, status);
     }
 
     internal async Task<global::OrcaCore.WorkflowCancellationRequestStatus> RequestCancellationAsync(
@@ -724,31 +863,30 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         if (!instance.Lifetime.TryOwn(out var commandLease))
             return global::OrcaCore.WorkflowCancellationRequestStatus.AlreadyTerminal;
         using var commandOwnership = commandLease;
-        var disposition = instance.TryRequestCancellation(timeProvider.GetUtcNow());
+        var requestedAt = timeProvider.GetUtcNow();
+        if (requestedAt >= instance.Lifetime.WorkflowDeadline)
+        {
+            var expired = await executionLane.RunControlAsync(instanceId,
+                active => ApplyStop(instance, active, terminate: false)).ConfigureAwait(false);
+            if (expired.Decision is InstanceDecision.WorkflowTimeout or InstanceDecision.Final)
+                return global::OrcaCore.WorkflowCancellationRequestStatus.AlreadyTerminal;
+        }
+        var disposition = instance.TryRequestCancellation(requestedAt);
         if (disposition != global::OrcaCore.WorkflowCancellationRequestStatus.Requested)
         {
             return disposition;
         }
 
-        // The cancellation request is the command's commit point. Once user code has
-        // observed it, finish the terminal transition even if the caller disconnects.
-        var result = await executionLane.RunAsync(
-                instanceId,
-                _ =>
-                {
-                    var current = instance.ToSnapshot();
-                    if (LifecycleMachine.TerminalStatuses.Contains(current.Status))
-                        return Task.FromResult((Applied: false, Snapshot: current));
-                    return Task.FromResult((Applied: true, Snapshot: CommitSnapshot(instance.Cancel(timeProvider.GetUtcNow()))));
-                },
-                CancellationToken.None).ConfigureAwait(false);
+        // Publish the accepted request even while the detached step is rolling back.
+        var result = await executionLane.RunControlAsync(instanceId,
+            active => ApplyStop(instance, active, terminate: false)).ConfigureAwait(false);
         commandStopwatch.Stop();
         OrcaCoreEphemeralDiagnostics.RecordCommand(
             result.Snapshot.DefinitionId,
             OrcaCoreDiagnostics.RequestCancellationOperation,
             result.Snapshot.Status,
             commandStopwatch.Elapsed);
-        if (result.Applied)
+        if (result.Decision != InstanceDecision.Final && LifecycleMachine.TerminalStatuses.Contains(result.Snapshot.Status))
             OrcaCoreEphemeralDiagnostics.RecordTerminalLifecycle(result.Snapshot.DefinitionId, result.Snapshot.Status);
         return disposition;
     }
@@ -782,34 +920,19 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         if (!instance.Lifetime.TryOwn(out var commandLease))
             return global::OrcaCore.WorkflowTerminationStatus.AlreadyTerminal;
         using var commandOwnership = commandLease;
-        instance.SignalCancellation();
-        var result = await executionLane.RunAsync(
-                instanceId,
-                _ =>
-                {
-                    var current = instance.ToSnapshot();
-                    if (LifecycleMachine.TerminalStatuses.Contains(current.Status))
-                    {
-                        return Task.FromResult((
-                            Status: global::OrcaCore.WorkflowTerminationStatus.AlreadyTerminal,
-                            Snapshot: current));
-                    }
-
-                    return Task.FromResult((
-                        Status: global::OrcaCore.WorkflowTerminationStatus.Terminated,
-                        Snapshot: CommitSnapshot(instance.Terminate(timeProvider.GetUtcNow()))));
-                },
-                CancellationToken.None).ConfigureAwait(false);
+        var result = await executionLane.RunControlAsync(instanceId,
+            active => ApplyStop(instance, active, terminate: true)).ConfigureAwait(false);
         commandStopwatch.Stop();
         OrcaCoreEphemeralDiagnostics.RecordCommand(
             result.Snapshot.DefinitionId,
             OrcaCoreDiagnostics.RequestTerminationOperation,
             result.Snapshot.Status,
             commandStopwatch.Elapsed);
-        OrcaCoreEphemeralDiagnostics.RecordTerminalLifecycle(
-            result.Snapshot.DefinitionId,
-            result.Snapshot.Status);
-        return result.Status;
+        if (result.Decision != InstanceDecision.Final)
+            OrcaCoreEphemeralDiagnostics.RecordTerminalLifecycle(result.Snapshot.DefinitionId, result.Snapshot.Status);
+        return result.Decision == InstanceDecision.Terminate
+            ? global::OrcaCore.WorkflowTerminationStatus.Terminated
+            : global::OrcaCore.WorkflowTerminationStatus.AlreadyTerminal;
     }
 
     internal async Task<EphemeralWorkflowInstanceSnapshot> TerminateInstanceAsync(

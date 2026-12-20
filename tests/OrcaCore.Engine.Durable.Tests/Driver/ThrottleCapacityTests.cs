@@ -36,12 +36,13 @@ public sealed class ThrottleCapacityTests
         var coordinator = new DurableStepThrottleCoordinator(new Dictionary<Type, int> { [typeof(ThrottleCapacityTests)] = 1 });
         coordinator.TryEnter(typeof(ThrottleCapacityTests), out var owner).Should().BeTrue();
         var physical = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        owner.RetainUntil(physical.Task);
+        var settlement = owner.RetainUntil(physical.Task);
         await owner.DisposeAsync();
         coordinator.TryEnter(typeof(ThrottleCapacityTests), out _).Should().BeFalse();
         var waiting = coordinator.EnterAsync(typeof(ThrottleCapacityTests), TestContext.Current.CancellationToken).AsTask();
         if (fault) physical.SetException(new InvalidOperationException("physical failure"));
         else physical.SetResult();
+        await settlement.WaitAsync(TestContext.Current.CancellationToken);
         var next = await waiting.WaitAsync(TestContext.Current.CancellationToken);
         await owner.DisposeAsync();
         coordinator.TryEnter(typeof(ThrottleCapacityTests), out _).Should().BeFalse();

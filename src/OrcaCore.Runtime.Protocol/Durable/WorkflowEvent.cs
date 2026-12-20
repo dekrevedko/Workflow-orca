@@ -83,6 +83,16 @@ public sealed record WorkflowStartedEvent : WorkflowEvent
     /// </summary>
     public string? InputFingerprint { get; init; }
 
+    /// <summary>Gets the schema frozen alongside the submitted input bytes.</summary>
+    public string? InputSchemaDigest { get; init; }
+
+    /// <summary>Identifies the exact role-labelled contract at admission.</summary>
+    public string? ContractDigest { get; init; }
+
+    /// <summary>Absolute deadline elected at start, including the time spent in Init.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? WorkflowDeadline { get; init; }
+
     /// <summary>
     /// Gets the content type of the serialized start input, when the driver started the instance.
     /// </summary>
@@ -142,6 +152,9 @@ public sealed record WorkflowStepFailedEvent : WorkflowEvent
 /// </summary>
 public sealed record WorkflowWaitRegisteredEvent : WorkflowEvent
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DurableSubscription? Subscription { get; init; }
+
     public FiberId? FiberId { get; init; }
 
     public ScopeId? ScopeId { get; init; }
@@ -193,6 +206,9 @@ public sealed record WorkflowWaitMatchedEvent : WorkflowEvent
 
     /// <summary>Gets the original accepted event's nullable causation identity.</summary>
     public EventId? OriginalCausationEventId { get; init; }
+
+    /// <summary>Exact concrete subscription member proven at the original match.</summary>
+    public DurableSubscriptionMember? SelectedMember { get; init; }
 
     public FiberId? FiberId { get; init; }
 

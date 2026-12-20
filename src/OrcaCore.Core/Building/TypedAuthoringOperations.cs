@@ -208,6 +208,32 @@ internal sealed class TypedAuthoringOperations : ITypedAuthoringOperations
         }
     }
 
+    public void Subscribe<TInput, TState>(
+        AuthoringKernelHandle handle, SubscriptionBinding binding,
+        Func<ReadOnlyStateSnapshot<TState>, CorrelationId>? correlation)
+    {
+        switch (handle.Value)
+        {
+            case EphemeralWorkflowBuilder<TInput, TState> root: root.RuntimeBuilder.AddSubscription(binding, correlation); break;
+            case DurableWorkflowBuilder<TInput, TState> root: root.RuntimeBuilder.AddSubscription(binding, correlation); break;
+            default: Invalid(handle, nameof(Subscribe)); break;
+        }
+    }
+
+    public void WaitForSubscription<TInput, TState>(
+        AuthoringKernelHandle handle, SubscriptionBinding binding, TimeSpan? timeout)
+    {
+        if (timeout.HasValue) PublicAuthoringValidation.Positive(timeout.Value, nameof(timeout));
+        switch (handle.Value)
+        {
+            case EphemeralWorkflowBuilder<TInput, TState> root: root.RuntimeBuilder.AddSubscriptionWait(binding, timeout); break;
+            case DurableWorkflowBuilder<TInput, TState> root: root.RuntimeBuilder.AddSubscriptionWait(binding, timeout); break;
+            case EphemeralNestedBuilder<TInput, TState> nested: nested.RuntimeBuilder.AddSubscriptionWait(binding, timeout); break;
+            case DurableNestedBuilder<TInput, TState> nested: nested.RuntimeBuilder.AddSubscriptionWait(binding, timeout); break;
+            default: Invalid(handle, nameof(WaitForSubscription)); break;
+        }
+    }
+
     public void Wait<TInput, TState, TResult>(
         AuthoringKernelHandle handle,
         WorkflowEventContract eventContract,

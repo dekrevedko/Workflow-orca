@@ -58,11 +58,22 @@ public static partial class ResourceSettlementCertification
                 OwnedObligations = envelope.OwnedObligations.Select(row => row with { LeasePhase = "Quarantined", LeaseQuarantinedAt = commandAt }).ToArray()
             };
             var other = f.Actor(); var command = CommandId.New();
-            Assert.Equal(DurableCommandOutcome.Committed, (await other.Processor.ProcessAsync(new DurableCompleteCommand(
-                command, f.Owner, commandAt, "other-root-terminal-wins", completed) { ExpectedStreamVersion = await f.VersionAsync() }, f.Ct)).Outcome);
+            var oldW = await f.VersionAsync();
+            var competing = new DurableCompleteCommand(command, f.Owner, commandAt,
+                "other-root-terminal-wins", completed) { ExpectedStreamVersion = oldW };
+            // The competing root cannot win while the old reader still has a grant.
+            // Expire the provider epoch only. Keep the step clock and stream fixed.
+            Assert.Equal(DurableCommandOutcome.Conflict, (await other.Processor.ProcessAsync(competing, f.Ct)).Outcome);
+            Assert.Equal(oldW, await f.VersionAsync());
+            await InstanceOwnerTests.ExpireOwnerAsync(f.EventStore, f.Owner, f.Ct);
+            Assert.Equal(commandAt, f.Clock.Now);
+            Assert.Equal(DurableCommandOutcome.Committed, (await other.Processor.ProcessAsync(competing, f.Ct)).Outcome);
             var wonW = await f.VersionAsync(); var wonG = (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version;
             Assert.Equal(1, actor.CommandRuntime.Admissions.Count); // The OTHER root did not clear this local handle.
-            release.Set(); await running;
+            release.Set();
+            await Task.WhenAny(running, f.FirstEntered.Task).WaitAsync(f.Ct);
+            Assert.False(f.FirstEntered.Task.IsCompleted, "R05.TerminalWinnerPreventsPreparedEntry: the stale body actually entered.");
+            await running;
             await f.ObserveAsync("other-root-terminal-wins-during-actual-step-factory");
             Assert.True(f.OwnerCalls == 0 && f.FirstAuthorTask is null && await f.VersionAsync() == wonW &&
                 (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version == wonG,
@@ -72,6 +83,14 @@ public static partial class ResourceSettlementCertification
             Assert.DoesNotContain(await f.HistoryAsync(), row => row is WorkflowStepFailedEvent);
             f.BeforeBodyFactory = null; await QueueRivalAsync(f); await ConfirmNoEntryAsync(f);
         }
-        finally { release.Set(); f.BeforeBodyFactory = null; try { await running; } catch (Exception) { } }
+        finally
+        {
+            // Even an earlier assertion may fail before the competing commit. Do
+            // not mask it by waiting forever for the deliberately blocked body.
+            release.Set();
+            f.FirstReturn.TrySetResult();
+            f.BeforeBodyFactory = null;
+            try { await running; } catch (Exception) { }
+        }
     }
 }

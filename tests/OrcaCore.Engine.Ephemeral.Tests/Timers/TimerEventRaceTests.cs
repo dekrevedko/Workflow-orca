@@ -86,7 +86,7 @@ public sealed class TimerEventRaceTests
         var clock = new Clock(
             new DateTimeOffset(2026, 7, 2, 12, 0, 0, TimeSpan.Zero));
         using var provider = CreateProvider(clock);
-        var definition = Definition(TimeSpan.FromMinutes(5));
+        var definition = Definition(TimeSpan.FromMinutes(5), signalOnly: true);
         var handle = provider
             .GetRequiredService<IWorkflowDefinitionRegistry>()
             .Register(definition)
@@ -156,13 +156,14 @@ public sealed class TimerEventRaceTests
         return services.BuildServiceProvider();
     }
 
-    private static EphemeralWorkflowDefinition<string> Definition(TimeSpan timeout)
+    private static EphemeralWorkflowDefinition<string> Definition(TimeSpan timeout, bool signalOnly = false)
     {
         return Workflow.Ephemeral<RaceState>(
                 DefinitionId.New(),
                 DefinitionVersion.Initial)
             .Init<string>(_ => new RaceState([]))
-            .Wait(WorkflowEventContract.Create(Approved, EventContractVersion.Initial), _ => Correlation, timeout)
+            .Wait(signalOnly ? WorkflowEventContract.Create(Approved, EventContractVersion.Initial)
+                : WorkflowEventContract<string>.Create(Approved, EventContractVersion.Initial), _ => Correlation, timeout)
             .Then<RecordOutcomeStep>()
             .End()
             .Build();

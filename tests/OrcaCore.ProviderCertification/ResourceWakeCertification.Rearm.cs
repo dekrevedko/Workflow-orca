@@ -9,7 +9,7 @@ namespace OrcaCore.ProviderCertification;
 
 public static partial class ResourceWakeCertification
 {
-    private static async Task RearmAsync(Fixture f)
+    private static async Task RearmAsync(Fixture f, Type? providerType)
     {
         var first = new Port(f) { Inner = f.EventStore }; var sender = f.Actor(first, ingressOnly: true);
         var e1 = f.Event("E1", correlation: true);
@@ -36,6 +36,7 @@ public static partial class ResourceWakeCertification
         var stale = await AwaitPreparedAsync(ready.Task, losing, f.Ct);
         AssertQueuedResume(f, stale);
         Assert.Empty(stale.InboxOperations); Assert.Empty(stale.InboxRouteMutations);
+        await InstanceOwnerTests.ExpireOwnerAsync(f.EventStore, f.Instance, f.Ct);
         var winnerPort = new Port(f) { Inner = f.EventStore };
         await f.Runtime(f.Actor(winnerPort), winnerPort).DriveAsync(f.Instance, f.Ct);
         var rearm = Assert.Single(winnerPort.Returned, row => row.Result.IsSuccess && row.Batch.Events.OfType<WorkflowResourcePoolQueuedEvent>().Any()).Batch;
@@ -80,7 +81,15 @@ public static partial class ResourceWakeCertification
         release.TrySetResult();
         Assert.IsAssignableFrom<OperationCanceledException>(await Record.ExceptionAsync(() => losing));
         var native = Assert.Single(losingPort.Returned).Result; Assert.True(native.IsFailure);
-        Assert.Equal(EventStoreConflict.ExpectedVersionMismatch(stale.ExpectedVersion, pendingW).Error.Message, native.Error.Message);
+        Assert.True(stopped.IsCancellationRequested);
+        var versionConflict = EventStoreConflict.ExpectedVersionMismatch(stale.ExpectedVersion, pendingW).Error;
+        Assert.Equal(providerType is null ? versionConflict.Message : InstanceAuthority.Conflict().Error.Message, native.Error.Message);
+        // The real loser was superseded. Give only the test replay a fresh
+        // grant so that an omitted expected-version predicate still fails.
+        var versionOnly = await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, stale, f.Ct);
+        Assert.True(versionOnly.IsFailure);
+        Assert.Equal(versionConflict.Message, versionOnly.Error.Message);
+        await AssertExpiredGrantAsync(f, stale, pendingW);
         Assert.Equal(pendingW, await f.VersionAsync());
         Assert.Equal(governance.Version, (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version);
         await f.AssertPendingAsync(e2, e2Match);
@@ -92,6 +101,18 @@ public static partial class ResourceWakeCertification
         var pump = f.PumpAsync(outbox, owner); f.Tasks.Add(pump); await AwaitBodyAsync(f, pump);
         await AssertOwnedBodyAsync(f, outbox, owner, e2Match, e2, priorConsumes: 1);
         await FinishBodyAsync(f, outbox, pump, e2Match);
+    }
+
+    private static async Task AssertExpiredGrantAsync(Fixture f, ProviderCommitBatch stale,
+        Abstractions.Ids.StreamVersion current)
+    {
+        Assert.NotNull(stale.Owner);
+        var expired = await f.EventStore.AppendAsync(new ProviderCommitBatch
+        {
+            StreamId = stale.StreamId, ExpectedVersion = current, Owner = stale.Owner
+        }, f.Ct);
+        Assert.True(expired.IsFailure);
+        Assert.Equal(InstanceAuthority.Conflict().Error.Message, expired.Error.Message);
     }
 
     private static void AssertQueuedResume(Fixture f, ProviderCommitBatch proposal)

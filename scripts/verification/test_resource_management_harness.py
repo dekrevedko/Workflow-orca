@@ -108,6 +108,15 @@ def execute(directory, output):
     def missing_label(facts):
         next(p for p in facts if p['phase'] == 'R07-legacy-public-call' and p['label'] == 'cold-Conflict-Y')['label'] = 'unused-call'
     reject('missing-required-legacy-call', lambda: check(changed('LegacyResizeReplay', missing_label), lambda: evidence.verify_legacy(directory, builds, read_only=True)), '[R07.RequiredLegacyCalls]')
+    def premature_merge(facts):
+        next(p for p in facts if p['phase'] == 'R07-Q-unbound-parked')['MergeCalls'] = 1
+    reject('unbound-parent-ran', lambda: check(changed('QuarantineAge', premature_merge), lambda: evidence.verify_admission_and_age(directory, read_only=True)), '[R07.UnboundPark]')
+    def wrong_rebound(facts):
+        rebound = next(p for p in facts if p['phase'] == 'R07-Q-rebound-before-parent-raw-native')
+        frame = json.loads(rebound['workflow'])
+        frame['planBinding']['contractDigest'] = '0' * 64
+        rebound['workflow'] = json.dumps(frame)
+    reject('rebound-wrong-contract', lambda: check(changed('QuarantineAge', wrong_rebound), lambda: evidence.verify_admission_and_age(directory, read_only=True)), '[R07.ExactRebound]')
     def foreign_worker(facts):
         next(p for p in facts if p['phase'] == 'R07-actual-old-writer-native-parent-chain')['directory'] = str(directory / 'PostgreSql/old-worker/old-protocol-foreign')
     reject('foreign-worker-cell', lambda: check(changed('QuarantineAge', foreign_worker), lambda: evidence.verify_legacy(directory, builds, read_only=True)), '[R07.ProviderWorkerCell]')

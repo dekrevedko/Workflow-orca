@@ -1,6 +1,7 @@
 using OrcaCore.Abstractions.Durable.Dag;
 using OrcaCore.Abstractions.Providers.Dag;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Primitives;
@@ -74,6 +75,7 @@ internal sealed class DurableScenarioProvider :
 
     private readonly ServiceProvider services;
     private readonly IWorkflowEventStore eventStore;
+    private readonly Type[] nativeEventPorts;
     private readonly IWorkflowInboxStore inboxStore;
     private readonly IWorkflowStartIdempotencyStore startStore;
     private readonly IWorkflowOutboxStore outboxStore;
@@ -84,8 +86,13 @@ internal sealed class DurableScenarioProvider :
     private readonly IResourcePoolStore resourcePoolStore;
     private readonly IDurableResourceGovernanceStore governanceStore;
 
+    // Independent providers are isolated. Replacement hosts over the same
+    // provider must address the same persisted governance partition.
+    internal string Partition { get; } = $"scenario-{Guid.NewGuid():N}";
+    internal IWorkflowEventStore NativeEvents => eventStore;
     internal Action<ProviderCommitBatch>? AfterSuccessfulAppend { get; set; }
     internal Action? AfterContinuationClaim { get; set; }
+    internal TimeSpan? ContinuationClaimLease { get; init; }
 
     internal DurableScenarioProvider(TimeProvider? timeProvider = null)
     {
@@ -98,6 +105,11 @@ internal sealed class DurableScenarioProvider :
         registrations.AddOrcaCoreInMemoryDurableProvider();
         services = registrations.BuildServiceProvider();
         eventStore = services.GetRequiredService<IWorkflowEventStore>();
+        nativeEventPorts = registrations
+            .Where(port => port.Lifetime == ServiceLifetime.Singleton && port.ServiceType.IsInterface &&
+                !port.ServiceType.IsVisible && ReferenceEquals(eventStore, services.GetRequiredService(port.ServiceType)))
+            .Select(port => port.ServiceType)
+            .ToArray();
         inboxStore = services.GetRequiredService<IWorkflowInboxStore>();
         startStore = services.GetRequiredService<IWorkflowStartIdempotencyStore>();
         outboxStore = services.GetRequiredService<IWorkflowOutboxStore>();
@@ -112,8 +124,10 @@ internal sealed class DurableScenarioProvider :
     internal void AddRoleTo(IServiceCollection target)
     {
         target.AddSingleton<IWorkflowEventStore>(this);
-        target.AddSingleton<IWorkflowInboxStore>(this);
-        target.AddSingleton<IWorkflowStartIdempotencyStore>(this);
+        // Inbox selection and execution authority are native companion interfaces.
+        // Keep the event and outbox decorators that own the scenario barriers.
+        target.AddSingleton(inboxStore);
+        target.AddSingleton(startStore);
         target.AddSingleton<IWorkflowOutboxStore>(this);
         target.AddSingleton<IWorkflowProjectionStore>(this);
         target.AddSingleton<IWorkflowOperationalStore>(this);
@@ -122,6 +136,11 @@ internal sealed class DurableScenarioProvider :
         target.AddSingleton<IResourcePoolStore>(this);
         target.AddSingleton<IDurableResourceGovernanceStore>(this);
         target.AddSingleton<IDurableProviderRole>(ScenarioProviderRole.Instance);
+
+        // The contract catalog is an internal companion port of the shared event store.
+        // Keep the scenario decorators above and forward only missing native ports.
+        foreach (var port in nativeEventPorts)
+            target.TryAdd(ServiceDescriptor.Singleton(port, eventStore));
     }
 
     public Task RefreshStuckStateAsync(
@@ -230,6 +249,8 @@ internal sealed class DurableScenarioProvider :
         OutboxClaimRequest request,
         CancellationToken cancellationToken)
     {
+        if (ContinuationClaimLease is { } lease && request.KindSelector?.Include?.SetEquals([OutboxKinds.Continue]) == true)
+            request = request with { LeaseDuration = lease };
         var records = await outboxStore.ClaimAsync(request, cancellationToken).ConfigureAwait(false);
         if (AfterContinuationClaim is { } onClaim &&
             records.Any(record => string.Equals(record.Kind, OutboxKinds.Continue, StringComparison.Ordinal)))
@@ -456,7 +477,7 @@ internal sealed class DurableScenarioRuntime : IDisposable
             ResourcePools = new DurableResourcePoolOptions
             {
                 PartitionId = ResourceGovernancePartitionId.Create(
-                    partition ?? $"scenario-{Guid.NewGuid():N}"),
+                    partition ?? provider.Partition),
                 Pools = resourcePools?.ToArray() ?? []
             }
         });

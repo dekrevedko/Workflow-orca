@@ -1,7 +1,8 @@
 using OrcaCore.Abstractions.Durable;
-using OrcaCore.Core.Internal;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
-namespace OrcaCore.Engine.Durable.Execution;
+namespace OrcaCore.Abstractions.Providers;
 
 internal static class DurableEventEnvelopeFingerprint
 {
@@ -17,7 +18,8 @@ internal static class DurableEventEnvelopeFingerprint
             envelope.OccurredAt,
             envelope.Route,
             envelope.PayloadContentType,
-            envelope.Payload);
+            envelope.Payload,
+            envelope.PayloadSchemaDigest);
     }
 
     internal static string Create(
@@ -29,7 +31,8 @@ internal static class DurableEventEnvelopeFingerprint
         DateTimeOffset occurredAt,
         DurableEventRouteEnvelope? route,
         string? payloadContentType,
-        byte[]? payload)
+        byte[]? payload,
+        string? payloadSchemaDigest = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(eventName);
         if (eventContractVersion <= 0)
@@ -41,7 +44,7 @@ internal static class DurableEventEnvelopeFingerprint
         }
         ArgumentNullException.ThrowIfNull(correlationId);
 
-        var normalized = CoreWorkflowValueCodec.Serialize(
+        var normalized = JsonSerializer.SerializeToUtf8Bytes(
             new NormalizedEnvelope(
                 eventName,
                 eventContractVersion,
@@ -51,12 +54,13 @@ internal static class DurableEventEnvelopeFingerprint
                 occurredAt.ToUniversalTime(),
                 route is null ? null : NormalizeRoute(route),
                 payloadContentType,
-                payload),
-            typeof(NormalizedEnvelope));
+                payload,
+                payloadSchemaDigest),
+            EnvelopeProofJson.Default.NormalizedEnvelope);
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(normalized));
     }
 
-    private sealed record NormalizedEnvelope(
+    internal sealed record NormalizedEnvelope(
         string EventName,
         int EventContractVersion,
         string? EventId,
@@ -65,7 +69,8 @@ internal static class DurableEventEnvelopeFingerprint
         DateTimeOffset OccurredAt,
         NormalizedRoute? Route,
         string? PayloadContentType,
-        byte[]? Payload);
+        byte[]? Payload,
+        string? PayloadSchemaDigest);
 
     private static NormalizedRoute NormalizeRoute(DurableEventRouteEnvelope route)
     {
@@ -78,15 +83,20 @@ internal static class DurableEventEnvelopeFingerprint
             route.DefinitionVersion?.Value,
             route.StartIdempotencyKey,
             route.WorkflowInputContentType,
-            route.WorkflowInputPayload);
+            route.WorkflowInputPayload,
+            route.WorkflowInputSchemaDigest);
     }
 
-    private sealed record NormalizedRoute(
+    internal sealed record NormalizedRoute(
         string Kind,
         Guid? InstanceId,
         Guid? DefinitionId,
         int? DefinitionVersion,
         string? StartIdempotencyKey,
         string? WorkflowInputContentType,
-        byte[]? WorkflowInputPayload);
+        byte[]? WorkflowInputPayload,
+        string? WorkflowInputSchemaDigest);
 }
+
+[JsonSerializable(typeof(DurableEventEnvelopeFingerprint.NormalizedEnvelope))]
+internal sealed partial class EnvelopeProofJson : JsonSerializerContext;

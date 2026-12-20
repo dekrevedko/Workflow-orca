@@ -48,6 +48,9 @@ public sealed record WorkflowProjectionSnapshot
 /// <summary>Provider-owned active-wait projection.</summary>
 public sealed record WorkflowProjectionActiveWaitSnapshot
 {
+    [System.Text.Json.Serialization.JsonInclude]
+    internal Durable.DurableSubscription? Subscription { get; init; }
+
     public required WaitId WaitId { get; init; }
 
     public required string EventName { get; init; }

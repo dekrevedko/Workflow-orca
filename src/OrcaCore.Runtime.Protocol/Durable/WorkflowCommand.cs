@@ -49,6 +49,12 @@ public sealed record StartWorkflowCommand : WorkflowCommand
 
     public string? InputFingerprint { get; init; }
 
+    /// <summary>Gets the schema of the input independently of its content hash.</summary>
+    public string? InputSchemaDigest { get; init; }
+
+    /// <summary>Identifies the exact role-labelled contract at admission.</summary>
+    public string? ContractDigest { get; init; }
+
     /// <summary>
     /// Gets the content type of the serialized start input, when the driver starts the instance.
     /// </summary>
@@ -89,6 +95,9 @@ public sealed record DurableEventEnvelope
 
     public string? PayloadContentType { get; init; }
 
+    /// <summary>Gets the bound wire schema digest, including the explicit no-payload schema.</summary>
+    public string? PayloadSchemaDigest { get; init; }
+
     public byte[]? Payload { get; init; }
 
     public required DateTimeOffset OccurredAt { get; init; }
@@ -111,6 +120,9 @@ public sealed record DurableEventRouteEnvelope
     public string? StartIdempotencyKey { get; init; }
 
     public string? WorkflowInputContentType { get; init; }
+
+    /// <summary>Gets the declared input schema of a start-or-deliver request.</summary>
+    public string? WorkflowInputSchemaDigest { get; init; }
 
     public byte[]? WorkflowInputPayload { get; init; }
 }

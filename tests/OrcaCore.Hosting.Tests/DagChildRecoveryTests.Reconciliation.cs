@@ -86,13 +86,14 @@ public sealed partial class DagChildRecoveryTests
         var checkpoint = (await events.LoadCheckpointAsync(child, token)).Value;
         var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
         var changed = envelope with { Output = envelope.Output! with { Payload = "43"u8.ToArray() } };
-        (await events.AppendAsync(new ProviderCommitBatch
+        (await ProviderCertification.InstanceOwnerTests.AppendFixtureAsync(events, new ProviderCommitBatch
         {
             StreamId = new(child), ExpectedVersion = checkpoint.StreamVersion,
             Checkpoint = checkpoint with { Payload = changed.Serialize() }
         }, token)).IsSuccess.Should().BeTrue();
         var recorder = new RecordingChildHandler(services.GetRequiredService<IDurableDagChildHandler>());
         var redelivery = new DurableDagChildPump(outbox, recorder);
+        ProviderCertification.InstanceOwnerTests.AdvanceClaimClock(events, poll.LeaseDuration);
         (await redelivery.PumpOnceAsync(poll with { ClaimedAt = poll.ClaimedAt + poll.LeaseDuration }, token)).Should().Be(0);
         var reclaimed = recorder.Handled.Should().ContainSingle().Which;
         reclaimed.OutboxRecordId.Should().Be(original.OutboxRecordId);
@@ -150,7 +151,7 @@ public sealed partial class DagChildRecoveryTests
 
         // Controlled evidence restoration, not a supported application repair API.
         var currentChild = (await events.LoadCheckpointAsync(child, token)).Value;
-        (await events.AppendAsync(new ProviderCommitBatch
+        (await ProviderCertification.InstanceOwnerTests.AppendFixtureAsync(events, new ProviderCommitBatch
         {
             StreamId = new(child), ExpectedVersion = currentChild.StreamVersion,
             Checkpoint = checkpoint with { StreamVersion = currentChild.StreamVersion }

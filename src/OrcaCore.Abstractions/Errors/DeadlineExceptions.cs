@@ -19,11 +19,24 @@ public sealed class WorkflowWaitTimeoutException : OrcaCoreException
         CorrelationId = correlationId;
     }
 
-    /// <summary>Gets the event contract whose wait timed out.</summary>
-    public WorkflowEventContract EventContract { get; }
+    internal WorkflowWaitTimeoutException(EventName subscriptionName, CorrelationId? correlationId)
+        : base("WF-WAIT-TIMEOUT", correlationId is null
+            ? $"Wait for subscription '{subscriptionName}' timed out."
+            : $"Wait for subscription '{subscriptionName}' with correlation '{correlationId}' timed out.")
+    {
+        ArgumentNullException.ThrowIfNull(subscriptionName);
+        SubscriptionName = subscriptionName;
+        CorrelationId = correlationId;
+    }
 
-    /// <summary>Gets the correlation identity whose wait timed out.</summary>
-    public CorrelationId CorrelationId { get; }
+    /// <summary>Gets the exact event contract for an exclusive wait, or null for a subscription.</summary>
+    public WorkflowEventContract? EventContract { get; }
+
+    /// <summary>Gets the resolved correlation, or null for an unfiltered subscription.</summary>
+    public CorrelationId? CorrelationId { get; }
+
+    /// <summary>Gets the shared subscription name, or null for an exclusive wait.</summary>
+    public EventName? SubscriptionName { get; }
 }
 
 /// <summary>Reports that one business-step attempt reached its authored deadline.</summary>

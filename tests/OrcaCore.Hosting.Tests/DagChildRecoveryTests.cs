@@ -64,8 +64,13 @@ public sealed partial class DagChildRecoveryTests
         (await DagPumpRunFixture.ReadAsync(store, run.RunId, TestContext.Current.CancellationToken)).StreamVersion.Should().Be(final.StreamVersion);
     }
 
-    [Fact]
-    public async Task ChildPump_PoisonsTerminalOutputWithWrongSchemaAndKeepsAdmission()
+    [Theory]
+    [Trait("AC", "AC-655")]
+    [InlineData("schema")]
+    [InlineData("type")]
+    [InlineData("manifest")]
+    [InlineData("profile")]
+    public async Task ChildPump_PoisonsTerminalOutputWithWrongSchemaAndKeepsAdmission(string damage)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
@@ -93,11 +98,17 @@ public sealed partial class DagChildRecoveryTests
         var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
         var output = envelope.Output!;
         output.Payload.Should().Equal("42"u8.ToArray());
-        // Rewrite only the schema identity in the real terminal checkpoint. The
-        // completion facts, outbox join, output bytes and workflow role stay valid.
-        var foreignSchema = output with { SchemaIdentity = output.SchemaIdentity + ":wrong" };
-        var changed = checkpoint with { Payload = (envelope with { Output = foreignSchema }).Serialize() };
-        (await store.AppendAsync(new ProviderCommitBatch
+        // Corrupt one proof while retaining completion facts, join and identical output bytes.
+        var changedEnvelope = damage switch
+        {
+            "schema" => envelope with { Output = output with { SchemaIdentity = output.SchemaIdentity + ":wrong" } },
+            "type" => envelope with { Output = output with { TypeName = typeof(long).AssemblyQualifiedName! } },
+            "manifest" => envelope with { PlanBinding = envelope.PlanBinding with { ContractDigest = new string('0', 64) } },
+            "profile" => envelope with { PlanBinding = envelope.PlanBinding with { CompilerProfileId = "foreign" } },
+            _ => throw new ArgumentOutOfRangeException(nameof(damage))
+        };
+        var changed = checkpoint with { Payload = changedEnvelope.Serialize() };
+        (await ProviderCertification.InstanceOwnerTests.AppendFixtureAsync(store, new ProviderCommitBatch
         {
             StreamId = new(child), ExpectedVersion = checkpoint.StreamVersion, Checkpoint = changed
         }, token)).IsSuccess.Should().BeTrue();
@@ -118,6 +129,31 @@ public sealed partial class DagChildRecoveryTests
         fault.Nodes[0].Output.Should().BeNull();
         var tail = await store.LoadDagRunTailAsync(WorkflowStreamId.ForDagRun(run.RunId), run.StreamVersion, token);
         tail.Select(record => record.Kind).Should().Equal(DagRunRecordKindV1.IntegrityFaulted);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-655")]
+    public async Task ChildPump_RejectsAChangedWaitContractBeforeStartingTheAuthorizedChild()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var id = DefinitionId.New();
+        DurableWorkflowDefinition<int, int> Build<T>() =>
+            Workflow.Durable<int>(id, DefinitionVersion.Initial).Init<int>(value => value)
+                .Wait(WorkflowEventContract<T>.Create(EventName.Create("received"), EventContractVersion.Initial),
+                    _ => CorrelationId.Create("invoice"))
+                .End(value => value.Value).Build();
+        var authored = Build<int>();
+        var installed = Build<long>();
+        Assert.Equal(authored.DefinitionFingerprint, installed.DefinitionFingerprint);
+        await using var services = Services(installed);
+        var store = services.GetRequiredService<IWorkflowEventStore>();
+        var (run, start) = await DagPumpRunFixture.CreateAsync(store, authored, false, token);
+        var outbox = services.GetRequiredService<IWorkflowOutboxStore>();
+
+        Assert.Equal(0, await services.GetRequiredService<DurableDagChildPump>().PumpOnceAsync(Request(), token));
+        Assert.Equal(OutboxRecordState.Poisoned, (await outbox.GetStateAsync(start.OutboxRecordId, token)).Value);
+        Assert.Empty(await store.LoadTailAsync(new(run.Nodes[0].ChildInstanceId!), StreamVersion.Empty, token));
+        Assert.Equal(DagRunStateV1.IntegrityFault, (await DagPumpRunFixture.ReadAsync(store, run.RunId, token)).State);
     }
 
     [Fact]

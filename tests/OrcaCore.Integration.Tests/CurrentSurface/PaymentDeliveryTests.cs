@@ -59,6 +59,7 @@ public sealed class PaymentDeliveryTests
                 .AddSingleton(new PostPayment(!publish, paymentId, cause, occurred))
                 .AddTransient<CheckConsumed>();
             builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
+            builder.Services.AddOrcaCoreEventWriter(ack).AddOrcaCoreEventReader(free);
             builder.Services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
                 StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },

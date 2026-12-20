@@ -57,6 +57,18 @@ public sealed class WorkflowEventContract<TPayload> : WorkflowEventContract
         EventContractVersion version) => throw new NotSupportedException();
 }
 
+public sealed class WorkflowSubscription<T>
+{
+    private WorkflowSubscription() { }
+    public EventName Name { get; } = null!;
+    public static WorkflowSubscription<T> For<TMember>(
+        EventName name, WorkflowEventContract<TMember> member)
+        where TMember : T => throw new NotSupportedException();
+    public WorkflowSubscription<T> Or<TMember>(
+        WorkflowEventContract<TMember> member)
+        where TMember : T => throw new NotSupportedException();
+}
+
 public static class Workflow
 {
     public static EphemeralWorkflowInitBuilder<TState> Ephemeral<TState>(
@@ -214,6 +226,11 @@ public sealed class EphemeralWorkflowBuilder<TInput, TState>
 {
     internal EphemeralWorkflowBuilder() { }
 
+    public EphemeralWorkflowBuilder<TInput, TState> Subscribe<T>(WorkflowSubscription<T> subscription) => throw new NotSupportedException();
+    public EphemeralWorkflowBuilder<TInput, TState> Subscribe<T>(WorkflowSubscription<T> subscription, Func<ReadOnlyStateSnapshot<TState>, CorrelationId> correlation) => throw new NotSupportedException();
+    public EphemeralWorkflowBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription) => throw new NotSupportedException();
+    public EphemeralWorkflowBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription, TimeSpan timeout) => throw new NotSupportedException();
+
     public EphemeralWorkflowBuilder<TInput, TState> Then<TStep>()
         where TStep : IStep<TState> => throw new NotSupportedException();
 
@@ -303,6 +320,11 @@ public sealed class EphemeralWorkflowBuilder<TInput, TState>
 public sealed class DurableWorkflowBuilder<TInput, TState>
 {
     internal DurableWorkflowBuilder() { }
+
+    public DurableWorkflowBuilder<TInput, TState> Subscribe<T>(WorkflowSubscription<T> subscription) => throw new NotSupportedException();
+    public DurableWorkflowBuilder<TInput, TState> Subscribe<T>(WorkflowSubscription<T> subscription, Func<ReadOnlyStateSnapshot<TState>, CorrelationId> correlation) => throw new NotSupportedException();
+    public DurableWorkflowBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription) => throw new NotSupportedException();
+    public DurableWorkflowBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription, TimeSpan timeout) => throw new NotSupportedException();
 
     public DurableWorkflowBuilder<TInput, TState> Then<TStep>()
         where TStep : IStep<TState> => throw new NotSupportedException();
@@ -408,6 +430,9 @@ public sealed class EphemeralNestedBuilder<TInput, TState>
 {
     internal EphemeralNestedBuilder() { }
 
+    public EphemeralNestedBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription) => throw new NotSupportedException();
+    public EphemeralNestedBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription, TimeSpan timeout) => throw new NotSupportedException();
+
     public EphemeralNestedBuilder<TInput, TState> Then<TStep>()
         where TStep : IStep<TState> => throw new NotSupportedException();
 
@@ -462,6 +487,9 @@ public sealed class EphemeralNestedBuilder<TInput, TState>
 public sealed class DurableNestedBuilder<TInput, TState>
 {
     internal DurableNestedBuilder() { }
+
+    public DurableNestedBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription) => throw new NotSupportedException();
+    public DurableNestedBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription, TimeSpan timeout) => throw new NotSupportedException();
 
     public DurableNestedBuilder<TInput, TState> Then<TStep>()
         where TStep : IStep<TState> => throw new NotSupportedException();

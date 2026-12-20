@@ -113,7 +113,17 @@ public sealed class SnapshotConsistencyTests
         var handle = (await observer.Services.GetRequiredService<IWorkflowDefinitionRegistry>()
             .GetRequiredHandle(definition.Reference).StartOrGetAsync(0, StartIdempotencyKey.Create("transfer-2026"), ct))
             .GetHandleOrThrow();
-        var before = Assert.Single((await handle.GetSnapshotAsync(ct)).ActiveWaits);
+        // Start acceptance can precede a competing reader's wait registration.
+        // Establish the actual pre-match position before cutting the read.
+        var initial = await handle.GetSnapshotAsync(ct);
+        while (initial.ActiveWaits.Count == 0 &&
+               initial.Status is WorkflowInstanceStatus.Pending or WorkflowInstanceStatus.Running)
+        {
+            ct.ThrowIfCancellationRequested();
+            initial = await handle.GetSnapshotAsync(ct);
+        }
+        var before = Assert.Single(initial.ActiveWaits);
+        Assert.NotNull(before.EventContract);
         Assert.Equal(Transfer.Version, before.EventContract.Version);
         Assert.NotNull(before.Deadline);
 
@@ -146,7 +156,7 @@ public sealed class SnapshotConsistencyTests
         {
             var reported = Assert.Single(observed.ActiveWaits);
             Assert.Equal(before.WaitId, reported.WaitId);
-            Assert.Equal(before.EventContract.Version, reported.EventContract.Version);
+            Assert.Equal(before.EventContract.Version, reported.EventContract?.Version);
             Assert.Equal(before.Deadline, reported.Deadline);
         }
         else

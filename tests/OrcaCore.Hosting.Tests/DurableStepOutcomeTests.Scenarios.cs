@@ -38,7 +38,7 @@ public sealed partial class DurableStepOutcomeTests
 
         if (phase == "seed")
         {
-            // Independent driver clocks straddle the same persisted absolute deadline. No wall-clock sleep
+            // Provider observations straddle the same persisted absolute deadline. No wall-clock sleep
             // determines which outcome is selected locally or which SQL transaction commits first.
             var firstStep = new OutcomeStep(hold: true);
             var retryStep = new OutcomeStep(hold: true);
@@ -67,59 +67,61 @@ public sealed partial class DurableStepOutcomeTests
 
             firstStep.Release.SetResult();
             var successBatch = await BeforeDriverExitAsync(success.Prepared.Task, successDrive, token);
-            if (provider == "PostgreSql")
-            {
-                // The append is already in transit. Lose just this test worker's activity
-                // session so a replacement can acquire the attempt while that write is held.
-                await using var observer = new NpgsqlConnection(connection);
-                await observer.OpenAsync(token);
-                await using var disconnect = new NpgsqlCommand("""
-                    select pg_terminate_backend((select pid from pg_stat_activity a
-                        where datname = current_database() and application_name = @owner
-                        and exists (select from pg_locks l where l.pid = a.pid and l.locktype = 'advisory' and l.granted)), 3000)
-                    """, observer);
-                disconnect.Parameters.AddWithValue("owner", owner);
-                (await disconnect.ExecuteScalarAsync(token)).Should().Be(true);
-            }
-            var timeoutDrive = expired.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference)
-                .StartOrGetAsync(InitialState, key, token).AsTask();
-            var timeoutBatch = await BeforeDriverExitAsync(timeout.Prepared.Task, timeoutDrive, token);
             successBatch.StreamId.Should().Be(stream);
-            timeoutBatch.StreamId.Should().Be(stream);
             successBatch.ExpectedVersion.Should().Be(admitted.StreamVersion);
-            timeoutBatch.ExpectedVersion.Should().Be(admitted.StreamVersion);
             successBatch.Events.Should().ContainSingle().Which.Should().BeOfType<WorkflowStepCompletedEvent>();
             State(successBatch.Checkpoint!).Should().Be(FirstSuccess);
-            State(timeoutBatch.Checkpoint!).Should().Be(InitialState);
-            if (maxAttempts == 1)
+
+            // The provider now serializes takeover before version comparison. A healthy
+            // owner can commit before expiry or lose to the successor, never both.
+            ProviderCommitBatch winnerBatch;
+            string[] rejectedIds;
+            Result<AppendEventsResult> committed;
+            if (loseAcknowledgement)
             {
-                timeoutBatch.Events.OfType<WorkflowStepFailedEvent>().Should().ContainSingle().Which.ErrorSummary.Should().Contain("WF-STEP-TIMEOUT");
-                timeoutBatch.Events.OfType<WorkflowTerminalEvent>().Should().ContainSingle().Which.Status.Should().Be(WorkflowInstanceStatus.Failed);
+                success.Submit.SetResult();
+                committed = await success.Stored.Task.WaitAsync(token);
+                committed.IsSuccess.Should().BeTrue();
+                winnerBatch = successBatch;
+                // Simulate a duplicate copy of the original packet after expiration.
+                // The stored result is authoritative even though its reply never arrived.
+                var duplicate = await expired.GetRequiredService<OutcomeStore>().Inner.AppendAsync(successBatch, token);
+                AssertFenced(duplicate);
+                timeout.Prepared.Task.IsCompleted.Should().BeFalse();
+                rejectedIds = []; // The duplicate carries the winner's own IDs.
             }
             else
             {
-                timeoutBatch.Events.Should().ContainSingle().Which.Should().BeOfType<WorkflowExecutionPositionChangedEvent>();
-                var retry = Envelope(timeoutBatch.Checkpoint!).Fibers.Should().ContainSingle().Which;
-                retry.RetryAttempt.Should().Be(2);
-                retry.AttemptInFlight.Should().BeTrue();
-                retry.LogicalOperationKey.Should().Be(firstFiber.LogicalOperationKey);
-                retry.TimeoutDeadline.Should().Be(AdmissionTime + StepTimeout + StepTimeout);
-            }
-
-            var winner = loseAcknowledgement ? success : timeout;
-            var loser = loseAcknowledgement ? timeout : success;
-            winner.Submit.SetResult();
-            var committed = await winner.Stored.Task.WaitAsync(token);
-            committed.IsSuccess.Should().BeTrue();
-            loser.Submit.SetResult();
-            var rejected = await loser.Stored.Task.WaitAsync(token);
-            rejected.IsFailure.Should().BeTrue();
-            rejected.Error.Should().BeOfType<WorkflowConcurrencyException>();
-            rejected.Error.Message.Should().Be(EventStoreConflict.ExpectedVersionMismatch(
-                admitted.StreamVersion, committed.Value.NewVersion).Error.Message);
-            if (!loseAcknowledgement)
-            {
+                var timeoutDrive = expired.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference)
+                    .StartOrGetAsync(InitialState, key, token).AsTask();
+                var timeoutBatch = await BeforeDriverExitAsync(timeout.Prepared.Task, timeoutDrive, token);
+                timeoutBatch.StreamId.Should().Be(stream);
+                timeoutBatch.ExpectedVersion.Should().Be(admitted.StreamVersion);
+                State(timeoutBatch.Checkpoint!).Should().Be(InitialState);
+                if (maxAttempts == 1)
+                {
+                    timeoutBatch.Events.OfType<WorkflowStepFailedEvent>().Should().ContainSingle().Which.ErrorSummary.Should().Contain("WF-STEP-TIMEOUT");
+                    timeoutBatch.Events.OfType<WorkflowTerminalEvent>().Should().ContainSingle().Which.Status.Should().Be(WorkflowInstanceStatus.Failed);
+                }
+                else
+                {
+                    timeoutBatch.Events.Should().ContainSingle().Which.Should().BeOfType<WorkflowExecutionPositionChangedEvent>();
+                    var pending = Envelope(timeoutBatch.Checkpoint!).Fibers.Should().ContainSingle().Which;
+                    pending.RetryAttempt.Should().Be(2);
+                    pending.LogicalOperationKey.Should().Be(firstFiber.LogicalOperationKey);
+                    pending.AttemptInFlight.Should().BeFalse();
+                    pending.TimeoutDeadline.Should().BeNull();
+                }
+                // Reject the old result even at the SAME stream version.
+                success.Submit.SetResult();
+                AssertFenced(await success.Stored.Task.WaitAsync(token));
+                (await sql.LoadCheckpointAsync(stream.InstanceId, token)).Value.StreamVersion.Should().Be(admitted.StreamVersion);
+                timeout.Submit.SetResult();
+                committed = await timeout.Stored.Task.WaitAsync(token);
+                committed.IsSuccess.Should().BeTrue();
                 timeout.Acknowledge.SetResult();
+                winnerBatch = timeoutBatch;
+                rejectedIds = EventIds(successBatch.Events);
                 if (maxAttempts == 2)
                 {
                     var retry = await BeforeDriverExitAsync(retryStep.Entered.Task, timeoutDrive, token);
@@ -131,23 +133,34 @@ public sealed partial class DurableStepOutcomeTests
                     (await timeoutDrive).GetHandleOrThrow().InstanceId.Should().Be(stream.InstanceId);
                 }
             }
-            // The losing driver has submitted its stale write. Its conflict response stays held so it cannot
-            // advance the winner's position. In the lost-ack case the successful driver's response is also held.
+            // Hold the old response through process death. A scheduled retry now has
+            // its own separate dispatch checkpoint and only then a fresh deadline.
             var checkpoint = (await sql.LoadCheckpointAsync(stream.InstanceId, token)).Value;
-            checkpoint.StreamVersion.Should().Be(committed.Value.NewVersion);
-            var winnerBatch = loseAcknowledgement ? successBatch : timeoutBatch;
-            checkpoint.Payload.Should().Equal(winnerBatch.Checkpoint!.Payload);
-            var loserBatch = loseAcknowledgement ? timeoutBatch : successBatch;
+            var dispatchedRetry = !loseAcknowledgement && maxAttempts == 2;
+            checkpoint.StreamVersion.Value.Should().Be(committed.Value.NewVersion.Value + (dispatchedRetry ? 1 : 0));
+            if (dispatchedRetry)
+            {
+                var retry = Envelope(checkpoint).Fibers.Should().ContainSingle().Which;
+                retry.AttemptInFlight.Should().BeTrue();
+                retry.RetryAttempt.Should().Be(2);
+                retry.LogicalOperationKey.Should().Be(firstFiber.LogicalOperationKey);
+                retry.TimeoutDeadline.Should().Be(AdmissionTime + StepTimeout + StepTimeout);
+                State(checkpoint).Should().Be(InitialState);
+            }
+            else checkpoint.Payload.Should().Equal(winnerBatch.Checkpoint!.Payload);
             var history = await sql.LoadTailAsync(stream, StreamVersion.Empty, token);
             var ids = EventIds(history);
-            ids.Skip(checked((int)admitted.StreamVersion.Value)).Should().Equal(EventIds(winnerBatch.Events));
-            ids.Intersect(EventIds(loserBatch.Events)).Should().BeEmpty();
+            var tailIds = ids.Skip(checked((int)admitted.StreamVersion.Value)).ToArray();
+            tailIds.Take(winnerBatch.Events.Count).Should().Equal(EventIds(winnerBatch.Events));
+            tailIds.Length.Should().Be(winnerBatch.Events.Count + (dispatchedRetry ? 1 : 0));
+            if (dispatchedRetry) history.Last().Should().BeOfType<WorkflowExecutionPositionChangedEvent>();
+            ids.Intersect(rejectedIds).Should().BeEmpty();
             firstStep.Invocations.Select(call => call.AttemptNumber).Should().Equal(1);
             retryStep.Invocations.Select(call => call.AttemptNumber).Should()
                 .Equal(!loseAcknowledgement && maxAttempts == 2 ? new[] { 2 } : Array.Empty<int>());
             var seed = new SeedState(Environment.ProcessId, key.Value, stream.InstanceId.Value, dispatch.OperationId.ToString(),
                 checkpoint.StreamVersion.Value, Convert.ToHexString(SHA256.HashData(checkpoint.Payload)), ids,
-                EventIds(winnerBatch.Events), EventIds(loserBatch.Events));
+                tailIds, rejectedIds);
             await WriteOutcomeMarkerAsync(directory, "seed.json", seed, token);
             await Task.Delay(Timeout.InfiniteTimeSpan, token);
             return;
@@ -158,7 +171,7 @@ public sealed partial class DurableStepOutcomeTests
         original.WorkerPid.Should().NotBe(Environment.ProcessId);
         var replacementStep = new OutcomeStep(hold: false);
         await using var recovered = await CreateOutcomeHostAsync(provider, connection, definition, replacementStep,
-            AdmissionTime + StepTimeout + TimeSpan.FromSeconds(1), null, token);
+            AdmissionTime + StepTimeout + TimeSpan.FromSeconds(31), null, token);
         var store = recovered.GetRequiredService<IWorkflowEventStore>();
         var instanceId = InstanceId.Parse(original.InstanceId.ToString());
         var startStream = new WorkflowStreamId(instanceId);
@@ -212,6 +225,13 @@ public sealed partial class DurableStepOutcomeTests
         return await barrier.WaitAsync(token);
     }
 
+    private static void AssertFenced(Result<AppendEventsResult> result)
+    {
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().BeOfType<WorkflowConcurrencyException>();
+        result.Error.Message.Should().Be("Workflow execution authority was superseded.");
+    }
+
     private static async Task WriteOutcomeMarkerAsync<T>(string directory, string name, T value, CancellationToken token)
     {
         var path = Path.Combine(directory, name);
@@ -251,6 +271,8 @@ public sealed partial class DurableStepOutcomeTests
             ResourcePools = new DurableResourcePoolOptions { PartitionId = ResourceGovernancePartitionId.Create("step-outcome"), Pools = [] }
         }).AddWorkflow(definition);
         var host = services.BuildServiceProvider();
+        var events = host.GetRequiredService<IWorkflowEventStore>();
+        ProviderCertification.OutcomeProviderClock.Set(events is OutcomeStore wrapper ? wrapper.Inner : events, now);
         // Background pumps remain stopped so only the named competing drivers run.
         await host.GetServices<IHostedService>().Single(service => service.GetType().Assembly == options.Assembly).StartAsync(token);
         return host;

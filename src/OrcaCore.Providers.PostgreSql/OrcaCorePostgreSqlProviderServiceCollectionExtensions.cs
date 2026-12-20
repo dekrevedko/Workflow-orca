@@ -68,8 +68,10 @@ public static class OrcaCorePostgreSqlProviderServiceCollectionExtensions
 
         var providerPorts = new[]
         {
+            typeof(IWorkflowContractCatalog),
             typeof(IWorkflowEventStore),
             typeof(IWorkflowInboxStore),
+            typeof(IWorkflowDeadLetterStore),
             typeof(IWorkflowStartIdempotencyStore),
             typeof(IWorkflowOutboxStore),
             typeof(IWorkflowProjectionStore),
@@ -100,9 +102,6 @@ public static class OrcaCorePostgreSqlProviderServiceCollectionExtensions
         OrcaCorePostgreSqlProviderDiagnostics.Initialize();
         services.TryAddSingleton(_ => NpgsqlDataSource.Create(frozenConnectionString));
         services.TryAddSingleton<PostgreSqlWorkflowStore>();
-        services.TryAddSingleton<PostgreSqlDefinitionCatalog>();
-        services.TryAddSingleton<Func<(Guid Id, int Version, string Fingerprint)[], (int Index, string Existing)?>>(
-            provider => provider.GetRequiredService<PostgreSqlDefinitionCatalog>().Bind);
         services.TryAddSingleton(_ => new PostgreSqlStepActivity(frozenConnectionString));
         services.TryAddSingleton<Func<InstanceId, Action<Exception?>, CancellationToken, ValueTask<IAsyncDisposable?>>>(
             provider => provider.GetRequiredService<PostgreSqlStepActivity>().TryEnterAsync);
@@ -111,8 +110,13 @@ public static class OrcaCorePostgreSqlProviderServiceCollectionExtensions
             provider => provider.GetRequiredService<PostgreSqlWorkflowStore>().LoadCheckpointsAsync);
         services.TryAddSingleton<PostgreSqlResourcePoolStore>();
         services.TryAddSingleton<PostgreSqlResourceGovernanceStore>();
+        services.TryAddSingleton<IWorkflowContractCatalog>(provider =>
+            provider.GetRequiredService<PostgreSqlWorkflowStore>());
         services.TryAddSingleton<IWorkflowEventStore>(provider =>
             provider.GetRequiredService<PostgreSqlWorkflowStore>());
+        services.TryAddTransient<IWorkflowDeadLetterStore>(provider =>
+            new DeadLetterStore((IDeadLetterBackend)provider.GetRequiredService<IWorkflowContractCatalog>(),
+                provider.GetService<IDeadLetterAuthorization>()));
         services.TryAddSingleton<IWorkflowInboxStore>(provider =>
             provider.GetRequiredService<PostgreSqlWorkflowStore>());
         services.TryAddSingleton<IWorkflowStartIdempotencyStore>(provider =>

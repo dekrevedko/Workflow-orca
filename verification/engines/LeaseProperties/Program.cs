@@ -18,7 +18,9 @@ return TraceRunner.Run(args, "continuation lease", histories, CheckAsync,
 
 static async Task<string?> CheckAsync(History history, bool negativeControl)
 {
-    using var services = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+    var clock = new ClaimClock();
+    using var services = new ServiceCollection().AddSingleton<TimeProvider>(clock)
+        .AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
     var events = services.GetRequiredService<IWorkflowEventStore>();
     var store = services.GetRequiredService<IWorkflowOutboxStore>();
     var stream = new WorkflowStreamId(InstanceId.Parse(Guid.CreateVersion7().ToString()));
@@ -43,8 +45,8 @@ static async Task<string?> CheckAsync(History history, bool negativeControl)
     var state = State.Pending;
     foreach (var op in history.Steps)
     {
-        if (op == Op.Advance) now++;
-        else if (op == Op.Expire) now = Math.Max(now, deadline);
+        if (op == Op.Advance) clock.Seconds = ++now;
+        else if (op == Op.Expire) clock.Seconds = now = Math.Max(now, deadline);
         else if (op == Op.Claim)
         {
             var available = state is State.Pending or State.Retryable || state == State.Claimed && now >= deadline;
@@ -68,7 +70,7 @@ static async Task<string?> CheckAsync(History history, bool negativeControl)
             var applied = op is Op.Release or Op.ReleaseOld
                 ? await store.ReleaseAsync(id, submitted, token)
                 : await store.MarkAsync(id, submitted, next, token);
-            var expected = !stale && state == State.Claimed;
+            var expected = !stale && state == State.Claimed && now < deadline;
             if (applied != expected) return $"{op} on attempt {attempt} in {state} returned {applied}";
             if (expected) state = next;
         }
@@ -76,6 +78,12 @@ static async Task<string?> CheckAsync(History history, bool negativeControl)
         if (!snapshot.HasValue || snapshot.Value.State != state) return $"Expected {state} after {op}";
     }
     return null;
+}
+
+internal sealed class ClaimClock : TimeProvider
+{
+    internal int Seconds { get; set; }
+    public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddSeconds(Seconds);
 }
 
 internal enum Op { Claim, Advance, Expire, Release, Retry, Dispatch, ReleaseOld, RetryOld, DispatchOld }

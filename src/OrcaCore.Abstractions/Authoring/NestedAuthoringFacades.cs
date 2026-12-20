@@ -23,6 +23,22 @@ public sealed class EphemeralNestedBuilder<TInput, TState>
         return this;
     }
 
+    /// <summary>Waits for one delivery to the declared shared subscription.</summary>
+    public EphemeralNestedBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        TypedAuthoringBoundary.Operations.WaitForSubscription<TInput, TState>(implementation, subscription.Binding, null);
+        return this;
+    }
+
+    /// <summary>Waits for one shared delivery until the positive timeout elapses.</summary>
+    public EphemeralNestedBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription, TimeSpan timeout)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        TypedAuthoringBoundary.Operations.WaitForSubscription<TInput, TState>(implementation, subscription.Binding, timeout);
+        return this;
+    }
+
     public EphemeralNestedBuilder<TInput, TState> Wait(WorkflowEventContract eventContract, Func<ReadOnlyStateSnapshot<TState>, CorrelationId> correlation) { TypedAuthoringBoundary.Operations.Wait<TInput, TState, NoAuthoringValue>(implementation, eventContract, correlation, null); return this; }
     public EphemeralNestedBuilder<TInput, TState> Wait(WorkflowEventContract eventContract, Func<ReadOnlyStateSnapshot<TState>, CorrelationId> correlation, TimeSpan timeout) { TypedAuthoringBoundary.Operations.Wait<TInput, TState, NoAuthoringValue>(implementation, eventContract, correlation, timeout); return this; }
     public EphemeralNestedBuilder<TInput, TState> Wait<TPayload>(WorkflowEventContract<TPayload> eventContract, Func<ReadOnlyStateSnapshot<TState>, CorrelationId> correlation) => Wait((WorkflowEventContract)eventContract, correlation);
@@ -45,6 +61,22 @@ public sealed class DurableNestedBuilder<TInput, TState>
         Action<DurableNestedBuilder<TInput, TState>>? otherwise = null)
     {
         TypedAuthoringBoundary.Operations.If<TInput, TState, NoAuthoringValue>(implementation, condition, nested => then(new(nested)), otherwise is null ? null : nested => otherwise(new(nested)));
+        return this;
+    }
+
+    /// <summary>Waits for one delivery to the declared shared subscription.</summary>
+    public DurableNestedBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        TypedAuthoringBoundary.Operations.WaitForSubscription<TInput, TState>(implementation, subscription.Binding, null);
+        return this;
+    }
+
+    /// <summary>Waits for one shared delivery until the positive timeout elapses.</summary>
+    public DurableNestedBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription, TimeSpan timeout)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        TypedAuthoringBoundary.Operations.WaitForSubscription<TInput, TState>(implementation, subscription.Binding, timeout);
         return this;
     }
 

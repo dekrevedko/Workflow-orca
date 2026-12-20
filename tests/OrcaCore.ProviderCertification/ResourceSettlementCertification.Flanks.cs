@@ -139,9 +139,12 @@ public static partial class ResourceSettlementCertification
         var first = f.Actor(); await PrepareRequiredAdmissionAsync(f, first);
         using var release = new ManualResetEventSlim(); var tagged = new AsyncLocal<bool>(); var once = 0;
         var observed = new TaskCompletionSource<(DurableAdmissionWitnesses.Coordinate Coordinate, StreamVersion W)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var inspections = 0;
         first.CommandRuntime.Admissions.AfterInspect = (coordinate, w, result) =>
         {
-            if (!tagged.Value || result != DurableAdmissionWitnesses.Observation.Ready || Interlocked.Exchange(ref once, 1) != 0) return;
+            if (!tagged.Value) return;
+            Interlocked.Increment(ref inspections);
+            if (result != DurableAdmissionWitnesses.Observation.Ready || Interlocked.Exchange(ref once, 1) != 0) return;
             observed.TrySetResult((coordinate, w)); release.Wait(f.Ct);
         };
         var duplicate = f.Actor(first.CommandRuntime);
@@ -151,6 +154,11 @@ public static partial class ResourceSettlementCertification
         {
             await AwaitSignalAsync(f, observed.Task, duplicateRun, "R05.DuplicateObservedReady: the paused duplicate must positively observe the original ready coordinate");
             var before = await observed.Task; Assert.Equal(f.Owner, before.Coordinate.Instance); Assert.Equal(await f.VersionAsync(), before.W);
+            var busy = await first.Runtime.DriveAsync(f.Owner, DurableDriveMode.Required, f.Ct);
+            Assert.Equal(DurableSegmentOutcome.BudgetExhausted, busy.Outcome);
+            Assert.False(busy.CommittedProgress);
+            Assert.Equal(0, f.OwnerCalls);
+            await InstanceOwnerTests.ExpireOwnerAsync(f.EventStore, f.Owner, f.Ct);
             var running = first.Runtime.DriveAsync(f.Owner, DurableDriveMode.Required, f.Ct); f.Tasks.Add(running);
             await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R05.OriginalClaimsBeforeDeadline: original physical task must enter while duplicate holds its old snapshot");
             Assert.NotNull(f.FirstAuthorTask); Assert.False(f.FirstAuthorTask.IsCompleted);
@@ -160,12 +168,17 @@ public static partial class ResourceSettlementCertification
             // without blocking either actor inside a commit lane.
             f.Clock.TimeProvider.AdjustTime(f.Deadline1);
             Assert.False(f.TimeoutObserved.Task.IsCompleted);
+            // A stale owner can lose the provider fence and retry as Busy. The
+            // local claim must prevent even the first timeout proposal in that gap.
+            var proposals = 0;
+            first.Before = (_, _) => { Interlocked.Increment(ref proposals); return Task.CompletedTask; };
             release.Set(); var result = await duplicateRun;
+            first.Before = null;
             await f.ObserveAsync("duplicate-resumed-at-D-original-physical-task-still-incomplete");
             Assert.True(result.Outcome == DurableSegmentOutcome.BudgetExhausted && !result.CommittedProgress &&
                 await f.VersionAsync() == before.W && (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version == g &&
-                f.OwnerCalls == 1 && !f.FirstAuthorTask.IsCompleted,
-                "R05.ExpiredLocalClaimCannotCommit: stale Ready at D cannot publish timeout/retry or enter while the actual local author still owns the claim");
+                inspections == 1 && proposals == 0 && f.OwnerCalls == 1 && !f.FirstAuthorTask.IsCompleted,
+                "R05.ExpiredLocalClaimCannotCommit: stale Ready at D cannot propose timeout/retry or enter while the actual local author still owns the claim");
             Assert.Empty(f.RetryProposals);
             f.Clock.Advance(Timeout); await AwaitSignalAsync(f, f.TimeoutObserved.Task, running, "R05.OriginalDeadlineCancellation: actual original invocation sees its finite deadline");
             await QueueRivalAsync(f); f.FirstReturn.TrySetResult(); await running;

@@ -25,11 +25,14 @@ internal sealed class RecoveryWorkers<TInput, TOutput> : IAsyncDisposable
         };
     }
 
-    internal async Task<IHost> AddAsync(CancellationToken token, bool ingressOnly = false)
+    internal async Task<IHost> AddAsync(CancellationToken token, Action<IServiceCollection>? configureIngress = null)
     {
         var builder = database.Builder();
-        if (ingressOnly)
+        if (configureIngress is not null)
+        {
+            configureIngress(builder.Services);
             builder.Services.AddOrcaCoreDurableEventIngress();
+        }
         else
         {
             configure?.Invoke(builder.Services);

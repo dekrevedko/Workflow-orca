@@ -41,7 +41,7 @@ Durable execution SHALL use a hybrid event-sourced model:
 - **Hot memory is a disposable cache** of stream + projections.
 
 Rationale: this satisfies crash safety, restart-safe dedup, queryable metadata, durable wait
-ownership, DAG lineage, history-pressure control, and future multi-node ownership
+ownership, DAG lineage, history-pressure control, and execution ownership
 better than mutable-snapshot-only persistence, while checkpoints avoid pure-replay costs.
 
 ### DU-011 Command → events write path
@@ -78,9 +78,11 @@ Critical persistence and runtime-owned outbound-record creation SHALL happen at 
 suspension/eviction — never in shutdown or deactivation hooks (best-effort cleanup only).
 
 ### DU-022 Serialized execution across processes
-The per-instance serialized guarantee (CR-040) SHALL hold across process restarts and
-concurrent hosts, enforced minimally by expected-version (optimistic) append; an optional
-lease/ownership layer MAY strengthen it for multi-node (DU-060).
+Each advancement SHALL require a live DU-060 grant. The provider SHALL check boot, epoch,
+expiry, control revision, pending intents, generation, position, workflow and attempt deadlines,
+exact dispatch or obligation and expected stream version under the same exclusion as mutation.
+A delayed write after takeover fails even if the version is unchanged. An already serialized
+commit stands. Reconcile an unknown reply by exact decision identity before any reentry.
 
 ## 6.4 Inbox / outbox
 
@@ -206,16 +208,19 @@ EV-012; it does not depend on or observe whether progression happened inline.
 A durable business-step context SHALL expose one runtime-created `StepOperationId` for its
 logical visit and a separate positive `AttemptNumber`. `AttemptNumber` is the ordinal of one
 durable retry-policy attempt, not a count of physical CLR invocations. Before the first physical
-invocation of that attempt, the runtime SHALL commit or deterministically derive the operation ID,
+invocation of that attempt, the runtime SHALL commit the operation ID,
 attempt ordinal, any absolute attempt deadline, and the in-flight dispatch marker. If a host is lost before a winning transition
-commits, recovery re-invokes the same attempt coordinate without consuming another `maxAttempts`
+commits, recovery checks controls, deadlines, the journal and protected stop evidence first.
+Permitted redispatch uses a fresh physical ID and the same attempt coordinate without consuming another `maxAttempts`
 slot or resetting its deadline. Only a committed retry transition after a retryable failure or
 timeout advances `AttemptNumber`; consequently `maxAttempts = 1` still permits at-least-once crash
 replay of attempt one but permits no second policy attempt. The operation ID survives retry,
 timeout reconciliation, replay, expected-version conflict, process replacement, and competing
 drivers; a new loop visit, item, branch, or continue-as-new generation receives a new ID.
 Application adapters MAY use that ID to implement idempotent create-or-observe calls. OrcaCore
-guarantees stable identity and at-least-once invocation, not exactly-once external effects.
+guarantees stable identity. At-least-once invocation assumes continued eligibility, recovery
+and any required stop evidence. A fenced dispatch can expire before entry. Effects may be
+absent or repeated.
 
 An external watcher reports a normalized event through the ordinary typed event-delivery
 surface and reuses one caller-stable `EventId` for redelivery of the same logical report.
@@ -224,23 +229,27 @@ Inbox deduplication and DU-055 progression apply regardless of which host accept
 and job-system policy types are deferred; no v1 runtime facade or protocol placeholder exposes
 them. Kubernetes/AWS/job integration belongs to an outward companion project (PR-005, JS-003).
 
-## 6.8 Multi-node direction (advanced)
+## 6.8 Durable host distribution
 
 ### DU-060 Ownership model
-Single-host correctness relies on optimistic append (DU-022). "Multi-node execution" here
-means concurrent multi-mutator execution of **one** logical instance across hosts; when
-introduced it SHALL define explicit per-instance ownership (time-bound leases or partition
-ownership) preserving one-logical-mutator across hosts, with tests for duplicate-activation
-defense. Until then, single-instance multi-node execution is out of scope and SHALL be
-documented as such.
+Create one authority record per store incarnation and stream InstanceId. Bind the governance
+partition immutably and reject incompatible writers. Every acquisition, including same-host
+reacquisition, increments an unreusable epoch. Compare revision and authoritative provider
+time after locking. Expiry is exclusive. Persist a time floor or retire the epoch before
+reporting expiry. Never revive on clock rollback, compaction, rollover or release. Isolate
+old writers and establish a fresh store incarnation on restore.
 
-Amendment (R14, spec 16 DR-035): **independent-instance distribution** — multiple hosts
-running the same durable lane driver against one store, distributing work across *distinct*
-instances via claim-based pumps (timers, outbox, continuation) with expected-version append
-as the cross-process guard — is permitted and is NOT the out-of-scope case above. It carries
-no per-instance ownership; hot single-instance contention across hosts is resolved by
-conflict-retry, not ownership. Cluster-wide single activation of one instance remains the
-Orleans host's territory.
+Renew only a responsive owner observing controls. Uncertain authority stops dispatch and
+signals local attempts. Never hold provider locks over user work. Persist recovery wakes and
+scan abandoned in-flight work independently of pump claims. Cold waits release the grant.
+Distribution is per instance and allows concurrent unrelated workflows. One shared InMemory
+store provides only development scope.
+
+For DU-020/021/030–032/053–056, compatible start replay, callback-only ingress and outbox
+delivery preserve their distinct atomic identities. No claim authorizes execution. Durable
+acceptance includes the routing or start obligation. A definition-less host leaves a wake
+for a compatible peer. The current owner verifies the exact staged definition and plan at
+first lookup before entering business code, including cold and DAG child activation.
 
 ## 6.9 Durable inspection
 
@@ -281,3 +290,27 @@ Checkpointed internal slices: typed identity and provider persistence (c93411e, 
 
 ### DU-013a Position facts fence checkpoint changes
 Every committed execution-envelope change SHALL advance the optimistic workflow stream version. Yield and fiber failure SHALL append `WorkflowExecutionPositionChangedEvent` atomically with their checkpoint, even without another fact. Providers SHALL round-trip the new discriminator with all inherited workflow-event fields and preserve checkpoint parent/root lineage through replacement and null clearing. The original 21 workflow mappings and their bytes and the separate DAG framing remain unchanged. The twenty-second workflow mapping is additive; matched protocol/provider binaries and fresh/reset stores are the qualification target. No mixed-version rollout or applied-migration compatibility is implied. See DR-012a and the exact advanced declaration in document 17.
+
+### DU-080 Durable schema catalog and read barrier
+
+Within a store incarnation, providers SHALL persist one immutable manifest per definition ID and version, with mode, structural fingerprint, format identities, readable schemas, contract digest and trusted event references. Store no executable code or sample values. Before returning handles, compare or bind every workflow and concrete event in an atomic registration batch under ordered keys. Direct, staged, lazy and DAG registration SHALL share this rule. A losing batch installs nothing. Lost success replies SHALL permit exact replay.
+
+Pin the verified references on start bindings, events, execution envelopes, outbox, results and DAG child bindings. Validate the original contract before materializing input, checkpoint, resume, output or terminal state, including rollover. A cache is valid only for that binding, boot and incarnation. Restore invalidates every cache. Reject missing or corrupt proof before decode. Never derive CLR activation from stored strings. Keep byte round-trip checks. Start-key comparisons include input schema. Preserve the requested input schema for a pending start without locally loading the definition.
+
+### DU-081 Selection precedes claims
+
+Filter business execution, target decoding and workflow-event dispatch using the local verified capability set before ordering, limiting, locking or claiming. Include pending starts, cold and inline execution, retries, expired-owner discovery and repair. Require the exact definition, manifest, format, role, partition and outstanding nominal readers where applicable. A pre-instance intent needs its exact requested definition version and subsequent authoritative input comparison. An outbound claim needs its own verified concrete writer. A callback may accept known events without the target executor. Revalidate on entry and use the fenced grant or exact dispatch claim on commit.
+
+Absence of local support SHALL defer to a capable peer without consuming retry or poison budgets, abandoning the last wake, mutating the accepted identity or imposing a store-wide delay. A projection is a selection hint. Preserve bounded independent repair from authoritative facts when it is missing. Only affirmative evidence of permanent invalidity may make missing-binding work poison. Local unavailability is never such evidence.
+
+### DU-082 Recoverable event obligations
+
+During typed subscription rollout the provider SHALL allocate a stable store-scoped identity for every independent accepted obligation including an unbound reply, fanout reservation or start route. Bind the original order, event identity, immutable envelope and schema references, route, cause, correlation and known target. Append each previously unknown instance, declaration or exact wait binding at most once as ordinary routing proves it. For external workflow publication preserve the original outbox record ID, committed envelope and trusted destination evidence where available. Unproven destinations cannot be administratively resent.
+
+Keep revision, generation, claim and attempt evidence, original bindings, timestamps and final dispositions across recovery and cleanup. A poison transition SHALL atomically release active delivery capacity once and open one independently auditable episode per delivery generation. Keep poisoned generations terminal. A new authorized redrive creates a distinct generation on the same obligation under PR-081. Retain previous failure counts and start a new bounded budget. Do not recapture audiences, reuse a sibling receipt, restart the workflow or relabel a resolved failure as a successful delivery.
+
+At failed exclusive handoff or poison, save the original candidate instance, WaitId and wait revision only in a transaction that verifies the exact instance owner and wait. Missing proof precludes administrative replay. Never fabricate a historical WaitId by looking up a route later. This evidence does not reserve an ordinary wait.
+
+### DU-083 External publication retry budget
+
+Qualify DU-032 for external workflow-event records only. Persist a positive finite failure limit at publication. Manual and automatic dispatch share a per-generation count across restart. Count each committed retryable adapter outcome or non-cancellation adapter exception exactly once for the exact attempt. Below the limit apply durable backoff. At the limit or on permanent failure commit poison and the open episode atomically. Only authorized redrive starts a fresh counter with the same limit. Never charge claims, deferrals, contention, cancellation, failed provider commits, unconfirmed sends or stale or duplicate settlements alone. Record possible entry before invoking the dispatcher and preserve uncertainty across cancellation, lease loss and restart. Ordinary ambiguous retries retain their EventId. Administrative resends additionally obey PR-081.

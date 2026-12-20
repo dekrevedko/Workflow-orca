@@ -34,6 +34,19 @@ internal sealed record DurableDriverContext(
     DurableDriverBudget Budget,
     DurableDriveFailureCursor? FailureCursor = null)
 {
+    internal WorkerActivation? Activation { get; init; }
+
+    // The provider's grant is the final execution fence. A queue claim or a
+    // previously observed worker snapshot alone never authorizes user code.
+    internal bool CanEnter(DurableInstanceOwner? owner)
+    {
+        if (Activation is null) return true; // Unhosted kernel with no catalog.
+        return Processor.Definitions?.Capabilities is { } local && local.CanExecute(Activation) &&
+            (Processor.Runtime.Authority is null ||
+             owner is { Retired: false } && owner.Grant.Store == local.Incarnation &&
+             (local.Partition is null || local.Partition == Processor.Runtime.Partition));
+    }
+
     internal Task<DurableCommandResult> ObserveCommitAsync(Task<DurableCommandResult> operation) =>
         FailureCursor is null ? operation : ObserveCommitCoreAsync(operation);
 
@@ -68,10 +81,10 @@ internal sealed class DurableDriveFailureCursor
 internal sealed record DurableDriverBudget(int MaxCommandsPerSegment, TimeSpan MaxSegmentDuration)
 {
     /// <summary>
-    /// DR-OQ-3 defaults, flagged for review: 256 commands / 30 seconds per segment keeps a
+    /// Execution owner budget: 64 commands / 30 seconds per segment keeps a
     /// segment well below claim lease durations (5 minutes) and grain-turn expectations.
     /// </summary>
-    public static DurableDriverBudget Default { get; } = new(256, TimeSpan.FromSeconds(30));
+    public static DurableDriverBudget Default { get; } = new(64, TimeSpan.FromSeconds(30));
 
     // A pump waits for its whole batch before claiming newly due work. Return a busy
     // worker to the pump sooner, preserving any stricter admission limits (DR-051).

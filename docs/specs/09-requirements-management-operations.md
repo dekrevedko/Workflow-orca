@@ -20,7 +20,7 @@ filter/count, or bulk mutation.
 `WorkflowInstanceHandle.GetSnapshotAsync` SHALL return `WorkflowInstanceSnapshot` with instance,
 mode, definition identity/version/structural fingerprint, exact `WorkflowInstanceStatus`,
 timestamps, optional fixed outcome/failure, and all `ActiveWaitSnapshot` values. Wait snapshots
-carry `WaitId`, `AuthoredLocation`, the event contract (name and version), `CorrelationId`, registration time, and optional
+carry `WaitId`, `AuthoredLocation`, the matching facts of MG-080, registration time, and optional
 deadline. A terminal workflow timeout is represented by the instance `Status` and `Failure`; an
 active structural wait deadline is represented only by its `ActiveWaitSnapshot`. The v1
 application snapshot intentionally omits the absolute workflow deadline and active step-attempt
@@ -162,7 +162,8 @@ active-instance pressure (DU-052).
 Every retained instance SHALL track: created, last transition, last active execution, current-status
 entry time, total age, current wait age, terminal time. Every executing step SHALL track:
 start time, optional progress heartbeat, expected timeout, completion time, outcome.
-Application operations SHALL obtain transition timestamps from the runtime `TimeProvider`.
+Application operations use runtime `TimeProvider` for local timestamps and scheduling.
+Provider time under exclusion governs durable start, deadline, admission and election.
 Caller-supplied timestamps are limited to protocol/custom-host seams and deterministic test
 fixtures.
 
@@ -425,7 +426,7 @@ failure/cancellation. A retryable step timeout, ambiguous submit, or recovered i
 while the owner remains recoverable transitions to `AmbiguousHeld`, retaining the same
 `StepOperationId`, `LeaseProtectionToken`, ticket set, provider generations, and reserved units.
 A later retry cannot overlap a still-running prior body in the same process; host-loss recovery
-may retry because that process body is gone. Retry success alone does not erase ambiguity.
+requires CR-018 proof before protected retry. Retry success alone does not erase ambiguity.
 Ambiguous scope exit, retry exhaustion, cancellation, workflow deadline, forced termination, or
 abandonment transfers to `Quarantined`. Release or quarantine transfer SHALL commit before a
 branch/item return, merge, parent continuation, or terminal progression.
@@ -730,3 +731,48 @@ or retirement. Caller-held exceptions remain valid and can retain application
 objects. Multiple observers may share that original; use ExceptionDispatchInfo or
 wrapping rather than resetting it with `throw inner;`. These two members are
 contract-approved but implementation pending until the reviewed task 3 target.
+
+## Control and physical evidence for MG-010/012, MG-054–058 and MG-060–071
+
+A remote caller SHALL register an idempotent intent ordered against dispatch and outcome,
+increment the control revision and persist a recovery wake. A mere intent cannot satisfy a
+public reply. The owner SHALL commit CancellationRequested while cooperative work remains
+and signal its token. Duplicates observe AlreadyRequested or AlreadyTerminal. An overriding
+termination or workflow deadline fences at the next decision without joining user work.
+A final election awaiting cleanup survives loss. Report Terminated only after publication.
+
+For the current dispatch, preserve graceful rollback while locally live or reachable by
+the unexpired activity record. Only the originating supervisor observing that dispatch,
+observing controls and relaying cancellation may renew its activity window after revocation.
+It cannot restore execution authority. Keep a due wake. Exact return, trusted process death
+or both revocation and activity expiry permit logical cancellation after disposition.
+Loss of contact alone leaves physical stop unknown. A previously fenced residual is no
+longer the current step. Capacity-reserving quarantine precedes publication when submission
+is uncertain. Neither a receipt nor session loss proves an external effect stopped.
+
+A trusted supervisor may append an exact return receipt after revocation or termination.
+Bind store, instance, boot, epoch, generation, operation, attempt and dispatch to the recorded
+authorization. Under serialization reject substitution, deduplicate identical retries, wake
+pending reconciliation and allow reread after lost replies. No result, workflow mutation or
+resource release is authorized by this receipt.
+
+An ephemeral owner retains actual local obligations through physical return. Stopping
+transfers the absolute deadline before sealing ordinary callbacks, allows only control
+and settlement, and keeps accepted output waiters pinned. Incomplete preserves dependencies
+until the last joined task. Cancellation of a caller's observation changes only that wait.
+
+### MG-080 Subscription wait snapshots
+
+Return one ActiveWaitSnapshot per active occurrence at a coherent revision. Exact waits retain contract and correlation, have null SubscriptionName and an empty SubscriptionContracts list. A shared wait has a null EventContract, the declared SubscriptionName, every concrete contract ordered by ordinal event name then numeric version, and the resolved CorrelationId or null for any correlation. Both have one wait ID, authored location, registration time and optional deadline. Defensively copy member lists. Do not expose passive declarations as waits or mix wait rows with a different lifecycle revision.
+
+### MG-081 Scoped dead-letter inspection
+
+Under MG-014 the advanced Durable operator boundary SHALL provide IWorkflowDeadLetterStore with bounded QueryAsync, single GetAsync, RedriveAsync and ResolveAsync operations. Deny access by default. Derive application scope and actor from trusted authorization on every request, including retries. Check separate grants for metadata, protected payload or detail, redrive and resolution. Scope and filter before paging with a validated scope-bound cursor over immutable failure time and episode ID. Do not disclose out-of-scope existence. Default metadata includes direction, reason, safe routing coordinates, status, attempts, times, generation, revision and outcome history. Protect payload and sensitive details separately.
+
+Limit the surface to accepted event deliveries and external workflow-event publications. Exclude application handles, workflow execution retries, continuations, DAG messages and lease quarantine. Preserve existing maintenance ownership for archival and physical removal.
+
+### MG-082 Atomic redrive and resolution
+
+A command SHALL bind a unique scoped request ID, current store incarnation, verified actor, one delivery and generation, expected revision, action, bounded reason and applicable safety evidence. After authorization and incarnation check, return the recorded result of an identical retry before testing current episode state. Changed key reuse conflicts. Serialize definitive decisions with audit and a command receipt. No failed transaction may leave a partial effect. Only one action can win on a given revision. Redriven means scheduled, never proof of consumption.
+
+Resolve closes one open episode with reason and original outcome preserved. It cannot dispatch, consume, authorize purge, release unrelated references, edit a payload, start a workflow or alter instance state. Undeliverable, unresolved target and unsafe send cases permit only inspection and authorized closure of the failure. A correction requires a separate producer action with a fresh EventId and causal linkage.

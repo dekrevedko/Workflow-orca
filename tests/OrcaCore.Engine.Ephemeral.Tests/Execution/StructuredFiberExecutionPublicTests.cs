@@ -618,7 +618,7 @@ public sealed class StructuredFiberExecutionPublicTests
 
         active.Status.Should().Be(WorkflowInstanceStatus.Running);
         active.ActiveWaits.Should().ContainSingle()
-            .Which.EventContract.EventName.Should().Be(Continue);
+            .Which.EventContract!.EventName.Should().Be(Continue);
 
         running.Release();
         _ = await startFanout;
@@ -735,7 +735,7 @@ public sealed class StructuredFiberExecutionPublicTests
         var instance = await StartAsync(provider, definition, "duplicate-after-acceptance");
         var token = TestContext.Current.CancellationToken;
         (await instance.GetSnapshotAsync(token)).ActiveWaits.Should().ContainSingle()
-            .Which.EventContract.EventName.Should().Be(StartWork);
+            .Which.EventContract!.EventName.Should().Be(StartWork);
 
         var delivered = await DeliverAsync(provider, instance, StartWork, WaitCorrelation, "duplicate-trigger");
         delivered.Status.Should().Be(EphemeralEventRouteStatus.Accepted);
@@ -866,7 +866,7 @@ public sealed class StructuredFiberExecutionPublicTests
                 DefinitionId.New(),
                 DefinitionVersion.Initial)
             .Init<string>(value => new ParentState(value, []))
-            .Wait(WorkflowEventContract.Create(Continue, EventContractVersion.Initial), _ => WaitCorrelation)
+            .Wait(WorkflowEventContract<string>.Create(Continue, EventContractVersion.Initial), _ => WaitCorrelation)
             .Then<CapturePayloadStep>()
             .End()
             .Build();
@@ -1506,7 +1506,7 @@ public sealed class StructuredFiberExecutionPublicTests
         var instance = await StartAsync(provider, definition, "max-concurrency");
         var initial = await instance.GetSnapshotAsync(TestContext.Current.CancellationToken);
 
-        initial.ActiveWaits.Select(wait => wait.CorrelationId.Value)
+        initial.ActiveWaits.Select(wait => wait.CorrelationId!.Value)
             .Should().BeEquivalentTo("item-0", "item-1");
         _ = await DeliverAsync(
             provider,
@@ -1516,7 +1516,7 @@ public sealed class StructuredFiberExecutionPublicTests
             "max-concurrency-0");
         var admittedThird = await instance.GetSnapshotAsync(
             TestContext.Current.CancellationToken);
-        admittedThird.ActiveWaits.Select(wait => wait.CorrelationId.Value)
+        admittedThird.ActiveWaits.Select(wait => wait.CorrelationId!.Value)
             .Should().BeEquivalentTo("item-1", "item-2");
 
         _ = await DeliverAsync(
@@ -1643,7 +1643,7 @@ public sealed class StructuredFiberExecutionPublicTests
         var waiting = await instance.GetSnapshotAsync(TestContext.Current.CancellationToken);
 
         waiting.Status.Should().Be(WorkflowInstanceStatus.Waiting);
-        waiting.ActiveWaits.Select(wait => wait.CorrelationId.Value)
+        waiting.ActiveWaits.Select(wait => wait.CorrelationId!.Value)
             .Should().BeEquivalentTo("item-0", "item-2");
         _ = await DeliverAsync(
             provider,
@@ -1969,14 +1969,14 @@ public sealed class StructuredFiberExecutionPublicTests
         var instance = await StartAsync(provider, definition, $"refill-{outcomes}");
         var waiting = await instance.GetSnapshotAsync(token);
         waiting.Status.Should().Be(WorkflowInstanceStatus.Waiting);
-        waiting.ActiveWaits.Select(wait => wait.CorrelationId.Value).Should().BeEquivalentTo("refill-0", "refill-2");
+        waiting.ActiveWaits.Select(wait => wait.CorrelationId!.Value).Should().BeEquivalentTo("refill-0", "refill-2");
         merges.Should().Be(0);
         continuations.Should().Be(0);
         (await DeliverAsync(provider, instance, Ready, CorrelationId.Create("refill-2"), "refill-second"))
             .Status.Should().Be(EphemeralEventRouteStatus.Accepted);
         waiting = await instance.GetSnapshotAsync(token);
         waiting.Status.Should().Be(WorkflowInstanceStatus.Waiting);
-        waiting.ActiveWaits.Should().ContainSingle().Which.CorrelationId.Value.Should().Be("refill-0");
+        waiting.ActiveWaits.Should().ContainSingle().Which.CorrelationId!.Value.Should().Be("refill-0");
         merges.Should().Be(0);
         continuations.Should().Be(0);
         (await DeliverAsync(provider, instance, Ready, CorrelationId.Create("refill-0"), "refill-last"))
@@ -2263,8 +2263,8 @@ public sealed class StructuredFiberExecutionPublicTests
             StepContext<ParentState> context,
             CancellationToken cancellationToken) =>
             ValueTask.FromResult<StepResult>(
-                new StepResult.WaitForEvent(
-                    WorkflowEventContract.Create(Continue, EventContractVersion.Initial),
+                new StepResult.WaitForEvent<string>(
+                    WorkflowEventContract<string>.Create(Continue, EventContractVersion.Initial),
                     WaitCorrelation));
     }
 

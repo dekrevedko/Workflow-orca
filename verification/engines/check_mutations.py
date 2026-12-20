@@ -14,7 +14,24 @@ import time
 E = "src/OrcaCore.Engine.Ephemeral/Execution/"
 W = E + "WorkflowInstance.cs"
 P = "src/OrcaCore.Providers.InMemory/InMemoryWorkflowProvider.cs"
-FENCE = "dispatchAttempt > 0 && record.Write.DispatchAttempt == dispatchAttempt"
+INPUTS = ("src", "verification/engines", "Directory.Build.props", "Directory.Packages.props", "global.json",
+          "tests/OrcaCore.ProviderCertification", "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
+          "tests/OrcaCore.TestSupport", "tests/OrcaCore.DeveloperSurface.BehaviorContracts")
+
+
+def stale_disposition(state):
+    # Bypass only the caller's attempt at this one disposition. Keep the state and expiry checks.
+    claim = "CurrentClaim(outboxRecordId, dispatchAttempt)"
+    site = (f"if ({claim} is {{ }} record)\n"
+            "            {\n"
+            "                outbox[outboxRecordId] = record with\n"
+            "                {\n"
+            f"                    State = {state},")
+    live = ("dispatchAttempt > 0 && outbox.TryGetValue(outboxRecordId, out var latest) && "
+            "CurrentClaim(outboxRecordId, latest.Write.DispatchAttempt)")
+    return [(site, site.replace(claim, live))]
+
+
 # Name, relative source, ordered single replacements, probe, optional mode, required diagnostic.
 CASES = [
     ("duplicate", W, [("correlationIndex is not null && activeWaits.Any",
@@ -34,20 +51,18 @@ CASES = [
     ("stream-version", P, [("if (actualVersion != batch.ExpectedVersion)",
                               "if (actualVersion.Value < batch.ExpectedVersion.Value)")],
      "AppendProperties", "", "expected concurrency conflict"),
-    ("stale-mark", P, [(FENCE+")\n            {\n                outbox[outboxRecordId] = record with\n                {\n                    State = state,",
-      "dispatchAttempt > 0)\n            {\n                outbox[outboxRecordId] = record with\n                {\n                    State = state,")],
+    ("stale-mark", P, stale_disposition("state"),
      "LeaseProperties", "", r"(RetryOld|DispatchOld).*returned True"),
-    ("stale-release", P, [(FENCE+")\n            {\n                outbox[outboxRecordId] = record with\n                {\n                    State = OutboxRecordState.Retryable,",
-      "dispatchAttempt > 0)\n            {\n                outbox[outboxRecordId] = record with\n                {\n                    State = OutboxRecordState.Retryable,")],
+    ("stale-release", P, stale_disposition("OutboxRecordState.Retryable"),
      "LeaseProperties", "", "ReleaseOld.*returned True"),
     ("timer-loss", P, [("foreach (var timer in batch.TimerSchedules)",
                          "foreach (var timer in batch.TimerSchedules.Take(0))")],
      "RecoveryProperties", "", "persisted retry timer was not claimable"),
-    ("early-timer", P, [("timer.Request.FireAt <= request.DueAtOrBefore",
-                          "timer.Request.FireAt <= request.DueAtOrBefore.AddSeconds(1)")],
+    ("early-timer", "src/OrcaCore.Provider.Abstractions/IFencedTimerScheduler.cs",
+     [("timer.Request.FireAt <= now", "timer.Request.FireAt <= now.AddSeconds(1)")],
      "RecoveryProperties", "", "claimable before its due time"),
     ("lane", E+"InstanceExecutionLane.cs", [("var workItem = new LaneWorkItem<T>",
-      "if (!cancellationToken.CanBeCanceled) return await operation(cancellationToken);\n        var workItem = new LaneWorkItem<T>")],
+      "if (!control && !cancellationToken.CanBeCanceled) return await operation(false, cancellationToken);\n        var workItem = new LaneWorkItem<T>")],
      "CoyoteProbe", "lane", "Concurrent same-instance execution"),
     ("capacity", "src/OrcaCore.Engine.Ephemeral/Governance/ResourceGovernanceCoordinator.cs",
      [("Volatile.Read(ref disposalTransferred) == 0", "Volatile.Read(ref disposalTransferred) >= 0")],
@@ -62,7 +77,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scratch", type=Path)
     args = parser.parse_args()
-    root = Path.cwd()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     args.scratch.mkdir(exist_ok=True, parents=True)
     run = Path(tempfile.mkdtemp(prefix="mutations-", dir=args.scratch.resolve()))
@@ -70,9 +84,7 @@ def main():
     source = run / "source"
     source.mkdir()
     with (run / "inputs.tar").open("wb") as archive:
-        subprocess.run(["git", "archive", revision, "src", "verification/engines",
-                        "Directory.Build.props", "Directory.Packages.props", "global.json"],
-                       stdout=archive, check=True)
+        subprocess.run(["git", "archive", revision, *INPUTS], stdout=archive, check=True)
     with tarfile.open(run / "inputs.tar") as archive:
         archive.extractall(source, filter="data")
 
@@ -103,7 +115,8 @@ def main():
         return execute(label, ["dotnet", "run", "-c", "Release", "--project", str(path),
                                 "--no-build", "--", *([mode] if mode else [])], source, mutant)
 
-    report = {"revision": revision, "results": []}
+    report = {"revision": revision, "inputs": INPUTS,
+              "runner": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(), "results": []}
     for name, file, changes, project, mode, signature in CASES:
         started = time.monotonic()
         target = source/file
