@@ -8,6 +8,7 @@ using OrcaCore.Core.Definitions;
 using OrcaCore.Core.Execution;
 using OrcaCore.Core.Internal;
 using OrcaCore.Core.Lifecycle;
+using OrcaCore.Engine.Ephemeral.Diagnostics;
 using OrcaCore.Engine.Ephemeral.Governance;
 
 namespace OrcaCore.Engine.Ephemeral.Execution;
@@ -102,6 +103,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             throw new InvalidOperationException("The structured execution instance is not initialized.");
         var plan = activePlan ??
             throw new InvalidOperationException("The structured execution plan is not initialized.");
+        DateTimeOffset? workflowDeadline = plan.WorkflowTimeout is { } lifetime ? instance.CreatedAt.Add(lifetime) : null;
         var quantumBudget = new FiberQuantumBudget(
             plan.CompilerOptions.MaxInternalInstructionsPerQuantum);
         while (true)
@@ -112,6 +114,12 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             if (instance.IsCancellationRequested) return;
             if (LifecycleMachine.TerminalStatuses.Contains(instance.Status))
             {
+                return;
+            }
+
+            if (workflowDeadline is { } deadline && timeProvider.GetUtcNow() >= deadline)
+            {
+                instance.Timeout(deadline, timeProvider.GetUtcNow());
                 return;
             }
 
@@ -258,13 +266,21 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                         execution,
                         fiber,
                         instance.State);
-                    var matched = StructuredInvocationCache.Invoke(condition, conditionState) as bool? ??
-                        throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.DefinitionException(
-                            $"Compiled condition '{instruction.Path}' did not return a Boolean value.");
-                    var target = matched
-                        ? instruction.NextInstructionId
-                        : instruction.AlternateInstructionId;
-                    activeExecution = MoveTo(execution, fiber, target, instruction);
+                    try
+                    {
+                        var matched = StructuredInvocationCache.Invoke(condition, conditionState) as bool? ??
+                            throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.DefinitionException(
+                                $"Compiled condition '{instruction.Path}' did not return a Boolean value.");
+                        var target = matched
+                            ? instruction.NextInstructionId
+                            : instruction.AlternateInstructionId;
+                        activeExecution = MoveTo(execution, fiber, target, instruction);
+                    }
+                    catch (TargetInvocationException error)
+                    {
+                        FailExecutionBoundary(execution, fiber, instruction, instance, error);
+                        return;
+                    }
                     break;
                 }
                 case CompiledInstructionKind.IfJoin:
@@ -313,15 +329,24 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                     }
 
                     StructuredSerializedValue? output = null;
-                    if (instruction.OutputSelector is { } outputSelector &&
-                        instruction.OutputType is { } outputType &&
-                        instruction.OutputSchemaIdentity is { } outputSchemaIdentity)
+                    string? outcomeName;
+                    try
                     {
-                        var projected = StructuredInvocationCache.Invoke(outputSelector, instance.State);
-                        output = codec.Serialize(projected, outputType, outputSchemaIdentity);
-                    }
+                        if (instruction.OutputSelector is { } outputSelector &&
+                            instruction.OutputType is { } outputType &&
+                            instruction.OutputSchemaIdentity is { } outputSchemaIdentity)
+                        {
+                            var projected = StructuredInvocationCache.Invoke(outputSelector, instance.State);
+                            output = codec.Serialize(projected, outputType, outputSchemaIdentity);
+                        }
 
-                    var outcomeName = instruction.ResolveOutcome(instance.State);
+                        outcomeName = instruction.ResolveOutcome(instance.State);
+                    }
+                    catch (TargetInvocationException error)
+                    {
+                        FailExecutionBoundary(execution, fiber, instruction, instance, error);
+                        return;
+                    }
                     var completed = FiberReducer.Complete(fiber);
                     var fibers = new Dictionary<FiberId, FiberRecord>(execution.Fibers)
                     {
@@ -408,17 +433,19 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         var resumedEvent = resumedEvents.Remove(fiber.Id, out var envelope) ? envelope : null;
         var timedOut = 0;
         using var timeoutCancellation = instance.Lifetime.CreateCancellationScope(cancellationToken);
-        var decision = instruction.Policy.Timeout is { } duration
-            ? new StepAttemptDecision(timeProvider, timeProvider.GetUtcNow() + duration, () =>
+        var now = timeProvider.GetUtcNow();
+        DateTimeOffset? workflowDeadline = plan.WorkflowTimeout is { } limit ? instance.CreatedAt.Add(limit) : null;
+        var expires = ExecutionDeadline.Earliest(workflowDeadline,
+            instruction.Policy.Timeout is { } duration ? now.Add(duration) : null);
+        var decision = expires is { } deadline
+            ? new StepAttemptDecision(timeProvider, deadline, () =>
             {
                 Interlocked.Exchange(ref timedOut, 1);
                 _ = timeoutCancellation.CancelAsync();
             })
             : null;
-        Task<TResult> ObserveAsync<TResult>(Func<Task<TResult>> operation) =>
-            decision is null ? operation() : decision.ObserveAsync(operation);
         ITimer? timeoutTimer = null;
-        using var ownedTimeoutTimer = instruction.Policy.Timeout.HasValue
+        using var ownedTimeoutTimer = expires.HasValue
             ? timeoutTimer = timeProvider.CreateTimer(
                 _ =>
                 {
@@ -430,7 +457,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                     {
                         // Timers may arrive before the absolute deadline, including after
                         // a wall-clock adjustment. Keep a wake scheduled for the remainder.
-                        try { timeoutTimer!.Change(remaining, Timeout.InfiniteTimeSpan); }
+                        try { timeoutTimer!.Change(ExecutionDeadline.NextWake(remaining), Timeout.InfiniteTimeSpan); }
                         catch (ObjectDisposedException) { /* The result settled concurrently. */ }
                     }
                 },
@@ -438,9 +465,22 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 Timeout.InfiniteTimeSpan,
                 Timeout.InfiniteTimeSpan)
             : null;
-        if (instruction.Policy.Timeout is { } timeout)
-            ownedTimeoutTimer!.Change(timeout, Timeout.InfiniteTimeSpan);
+        if (expires is { } due)
+            ownedTimeoutTimer!.Change(ExecutionDeadline.NextWake(due - timeProvider.GetUtcNow()), Timeout.InfiniteTimeSpan);
         var executionToken = timeoutTimer is null ? cancellationToken : timeoutCancellation.Token;
+        Task<TResult> ObserveAsync<TResult>(Func<Task<TResult>> operation)
+        {
+            if (decision is null) return operation();
+            // Both lifetime leases are already held. Queue only the timed body
+            // so a synchronous prefix cannot block the logical deadline.
+            return Task.Run(async () =>
+            {
+                // A busy scheduler may dispatch after the deadline won.
+                if (decision.OnTimer() is null) return default!;
+                executionToken.ThrowIfCancellationRequested();
+                return await decision.ObserveAsync(operation).ConfigureAwait(false);
+            }, CancellationToken.None);
+        }
         var maxAttempts = instruction.Policy.Retry?.MaxAttempts ?? 1;
         var attempt = checked(updatedFiber.RetryAttempt + 1);
         var operationId = StepOperationId.Parse(
@@ -464,6 +504,8 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 threshold,
                 Timeout.InfiniteTimeSpan)
             : null;
+        using var observation = OrcaCoreEphemeralDiagnostics.StartStep(
+            instance.DefinitionId, instruction.Path, stepExecution);
         try
         {
             var step = ResolveStep(instruction);
@@ -489,12 +531,13 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                     forEachItem);
                 var physicalAttempt = instance.Lifetime.RunAsync(EphemeralWorkKind.PhysicalAttempt,
                     () => timeoutCancellation.RunAsync(() => ObserveAsync(() => InvokeBusinessStepAsync(
-                        () => rootStep.ExecuteAsync(stepContext, executionToken).AsTask()))));
+                        () => rootStep.ExecuteAsync(stepContext, executionToken).AsTask(),
+                        executionToken, instruction.Policy.Retry is not null || instance.Lifetime.IsAccepted))));
                 if (decision is not null && !await decision.WaitForResultAsync(physicalAttempt).ConfigureAwait(false))
                 {
                     _ = instance.Lifetime.RunAsync(EphemeralWorkKind.CapacityRelease,
                         () => ownedGovernanceLease.RetainUntil(physicalAttempt));
-                    result = TimedOutStepResult(operationId, attempt, instruction);
+                    result = TimeoutResult();
                 }
                 else
                 {
@@ -541,7 +584,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 {
                     _ = instance.Lifetime.RunAsync(EphemeralWorkKind.CapacityRelease,
                         () => ownedGovernanceLease.RetainUntil(physicalAttempt));
-                    result = TimedOutStepResult(operationId, attempt, instruction);
+                    result = TimeoutResult();
                 }
                 else
                 {
@@ -570,7 +613,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             !cancellationToken.IsCancellationRequested)
         {
             instance.CompleteStep(instruction.Path, timeProvider.GetUtcNow());
-            result = TimedOutStepResult(operationId, attempt, instruction);
+            result = TimeoutResult();
         }
         catch (OperationCanceledException error) when (cancellationToken.IsCancellationRequested &&
             error.CancellationToken == executionToken)
@@ -590,9 +633,21 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                 failure as OrcaCoreException ?? new WorkflowLifecycleException(failure.Message, failure));
         }
 
-        if (result is StepResult.Failed failedResult &&
-            attempt < maxAttempts &&
-            IsRetryEligible(failedResult.Error))
+        StepResult TimeoutResult() => workflowDeadline is { } end && end == expires
+            ? new StepResult.Failed(global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WorkflowDeadline(end))
+            : TimedOutStepResult(operationId, attempt, instruction);
+
+        if (workflowDeadline is { } end && timeProvider.GetUtcNow() >= end)
+        {
+            observation.Complete(global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WorkflowDeadline(end));
+            instance.Timeout(end, timeProvider.GetUtcNow());
+            return new StepTransition(state, InstanceTerminated: true);
+        }
+
+        var stepError = (result as StepResult.Failed)?.Error;
+        var retry = stepError is not null && attempt < maxAttempts && IsRetryEligible(stepError);
+        observation.Complete(stepError, retry);
+        if (retry)
         {
             return BlockForRetry(
                 state,

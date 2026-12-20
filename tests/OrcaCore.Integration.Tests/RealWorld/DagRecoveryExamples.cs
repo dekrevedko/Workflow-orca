@@ -102,7 +102,7 @@ public sealed class DagRecoveryExamples : IAsyncLifetime
             {
                 latest = await run.GetSnapshotAsync(budget.Token);
                 if (condition(latest)) return latest;
-                await Task.Delay(35, budget.Token);
+                await Task.Delay(TimeSpan.FromMilliseconds(35), TimeProvider.System, budget.Token);
             }
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
@@ -150,7 +150,7 @@ public sealed class DagRecoveryExamples : IAsyncLifetime
                 if ((await child.GetSnapshotAsync(budget.Token)).ActiveWaits.Count != 0) return;
             }
             catch (WorkflowInstanceNotFoundException) { }
-            await Task.Delay(30, budget.Token);
+            await Task.Delay(TimeSpan.FromMilliseconds(30), TimeProvider.System, budget.Token);
         }
     }
 
@@ -401,7 +401,7 @@ public sealed class DagRecoveryExamples : IAsyncLifetime
             Assert.Null(cancelled.Nodes[0].ChildInstanceId);
         }
         finally { release.Set(); }
-        await Task.Delay(TimeSpan.FromSeconds(2), ct);
+        await Task.Delay(TimeSpan.FromSeconds(2), TimeProvider.System, ct);
         Assert.Equal(0L, await ReceiptCount("stuck-mapper", ct));
         Assert.Equal(1L, await ReceiptCount("fast-mapper", ct));
         await second.StopAsync(ct);
@@ -469,7 +469,7 @@ public sealed class DagRecoveryExamples : IAsyncLifetime
         {
             observation.CancelAfter(TimeSpan.FromSeconds(15));
             while ((await pools.GetAsync(Dock, observation.Token)).QueuedRequestCount != 1)
-                await Task.Delay(30, observation.Token);
+                await Task.Delay(TimeSpan.FromMilliseconds(30), TimeProvider.System, observation.Token);
         }
         Assert.Equal(DagCancellationRequestStatus.Requested, await peer.RequestCancellationAsync(ct));
         var cancelled = await peer.WaitForTerminalAsync(ct);

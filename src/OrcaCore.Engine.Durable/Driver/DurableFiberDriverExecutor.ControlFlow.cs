@@ -95,7 +95,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         }
 
         var conditionState = ResolveFiberState(execution, fiber, state);
-        var matched = StructuredInvocationCache.Invoke(condition, conditionState) as bool? ??
+        var matched = InvokeSelector(condition, conditionState) as bool? ??
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
                 $"Compiled condition '{instruction.Path}' did not return a Boolean value.");
         return MoveTo(

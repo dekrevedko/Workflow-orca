@@ -47,6 +47,8 @@ internal sealed class PostgreSqlResourcePoolStore : IResourcePoolStore, IAsyncDi
     public async Task InitializeAsync(CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await Internal.RelationalMigrationRunner.LockSchemaAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand(
             """
             create table if not exists orcacore_resource_pools (
@@ -105,9 +107,10 @@ internal sealed class PostgreSqlResourcePoolStore : IResourcePoolStore, IAsyncDi
                 ticket jsonb null
             );
             """,
-            connection);
+            connection, transaction);
 
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

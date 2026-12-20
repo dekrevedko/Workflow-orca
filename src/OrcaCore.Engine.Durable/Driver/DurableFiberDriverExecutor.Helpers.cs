@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using OrcaCore.Abstractions.Durable;
@@ -91,8 +92,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 resourceLease: leaseContext);
             async ValueTask<StepResult> InvokeRoot()
             {
-                await AuthorizePreparedStepAsync(authorizeEntry, fiber, timeProvider, cancellationToken).ConfigureAwait(false);
-                return await rootStep.ExecuteAsync(stepContext, cancellationToken).ConfigureAwait(false);
+                await AuthorizePreparedStepAsync(authorizeEntry, ExecutionDeadline.Earliest(execution.WorkflowDeadline, fiber.TimeoutDeadline), timeProvider, cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    return await rootStep.ExecuteAsync(stepContext, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    return BusinessFailure(error);
+                }
             }
             var result = await (decision is null ? InvokeRoot() : decision.ObserveAsync(InvokeRoot, cancellationToken)).ConfigureAwait(false);
             if (result is not StepResult.Failed && plan.DetachedAttemptState)
@@ -121,18 +129,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 try
                 {
-                    await AuthorizePreparedStepAsync(authorizeEntry, fiber, timeProvider, cancellationToken).ConfigureAwait(false);
+                    await AuthorizePreparedStepAsync(authorizeEntry, ExecutionDeadline.Earliest(execution.WorkflowDeadline, fiber.TimeoutDeadline), timeProvider, cancellationToken).ConfigureAwait(false);
                     return await StructuredInvocationCache.ExecuteStepAsync(
                         branch.Input.BranchStateType, step, localState, stepExecution, resumedEvent,
-                        timeProvider, forEachItem, leaseContext, cancellationToken).ConfigureAwait(false);
+                        timeProvider, forEachItem, leaseContext, cancellationToken, wrapExceptions: false,
+                        stepFailure: static error => new AuthoredStepException(error)).ConfigureAwait(false);
                 }
-                catch (TargetInvocationException error) when (error.InnerException is OperationCanceledException cancelled &&
-                    cancellationToken.IsCancellationRequested && cancelled.CancellationToken == cancellationToken)
+                catch (AuthoredStepException error)
                 {
-                    // The structured adapter wraps ordinary failures, but a recognized requested
-                    // cancellation keeps the same classification as a root invocation.
-                    ExceptionDispatchInfo.Capture(cancelled).Throw();
-                    throw;
+                    return new StructuredStepInvocationResult(BusinessFailure(error.InnerException!), localState);
                 }
             }
             var invocation = await (decision is null ? Invoke() : decision.ObserveAsync(Invoke, cancellationToken))
@@ -181,6 +186,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         return new ForEachItemContext(index);
     }
 
+    private sealed class AuthoredStepException(Exception error) : Exception(error.Message, error);
+    private sealed class UnhandledStepException(Exception error) : OrcaCoreException("WF-STEP-UNHANDLED", error.Message)
+    {
+        internal string TypeName { get; } = error.GetType().Name;
+    }
+
+    private static StepResult.Failed BusinessFailure(Exception error) =>
+        new(error as OrcaCoreException ?? new UnhandledStepException(error));
+
     private object ResolveStep(CompiledInstruction instruction)
     {
         if (instruction.StepType is { } stepType)
@@ -212,7 +226,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         DurableStepThrottleLease stepThrottleLease,
         CancellationToken cancellationToken,
         Func<ValueTask<bool>>? authorizeEntry,
-        DurableCommandRuntime.StepCancellationScope? leasedStepCancellation)
+        DurableCommandRuntime.StepCancellationScope stepCancellation)
     {
         var committedExecution = execution;
         var committedFiber = fiber;
@@ -220,7 +234,6 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             CoreWorkflowValueCodec.Serialize(state, typeof(TState), out var detached));
         var attemptState = plan.DetachedAttemptState && fiber.OwningScopeId is null ? (TState)detached! : state;
         var insideLease = ResolveLeaseExecutionContext(fiber, ownedObligations) is not null;
-        DurableCommandRuntime.StepCancellationScope? stepCancellation = null;
         CancellationTokenSource? timeoutCancellation = null;
         ITimer? timeoutTimer = null;
         DurablePolicyWinnerSelector? decision = null;
@@ -231,12 +244,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         var timedOut = 0;
         try
         {
-            // Cancellation is an ordinary v1 instance capability, not an author-selected
-            // step decorator. Every dispatched business step therefore participates.
-            stepCancellation = leasedStepCancellation ?? context.Processor.EnterStep(context.InstanceId, cancellationToken);
-
-            var policyToken = stepCancellation?.Token ?? cancellationToken;
-            if (fiber.TimeoutDeadline is { } deadline)
+            var policyToken = stepCancellation.Token;
+            if (ExecutionDeadline.Earliest(execution.WorkflowDeadline, fiber.TimeoutDeadline) is { } deadline)
             {
                 var remaining = deadline - context.TimeProvider.GetUtcNow();
                 if (remaining <= TimeSpan.Zero)
@@ -261,7 +270,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         }
                     },
                     error => error is OperationCanceledException &&
-                        (cancellationToken.IsCancellationRequested || stepCancellation?.OperatorCancellationRequested == true));
+                        (cancellationToken.IsCancellationRequested || stepCancellation.OperatorCancellationRequested));
                 // Arm only after assignment: Change may synchronously deliver a callback.
                 timeoutTimer = context.TimeProvider.CreateTimer(
                     _ =>
@@ -274,18 +283,27 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         }
                         if (remainder is { } next)
                         {
-                            try { timeoutTimer!.Change(next, Timeout.InfiniteTimeSpan); }
+                            try { timeoutTimer!.Change(ExecutionDeadline.NextWake(next), Timeout.InfiniteTimeSpan); }
                             catch (ObjectDisposedException) { /* Settlement may close the timer after classification. */ }
                         }
                     }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
                 if (decision.OnTimer() is { } initialDue)
-                    timeoutTimer.Change(initialDue, Timeout.InfiniteTimeSpan);
+                    timeoutTimer.Change(ExecutionDeadline.NextWake(initialDue), Timeout.InfiniteTimeSpan);
                 policyToken = timeoutCancellation.Token;
             }
 
             try
             {
-                var executionTask = ExecuteStepAsync(
+                // A provider verdict may still fail before author entry. Do not
+                // convert that infrastructure failure into a business timeout.
+                var entryConfirmed = false;
+                async ValueTask<bool> ConfirmEntryAsync()
+                {
+                    if (authorizeEntry is not null && !await authorizeEntry().ConfigureAwait(false)) return false;
+                    Volatile.Write(ref entryConfirmed, true);
+                    return true;
+                }
+                Task<ExecutedStep> InvokeAsync() => ExecuteStepAsync(
                     execution,
                     fiber,
                     instruction,
@@ -295,13 +313,19 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     ownedObligations,
                     decision,
                     policyToken,
-                    authorizeEntry).AsTask();
+                    ConfirmEntryAsync).AsTask();
+                // Arm the observer before a synchronous author prefix can block this driver.
+                var executionTask = decision is null ? InvokeAsync() : Task.Run(InvokeAsync, CancellationToken.None);
                 physicalCompletion = executionTask;
                 if (decision is not null)
                 {
                     if (!await decision.WaitForResultAsync(executionTask).ConfigureAwait(false))
                     {
-                        if (!insideLease)
+                        var retryPending = instruction.Policy.Retry is { } retry &&
+                            Math.Max(1, fiber.RetryAttempt) < retry.MaxAttempts &&
+                            fiber.TimeoutDeadline is { } stepDeadline &&
+                            (execution.WorkflowDeadline is null || stepDeadline < execution.WorkflowDeadline);
+                        if (!insideLease || (!retryPending && Volatile.Read(ref entryConfirmed)))
                         {
                             stepThrottleLease.RetainUntil(executionTask);
                             ObserveLateAttempt(executionTask);
@@ -316,8 +340,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                             {
                                 // Late author failures cannot replace the logical timeout. Pre-entry
                                 // provider validation/verdicts still reach their typed handlers.
-                                // The logical timeout owns the transition. The physical body is awaited
-                                // only to enforce the no-overlap leased retry rule.
+                                // A leased retry must also wait for physical return.
                             }
                         }
 
@@ -364,7 +387,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     OperatorCancelled: false, AdmissionRetired: true);
             }
             catch (OperationCanceledException) when (
-                stepCancellation?.OperatorCancellationRequested == true &&
+                stepCancellation.OperatorCancellationRequested &&
                 !cancellationToken.IsCancellationRequested)
             {
                 return new PolicyExecutedStep(
@@ -408,29 +431,25 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             try { timeoutTimer?.Dispose(); }
             finally
             {
-                try
+                if (timeoutCancellation is { } source)
                 {
-                    if (timeoutCancellation is { } source)
+                    // Callback completion does not imply physical author return. The issued
+                    // token (including WaitHandle) belongs to that invocation until it settles.
+                    var settled = Task.WhenAll(cancellationWork ?? Task.CompletedTask, physicalCompletion ?? Task.CompletedTask);
+                    if (settled.IsCompleted)
                     {
-                        // Callback completion does not imply physical author return. The issued
-                        // token (including WaitHandle) belongs to that invocation until it settles.
-                        var settled = Task.WhenAll(cancellationWork ?? Task.CompletedTask, physicalCompletion ?? Task.CompletedTask);
-                        if (settled.IsCompleted)
+                        _ = settled.Exception;
+                        source.Dispose();
+                    }
+                    else
+                    {
+                        _ = settled.ContinueWith(completed =>
                         {
-                            _ = settled.Exception;
+                            _ = completed.Exception;
                             source.Dispose();
-                        }
-                        else
-                        {
-                            _ = settled.ContinueWith(completed =>
-                            {
-                                _ = completed.Exception;
-                                source.Dispose();
-                            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-                        }
+                        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
                     }
                 }
-                finally { if (leasedStepCancellation is null) stepCancellation?.Dispose(); }
             }
         }
     }
@@ -457,6 +476,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         SerializedPayload committedState,
         CompiledInstruction instruction)
     {
+        if (execution.WorkflowDeadline is { } end &&
+            (fiber.TimeoutDeadline is null || end <= fiber.TimeoutDeadline))
+        {
+            return new PolicyExecutedStep(execution, fiber, context.Serializer.Deserialize<TState>(committedState),
+                new StepResult.Failed(global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WorkflowDeadline(end)),
+                OperatorCancelled: false, WorkflowExpired: true);
+        }
+
         var timeout = instruction.Policy.Timeout ??
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
                 $"Compiled timed step '{instruction.Path}' has no timeout.");
@@ -539,19 +566,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 $"ForEach parent state must be '{typeof(TState).FullName}'.");
         }
 
-        object? items;
-        try
-        {
-            items = StructuredInvocationCache.Invoke(
-                forEach.ItemSelector,
-                new ReadOnlyParentSnapshot<TState>(typedParent));
-        }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
-        {
-            throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                "ForEach item selection failed.",
-                exception.InnerException);
-        }
+        var items = InvokeSelector(
+            forEach.ItemSelector,
+            new ReadOnlyParentSnapshot<TState>(typedParent));
 
         items = ForEachSnapshotMaterializer.Materialize(items, forEach.ItemType);
         var partitionMethod = forEach.Partitioner.GetType().GetMethod("Partition") ??
@@ -576,17 +593,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             var input = Activator.CreateInstance(inputType, index, partitionItems) ??
                 throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
                     $"Could not create ForEach item input for index '{index}'.");
-            object? itemState;
-            try
-            {
-                itemState = StructuredInvocationCache.Invoke(forEach.ItemStateProjector, input);
-            }
-            catch (TargetInvocationException exception) when (exception.InnerException is not null)
-            {
-                throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                    $"ForEach item-state projection failed for index '{index}'.",
-                    exception.InnerException);
-            }
+            var itemState = InvokeSelector(forEach.ItemStateProjector, input);
 
             descriptors.Add(new ForEachItemDescriptor(
                 index,
@@ -625,22 +632,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         TState rootState,
         CompiledInstruction instruction)
     {
-        try
-        {
-            return StructuredInvocationCache.Invoke(
-                    instruction.Operation ??
-                        throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                            $"Compiled wait '{instruction.Path}' has no selector."),
-                    ResolveFiberState(execution, fiber, rootState)) as CorrelationId ??
-                throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                    $"Compiled wait '{instruction.Path}' did not return a CorrelationId.");
-        }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
-        {
+        return InvokeSelector(
+                instruction.Operation ??
+                    throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
+                        $"Compiled wait '{instruction.Path}' has no selector."),
+                ResolveFiberState(execution, fiber, rootState)) as CorrelationId ??
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                $"Compiled wait selector '{instruction.Path}' failed.",
-                exception.InnerException);
-        }
+                $"Compiled wait '{instruction.Path}' did not return a CorrelationId.");
     }
 
     private (CorrelationId CorrelationId, byte[] Payload) ResolvePublish(
@@ -649,34 +647,25 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         TState rootState,
         CompiledInstruction instruction)
     {
-        try
-        {
-            var fiberState = ResolveFiberState(execution, fiber, rootState);
-            var correlationId = StructuredInvocationCache.Invoke(
-                    instruction.PublishCorrelationSelector ??
-                        throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                            $"Compiled publish '{instruction.Path}' has no correlation selector."),
-                    fiberState) as CorrelationId ??
-                throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                    $"Compiled publish '{instruction.Path}' did not return a CorrelationId.");
-            if (instruction.PublishPayloadType is null)
-            {
-                return (correlationId, []);
-            }
-
-            var payload = StructuredInvocationCache.Invoke(
-                instruction.PublishPayloadSelector ??
+        var fiberState = ResolveFiberState(execution, fiber, rootState);
+        var correlationId = InvokeSelector(
+                instruction.PublishCorrelationSelector ??
                     throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                        $"Compiled publish '{instruction.Path}' has no payload selector."),
-                fiberState);
-            return (correlationId, CoreWorkflowValueCodec.Serialize(payload, instruction.PublishPayloadType));
-        }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
-        {
+                        $"Compiled publish '{instruction.Path}' has no correlation selector."),
+                fiberState) as CorrelationId ??
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                $"Compiled publish selector '{instruction.Path}' failed.",
-                exception.InnerException);
+                $"Compiled publish '{instruction.Path}' did not return a CorrelationId.");
+        if (instruction.PublishPayloadType is null)
+        {
+            return (correlationId, []);
         }
+
+        var payload = InvokeSelector(
+            instruction.PublishPayloadSelector ??
+                throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
+                    $"Compiled publish '{instruction.Path}' has no payload selector."),
+            fiberState);
+        return (correlationId, CoreWorkflowValueCodec.Serialize(payload, instruction.PublishPayloadType));
     }
 
     private CompiledBranchPlan ResolveBranch(
@@ -744,17 +733,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         var snapshot = StructuredInvocationCache.CreateBranchSnapshot(
             branch.Result.BranchStateType,
             localState ?? throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException("Branch state deserialized to null."));
-        object? result;
-        try
-        {
-            result = StructuredInvocationCache.Invoke(branch.Result.Projector, snapshot);
-        }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
-        {
-            throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                "Branch return projection failed.",
-                exception.InnerException);
-        }
+        var result = InvokeSelector(branch.Result.Projector, snapshot);
 
         return BranchResultMaterializer.Serialize(result, branch.Result.ResultType, plan.CompilerOptions.MaxSerializedResultBytes);
     }
@@ -947,6 +926,22 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         return execution with { Fibers = fibers };
     }
 
+    private bool IsTerminalPublicationTail(CompiledInstruction publication)
+    {
+        // Conservative proof for a straight-line tail. A branch, loop or new
+        // scope can still reach a consumer, so never speculate across it.
+        var current = publication;
+        for (var remaining = plan.Instructions.Count; remaining > 0 && current.NextInstructionId is { } next; remaining--)
+        {
+            current = plan.GetInstruction(next);
+            if (current.Kind is CompiledInstructionKind.End or CompiledInstructionKind.BranchReturn)
+                return true;
+            if (current.Kind is not (CompiledInstructionKind.Delay or CompiledInstructionKind.Publish))
+                return false;
+        }
+        return false;
+    }
+
     private static InstructionId RequiredNext(CompiledInstruction instruction)
     {
         return instruction.NextInstructionId ??
@@ -957,7 +952,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
     private static bool IsQuiescentRootRollover(
         StructuredExecutionState execution,
         FiberRecord selected,
-        IReadOnlyList<DurableOwnedObligationState> ownedObligations)
+        IReadOnlyList<DurableOwnedObligationState> ownedObligations,
+        WaitId? consumedWaitId)
     {
         var hasActiveDescendants = execution.Fibers.Values.Any(fiber =>
                 fiber.Id != selected.Id &&
@@ -969,13 +965,156 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         return selected.Id == execution.RootFiberId &&
             selected.OwningScopeId is null &&
             !hasActiveDescendants &&
-            ownedObligations.All(obligation => obligation.Kind == DurableOwnedObligationKind.Resource &&
-                obligation.LeasePhase is (nameof(DurableLeaseObligationPhase.CancelledBeforeGrant) or nameof(DurableLeaseObligationPhase.Released)));
+            ownedObligations.All(obligation => obligation.Kind switch
+            {
+                DurableOwnedObligationKind.PendingResume =>
+                    consumedWaitId is not null && obligation.FiberId == selected.Id.Value &&
+                    obligation.ObligationId == consumedWaitId.ToString(),
+                DurableOwnedObligationKind.Resource =>
+                    obligation.LeasePhase is nameof(DurableLeaseObligationPhase.CancelledBeforeGrant)
+                        or nameof(DurableLeaseObligationPhase.Released),
+                _ => false
+            });
     }
 
     private static bool RootFailed(StructuredExecutionState execution)
     {
         return execution.Fibers[execution.RootFiberId].Phase == FiberPhase.Failed;
+    }
+
+
+    // Only diagnostic text is repaired. Inputs, identifiers and serialized workflow
+    // data retain their normal strict validation and byte identity.
+    private static string DiagnosticText(string value)
+    {
+        if (!value.Any(c => c == '\0' || char.IsSurrogate(c))) return value;
+        var clean = new System.Text.StringBuilder(value.Length);
+        foreach (var rune in value.EnumerateRunes())
+            clean.Append(rune.Value == 0 ? "\uFFFD" : rune.ToString());
+        return clean.ToString();
+    }
+
+    private async Task<DurableSegmentResult> CommitInstructionFailureAsync(
+        DurableDriverContext context,
+        StructuredExecutionState execution,
+        FiberRecord fiber,
+        CompiledInstruction instruction,
+        TState state,
+        List<DurableOwnedObligationState> ownedObligations,
+        StreamVersion currentVersion,
+        WaitId? consumedWaitId,
+        string code,
+        string message,
+        CancellationToken commitCancellationToken,
+        StepOperationId? stepOperationId = null,
+        int? stepAttemptNumber = null,
+        bool beforeFirstCheckpoint = false,
+        string? unhandledRootType = null)
+    {
+        // AC-626 pins the original root exception bytes. The committed failure
+        // summary carries the public classification. Item and branch reducers
+        // use the business code directly, including before the parent merges.
+        if (string.IsNullOrWhiteSpace(message)) message = "The step failed without an exception message.";
+        var legacyRoot = unhandledRootType is not null && fiber.OwningScopeId is null;
+        var failure = FailureProvenance.Create(
+            plan,
+            execution,
+            fiber,
+            instruction,
+            legacyRoot ? "WF-LEGACY-LIFECYCLE" : DiagnosticText(code),
+            DiagnosticText(legacyRoot ? $"{unhandledRootType}: {message}" : message));
+        if (stepOperationId is not null && fiber.Id == execution.RootFiberId &&
+            context.Processor.UsesSerializedLeaseOwnership &&
+            FindActiveScopedLease(fiber, ownedObligations)?.LeasePhase is "Held" or "ReviewMarked")
+        {
+            // Persist the returned failure under the observed workflow version.
+            // The root remains runnable solely to finish the release. Marking
+            // it Failed here would publish a terminal projection immediately.
+            var returned = ClearResume(fiber) with { Failure = failure, AttemptInFlight = false };
+            execution = execution with
+            {
+                Fibers = new Dictionary<FiberId, FiberRecord>(execution.Fibers) { [fiber.Id] = returned }
+            };
+            RemoveConsumedObligation(ownedObligations, consumedWaitId);
+            var recorded = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
+                new DurableYieldCommand(CommandId.New(), context.InstanceId, context.TimeProvider.GetUtcNow(),
+                    $"{instruction.Path}:release-on-failure", BuildEnvelope(context, execution, state, ownedObligations))
+                {
+                    ExpectedStreamVersion = currentVersion,
+                    ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId)
+                }, commitCancellationToken)).ConfigureAwait(false);
+            if (recorded.Outcome != DurableCommandOutcome.Committed) return Conflict(recorded);
+            return await FinishLeaseFailureAsync(context, execution, returned, state, ownedObligations,
+                recorded.StreamVersion, commitCancellationToken).ConfigureAwait(false);
+        }
+        if (fiber.OwningScopeId is { } scopeId &&
+            execution.Scopes[scopeId] is { Kind: CompiledScopeKind.ForEach } forEachScope)
+        {
+            execution = ScopeReducer.RecordForEachTerminal(
+                execution,
+                plan.GetScope(forEachScope.ScopePlanId),
+                scopeId,
+                fiber.Id,
+                resultPayload: null,
+                failure,
+                maxConcurrentExecutionPathsPerInstance).State;
+        }
+        else
+        {
+            execution = FailFiberAndAncestors(execution, fiber, failure);
+        }
+
+        RemoveConsumedObligation(ownedObligations, consumedWaitId);
+        var failedAt = context.TimeProvider.GetUtcNow();
+        var cleanup = RemoveTerminalFiberObligations(
+            execution,
+            ownedObligations, failedAt);
+        if (!RootFailed(execution))
+        {
+            var fiberFailed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
+                new DurableFiberFailedCommand(
+                    CommandId.New(),
+                    context.InstanceId,
+                    failedAt,
+                    instruction.Path,
+                    $"{failure.Code}: {failure.Message}",
+                    BuildEnvelope(context, execution, state, ownedObligations))
+                {
+                    ExpectedStreamVersion = currentVersion,
+                    ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),
+                    CancelWaitIds = cleanup.WaitIds,
+                    CancelTimerIds = cleanup.TimerIds,
+                    TerminalFiberIds = cleanup.TerminalFiberIds,
+                    StepOperationId = stepOperationId,
+                    StepAttemptNumber = stepAttemptNumber
+                },
+                commitCancellationToken)).ConfigureAwait(false);
+            return fiberFailed.Outcome == DurableCommandOutcome.Committed
+                ? DurableSegmentResult.Yielded
+                : Conflict(fiberFailed);
+        }
+
+        var failedResult = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
+            new DurableStepFailedCommand(
+                CommandId.New(),
+                context.InstanceId,
+                failedAt,
+                instruction.Path,
+                legacyRoot ? $"{code}: {DiagnosticText(message)}" : $"{failure.Code}: {failure.Message}",
+                beforeFirstCheckpoint ? null : BuildEnvelope(context, execution, state, ownedObligations))
+            {
+                ExpectedStreamVersion = currentVersion,
+                ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),
+                CancelWaitIds = cleanup.WaitIds,
+                CancelTimerIds = cleanup.TimerIds,
+                TerminalFiberIds = cleanup.TerminalFiberIds,
+                StepOperationId = stepOperationId,
+                StepAttemptNumber = stepAttemptNumber
+            },
+            commitCancellationToken)).ConfigureAwait(false);
+        return failedResult.Outcome == DurableCommandOutcome.Committed
+            ? DurableSegmentResult.Terminal
+            : Conflict(failedResult);
     }
 
     private async Task<OwnedWaitRegistration> RegisterOwnedWaitAsync(
@@ -992,22 +1131,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         WaitId? consumedWaitId,
         CancellationToken cancellationToken)
     {
-        var conflict = await CheckWaitRegistrationAsync(
-            context,
-            currentVersion,
-            execution,
-            fiber,
-            state,
-            eventContract,
-            correlationId,
-            consumedWaitId,
-            cancellationToken).ConfigureAwait(false);
-
-        if (conflict is not null)
-        {
-            return new OwnedWaitRegistration(execution, conflict, MatchedPendingEvent: false);
-        }
-
+        // Observe route revisions before reading ownership. A competing registration on
+        // another stream must invalidate our append even if our projection read was empty.
         var waitId = WaitId.Parse(Guid.CreateVersion7().ToString());
         var definitionId = context.Aggregate.DefinitionId ??
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
@@ -1022,6 +1147,50 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     correlationId),
                 cancellationToken).ConfigureAwait(false)
             : null;
+        var conflict = await CheckWaitRegistrationAsync(
+            context,
+            inboxMatch?.PendingEvent,
+            currentVersion,
+            execution,
+            fiber,
+            state,
+            eventContract,
+            correlationId,
+            consumedWaitId,
+            cancellationToken).ConfigureAwait(false);
+
+        if (conflict == WaitAdmission.Reload)
+            return new OwnedWaitRegistration(execution, currentVersion, false,
+                new DurableSegmentResult(DurableSegmentOutcome.Conflict, "The instance advanced while registering its wait."));
+
+        if (conflict == WaitAdmission.Ambiguous)
+        {
+            var error = global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.AmbiguousWait(
+                definitionId, eventContract, correlationId);
+            // The start (or a previous match) is already durable. Publish the failure at
+            // this exact stream position before exposing a rejection to the starting caller.
+            DurableSegmentResult result;
+            if (fiber.OwningScopeId is not null)
+            {
+                // Ambiguity is a registration invariant. Failing one child alone would
+                // let its sibling park on the very route that was just rejected.
+                var rejected = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
+                    new DurableFailCommand(CommandId.New(), context.InstanceId, context.TimeProvider.GetUtcNow(),
+                        $"{error.Code}: {error.Message}") { ExpectedStreamVersion = currentVersion },
+                    cancellationToken)).ConfigureAwait(false);
+                result = rejected.Outcome == DurableCommandOutcome.Committed
+                    ? DurableSegmentResult.Terminal : Conflict(rejected);
+            }
+            else
+            {
+                result = await CommitInstructionFailureAsync(
+                    context, execution, fiber, instruction, state, ownedObligations, currentVersion,
+                    consumedWaitId, error.Code, error.Message, cancellationToken).ConfigureAwait(false);
+            }
+            return new OwnedWaitRegistration(execution, currentVersion, false,
+                result.Outcome == DurableSegmentOutcome.Conflict ? result : result with { StartRejection = error });
+        }
+
         var advanced = ClearResume(fiber) with
         {
             InstructionId = RequiredNext(instruction)
@@ -1078,11 +1247,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 InboxMatch = inboxMatch
             },
             cancellationToken)).ConfigureAwait(false);
-        return new OwnedWaitRegistration(execution, registered, inboxMatch?.PendingEvent is not null);
+        return new OwnedWaitRegistration(execution, registered.StreamVersion, inboxMatch?.PendingEvent is not null,
+            registered.Outcome == DurableCommandOutcome.Committed ? null : Conflict(registered));
     }
 
-    private async Task<DurableCommandResult?> CheckWaitRegistrationAsync(
+    private enum WaitAdmission { Available, Reload, Ambiguous }
+
+    private async Task<WaitAdmission> CheckWaitRegistrationAsync(
         DurableDriverContext context,
+        InboxRecord? pending,
         StreamVersion currentVersion,
         StructuredExecutionState execution,
         FiberRecord fiber,
@@ -1108,15 +1281,20 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     .Equals(correlationId));
         if (siblingConflict)
         {
-            throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.AmbiguousWait(
-                definitionId,
-                eventContract,
-                correlationId);
+            return WaitAdmission.Ambiguous;
+        }
+
+        // A buffered per-instance copy is matched in the registration append itself.
+        // It never owns an active correlation route. Sibling ambiguity still fails above.
+        if (pending is { Envelope: not null, Route.Kind: InboxRouteKinds.DefinitionFanoutTarget } &&
+            context.InstanceId.Equals(pending.Route.InstanceId))
+        {
+            return WaitAdmission.Available;
         }
 
         if (context.Processor.EventStore is not IWorkflowProjectionStore projectionStore)
         {
-            return null;
+            return WaitAdmission.Available;
         }
 
         var candidates = await projectionStore.FindActiveWaitsAsync(
@@ -1131,10 +1309,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 string.Equals(wait.EventName, eventContract.EventName.Value, StringComparison.Ordinal) &&
                 wait.EventContractVersion == eventContract.Version.Value &&
                 wait.CorrelationId.Equals(correlationId) &&
-                (consumedWaitId is null || !wait.WaitId.Equals(consumedWaitId.Value))));
+                (consumedWaitId is null || !wait.WaitId.Equals(consumedWaitId))));
         if (!existingConflict)
         {
-            return null;
+            return WaitAdmission.Available;
         }
 
         // Another driver can commit this same wait between our load and the projection
@@ -1144,17 +1322,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             var latest = await ReloadAggregateAsync(context, cancellationToken).ConfigureAwait(false);
             if (latest.StreamVersion.Value > currentVersion.Value)
             {
-                return new DurableCommandResult(
-                    DurableCommandOutcome.Conflict,
-                    "The instance advanced while registering its wait.",
-                    latest.StreamVersion);
+                return WaitAdmission.Reload;
             }
         }
 
-        throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.AmbiguousWait(
-            definitionId,
-            eventContract,
-            correlationId);
+        return WaitAdmission.Ambiguous;
     }
 
     private static StructuredExecutionState ReconcilePendingResumes(
@@ -1189,7 +1361,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
             fibers[fiberId] = FiberReducer.Resume(fiber) with
             {
-                ResumeFromWaitId = obligation.ObligationId
+                // A pool notification is consumed by acquisition, independently
+                // of an authored event carried through a queued lease.
+                ResumeFromWaitId = obligation.Kind == DurableOwnedObligationKind.Resource
+                    ? fiber.ResumeFromWaitId : obligation.ObligationId
             };
             ownedObligations[index] = obligation.ProtectionToken is not null
                 ? obligation
@@ -1285,8 +1460,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
     private sealed record OwnedWaitRegistration(
         StructuredExecutionState Execution,
-        DurableCommandResult Commit,
-        bool MatchedPendingEvent);
+        StreamVersion StreamVersion,
+        bool MatchedPendingEvent,
+        DurableSegmentResult? Stop);
 
     private sealed record PolicyExecutedStep(
         StructuredExecutionState Execution,
@@ -1295,10 +1471,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         StepResult Result,
         bool OperatorCancelled,
         SerializedPayload? CompletionState = null,
-        bool AdmissionRetired = false);
+        bool AdmissionRetired = false, bool WorkflowExpired = false);
 
     private static async ValueTask AuthorizePreparedStepAsync(Func<ValueTask<bool>>? authorizeEntry,
-        FiberRecord fiber, TimeProvider timeProvider, CancellationToken cancellationToken)
+        DateTimeOffset? expires, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         if (authorizeEntry is null) return;
         bool authorized;
@@ -1306,7 +1482,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         catch (Exception error) { throw new AdmissionValidationException(error); }
         if (!authorized) throw new AdmissionRetiredException();
         cancellationToken.ThrowIfCancellationRequested();
-        if (fiber.TimeoutDeadline is { } deadline && deadline <= timeProvider.GetUtcNow()) throw new AdmissionDeadlineExpiredException();
+        if (expires is { } deadline && deadline <= timeProvider.GetUtcNow()) throw new AdmissionDeadlineExpiredException();
     }
     private sealed class AdmissionRetiredException : Exception;
     private sealed class AdmissionDeadlineExpiredException : Exception;

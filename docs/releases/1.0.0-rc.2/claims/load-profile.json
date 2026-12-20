@@ -1,0 +1,284 @@
+{
+  "harness": "7ef9c7fc8802b05e97c1a8806e88d2eae158ff94",
+  "runs": [
+    {
+      "scenario": "Ephemeral",
+      "source": "04d0f3fb8e95e8bad91e4312ffed04ec13a32299",
+      "version": "1.0.0-rc.2",
+      "manifestSha256": "e75b3e5652dc1e6d041f3e9cb5782c3733421372fd7b4702c51ec6627e6f64af",
+      "logSha256": "90dfc795ee2da0c45d6d8b7cb2dfa7c1b59af2ff25bc41e5de6178b92c103394",
+      "receiptSha256": "3614b43ecf7e6abf0e5e4b29d60b80fc23e0cb18a396096d7cab893792ea5650",
+      "profile": [
+        {
+          "phase": "warmup",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 4,
+          "seconds": 0.6220454,
+          "invoicesPerSecond": 6.430398810119004,
+          "p50Ms": 113.5904,
+          "p95Ms": 276.167,
+          "maxMs": 276.167
+        },
+        {
+          "phase": "ramp",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 256,
+          "seconds": 27.3406199,
+          "invoicesPerSecond": 9.36335755869237,
+          "p50Ms": 94.2082,
+          "p95Ms": 141.4062,
+          "maxMs": 163.4181
+        },
+        {
+          "phase": "ramp",
+          "limit": 2,
+          "peak": 2,
+          "invoices": 256,
+          "seconds": 13.5506283,
+          "invoicesPerSecond": 18.892112921435533,
+          "p50Ms": 94.1355,
+          "p95Ms": 141.2418,
+          "maxMs": 142.7597
+        },
+        {
+          "phase": "ramp",
+          "limit": 4,
+          "peak": 4,
+          "invoices": 256,
+          "seconds": 6.9403049,
+          "invoicesPerSecond": 36.88598753060546,
+          "p50Ms": 95.0451,
+          "p95Ms": 141.6115,
+          "maxMs": 157.1249
+        },
+        {
+          "phase": "ramp",
+          "limit": 8,
+          "peak": 8,
+          "invoices": 256,
+          "seconds": 3.5830824,
+          "invoicesPerSecond": 71.446863739444,
+          "p50Ms": 104.6824,
+          "p95Ms": 148.6758,
+          "maxMs": 158.2726
+        },
+        {
+          "phase": "ramp",
+          "limit": 16,
+          "peak": 16,
+          "invoices": 256,
+          "seconds": 1.9447127,
+          "invoicesPerSecond": 131.63898194319398,
+          "p50Ms": 108.7933,
+          "p95Ms": 157.9218,
+          "maxMs": 170.51
+        },
+        {
+          "phase": "recovery",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 256,
+          "seconds": 26.9809887,
+          "invoicesPerSecond": 9.48816230741018,
+          "p50Ms": 93.9803,
+          "p95Ms": 141.1409,
+          "maxMs": 143.2934
+        }
+      ],
+      "invoices": 1540,
+      "published": 0,
+      "retries": 385,
+      "recoveryP95Ratio": 0.9981238446404753,
+      "recoveryThroughputRatio": 1.0133290593609714,
+      "negativeControls": 25
+    },
+    {
+      "scenario": "Durable",
+      "source": "04d0f3fb8e95e8bad91e4312ffed04ec13a32299",
+      "version": "1.0.0-rc.2",
+      "manifestSha256": "e75b3e5652dc1e6d041f3e9cb5782c3733421372fd7b4702c51ec6627e6f64af",
+      "logSha256": "206546dc518d74644ef125c1808ab965b4aa117e8e7cfd1a237f81c7f16c8550",
+      "receiptSha256": "88858aa497763c594c2899b7bf8c2417266efa4e73a7635cd7ab579d241d55ef",
+      "profile": [
+        {
+          "phase": "warmup",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 4,
+          "seconds": 45.1071001,
+          "invoicesPerSecond": 0.08867783544347158,
+          "p50Ms": 11007.001,
+          "p95Ms": 12089.7175,
+          "maxMs": 12089.7175
+        },
+        {
+          "phase": "ramp",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 343.9867225,
+          "invoicesPerSecond": 0.0930268464068406,
+          "p50Ms": 10992.4865,
+          "p95Ms": 11023.4693,
+          "maxMs": 11024.87
+        },
+        {
+          "phase": "ramp",
+          "limit": 2,
+          "peak": 2,
+          "invoices": 32,
+          "seconds": 179.9829497,
+          "invoicesPerSecond": 0.1777946191755296,
+          "p50Ms": 11001.3692,
+          "p95Ms": 12024.5275,
+          "maxMs": 12029.1926
+        },
+        {
+          "phase": "ramp",
+          "limit": 4,
+          "peak": 4,
+          "invoices": 32,
+          "seconds": 92.0287341,
+          "invoicesPerSecond": 0.3477174853370063,
+          "p50Ms": 11003.4631,
+          "p95Ms": 13022.3533,
+          "maxMs": 13998.8239
+        },
+        {
+          "phase": "ramp",
+          "limit": 8,
+          "peak": 8,
+          "invoices": 32,
+          "seconds": 51.9847929,
+          "invoicesPerSecond": 0.6155646337104096,
+          "p50Ms": 12012.4775,
+          "p95Ms": 14996.2614,
+          "maxMs": 15020.7971
+        },
+        {
+          "phase": "ramp",
+          "limit": 16,
+          "peak": 16,
+          "invoices": 32,
+          "seconds": 45.9965657,
+          "invoicesPerSecond": 0.6957041142747751,
+          "p50Ms": 20021.7074,
+          "p95Ms": 24997.1819,
+          "maxMs": 25013.4387
+        },
+        {
+          "phase": "recovery",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 350.0107673,
+          "invoicesPerSecond": 0.09142575883264835,
+          "p50Ms": 10993.4046,
+          "p95Ms": 12013.2974,
+          "maxMs": 12021.1185
+        }
+      ],
+      "invoices": 196,
+      "published": 196,
+      "retries": 49,
+      "recoveryP95Ratio": 1.089792793272441,
+      "recoveryThroughputRatio": 0.9827889729036916,
+      "negativeControls": 28
+    },
+    {
+      "scenario": "Dag",
+      "source": "04d0f3fb8e95e8bad91e4312ffed04ec13a32299",
+      "version": "1.0.0-rc.2",
+      "manifestSha256": "e75b3e5652dc1e6d041f3e9cb5782c3733421372fd7b4702c51ec6627e6f64af",
+      "logSha256": "d24bda0c0d2095e7201c0fd1468831e76517b9e0052640fd9ca90bf9fea98a1a",
+      "receiptSha256": "ab8c31e21729896aec58702f9fcd64f5687689ad6636e2984f460fd077ac8073",
+      "profile": [
+        {
+          "phase": "warmup",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 4,
+          "seconds": 75.071755,
+          "invoicesPerSecond": 0.05328235632695679,
+          "p50Ms": 17990.8536,
+          "p95Ms": 21076.341,
+          "maxMs": 21076.341
+        },
+        {
+          "phase": "ramp",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 585.0052243,
+          "invoicesPerSecond": 0.054700366203208284,
+          "p50Ms": 18003.4758,
+          "p95Ms": 19070.0395,
+          "maxMs": 19996.6059
+        },
+        {
+          "phase": "ramp",
+          "limit": 2,
+          "peak": 2,
+          "invoices": 32,
+          "seconds": 309.002746,
+          "invoicesPerSecond": 0.10355895024958775,
+          "p50Ms": 18998.6727,
+          "p95Ms": 20996.3268,
+          "maxMs": 21006.4259
+        },
+        {
+          "phase": "ramp",
+          "limit": 4,
+          "peak": 4,
+          "invoices": 32,
+          "seconds": 159.9898318,
+          "invoicesPerSecond": 0.2000127110578036,
+          "p50Ms": 19995.2219,
+          "p95Ms": 21010.5335,
+          "maxMs": 21995.8423
+        },
+        {
+          "phase": "ramp",
+          "limit": 8,
+          "peak": 8,
+          "invoices": 32,
+          "seconds": 83.0079991,
+          "invoicesPerSecond": 0.38550501574492235,
+          "p50Ms": 19996.0777,
+          "p95Ms": 23002.251,
+          "maxMs": 23003.6048
+        },
+        {
+          "phase": "ramp",
+          "limit": 16,
+          "peak": 16,
+          "invoices": 32,
+          "seconds": 60.995097,
+          "invoicesPerSecond": 0.5246323323332037,
+          "p50Ms": 28009.609,
+          "p95Ms": 32993.4209,
+          "maxMs": 34011.8658
+        },
+        {
+          "phase": "recovery",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 576.9977593,
+          "invoicesPerSecond": 0.055459487466332,
+          "p50Ms": 18001.5418,
+          "p95Ms": 19000.45,
+          "maxMs": 20001.8208
+        }
+      ],
+      "invoices": 196,
+      "published": 196,
+      "retries": 49,
+      "recoveryP95Ratio": 0.9963508465727091,
+      "recoveryThroughputRatio": 1.0138778095251435,
+      "negativeControls": 25
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "source": "9d3909c418ffea70a92fc10ee1c45ff74da4f146",
+  "disposition": "superseded",
+  "hostedClock": {
+    "probeSha256": "f93720b5c35e4f8de0b39c65fd1959747d78e777857ffa5207a65719f7c59015",
+    "logSha256": "611111edfa9cdbbde255ea3458b0aa2d5861ba86833bfb4269b93520f682e2ce",
+    "observations": [
+      "After 999 ms status=Waiting armed=-00:00:00.0010000 output=False",
+      "After 5999 ms status=Waiting armed=-00:00:00.0010000 output=False"
+    ]
+  },
+  "localClock": {
+    "probeSha256": "f93720b5c35e4f8de0b39c65fd1959747d78e777857ffa5207a65719f7c59015",
+    "logSha256": "611111edfa9cdbbde255ea3458b0aa2d5861ba86833bfb4269b93520f682e2ce",
+    "observations": [
+      "After 999 ms status=Waiting armed=-00:00:00.0010000 output=False",
+      "After 5999 ms status=Waiting armed=-00:00:00.0010000 output=False"
+    ]
+  },
+  "localSmokeLogSha256": "18c93ea619ab60420a79bdb1a5fd438196161ae906bf0da6c911e4897f966173",
+  "localCampaign": {
+    "minutesRequested": 360,
+    "passed": false,
+    "completedWindows": 20,
+    "measured": 960,
+    "receiptSha256": "18ca1a1575b38773946a7cb5f4cab017ac83dc3b9a69fb608acbb2a661d4b28b",
+    "logSha256": "0bc9afa77171ad44f23a328ac045f9f9d5501e3d6a70be8dd5c6fe729e8f2a1d",
+    "failure": {
+      "stage": "failed",
+      "window": 21,
+      "wave": 1,
+      "cancelledWait": "RanToCompletion",
+      "tasks": [
+        {
+          "n": 972,
+          "status": "Canceled"
+        },
+        {
+          "n": 973,
+          "status": "RanToCompletion"
+        },
+        {
+          "n": 974,
+          "status": "Canceled"
+        },
+        {
+          "n": 975,
+          "status": "RanToCompletion"
+        },
+        {
+          "n": 976,
+          "status": "Canceled"
+        },
+        {
+          "n": 977,
+          "status": "RanToCompletion"
+        },
+        {
+          "n": 978,
+          "status": "Canceled"
+        },
+        {
+          "n": 979,
+          "status": "RanToCompletion"
+        },
+        {
+          "n": 980,
+          "status": "Canceled"
+        },
+        {
+          "n": 981,
+          "status": "RanToCompletion"
+        },
+        {
+          "n": 982,
+          "status": "Canceled"
+        },
+        {
+          "n": 983,
+          "status": "RanToCompletion"
+        }
+      ]
+    }
+  }
+}

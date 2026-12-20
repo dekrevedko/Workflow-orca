@@ -2,10 +2,9 @@
 
 ## Latest published release
 
-**0.1.0-preview.4** is published from `97dcd79e`. All twelve packages passed
-fresh-consumer checks on NuGet.org and authenticated GitHub Packages. Native
-qualification ran against the exact release assets before publication.
-[GitHub release](https://github.com/dekrevedko/Workflow-orca/releases/tag/v0.1.0-preview.4) · [Publication and clean-consumer verification](releases/0.1.0-preview.4/published-2026-12-05.md)
+**1.0.0-rc.1** is published as an immutable prerelease from package source `2445b2847fb98e89d832fc1c7d14eeeaada6b870`. All twelve packages are available on NuGet.org and GitHub Packages. A fresh public NuGet.org consumer returned `42`; the GitHub Packages verification matched the release asset hashes. NuGet.org signs the archives, so their archive hashes differ from the original release files; verification matched the original entries and signatures. Stable 1.0.0 remains pending.
+
+[GitHub release and assets](https://github.com/dekrevedko/Workflow-orca/releases/tag/v1.0.0-rc.1) · [NuGet.org verification](https://github.com/dekrevedko/Workflow-orca/actions/runs/49466710976/job/152277070587) · [GitHub Packages verification](https://github.com/dekrevedko/Workflow-orca/actions/runs/49466796745/job/152284276776) · [RC1 qualification](releases/1.0.0-rc.1/README.md)
 
 The dated sections below record the status at each checkpoint.
 

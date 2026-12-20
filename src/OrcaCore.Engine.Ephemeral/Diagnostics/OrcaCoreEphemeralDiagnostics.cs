@@ -61,7 +61,6 @@ internal static class OrcaCoreEphemeralDiagnostics
         {
             OrcaCoreDiagnostics.StartOperation => OrcaCoreDiagnostics.CommandProcessActivity,
             OrcaCoreDiagnostics.RaiseEventOperation => OrcaCoreDiagnostics.EventApplyActivity,
-            OrcaCoreDiagnostics.FireDueTimersOperation => OrcaCoreDiagnostics.StepExecuteActivity,
             _ => OrcaCoreDiagnostics.CommandProcessActivity
         };
         var activity = ActivitySource.StartActivity(activityName, ActivityKind.Internal);
@@ -185,18 +184,69 @@ internal static class OrcaCoreEphemeralDiagnostics
             new KeyValuePair<string, object?>(OrcaCoreDiagnostics.DefinitionIdKey, definitionId.ToString()),
             new KeyValuePair<string, object?>(OrcaCoreDiagnostics.WaitEventNameKey, eventName.Value));
 
-    internal static Activity? StartStep(
+    internal static StepObservation StartStep(
         global::OrcaCore.DefinitionId definitionId,
-        string stepPath)
+        string stepPath,
+        StepExecutionContext execution)
     {
-        var activity = ActivitySource.StartActivity(OrcaCoreDiagnostics.StepExecuteActivity, ActivityKind.Internal);
-        activity?.SetTag(OrcaCoreDiagnostics.ExecutionModeKey, OrcaCoreDiagnostics.EphemeralExecutionMode);
-        activity?.SetTag(OrcaCoreDiagnostics.DefinitionIdKey, definitionId.ToString());
-        activity?.SetTag(OrcaCoreDiagnostics.StepPathKey, stepPath);
-        return activity;
+        var parent = Activity.Current;
+        Activity? activity = null;
+        try
+        {
+            activity = ActivitySource.StartActivity(OrcaCoreDiagnostics.StepExecuteActivity, ActivityKind.Internal);
+            activity?.SetTag(OrcaCoreDiagnostics.ExecutionModeKey, OrcaCoreDiagnostics.EphemeralExecutionMode);
+            activity?.SetTag(OrcaCoreDiagnostics.DefinitionIdKey, definitionId.ToString());
+            activity?.SetTag(OrcaCoreDiagnostics.StepPathKey, stepPath);
+            activity?.SetTag(OrcaCoreDiagnostics.InstanceIdKey, execution.WorkflowInstanceId.ToString());
+            activity?.SetTag(OrcaCoreDiagnostics.StepOperationIdKey, execution.OperationId.ToString());
+            activity?.SetTag(OrcaCoreDiagnostics.StepAttemptKey, execution.AttemptNumber);
+        }
+        catch (Exception)
+        {
+            // A listener must never prevent entry into an admitted step.
+            Activity.Current = parent;
+        }
+        return new StepObservation(activity, definitionId, stepPath, Stopwatch.GetTimestamp());
     }
 
-    internal static void RecordStep(
+    internal readonly struct StepObservation(
+        Activity? activity, global::OrcaCore.DefinitionId definitionId, string stepPath,
+        long started) : IDisposable
+    {
+        internal void Complete(OrcaCoreException? error, bool retry = false)
+        {
+            var kind = error switch
+            {
+                StepAttemptTimeoutException => nameof(StepAttemptTimeoutException),
+                WorkflowDeadlineExceededException => nameof(WorkflowDeadlineExceededException),
+                null => null,
+                _ => "StepFailed"
+            };
+            if (kind is not null)
+            {
+                activity?.SetTag(OrcaCoreDiagnostics.ErrorKindKey, kind);
+                activity?.SetStatus(ActivityStatusCode.Error, kind);
+            }
+
+            // Trace each attempt. Counters and latency describe only the attempt
+            // that settled the step, matching the durable completion boundary.
+            if (!retry)
+            {
+                try { RecordStep(definitionId, stepPath, Stopwatch.GetElapsedTime(started), kind); }
+                catch (Exception) { /* A meter listener cannot change the elected outcome. */ }
+            }
+            // Do not let a retry or subsequent continuation inherit this span.
+            Dispose();
+        }
+
+        public void Dispose()
+        {
+            try { activity?.Dispose(); }
+            catch (Exception) { Activity.Current = activity?.Parent; }
+        }
+    }
+
+    private static void RecordStep(
         global::OrcaCore.DefinitionId definitionId,
         string stepPath,
         TimeSpan duration,

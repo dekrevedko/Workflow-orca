@@ -172,14 +172,23 @@ public sealed partial class DagChildRecoveryTests
             File.Exists(returns).Should().BeFalse();
 
             var cancellation = await ReclaimOwningCancelAsync(services, seed, continuationFirst: false, token);
-            var cancelled = await events.LoadTailAsync(stream, StreamVersion.Empty, token);
-            cancelled.Take(admitted.Count).Select(e => e.EventId).Should().Equal(admitted.Select(e => e.EventId));
-            cancelled.Skip(admitted.Count).Select(e => e.GetType()).Should().Equal(
-                typeof(WorkflowCancellationRequestedEvent), typeof(WorkflowTerminalEvent));
-            cancelled.OfType<WorkflowTerminalEvent>().Single().Status.Should().Be(WorkflowInstanceStatus.Cancelled);
+            var postgres = Environment.GetEnvironmentVariable("ORCA_DAG_RESTART_PROVIDER") == nameof(RestartDatabase.PostgreSql);
+            var atCancel = await events.LoadTailAsync(stream, StreamVersion.Empty, token);
+            atCancel.Take(admitted.Count).Select(e => e.EventId).Should().Equal(admitted.Select(e => e.EventId));
+            var appended = atCancel.Skip(admitted.Count).Select(e => e.GetType());
             var checkpoint = (await events.LoadCheckpointAsync(child, token)).Value;
+            if (postgres)
+            {
+                // The driver still owns the PostgreSQL activity lock at both gates.
+                appended.Should().Equal(typeof(WorkflowCancellationRequestedEvent));
+                checkpoint.Status.Should().Be(WorkflowInstanceStatus.CancellationRequested);
+            }
+            else
+            {
+                appended.Should().Equal(typeof(WorkflowCancellationRequestedEvent), typeof(WorkflowTerminalEvent));
+                checkpoint.Status.Should().Be(WorkflowInstanceStatus.Cancelled);
+            }
             var state = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
-            checkpoint.Status.Should().Be(WorkflowInstanceStatus.Cancelled);
             var durableState = JsonSerializer.Deserialize<int>(state.StatePayload);
             durableState.Should().Be(7);
             state.Output.Should().BeNull();
@@ -188,20 +197,32 @@ public sealed partial class DagChildRecoveryTests
             File.Exists(returns).Should().BeFalse();
             (await CheckWaitingForJoinAsync(events, seed.RunId, token)).StreamVersion.Should().Be(barrier.StreamVersion);
 
-            // Only the independent cancel worker publishes release, after fresh SQL reads prove the winner.
             await File.WriteAllBytesAsync(Path.Combine(directory, "release-driver"), [], token);
             (await driver).Should().Be(gate.DriverPid);
-            var returned = JsonSerializer.Deserialize<BodyReturn>((await File.ReadAllLinesAsync(returns, token)).Should().ContainSingle().Which)!;
-            returned.Should().Be(new BodyReturn(gate.DriverPid, seed.ChildId, fiber.LogicalOperationKey!, 1, nameof(StepResult.Completed)));
+            if (insideBody)
+            {
+                var returned = JsonSerializer.Deserialize<BodyReturn>((await File.ReadAllLinesAsync(returns, token)).Should().ContainSingle().Which)!;
+                returned.Should().Be(new BodyReturn(gate.DriverPid, seed.ChildId, fiber.LogicalOperationKey!, 1, nameof(StepResult.Completed)));
+            }
+            else
+            {
+                // The final stream-version check happens after service resolution.
+                File.Exists(calls).Should().BeFalse();
+                File.Exists(returns).Should().BeFalse();
+            }
             var after = await events.LoadTailAsync(stream, StreamVersion.Empty, token);
-            after.Select(e => e.EventId).Should().Equal(cancelled.Select(e => e.EventId));
+            after.Take(atCancel.Count).Select(e => e.EventId).Should().Equal(atCancel.Select(e => e.EventId));
+            after.Skip(admitted.Count).Select(e => e.GetType()).Should().Equal(
+                typeof(WorkflowCancellationRequestedEvent), typeof(WorkflowTerminalEvent));
+            after.OfType<WorkflowTerminalEvent>().Single().Status.Should().Be(WorkflowInstanceStatus.Cancelled);
             var final = (await events.LoadCheckpointAsync(child, token)).Value;
-            final.StreamVersion.Should().Be(checkpoint.StreamVersion);
+            final.Status.Should().Be(WorkflowInstanceStatus.Cancelled);
+            final.StreamVersion.Value.Should().Be(checkpoint.StreamVersion.Value + (postgres ? 1 : 0));
             final.Payload.Should().Equal(checkpoint.Payload);
             foreach (var id in continuationIds)
                 (await outbox.GetStateAsync(new(id), token)).Value.Should().Be(OutboxRecordState.Dispatched);
-            await VerifyJoinAndReplayAsync(services, seed, barrier, cancellation, false, gate.DriverPid, calls, directory, token,
-                new(insideBody, gate.DriverPid, gate.Version, beforeRelease.Length, returned.Result,
+            await VerifyJoinAndReplayAsync(services, seed, barrier, cancellation, false, insideBody ? gate.DriverPid : null, calls, directory, token,
+                new(insideBody, gate.DriverPid, gate.Version, beforeRelease.Length, insideBody ? nameof(StepResult.Completed) : "NotEntered",
                     durableState, after.OfType<WorkflowStepCompletedEvent>().Count()));
         }
         finally

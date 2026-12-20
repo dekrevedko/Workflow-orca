@@ -41,7 +41,22 @@ The workload consists of synthetic warehouse orders and bank postings. A posting
 
 The additional management-read interleaving scenario delays a genuine projection SELECT result while another worker commits the only version-2 payment match. The public snapshot must describe one consistent committed state.
 
-## Observed discrepancies
+## Verified recovery and the open quarantine regression
+
+The default 64-posting test drains four waves across three workers. It confirms a quarantined token only after the ledger has observed its work finish and all its SQL transactions and connections have closed. The test checks all receipts, account balances, operation identities and both pools.
+
+The same workload without confirmations reproduced [#77](https://github.com/dekrevedko/Workflow-orca/issues/77) on the integrated branch. Four quarantined reservations left 14 orders waiting after 34 commits. Run that stricter check separately to test whether workers can drain every wave without intervention.
+
+~~~powershell
+$env:ORCACORE_RUN_KNOWN_GAPS = "1"
+try {
+    dotnet test tests/OrcaCore.Integration.Tests -c Release --filter "FullyQualifiedName~LongProtectedTransactionsUnderThreeWorkerLoad"
+} finally {
+    Remove-Item Env:ORCACORE_RUN_KNOWN_GAPS
+}
+~~~
+
+## Historical observations
 
 | Issue | Regression | Evidence |
 |---|---|---|

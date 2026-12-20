@@ -157,7 +157,7 @@ public sealed class EphemeralSqlSettlementExamples : IAsyncLifetime
         bool logicalTimeoutBeforeReturn;
         try
         {
-            await Task.WhenAny(output, Task.Delay(TimeSpan.FromSeconds(3), ct));
+            await Task.WhenAny(output, Task.Delay(TimeSpan.FromSeconds(3), TimeProvider.System, ct));
             logicalTimeoutBeforeReturn = output.IsCompleted && !journal.PhysicallyReturned.Task.IsCompleted;
             Assert.Equal(0L, await Receipts("sync-body", ct));
         }
@@ -223,7 +223,7 @@ public sealed class EphemeralSqlSettlementExamples : IAsyncLifetime
             var settlement = first.WaitForSettlementAsync(ct).AsTask();
             Assert.False(settlement.IsCompleted);
             var next = await Start(provider, Definition(timed: false, retry: false, pool: true), new("next-sql", ""), ct);
-            await Task.Delay(250, ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(250), TimeProvider.System, ct);
             Assert.DoesNotContain(journal.Calls, call => call.Key == "next-sql");
             Assert.Equal(0L, await Receipts("old-sql", ct));
             Assert.False(settlement.IsCompleted);
@@ -247,7 +247,7 @@ public sealed class EphemeralSqlSettlementExamples : IAsyncLifetime
         await journal.Entered.Task.WaitAsync(ct);
         try
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(1400), ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(1400), TimeProvider.System, ct);
             Assert.Single(journal.Calls);
             Assert.Equal(0L, await Receipts("retry-sql", ct));
             journal.Release.TrySetResult();

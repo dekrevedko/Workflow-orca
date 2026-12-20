@@ -6,7 +6,7 @@
       "project": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "filter": "FullyQualifiedName~DurableResumeMetadataTests",
       "expectation": "verification/tla/durable-coverage/probes/D01/expected-tests.json",
-      "count": 46
+      "count": 51
     },
     {
       "id": "LegacyProviderJSON",

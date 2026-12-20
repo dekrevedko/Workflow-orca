@@ -79,8 +79,9 @@ public sealed class EphemeralTimerTests
     public async Task AutomaticTimerDispatch_WhenOneContinuationThrows_RetriesItAndPreservesLaterTimers()
     {
         var clock = NewClock();
-        var gate = new ThrowOnceGate();
-        using var provider = CreateProvider(clock);
+        var fault = new PrecommitFaultClock(clock.TimeProvider);
+        var gate = new ThrowOnceGate(fault);
+        using var provider = CreateProvider(clock, fault);
         var engine = provider.GetRequiredService<EphemeralWorkflowEngine>();
         var retryingHandle = Register(provider, RetryingDelayedDefinition(TimeSpan.FromMinutes(5), gate));
         var laterHandle = Register(provider, DelayedDefinition(TimeSpan.FromMinutes(5)));
@@ -173,6 +174,51 @@ public sealed class EphemeralTimerTests
             $"Instance '{instance.InstanceId}' did not publish '{expected}' with the expected state.");
     }
 
+    [Fact]
+    public async Task EarlyOneShotCallback_RearmsUntilUtcDeadlineWithoutAnotherWorkflow()
+    {
+        var clock = NewClock();
+        var providerClock = new SkewedClock(clock);
+        using var provider = CreateProvider(clock, providerClock);
+        var handle = Register(provider, DelayedDefinition(TimeSpan.FromSeconds(1)));
+        var instance = await StartAsync(handle, "early-one-shot");
+        var token = TestContext.Current.CancellationToken;
+
+        // The timer clock reaches one second just before the UTC deadline.
+        providerClock.Lag = TimeSpan.FromTicks(1);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        (await instance.GetSnapshotAsync(token)).Status.Should().Be(WorkflowInstanceStatus.Waiting);
+        (await instance.GetStateAsync<TimerState>(token)).Entries.Should().BeEmpty();
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        await instance.WaitForSettlementAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token);
+        (await instance.WaitForOutputAsync(token)).Should().Be(1);
+        clock.Advance(TimeSpan.FromSeconds(10));
+        (await instance.GetStateAsync<TimerState>(token)).Entries.Should().Equal("after-delay");
+    }
+
+    private sealed class SkewedClock(Clock clock) : TimeProvider
+    {
+        public TimeSpan Lag { get; set; }
+        public override DateTimeOffset GetUtcNow() => clock.Now - Lag;
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            clock.TimeProvider.CreateTimer(callback, state, dueTime, period);
+    }
+
+    [Fact]
+    public async Task Issue112_LongDelayRearmsUntilTheAbsoluteDeadline()
+    {
+        var clock = NewClock();
+        using var provider = CreateProvider(clock);
+        var delayed = Register(provider, DelayedDefinition(TimeSpan.FromDays(90)));
+        var instance = await StartAsync(delayed, "trial");
+        var ct = TestContext.Current.CancellationToken;
+        clock.Advance(TimeSpan.FromDays(50));
+        Assert.Equal(WorkflowInstanceStatus.Waiting, (await instance.GetSnapshotAsync(ct)).Status);
+        clock.Advance(TimeSpan.FromDays(40));
+        Assert.Equal(1, await instance.WaitForOutputAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(5), ct));
+    }
+
     private static Clock NewClock() =>
         new(new DateTimeOffset(2026, 7, 2, 12, 0, 0, TimeSpan.Zero));
 
@@ -191,10 +237,10 @@ public sealed class EphemeralTimerTests
         condition().Should().BeTrue(because);
     }
 
-    private static ServiceProvider CreateProvider(Clock clock)
+    private static ServiceProvider CreateProvider(Clock clock, TimeProvider? overrideClock = null)
     {
         var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(clock.TimeProvider);
+        services.AddSingleton<TimeProvider>(overrideClock ?? clock.TimeProvider);
         services.AddTransient<RecordingStep>();
         services.AddOrcaCoreEphemeralEngine(new EphemeralEngineHostOptions
         {
@@ -244,7 +290,8 @@ public sealed class EphemeralTimerTests
             .Delay(delay)
             .If(
                 _ => gate.Evaluate(),
-                nested => nested.Then<RecordingStep>())
+                nested => nested.Then<RecordingStep>(),
+                no => no.Delay(TimeSpan.FromSeconds(1)))
             .End(snapshot => snapshot.Value.Entries.Count)
             .Build();
 
@@ -264,7 +311,7 @@ public sealed class EphemeralTimerTests
         }
     }
 
-    private sealed class ThrowOnceGate
+    private sealed class ThrowOnceGate(PrecommitFaultClock fault)
     {
         private int attempts;
         private readonly TaskCompletionSource firstAttempt =
@@ -281,7 +328,8 @@ public sealed class EphemeralTimerTests
             if (Interlocked.Increment(ref attempts) == 1)
             {
                 firstAttempt.TrySetResult();
-                throw new NotSupportedException("first timer continuation fails");
+                fault.FailNextRead();
+                return false;
             }
 
             secondAttempt.TrySetResult();

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
@@ -80,13 +81,90 @@ internal sealed class DurableContinuationPump(
             return 0;
         }
 
+        var failures = new ConcurrentQueue<Exception>();
+        int processed;
+        try
+        {
+            processed = await AdvanceBatchAsync(records, failures, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Parallel.ForEachAsync has joined all admitted groups. Only outstanding
+            // attempts can now be released, including groups never given a worker.
+            await Outbox.OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, records).ConfigureAwait(false);
+            throw;
+        }
+        // Preserve the provider exception and stack for a single failed claim.
+        if (failures is { Count: 1 }) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failures.Single());
+        if (!failures.IsEmpty) throw new AggregateException("Unable to process all continuations.", failures);
+        return processed;
+    }
+
+    private async Task<int> AdvanceBatchAsync(
+        IReadOnlyList<OutboxWrite> records,
+        ConcurrentQueue<Exception> failures,
+        CancellationToken cancellationToken)
+    {
         var recordsByInstance = new Dictionary<InstanceId, List<OutboxWrite>>();
         foreach (var record in records)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            InstanceId? instance;
+            try { instance = await PrepareAsync(record).ConfigureAwait(false); }
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+            {
+                await ReleaseFailedAsync([record], error).ConfigureAwait(false);
+                continue;
+            }
+            if (instance is null) continue;
+
+            if (!recordsByInstance.TryGetValue(instance, out var claims))
+            {
+                recordsByInstance[instance] = claims = [];
+            }
+
+            claims.Add(record);
+        }
+
+        var mode = recordsByInstance.Count > 1 ? DurableDriveMode.RequiredShared : DurableDriveMode.Required;
+        var processed = 0;
+        await Parallel.ForEachAsync(
+            recordsByInstance,
+            new ParallelOptions
+            {
+                MaxDegreeOfParallelism = maxDegreeOfParallelism,
+                CancellationToken = cancellationToken
+            },
+            async (group, _) =>
+            {
+                try
+                {
+                    // Only the caller owns cancellation. Parallel.ForEachAsync's
+                    // internal token also cancels when a different body faults.
+                    var advanced = await AdvanceAsync(group.Key, group.Value, mode, cancellationToken).ConfigureAwait(false);
+                    Interlocked.Add(ref processed, advanced);
+                }
+                catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+                {
+                    await ReleaseFailedAsync(group.Value, error).ConfigureAwait(false);
+                }
+            })
+            .ConfigureAwait(false);
+        return processed;
+
+        async Task ReleaseFailedAsync(IReadOnlyList<OutboxWrite> claims, Exception error)
+        {
+            failures.Enqueue(error);
+            try { await Outbox.OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, claims).ConfigureAwait(false); }
+            catch (Exception cleanup) { failures.Enqueue(cleanup); }
+        }
+
+        async Task<InstanceId?> PrepareAsync(OutboxWrite record)
         {
             if (!string.Equals(record.Kind, OutboxKinds.Continue, StringComparison.Ordinal))
             {
                 await outboxStore.ReleaseAsync(record.OutboxRecordId, record.DispatchAttempt, cancellationToken).ConfigureAwait(false);
-                continue;
+                return null;
             }
             DurableContinuationSignal signal;
             try
@@ -99,45 +177,24 @@ internal sealed class DurableContinuationPump(
                 await outboxStore
                     .MarkAsync(record.OutboxRecordId, record.DispatchAttempt, OutboxRecordState.Poisoned, cancellationToken)
                     .ConfigureAwait(false);
-                continue;
+                return null;
             }
 
             if (signal.NotBefore is { } notBefore && notBefore > timeProvider.GetUtcNow())
             {
                 await outboxStore.ReleaseAsync(record.OutboxRecordId, record.DispatchAttempt, cancellationToken).ConfigureAwait(false);
-                continue;
+                return null;
             }
 
             await ObserveContinuationStartedAsync(signal, cancellationToken).ConfigureAwait(false);
-
-            if (!recordsByInstance.TryGetValue(signal.InstanceId, out var claims))
-            {
-                recordsByInstance[signal.InstanceId] = claims = [];
-            }
-
-            claims.Add(record);
+            return signal.InstanceId;
         }
-
-        var processed = 0;
-        await Parallel.ForEachAsync(
-            recordsByInstance,
-            new ParallelOptions
-            {
-                MaxDegreeOfParallelism = maxDegreeOfParallelism,
-                CancellationToken = cancellationToken
-            },
-            async (group, token) =>
-            {
-                var advanced = await AdvanceAsync(group.Key, group.Value, token).ConfigureAwait(false);
-                Interlocked.Add(ref processed, advanced);
-            })
-            .ConfigureAwait(false);
-        return processed;
     }
 
     private async Task<int> AdvanceAsync(
         InstanceId instanceId,
         IReadOnlyList<OutboxWrite> claims,
+        DurableDriveMode mode,
         CancellationToken cancellationToken)
     {
         DurableSegmentResult result;
@@ -152,8 +209,19 @@ internal sealed class DurableContinuationPump(
             }
 
             result = await runtime
-                .DriveAsync(instanceId, DurableDriveMode.Required, failureCursor, cancellationToken)
+                .DriveAsync(instanceId, mode, failureCursor, cancellationToken)
                 .ConfigureAwait(false);
+
+            // An admission can be the final command of a segment. A different host
+            // cannot distinguish that live witness from a lost worker. Before settling
+            // our claims, allow one fresh, single-command segment on the admitting
+            // host. Never extend the exhausted segment or infer that work stopped.
+            if (result.ImmediateDispatchPending)
+            {
+                result = await runtime
+                    .DriveAsync(instanceId, DurableDriveMode.ImmediateDispatch, failureCursor, cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

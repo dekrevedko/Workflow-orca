@@ -1,0 +1,257 @@
+{
+  "source": "d32820813b2adf1eaa140938d0fd5164adc19a3f",
+  "manifestSha256": "adff2b4a30f51bfc581b40408e634dc8a6760f83bdde4573a68ee55b214f76a0",
+  "exampleSource": "7ef9c7fc8802b05e97c1a8806e88d2eae158ff94",
+  "cases": {
+    "Ephemeral": {
+      "scenario": "Ephemeral",
+      "source": "d32820813b2adf1eaa140938d0fd5164adc19a3f",
+      "version": "1.0.0-rc.2",
+      "manifestSha256": "adff2b4a30f51bfc581b40408e634dc8a6760f83bdde4573a68ee55b214f76a0",
+      "logSha256": "acd22d56ddb5c0274095a28ab1a51928600f64e5ba4069b04b707d168ef4e028",
+      "receiptSha256": "034080967268d81fb29750f6fd9fd79f6d9c69b8b550dad0924c61c4d3d63e62",
+      "profile": [
+        {
+          "phase": "warmup",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 4,
+          "seconds": 0.611251,
+          "invoicesPerSecond": 6.543956574304173,
+          "p50Ms": 112.6591,
+          "p95Ms": 270.4418,
+          "maxMs": 270.4418
+        },
+        {
+          "phase": "ramp",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 256,
+          "seconds": 27.2269324,
+          "invoicesPerSecond": 9.402454754689883,
+          "p50Ms": 93.9135,
+          "p95Ms": 141.5509,
+          "maxMs": 164.0057
+        },
+        {
+          "phase": "ramp",
+          "limit": 2,
+          "peak": 2,
+          "invoices": 256,
+          "seconds": 13.4759536,
+          "invoicesPerSecond": 18.996800345171863,
+          "p50Ms": 93.9607,
+          "p95Ms": 141.1583,
+          "maxMs": 142.2518
+        },
+        {
+          "phase": "ramp",
+          "limit": 4,
+          "peak": 4,
+          "invoices": 256,
+          "seconds": 6.828789,
+          "invoicesPerSecond": 37.48834529811948,
+          "p50Ms": 94.5803,
+          "p95Ms": 141.0823,
+          "maxMs": 146.1185
+        },
+        {
+          "phase": "ramp",
+          "limit": 8,
+          "peak": 8,
+          "invoices": 256,
+          "seconds": 3.5907097,
+          "invoicesPerSecond": 71.29509801363224,
+          "p50Ms": 107.0577,
+          "p95Ms": 148.28,
+          "maxMs": 162.1674
+        },
+        {
+          "phase": "ramp",
+          "limit": 16,
+          "peak": 16,
+          "invoices": 256,
+          "seconds": 1.8005871,
+          "invoicesPerSecond": 142.17584919940836,
+          "p50Ms": 100.5778,
+          "p95Ms": 148.1671,
+          "maxMs": 158.126
+        },
+        {
+          "phase": "recovery",
+          "limit": 1,
+          "peak": 1,
+          "invoices": 256,
+          "seconds": 26.9110957,
+          "invoicesPerSecond": 9.51280478706038,
+          "p50Ms": 93.8885,
+          "p95Ms": 140.8343,
+          "maxMs": 155.5022
+        }
+      ],
+      "invoices": 1540,
+      "published": 0,
+      "retries": 385,
+      "recoveryP95Ratio": 0.9949375101112038,
+      "recoveryThroughputRatio": 1.0117363002800366
+    },
+    "Durable": {
+      "completed": [
+        {
+          "limit": 1,
+          "peak": 1,
+          "invoices": 4,
+          "seconds": 43.0761565,
+          "invoicesPerSecond": 0.09285879532915152,
+          "p50Ms": 10985.5197,
+          "p95Ms": 11079.6714,
+          "maxMs": 11079.6714
+        },
+        {
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 344.9944319,
+          "invoicesPerSecond": 0.09275512020227478,
+          "p50Ms": 11000.3131,
+          "p95Ms": 11021.292,
+          "maxMs": 11022.4003
+        },
+        {
+          "limit": 2,
+          "peak": 2,
+          "invoices": 32,
+          "seconds": 179.0075321,
+          "invoicesPerSecond": 0.17876342757534727,
+          "p50Ms": 11000.4422,
+          "p95Ms": 12004.3753,
+          "maxMs": 12022.8202
+        },
+        {
+          "limit": 4,
+          "peak": 4,
+          "invoices": 32,
+          "seconds": 91.9815437,
+          "invoicesPerSecond": 0.3478958790294797,
+          "p50Ms": 11007.964,
+          "p95Ms": 12983.3869,
+          "maxMs": 12995.4132
+        },
+        {
+          "limit": 8,
+          "peak": 8,
+          "invoices": 32,
+          "seconds": 55.0223751,
+          "invoicesPerSecond": 0.5815815827986677,
+          "p50Ms": 13014.6069,
+          "p95Ms": 16004.3666,
+          "maxMs": 16018.1665
+        }
+      ],
+      "failed": {
+        "stage": "error",
+        "period": 6,
+        "id": 149,
+        "start": 169778957,
+        "end": 299976898,
+        "exception": "WorkflowOutputUnavailableException"
+      },
+      "logSha256": "08d1579fb41203b4fe7908bdff5bb6e08f16aa9269698cf9c1e9b7f12ebd2a08",
+      "receiptSha256": "0e4ebffabe3397b26256e73819557ebf05ef04561c7a88e297ad5e6ca6bf0fba",
+      "diagnostic": {
+        "logSha256": "61c3f43e9506ed741b3d8d18c1b0474383662b3c7a225b128387dd0dd1a9f3a4",
+        "eventsSha256": "2fb065cb27415f19942ef0596ee3c8ce60855296255a7eeb62dbbc74dd0cb1f5",
+        "receiptSha256": "4888c50480963d5c15b20d4d8326d6104c13cd62194721e7ae1afa9185bf34d3",
+        "deadlineSeconds": 5,
+        "eligible": "2026-12-18T20:04:36.0038322+00:00",
+        "fired": "2026-12-18T20:04:36.6981880Z",
+        "resumed": "2026-12-18T20:04:47.7768640Z",
+        "elapsedSeconds": 11.773032,
+        "code": "WF-STEP-TIMEOUT",
+        "attempt": 2
+      }
+    },
+    "Dag": {
+      "completed": [
+        {
+          "limit": 1,
+          "peak": 1,
+          "invoices": 4,
+          "seconds": 75.0597165,
+          "invoicesPerSecond": 0.05329090205130205,
+          "p50Ms": 17990.3202,
+          "p95Ms": 20078.1118,
+          "maxMs": 20078.1118
+        },
+        {
+          "limit": 1,
+          "peak": 1,
+          "invoices": 32,
+          "seconds": 591.9971722,
+          "invoicesPerSecond": 0.05405431225470303,
+          "p50Ms": 18991.8783,
+          "p95Ms": 19011.2171,
+          "maxMs": 19013.1619
+        },
+        {
+          "limit": 2,
+          "peak": 2,
+          "invoices": 32,
+          "seconds": 307.0044884,
+          "invoicesPerSecond": 0.10423300378040988,
+          "p50Ms": 19001.333,
+          "p95Ms": 20990.0229,
+          "maxMs": 20993.4898
+        },
+        {
+          "limit": 4,
+          "peak": 4,
+          "invoices": 32,
+          "seconds": 158.0043998,
+          "invoicesPerSecond": 0.2025260058612621,
+          "p50Ms": 19994.6318,
+          "p95Ms": 21004.4111,
+          "maxMs": 21998.9444
+        },
+        {
+          "limit": 8,
+          "peak": 8,
+          "invoices": 32,
+          "seconds": 85.9949447,
+          "invoicesPerSecond": 0.37211489712138857,
+          "p50Ms": 20997.1832,
+          "p95Ms": 22005.8666,
+          "maxMs": 22006.8956
+        }
+      ],
+      "failed": {
+        "stage": "error",
+        "period": 6,
+        "id": 161,
+        "start": 370236144,
+        "end": 550001303,
+        "exception": "InvalidOperationException"
+      },
+      "logSha256": "64363dcbf4d4ab389a292986b7178e3048df1380516589f3de625dcbdf8f35a1",
+      "receiptSha256": "ea876a19d2197587da0673a74c94421eeef69580204de14d3c7b780301b624ba",
+      "diagnostic": {
+        "logSha256": "df826532c3d4e72fb3d24badfc733f6d1e27e8eec5de2da4c1349d6f18ea4b25",
+        "eventsSha256": "08a28b7638301a476c3dcc12ea5566a6db54cf124dd9eefa3676cad5ccfde861",
+        "receiptSha256": "442e3a00c6e8adfd5ccf7ce0009cc17ad87a13694cf76423f3e2f25763640f02",
+        "deadlineSeconds": 5,
+        "eligible": "2026-12-18T20:06:10.5410958+00:00",
+        "fired": "2026-12-18T20:06:11.2928600Z",
+        "resumed": "2026-12-18T20:06:15.6395180Z",
+        "elapsedSeconds": 5.098423,
+        "code": "WF-STEP-TIMEOUT",
+        "attempt": 2
+      }
+    }
+  },
+  "harnessFailure": {
+    "exampleSource": "27e8b2b9933fd8993af13f9ab04949f4ead0be31",
+    "logSha256": "850618342534495713f7dafa58c778b19293e8a1d9f442ada2c7b13badadebcd",
+    "receiptSha256": "af805cef06c65da030d447502403d92bfe31332119eab5c0a678b2bf0735ff56",
+    "reason": "Serial stage exceeded the accounting approval wait."
+  }
+}

@@ -130,7 +130,7 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         timerService = new EphemeralTimerService(timeProvider);
         timerService.HostLifetime = HostLifetime;
         yieldContinuationScheduler = new YieldContinuationScheduler(executionLane);
-        timerService.SetDueDispatcher(FireDueTimersCoreAsync);
+        timerService.SetDueDispatcher((owner, token) => FireDueTimersCoreAsync(token, owner));
         HostLifetime.Attach(applicationStopping);
     }
 
@@ -559,12 +559,12 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
     /// Fires all transient timers whose due time has passed in this process.
     /// </summary>
     internal async Task<IReadOnlyList<EphemeralWorkflowInstanceSnapshot>> FireDueTimersCoreAsync(
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, InstanceId? owner = null)
     {
         using var activity = OrcaCoreEphemeralDiagnostics.StartOperation(OrcaCoreDiagnostics.FireDueTimersOperation);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var dueTimers = timerService.ClaimDueTimers();
+        var dueTimers = timerService.ClaimDueTimers(owner);
         if (dueTimers.Count == 0)
         {
             return [];

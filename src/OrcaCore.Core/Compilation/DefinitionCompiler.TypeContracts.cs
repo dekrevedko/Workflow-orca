@@ -6,16 +6,23 @@ namespace OrcaCore.Core.Compilation;
 // Kept together so schema diagnostics and their complete authoring closure share one owner.
 internal static partial class DefinitionCompiler
 {
+    private sealed class RequiredTypes : List<(Type Type, string Path)>
+    {
+        // Wait payloads are input contracts. They must validate but were never
+        // included in the persisted definition fingerprint.
+        internal List<(Type Type, string Path)> Inbound { get; } = [];
+    }
+
     private static IReadOnlyDictionary<Type, string> ValidateTypeContracts<TState>(
         SelectedWorkflowAuthoring<TState> authoring,
         List<ValidationError> errors)
     {
-        var requiredTypes = new List<(Type Type, string Path)> { (typeof(TState), "root/state") };
+        var requiredTypes = new RequiredTypes { (typeof(TState), "root/state") };
         CollectTypes(authoring.RootNodes, "root", requiredTypes);
 
         var schemaIdentities = new Dictionary<Type, string>();
         var seen = new HashSet<Type>();
-        foreach (var required in requiredTypes)
+        foreach (var required in requiredTypes.Concat(requiredTypes.Inbound))
         {
             if (!seen.Add(required.Type))
             {
@@ -34,7 +41,7 @@ internal static partial class DefinitionCompiler
                     continue;
                 }
 
-                schemaIdentities.Add(required.Type, schemaIdentity);
+                if (!requiredTypes.Inbound.Contains(required)) schemaIdentities.Add(required.Type, schemaIdentity);
             }
             catch (global::OrcaCore.Internal.WorkflowJsonContractException exception)
             {
@@ -79,7 +86,7 @@ internal static partial class DefinitionCompiler
     private static void CollectTypes<TState>(
         IReadOnlyList<SelectedAuthoringNode<TState>> nodes,
         string path,
-        List<(Type Type, string Path)> requiredTypes)
+        RequiredTypes requiredTypes)
     {
         for (var index = 0; index < nodes.Count; index++)
         {
@@ -92,6 +99,9 @@ internal static partial class DefinitionCompiler
                     break;
                 case SelectedEndAuthoringNode<TState> end when end.OutputType is not null:
                     requiredTypes.Add((end.OutputType, $"{nodePath}/output"));
+                    break;
+                case SelectedWaitAuthoringNode<TState> wait when wait.EventContract.BoundPayloadType is { } payload:
+                    requiredTypes.Inbound.Add((payload, $"{nodePath}/payload"));
                     break;
                 case SelectedPublishAuthoringNode<TState> publish when publish.PayloadType is not null:
                     requiredTypes.Add((publish.PayloadType, $"{nodePath}/payload"));
@@ -115,6 +125,7 @@ internal static partial class DefinitionCompiler
                     requiredTypes.Add((forEach.ItemType, $"{nodePath}/item"));
                     requiredTypes.Add((forEach.ItemStateType, $"{nodePath}/item-state"));
                     requiredTypes.Add((forEach.ResultType, $"{nodePath}/result"));
+                    CollectBranchInstructionTypes(forEach.Body, $"{nodePath}/item", requiredTypes);
                     break;
             }
         }
@@ -123,65 +134,28 @@ internal static partial class DefinitionCompiler
     private static void CollectBranchTypes(
         IReadOnlyList<StructuredBranchAuthoring> branches,
         string path,
-        List<(Type Type, string Path)> requiredTypes)
+        RequiredTypes requiredTypes)
     {
         foreach (var branch in branches)
         {
             var branchPath = $"{path}/branches/{branch.BranchId}";
             requiredTypes.Add((branch.BranchStateType, $"{branchPath}/state"));
-            for (var index = 0; index < branch.Instructions.Count; index++)
-            {
-                if (branch.Instructions[index] is BranchPublishAuthoringInstruction publish &&
-                    publish.PayloadType is not null)
-                {
-                    requiredTypes.Add((publish.PayloadType, $"{branchPath}/{index}/payload"));
-                    continue;
-                }
-
-                if (branch.Instructions[index] is BranchIfAuthoringInstruction conditional)
-                {
-                    CollectBranchInstructionTypes(
-                        conditional.Then,
-                        $"{branchPath}/{index}/then",
-                        requiredTypes);
-                    CollectBranchInstructionTypes(
-                        conditional.Else,
-                        $"{branchPath}/{index}/else",
-                        requiredTypes);
-                    continue;
-                }
-
-                if (branch.Instructions[index] is BranchResourceLeaseAuthoringInstruction lease)
-                {
-                    CollectBranchInstructionTypes(
-                        lease.Body,
-                        $"{branchPath}/{index}/lease",
-                        requiredTypes);
-                    continue;
-                }
-
-                if (branch.Instructions[index] is not BranchStructuredScopeAuthoringInstruction nested)
-                {
-                    continue;
-                }
-
-                var nestedPath = $"{branchPath}/{index}";
-                requiredTypes.Add((nested.ParentStateType, $"{nestedPath}/parent-state"));
-                requiredTypes.Add((nested.ResultType, $"{nestedPath}/result"));
-                CollectBranchTypes(nested.Branches, nestedPath, requiredTypes);
-            }
+            CollectBranchInstructionTypes(branch.Instructions, branchPath, requiredTypes);
         }
     }
 
     private static void CollectBranchInstructionTypes(
         IReadOnlyList<BranchAuthoringInstruction> instructions,
         string path,
-        List<(Type Type, string Path)> requiredTypes)
+        RequiredTypes requiredTypes)
     {
         for (var index = 0; index < instructions.Count; index++)
         {
             switch (instructions[index])
             {
+                case BranchWaitAuthoringInstruction wait when wait.EventContract.BoundPayloadType is { } payload:
+                    requiredTypes.Inbound.Add((payload, $"{path}/{index}/payload"));
+                    break;
                 case BranchPublishAuthoringInstruction publish when publish.PayloadType is not null:
                     requiredTypes.Add((publish.PayloadType, $"{path}/{index}/payload"));
                     break;

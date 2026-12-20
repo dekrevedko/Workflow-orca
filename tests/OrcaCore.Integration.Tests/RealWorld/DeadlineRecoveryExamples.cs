@@ -55,7 +55,7 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
         {
             var snapshot = await instance.GetSnapshotAsync(token);
             if (predicate(snapshot) || snapshot.CompletedAt is not null) return snapshot;
-            await Task.Delay(25, token);
+            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, token);
         }
     }
 
@@ -85,7 +85,7 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
         for (var i = 0; i < 32; i++)
             renewals.Add(await cluster.StartAsync(first, $"renewal-{i}", $"renewal-{i}", ct));
         await cluster.RemoveAsync(first);
-        await Task.Delay(TimeSpan.FromSeconds(5.2), ct);
+        await Task.Delay(TimeSpan.FromSeconds(5.2), TimeProvider.System, ct);
         Assert.Empty(journal.Posts);
         var replacement = await cluster.AddAsync(ct);
         var peer = await cluster.AddAsync(ct);
@@ -138,7 +138,7 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
         var first = await cluster.AddAsync(ct);
         var instance = await cluster.StartAsync(first, "expired-renewal", "expired-renewal", ct);
         await cluster.RemoveAsync(first);
-        await Task.Delay(TimeSpan.FromSeconds(4.2), ct);
+        await Task.Delay(TimeSpan.FromSeconds(4.2), TimeProvider.System, ct);
         var replacement = await cluster.AddAsync(ct);
         var peer = await cluster.AddAsync(ct);
         var remote = await cluster.ReopenAsync(peer, instance.InstanceId, ct);
@@ -167,7 +167,7 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
         var firstHandle = first.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference);
         var instance = (await firstHandle.StartOrGetAsync("rolling", StartIdempotencyKey.Create("rolling"), ct)).GetHandleOrThrow();
         var started = (await instance.GetSnapshotAsync(ct)).StartedAt;
-        await Task.Delay(TimeSpan.FromSeconds(2), ct);
+        await Task.Delay(TimeSpan.FromSeconds(2), TimeProvider.System, ct);
         await Approve(first, instance.InstanceId, "rolling-1", 100, ct);
         var next = await Observe(instance, s => s.ActiveWaits.Any(w => w.CorrelationId.Value == "rolling-2"), ct);
         Assert.Contains(next.ActiveWaits, w => w.CorrelationId.Value == "rolling-2");
@@ -189,7 +189,7 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
             return builder.Build();
         }
 
-        await Task.Delay(TimeSpan.FromSeconds(7), ct);
+        await Task.Delay(TimeSpan.FromSeconds(7), TimeProvider.System, ct);
         var completed = await remote.GetSnapshotAsync(ct);
         await second.StopAsync(ct);
         Assert.Equal(WorkflowInstanceStatus.TimedOut, completed.Status);
@@ -281,7 +281,7 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
         Assert.Equal(WorkflowInstanceStatus.Cancelled, (await Observe(remote, _ => false, ct)).Status);
         await cluster.RemoveAsync(first);
         var replacement = await cluster.AddAsync(ct);
-        await Task.Delay(TimeSpan.FromSeconds(3.5), ct);
+        await Task.Delay(TimeSpan.FromSeconds(3.5), TimeProvider.System, ct);
         var recovered = await cluster.ReopenAsync(replacement, instance.InstanceId, ct);
         Assert.Equal(WorkflowInstanceStatus.Cancelled, (await recovered.GetSnapshotAsync(ct)).Status);
         Assert.Empty(journal.Posts);
@@ -306,7 +306,7 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
         for (var i = 0; i < 12; i++)
             renewals.Add(await cluster.StartAsync(first, $"handoff-renewal-{i}", $"handoff-renewal-{i}", ct));
         await cluster.RemoveAsync(first);
-        await Task.Delay(TimeSpan.FromSeconds(5.2), ct);
+        await Task.Delay(TimeSpan.FromSeconds(5.2), TimeProvider.System, ct);
         var ids = renewals.Select(instance => instance.InstanceId.Value).ToArray();
 
         // A real database write lock represents a temporarily unavailable event journal.
@@ -322,7 +322,7 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
         {
             // All timers are due before this worker starts, so it claims one batch.
             while (await Claimed() < renewals.Count)
-                await Task.Delay(25, ct);
+                await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, ct);
             await cluster.RemoveAsync(blocked);
             claimed = await Claimed();
         }
@@ -333,7 +333,7 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
 
         var replacement = await cluster.AddAsync(ct);
         var peer = await cluster.AddAsync(ct);
-        await Task.Delay(TimeSpan.FromSeconds(3), ct);
+        await Task.Delay(TimeSpan.FromSeconds(3), TimeProvider.System, ct);
         var completed = 0;
         for (var i = 0; i < renewals.Count; i++)
         {

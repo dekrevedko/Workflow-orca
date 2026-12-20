@@ -30,7 +30,9 @@ The three complete checks each exhausted 227 distinct states. The unsafe empty-l
 
 ## SQL evidence and limits
 
-A runs in its own process against a fresh database. The controller observes A's committed attempt admission, B's queued occurrence, A's terminal cancellation, and the exact quarantined ticket. A SQL table owned by the test resource records each submission and its active state independently of OrcaCore. Every submit checks its token against the resource fence in a serialized transaction. Finishing an accepted job is a separate operation.
+A runs in its own process against a fresh database. On PostgreSQL, a live step holds an activity lock. The controller verifies that cancellation remains requested while the lock is held and B stays queued. It then lets the step return while A's external submission remains in flight in the same process. On SQL Server the step itself stays paused until submission. Both schedules keep the submitter alive through terminal cancellation.
+
+The controller observes A's committed attempt admission, B's queued occurrence, A's terminal cancellation, and the exact quarantined ticket. A SQL table owned by the test resource records each submission and its active state independently of OrcaCore. Every submit checks its token against the resource fence in a serialized transaction. Finishing an accepted job is a separate operation.
 
 | SQL schedule | PostgreSQL 17 and SQL Server 2022 observations |
 |---|---|

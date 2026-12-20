@@ -228,7 +228,7 @@ internal sealed class DurableStepThrottleLease : IAsyncDisposable
 
     public ValueTask DisposeAsync()
     {
-        if (Volatile.Read(ref transferred) == 0)
+        if (throttle is not null && Volatile.Read(ref transferred) == 0)
         {
             Release();
         }
@@ -239,6 +239,8 @@ internal sealed class DurableStepThrottleLease : IAsyncDisposable
     internal void RetainUntil(Task physicalAttempt)
     {
         ArgumentNullException.ThrowIfNull(physicalAttempt);
+        // Empty is shared by every unthrottled invocation. It owns no slot to transfer.
+        if (throttle is null) return;
         if (Interlocked.CompareExchange(ref transferred, 1, 0) != 0)
         {
             throw new InvalidOperationException("Step-throttle lease ownership was already transferred.");

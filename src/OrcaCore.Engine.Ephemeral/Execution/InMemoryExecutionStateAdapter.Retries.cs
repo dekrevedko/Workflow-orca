@@ -53,18 +53,18 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
                 fiber.Id,
                 requeueSelected: false)
         };
-        _ = AwaitRetryAndResumeAsync(fiber.Id, obligationId, backoff, instance);
+        _ = AwaitRetryAndResumeAsync(fiber.Id, obligationId, retryNotBefore, instance);
         return new StepTransition(blockedState, InstanceTerminated: false);
     }
 
-    private Task AwaitRetryAndResumeAsync(FiberId fiberId, string obligationId, TimeSpan backoff, WorkflowInstance<TState> instance) =>
+    private Task AwaitRetryAndResumeAsync(FiberId fiberId, string obligationId, DateTimeOffset retryNotBefore, WorkflowInstance<TState> instance) =>
         instance.Lifetime.RunAsync(EphemeralWorkKind.RetryContinuation,
-            () => RunRetryContinuationAsync(fiberId, obligationId, backoff, instance));
+            () => RunRetryContinuationAsync(fiberId, obligationId, retryNotBefore, instance));
 
     private async Task RunRetryContinuationAsync(
         FiberId fiberId,
         string obligationId,
-        TimeSpan backoff,
+        DateTimeOffset retryNotBefore,
         WorkflowInstance<TState> instance)
     {
         try
@@ -72,13 +72,12 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
             using var instanceCancellation = instance.CreateLinkedExecutionToken(CancellationToken.None);
             using var waitingCancellation = CancellationTokenSource.CreateLinkedTokenSource(
                 instanceCancellation.Token, instance.Lifetime.TerminalCancellation);
-            if (backoff > TimeSpan.Zero)
+            var remaining = retryNotBefore - timeProvider.GetUtcNow();
+            if (remaining <= TimeSpan.Zero) await Task.Yield();
+            while (remaining > TimeSpan.Zero)
             {
-                await Task.Delay(backoff, timeProvider, waitingCancellation.Token).ConfigureAwait(false);
-            }
-            else
-            {
-                await Task.Yield();
+                await Task.Delay(TimeSpan.FromMilliseconds(Math.Ceiling(ExecutionDeadline.NextWake(remaining).TotalMilliseconds)), timeProvider, waitingCancellation.Token).ConfigureAwait(false);
+                remaining = retryNotBefore - timeProvider.GetUtcNow();
             }
 
             if (instance.Lifetime.IsTerminal) return;

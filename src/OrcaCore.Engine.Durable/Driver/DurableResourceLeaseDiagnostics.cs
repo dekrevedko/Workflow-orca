@@ -183,6 +183,11 @@ internal sealed class DurableResourceLeaseDiagnostics(
                     ticket.ReviewMarked || current?.ReviewMarked == true);
             })
             .ToArray();
+        // Governance can review a ticket while its workflow is cold. Promote
+        // only a live, verified grant, never a pending or quarantined owner.
+        if (status == DurableResourceLeaseObligationStatus.Held &&
+            original.Count != 0 && tickets.Any(ticket => ticket.ReviewMarked))
+            status = DurableResourceLeaseObligationStatus.ReviewMarked;
         return new DurableResourceLeaseObligationSnapshot(
             obligation.ObligationId,
             workflow.InstanceId,

@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)]
-    [ValidatePattern('^\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*$')]
+    [ValidatePattern('\A(?:1\.0\.0|\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)\z')]
     [string] $Version,
     [string] $PackageDirectory = 'artifacts/packages',
     [switch] $NuGetOrg,
@@ -16,7 +16,7 @@ if ($NuGetOrg -and $GitHubPackages) { throw 'Choose one remote package registry.
 if ($GitHubPackages -and [string]::IsNullOrWhiteSpace($ExpectedReleaseDirectory)) {
     throw 'GitHub verification requires the expected release directory.'
 }
-if (-not $GitHubPackages -and $ExpectedReleaseDirectory) { throw 'Release comparison is only supported for GitHub Packages.' }
+if (-not ($GitHubPackages -or $NuGetOrg) -and $ExpectedReleaseDirectory) { throw 'Release comparison requires a registry.' }
 $githubSource = "https://nuget.pkg.github.com/$GitHubOwner/index.json"
 $releaseHashes = @{}
 if ($GitHubPackages) {
@@ -34,10 +34,12 @@ if (@($contract.packages).Count -ne 12) { throw 'Expected the twelve-package man
 $consumer = Join-Path ([IO.Path]::GetTempPath()) "orcacore-consumer-$([Guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $consumer | Out-Null
 
+$referenceVersion = if ($Version -ceq '1.0.0') { "[$Version]" } else { $Version }
+
 function New-ConsumerProject([string] $Directory, [string[]] $PackageIds) {
     New-Item -ItemType Directory -Path $Directory | Out-Null
     $references = ($PackageIds | ForEach-Object {
-        "    <PackageReference Include=`"$_`" Version=`"$Version`" />"
+        "    <PackageReference Include=`"$_`" Version=`"$referenceVersion`" />"
     }) -join "`n"
     @"
 <Project Sdk="Microsoft.NET.Sdk">
@@ -107,6 +109,11 @@ try {
             if (-not $releaseHashes.ContainsKey($name) -or $hash -cne $releaseHashes[$name]) { throw "GitHub release-byte mismatch: $name" }
             Write-Output "GitHub source and release SHA-256 verified: $name"
         }
+    }
+    if ($NuGetOrg -and $ExpectedReleaseDirectory) {
+        $expectedFeed = [IO.Path]::GetFullPath($ExpectedReleaseDirectory, $repoRoot)
+        python -B (Join-Path $PSScriptRoot 'stable/verify_nuget.py') $expectedFeed (Join-Path $consumer 'packages') $Version
+        if ($LASTEXITCODE -ne 0) { throw 'NuGet.org signature or package entry verification failed.' }
     }
     $run = & dotnet run --project Ephemeral/Consumer.csproj -c Release --no-restore
     if ($LASTEXITCODE -ne 0) { throw 'Package consumer build/execution failed.' }

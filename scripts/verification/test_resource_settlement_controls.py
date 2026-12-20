@@ -22,6 +22,10 @@ LEASES = 'src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Leases.c
 
 def mutate(name, source):
     if name == 'ExpiredSettlementSkipsClaim':
+        # Expiry now checks both the instance scope and the admission claim.
+        # Model an expired settlement that ignores both live owners.
+        source = replace_once(source, 'using var stepCancellation = context.Processor.TryEnterStep(context.InstanceId, cancellationToken);',
+            'using var stepCancellation = context.Processor.TryEnterStep(fiber.TimeoutDeadline is { } expiry && expiry <= context.TimeProvider.GetUtcNow() ? InstanceId.Parse(Guid.NewGuid().ToString()) : context.InstanceId, cancellationToken);')
         return replace_once(source, 'if (dispatchCoordinate is { } claimedCoordinate)',
             'if (!expiredBeforeDispatch && dispatchCoordinate is { } claimedCoordinate)')
     if name == 'PreEntryProviderErrorSwallowed':
@@ -31,14 +35,14 @@ def mutate(name, source):
     if name == 'TerminalCommitNotObserved':
         return replace_once(source, 'onTerminalCommitted?.Invoke(instanceId);', '_ = onTerminalCommitted;')
     if name == 'RunnableScopeAcquireThrows':
-        return replace_once(source, '? context.Processor.TryEnterStep(context.InstanceId, cancellationToken) : null;',
-            '? context.Processor.EnterStep(context.InstanceId, cancellationToken) : null;')
+        return replace_once(source, 'if (stepCancellation is null) return LocalAdmissionBusy();',
+            'if (stepCancellation is null) throw new InvalidOperationException("Runtime scope already occupied.");')
     if name == 'FailedOwnerNotQuarantined':
         return replace_once(source, 'row.LeasePhase == nameof(DurableLeaseObligationPhase.AmbiguousHeld)).ToArray())',
             'row.LeasePhase == nameof(DurableLeaseObligationPhase.AmbiguousHeld) && terminalFiberIds.Count == 0).ToArray())')
     if name == 'PreparedEntrySkipsNativeValidation':
-        return replace_once(source, 'rejectedEntry = await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,\n                            dispatchLease!, currentVersion, cancellationToken).ConfigureAwait(false);',
-            'rejectedEntry = context.Processor.Admissions.Count == 0 ? await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,\n                            dispatchLease!, currentVersion, cancellationToken).ConfigureAwait(false) : null;')
+        return replace_once(source, 'rejectedEntry = await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,\n                                dispatchLease!, currentVersion, cancellationToken).ConfigureAwait(false);',
+            'rejectedEntry = context.Processor.Admissions.Count == 0 ? await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,\n                                dispatchLease!, currentVersion, cancellationToken).ConfigureAwait(false) : null;')
     if name == 'RetiredAdmissionAckUpserts':
         source = replace_once(source, 'if (owner.Installed(slot) && slot.Phase == Phase.Pending && version.Value > slot.ExpectedW)',
             'if (version.Value > slot.ExpectedW)')
@@ -56,13 +60,13 @@ def mutate(name, source):
         return replace_once(source, 'string.Equals(failed.Error.Code, "WF-STEP-TIMEOUT", StringComparison.Ordinal) &&',
             'string.Equals(failed.Error.Code, "WF-STEP-TIMEOUT", StringComparison.Ordinal) && failed.Error.Code.Length == 0 &&')
     if name == 'RecoveredHeldDispatchSkipsAmbiguity':
-        source = replace_once(source, 'if (observedAdmission == DurableAdmissionWitnesses.Observation.Missing && (dispatchLease!.LeasePhase is "Held" or "ReviewMarked"))',
+        source = replace_once(source, 'if (observedAdmission == DurableAdmissionWitnesses.Observation.Missing &&\n                            dispatchLease!.LeasePhase is "Held" or "ReviewMarked")',
             'if (observedAdmission == DurableAdmissionWitnesses.Observation.Missing && (dispatchLease!.LeasePhase is "Held" or "ReviewMarked") && context.Processor.Admissions.Count < 0)')
         return replace_once(source, 'dispatchLease!.LeasePhase == "AmbiguousHeld", out dispatchClaim);',
             '(dispatchLease!.LeasePhase == "AmbiguousHeld" || context.Processor.Admissions.Count == 0), out dispatchClaim);')
     if name == 'RecoveredOriginalDeadlineRenewed':
-        return replace_once(source, 'var expiredBeforeDispatch = dispatchLease is not null &&',
-            'if (dispatchLease is not null) fiber = fiber with { TimeoutDeadline = context.TimeProvider.GetUtcNow().AddSeconds(30) };\n                    var expiredBeforeDispatch = dispatchLease is not null &&')
+        return replace_once(source, 'var expiredBeforeDispatch = fiber.TimeoutDeadline is { } originalDeadline &&',
+            'if (dispatchLease is not null) fiber = fiber with { TimeoutDeadline = context.TimeProvider.GetUtcNow().AddSeconds(30) };\n                    var expiredBeforeDispatch = fiber.TimeoutDeadline is { } originalDeadline &&')
     raise ValueError(name)
 
 def protocol(case, oracle, message):
@@ -131,7 +135,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     registry=ROOT/'verification/tla/resource-coverage/R05-runtime-inventory.json'
-    assert sha(registry.read_bytes()) == '6828d4647c1981e0e1b87fbf0afac0984e6d9a4e7ef3a1a4543e2e9530265c70'
+    assert sha(registry.read_bytes()) == 'eaac4eaeef75db67c0f163b2a881a3fd821293eb321e67d0de6d4c2b4f51a0b2'
     for entry in (json.loads(registry.read_text(encoding='utf-8'))['sourceInputs'] + json.loads(registry.read_text(encoding='utf-8'))['bookkeepingInputs']):
         assert sha((ROOT/entry['path']).read_bytes()) == entry['sha256'], entry['path']
     originals={name:(ROOT/name).read_bytes() for name in {entry[1] for entry in CASES}}

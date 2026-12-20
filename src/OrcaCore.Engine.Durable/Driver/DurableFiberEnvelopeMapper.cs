@@ -303,7 +303,7 @@ internal static class DurableFiberEnvelopeMapper
             Causes = failure.Causes.Select(ToEnvelopeFailure).ToArray()
         };
 
-    private static FiberFailure FromEnvelopeFailure(DurableFiberFailure failure) =>
+    internal static FiberFailure FromEnvelopeFailure(DurableFiberFailure failure) =>
         new(
             failure.Code,
             failure.Message,

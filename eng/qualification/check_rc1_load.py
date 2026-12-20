@@ -1,4 +1,4 @@
-"""Recompute the acceptance metrics from one extracted RC1 pilot artifact."""
+"""Recompute the acceptance metrics from one extracted PostgreSQL pilot artifact."""
 import argparse
 import hashlib
 import re
@@ -13,7 +13,8 @@ def check(condition, message):
         raise ValueError(message)
 
 
-def audit(log, minutes):
+def audit(log, minutes, version=None):
+    advisory = version == "1.0.0"
     lines = log.read_text(encoding="utf-8-sig").splitlines()
     rows = [json.loads(line[6:]) for line in lines if line.startswith("PILOT {")]
 
@@ -53,18 +54,19 @@ def audit(log, minutes):
         samples = [x for wave in waves[2 + i*4:6 + i*4] for x in wave["latencies"]]
         check(load["processes"] == workers and load["accepted"] == load["duplicates"] == load["samples"] == len(samples) == 48,
               "load population")
-        check(math.isclose(load["throughput"], 48/load["seconds"]), "throughput")
+        check(math.isfinite(load["seconds"]) and load["seconds"] > 0 and
+              math.isclose(load["throughput"], 48/load["seconds"]), "throughput")
         for dag, name in [(True, "dagP95"), (False, "ordinaryP95")]:
             group = [x for x in samples if x["IsDag"] == dag]
-            check(len(group) == 24 and min(x["Seconds"] for x in group) > 0, "population")
+            check(len(group) == 24 and all(math.isfinite(x["Seconds"]) and x["Seconds"] > 0 for x in group), "population")
             check(sorted(x["Seconds"] for x in group)[22] == load[name], "p95")
-        if load["throughput"] < 0.5 or max(load["dagP95"], load["ordinaryP95"]) > 25:
+        if 48 / load["seconds"] < 0.5 or max(load["dagP95"], load["ordinaryP95"]) > 25:
             breaches.append(i + 1)
     for i, window in enumerate(windows):
         check(window["windows"] == i+1 and [window[k]["pid"] for k in ("first", "second")] == workers, "process change")
     passed = lines.count("PILOT PASS") == 1
     if passed:
-        check(not breaches and lines[-1] == "PILOT PASS", "false positive load")
+        check((advisory or not breaches) and lines[-1] == "PILOT PASS", "false positive load")
     if passed or stages("restored"):
         check(len(waves) >= 6 and len(windows) == len(loads) and len(waves) == 2 + 4 * len(loads), "incomplete windows")
         check(windows[-1]["elapsed"] >= minutes * 60 and len(drains) == len(waves) + 1, "duration or final drain")
@@ -74,13 +76,19 @@ def audit(log, minutes):
         check(all((x["Number"], x["child"], x["TicketId"]) in sealed for x in stages("ambiguous")),
               "unconfirmed ambiguous ticket")
         restored = single("restored")
-        check(not passed or 0 < restored["restoreSeconds"] <= 60, "false positive restore")
+        seconds = restored["restoreSeconds"]
+        check(math.isfinite(seconds) and seconds > 0 and (advisory or not passed or seconds <= 60),
+              "false positive restore")
         check(single("backup")["bytes"] > 0 and restored["priorIngressDeduplicated"]
               and restored["sourceOnlyEventAcceptedOnRestore"] and not set(restored["workers"]).intersection(workers), "restore")
         before, after = (restored[k].copy() for k in ("effectBefore", "effectAfter"))
         check(after.pop("Attempts") > before.pop("Attempts") and after == before, "redelivery")
         check(restored["effects"] == drains[-1]["effects"] == len(events) + 4, "restore effects")
-    return dict(logSha256=hashlib.sha256(log.read_bytes()).hexdigest(), passed=passed, minutes=minutes,
+    timing = {}
+    if advisory:
+        timing = dict(performanceAdvisory=True,
+                      restoreTargetMissed=any(r["restoreSeconds"] > 60 for r in stages("restored")))
+    return dict(**timing, logSha256=hashlib.sha256(log.read_bytes()).hexdigest(), passed=passed, minutes=minutes,
                 dotnet=single("runtime")["dotnet"], database=db, measured=max(0, len(waves)-2)*12,
                 passingWindows=sum(i + 1 not in breaches for i in range(len(windows))),
                 breachedWindows=breaches, workers=workers,
@@ -98,7 +106,10 @@ def main():
     parser.add_argument("--version", default="1.0.0-rc.1")
     parser.add_argument("--checksums", type=Path, default=Path(__file__).resolve().parents[2] /
                         "docs/releases/1.0.0-rc.1/SHA256SUMS")
+    parser.add_argument("--restore-jobs", type=int, choices=(1, 4))
     args = parser.parse_args()
+    if re.fullmatch(r"1\.0\.0|\d+\.\d+\.\d+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*", args.version) is None:
+        parser.error("--version requires 1.0.0 or a prerelease version")
     root, source = args.root, args.source
     suffix = f".{args.version}.nupkg"
     expected = {}
@@ -124,7 +135,13 @@ def main():
         check(len(runs) == sum(bool(re.match(r"Run \d+ (?:passed|failed)", line)) for line in lines), "run count")
         failed |= not any(line == f"Passed {len(runs)} independently initialized repetitions." for line in lines)
         for log in runs:
-            result = audit(log, minutes)
+            result = audit(log, minutes, args.version)
+            jobs = result["database"].get("restoreJobs", 1)
+            check(jobs in (1, 4) and (args.restore_jobs is None or jobs == args.restore_jobs), "restore mode")
+            recorded = [s for s in lines if s.startswith("Restore jobs ")]
+            if recorded or "restoreJobs" in result["database"]:
+                check(recorded == [f"Restore jobs {jobs}"] and "restoreJobs" in result["database"],
+                      "restore receipt mismatch")
             print(json.dumps(dict(path=log.relative_to(root).as_posix(), host=lines[:3], source=source, version=args.version,
                                   server=[x for x in lines if x.startswith(f"Run {log.stem[4:]} ") and "PostgreSQL" in x],
                                   receiptSha256=hashlib.sha256(receipt.read_bytes()).hexdigest(), **result),

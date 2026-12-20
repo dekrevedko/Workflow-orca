@@ -1,6 +1,6 @@
 # OrcaCore 1.0.0-rc.1
 
-**The optimized RC1 packages passed library qualification. Publication requires separate approval.** The release owner accepted the [local access and alert drills](operations.md#local-access-and-alert-qualification) for this prerelease. Each actual deployment still requires [its own access and alert checks](operations.md#staging-access-and-alert-delivery). No tag or release was created. The three builds below share a version. Match the commit and all twelve hashes before use.
+**The optimized RC1 is published as a prerelease**, with an [immutable GitHub release](https://github.com/dekrevedko/Workflow-orca/releases/tag/v1.0.0-rc.1) and all twelve packages on NuGet.org and GitHub Packages. Its package source is `2445b284`; stable 1.0.0 remains pending. The owner accepted the [local access and alert drills](operations.md#local-access-and-alert-qualification) for library qualification. Each actual deployment still requires [its own access and alert checks](operations.md#staging-access-and-alert-delivery). The earlier candidate builds below share this version but have different bytes; use the optimized release assets and checksums.
 
 ## Optimized RC1
 
@@ -53,7 +53,7 @@ $image = 'sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c
 
 **Superseded rebuild** · [Replacement source](https://github.com/dekrevedko/Workflow-orca/commit/c25899c89e75579c1a3d1cf1d2d303dbb0b91807) · [New package hashes](rebuild/SHA256SUMS) · [Build record](rebuild/build.json) · [Qualification run](https://github.com/dekrevedko/Workflow-orca/actions/runs/49181447343)
 
-**The [full-hour campaign](operations.md#rebuilt-rc1) failed qualification.** Both servers recovered all expected effects but exceeded the 60-second recovery limit. Ubuntu and Windows 11 also missed load targets. The replacement keeps the unpublished version and changes the package bytes. Use a fresh package cache and check both the commit and the hashes. [Staging access and alert delivery](operations.md#reference-deployment-drills) require validation in the target environment. Publication remains on hold.
+**The [full-hour campaign](operations.md#rebuilt-rc1) failed qualification.** Both servers recovered all expected effects but exceeded the 60-second recovery limit. Ubuntu and Windows 11 also missed load targets. At the time the replacement kept the then-unpublished version and changed the package bytes. Use a fresh package cache and check both the commit and the hashes. [Staging access and alert delivery](operations.md#reference-deployment-drills) require validation in the target environment. At that checkpoint publication was on hold; the later optimized build is the published RC1.
 
 The [storage and recovery rerun](operations.md#postgresql-scalability-rerun) passed all 302 windows across three one-hour campaigns. Restore to drain took 13.73–19.07 seconds. The fixes are in diagnostic packages built from `46d9b6ba`. Both archived RC1 builds predate the PostgreSQL storage change and cannot read the new shared rows.
 
@@ -78,9 +78,9 @@ To verify the rebuild, download `orcacore-packages` from run `49181447343` into 
 
 **Original qualification build** · [Candidate source](https://github.com/dekrevedko/Workflow-orca/commit/98036f1c81338b7f85e3dc75ba39b5059e559a67) · [Twelve package hashes](SHA256SUMS) · [Support scope and API freeze](compatibility.md)
 
-**Publication on hold.** The [sustained runs](operations.md#sustained-load) stopped on ambiguous leases and an unexpected duplicate wait. The original qualification below covers the shorter tests. Retain these checksums for comparison with any replacement build.
+**Historical hold on the original build.** The [sustained runs](operations.md#sustained-load) stopped on ambiguous leases and an unexpected duplicate wait. The original qualification below covers the shorter tests. Retain these checksums for comparison with any replacement build.
 
-Preview.4 remains the published baseline. These results cover a specific RC build. The candidate has no public package release or release tag. GitHub Actions artifacts are subject to retention limits.
+At that checkpoint Preview.4 was the published baseline and this original build had no public release. These results cover the original build only. GitHub Actions artifacts are subject to retention limits.
 
 ## Identify the build
 

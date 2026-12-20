@@ -403,7 +403,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Result<AppendEventsResult>.Success(new AppendEventsResult(new StreamVersion(nextVersion)));
         }
-        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+        catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation)
         {
             await RollbackQuietlyAsync(transaction, cancellationToken).ConfigureAwait(false);
             if (exception.ConstraintName == "orcacore_outbox_pkey")
@@ -578,7 +578,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     AcceptedAt = acceptance.AcceptedAt
                 });
         }
-        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+        catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation)
         {
             await RollbackQuietlyAsync(transaction, cancellationToken).ConfigureAwait(false);
             var raced = await GetByEventIdAsync(acceptance.Envelope.EventId, cancellationToken).ConfigureAwait(false);
@@ -699,12 +699,13 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 await using var target = new NpgsqlCommand(
                     """
                     insert into orcacore_inbox_fanout_targets (
-                        event_id, instance_id, state, route_key)
-                    values (@event_id, @instance_id, @state, @route_key);
+                        event_id, root_sequence, instance_id, state, route_key)
+                    values (@event_id, @root_sequence, @instance_id, @state, @route_key);
                     """,
                     connection,
                     transaction);
                 target.Parameters.AddWithValue("event_id", acceptance.Envelope.EventId.Value);
+                target.Parameters.AddWithValue("root_sequence", rootSequence);
                 target.Parameters.AddWithValue("instance_id", instanceId.Value);
                 target.Parameters.AddWithValue("state", InboxRecordState.Received.ToString());
                 target.Parameters.AddWithValue("route_key", InboxRouteStorageKey(route));
@@ -734,7 +735,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 DefinitionFanoutTargets = targetIds
             };
         }
-        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+        catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation)
         {
             await RollbackQuietlyAsync(transaction, cancellationToken).ConfigureAwait(false);
             var raced = await GetByEventIdAsync(acceptance.Envelope.EventId, cancellationToken).ConfigureAwait(false);
@@ -802,6 +803,16 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 transaction,
                 request.StartIdempotencyKey,
                 cancellationToken).ConfigureAwait(false);
+
+            // A prior key holder may have committed both identities while we waited.
+            // Event identity takes precedence over any incompatible start binding.
+            existingEvent = await ReadInboxRecordAsync(connection, transaction, acceptance.Envelope.EventId, cancellationToken)
+                .ConfigureAwait(false);
+            if (existingEvent.HasValue)
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return ClassifyInboxAcceptance(existingEvent.Value, acceptance.EnvelopeFingerprint);
+            }
 
             var started = await GetStartedAsync(
                 connection,
@@ -942,7 +953,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 });
         }
         catch (PostgresException exception) when (exception.SqlState is
-                   PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.SerializationFailure)
+                   PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation or PostgresErrorCodes.SerializationFailure)
         {
             await RollbackQuietlyAsync(transaction, cancellationToken).ConfigureAwait(false);
             var racedEvent = await GetByEventIdAsync(acceptance.Envelope.EventId, cancellationToken)
@@ -1655,6 +1666,12 @@ internal sealed partial class PostgreSqlWorkflowStore :
         CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        return await ReadInboxRecordAsync(connection, null, eventId, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<Option<InboxRecord>> ReadInboxRecordAsync(
+        NpgsqlConnection connection, NpgsqlTransaction? transaction, EventId eventId, CancellationToken cancellationToken)
+    {
         await using var command = new NpgsqlCommand(
             """
             select
@@ -1684,7 +1701,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             from orcacore_inbox
             where event_id = @event_id;
             """,
-            connection);
+            connection, transaction);
         command.Parameters.AddWithValue("event_id", eventId.Value);
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -1879,6 +1896,22 @@ internal sealed partial class PostgreSqlWorkflowStore :
         await using var transaction = await connection
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
             .ConfigureAwait(false);
+        // Different commits for the same instance can leave multiple continuation rows.
+        // SKIP LOCKED protects one row, not the host-local admission of a protected step.
+        // Serialize just the continuation claim transaction for this outbox. Under READ
+        // COMMITTED the following statement sees the preceding worker's committed leases.
+        // No lock spans execution, and expired claims remain recoverable.
+        var continuationOnly = request.KindSelector?.Include is { Count: 1 } kinds &&
+            kinds.Contains(OutboxKinds.Continue);
+        if (continuationOnly)
+        {
+            await using var gate = new NpgsqlCommand(
+                "select pg_advisory_xact_lock('orcacore_outbox'::regclass::oid::integer, hashtext(@kind));",
+                connection, transaction);
+            gate.Parameters.AddWithValue("kind", OutboxKinds.Continue);
+            await gate.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         // DR-037: a kind selector partitions the outbox so disjoint pumps claim disjoint
         // record kinds; the ix_orcacore_outbox_kind index keeps the partitioned scan cheap.
         var kindPredicate = request.KindSelector switch
@@ -1887,6 +1920,40 @@ internal sealed partial class PostgreSqlWorkflowStore :
             { Exclude: not null } => " and kind <> all(@kinds)",
             _ => string.Empty
         };
+        var eligible = $"""
+            (state in (@pending, @retryable)
+                or (state = @claimed and (claimed_until is null or claimed_until <= @claimed_at))){kindPredicate}
+            """;
+        // The continuation pump groups signals by instance. Give each available instance
+        // a first turn before taking duplicates from a busy chain. Lock the base rows,
+        // not the window query. Keep the live-claim exclusion and the record-count cap.
+        var candidates = continuationOnly
+            ? $"""
+              select candidate.outbox_record_id
+              from orcacore_outbox candidate
+              join (
+                  select outbox_record_id,
+                         row_number() over (partition by instance_id order by outbox_record_id) as turn
+                  from orcacore_outbox
+                  where {eligible}
+              ) ranked using (outbox_record_id)
+              where {eligible} and not exists (
+                  select 1 from orcacore_outbox active
+                  where active.state = @claimed and active.kind = any(@kinds)
+                    and active.claimed_until > @claimed_at
+                    and active.instance_id = candidate.instance_id
+              )
+              order by ranked.turn, candidate.outbox_record_id
+              for update of candidate skip locked
+              """
+            : $"""
+              select outbox_record_id
+              from orcacore_outbox
+              where {eligible}
+                and (kind <> 'dag-run-ready-v1' or recipient_host_id is null or recipient_host_id = @recipient_host_id)
+              order by outbox_record_id
+              for update skip locked
+              """;
         await using var command = new NpgsqlCommand(
             $"""
             update orcacore_outbox
@@ -1895,13 +1962,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 dispatch_attempt = dispatch_attempt + 1,
                 claimed_until = @claimed_until
             where outbox_record_id in (
-                select outbox_record_id
-                from orcacore_outbox
-                where (state in (@pending, @retryable)
-                   or (state = @claimed and (claimed_until is null or claimed_until <= @claimed_at))){kindPredicate}
-                  and (kind <> 'dag-run-ready-v1' or recipient_host_id is null or recipient_host_id = @recipient_host_id)
-                order by outbox_record_id
-                for update skip locked
+                {candidates}
                 limit @max_count
             )
             returning outbox_record_id, kind, payload, dispatch_attempt, dag_run_owner, recipient_host_id, dag_run_subscription_id;

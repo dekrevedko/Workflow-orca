@@ -165,6 +165,8 @@ public sealed class OperationalTelemetryContractGuards
             "OrcaCore.Engine.Durable",
             "Driver",
             "DurableFiberDriverExecutor.cs"));
+        driverSource += File.ReadAllText(Path.Combine(root, "src", "OrcaCore.Engine.Durable",
+            "Driver", "DurableFiberDriverExecutor.Helpers.cs"));
         CountOrdinalOccurrences(driverSource, "StepOperationId = stepOperationId").Should().Be(3,
             "success, branch-failure, and root-failure commands must preserve the executed operation identity");
         CountOrdinalOccurrences(driverSource, "StepAttemptNumber = stepAttemptNumber").Should().Be(3,

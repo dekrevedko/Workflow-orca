@@ -46,11 +46,13 @@ internal sealed class ClearingLedger(NpgsqlDataSource data, int stopAt, bool aft
         query.Parameters.AddWithValue(kind);
         query.Parameters.AddWithValue(number);
         while ((long)(await query.ExecuteScalarAsync(token))! != 2)
-            await Task.Delay(25, token);
+            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, token);
     }
 
     internal static bool StopsDuringBackoff(Interruption mode) =>
-        mode is Interruption.RetryDelay or Interruption.ExpiredRetry or Interruption.ExhaustedRetry or Interruption.WorkflowDeadline;
+        mode is Interruption.RetryDelay or Interruption.WorkflowDeadline;
+
+    private bool StopsDuringRetry => scenario is Interruption.ExpiredRetry or Interruption.ExhaustedRetry;
 
     internal async Task WaitForCrashPointAsync(TimeProvider clock, CancellationToken token)
     {
@@ -82,19 +84,24 @@ internal sealed class ClearingLedger(NpgsqlDataSource data, int stopAt, bool aft
                     return;
                 }
             }
-            await Task.Delay(25, token);
+            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, token);
         }
     }
 
-    private async Task PauseAsync(Slice slice, CancellationToken token)
+    private async Task PauseAsync(Slice slice, int attempt, CancellationToken token)
     {
+        // Backoff does not consume the next attempt's timeout (#96, #117).
+        // Fail attempt one, then crash only after both banks enter attempt two.
+        if (StopsDuringRetry && attempt == 1)
+            throw new IOException(afterCommit ? "Lost clearing acknowledgement." : "Posting rolled back.");
+        if (StopsDuringRetry) Assert.Equal(2, attempt);
         await MarkAsync("paused", slice, token);
         if (StopsDuringBackoff(scenario))
         {
             await WaitForBothAsync("paused", slice.Number, token);
             throw new IOException(afterCommit ? "Lost clearing acknowledgement." : "Posting rolled back.");
         }
-        await Task.Delay(Timeout.InfiniteTimeSpan, token);
+        await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, token);
     }
 
     internal sealed class Post(ClearingLedger ledger) : IStep<Slice>
@@ -164,11 +171,11 @@ internal sealed class ClearingLedger(NpgsqlDataSource data, int stopAt, bool aft
             }
 
             if (slice.Number == stopAt && !afterCommit)
-                await PauseAsync(slice, token);
+                await PauseAsync(slice, attempt, token);
         }
         await tx.CommitAsync(token);
         if (slice.Number == stopAt && afterCommit)
-            await PauseAsync(slice, token);
+            await PauseAsync(slice, attempt, token);
     }
 
     internal async Task CheckAsync(int committed, int rounds, int workersPerBank, CancellationToken token)
@@ -213,8 +220,8 @@ internal sealed class ClearingLedger(NpgsqlDataSource data, int stopAt, bool aft
 
     private async Task CheckDeadlinesAsync(int rounds, CancellationToken token)
     {
-        // At restart an expired first attempt advances to two. In the expired-backoff
-        // case attempt two was already persisted and expires without entering the body.
+        // A crash during backoff leaves a fresh attempt two. An admitted second
+        // attempt can expire offline and only a remaining third attempt can retry.
         var resumed = scenario switch
         {
             Interruption.InFlight => 1,
@@ -234,10 +241,12 @@ internal sealed class ClearingLedger(NpgsqlDataSource data, int stopAt, bool aft
         foreach (var bank in new[] { 1, 2 })
         {
             expected.Add((bank, 5, 5, 1));
+            if (StopsDuringRetry) expected.Add((bank, 5, 5, 2));
             if (rounds >= 2)
             {
                 if (resumed.HasValue) expected.Add((bank, 5, 10, resumed.Value));
                 expected.Add((bank, 10, 10, 1));
+                if (StopsDuringRetry) expected.Add((bank, 10, 10, 2));
             }
             if (rounds == 3 && resumed.HasValue) expected.Add((bank, 10, 0, resumed.Value));
         }

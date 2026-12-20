@@ -1,6 +1,6 @@
 # Real-world workflows and database jobs
 
-Use the console for 24 short workflows. Use the integration project for six enterprise jobs, six small-business jobs and a worker replacement exercise. Both compile against the source checkout. All business records, amounts, thresholds and actions are illustrative. These examples contain no customer data and contact no external business systems.
+Use the console for 24 short workflows. Use the integration project for six enterprise jobs, six small-business jobs and a worker replacement exercise. Both compile against the source checkout. For tests that combine these features under load, see [combined workflow journeys](real-world-journeys.md). All business records, amounts, thresholds and actions are illustrative. These examples contain no customer data and contact no external business systems.
 
 ## Run the series
 

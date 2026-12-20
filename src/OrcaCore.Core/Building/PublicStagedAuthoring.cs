@@ -841,7 +841,7 @@ internal static class AuthoringContracts
     private static WorkflowFailure Failure(string code, string message) =>
         Failure(new global::OrcaCore.Core.Execution.FiberFailure(code, message));
 
-    private static WorkflowFailure Failure(global::OrcaCore.Core.Execution.FiberFailure failure) =>
+    internal static WorkflowFailure Failure(global::OrcaCore.Core.Execution.FiberFailure failure) =>
         new(
             failure.Code,
             failure.Message,

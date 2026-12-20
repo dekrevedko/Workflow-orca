@@ -96,21 +96,21 @@ Run five more cases with two competing replacements per bank. Each case includes
 dotnet test tests/OrcaCore.Integration.Tests -c Release --filter "FullyQualifiedName~RecoverClearingAcrossAttemptDeadlines"
 ```
 
-The clock advances six minutes between worker waves. At slices 5 and 10 the test records each physical call's operation ID, policy attempt and worker wave. In the four backoff cases, one stop follows a rollback and the other follows a commit with a lost acknowledgement. Workers check that both banks have an outstanding four-second retry timer for attempt 2 before exiting. [CR-019](../specs/04-requirements-core-runtime.md#cr-019-stable-step-operation-identity) requires an expired attempt to consume its existing budget before any further dispatch.
+The clock advances six minutes between worker waves. At slices 5 and 10 the test records each physical call's operation ID, policy attempt and worker wave. RetryDelay and WorkflowDeadline stop while both banks have an outstanding four-second timer for attempt 2. A retry starts its timeout on admission, so time spent offline during backoff cannot expire that attempt. ExpiredRetry and ExhaustedRetry instead force the first call to fail and wait for both banks to enter attempt 2 before crashing. One stop follows a rollback and the other follows a commit with a lost acknowledgement. [CR-019](../specs/04-requirements-core-runtime.md#cr-019-stable-step-operation-identity) requires an expired attempt to consume its existing budget before any further dispatch.
 
 | Case | Boundary at worker exit | Expected recovery | Final payment rows across both banks |
 | --- | --- | --- | ---: |
 | ExpiredInFlight | Attempt 1 was executing with a one-minute timeout | Attempt 2 runs with the same operation ID | 32,000 |
 | RetryDelay | Attempt 2 was scheduled with a 15-minute timeout | Attempt 2 runs after the delay | 32,000 |
-| ExpiredRetry | Attempt 2 was scheduled with a one-minute timeout | Attempt 2 expires offline and the next physical call is attempt 3 | 32,000 |
-| ExhaustedRetry | Attempt 2 was scheduled and is the last allowed | The join reports both timed-out items and completes the remaining slices | 30,000 |
+| ExpiredRetry | Attempt 2 was running with a one-minute timeout | Attempt 2 expires offline and the next physical call is attempt 3 | 32,000 |
+| ExhaustedRetry | Attempt 2 was running and is the last allowed | The join reports both timed-out items and completes the remaining slices | 30,000 |
 | WorkflowDeadline | The second outage crosses a nine-minute workflow deadline | Both instances time out before any final-wave posting call | 20,000 |
 
 In `ExhaustedRetry` the SQL receipt and workflow outcome answer different questions. Slice 5 committed before the acknowledgement was lost. Slice 10 rolled back. Each bank therefore has 15 committed slices and 14 acknowledged successes. The test checks both item indices and timeout codes in `WhenAllOutcomes`. In `WorkflowDeadline`, slice 5 recovers on attempt 2, slice 10 commits, and no remaining slices may run.
 
-## Observed contract discrepancies
+## Historical contract discrepancies
 
-On baseline 232ead5b with .NET SDK 10.0.403 and PostgreSQL 17 Alpine, the complete 32-case run yielded 27 passes and five expected-behavior regressions in 59 seconds. Four are new issue reports; one independently reproduces an existing issue. Each red regression keeps its contract assertion so it can verify the eventual fix.
+On baseline 232ead5b with .NET SDK 10.0.403 and PostgreSQL 17 Alpine, the complete 32-case run yielded 27 passes and five expected-behavior regressions in 59 seconds. These regressions now run by default. The table records the original observations.
 
 | Regression | Observation | Issue |
 |---|---|---|
@@ -120,8 +120,8 @@ On baseline 232ead5b with .NET SDK 10.0.403 and PostgreSQL 17 Alpine, the comple
 | RollingBillingGenerationKeepsOriginalAbsoluteDeadline | Remained Waiting beyond the original deadline | [#101](https://github.com/dekrevedko/Workflow-orca/issues/101), independently reproduced |
 | ContinuationDrainDeadlineReleasesClaimedButUnenteredInvoiceImports | 15 and 20 distinct instance IDs retained claims across two runs; replacements completed 8 of 20 in each run | [#116](https://github.com/dekrevedko/Workflow-orca/issues/116) |
 
-The bounded-load runs passed for 24 and 96 postings. These executable regression cases retain their expected behavior assertions, including the currently failing ones.
+The bounded-load runs passed for 24 and 96 postings on that baseline. Later runs of ThreeWorkersConserveBalancesAcrossConcurrentSettlementBatches exposed a concurrent start race ([#88](https://github.com/dekrevedko/Workflow-orca/issues/88)). Both sizes run by default.
 
-The follow-up [resource lease and protected transaction catalogue](real-world-resource-leases.md) adds multi-pool admission, verified quarantine recovery, review and resize persistence, and management-read interleavings.
+The settlement deadlock test verifies the PostgreSQL deadlock, balances and receipts. [DR-035](../specs/16-requirements-durable-driver.md#dr-035-multi-host-scale-out-story) permits competing workers to execute the same attempt. The clearing tests verify the retry ordinal of the deadlock victim when there is a single worker per bank.
 
-The [recovery follow-up](real-world-recovery-followup.md) adds recurring lease failures, DAG recovery, typed payment resumes and ephemeral SQL settlement.
+See the [resource lease and protected transaction catalogue](real-world-resource-leases.md) for multi-pool admission, verified quarantine recovery and management reads. The [recovery follow-up](real-world-recovery-followup.md) covers lease deadlines, DAG recovery, typed payment resumes and ephemeral SQL settlement.

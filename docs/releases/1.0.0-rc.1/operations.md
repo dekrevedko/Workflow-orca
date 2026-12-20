@@ -44,8 +44,8 @@ poison notifications.
 **Passed for the RC1 library prerelease.** On December 14, 2026 the release
 owner accepted a disposable local deployment for this gate. There is no
 shared staging service for the library. This decision applies to the
-[optimized package hashes](optimized/SHA256SUMS) and leaves deployment
-approval and publication separate.
+[optimized package hashes](optimized/SHA256SUMS). RC1 was subsequently published;
+this local acceptance does not approve an actual deployment or a stable release.
 
 Two fresh Windows 11 host runs used the PostgreSQL 17.10 container and
 the six roles from the [reference drill](#reference-deployment-drills).
@@ -204,7 +204,7 @@ run restored the full schema and checked application state.
 
 ## Rebuilt RC1
 
-**Hold publication.** The [full-hour campaign](https://github.com/dekrevedko/Workflow-orca/actions/runs/49191914333) used the same [twelve replacement packages](rebuild/SHA256SUMS) from `c25899c8` on every machine. Both servers exceeded the 60-second restore-to-drain limit. Ubuntu and Windows 11 also missed the load targets. The [audited observations](rebuild/sustained.jsonl) include the short server repetitions, per-window throughput, nearest-rank latency, process memory, stop confirmations, backup hashes, restore times and final drain counts.
+**Historical hold on the superseded rebuild.** The [full-hour campaign](https://github.com/dekrevedko/Workflow-orca/actions/runs/49191914333) used the same [twelve replacement packages](rebuild/SHA256SUMS) from `c25899c8` on every machine. Both servers exceeded the 60-second restore-to-drain limit. Ubuntu and Windows 11 also missed the load targets. The [audited observations](rebuild/sustained.jsonl) include the short server repetitions, per-window throughput, nearest-rank latency, process memory, stop confirmations, backup hashes, restore times and final drain counts.
 
 | Host | Load time | Measured workflows | Passing windows | Lowest runs/s | Highest DAG p95 | Highest ordinary p95 | Restore to drain |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

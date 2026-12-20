@@ -14,6 +14,26 @@ namespace OrcaCore.Engine.Durable.Definitions;
 internal sealed class DurableDefinitionRegistry
 {
     private readonly ConcurrentDictionary<DurableDefinitionKey, RegisteredDefinition> definitions = [];
+    private volatile Action? installCatalog;
+    internal Action? InstallCatalog { init => installCatalog = value; }
+
+    // DAG admission and recovery can read the runtime registry before the host
+    // starts or a public handle is requested. The facade serializes installation.
+    // Keep the callback on failure so a lookup cannot see an unbound catalog.
+    private ConcurrentDictionary<DurableDefinitionKey, RegisteredDefinition> InstalledDefinitions
+    {
+        get
+        {
+            if (installCatalog is { } install)
+            {
+                install();
+                installCatalog = null;
+            }
+
+            return definitions;
+        }
+    }
+
     private readonly IServiceProvider? serviceProvider;
     private readonly int maxConcurrentExecutionPathsPerInstance = int.MaxValue;
     private readonly DurableStepThrottleCoordinator stepThrottles = new();
@@ -140,7 +160,7 @@ internal sealed class DurableDefinitionRegistry
         ArgumentNullException.ThrowIfNull(definitionVersion);
 
         var key = new DurableDefinitionKey(definitionId, definitionVersion);
-        if (!definitions.TryGetValue(key, out var registered))
+        if (!InstalledDefinitions.TryGetValue(key, out var registered))
         {
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
                 $"Workflow definition '{definitionId}' version '{definitionVersion}' is not registered.");
@@ -161,7 +181,7 @@ internal sealed class DurableDefinitionRegistry
     /// </summary>
     public IReadOnlyList<DurableRegisteredDefinition> List()
     {
-        return definitions
+        return InstalledDefinitions
             .Select(entry => new DurableRegisteredDefinition(
                 entry.Key.DefinitionId,
                 entry.Key.DefinitionVersion,
@@ -176,7 +196,7 @@ internal sealed class DurableDefinitionRegistry
         DefinitionVersion definitionVersion,
         string? planFingerprint = null)
     {
-        return definitions.TryGetValue(
+        return InstalledDefinitions.TryGetValue(
             new DurableDefinitionKey(definitionId, definitionVersion),
             out var registered) &&
             (planFingerprint is null || string.Equals(
@@ -188,10 +208,10 @@ internal sealed class DurableDefinitionRegistry
     }
 
     internal bool OwnsDefinition(DefinitionId definitionId) =>
-        definitions.Keys.Any(key => key.DefinitionId.Equals(definitionId));
+        InstalledDefinitions.Keys.Any(key => key.DefinitionId.Equals(definitionId));
 
     internal DurableDagDefinitionBinding? ResolveDagBinding(DefinitionId id, DefinitionVersion version) =>
-        definitions.TryGetValue(new(id, version), out var definition)
+        InstalledDefinitions.TryGetValue(new(id, version), out var definition)
             ? definition.DagBinding
             : null;
 
@@ -199,7 +219,7 @@ internal sealed class DurableDefinitionRegistry
         DefinitionId definitionId,
         DefinitionVersion definitionVersion)
     {
-        return definitions.TryGetValue(
+        return InstalledDefinitions.TryGetValue(
             new DurableDefinitionKey(definitionId, definitionVersion),
             out var registered)
             ? new DurableRegisteredDefinitionBinding(

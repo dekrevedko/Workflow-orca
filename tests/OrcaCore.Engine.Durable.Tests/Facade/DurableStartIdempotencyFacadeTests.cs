@@ -10,6 +10,66 @@ namespace OrcaCore.Engine.Durable.Tests.Facade;
 
 public sealed class DurableStartIdempotencyFacadeTests
 {
+    [Fact]
+    public async Task PumpParksAnOversizedFirstCheckpointOnceAndKeepsTheStartBinding()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var store = new InMemoryWorkflowProvider();
+        var calls = 0;
+        var workflow = Workflow.Durable<string>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(size => { calls++; return new string('x', size); }).End().Build();
+        var now = DateTimeOffset.UtcNow;
+        var input = DurableStartInput.Capture(3144773);
+        var start = await new DurableStartService(new DurableCommandProcessor(store)).StartOrGetAsync(
+            new StartOrGetRequest("oversize", workflow.DefinitionId, workflow.DefinitionVersion,
+                workflow.DefinitionFingerprint.Value, input.Fingerprint.Value, input.Payload, now), ct);
+
+        // Simulate loss of the submitting host immediately after durable acceptance.
+        for (var i = 0; i < 2; i++)
+        {
+            var processor = new DurableCommandProcessor(store);
+            var runtime = new DurableWorkflowRuntime(processor, new DurableDefinitionRegistry(), TimeProvider.System);
+            runtime.RegisterDefinition(workflow);
+            var pump = new DurableContinuationPump(store, runtime, processor);
+            await pump.PumpOnceAsync(new global::OrcaCore.Abstractions.Providers.OutboxClaimRequest(
+                20, now.AddMinutes(i + 1), TimeSpan.FromSeconds(30)), ct);
+            var events = await store.LoadTailAsync(new global::OrcaCore.Abstractions.Ids.WorkflowStreamId(start.InstanceId!),
+                global::OrcaCore.Abstractions.Ids.StreamVersion.Empty, ct);
+            var park = Assert.Single(events.OfType<global::OrcaCore.Abstractions.Durable.WorkflowParkedEvent>());
+            Assert.StartsWith("SFE-LIMIT-010", park.ErrorSummary);
+            Assert.Null(park.PositionStreamVersion);
+            Assert.Equal(1, park.FailedAttemptCount);
+            Assert.False((await store.LoadCheckpointAsync(start.InstanceId!, ct)).HasValue);
+            Assert.Equal(start.InstanceId, (await store.GetStartedAsync("oversize", ct)).Value.InstanceId);
+            Assert.Equal(1, calls);
+        }
+    }
+
+    [Fact]
+    public async Task MalformedTextCannotReserveOrMatchADurableStartKey()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var store = new InMemoryWorkflowProvider();
+        var workflow = Workflow.Durable<string>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(value => value).End().Build();
+        var first = CreateRegistry(store).Register(workflow).GetHandleOrThrow();
+        var key = StartIdempotencyKey.Create("text");
+        var malformedKey = StartIdempotencyKey.Create("text\uD800");
+        Assert.Throws<ArgumentException>(() => { _ = first.StartOrGetAsync("ok", malformedKey, ct); });
+        Assert.False((await store.GetStartedAsync(malformedKey.Value, ct)).HasValue);
+        await Assert.ThrowsAsync<NotSupportedException>(() => first.StartOrGetAsync("\uD800", key, ct).AsTask());
+        Assert.False((await store.GetStartedAsync(key.Value, ct)).HasValue);
+        var owner = (await first.StartOrGetAsync("\uFFFD", key, ct)).GetHandleOrThrow();
+        var second = CreateRegistry(store).Register(workflow).GetHandleOrThrow();
+        await Assert.ThrowsAsync<NotSupportedException>(() => second.StartOrGetAsync("\uDC00", key, ct).AsTask());
+        var replay = Assert.IsType<WorkflowStartResult<WorkflowInstanceHandle>.Accepted>(
+            await second.StartOrGetAsync("\uFFFD", key, ct));
+        Assert.True(replay.WasExisting);
+        Assert.Equal(owner.InstanceId, replay.Handle.InstanceId);
+        Assert.IsType<WorkflowStartResult<WorkflowInstanceHandle>.Conflict>(
+            await second.StartOrGetAsync("\uD83D\uDE00", key, ct));
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]

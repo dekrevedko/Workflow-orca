@@ -97,7 +97,7 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
         {
             var snapshot = await handle.GetSnapshotAsync(token);
             if (predicate(snapshot) || snapshot.CompletedAt is not null) return snapshot;
-            await Task.Delay(30, token);
+            await Task.Delay(TimeSpan.FromMilliseconds(30), TimeProvider.System, token);
         }
     }
 
@@ -387,7 +387,7 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
                     if (Interlocked.Increment(ref activeReaders) == size) readersReady.TrySetResult();
                 }
                 if (snapshot.CompletedAt is not null) return;
-                await Task.Delay(5, ct);
+                await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, ct);
             } while (true);
         }).ToArray();
         await readersReady.Task.WaitAsync(ct);
@@ -416,7 +416,7 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
         {
             if (!Block) return;
             if (Interlocked.Increment(ref entered) >= 8) EightEntered.TrySetResult();
-            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, token);
         }
     }
 
@@ -469,7 +469,7 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
             services.AddSingleton(new ImportGate()).AddTransient<SettleImport>());
         var peer = await replacement.AddAsync(ct);
         await replacement.AddAsync(ct);
-        await Task.Delay(TimeSpan.FromSeconds(5), ct);
+        await Task.Delay(TimeSpan.FromSeconds(5), TimeProvider.System, ct);
         var completed = 0;
         foreach (var invoice in invoices)
         {

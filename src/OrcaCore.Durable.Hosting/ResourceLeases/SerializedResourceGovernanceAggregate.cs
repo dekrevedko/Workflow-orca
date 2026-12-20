@@ -38,6 +38,12 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         ValidateAndCopyOptions(options);
     private int initialized;
 
+    // A single decoded snapshot per aggregate. Documents are private and updated
+    // by copy, never in place. The provider still selects and verifies every head.
+    private readonly Lock decodeGate = new();
+    private string? decodedChecksum;
+    private LoadedGovernanceState decodedState;
+
     internal async ValueTask InitializeAsync(CancellationToken cancellationToken = default)
     {
         for (var retry = 0; retry < MaxConflictRetries; retry++)
@@ -338,6 +344,42 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
 
     public Task<ResourcePoolReleaseResult> ReleaseAsync(ResourcePoolReleaseRequest request, CancellationToken cancellationToken) =>
         ReleaseAsync(request, null, cancellationToken);
+
+    async Task<bool> IScopedReservationCloser.CancelQueuedAsync(
+        ResourcePoolReleaseRequest request, LeaseProtectionToken token, CancellationToken cancellationToken)
+    {
+        await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+        var instance = request.HolderInstanceId;
+        var holder = request.HolderKey;
+        for (var retry = 0; retry < MaxConflictRetries; retry++)
+        {
+            var (version, state) = await LoadStateAsync(cancellationToken).ConfigureAwait(false);
+            // A promotion can win while the deadline worker is reading the queue.
+            // Never treat its grant as evidence of a never-entered body.
+            if (TicketsFor(state, instance, holder).Length != 0) return false;
+            var prior = state.ReleaseEvidence.SingleOrDefault(row => row.ProtectionToken == token.Value);
+            if (prior is not null)
+            {
+                if (prior.InstanceId != instance.ToString() || prior.HolderKey != holder)
+                    throw new InvalidOperationException("Queue cancellation receipt identifies another occurrence.");
+                return prior.ReleasedTickets.Length == 0;
+            }
+
+            var waiter = FindWaiter(state, instance, holder);
+            if (waiter is null || waiter.ProtectionToken != token.Value) return false;
+            var admissions = await ReadWaiterAdmissionsAsync(state, cancellationToken).ConfigureAwait(false);
+            if (!admissions.Tokens.Contains(token.Value)) return false;
+            var (next, _, granted) = ReleaseHolder(state, instance, holder, request.ReleasedAt,
+                null, admissions, version + 1, token.Value);
+            var checkpoints = admissions.ForPromotions(granted);
+            checkpoints[instance] = admissions.Versions[instance];
+            if (!await TryAppendAsync(version, "holder-released", next, cancellationToken, checkpoints)
+                    .ConfigureAwait(false)) continue;
+            QueuePromotions(admissions, granted);
+            return true;
+        }
+        throw SerializationFailure("queue cancellation");
+    }
 
     Task IScopedReservationCloser.CloseAsync(ResourcePoolReleaseRequest request, LeaseProtectionToken token,
         CancellationToken cancellationToken) => ReleaseAsync(request, token.Value, cancellationToken);
@@ -795,25 +837,131 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
 
         if (head.Record is null) return new(0, GovernanceDocument.Empty, null, ReadOnlyMemory<byte>.Empty);
 
-        var payload = head.Record.Payload;
+        lock (decodeGate)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (decodedState.Version == head.Version && decodedChecksum == head.Record.Checksum)
+                return decodedState;
+
+            // Do not use speculative poststates. Only fully validated reads may
+            // populate the cache, including the exact bytes used by legacy replay.
+            decodedState = DecodeState(head.Record);
+            decodedChecksum = head.Record.Checksum;
+            return decodedState;
+        }
+    }
+
+    // The append-only portion of a canonical v1 release array dominates large
+    // snapshots. Cache its exact JSON (without the brackets) and private objects.
+    // Replacements, purges, legacy spellings and different layouts use full JSON.
+    private sealed record History(ReleaseEvidenceDocument[] Entries, ReadOnlyMemory<byte> Bytes);
+    private History? history;
+    private static ReadOnlySpan<byte> HistoryStart => ",\"ReleaseEvidence\":["u8;
+    private static ReadOnlySpan<byte> HistoryEnd => "],\"ConfirmationBindings\":["u8;
+
+    private static GovernanceEnvelope ParseEnvelope(ReadOnlySpan<byte> payload) =>
+        JsonSerializer.Deserialize<GovernanceEnvelope>(payload, RecoveryJson)
+            ?? throw new JsonException("Empty governance envelope.");
+
+    private static GovernanceEnvelope? ReadWithHistory(ReadOnlyMemory<byte> payload, History prior, out History? next)
+    {
+        next = null;
+        var bytes = payload.Span;
+        var marker = bytes.IndexOf(HistoryStart);
+        if (marker < 0) return null;
+        var offset = marker + HistoryStart.Length;
+        if (!bytes[offset..].StartsWith(prior.Bytes.Span)) return null;
+        var end = offset + prior.Bytes.Length;
+        if (end == bytes.Length || bytes[end] is not ((byte)',' or (byte)']')) return null;
+        var appended = bytes[end] == (byte)',';
+        var suffix = bytes[(appended ? end + 1 : end)..];
+        var shortened = new byte[offset + suffix.Length];
+        bytes[..offset].CopyTo(shortened);
+        suffix.CopyTo(shortened.AsSpan(offset));
+
+        // Accept the shortcut only for the precise shape emitted by our writer.
+        // This also excludes duplicate/unknown properties, nested lookalikes
+        // and trailing commas. Always validate the reconstructed document below.
+        GovernanceEnvelope envelope;
+        try { envelope = ParseEnvelope(shortened); }
+        catch (JsonException) { return null; }
+        var tail = envelope.State.ReleaseEvidence;
+        if (appended != (tail.Length > 0) ||
+            !shortened.AsSpan().SequenceEqual(WriteEnvelope(envelope))) return null;
+        var close = suffix.IndexOf(HistoryEnd);
+        if (close < 0) return null;
+        ReleaseEvidenceDocument[] entries = appended ? [.. prior.Entries, .. tail] : prior.Entries;
+        next = new(entries, payload.Slice(offset, bytes.Length - suffix.Length + close - offset));
+        return envelope with { State = envelope.State with { ReleaseEvidence = entries } };
+    }
+
+    private static byte[] WriteEnvelope(GovernanceEnvelope value) =>
+        JsonSerializer.SerializeToUtf8Bytes(value);
+
+    private byte[] SerializeEnvelope(GovernanceEnvelope value)
+    {
+        History? prior;
+        lock (decodeGate) prior = history;
+        var entries = value.State.ReleaseEvidence;
+        if (prior is null || entries.Length < prior.Entries.Length)
+            return WriteEnvelope(value);
+        for (var i = 0; i < prior.Entries.Length; i++)
+            if (!ReferenceEquals(prior.Entries[i], entries[i]))
+                return WriteEnvelope(value);
+
+        var tail = entries[prior.Entries.Length..];
+        var shortened = WriteEnvelope(value with
+        {
+            State = value.State with { ReleaseEvidence = tail }
+        });
+        var marker = shortened.AsSpan().IndexOf(HistoryStart);
+        if (marker < 0) return WriteEnvelope(value);
+        var offset = marker + HistoryStart.Length;
+        var result = new byte[checked(shortened.Length + prior.Bytes.Length + (tail.Length == 0 ? 0 : 1))];
+        shortened.AsSpan(0, offset).CopyTo(result);
+        prior.Bytes.Span.CopyTo(result.AsSpan(offset));
+        var end = offset + prior.Bytes.Length;
+        if (tail.Length != 0) result[end++] = (byte)',';
+        shortened.AsSpan(offset).CopyTo(result.AsSpan(end));
+        return result;
+    }
+
+    private LoadedGovernanceState DecodeState(ResourceGovernanceRecord record)
+    {
+        var payload = record.Payload;
+        History? next = null;
         GovernanceEnvelope envelope;
         try
         {
-            envelope = JsonSerializer.Deserialize<GovernanceEnvelope>(payload.Span, RecoveryJson)
-                ?? throw new JsonException("Empty governance envelope.");
+            envelope = (history is null ? null : ReadWithHistory(payload, history, out next))
+                ?? ParseEnvelope(payload.Span);
         }
         catch (JsonException error)
         {
             throw new InvalidOperationException(
-                $"Unreadable resource governance record for partition '{head.PartitionId}' at version {head.Version}.", error);
+                $"Unreadable resource governance record for partition '{options.PartitionId}' at version {record.Sequence}.", error);
         }
 
         if (!string.Equals(envelope.Kind, StateCommitted, StringComparison.Ordinal))
             throw new InvalidOperationException($"Unknown durable resource-governance record '{envelope.Kind}'.");
 
         var validated = ValidateDocument(envelope.State);
-        ValidateProofPositions(validated, head.Version);
-        return new(head.Version, validated, envelope.Operation, payload);
+        ValidateProofPositions(validated, record.Sequence);
+        if (next is null && validated.ReleaseEvidence.Length >= 64)
+        {
+            // Derive the prefix only from our canonical writer. A legacy envelope
+            // may have different member order, escaping or optional fields.
+            var canonical = WriteEnvelope(envelope);
+            var marker = canonical.AsSpan().IndexOf(HistoryStart);
+            if (marker >= 0)
+            {
+                var offset = marker + HistoryStart.Length;
+                var length = canonical.AsSpan(offset).IndexOf(HistoryEnd);
+                if (length > 0) next = new(validated.ReleaseEvidence, canonical.AsMemory(offset, length));
+            }
+        }
+        history = next;
+        return new(record.Sequence, validated, envelope.Operation, payload);
     }
 
     private static DurableResourcePoolSnapshot ResizeReplaySnapshot(
@@ -929,9 +1077,9 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         return candidate;
     }
 
-    private static ResourceGovernanceRecord CreateRecord(long sequence, GovernanceEnvelope value)
+    private ResourceGovernanceRecord CreateRecord(long sequence, GovernanceEnvelope value)
     {
-        var payload = JsonSerializer.SerializeToUtf8Bytes(value);
+        var payload = SerializeEnvelope(value);
         var checksum = Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant();
         return ResourceGovernanceRecord.FromPersisted(
             sequence,

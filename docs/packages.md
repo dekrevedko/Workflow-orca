@@ -5,11 +5,9 @@ Use the [runnable samples](../samples/README.md) for ephemeral, durable, and DAG
 The [readiness notes](production-readiness.md) identify the published package surface, source
 qualification, and environment-specific deployment work.
 
-Version `0.1.0-preview.4` is on NuGet.org and authenticated GitHub Packages.
-The full release run enforced the 75% engine line-coverage gate and qualified
-the bounded ephemeral native recipe on the exact release packages.
-[NuGet.org](https://www.nuget.org/packages/OrcaCore.Engine.Ephemeral/0.1.0-preview.4) ·
-[GitHub release downloads](https://github.com/dekrevedko/Workflow-orca/releases/tag/v0.1.0-preview.4) · [Publication record](releases/0.1.0-preview.4/published-2026-12-05.md)
+Version `1.0.0-rc.1` is published as a prerelease on NuGet.org and GitHub Packages. The immutable GitHub release contains the optimized package assets and checksums. Stable 1.0.0 is pending. The exact RC1 packages passed the bounded ephemeral native recipe and the recorded library qualification.
+[NuGet.org](https://www.nuget.org/packages/OrcaCore.Engine.Ephemeral/1.0.0-rc.1) ·
+[GitHub release downloads](https://github.com/dekrevedko/Workflow-orca/releases/tag/v1.0.0-rc.1) · [RC1 evidence](releases/1.0.0-rc.1/README.md)
 
 PostgreSQL is the v1 production storage target. SQL Server is experimental.
 Both providers run the real-storage correctness suites.
@@ -19,7 +17,7 @@ Both providers run the real-storage correctness suites.
 Install the engine role you need directly from NuGet.org:
 
 ```powershell
-dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.4
+dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 1.0.0-rc.1
 ```
 
 The application contracts package `OrcaCore` and internal kernel are transitive dependencies.
@@ -28,9 +26,7 @@ For durable applications, reference `OrcaCore.Durable.Hosting` and the selected
 `OrcaCore.Providers.PostgreSql` or `OrcaCore.Providers.SqlServer` package at the same version.
 `OrcaCore.Providers.InMemory` is for development and testing.
 
-The release workflow verified all twelve public versions and their source
-metadata. An external consumer restored the packages exclusively from NuGet.org
-and ran the typed workflow, returning `42`. [Release workflow](https://github.com/dekrevedko/Workflow-orca/actions/runs/47593733696)
+Publication verified all twelve public package versions. A fresh consumer restored from NuGet.org and returned `42`. [NuGet.org verification](https://github.com/dekrevedko/Workflow-orca/actions/runs/49466710976/job/152277070587)
 
 ### Install from GitHub Packages
 
@@ -68,15 +64,11 @@ and restore the project:
 
 ```powershell
 $env:NuGetPackageSourceCredentials_github = "Username=YOUR_GITHUB_USERNAME;Password=$env:GH_PACKAGES_READ_TOKEN;ValidAuthenticationTypes=Basic"
-dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.4 --no-restore
+dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 1.0.0-rc.1 --no-restore
 dotnet restore YourProject.csproj --configfile NuGet.Config
 ```
 
-The release workflow verifies this route with a fresh package cache, checks that all
-twelve OrcaCore packages actually came from GitHub, and compares their downloaded
-SHA-256 hashes with the original release assets. Availability requires the
-`Publish and verify GitHub Packages` job to succeed. NuGet.org remains available
-without a GitHub credential.
+The [RC1 GitHub Packages verification](https://github.com/dekrevedko/Workflow-orca/actions/runs/49466796745/job/152284276776) restored the package inventory with a fresh cache and matched downloaded hashes to the release assets. NuGet.org remains available without a GitHub credential. NuGet.org adds a repository signature, so its archive hash differs from the release asset even when the original entries match.
 
 ### Install from GitHub release downloads
 
@@ -90,7 +82,7 @@ Register the extracted directory as a local NuGet source, then reference the des
 ```powershell
 # Replace the directory and version with those you downloaded.
 dotnet nuget add source C:\packages\OrcaCore --name OrcaCore-local
-dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.4
+dotnet add YourProject.csproj package OrcaCore.Engine.Ephemeral --version 1.0.0-rc.1
 ```
 
 GitHub release downloads work without a package-registry credential. They are a directory feed

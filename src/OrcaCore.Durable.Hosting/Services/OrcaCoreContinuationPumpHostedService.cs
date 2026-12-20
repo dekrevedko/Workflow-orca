@@ -19,10 +19,11 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
     IOptions<DurableHostedServiceOptions> options,
     TimeProvider timeProvider,
     ILogger<OrcaCoreContinuationPumpHostedService> logger,
-    ScopedReservationPromotionPump? promotionPump = null) : BackgroundService
+    ScopedReservationPromotionPump? promotionPump = null,
+    IHostApplicationLifetime? lifetime = null) : BackgroundService
 {
     /// <inheritdoc />
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task ExecuteAsync(CancellationToken serviceStop)
     {
         var value = options.Value;
         value.Validate();
@@ -32,6 +33,11 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
             logger,
             timeProvider);
 
+        // Start the budget when shutdown begins, even if other hosted
+        // services are still stopping. Keep the provider alive for cleanup.
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(
+            serviceStop, lifetime?.ApplicationStopping ?? CancellationToken.None);
+        var stoppingToken = stop.Token;
         using var drainCancellation = new CancellationTokenSource();
         ITimer? drainTimer = null;
         try

@@ -4,22 +4,22 @@
 
 **Typed workflows. Explicit durability. Your .NET host.**
 
-[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](global.json) [![Prerelease](https://img.shields.io/badge/release-0.1.0--preview.4-0078D4)](https://github.com/dekrevedko/Workflow-orca/releases/tag/v0.1.0-preview.4) [![Engine coverage gate](https://img.shields.io/badge/engine_coverage_gate-75%25-22863A)](docs/github-publishing-status.md) [![Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-59636E)](LICENSE)
+[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](global.json) [![Prerelease](https://img.shields.io/badge/release-1.0.0--rc.1-0078D4)](https://github.com/dekrevedko/Workflow-orca/releases/tag/v1.0.0-rc.1) [![Engine coverage gate](https://img.shields.io/badge/engine_coverage_gate-75%25-22863A)](docs/github-publishing-status.md) [![Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-59636E)](LICENSE)
 
 [Quick start](#use-in-another-project) · [Why OrcaCore](#why-orcacore) · [Comparison](#how-it-compares) · [Status](#current-status) · [Documentation](#documentation)
 
 </div>
 
 > [!NOTE]
-> **Road to RC1** · [Verification results](#road-to-rc1) · [Developer guide](docs/developers/README.md) · [Runnable examples](docs/developers/examples.md) · [GitHub wiki](https://github.com/dekrevedko/Workflow-orca/wiki) · [Offline wiki](docs/wiki/Home.md)
+> **RC1 available** · [Verification results](#road-to-rc1) · [Developer guide](docs/developers/README.md) · [Runnable examples](docs/developers/examples.md) · [GitHub wiki](https://github.com/dekrevedko/Workflow-orca/wiki) · [Offline wiki](docs/wiki/Home.md)
 >
-> Preview.4 is the latest published build. RC1 is in preparation.
+> Install **1.0.0-rc.1** for evaluation. [Stable 1.0 plans](docs/release-1.0.0-draft.md) · [Migration guide](docs/migration-to-1.0.md)
 
 Build workflow logic in C#, keep execution inside your application, and choose the lifetime
 your workload needs: **ephemeral** for process-local coordination, or **durable** with
 PostgreSQL for the v1 production storage target or experimental SQL Server for persisted execution and recovery.
 
-> **Available on NuGet.org** [v0.1.0-preview.4](https://www.nuget.org/packages/OrcaCore.Engine.Ephemeral/0.1.0-preview.4)
+> **Available on NuGet.org** [v1.0.0-rc.1](https://www.nuget.org/packages/OrcaCore.Engine.Ephemeral/1.0.0-rc.1)
 > ships twelve installable packages. See the [release status](#current-status) and
 > [readiness guide](docs/production-readiness.md) before adoption.
 
@@ -87,9 +87,9 @@ sources. The [coverage map](verification/engines/Coverage.md) explains the bound
 check. For example, native tests cover lane turnover during shutdown because Coyote
 cannot fully control that cancellation path.
 
-**Before RC1** · Review the [support matrix and API freeze](docs/v1-acceptance-checklist.md),
-then qualify the candidate packages on the target hosts. PostgreSQL 17 is the durable
-target. SQL Server remains experimental. The release results below apply to Preview.4.
+**RC1 qualification** · [Review the supported configurations](docs/v1-acceptance-checklist.md)
+and [package evidence](docs/releases/1.0.0-rc.1/README.md). PostgreSQL 17 is the durable
+target. SQL Server remains experimental. Each deployment needs its own access and alert checks.
 
 [Run the checks](verification/engines/README.md) · [Build a durable worker](docs/developers/durable.md) · [Track release readiness](docs/v1-acceptance-checklist.md)
 
@@ -134,21 +134,18 @@ designer, and broader lifecycle management are outside its current shipped surfa
 
 ## Current status
 
-**v0.1.0-preview.4** is the current prerelease for .NET 10. APIs, provider
-schemas, and persistence formats can change. [GitHub release](https://github.com/dekrevedko/Workflow-orca/releases/tag/v0.1.0-preview.4)
-
-Preview.4 ships the typed DAG run facade, durable checkpoint and lease fencing,
-bounded remote completion waits, value round-trip validation, and latest-state
-governance recovery. [Release notes](docs/releases/0.1.0-preview.4/release-notes.md)
+**[v1.0.0-rc.1](https://github.com/dekrevedko/Workflow-orca/releases/tag/v1.0.0-rc.1)** is the current prerelease for .NET 10.
+RC1 addresses a durable wait race and reduces PostgreSQL governance storage overhead.
+Start with a fresh schema and follow the [cutover and rollback guide](docs/migration-to-1.0.md).
 
 | Qualification | Result |
 |---|---|
-| Release source | [`97dcd79e`](https://github.com/dekrevedko/Workflow-orca/commit/97dcd79ef070f47d37ee8697458a3f59a7706772) |
-| Full release CI | Passed the 75% engine line-coverage gate, real provider tests, all 34 Task 8.10 criteria and both packed journeys |
-| Native ephemeral recipe | 392 cases passed on Windows Server 2025 and Ubuntu 24.04 x64, using the exact release packages |
-| Registry consumers | Each restored all twelve packages from its intended registry and returned `42` |
+| Release source | [`2445b284`](https://github.com/dekrevedko/Workflow-orca/commit/2445b2847fb98e89d832fc1c7d14eeeaada6b870) · [Twelve package hashes](docs/releases/1.0.0-rc.1/optimized/SHA256SUMS) |
+| [CI and native tests](https://github.com/dekrevedko/Workflow-orca/actions/runs/49220946989) | Both packaged journeys, all 34 acceptance criteria and 392 ephemeral native cases passed |
+| [PostgreSQL 17](docs/releases/1.0.0-rc.1/operations.md#optimized-rc1-qualification) | 312 sustained windows and 20 worker-loss trials passed on the reference setup |
+| Registry consumers | [NuGet.org](https://github.com/dekrevedko/Workflow-orca/actions/runs/49466710976/job/152277070587) and [GitHub Packages](https://github.com/dekrevedko/Workflow-orca/actions/runs/49466796745/job/152284276776) each restored all twelve packages and returned `42` |
 
-[Release workflow](https://github.com/dekrevedko/Workflow-orca/actions/runs/47593733696) · [Exact package and registry verification](docs/releases/0.1.0-preview.4/published-2026-12-05.md) ·
+[RC1 evidence and limits](docs/releases/1.0.0-rc.1/README.md) ·
 [Readiness and deployment scope](docs/production-readiness.md)
 
 ## Use in another project
@@ -156,7 +153,7 @@ governance recovery. [Release notes](docs/releases/0.1.0-preview.4/release-notes
 Install directly from NuGet.org in a .NET 10 project:
 
 ```powershell
-dotnet add ./YourProject.csproj package OrcaCore.Engine.Ephemeral --version 0.1.0-preview.4
+dotnet add ./YourProject.csproj package OrcaCore.Engine.Ephemeral --version 1.0.0-rc.1
 ```
 
 Replace `./YourProject.csproj` with your project path. For durable applications, reference
@@ -249,6 +246,6 @@ exceptions in `WorkflowOutputUnavailableException.InnerException`, and passive
 explains when per-instance settlement allows resource disposal and when a
 host-wide join is required.
 
-Preview.4 includes these APIs. The selected ephemeral recipe passed 392 cases
+RC1 includes these APIs. The selected ephemeral recipe passed 392 cases
 across Windows Server 2025 and Ubuntu 24.04 x64 in JIT, full trimming and Native
-AOT on the exact release packages. [Release qualification](docs/releases/0.1.0-preview.4/published-2026-12-05.md)
+AOT on the exact release packages. [Release qualification](docs/releases/1.0.0-rc.1/README.md#optimized-rc1)

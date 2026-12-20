@@ -260,8 +260,8 @@ internal sealed class DurableWorkflowAggregate
     internal DurableDecision DecideStepCompleted(DurableStepCompletedCommand command) =>
         DurableLifecycleCommandHandler.Handle(this, command);
 
-    internal DurableDecision DecideContinueAsNew(ContinueAsNewCommand command) =>
-        DurableLifecycleCommandHandler.Handle(this, command);
+    internal DurableDecision DecideContinueAsNew(ContinueAsNewCommand command, WaitId? consumedWaitId = null) =>
+        DurableLifecycleCommandHandler.Handle(this, command, consumedWaitId);
 
     internal DurableDecision DecideStepFailed(DurableStepFailedCommand command) =>
         DurableLifecycleCommandHandler.Handle(this, command);
@@ -434,11 +434,11 @@ internal sealed class DurableWorkflowAggregate
     }
 
     /// <summary>
-    /// Creates the empty runtime-state baseline used by continue-as-new.
+    /// Carries instance timers across the generation boundary after replay.
     /// </summary>
     internal WorkflowRuntimeCheckpointState ToContinueAsNewCheckpointRuntimeState()
     {
-        return new WorkflowRuntimeCheckpointState { CreatedAt = CreatedAt, UpdatedAt = UpdatedAt };
+        return ToCheckpointRuntimeState();
     }
 
     private ProjectionWorkflowInstanceSnapshot? ToInstanceSnapshot()

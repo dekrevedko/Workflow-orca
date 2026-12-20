@@ -1,0 +1,49 @@
+{
+  "pr": 121,
+  "harness": "869a236295ea0df78ac75bb58d406a46d369d06d",
+  "knownGapsEnabled": true,
+  "results": [
+    {
+      "runtime": "c157730db8fbe093ad4b3e4a0e611c649a93c745",
+      "suite": "unmodified",
+      "sha256": "6c75a515f3073f4118ff2b8b43dcbe2027b0815a99fa684bb149e329af99e6b4",
+      "notExecuted": [
+        "OrcaCore.Integration.Tests.RealWorld.LoadRecoveryExamples.InvoiceBatchesFinishAfterAWorkerVanishesMidRun"
+      ],
+      "passed": 116,
+      "failed": [
+        "OrcaCore.Integration.Tests.RealWorld.KnownContractGaps.OrderLinesWrittenAsTuplesKeepTheirValues",
+        "OrcaCore.Integration.Tests.RealWorld.KnownContractGaps.RecallReachesEveryJobAlreadyWaitingForIt",
+        "OrcaCore.Integration.Tests.RealWorld.PaymentRecoveryExamples.ContinuationDrainDeadlineReleasesClaimedButUnenteredInvoiceImports"
+      ]
+    },
+    {
+      "runtime": "70a460c532c099352528375f934f94572050c9df",
+      "suite": "unmodified",
+      "sha256": "ff8fed889d5ef834f5fe7c21e444f17f3c14a135807ac5a0fb82ad6457ad2de8",
+      "notExecuted": [
+        "OrcaCore.Integration.Tests.RealWorld.LoadRecoveryExamples.InvoiceBatchesFinishAfterAWorkerVanishesMidRun"
+      ],
+      "passed": 117,
+      "failed": [
+        "OrcaCore.Integration.Tests.RealWorld.KnownContractGaps.OrderLinesWrittenAsTuplesKeepTheirValues",
+        "OrcaCore.Integration.Tests.RealWorld.KnownContractGaps.RecallReachesEveryJobAlreadyWaitingForIt"
+      ]
+    },
+    {
+      "runtime": "70a460c532c099352528375f934f94572050c9df",
+      "suite": "adapted",
+      "sha256": "109e94a3bd734351b2ae802a4dedca596e90c0e7062f872df7a3faaad79cc2cb",
+      "notExecuted": [],
+      "passed": 2,
+      "failed": []
+    }
+  ],
+  "explicit": {
+    "sha256": "7173fe14ae0fb59b6b1805a792c27211e19ef456baa9dc17ce4c0a3ff191940d",
+    "name": "OrcaCore.Integration.Tests.RealWorld.LoadRecoveryExamples.InvoiceBatchesFinishAfterAWorkerVanishesMidRun",
+    "seconds": 317.8607869,
+    "result": "passed",
+    "runtime": "70a460c532c099352528375f934f94572050c9df"
+  }
+}

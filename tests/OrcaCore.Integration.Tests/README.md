@@ -36,7 +36,9 @@ small-business transactions and worker replacement](../../docs/developers/real-w
 The database jobs use disposable PostgreSQL 17 containers. To select only the
 console workflows, use `--filter "FullyQualifiedName~RealWorld.WorkflowExamplesTests"`.
 
-The [durable recovery and contention suite](../../docs/developers/real-world-recovery.md) adds real transaction faults, timer and outbox handoffs, retry recovery, and multi-worker load. Its focused run includes tracked red regression tests. The [resource lease and protected transaction suite](../../docs/developers/real-world-resource-leases.md) extends this with atomic multi-pool reservations, long protected SQL transactions, trusted recovery, and consistent management reads.
+The [durable recovery and contention suite](../../docs/developers/real-world-recovery.md) covers transaction faults, timer and outbox handoffs, retry recovery, and multi-worker load. The [resource lease suite](../../docs/developers/real-world-resource-leases.md) adds atomic multi-pool reservations, protected SQL transactions, verified recovery and consistent management reads.
+
+The [combined journeys](../../docs/developers/real-world-journeys.md) cover events, load, in-process work and DAG runs. Issue regressions run by default except for the [#77](https://github.com/dekrevedko/Workflow-orca/issues/77) load reproduction without intervention. Set `ORCACORE_RUN_KNOWN_GAPS=1` to include that case. The worker-loss exercise and the clearing child process have separate explicit entry points.
 
 ## Recoverable provisional sources
 

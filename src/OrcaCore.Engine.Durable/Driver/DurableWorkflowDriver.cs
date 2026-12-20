@@ -2,6 +2,7 @@ using System.Diagnostics;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Core.Execution;
 using OrcaCore.Engine.Durable.Aggregates;
 using OrcaCore.Engine.Durable.Execution;
 
@@ -48,6 +49,7 @@ internal sealed class DurableWorkflowDriver(
         DurableDriveFailureCursor? failureCursor,
         CancellationToken cancellationToken)
     {
+        failureCursor ??= new DurableDriveFailureCursor();
         var conflictRetries = 0;
         DurableLoadedExecutionState? previousUnreconciled = null;
         while (true)
@@ -58,7 +60,7 @@ internal sealed class DurableWorkflowDriver(
             var checkpointOption = loaded.Checkpoint;
             var aggregate = loaded.Aggregate;
             if (!loaded.NeedsPositionReload)
-                failureCursor?.Observe(aggregate.StreamVersion);
+                failureCursor.Observe(aggregate.StreamVersion);
             if (aggregate.Status is null)
             {
                 return new DurableSegmentResult(
@@ -77,7 +79,7 @@ internal sealed class DurableWorkflowDriver(
 
             if (aggregate.Status == WorkflowStatus.CancellationRequested)
             {
-                if (processor.HasRunningStep(instanceId))
+                if (await processor.HasRunningStepAsync(instanceId, cancellationToken).ConfigureAwait(false))
                 {
                     // The persisted request owns the logical race, but cooperative user code
                     // still has the physical step. Keep the continuation claim retryable.
@@ -136,21 +138,17 @@ internal sealed class DurableWorkflowDriver(
             var executor = ResolveExecutor(aggregate, checkpointOption);
             if (executor is null)
             {
-                // Opportunistic drives (start-or-get, event delivery on kernel-level flows) skip
-                // instances whose definition is not driver-registered — the kernel command surface
-                // stays usable directly. Required advancement (a claimed continuation) parks
-                // instead, per DR-016/DR-AC-009 — but only instances the driver demonstrably
-                // owns (an envelope checkpoint exists). Instances advanced purely through kernel
-                // commands also produce continuation records; parking those would break direct
-                // kernel usage, so their claims resolve as no-ops.
-                var driverOwned = checkpointOption.HasValue &&
-                    checkpointOption.Value.ContentType == DurableExecutionEnvelopeV2.ContentType;
+                // A worker without this exact version has no authority to consume its
+                // continuation. Keep the claim retryable even before the first checkpoint.
+                // A locally registered, incompatible fingerprint remains a binding failure.
+                var driverOwned = aggregate.StartInputPayload is not null ||
+                    (checkpointOption.HasValue && checkpointOption.Value.ContentType == DurableExecutionEnvelopeV2.ContentType);
                 if (mode == DurableDriveMode.Opportunistic || !driverOwned)
-                {
-                    return new DurableSegmentResult(
-                        DurableSegmentOutcome.Suspended,
-                        VersionBindingSummary(aggregate, checkpointOption));
-                }
+                    return DurableSegmentResult.Suspended;
+                if (aggregate.DefinitionId is { } id && aggregate.DefinitionVersion is { } version &&
+                    catalog.Resolve(id, version) is null)
+                    return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
+                        "This worker does not have the requested definition version.", CommittedProgress: false);
 
                 await ParkVersionBindingAsync(aggregate, instanceId, checkpointOption, cancellationToken)
                     .ConfigureAwait(false);
@@ -192,10 +190,34 @@ internal sealed class DurableWorkflowDriver(
                 processor,
                 serializer,
                 timeProvider,
-                budget,
+                mode switch
+                {
+                    DurableDriveMode.RequiredShared => budget.ForSharedTurn(),
+                    DurableDriveMode.ImmediateDispatch => budget.ForSharedTurn() with { MaxCommandsPerSegment = 1 },
+                    _ => budget
+                },
                 failureCursor);
             var segmentElapsed = Stopwatch.StartNew();
-            var result = await executor.RunSegmentAsync(context, cancellationToken).ConfigureAwait(false);
+            DurableSegmentResult result;
+            try
+            {
+                result = await executor.RunSegmentAsync(context, cancellationToken).ConfigureAwait(false);
+            }
+            catch (StructuredExecutionLimitException error) when (
+                error.Code == StructuredExecutionLimitCodes.SerializedEnvelopeExceeded)
+            {
+                // The start already owns its key. Retrying an oversized checkpoint can
+                // re-enter user work. Preserve the last successful checkpoint and park
+                // only if the stream is still at this driver's last observed commit.
+                var checkpoint = await processor.EventStore.LoadCheckpointAsync(instanceId, cancellationToken)
+                    .ConfigureAwait(false);
+                var parked = await ParkAsync(instanceId, DurableParkReason.Poison,
+                    $"{error.Code}: {error.Message}", checkpoint.HasValue ? checkpoint.Value.StreamVersion : null,
+                    failureCursor.ObservedThrough!.Value, cancellationToken).ConfigureAwait(false);
+                result = parked.Outcome == DurableCommandOutcome.Committed
+                    ? new DurableSegmentResult(DurableSegmentOutcome.Parked, error.Message)
+                    : new DurableSegmentResult(DurableSegmentOutcome.Conflict, parked.Message);
+            }
             segmentElapsed.Stop();
             await ObserveSegmentAsync(aggregate, result, segmentElapsed.Elapsed, cancellationToken)
                 .ConfigureAwait(false);

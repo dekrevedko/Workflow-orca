@@ -113,7 +113,7 @@ public sealed class ResourceLeaseRecoveryExamples : IAsyncLifetime
             var snapshots = await Leases(host, budget.Token);
             var found = snapshots.SingleOrDefault(lease => lease.InstanceId.Equals(id) && predicate(lease));
             if (found is not null) return found;
-            await Task.Delay(40, budget.Token);
+            await Task.Delay(TimeSpan.FromMilliseconds(40), TimeProvider.System, budget.Token);
         }
     }
 
@@ -141,7 +141,7 @@ public sealed class ResourceLeaseRecoveryExamples : IAsyncLifetime
         {
             var snapshot = await handle.GetSnapshotAsync(budget.Token);
             if (snapshot.CompletedAt is not null) return snapshot;
-            await Task.Delay(40, budget.Token);
+            await Task.Delay(TimeSpan.FromMilliseconds(40), TimeProvider.System, budget.Token);
         }
     }
 
@@ -291,7 +291,7 @@ public sealed class ResourceLeaseRecoveryExamples : IAsyncLifetime
         var crane = Assert.Single(lease.Tickets, t => t.Pool.Equals(Crane));
         Assert.True(press.ReviewDeadline < crane.ReviewDeadline);
         await cluster.RemoveAsync(first);
-        await Task.Delay(350, ct);
+        await Task.Delay(TimeSpan.FromMilliseconds(350), TimeProvider.System, ct);
         var second = await cluster.AddAsync(ct);
         var remote = await cluster.ReopenAsync(second, machine.InstanceId, ct);
         var marked = await WaitForLease(second, machine.InstanceId,
@@ -459,7 +459,7 @@ public sealed class ResourceLeaseRecoveryExamples : IAsyncLifetime
         {
             var correlation = $"four-pallets-{i}";
             while (!(await instance.GetSnapshotAsync(ct)).ActiveWaits.Any(wait => wait.CorrelationId.Value == correlation))
-                await Task.Delay(40, ct);
+                await Task.Delay(TimeSpan.FromMilliseconds(40), TimeProvider.System, ct);
             var lease = await Held(peer, instance.InstanceId, ct);
             tokens.Add(lease.ProtectionToken);
             if (i == 1)
@@ -543,7 +543,7 @@ public sealed class ResourceLeaseRecoveryExamples : IAsyncLifetime
         Assert.Empty(waiting.Tickets);
         var until = DateTimeOffset.UtcNow.AddSeconds(4);
         while (journal.Unprotected.IsEmpty && DateTimeOffset.UtcNow < until)
-            await Task.Delay(50, ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, ct);
         Assert.Contains("large-load", journal.Unprotected);
         Assert.Empty(journal.Posts);
         await Management(second).ResizeAsync(Press, 2, ResourcePoolOperationId.Create("parallel-resize"), ct);
@@ -581,13 +581,13 @@ public sealed class ResourceLeaseRecoveryExamples : IAsyncLifetime
         var instance = await cluster.StartAsync(first, new("parallel-order", 1, 1), "parallel-order", ct);
         var until = DateTimeOffset.UtcNow.AddSeconds(8);
         while ((await instance.GetSnapshotAsync(ct)).ActiveWaits.Count != 2 && DateTimeOffset.UtcNow < until)
-            await Task.Delay(40, ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(40), TimeProvider.System, ct);
         var both = (await Leases(second, ct)).Where(lease => lease.InstanceId.Equals(instance.InstanceId)).ToArray();
         Assert.Equal(2, both.Length);
         var crane = Assert.Single(both, lease => lease.Tickets.Any(t => t.Pool.Equals(Crane)));
         until = DateTimeOffset.UtcNow.AddSeconds(9);
         while ((await Management(second).GetAsync(Press, ct)).ReservedUnits != 0 && DateTimeOffset.UtcNow < until)
-            await Task.Delay(50, ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, ct);
         await AssertPool(second, Press, 1, 0, 0, 0, ct);
         await AssertPool(second, Crane, 1, 1, 0, 0, ct);
         var stillHeld = await Diagnostics(second).GetAsync(crane.ProtectionToken, ct);
@@ -674,7 +674,7 @@ public sealed class ResourceLeaseRecoveryExamples : IAsyncLifetime
                     await AssertPool(second, Crane, 1, 0, 0, 1, ct);
                     break;
                 }
-                await Task.Delay(30, ct);
+                await Task.Delay(TimeSpan.FromMilliseconds(30), TimeProvider.System, ct);
             }
         }
         finally { await transaction.RollbackAsync(CancellationToken.None); }

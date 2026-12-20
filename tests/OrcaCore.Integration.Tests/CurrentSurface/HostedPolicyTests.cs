@@ -1,0 +1,158 @@
+using System.Reflection;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using OrcaCore.Abstractions.Providers;
+using OrcaCore.Hosting;
+using OrcaCore.Durable.Hosting;
+using OrcaCore.Provider.Abstractions;
+using OrcaCore.Providers.InMemory;
+
+namespace OrcaCore.Integration.Tests.CurrentSurface;
+
+public sealed class HostedPolicyTests
+{
+    [Fact]
+    public async Task Issue126_RegisteredWorkersUseFixedClaimAndRecoveryPolicy()
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        var ct = limit.Token;
+        var continuation = new TaskCompletionSource<OutboxClaimRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timer = new TaskCompletionSource<TimerClaimRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sweep = new TaskCompletionSource<WorkflowOperatorStatisticsRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var builder = Host.CreateEmptyApplicationBuilder(null);
+        builder.Services.AddOrcaCoreInMemoryDurableProvider();
+        Observe<IWorkflowOutboxStore>(builder.Services, request =>
+        {
+            if (request is OutboxClaimRequest claim && claim.KindSelector?.Include?.Contains(OutboxKinds.Continue) == true)
+                continuation.TrySetResult(claim);
+        });
+        Observe<ITimerScheduler>(builder.Services, request =>
+        {
+            if (request is TimerClaimRequest claim) timer.TrySetResult(claim);
+        });
+        Observe<IWorkflowOperationalStore>(builder.Services, request =>
+        {
+            if (request is WorkflowOperatorStatisticsRequest statistics) sweep.TrySetResult(statistics);
+        });
+        var invalid = new DurableEngineHostOptions
+        {
+            StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 0, StepThrottles = [] },
+            ResourcePools = DurableTestHosts.CreateOptions().ResourcePools
+        };
+        Assert.Throws<ArgumentOutOfRangeException>(() => builder.Services.AddOrcaCoreDurableEngine(invalid));
+        builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions());
+        using var host = builder.Build();
+        await host.StartAsync(ct);
+        try
+        {
+            var batch = await continuation.Task.WaitAsync(ct);
+            var due = await timer.Task.WaitAsync(ct);
+            var statistics = await sweep.Task.WaitAsync(ct);
+            Assert.Equal(100, batch.MaxCount);
+            Assert.Equal(TimeSpan.FromMinutes(5), batch.LeaseDuration);
+            Assert.Equal(100, due.MaxCount);
+            Assert.Equal(TimeSpan.FromMinutes(5), due.LeaseDuration);
+            Assert.Equal(TimeSpan.FromMinutes(5), statistics.StuckThreshold);
+        }
+        finally
+        {
+            await host.StopAsync(ct);
+        }
+    }
+
+    [Fact]
+    public async Task Issue126_EightInstancesCanAdvanceInOnePumpDespiteSmallerPerInstanceLimit()
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        var ct = limit.Token;
+        var ready = WorkflowEventContract<int>.Create(EventName.Create("ready"), EventContractVersion.Initial);
+        var barrier = new BarrierStep();
+        var builder = Host.CreateEmptyApplicationBuilder(null);
+        builder.Services.AddSingleton(barrier);
+        builder.Services.AddOrcaCoreInMemoryDurableProvider();
+        var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(x => x).Wait(ready, s => CorrelationId.Create($"job-{s.Value}")).Then<BarrierStep>().End(s => s.Value).Build();
+        var options = DurableTestHosts.CreateOptions();
+        Assert.Equal(2, options.StructuredExecution.MaxConcurrentExecutionPathsPerInstance);
+        builder.Services.AddOrcaCoreDurableEngine(options).AddWorkflow(flow);
+        using var host = builder.Build();
+        var handle = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
+        // Queue all nine resumptions before starting the worker, so one claim contains them all.
+        var callback = new ServiceCollection();
+        callback.AddSingleton(host.Services.GetRequiredService<IDurableProviderRole>());
+        callback.AddSingleton(host.Services.GetRequiredService<IWorkflowEventStore>());
+        callback.AddSingleton(host.Services.GetRequiredService<IWorkflowProjectionStore>());
+        callback.AddSingleton(host.Services.GetRequiredService<IWorkflowInboxStore>());
+        callback.AddOrcaCoreDurableEventIngress();
+        using var ingress = callback.BuildServiceProvider();
+        var events = ingress.GetRequiredService<IWorkflowEventIngress>();
+        var outputs = new List<Task<int>>();
+        for (var n = 0; n < 9; n++)
+        {
+            var instance = (await handle.StartOrGetAsync(n, StartIdempotencyKey.Create($"job-{n}"), ct)).GetHandleOrThrow();
+            var message = WorkflowInboundEvent<int>.Create(ready, EventId.Create($"resume-{n}"),
+                CorrelationId.Create($"job-{n}"), null, TimeProvider.System.GetUtcNow(), new WorkflowEventRoute.Direct(instance.InstanceId), n);
+            Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await events.AcceptAsync(message, ct));
+            outputs.Add(instance.WaitForOutputAsync(ct).AsTask());
+        }
+        await host.StartAsync(ct);
+        try
+        {
+            await barrier.EightEntered.Task.WaitAsync(ct);
+            barrier.Resume.TrySetResult();
+            Assert.Equal(Enumerable.Range(0, 9), await Task.WhenAll(outputs).WaitAsync(ct));
+            Assert.Equal(8, barrier.Peak);
+        }
+        finally
+        {
+            barrier.Resume.TrySetResult();
+            await host.StopAsync(ct);
+        }
+    }
+
+    private sealed class BarrierStep : IStep<int>
+    {
+        private int active;
+        public int Peak { get; private set; }
+        public TaskCompletionSource EightEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public async ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken token)
+        {
+            lock (EightEntered)
+            {
+                Peak = Math.Max(Peak, ++active);
+                if (active == 8) EightEntered.TrySetResult();
+            }
+            try { await Resume.Task.WaitAsync(token); }
+            finally { lock (EightEntered) active--; }
+            return new StepResult.Completed();
+        }
+    }
+
+    // Observe the provider requests from actual workers without reaching into internal options.
+    private static void Observe<T>(IServiceCollection services, Action<object?> observe) where T : class
+    {
+        var factory = services.Single(d => d.ServiceType == typeof(T)).ImplementationFactory!;
+        services.AddSingleton<T>(provider =>
+        {
+            var instance = DispatchProxy.Create<T, RequestObserver>();
+            var proxy = (RequestObserver)(object)instance;
+            proxy.Target = factory(provider);
+            proxy.Observe = observe;
+            return instance;
+        });
+    }
+
+    public class RequestObserver : DispatchProxy
+    {
+        internal object Target { get; set; } = null!;
+        internal Action<object?> Observe { get; set; } = null!;
+        protected override object? Invoke(MethodInfo? method, object?[]? args)
+        {
+            if (args is { Length: > 0 }) Observe(args[0]);
+            return method!.Invoke(Target, args);
+        }
+    }
+}

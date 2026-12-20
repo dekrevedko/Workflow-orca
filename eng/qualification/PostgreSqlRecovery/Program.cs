@@ -86,8 +86,8 @@ try
         var c = (await host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(publication.Reference)
             .StartOrGetAsync(43, StartIdempotencyKey.Create("p07-c"), token)).GetHandleOrThrow();
         result = new { A = a.InstanceId.Value.ToString(), B = b.InstanceId.Value.ToString(), C = c.InstanceId.Value.ToString(),
-            ResourceDefinition = resource.DefinitionId, ResourceFingerprint = resource.DefinitionFingerprint,
-            PublicationDefinition = publication.DefinitionId, PublicationFingerprint = publication.DefinitionFingerprint };
+            ResourceDefinition = resource.DefinitionId, ResourceVersion = resource.DefinitionVersion, ResourceFingerprint = resource.DefinitionFingerprint,
+            PublicationDefinition = publication.DefinitionId, PublicationVersion = publication.DefinitionVersion, PublicationFingerprint = publication.DefinitionFingerprint };
         Proof.Emit("seed", result);
     }
     if (settings.Role == "ingress")

@@ -37,7 +37,10 @@ Run from the repository root. The runner writes the checked inputs, per-profile 
 ## SQL restart schedules
 
 Two independent durable engine hosts use the same database in the seed process. Driver A prepares
-a successful result at ordinal 1. Driver B reads the expired attempt and prepares its timeout.
+a successful result at ordinal 1. Once its append reaches the test gate, the PostgreSQL
+scenario disconnects the specific activity session holding the attempt. This simulates a
+lost owner with a write already in transit. Driver B can then acquire the execution lock,
+read the expired attempt and prepare its timeout. SQL Server uses the same append gates.
 The test holds both writes at the provider boundary, verifies their expected stream versions
 match, lets the chosen winner commit, then submits the loser to the real SQL store. The loser
 must receive the expected-version conflict. A controller kills the seed process and launches a

@@ -2,7 +2,7 @@
 
 **Start a workflow → coordinate work → operate the host**
 
-Choose a path by what your application needs to survive. The examples run from a source checkout with the [.NET SDK selected by the repo](../../global.json). To consume published packages, follow the [installation guide](../../README.md#use-in-another-project).
+Choose a path by what your application needs to survive. The examples run from a source checkout with the [.NET SDK selected by the repo](../../global.json). To consume published packages, follow the [installation guide](../packages.md#install-in-another-project). RC1 is published as a prerelease; stable 1.0.0 is pending.
 
 | I want to… | Start here | Check your result |
 | --- | --- | --- |
@@ -22,6 +22,6 @@ Choose a path by what your application needs to survive. The examples run from a
 
 ## Follow the release
 
-See the [published package record](../github-publishing-status.md), [RC1 progress](../../README.md#road-to-rc1) and [1.0 acceptance checklist](../v1-acceptance-checklist.md). The wiki follows the source tree. For behavior at a particular release, use that tag's documentation.
+See the [published package record](../github-publishing-status.md), [RC1 qualification](../releases/1.0.0-rc.1/README.md) and [1.0 acceptance checklist](../v1-acceptance-checklist.md). This file is a source draft for the wiki; it does not publish or synchronize the remote wiki. For behavior at a particular release, use that tag's documentation.
 
 [Documentation map](../README.md) · [Examples](../developers/examples.md) · [Troubleshooting](Troubleshooting.md) · [Verification](Verification.md)

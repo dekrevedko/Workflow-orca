@@ -168,7 +168,7 @@ internal static class OrcaCoreDurableDiagnostics
         CommandDuration.Record(observation.Duration.TotalSeconds, tags);
         if (observation.InboxDuplicate)
         {
-            InboxDuplicates.Add(1, ModeTags());
+            RecordInboxDuplicate();
         }
 
         if (observation.ProviderCommitAttempted)
@@ -227,6 +227,12 @@ internal static class OrcaCoreDurableDiagnostics
             }
 
         }
+    }
+
+    internal static void RecordInboxDuplicate()
+    {
+        try { InboxDuplicates.Add(1, ModeTags()); }
+        catch (Exception) { /* Observers cannot change the inbox acceptance result. */ }
     }
 
     internal static void RecordRegistrationConflict() =>

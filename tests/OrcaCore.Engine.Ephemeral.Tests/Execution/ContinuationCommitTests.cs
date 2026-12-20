@@ -122,7 +122,14 @@ public sealed class ContinuationCommitTests
     public async Task PrecommitTimerRollback_ReleasesOnlyDiscardedRegistrations(string kind)
     {
         var clock = new FakeTimeProvider(Now);
-        await using var host = new Host(clock);
+        using var gateClock = new HostGateClock(clock);
+        var fault = new PrecommitFaultClock(gateClock);
+        await using var host = new Host(fault);
+        var retryDispatching = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        gateClock.BeforeChange = delay =>
+        {
+            if (delay == TimeSpan.FromMilliseconds(100)) retryDispatching.TrySetResult(host.Engine.IsTimerDispatching);
+        };
         var firstThrow = Signal();
         var retried = Signal();
         var parkedAgain = Signal();
@@ -133,10 +140,11 @@ public sealed class ContinuationCommitTests
             if (Interlocked.Increment(ref attempts) == 1)
             {
                 firstThrow.TrySetResult();
-                throw new InvalidOperationException("precommit timer selector");
+                fault.FailNextRead();
+                return true;
             }
             retried.TrySetResult();
-            return true;
+            return false;
         }
         var root = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(role => new State { Role = role }).Then<RollbackEntryStep>();
@@ -147,7 +155,7 @@ public sealed class ContinuationCommitTests
                     .Branch<State>(AuthoredBranchId.Create("parked"), _ => new State(),
                         branch => branch.Wait(Ready, _ => Key, TimeSpan.FromMinutes(10)).Return(_ => "parked"))
                     .Branch<State>(AuthoredBranchId.Create("timer"), _ => new State(),
-                        branch => branch.Delay(TimeSpan.FromSeconds(1)).If(_ => Select(), _ => { }).Return(_ => "timer")))
+                        branch => branch.Delay(TimeSpan.FromSeconds(1)).If(_ => Select(), b => b.Delay(TimeSpan.FromSeconds(1))).Return(_ => "timer")))
                 .WhenAll((parent, _) => parent.Value).End().Build();
         }
         else
@@ -165,7 +173,7 @@ public sealed class ContinuationCommitTests
                         parked.Return(_ => { Interlocked.Increment(ref returned); return "parked"; });
                     })
                     .Branch<State>(AuthoredBranchId.Create("selector"), _ => new State(),
-                        branch => branch.If(_ => Select(), _ => { }).Return(_ => "selector")))
+                        branch => branch.If(_ => Select(), b => b.Delay(TimeSpan.FromSeconds(1))).Return(_ => "selector")))
                 .WhenAll((parent, _) => parent.Value).End().Build();
         }
         var instance = await host.Start(definition, "victim");
@@ -175,6 +183,8 @@ public sealed class ContinuationCommitTests
             _ => Task.FromResult(actual.ToSnapshot().ActiveWaits.ToArray()), Token);
         clock.Advance(TimeSpan.FromSeconds(1));
         await firstThrow.Task.WaitAsync(Guard, Token);
+        (await retryDispatching.Task.WaitAsync(Guard, Token)).Should().BeTrue(
+            "the dispatcher must finish arming the retry before reporting idle");
         await Until(() => !host.Engine.IsTimerDispatching);
         var after = await host.Lane.RunAsync(instance.InstanceId,
             _ => Task.FromResult(actual.ToSnapshot().ActiveWaits.ToArray()), Token);
@@ -919,6 +929,7 @@ public sealed class ContinuationCommitTests
     private sealed class HostGateClock(FakeTimeProvider inner) : TimeProvider, IDisposable
     {
         private WrappedTimer? originalDelay;
+        internal Action<TimeSpan>? BeforeChange;
         internal bool Arm;
         internal TaskCompletionSource DisposeEntered { get; } = Signal();
         internal ManualResetEventSlim ReleaseDispose { get; } = new();
@@ -937,7 +948,11 @@ public sealed class ContinuationCommitTests
         private sealed class WrappedTimer(HostGateClock owner, ITimer innerTimer) : ITimer
         {
             private int held;
-            public bool Change(TimeSpan dueTime, TimeSpan period) => innerTimer.Change(dueTime, period);
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                owner.BeforeChange?.Invoke(dueTime);
+                return innerTimer.Change(dueTime, period);
+            }
             public void Dispose()
             {
                 if (owner.Arm && ReferenceEquals(this, owner.originalDelay) && Interlocked.Exchange(ref held, 1) == 0)
