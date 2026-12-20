@@ -76,9 +76,15 @@ internal sealed class DurableContinuationPump(
         }
 
         if (admissionToken.IsCancellationRequested) return 0;
+        var grant = runtime.Capabilities;
+        using var settlement = new WorkerSettlement(grant);
         var records = await outboxStore
             .ClaimAsync(
-                request with { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) },
+                request with
+                {
+                    KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue),
+                    Capabilities = grant
+                },
                 cancellationToken)
             .ConfigureAwait(false);
         if (records.Count == 0)
@@ -113,6 +119,17 @@ internal sealed class DurableContinuationPump(
         CancellationToken stop, CancellationToken drain)
     {
         if (processor.Runtime.Authority is not { } authority) return;
+        ValueTask<IReadOnlyList<Guid>> DiscoverAsync(int count, Guid? after)
+        {
+            if (runtime.Capabilities is not { } capabilities)
+                return authority.DiscoverExpiredAsync(count, stop, after);
+            // The provider keeps control, deadline and cleanup work visible independently
+            // of the installed executors. Ordinary expired owners require exact support.
+            var selection = authority as IWorkerRecoverySelection ?? processor.EventStore as IWorkerRecoverySelection
+                ?? throw new InvalidOperationException("The provider does not support eligible owner recovery.");
+            return selection.DiscoverEligibleAsync(capabilities, count, stop, after);
+        }
+
         var active = new Dictionary<Guid, Task>();
         Guid? cursor = null;
         using var timer = new PeriodicTimer(interval, timeProvider);
@@ -130,11 +147,11 @@ internal sealed class DurableContinuationPump(
                 {
                     // Advance over incompatible partitions and repeated failures as well
                     // as successful drives. Never let the same failed prefix starve peers.
-                    var candidates = await authority.DiscoverExpiredAsync(limit + active.Count, stop, cursor).ConfigureAwait(false);
+                    var candidates = await DiscoverAsync(limit + active.Count, cursor).ConfigureAwait(false);
                     if (candidates.Count == 0 && cursor.HasValue)
                     {
                         cursor = null;
-                        candidates = await authority.DiscoverExpiredAsync(limit + active.Count, stop).ConfigureAwait(false);
+                        candidates = await DiscoverAsync(limit + active.Count, null).ConfigureAwait(false);
                     }
                     foreach (var id in candidates)
                     {
@@ -256,6 +273,8 @@ internal sealed class DurableContinuationPump(
             try
             {
                 signal = DurableContinuationSignal.Deserialize(record.Payload);
+                if (signal.InstanceId is null || (record.WorkerInstanceId is { } expected && signal.InstanceId.Value != expected))
+                    throw new JsonException("The continuation target differs from its lease.");
             }
             catch (JsonException)
             {

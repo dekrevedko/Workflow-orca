@@ -15,6 +15,15 @@ internal sealed class DurableDefinitionRegistry
 {
     private readonly ConcurrentDictionary<DurableDefinitionKey, RegisteredDefinition> definitions = [];
     internal DurableContractBindings? Contracts { get; init; }
+    internal string? Partition { get; init; }
+    internal global::OrcaCore.Abstractions.Providers.WorkerCapabilities? Capabilities
+    {
+        get
+        {
+            EnsureInstalled();
+            return Contracts?.Snapshot(Partition);
+        }
+    }
     private volatile Action? installCatalog;
     internal Action? InstallCatalog { init => installCatalog = value; }
 

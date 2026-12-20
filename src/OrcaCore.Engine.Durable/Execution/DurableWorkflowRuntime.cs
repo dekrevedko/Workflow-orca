@@ -70,6 +70,7 @@ internal sealed class DurableWorkflowRuntime
     }
 
     internal DurableContractBindings? Contracts => definitions.Contracts;
+    internal WorkerCapabilities? Capabilities => definitions.Capabilities;
     internal CompiledWorkflowPlan? ResolvePlan(DefinitionId id, DefinitionVersion version) =>
         definitions.ResolvePlan(id, version);
 
@@ -246,14 +247,14 @@ internal sealed class DurableWorkflowRuntime
         }
 
         var binding = definitions.ResolveBinding(definitionId, definitionVersion);
-        if (binding is null)
-        {
-            return definitions.OwnsDefinition(definitionId)
-                ? PendingStartMaterializationResult.Unresolvable(
-                    DurableInboxPoisonCodes.StartDefinitionVersionUnavailable,
-                    $"Definition '{definitionId}' version '{definitionVersion}' is not registered on its owning host.")
-                : PendingStartMaterializationResult.NotOwned;
-        }
+        // A host that owns another version cannot pronounce this accepted intent invalid.
+        // Inline delivery, autonomous discovery and retries all cross this same boundary.
+        if (binding is null || Capabilities is { } local &&
+            (binding.ContractDigest is not { } digest ||
+             !local.Executions.Contains(WorkerCapabilities.ExecutionKey(
+                 definitionId.Value, definitionVersion.Value, binding.Fingerprint, digest)) ||
+             commandProcessor.EventStore is IWorkflowContractCatalog catalog && local.Incarnation != catalog.Incarnation))
+            return PendingStartMaterializationResult.NotOwned;
 
         if (binding.InputType is null ||
             route.WorkflowInputSchemaDigest != WorkflowWireSchema.Digest(binding.InputType))

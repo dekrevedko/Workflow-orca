@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
 using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Providers;
 using OrcaCore.Core.Compilation;
+using OrcaCore.Engine.Durable.Aggregates;
 using OrcaCore.Engine.Durable.Definitions;
 using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Internal;
@@ -38,6 +40,66 @@ internal static class DurableWaitPayloadProof
         writer.Write(owner.SelectedSignalOnly switch { null => -1, true => 1, false => 0 });
         writer.Flush();
         return Convert.ToHexStringLower(SHA256.HashData(bytes.GetBuffer().AsSpan(0, checked((int)bytes.Length))));
+    }
+
+    internal static string LeaseDigest(DurableOwnedObligationState lease, string waitProof)
+    {
+        using var bytes = new MemoryStream();
+        using var writer = new BinaryWriter(bytes, Encoding.Unicode, leaveOpen: true);
+        writer.Write(waitProof);
+        writer.Write(lease.ObligationId);
+        writer.Write(lease.AuthoredPath ?? "");
+        writer.Write(lease.HolderKey ?? "");
+        writer.Write(lease.ProtectionToken ?? "");
+        writer.Write(lease.RegistrationSequence);
+        writer.Flush();
+        return Convert.ToHexStringLower(SHA256.HashData(bytes.GetBuffer().AsSpan(0, checked((int)bytes.Length))));
+    }
+
+    internal static bool CanReleaseWaitOnlyLease(WorkflowContractSet contracts, CheckpointWrite checkpoint,
+        DurableExecutionEnvelopeV2 envelope, DurableOwnedObligationState lease)
+    {
+        if (lease.ProtectionToken is null || lease.LeasePhase is not (
+                nameof(DurableLeaseObligationPhase.Held) or nameof(DurableLeaseObligationPhase.ReviewMarked)) ||
+            envelope.EnvelopeVersion != DurableExecutionEnvelopeV2.CurrentVersion ||
+            !checkpoint.InstanceId.Equals(envelope.InstanceId) ||
+            envelope.PlanBinding is not { ContractDigest: { } digest } binding ||
+            !binding.DefinitionId.Equals(checkpoint.DefinitionId) ||
+            !binding.DefinitionVersion.Equals(checkpoint.DefinitionVersion))
+            return false;
+        var fiber = envelope.Fibers.SingleOrDefault(f => f.FiberId == lease.FiberId);
+        if (fiber is not { AttemptInFlight: false, Phase: DurableFiberPhase.Blocked,
+                Blocked.Reason: DurableFiberBlockedReason.Wait } || fiber.OwningScopeId != lease.ScopeId)
+            return false;
+        var wait = envelope.OwnedObligations.SingleOrDefault(o => o.ObligationId == fiber.Blocked.ObligationId);
+        var active = checkpoint.RuntimeState.ActiveWaits.SingleOrDefault(w => w.WaitId.ToString() == fiber.Blocked.ObligationId);
+        if (wait is not { Kind: DurableOwnedObligationKind.Wait, WaitOnlyLeaseDigest: { } evidence,
+                WaitProofDigest: { } proof } || wait.FiberId != fiber.FiberId || wait.ScopeId != lease.ScopeId ||
+            active is null || active.FiberId?.Value != fiber.FiberId || active.ScopeId?.Value != lease.ScopeId ||
+            active.WaitSequence != wait.RegistrationSequence || evidence != LeaseDigest(lease, proof))
+            return false;
+        return proof == Digest(envelope.InstanceId, binding.PlanFingerprint, digest, binding.CompilerFormatVersion,
+            binding.CompilerProfileId, wait, fiber.InstructionId, active.EventName, active.EventContractVersion) &&
+            contracts.VerifyStored(binding.DefinitionId.Value, binding.DefinitionVersion.Value,
+                binding.PlanFingerprint, digest);
+    }
+
+    // Distinguish contradictory durable evidence from an absent local reader.
+    // Only the latter should defer the activation without recording a fault.
+    internal static void ValidateSelectedEvents(DurableExecutionEnvelopeV2 envelope, DurableWorkflowAggregate aggregate)
+    {
+        foreach (var owner in envelope.OwnedObligations)
+        {
+            if (owner.SelectedSignalOnly is null ||
+                owner.Kind is not (DurableOwnedObligationKind.Wait or DurableOwnedObligationKind.PendingResume))
+                continue;
+            var pending = aggregate.WaitState.PendingResumes.FirstOrDefault(p => p.WaitId.ToString() == owner.ObligationId);
+            var active = aggregate.WaitState.ActiveWaits.FirstOrDefault(w => w.WaitId.ToString() == owner.ObligationId);
+            if ((pending is not null || active is not null) &&
+                (owner.SelectedEventName != (pending?.EventName ?? active?.EventName) ||
+                 owner.SelectedEventVersion != (pending?.EventContractVersion ?? active?.EventContractVersion)))
+                throw new InvalidOperationException("The pinned dynamic event selection does not match its durable wait.");
+        }
     }
 
     // Validate the original selection independently of the incoming envelope. A
@@ -106,11 +168,32 @@ internal static class DurableWaitPayloadProof
 
         var waitId = matched.WaitId.ToString();
         if (envelope.OwnedObligations.Where(o => o.ObligationId == waitId).Take(2).ToArray() is not [var owner] ||
-            owner.Kind != DurableOwnedObligationKind.Wait || owner.FiberId != matched.FiberId?.Value ||
+            owner.FiberId != matched.FiberId?.Value ||
             owner.ScopeId != matched.ScopeId?.Value || owner.RegistrationSequence != matched.WaitSequence ||
             envelope.Fibers.Where(f => f.FiberId == owner.FiberId).Take(2).ToArray() is not [var fiber] ||
             fiber.OwningScopeId != owner.ScopeId || fiber.Phase != DurableFiberPhase.Blocked ||
-            fiber.Blocked is not { Reason: DurableFiberBlockedReason.Wait } blocked || blocked.ObligationId != waitId)
+            fiber.Blocked is not { } blocked || blocked.ObligationId != waitId)
+            return false;
+
+        // A pool wake merely requests another acquisition attempt. The
+        // governance store alone can confirm a grant. The signal is never
+        // surfaced as an authored payload or allowed to substitute for a wait.
+        if (owner.Kind == DurableOwnedObligationKind.Resource)
+        {
+            var active = checkpoint.RuntimeState.ActiveWaits.SingleOrDefault(w => w.WaitId.ToString() == waitId);
+            return blocked.Reason == DurableFiberBlockedReason.Resource &&
+                owner.LeasePhase == nameof(DurableLeaseObligationPhase.Queued) && owner.ProtectionToken is not null &&
+                owner.HolderKey == incoming.CorrelationId.Value && active is not null &&
+                active.EventName == DurableResourcePoolState.GrantedEventName &&
+                active.EventContractVersion == 1 && active.CorrelationId.Equals(incoming.CorrelationId) &&
+                active.FiberId == matched.FiberId && active.ScopeId == matched.ScopeId &&
+                active.WaitSequence == matched.WaitSequence &&
+                incoming.EventName == active.EventName && incoming.EventContractVersion == 1 &&
+                incoming.Payload is null or { Length: 0 } && incoming.PayloadContentType is null &&
+                incoming.PayloadSchemaDigest == WorkflowWireSchema.Digest(null) &&
+                contracts.VerifyStored(id.Value, version.Value, binding.PlanFingerprint, digest);
+        }
+        if (owner.Kind != DurableOwnedObligationKind.Wait || blocked.Reason != DurableFiberBlockedReason.Wait)
             return false;
 
         var plan = definitions.ResolvePlan(id, version);

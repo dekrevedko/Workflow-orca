@@ -114,6 +114,41 @@ public sealed class ContinuationCommitTests
         changed.Status.Should().Be(EphemeralEventRouteStatus.EventConflict);
     }
 
+    [Fact]
+    public async Task ConcurrentDuplicateAndConflict_AreClassifiedBeforeTheSuccessorCanConsumeThem()
+    {
+        await using var host = new Host();
+        var entered = Signal();
+        var resume = Signal();
+        var calls = 0;
+        var definition = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(role => new State { Role = role })
+            .Wait(Ready, _ => Key).Then(async _ =>
+            {
+                calls++;
+                entered.TrySetResult();
+                await resume.Task.WaitAsync(Guard, Token);
+            })
+            .Wait(Ready, _ => Key).Then(_ => { calls++; return ValueTask.CompletedTask; })
+            .End().Build();
+        var instance = await host.Start(definition, "concurrent-duplicates");
+        WorkflowInboundEvent Event(string id, EventId? cause = null) =>
+            WorkflowInboundEvent.Create(Ready, EventId.Create(id), Key, cause, Now,
+                new WorkflowEventRoute.Direct(instance.InstanceId));
+        var first = host.Router.RouteAsync(Event("one"), Token).AsTask();
+        await entered.Task.WaitAsync(Guard, Token);
+        var duplicate = host.Router.RouteAsync(Event("one"), Token).AsTask();
+        var conflict = host.Router.RouteAsync(Event("one", EventId.Create("changed")), Token).AsTask();
+        resume.TrySetResult();
+        (await first.WaitAsync(Guard, Token)).Status.Should().Be(EphemeralEventRouteStatus.Accepted);
+        (await duplicate.WaitAsync(Guard, Token)).Status.Should().Be(EphemeralEventRouteStatus.Duplicate);
+        (await conflict.WaitAsync(Guard, Token)).Status.Should().Be(EphemeralEventRouteStatus.EventConflict);
+        calls.Should().Be(1);
+        (await instance.GetSnapshotAsync(Token)).ActiveWaits.Should().ContainSingle();
+        (await host.Router.RouteAsync(Event("two"), Token)).Status.Should().Be(EphemeralEventRouteStatus.Accepted);
+        calls.Should().Be(2);
+    }
+
     [Trait("AC", "AC-640")]
     [Theory]
     [InlineData("wait")]

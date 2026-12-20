@@ -49,7 +49,7 @@ public sealed class ContinuationDrainTests
         async Task<InstanceId> Admit(int value) => (await seed.StartOrGetAsync<int, int>(
             $"drain-{value}", definition.DefinitionId, definition.DefinitionVersion, value, token)).InstanceId;
         OutboxClaimRequest Request() => new(100, clock.GetUtcNow(), TimeSpan.FromMinutes(5))
-            { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) };
+            { Capabilities = seed.Capabilities, KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) };
 
         // Leave one admitted workflow behind a long delivery lease. Only the
         // independent expiry scan can occupy the sole worker with this body.
@@ -76,17 +76,26 @@ public sealed class ContinuationDrainTests
             Assert.False(observer.Claimed.Task.IsCompleted);
             var second = await Admit(2);
             var before = (await store.LoadCheckpointAsync(second, token)).Value;
-            var pending = await outbox.ClaimAsync(Request(), token);
-            Assert.NotEmpty(pending);
-            foreach (var row in pending)
+            // Each instance receives one turn at a time. Walk a complete
+            // rotation to identify all wakes, including those behind the first.
+            var pending = new Dictionary<OutboxRecordId, OutboxWrite>();
+            while (true)
             {
+                var row = Assert.Single(await outbox.ClaimAsync(Request(), token));
                 Assert.Equal(second, DurableContinuationSignal.Deserialize(row.Payload).InstanceId);
                 Assert.True(await outbox.ReleaseAsync(row.OutboxRecordId, row.DispatchAttempt, token));
+                var repeated = pending.ContainsKey(row.OutboxRecordId);
+                pending[row.OutboxRecordId] = row;
+                if (repeated) break;
+                Assert.True(pending.Count < 100);
             }
             clock.Delivery.Advance(TimeSpan.FromSeconds(1));
             await observer.Claimed.Task.WaitAsync(token);
-            foreach (var row in pending)
-                Assert.Equal(OutboxRecordState.Claimed, (await outbox.GetStateAsync(row.OutboxRecordId, token)).Value);
+            var live = new List<OutboxWrite>();
+            foreach (var row in pending.Values)
+                if ((await outbox.GetStateAsync(row.OutboxRecordId, token)).Value == OutboxRecordState.Claimed)
+                    live.Add(row);
+            var heldByPump = Assert.Single(live);
 
             // Stop closes admission while delivery is waiting. Do not advance
             // the drain clock. The recovery worker may finish its current turn.
@@ -100,17 +109,16 @@ public sealed class ContinuationDrainTests
             var after = (await store.LoadCheckpointAsync(second, token)).Value;
             Assert.Equal(before.StreamVersion, after.StreamVersion);
             Assert.Equal(before.Payload, after.Payload);
-            foreach (var row in pending)
+            foreach (var row in pending.Values)
                 Assert.Equal(OutboxRecordState.Retryable, (await outbox.GetStateAsync(row.OutboxRecordId, token)).Value);
-            var replacement = await outbox.ClaimAsync(Request(), token);
-            foreach (var row in pending)
+            while (pending.Count != 0)
             {
-                var reclaimed = Assert.Single(replacement, r => r.OutboxRecordId == row.OutboxRecordId);
-                Assert.Equal(row.DispatchAttempt + 2, reclaimed.DispatchAttempt);
+                var reclaimed = Assert.Single(await outbox.ClaimAsync(Request(), token));
+                Assert.True(pending.Remove(reclaimed.OutboxRecordId, out var row));
+                Assert.Equal(row.DispatchAttempt + (row == heldByPump ? 2 : 1), reclaimed.DispatchAttempt);
                 Assert.Equal(row.Payload, reclaimed.Payload);
+                Assert.True(await outbox.ReleaseAsync(reclaimed.OutboxRecordId, reclaimed.DispatchAttempt, token));
             }
-            foreach (var row in replacement)
-                Assert.True(await outbox.ReleaseAsync(row.OutboxRecordId, row.DispatchAttempt, token));
         }
         finally
         {

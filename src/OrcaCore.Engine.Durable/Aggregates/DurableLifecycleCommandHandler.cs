@@ -12,7 +12,7 @@ using WorkflowStatus = global::OrcaCore.WorkflowInstanceStatus;
 
 internal static class DurableLifecycleCommandHandler
 {
-    internal static DurableDecision Handle(DurableWorkflowAggregate aggregate, StartWorkflowCommand command)
+    internal static DurableDecision Handle(DurableWorkflowAggregate aggregate, StartWorkflowCommand command, TimeSpan? timeout = null)
     {
         ArgumentNullException.ThrowIfNull(command);
         ValidateStartInput(command);
@@ -38,6 +38,7 @@ internal static class DurableLifecycleCommandHandler
                 InputFingerprint = command.InputFingerprint,
                 InputSchemaDigest = command.InputSchemaDigest,
                 ContractDigest = command.ContractDigest,
+                WorkflowDeadline = command.RequestedAt + timeout,
                 InputContentType = command.InputContentType,
                 InputPayload = command.InputPayload
             }

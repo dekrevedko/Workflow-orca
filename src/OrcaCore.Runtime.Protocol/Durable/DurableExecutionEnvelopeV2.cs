@@ -324,6 +324,10 @@ public sealed record DurableOwnedObligationState
     /// <summary>Integrity reference for byte-only matching on a host without the application plan.</summary>
     public string? WaitProofDigest { get; init; }
 
+    /// <summary>Identifies a verified static wait in a lease scope containing no protected step.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? WaitOnlyLeaseDigest { get; init; }
+
     public required DurableOwnedObligationKind Kind { get; init; }
 
     public required string ObligationId { get; init; }

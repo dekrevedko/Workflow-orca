@@ -48,13 +48,21 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         Slot.Value is { } owner && owner.instance.Equals(instance) ? owner : null;
 
     internal static async ValueTask<DurableInstanceOwner?> TryTakeAsync(DurableCommandRuntime runtime,
-        InstanceId instance, InstanceControl control, CancellationToken token, bool driving = false)
+        InstanceId instance, InstanceControl control, CancellationToken token, bool driving = false,
+        bool inboxHandoff = false)
     {
         var taken = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
             // Definition-less callbacks can adopt an existing partition only for the
             // matched inbox command. They cannot create a binding or run a definition.
-            (row, now) => (runtime.Partition ?? row.Partition) is { } partition
-                ? row.Take(runtime.Boot, partition, now, control, driving) : null, token).ConfigureAwait(false);
+            (row, now) =>
+            {
+                // A foreign inbox observer has no authority here. Decide inside the
+                // provider lock without taking a grant or advancing the retry clock.
+                if (inboxHandoff && runtime.Partition is { } local && row.Partition is { } bound && local != bound)
+                    return null;
+                return (runtime.Partition ?? row.Partition) is { } partition
+                    ? row.Take(runtime.Boot, partition, now, control, driving) : null;
+            }, token).ConfigureAwait(false);
         return taken is null ? null : new DurableInstanceOwner(runtime, instance, taken);
     }
 

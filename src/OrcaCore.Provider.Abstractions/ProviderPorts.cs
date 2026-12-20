@@ -676,6 +676,7 @@ public sealed record OutboxClaimRequest(
     DateTimeOffset ClaimedAt,
     TimeSpan LeaseDuration)
 {
+    internal WorkerCapabilities? Capabilities { get; init; }
     public Guid? RecipientHostId { get; init; }
 
     /// <summary>

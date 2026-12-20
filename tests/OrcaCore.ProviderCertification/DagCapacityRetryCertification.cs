@@ -6,6 +6,7 @@ using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Providers.Dag;
 using OrcaCore.Dag;
 using OrcaCore.Durable.Hosting;
+using OrcaCore.Hosting;
 using OrcaCore.Hosting.Tests;
 using OrcaCore.TestSupport.Providers;
 using Xunit;
@@ -79,7 +80,7 @@ public static partial class DagRunCertification
         IServiceCollection SchedulerProvider() => provider().AddSingleton<IWorkflowOutboxStore>(new FakeWorkflowEventStore());
         using var a = FacadeHost(SchedulerProvider(), aProbe, child, dagLimit: 2);
         using var b = FacadeHost(SchedulerProvider(), child: child, dagLimit: 2);
-        using var worker = FacadeHost(provider(), workerProbe, child, dagLimit: null);
+        using var worker = FacadeHost(provider().AddOrcaCoreEventReader(releaseEvent), workerProbe, child, dagLimit: null);
         workerProbe.Inbox = worker.Services.GetRequiredService<IWorkflowInboxStore>();
         var aDefinition = a.Services.GetRequiredService<IDagDefinitionRegistry>().Register(plan).GetHandleOrThrow();
         _ = b.Services.GetRequiredService<IDagDefinitionRegistry>().Register(plan).GetHandleOrThrow();

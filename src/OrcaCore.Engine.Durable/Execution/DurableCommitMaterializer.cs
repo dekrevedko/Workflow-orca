@@ -12,7 +12,7 @@ namespace OrcaCore.Engine.Durable.Execution;
 
 using WorkflowStatus = global::OrcaCore.WorkflowInstanceStatus;
 
-internal sealed class DurableCommitMaterializer
+internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = null)
 {
     // A returned protected root failure is elected before the exact ticket
     // release. Its runnable position owns only the outstanding cleanup.
@@ -34,15 +34,22 @@ internal sealed class DurableCommitMaterializer
         var projectionOperations = aggregate.CreateProjectionWrites(decision.Events, decision.Checkpoint);
         var position = decision.Checkpoint is { ContentType: DurableExecutionEnvelopeV2.ContentType } checkpoint
             ? DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload) : null;
+        // Recovery may construct a materializer without a local definition registry.
+        // The persisted binding is authoritative for those continuations too.
+        var select = workerSelection?.Invoke() ?? (position?.PlanBinding.ContractDigest is not null);
+        var start = decision.Events.OfType<WorkflowStartedEvent>().SingleOrDefault();
+        var activation = !select ? null : position is not null ? WorkerActivation.From(position) :
+            start is not null ? WorkerActivation.From(start) : null;
         return new ProviderCommitBatch
         {
+            Activation = activation,
             Owner = DurableInstanceOwner.For(instanceId)?.Grant,
             StreamId = new WorkflowStreamId(instanceId),
             ExpectedVersion = expectedVersion,
             Events = decision.Events,
             WaitContract = decision.Events.Any(e => e is WorkflowWaitRegisteredEvent) ? decision.WaitContract : null,
             Checkpoint = decision.Checkpoint,
-            OwnerDeadline = position?.WorkflowDeadline,
+            OwnerDeadline = position?.WorkflowDeadline ?? start?.WorkflowDeadline,
             // Only the matching compensation append can acknowledge a stopped reservation.
             OwnerCleanupPending = position is not null &&
                 DurableScopedReservationRecovery.NeedsSettlement(decision.Checkpoint!, position) ? true : null,
@@ -67,7 +74,13 @@ internal sealed class DurableCommitMaterializer
                         "The direct target became terminal before this accepted event matched a wait.")
                 ]
                 : [],
-            OutboxRecords = CreateOutboxRecords(decision, aggregate, projectionOperations, expectedVersion, lifecycleContext),
+            OutboxRecords = CreateOutboxRecords(decision, aggregate, projectionOperations, expectedVersion, lifecycleContext)
+                .Select(row => select && row.Kind == OutboxKinds.Continue
+                    ? row with
+                    {
+                        WorkerInstanceId = instanceId.Value,
+                        WorkerEnqueuedAt = decision.Events.LastOrDefault()?.OccurredAt ?? aggregate.UpdatedAt
+                    } : row).ToArray(),
             ProjectionOperations = projectionOperations,
             StartIdempotencyOperations = CreateStartIdempotencyWrites(decision.Events),
             TimerSchedules = CreateTimerSchedules(decision.Events)

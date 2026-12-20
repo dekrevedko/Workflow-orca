@@ -86,6 +86,16 @@ create index if not exists ix_orcacore_inbox_handoff_retry
 create index if not exists ix_orcacore_inbox_pending_start
     on orcacore_inbox using hash (start_idempotency_key);
 
+-- Preserve byte-only deliveries and seek pending starts by their own requested
+-- coordinate before applying the forward or retry page limit.
+create index if not exists ix_orcacore_inbox_worker_start
+    on orcacore_inbox ((replace(route_definition_id::text, '-', '') || '/' || route_definition_version::text),
+                      state, acceptance_sequence)
+    where route_kind = 'start-or-deliver' and instance_id is null;
+create index if not exists ix_orcacore_inbox_byte_order
+    on orcacore_inbox (state, acceptance_sequence)
+    where route_kind is distinct from 'start-or-deliver' or instance_id is not null;
+
 create table if not exists orcacore_inbox_routes (
     route_key text not null,
     constraint orcacore_route_identity exclude using hash (route_key with =),
@@ -171,6 +181,10 @@ create table if not exists orcacore_outbox (
     kind text not null,
     payload bytea not null,
     state text not null,
+    enqueued_at timestamp with time zone null,
+    worker_turn bigserial not null,
+    worker_writer_key text collate "C" null,
+    worker_instance_id uuid null,
     dispatch_attempt integer not null default 0,
     claimed_until timestamp with time zone null,
     poison_code text null,
@@ -185,6 +199,11 @@ create index if not exists ix_orcacore_outbox_claim
 
 create index if not exists ix_orcacore_outbox_kind
     on orcacore_outbox (kind, state);
+
+create index if not exists ix_orcacore_outbox_worker_writer
+    on orcacore_outbox (worker_writer_key, state, outbox_record_id) where worker_writer_key is not null;
+create index if not exists ix_orcacore_outbox_worker_instance
+    on orcacore_outbox (worker_instance_id, state, outbox_record_id) where worker_instance_id is not null;
 
 create table if not exists orcacore_instance_projections (
     instance_id uuid primary key,
@@ -391,7 +410,17 @@ insert into orcacore_execution_store values (true, gen_random_uuid(), 1) on conf
 create table if not exists orcacore_instance_authority (
     instance_id uuid primary key,
     recover_at timestamp with time zone null,
-    payload text null
+    payload text null,
+    -- The authority is saved on every owner handoff. These indexed columns
+    -- cannot drift from its last committed binding or outstanding wait proofs.
+    worker_definition text collate "C" generated always as (payload::jsonb #>> '{Activation,Definition}') stored,
+    worker_execution text collate "C" generated always as (payload::jsonb #>> '{Activation,Execution}') stored,
+    worker_readers jsonb generated always as (payload::jsonb #> '{Activation,Readers}') stored,
+    worker_partition text collate "C" generated always as (payload::jsonb ->> 'Partition') stored
 );
 create index if not exists ix_orcacore_instance_recovery
     on orcacore_instance_authority(recover_at,instance_id) where recover_at is not null;
+create index if not exists ix_orcacore_worker_execution
+    on orcacore_instance_authority (worker_execution, instance_id) where worker_execution is not null;
+create index if not exists ix_orcacore_worker_repair
+    on orcacore_instance_authority (instance_id) where worker_execution is null;

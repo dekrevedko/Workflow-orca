@@ -62,11 +62,16 @@ public static class ProviderDatabaseRestartCertification
             // Claim time is sampled in the provider transaction. Changing only
             // the caller's request time cannot advance a competing lease.
             EventStoreCertificationTests.SetClaimClock((IWorkflowOutboxStore)store, () => T0);
+            var activation = Assert.IsType<WorkerActivation>(Seed.Activation);
+            capabilities = new WorkerCapabilities(((IWorkflowContractCatalog)store).Incarnation,
+                new HashSet<string> { activation.Definition }, new HashSet<string> { activation.Execution },
+                new HashSet<string>(), new HashSet<string>());
             ClaimA = Assert.Single(await ((IWorkflowOutboxStore)store).ClaimAsync(Request(T0), token));
             Assert.Equal(intended.OutboxRecordId, ClaimA.OutboxRecordId); Assert.Equal(intended.Payload, ClaimA.Payload);
             Assert.Equal(1, ClaimA.DispatchAttempt);
         }
-        private OutboxClaimRequest Request(DateTimeOffset at) => new(1, at, Lease) { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) };
+        private WorkerCapabilities capabilities = null!;
+        private OutboxClaimRequest Request(DateTimeOffset at) => new(1, at, Lease) { Capabilities = capabilities, KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) };
         public object Alive(int expectedEffects = 0)
         {
             Assert.False(process.HasExited); Assert.Equal(Environment.ProcessId, process.Id);
@@ -181,14 +186,18 @@ public static class ProviderDatabaseRestartCertification
         left[key] = before[key].Where(r => !r.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase)).ToArray();
         right[key] = after[key].Where(r => !r.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase)).ToArray();
         ProviderNativeFaultCertification.EqualFrame(left, right);
+        var turn = sqlServer ? "workerTurn" : "worker_turn";
+        Assert.True(SelectedOutbox(after, id, sqlServer).GetProperty(turn).GetInt64() >
+            SelectedOutbox(before, id, sqlServer).GetProperty(turn).GetInt64());
         JsonNode Normalize(SortedDictionary<string, string[]> frame)
         {
             var node = JsonNode.Parse(SelectedOutbox(frame, id, sqlServer).GetRawText())!.AsObject();
+            node.Remove(turn);
             node.Remove(sqlServer ? "claimedUntil" : "claimed_until");
             if (sqlServer) node["write"]!.AsObject().Remove("dispatchAttempt"); else node.Remove("dispatch_attempt");
             return node;
         }
-        Assert.True(JsonNode.DeepEquals(Normalize(before), Normalize(after)), "[P04.ReclaimDelta] Only the selected claim attempt/expiry may change.");
+        Assert.True(JsonNode.DeepEquals(Normalize(before), Normalize(after)), "[P04.ReclaimDelta] Only the selected claim attempt, turn and expiry may change.");
     }
     public static void SameStore(NativeIdentity before, NativeIdentity after) => Assert.True(
         before.Provider == after.Provider && before.Server == after.Server && before.Database == after.Database &&

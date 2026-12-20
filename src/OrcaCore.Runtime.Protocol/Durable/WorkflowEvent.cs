@@ -89,6 +89,10 @@ public sealed record WorkflowStartedEvent : WorkflowEvent
     /// <summary>Identifies the exact role-labelled contract at admission.</summary>
     public string? ContractDigest { get; init; }
 
+    /// <summary>Absolute deadline elected at start, including the time spent in Init.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? WorkflowDeadline { get; init; }
+
     /// <summary>
     /// Gets the content type of the serialized start input, when the driver started the instance.
     /// </summary>

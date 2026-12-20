@@ -28,11 +28,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             owner.OwningScopeId != lease.ScopeId) return false;
         var wait = envelope.OwnedObligations.SingleOrDefault(o => o.Kind == DurableOwnedObligationKind.Wait &&
             o.ObligationId == owner.Blocked.ObligationId && o.FiberId == lease.FiberId && o.ScopeId == lease.ScopeId);
-        if (wait is null) return false;
+        return wait is not null && IsWaitOnlyBody(path, wait, owner.InstructionId);
+    }
+
+    private bool IsWaitOnlyBody(string path, DurableOwnedObligationState wait, string next)
+    {
         var body = path + "/lease/";
         return plan.Instructions.Any(i => i.Kind == CompiledInstructionKind.AcquireResources && i.Path == path) &&
             plan.Instructions.Any(i => i.Id.Value == wait.InstructionId && i.Kind == CompiledInstructionKind.Wait &&
-                i.Path == wait.AuthoredPath && i.NextInstructionId?.Value == owner.InstructionId &&
+                i.Path == wait.AuthoredPath && i.NextInstructionId?.Value == next &&
                 i.Path.StartsWith(body, StringComparison.Ordinal)) &&
             !plan.Instructions.Any(i => i.Kind == CompiledInstructionKind.Step &&
                 i.Path.StartsWith(body, StringComparison.Ordinal));

@@ -90,6 +90,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             new DurableDefinitionRegistry(copied.StructuredExecution, provider)
             {
                 Contracts = provider.GetRequiredService<DurableContractBindings>(),
+                Partition = copied.PartitionId.Value,
                 InstallCatalog = () => provider.GetRequiredService<DurableWorkflowDefinitionRegistry>()
                     .EnsureCatalogInstalled()
             });
@@ -154,6 +155,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
         services.TryAddSingleton<IDurableResourceLeaseRecovery, HostedDurableResourceLeaseRecovery>();
         services.TryAddSingleton<IDurableResourceLeaseDiagnostics, HostedDurableResourceLeaseDiagnostics>();
 
+        services.TryAddSingleton<WorkerBacklogDiagnostics>();
         AddProgressionLoops(services);
         services.AddSingleton(new DurableEngineRoleRegistration("durable-engine", copied));
         return new OrcaCoreDurableEngineBuilder(services);
@@ -214,7 +216,8 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                 ?? throw new NotSupportedException("A durable provider must implement the contract catalog."));
         services.TryAddSingleton(provider => new DurableContractBindings(
             provider.GetRequiredService<IWorkflowContractCatalog>(),
-            provider.GetServices<EventAdapterMapping>()));
+            provider.GetServices<EventAdapterMapping>(),
+            provider.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IWorkflowEventDispatcher))));
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ILoggerFactory>(_ => NullLoggerFactory.Instance);
         services.TryAddSingleton(typeof(ILogger<>), typeof(Logger<>));

@@ -65,6 +65,7 @@ internal static class CompanionUnlabelledJobScenario
                     services.AddSingleton(successorEntry);
                     services.AddTransient<CreateJob>();
                 }
+                services.AddOrcaCoreEventReader(Finish);
                 var engine = services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
                 {
                     StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [] },

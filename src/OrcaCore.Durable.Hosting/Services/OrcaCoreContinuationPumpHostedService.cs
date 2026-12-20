@@ -20,7 +20,8 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
     TimeProvider timeProvider,
     ILogger<OrcaCoreContinuationPumpHostedService> logger,
     ScopedReservationPromotionPump? promotionPump = null,
-    IHostApplicationLifetime? lifetime = null) : BackgroundService
+    IHostApplicationLifetime? lifetime = null,
+    WorkerBacklogDiagnostics? backlog = null) : BackgroundService
 {
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken serviceStop)
@@ -112,6 +113,9 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
             logger,
             drainToken,
             admissionToken).ConfigureAwait(false);
+
+        if (backlog is not null && !admissionToken.IsCancellationRequested)
+            await backlog.ObserveAsync(admissionToken).ConfigureAwait(false);
     }
 
     internal static async Task RunPumpsOnceAsync(

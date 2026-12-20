@@ -89,6 +89,7 @@ internal static class DagAddressedObserverCrashScenario
                     services.AddSingleton<IWorkflowOutboxStore>(sp => sp.GetRequiredService<ObserverOutbox>());
                     if (!recovering) services.AddSingleton<TimeProvider>(clock);
                 }
+                services.AddOrcaCoreEventReader(releaseEvent);
                 services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
                 {
                     StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },

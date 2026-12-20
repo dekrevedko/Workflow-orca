@@ -48,11 +48,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         var ownedObligations = context.FiberEnvelope?.OwnedObligations.ToList() ?? [];
         if (context.FiberEnvelope is not { } persisted)
         {
-            DateTimeOffset? workflowDeadline = plan.WorkflowTimeout is { } timeout
-                ? (context.Aggregate.CreatedAt ??
+            var workflowDeadline = context.Aggregate.StartWorkflowDeadline;
+            if (workflowDeadline is null && plan.WorkflowTimeout is { } timeout)
+            {
+                // Legacy start facts predate the independent start deadline.
+                workflowDeadline = (context.Aggregate.CreatedAt ??
                     throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                        "A started durable workflow has no creation timestamp.")).Add(timeout)
-                : null;
+                        "A started durable workflow has no creation timestamp.")).Add(timeout);
+            }
             var initialExecution = StructuredExecutionState.Create(
                 context.InstanceId,
                 context.Aggregate.ContinueAsNewGeneration,

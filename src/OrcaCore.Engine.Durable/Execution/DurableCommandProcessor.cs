@@ -59,7 +59,7 @@ internal sealed class DurableCommandProcessor
         resourcePoolStore = runtime.ResourcePoolStore;
         commitPipeline = new DurableCommitPipeline(
             eventStore,
-            new DurableCommitMaterializer(),
+            new DurableCommitMaterializer(() => Definitions?.Contracts is not null),
             new DurableResourcePoolCommitEffects(resourcePoolStore), runtime.Admissions.ObserveTerminal);
         inboxStore = eventStore as IWorkflowInboxStore;
         startIdempotencyStore = eventStore as IWorkflowStartIdempotencyStore;
@@ -275,7 +275,7 @@ internal sealed class DurableCommandProcessor
             async (aggregate, token) => aggregate.DecideStart(command with
             {
                 RequestedAt = await DecisionTimeAsync(command.RequestedAt, token).ConfigureAwait(false)
-            }),
+            }, Definitions?.ResolvePlan(command.DefinitionId, command.DefinitionVersion)?.WorkflowTimeout),
             cancellationToken,
             commandType: nameof(StartWorkflowCommand));
     }
@@ -762,12 +762,18 @@ internal sealed class DurableCommandProcessor
     {
         if (aggregate.IsTerminal) return null;
         var checkpoint = await eventStore.LoadCheckpointAsync(aggregate.InstanceId, token).ConfigureAwait(false);
-        if (!checkpoint.HasValue || checkpoint.Value.ContentType != DurableExecutionEnvelopeV2.ContentType)
-            return null;
-        var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
-        if (DurableCommitMaterializer.HasPendingFailure(envelope))
-            return DurableDecision.Empty with { DeferredReason = "The elected failure is awaiting release evidence." };
-        if (envelope.WorkflowDeadline is not { } deadline) return null;
+        // Init can outlive its owner before the first checkpoint or timer exists.
+        // The original absolute deadline must be readable without installing the definition.
+        var due = aggregate.StartWorkflowDeadline;
+        if (checkpoint.HasValue)
+        {
+            if (checkpoint.Value.ContentType != DurableExecutionEnvelopeV2.ContentType) return null;
+            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
+            if (DurableCommitMaterializer.HasPendingFailure(envelope))
+                return DurableDecision.Empty with { DeferredReason = "The elected failure is awaiting release evidence." };
+            due = envelope.WorkflowDeadline;
+        }
+        if (due is not { } deadline) return null;
 
         var now = await DecisionTimeAsync(requestedAt, token).ConfigureAwait(false);
         if (InstanceDecisionOrder.Elect(false, now >= deadline, false, false, false) != InstanceDecision.WorkflowTimeout)
@@ -982,7 +988,10 @@ internal sealed class DurableCommandProcessor
                     return obligation;
                 }
 
-                if (status == WorkflowStatus.Cancelled && executor?.IsWaitOnlyLease(envelope, obligation) == true)
+                if (status == WorkflowStatus.Cancelled &&
+                    (executor?.IsWaitOnlyLease(envelope, obligation) == true ||
+                     executor is null && Definitions?.Contracts?.Set is { } contracts &&
+                     DurableWaitPayloadProof.CanReleaseWaitOnlyLease(contracts, checkpoint.Value, envelope, obligation)))
                     return obligation with
                     {
                         LeasePhase = nameof(Driver.DurableLeaseObligationPhase.Released),
@@ -1047,7 +1056,7 @@ internal sealed class DurableCommandProcessor
                 expectedVersion,
                 telemetryContext,
                 lifecycleContext),
-            cancellationToken, control).ConfigureAwait(false);
+            cancellationToken, control, inboxHandoff: inboxDelivery is not null).ConfigureAwait(false);
     }
 
     private async Task<DurableCommandResult> ProcessCoreAsync(

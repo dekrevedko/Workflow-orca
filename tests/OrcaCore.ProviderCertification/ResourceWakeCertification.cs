@@ -7,7 +7,6 @@ using Microsoft.Extensions.Hosting;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
-using OrcaCore.Engine.Durable.Definitions;
 using OrcaCore.Engine.Durable;
 using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Execution;
@@ -152,8 +151,11 @@ public static partial class ResourceWakeCertification
 
         internal ServiceProvider Actor(Port? port = null, bool ingressOnly = false)
         {
-            var collection = services().AddSingleton<TimeProvider>(Clock).AddSingleton(Body);
+            var collection = services().AddSingleton<TimeProvider>(Clock).AddSingleton(Body)
+                .AddSingleton<IDurableResourceLeaseCertificationGate>(Facts);
             if (port is not null) collection.AddSingleton<IWorkflowEventStore>(port).AddSingleton<IWorkflowInboxStore>(port);
+            collection.AddOrcaCoreEventReader(
+                WorkflowEventContract.Create(EventName.Create("ResourcePoolGranted"), EventContractVersion.Initial));
             if (ingressOnly) collection.AddOrcaCoreDurableEventIngress();
             else collection.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
@@ -161,14 +163,18 @@ public static partial class ResourceWakeCertification
                 ResourcePools = new DurableResourcePoolOptions { PartitionId = Partition, Pools =
                     [DurableResourcePoolDefinition.Create(ResourcePoolName.Create("X"), 1, TimeSpan.FromHours(1)),
                      DurableResourcePoolDefinition.Create(ResourcePoolName.Create("Y"), 2, TimeSpan.FromHours(1))] }
-            });
-            var actor = collection.BuildServiceProvider(); actors.Add(actor); return actor;
+            }).AddWorkflow(Definition);
+            var actor = collection.BuildServiceProvider();
+            actors.Add(actor);
+            EventStoreCertificationTests.SetClaimClock(actor.GetRequiredService<IWorkflowOutboxStore>(), () => Clock.Now);
+            return actor;
         }
         internal DurableWorkflowRuntime Runtime(ServiceProvider host, Port? port = null)
         {
-            var processor = new DurableCommandProcessor(port ?? host.GetRequiredService<IWorkflowEventStore>(), host.GetRequiredService<IResourcePoolStore>()) { LeaseCertificationGate = Facts };
-            var runtime = new DurableWorkflowRuntime(processor, new DurableDefinitionRegistry(host), Clock, projectionStore: ProjectionStore);
-            runtime.RegisterDefinition(Definition); return runtime;
+            if (port is not null) Assert.Same(port, host.GetRequiredService<IWorkflowEventStore>());
+            var runtime = host.GetRequiredService<DurableWorkflowRuntime>();
+            runtime.EnsureCatalogInstalled();
+            return runtime;
         }
         internal async Task InitializeAsync(Type? providerType)
         {
@@ -210,8 +216,14 @@ public static partial class ResourceWakeCertification
         {
             // Explicit fixture preparation, after independently observing the blocked
             // checkpoint. It grants no continuation-execution credit.
-            foreach (var row in await OutboxStore.ClaimAsync(new OutboxClaimRequest(1000, Clock.Now, TimeSpan.FromMinutes(1)) { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) }, Ct))
+            var request = new OutboxClaimRequest(1, Clock.Now, TimeSpan.FromMinutes(1))
             {
+                KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue),
+                Capabilities = Runtime(Host).Capabilities
+            };
+            while (await OutboxStore.ClaimAsync(request, Ct) is { Count: > 0 } claims)
+            {
+                var row = Assert.Single(claims);
                 Assert.Equal(Instance, DurableContinuationSignal.Deserialize(row.Payload).InstanceId);
                 Assert.True(await OutboxStore.MarkAsync(row.OutboxRecordId, row.DispatchAttempt, OutboxRecordState.Dispatched, Ct));
                 Assert.Equal(OutboxRecordState.Dispatched, (await OutboxStore.GetStateAsync(row.OutboxRecordId, Ct)).Value);
@@ -252,7 +264,7 @@ public static partial class ResourceWakeCertification
         internal Task<int> PumpAsync(OutboxProbe outbox, Port port)
         {
             var actor = Actor(port); var runtime = Runtime(actor, port);
-            return new DurableContinuationPump(outbox, runtime, new DurableCommandProcessor(port, actor.GetRequiredService<IResourcePoolStore>()) { LeaseCertificationGate = Facts }, Clock, inboxStore: InboxStore)
+            return new DurableContinuationPump(outbox, runtime, actor.GetRequiredService<DurableCommandProcessor>(), Clock, inboxStore: InboxStore)
                 .PumpOnceAsync(new(1000, Clock.Now, TimeSpan.FromMinutes(1)), Ct);
         }
         internal CancellationTokenSource Cancellation()

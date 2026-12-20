@@ -3,6 +3,10 @@ using OrcaCore.Engine.Ephemeral.Execution;
 
 namespace OrcaCore.Engine.Ephemeral;
 
+internal sealed record EphemeralDeliveryAdmission(
+    Func<EphemeralWorkflowInstanceSnapshot, EphemeralEventRouteStatus?> Classify,
+    Action Commit);
+
 // The Core definition carries TState across this existing friend boundary.
 // No Type-to-generic reconstruction or user service resolution occurs here.
 internal interface IEphemeralDefinitionRuntime
@@ -12,7 +16,8 @@ internal interface IEphemeralDefinitionRuntime
     void Register();
     Task<EphemeralWorkflowInstanceSnapshot> StartAsync<TInput>(
         DefinitionId definitionId, DefinitionVersion version, TInput input, CancellationToken cancellationToken);
-    Task<bool> RaiseEventAsync(InstanceId instanceId, EventEnvelope envelope, CancellationToken cancellationToken);
+    Task<EphemeralEventRouteStatus> RaiseEventAsync(InstanceId instanceId, EventEnvelope envelope,
+        EphemeralDeliveryAdmission admission, CancellationToken cancellationToken);
 }
 
 internal static class EphemeralDefinitionRuntime
@@ -35,7 +40,9 @@ internal static class EphemeralDefinitionRuntime
         public Task<EphemeralWorkflowInstanceSnapshot> StartAsync<TInput>(
             DefinitionId definitionId, DefinitionVersion version, TInput input, CancellationToken cancellationToken) =>
             engine.StartDetachedCoreAsync<TInput, TState>(definitionId, version, input, cancellationToken, enforceUniqueWaits: true);
-        public async Task<bool> RaiseEventAsync(InstanceId instanceId, EventEnvelope envelope, CancellationToken cancellationToken) =>
-            (await engine.DeliverEventAsync<TState>(instanceId, envelope, cancellationToken).ConfigureAwait(false)).Delivered;
+        public async Task<EphemeralEventRouteStatus> RaiseEventAsync(InstanceId instanceId, EventEnvelope envelope,
+            EphemeralDeliveryAdmission admission, CancellationToken cancellationToken) =>
+            (await engine.DeliverEventAsync<TState>(instanceId, envelope, cancellationToken, admission)
+                .ConfigureAwait(false)).Status;
     }
 }

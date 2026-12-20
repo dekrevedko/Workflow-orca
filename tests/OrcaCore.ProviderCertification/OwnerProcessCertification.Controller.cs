@@ -132,7 +132,7 @@ public static partial class OwnerProcessCertification
             var acknowledged = p.Cut == Cut.AfterAcknowledgement;
             Assert.Equal(acknowledged ? OutboxRecordState.Dispatched : OutboxRecordState.Claimed,
                 (await host.Outbox.GetStateAsync(claim, token)).Value);
-            var available = await host.Outbox.ClaimAsync(Request(later), token);
+            var available = await host.Outbox.ClaimAsync(Request(later) with { Capabilities = host.Runtime.Capabilities }, token);
             if (acknowledged) Assert.DoesNotContain(available, x => x.OutboxRecordId == claim);
             else Assert.Equal(marker.Attempt + 1, Assert.Single(available, x => x.OutboxRecordId == claim).DispatchAttempt);
             if (p.Cut == Cut.StaleAcknowledgement)

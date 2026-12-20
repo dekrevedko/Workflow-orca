@@ -714,10 +714,11 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         CancellationToken cancellationToken) =>
         (await DeliverEventAsync<TState>(instanceId, envelope, cancellationToken).ConfigureAwait(false)).Snapshot;
 
-    internal async Task<(EphemeralWorkflowInstanceSnapshot Snapshot, bool Delivered)> DeliverEventAsync<TState>(
+    internal async Task<(EphemeralWorkflowInstanceSnapshot Snapshot, EphemeralEventRouteStatus Status)> DeliverEventAsync<TState>(
         InstanceId instanceId,
         EventEnvelope envelope,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        EphemeralDeliveryAdmission? admission = null)
     {
         var commandStopwatch = Stopwatch.StartNew();
         using var activity = OrcaCoreEphemeralDiagnostics.StartOperation(OrcaCoreDiagnostics.RaiseEventOperation);
@@ -746,21 +747,31 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
             wait.EventContract.Equals(envelope.EventContract) &&
             wait.CorrelationId.Equals(envelope.CorrelationId));
 
-        var (snapshot, delivered) = await executionLane.RunAsync(
+        var (snapshot, status) = await executionLane.RunAsync(
                 instanceId,
                 async laneCancellationToken =>
                 {
+                    // Deduplication, current-wait validation, match and successful admission
+                    // are one owner turn. A queued duplicate cannot take a successor wait.
+                    if (admission is not null)
+                    {
+                        var current = ((IWorkflowInstance)instance).GetPublishedSnapshot();
+                        if (admission.Classify(current) is { } rejected)
+                            return (current, rejected);
+                    }
                     var now = timeProvider.GetUtcNow();
                     if (instance.Lifetime.WorkflowDeadline is { } deadline && now >= deadline)
-                        return (CommitSnapshot(instance.Timeout(deadline, now)), false);
+                        return (CommitSnapshot(instance.Timeout(deadline, now)), EphemeralEventRouteStatus.InstanceTerminal);
 
                     using var linkedCancellation = instance.CreateLinkedExecutionToken(laneCancellationToken);
-                    return (CommitSnapshot(await instance
+                    var committed = CommitSnapshot(await instance
                         .RaiseEventAsync(envelope, now, linkedCancellation.Token)
-                        .ConfigureAwait(false)), true);
+                        .ConfigureAwait(false));
+                    admission?.Commit();
+                    return (committed, EphemeralEventRouteStatus.Accepted);
                 },
                 cancellationToken).ConfigureAwait(false);
-        if (!delivered) return (snapshot, false);
+        if (status != EphemeralEventRouteStatus.Accepted) return (snapshot, status);
 
         snapshot = await yieldContinuationScheduler
             .ReadSnapshotOnLaneAsync(instance, instanceId, CancellationToken.None)
@@ -787,7 +798,7 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                 timeProvider.GetUtcNow() - matchedWait.RegisteredAt);
         }
 
-        return (snapshot, true);
+        return (snapshot, status);
     }
 
     internal async Task<global::OrcaCore.WorkflowCancellationRequestStatus> RequestCancellationAsync(

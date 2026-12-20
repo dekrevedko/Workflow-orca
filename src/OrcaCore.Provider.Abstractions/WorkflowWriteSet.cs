@@ -11,6 +11,8 @@ internal static class WorkflowWriteSet
     internal static ProviderCommitBatch Capture(ProviderCommitBatch source) => source with
     {
         Events = source.Events.ToArray(),
+        Activation = source.Activation is { } activation
+            ? activation with { Readers = activation.Readers.ToArray() } : null,
         InboxOperations = source.InboxOperations.ToArray(),
         InboxRouteMutations = source.InboxRouteMutations.ToArray(),
         InboxTargetPoisonOperations = source.InboxTargetPoisonOperations.ToArray(),
@@ -69,6 +71,11 @@ internal static class WorkflowWriteSet
 
         return (batch.Checkpoint is null || id.Equals(batch.Checkpoint.InstanceId)) &&
             batch.Events.All(item => id.Equals(item.InstanceId)) &&
+            batch.OutboxRecords.All(item =>
+                (batch.Activation is null || item.Kind != OutboxKinds.Continue || item.WorkerInstanceId.HasValue) &&
+                (batch.Activation is null || item.Kind != OutboxKinds.WorkflowEvent || item.WorkerWriterKey is not null) &&
+                (item.WorkerInstanceId is null || (item.WorkerInstanceId == id.Value && item.Kind == OutboxKinds.Continue)) &&
+                (item.WorkerWriterKey is null || item.Kind == OutboxKinds.WorkflowEvent)) &&
             batch.InboxOperations.All(item =>
                 (item.TargetInstanceId is null || id.Equals(item.TargetInstanceId)) &&
                 (item.Envelope?.Route.InstanceId is not { } target || id.Equals(target))) &&

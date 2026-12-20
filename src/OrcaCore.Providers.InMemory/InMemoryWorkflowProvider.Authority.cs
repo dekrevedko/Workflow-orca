@@ -46,7 +46,7 @@ internal sealed partial class InMemoryWorkflowProvider : IInstanceAuthorityStore
             token.ThrowIfCancellationRequested();
             var now = ClaimNow();
             return ValueTask.FromResult<IReadOnlyList<Guid>>(authorities.Values
-                .Where(row => row.RecoverAt <= now && (after is null || row.Instance.CompareTo(after.Value) > 0))
+                .Where(row => row.NextRecoveryAt <= now && (after is null || row.Instance.CompareTo(after.Value) > 0))
                 .OrderBy(row => row.Instance)
                 .Take(limit).Select(row => row.Instance).ToArray());
         }

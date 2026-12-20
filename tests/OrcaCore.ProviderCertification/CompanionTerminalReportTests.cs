@@ -264,6 +264,7 @@ public static class CompanionTerminalReportCertification
         var outbox = services.GetRequiredService<IWorkflowOutboxStore>();
         var pending = await outbox.ClaimAsync(ClaimRequest() with
         {
+            Capabilities = runtime.Capabilities,
             KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue)
         }, ct);
         Assert.Contains(pending, entry => DurableContinuationSignal.Deserialize(entry.Payload).InstanceId.Equals(second.InstanceId));

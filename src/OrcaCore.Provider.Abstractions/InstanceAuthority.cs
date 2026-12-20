@@ -34,6 +34,7 @@ internal sealed partial class InstanceAuthority
     public Guid Store { get; set; }
     public Guid Instance { get; set; }
     public string? Partition { get; set; }
+    public WorkerActivation? Activation { get; set; }
     public long Epoch { get; set; }
     public long ControlRevision { get; set; }
     public DateTimeOffset? AcknowledgeBy { get; set; }
@@ -43,6 +44,13 @@ internal sealed partial class InstanceAuthority
     public DateTimeOffset? RecoverAt { get; set; }
     public bool DrivePending { get; set; }
     public DateTimeOffset? WorkflowDeadline { get; set; }
+
+    // Deadline escalation can preempt an unexpired owner. Keep a separate wake even
+    // after a clean release, without mistaking a future deadline for a pending drive.
+    internal DateTimeOffset? NextRecoveryAt =>
+        !Terminal && !Purged && !PendingFailure && Control != InstanceControl.Deadline &&
+        WorkflowDeadline is { } due && (RecoverAt is null || due < RecoverAt) ? due : RecoverAt;
+
     public InstanceControl Control { get; set; }
     public Dictionary<string, AttemptPosition>? Attempts { get; set; }
     public Dictionary<Guid, ActivityEvidence> Activity { get; set; } = [];
@@ -59,6 +67,7 @@ internal sealed partial class InstanceAuthority
     internal void Retire()
     {
         Purged = true;
+        Activation = null;
         Current = null;
         RecoverAt = null;
     }
@@ -208,6 +217,7 @@ internal sealed partial class InstanceAuthority
 
     internal void Committed(ProviderCommitBatch batch)
     {
+        if (batch.Activation is { } activation) Activation = activation;
         // A dead pump's live delivery claim can exclude newer records for this
         // instance longer than the workflow deadline. Persist a separate reader
         // wake in the same transaction. Discovery never steals or acks the claim.

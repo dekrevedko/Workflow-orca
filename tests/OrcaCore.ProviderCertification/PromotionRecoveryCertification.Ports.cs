@@ -121,7 +121,7 @@ public static partial class PromotionRecoveryCertification
     }
 
     private sealed class EventProbe(IWorkflowEventStore inner, RootLog log, InstanceId? target, bool holdBefore, bool holdAfter)
-        : DagEventStoreProbe, IWorkflowEventStore, IWorkflowInboxStore, IWorkflowStartIdempotencyStore
+        : DagEventStoreProbe, IWorkflowEventStore, IWorkflowInboxStore, IWorkerInboxSelection, IWorkflowStartIdempotencyStore
     {
         internal IWorkflowEventStore Native => inner;
         internal TaskCompletionSource<ProviderCommitBatch> Proposed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -193,6 +193,14 @@ public static partial class PromotionRecoveryCertification
         public Task<IReadOnlyList<InboxRecord>> ListDefinitionFanoutTargetsAsync(EventId id, CancellationToken token) =>
             Inbox.ListDefinitionFanoutTargetsAsync(id, token);
         public Task<InboxMatchSnapshot> GetMatchSnapshotAsync(InboxMatchRequest request, CancellationToken token) => Inbox.GetMatchSnapshotAsync(request, token);
+        public async Task<IReadOnlyList<InboxRecord>> ListEligibleAsync(WorkerCapabilities capabilities,
+            long after, int limit, DateTimeOffset? retryAt, CancellationToken token)
+        {
+            var rows = await ((IWorkerInboxSelection)Inbox).ListEligibleAsync(capabilities, after, limit, retryAt, token);
+            if (log.InboxDiscovered.TrySetResult()) log.Write("inbox-discovered", new { count = rows.Count });
+            return rows;
+        }
+
         public async Task<IReadOnlyList<InboxRecord>> ListReceivedAsync(long after, int max, CancellationToken token)
         {
             var rows = await Inbox.ListReceivedAsync(after, max, token);

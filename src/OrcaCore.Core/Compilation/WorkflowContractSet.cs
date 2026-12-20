@@ -33,6 +33,15 @@ internal sealed record ContractMismatch(int Index, string Fingerprint, string Pa
 internal sealed class WorkflowContractSet
 {
     private readonly object gate = new();
+    private long revision;
+    private readonly Dictionary<(string Key, bool Writer), ContractMapping> declared = [];
+    internal long Revision { get { lock (gate) return revision; } }
+
+    internal (long Revision, WorkflowContractCandidate[] Definitions, ContractMapping[] Mappings) Snapshot()
+    {
+        lock (gate) return (revision, definitions.Values.ToArray(), declared.Values.ToArray());
+    }
+
     private readonly Dictionary<string, WorkflowContractCandidate> definitions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> schemas = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Key, bool Writer), Type?> mappings = [];
@@ -80,6 +89,7 @@ internal sealed class WorkflowContractSet
             var origins = new List<(int Index, string Path)>();
             var proposed = new Dictionary<string, string>(StringComparer.Ordinal);
             var types = new Dictionary<(string Key, bool Writer), Type?>();
+            var additions = new Dictionary<(string Key, bool Writer), ContractMapping>();
             var staged = new Dictionary<string, WorkflowContractCandidate>(StringComparer.Ordinal);
 
             ContractMismatch? Wire(string name, int version, string schema, Type? type, bool writer, int index, string path)
@@ -94,6 +104,7 @@ internal sealed class WorkflowContractSet
                     && type != local)
                     return Mismatch(index, path, prior ?? schema, schema);
                 types[(key, writer)] = type;
+                additions[(key, writer)] = new ContractMapping(name, version, type, writer);
                 if (proposed.TryAdd(key, schema))
                 {
                     rows.Add((key, schema));
@@ -143,6 +154,8 @@ internal sealed class WorkflowContractSet
             foreach (var pair in proposed) schemas[pair.Key] = pair.Value;
             foreach (var pair in types) mappings[pair.Key] = pair.Value;
             foreach (var pair in staged) definitions[pair.Key] = pair.Value;
+            foreach (var pair in additions) declared[pair.Key] = pair.Value;
+            revision++;
             return null;
         }
     }
@@ -181,6 +194,8 @@ internal sealed class WorkflowContractSet
                 {
                     owner.schemas[key] = reader.Schema;
                     owner.mappings[(key, false)] = reader.PayloadType;
+                    owner.declared[(key, false)] = reader;
+                    owner.revision++;
                 }
                 if (current.Count == 1) owner.reservations.Remove(key);
                 else owner.reservations[key] = (current.Reader, current.Count - 1);

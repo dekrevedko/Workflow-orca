@@ -305,7 +305,10 @@ def validate_restart_output(text, provider, require):
         value = copy.deepcopy(logical(frame)); value[outbox_key] = [r for r in value[outbox_key] if a['outboxRecordId'] not in r]; return value
     require(without_selected(d['before']) == without_selected(rec['owned']), 'P04 reclaim changed unrelated authority')
     left, right = copy.deepcopy(original_row), copy.deepcopy(b_row)
+    turn = 'workerTurn' if sql else 'worker_turn'
+    require(type(left[turn]) is int and type(right[turn]) is int and 0 < left[turn] < right[turn], 'P04 retry turn did not advance')
     for row in [left, right]:
+        row.pop(turn)
         row.pop('claimedUntil' if sql else 'claimed_until')
         (row['write'] if sql else row).pop('dispatchAttempt' if sql else 'dispatch_attempt')
     require(left == right, 'P04 reclaim changed selected intent')

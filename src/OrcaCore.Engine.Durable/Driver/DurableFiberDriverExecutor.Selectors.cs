@@ -75,6 +75,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             try
             {
                 token.ThrowIfCancellationRequested();
+                if (!context.CanEnter(owner))
+                    throw new SelectorStopped(new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
+                        "The worker no longer supports this activation.", CommittedProgress: false));
                 if (scope.OperatorCancellationRequested || owner?.Retired == true)
                     throw new SelectorStopped(new DurableSegmentResult(DurableSegmentOutcome.Conflict,
                         "A selector was stopped by lifecycle control."));

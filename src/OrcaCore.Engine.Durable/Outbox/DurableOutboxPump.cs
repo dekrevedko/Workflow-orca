@@ -69,6 +69,7 @@ internal sealed class DurableOutboxPump(
         activity?.SetTag(OrcaCoreDiagnostics.OutboxMaxCountKey, request.MaxCount);
 
         var dispatchRequest = SelectDispatchLane(request);
+        using var settlement = new WorkerSettlement(dispatchRequest.Capabilities);
         var records = await outboxStore
             .ClaimAsync(dispatchRequest, cancellationToken)
             .ConfigureAwait(false);

@@ -34,6 +34,19 @@ internal sealed record DurableDriverContext(
     DurableDriverBudget Budget,
     DurableDriveFailureCursor? FailureCursor = null)
 {
+    internal WorkerActivation? Activation { get; init; }
+
+    // The provider's grant is the final execution fence. A queue claim or a
+    // previously observed worker snapshot alone never authorizes user code.
+    internal bool CanEnter(DurableInstanceOwner? owner)
+    {
+        if (Activation is null) return true; // Unhosted kernel with no catalog.
+        return Processor.Definitions?.Capabilities is { } local && local.CanExecute(Activation) &&
+            (Processor.Runtime.Authority is null ||
+             owner is { Retired: false } && owner.Grant.Store == local.Incarnation &&
+             (local.Partition is null || local.Partition == Processor.Runtime.Partition));
+    }
+
     internal Task<DurableCommandResult> ObserveCommitAsync(Task<DurableCommandResult> operation) =>
         FailureCursor is null ? operation : ObserveCommitCoreAsync(operation);
 

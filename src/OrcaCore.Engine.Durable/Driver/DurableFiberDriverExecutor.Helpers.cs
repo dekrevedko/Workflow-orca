@@ -323,6 +323,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 var entryConfirmed = false;
                 async ValueTask<bool> ConfirmEntryAsync()
                 {
+                    if (!context.CanEnter(owner)) return false;
                     if (authorizeEntry is not null && !await DurableInstanceOwner.WithinAsync(
                             owner, () => authorizeEntry().AsTask()).ConfigureAwait(false)) return false;
                     if (owner is not null)
@@ -1319,11 +1320,18 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             SelectedSignalOnly = instruction.Kind == CompiledInstructionKind.Step ? eventContract.BoundPayloadType is null : null,
             RegistrationSequence = waitSequence
         };
+        var proof = DurableWaitPayloadProof.Digest(context.InstanceId, plan.Fingerprint, plan.Contracts.Digest,
+            plan.FormatVersion, plan.CompilerProfileId, waitOwner, advanced.InstructionId.Value,
+            eventContract.EventName.Value, eventContract.Version.Value);
+        // A control-only host cannot inspect the application plan. Capture the
+        // structural proof while the exact lease and wait are both being committed.
+        var lease = FindActiveScopedLease(fiber, ownedObligations);
         ownedObligations.Add(waitOwner with
         {
-            WaitProofDigest = DurableWaitPayloadProof.Digest(context.InstanceId, plan.Fingerprint, plan.Contracts.Digest,
-                plan.FormatVersion, plan.CompilerProfileId, waitOwner, advanced.InstructionId.Value,
-                eventContract.EventName.Value, eventContract.Version.Value)
+            WaitProofDigest = proof,
+            WaitOnlyLeaseDigest = lease?.AuthoredPath is { } path && lease.ScopeId == waitOwner.ScopeId &&
+                IsWaitOnlyBody(path, waitOwner, advanced.InstructionId.Value)
+                    ? DurableWaitPayloadProof.LeaseDigest(lease, proof) : null
         });
         var timeoutTimerId = instruction.WaitTimeout is not null ? TimerId.New() : (TimerId?)null;
         var now = context.TimeProvider.GetUtcNow();

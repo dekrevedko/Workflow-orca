@@ -67,7 +67,8 @@ internal sealed class SqlServerStateDocumentStore
         Func<SqlConnection, SqlTransaction, Task>? validate = null,
         Func<SqlConnection, SqlTransaction, Task>? beforeLock = null,
         Func<SqlConnection, SqlTransaction, TResult, Task>? beforeCommit = null,
-        Func<TResult, bool>? shouldSave = null)
+        Func<TResult, bool>? shouldSave = null,
+        bool outboxOnly = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(stateKey);
         ArgumentNullException.ThrowIfNull(restore);
@@ -107,7 +108,8 @@ internal sealed class SqlServerStateDocumentStore
                     connection,
                     transaction,
                     stateKey,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken,
+                    outboxOnly).ConfigureAwait(false);
                 var state = restore(payload);
                 var result = await operation(state).ConfigureAwait(false);
                 if (beforeCommit is not null) await beforeCommit(connection, transaction, result).ConfigureAwait(false);
@@ -118,7 +120,8 @@ internal sealed class SqlServerStateDocumentStore
                         transaction,
                         stateKey,
                         capture(state),
-                        cancellationToken).ConfigureAwait(false);
+                        cancellationToken,
+                        outboxOnly).ConfigureAwait(false);
                 }
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return result;
@@ -150,12 +153,14 @@ internal sealed class SqlServerStateDocumentStore
         SqlConnection connection,
         SqlTransaction? transaction,
         string stateKey,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool outboxOnly = false)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         var lockHint = transaction is null ? string.Empty : " with (updlock, holdlock)";
-        command.CommandText = $"select [payload_json] from {quotedSchema}.[{StateTable}]{lockHint} where [state_key] = @key;";
+        var projection = outboxOnly ? "json_query([payload_json], 'strict $.outbox')" : "[payload_json]";
+        command.CommandText = $"select {projection} from {quotedSchema}.[{StateTable}]{lockHint} where [state_key] = @key;";
         command.Parameters.Add(new SqlParameter("@key", SqlDbType.NVarChar, StateKeyMaxLength) { Value = stateKey });
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
     }
@@ -165,11 +170,21 @@ internal sealed class SqlServerStateDocumentStore
         SqlTransaction transaction,
         string stateKey,
         string payload,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool outboxOnly = false)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = $"""
+        // Selection still holds the normal document lock. A filtered claim
+        // writes only the queue it read, leaving all unrelated histories intact.
+        command.CommandText = outboxOnly ? $"""
+            update {quotedSchema}.[{StateTable}]
+            set [state_revision] = [state_revision] + 1,
+                [payload_json] = json_modify([payload_json], 'strict $.outbox', json_query(@payload)),
+                [updated_at] = sysdatetimeoffset()
+            where [state_key] = @key;
+            if @@rowcount <> 1 throw 50001, 'Missing workflow outbox', 1;
+            """ : $"""
             update {quotedSchema}.[{StateTable}]
             set [state_revision] = [state_revision] + 1,
                 [payload_format] = @format,

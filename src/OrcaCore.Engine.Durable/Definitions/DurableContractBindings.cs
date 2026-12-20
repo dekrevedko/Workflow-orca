@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Core.Compilation;
 
@@ -7,12 +8,20 @@ internal sealed record EventAdapterMapping(WorkflowEventContract Contract, bool 
 
 internal sealed class DurableContractBindings
 {
+    private readonly IWorkflowContractCatalog catalog;
+    private readonly Lock capabilityLock = new();
+    private (long Revision, WorkerCapabilities Capabilities)? snapshot;
     private readonly ContractMapping[] declarations;
     private readonly EventAdapterMapping[] writers;
     internal WorkflowContractSet Set { get; }
 
-    internal DurableContractBindings(IWorkflowContractCatalog catalog, IEnumerable<EventAdapterMapping> mappings)
+    private readonly bool dispatcherAvailable;
+
+    internal DurableContractBindings(IWorkflowContractCatalog catalog, IEnumerable<EventAdapterMapping> mappings,
+        bool dispatcherAvailable = false)
     {
+        this.catalog = catalog;
+        this.dispatcherAvailable = dispatcherAvailable;
         var adapters = mappings.ToArray();
         writers = adapters.Where(m => m.Writer).ToArray();
         declarations = adapters.Select(m =>
@@ -30,6 +39,28 @@ internal sealed class DurableContractBindings
             },
             Read = catalog.Read
         };
+    }
+
+    internal WorkerCapabilities Snapshot(string? partition)
+    {
+        lock (capabilityLock)
+        {
+            if (snapshot is { } cached && cached.Revision == Set.Revision &&
+                cached.Capabilities.Partition == partition)
+                return cached.Capabilities;
+            var local = Set.Snapshot();
+            var capabilities = new WorkerCapabilities(catalog.Incarnation,
+                local.Definitions.Select(d => WorkerCapabilities.DefinitionKey(d.Id, d.Version))
+                    .ToFrozenSet(StringComparer.Ordinal),
+                local.Definitions.Select(d => WorkerCapabilities.ExecutionKey(d.Id, d.Version, d.Fingerprint, d.Manifest.Digest))
+                    .ToFrozenSet(StringComparer.Ordinal),
+                local.Mappings.Where(d => !d.Writer).Select(d => WorkerCapabilities.ReaderKey(d.Name, d.Version,
+                    WireDigest(d.PayloadType), WorkflowWireSchema.Nominal(d.PayloadType))).ToFrozenSet(StringComparer.Ordinal),
+                local.Mappings.Where(d => dispatcherAvailable && d.Writer).Select(d => WorkerCapabilities.WriterKey(d.Name, d.Version,
+                    WireDigest(d.PayloadType))).ToFrozenSet(StringComparer.Ordinal)) { Partition = partition };
+            snapshot = (local.Revision, capabilities);
+            return capabilities;
+        }
     }
 
     internal bool CanPublish(object definition) =>

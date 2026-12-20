@@ -39,7 +39,8 @@ internal sealed record StoredOutboxRecord(
     DateTimeOffset? ClaimedUntil = null,
     string? PoisonCode = null,
     string? PoisonDetail = null,
-    long? ObserverVersion = null);
+    long? ObserverVersion = null,
+    long WorkerTurn = 0);
 
 internal sealed record DagRunOperationReceipt(
     Guid OperationId,

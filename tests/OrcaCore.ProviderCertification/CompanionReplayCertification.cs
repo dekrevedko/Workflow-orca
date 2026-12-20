@@ -227,6 +227,7 @@ public static class CompanionReplayCertification
     {
         var services = createProvider();
         services.AddSingleton<TimeProvider>(clock.TimeProvider);
+        services.AddOrcaCoreEventReader(Status);
         services.AddOrcaCoreDurableEventIngress();
         await using var watcher = BuildWithClock(services, clock);
         var id = EventId.Create($"completed-{job.Uid}");

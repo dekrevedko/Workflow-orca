@@ -107,7 +107,8 @@ public static class DurableLifecycleOwnershipCertification
         (await ((IWorkflowProjectionStore)first).GetAsync(id, token)).Value.ActiveWaits.Should().ContainSingle();
         (await first.LoadCheckpointAsync(id, token)).Value.RuntimeState.ActiveWaits.Should().ContainSingle();
         // Only the later handoff may be adopted: settle the start's old signals first.
-        foreach (var old in await ((IWorkflowOutboxStore)first).ClaimAsync(new OutboxClaimRequest(100, clock.GetUtcNow(), TimeSpan.FromMinutes(1)), token))
+        foreach (var old in await ((IWorkflowOutboxStore)first).ClaimAsync(
+            a.ForWorker(new OutboxClaimRequest(100, clock.GetUtcNow(), TimeSpan.FromMinutes(1))), token))
             (await ((IWorkflowOutboxStore)first).MarkAsync(old.OutboxRecordId, old.DispatchAttempt, OutboxRecordState.Dispatched, token)).Should().BeTrue();
         var eventId = EventId.Create(Guid.NewGuid().ToString());
         if (scenario == Scenario.TerminalCleanup)
@@ -448,6 +449,8 @@ public static class DurableLifecycleOwnershipCertification
         internal readonly TimerLog Timers = new();
         internal readonly IWorkflowDefinitionRegistry Facade;
         internal IWorkflowEventIngress Ingress => services.GetRequiredService<IWorkflowEventIngress>();
+        internal OutboxClaimRequest ForWorker(OutboxClaimRequest request) =>
+            services.GetRequiredService<WorkerBacklogDiagnostics>().ForWorker(request);
         internal bool HasInternalDispatcher => services.GetService<IMessageDispatcher>() is not null;
         internal bool HasInternalPump => services.GetServices<IHostedService>().OfType<OrcaCoreOutboxPumpHostedService>().Any();
         private readonly ServiceProvider services;

@@ -71,6 +71,8 @@ internal sealed class DurableTestStore :
     private readonly ServiceProvider services;
     private readonly IWorkflowEventStore eventStore;
     internal IWorkflowContractCatalog ContractCatalog => services.GetRequiredService<IWorkflowContractCatalog>();
+    internal IWorkflowEventStore Events => eventStore;
+    internal IWorkflowInboxStore Inbox => inboxStore;
     private readonly IWorkflowInboxStore inboxStore;
     private readonly IWorkflowStartIdempotencyStore startStore;
     private readonly IWorkflowOutboxStore outboxStore;

@@ -5,14 +5,14 @@ import json
 import re
 import uuid
 
-DIGESTS = {'PostgreSql': '9dadabe57e3c5d64c3c2d77f6ca0987cf36791c59be80e1b8a18a3bd7c7971f3',
+DIGESTS = {'PostgreSql': '7d66d7883a7bd8e3ba5739dc53e47f15c12d6f67c3b14bdd59437f8923bd3142',
            'SqlServer': '2c2fc8802d74529069f04842901a42e3113b858bc94b3bebce238c5bb3934bde'}
 DIAGNOSTICS = {'PostgreSql': "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id.",
                'SqlServer': "Applied SQL Server migration '001_initial' has a different content digest."}
 # Independently reviewed native catalog semantics for the separately pinned 001 sources.
 # Generated SQL constraint names, namespace and unstable OIDs were normalized by the native
 # fixture; columns, constraints, ordered index membership and sequence ownership remain.
-CATALOGS = {'PostgreSql': '70bffcbdd9b969e3ec6c601dec338fc3b61fcdd87dc3838a96567f042c6035d6',
+CATALOGS = {'PostgreSql': '7b6d23709145b3f15efbba1f0b45956f95b3a6cd2b05d4afe7af7f3958b01281',
             'SqlServer': '50bf59212195a5ee9ac154d054e55e848fd4ef3b06f8920fc5b751aade43dff2'}
 
 
@@ -48,6 +48,12 @@ def validate_work_frame(frame, sql, origin, binding, completed, require):
                   'definitionVersion': 'definition_version', 'definitionFingerprint': 'definition_fingerprint', 'inputFingerprint': 'input_fingerprint',
                   'inputSchemaDigest': 'input_schema_digest', 'contractDigest': 'contract_digest'}
         require(rows('orcacore_start_idempotency') == [{native: binding[field] for field, native in fields.items()}], 'P03 native start binding mismatch')
+        authorities = rows('orcacore_instance_authority')
+        key = f"{uuid.UUID(binding['definitionId']).hex}/{binding['definitionVersion']}"
+        require(len(authorities) == 1 and authorities[0]['instance_id'] == instance and
+                authorities[0]['worker_definition'] == key and
+                authorities[0]['worker_execution'] == f"{key}/{binding['definitionFingerprint']}/{binding['contractDigest']}" and
+                json.loads(authorities[0]['worker_readers']) == [], 'P03 native worker activation mismatch')
         checkpoints = rows('orcacore_checkpoints')
     catalog = rows('orcacore_contract_bindings')
     require(len(catalog) == 1, 'P03 workflow contract binding missing')
@@ -118,6 +124,11 @@ def validate_initialization_output(text, provider, name, require):
             require(len(found) == 1, 'P03 original continuation missing/duplicate')
             return found[0]
         pending = selected(seed)
+        if not sql:
+            require(write['workerInstanceId'] == pending['worker_instance_id'] == final['worker_instance_id'] == instance and
+                    pending['worker_writer_key'] is None and final['worker_writer_key'] is None and
+                    pending['enqueued_at'] == final['enqueued_at'] and pending['enqueued_at'] is not None,
+                    'P03 native continuation worker binding mismatch')
         require(pending['state'] == (0 if sql else 'Pending') and pending['claimedUntil' if sql else 'claimed_until'] is None and
                 (pending['write']['dispatchAttempt'] if sql else pending['dispatch_attempt']) == 0 and
                 (pending['write']['payload'] if sql else pending['payload']) == write['payload'], 'P03 native pending work mismatch')

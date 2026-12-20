@@ -12,6 +12,7 @@ namespace OrcaCore.Abstractions.Providers;
 /// </summary>
 public sealed record ProviderCommitBatch
 {
+    [JsonIgnore] internal WorkerActivation? Activation { get; init; }
     [JsonIgnore] internal WorkflowCatalogEntry? WaitContract { get; init; }
     [JsonIgnore] internal bool? OwnerCleanupPending { get; init; }
     [JsonIgnore] internal ExecutionGrant? Owner { get; init; }
@@ -345,6 +346,9 @@ public enum InboxRecordState
 /// </summary>
 public sealed record OutboxWrite(OutboxRecordId OutboxRecordId, string Kind, byte[] Payload)
 {
+    [JsonInclude] internal string? WorkerWriterKey { get; init; }
+    [JsonInclude] internal Guid? WorkerInstanceId { get; init; }
+    [JsonInclude] internal DateTimeOffset? WorkerEnqueuedAt { get; init; }
     public Guid? DagRunOwner { get; init; }
     public Guid? RecipientHostId { get; init; }
     public Guid? DagRunSubscriptionId { get; init; }

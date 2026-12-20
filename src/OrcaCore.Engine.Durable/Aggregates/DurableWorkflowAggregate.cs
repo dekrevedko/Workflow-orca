@@ -32,6 +32,7 @@ internal sealed class DurableWorkflowAggregate
         StartInputContentType = state.StartInputContentType;
         StartInputSchemaDigest = state.StartInputSchemaDigest;
         StartContractDigest = state.StartContractDigest;
+        StartWorkflowDeadline = state.StartWorkflowDeadline;
         StartPlanFingerprint = state.StartPlanFingerprint;
         StartInputPayload = state.StartInputPayload;
         ParkReason = state.ParkReason;
@@ -76,6 +77,7 @@ internal sealed class DurableWorkflowAggregate
 
     internal string? StartInputSchemaDigest { get; set; }
     internal string? StartContractDigest { get; set; }
+    internal DateTimeOffset? StartWorkflowDeadline { get; set; }
     internal string? StartPlanFingerprint { get; set; }
 
     /// <summary>
@@ -121,6 +123,7 @@ internal sealed class DurableWorkflowAggregate
         StartInputContentType = StartInputContentType,
         StartInputSchemaDigest = StartInputSchemaDigest,
         StartContractDigest = StartContractDigest,
+        StartWorkflowDeadline = StartWorkflowDeadline,
         StartPlanFingerprint = StartPlanFingerprint,
         StartInputPayload = StartInputPayload,
         ParkReason = ParkReason
@@ -229,6 +232,7 @@ internal sealed class DurableWorkflowAggregate
             StartInputContentType = StartInputContentType,
             StartInputSchemaDigest = StartInputSchemaDigest,
             StartContractDigest = StartContractDigest,
+        StartWorkflowDeadline = StartWorkflowDeadline,
             StartPlanFingerprint = StartPlanFingerprint,
             StartInputPayload = StartInputPayload,
             ParkReason = ParkReason,
@@ -267,8 +271,8 @@ internal sealed class DurableWorkflowAggregate
         };
     }
 
-    internal DurableDecision DecideStart(StartWorkflowCommand command) =>
-        DurableLifecycleCommandHandler.Handle(this, command);
+    internal DurableDecision DecideStart(StartWorkflowCommand command, TimeSpan? timeout = null) =>
+        DurableLifecycleCommandHandler.Handle(this, command, timeout);
 
     internal DurableDecision DecideStepCompleted(DurableStepCompletedCommand command) =>
         DurableLifecycleCommandHandler.Handle(this, command);

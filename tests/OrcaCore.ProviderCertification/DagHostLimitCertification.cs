@@ -7,6 +7,7 @@ using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Dag;
 using OrcaCore.Durable.Hosting;
+using OrcaCore.Hosting;
 using OrcaCore.Hosting.Tests;
 using Xunit;
 
@@ -112,7 +113,7 @@ public static partial class DagRunCertification
         finally { await StopFacadeHost(first); }
 
         var secondProbe = Probe(true);
-        using var second = FacadeHost(provider(), secondProbe, child, dagLimit: 1);
+        using var second = FacadeHost(provider().AddOrcaCoreEventReader(release), secondProbe, child, dagLimit: 1);
         secondProbe.Inbox = second.Services.GetRequiredService<IWorkflowInboxStore>();
         var replacement = second.Services.GetRequiredService<IDagDefinitionRegistry>().Register(plan).GetHandleOrThrow();
         var markerMappings = 0;

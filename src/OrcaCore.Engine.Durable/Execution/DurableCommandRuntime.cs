@@ -77,14 +77,16 @@ internal sealed class DurableCommandRuntime
         InstanceId instanceId,
         Func<CancellationToken, Task<DurableCommandResult>> operation,
         CancellationToken cancellationToken,
-        InstanceControl control)
+        InstanceControl control,
+        bool inboxHandoff = false)
     {
         var captured = DurableInstanceOwner.For(instanceId);
         return await lanes.RunAsync(instanceId, async token =>
         {
             if (Authority is null) return await operation(token).ConfigureAwait(false);
             await using var acquired = captured is null
-                ? await DurableInstanceOwner.TryTakeAsync(this, instanceId, control, token).ConfigureAwait(false)
+                ? await DurableInstanceOwner.TryTakeAsync(this, instanceId, control, token,
+                    inboxHandoff: inboxHandoff).ConfigureAwait(false)
                 : null;
             var owner = captured ?? acquired;
             if (owner is null || owner.Retired)

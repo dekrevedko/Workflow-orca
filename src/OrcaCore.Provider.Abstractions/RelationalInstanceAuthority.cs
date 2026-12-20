@@ -127,7 +127,7 @@ internal sealed class RelationalInstanceAuthority(
         await using var save = Command(connection, transaction,
             $"update {table} set payload=@payload, recover_at=@wake where instance_id=@id",
             ("payload", JsonSerializer.Serialize(row, InstanceAuthorityJson.Default.InstanceAuthority)),
-            ("wake", row.RecoverAt?.ToUniversalTime()), ("id", row.Instance));
+            ("wake", row.NextRecoveryAt?.ToUniversalTime()), ("id", row.Instance));
         if (await save.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
             throw new InvalidOperationException("Execution authority changed during the transaction.");
     }

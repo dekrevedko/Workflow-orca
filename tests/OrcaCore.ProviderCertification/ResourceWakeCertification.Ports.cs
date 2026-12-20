@@ -12,7 +12,7 @@ namespace OrcaCore.ProviderCertification;
 public static partial class ResourceWakeCertification
 {
     private sealed class AcceptedCut : Exception;
-    private sealed class Port(Fixture fixture) : DagEventStoreProbe, IWorkflowInboxStore, IWorkflowStartIdempotencyStore
+    private sealed class Port(Fixture fixture) : DagEventStoreProbe, IWorkflowInboxStore, IWorkflowStartIdempotencyStore, IWorkerInboxSelection
     {
         internal readonly ConcurrentQueue<ProviderCommitBatch> Candidates = new();
         internal readonly ConcurrentQueue<(ProviderCommitBatch Batch, Result<AppendEventsResult> Result)> Returned = new();
@@ -80,6 +80,9 @@ public static partial class ResourceWakeCertification
         public Task<Option<InboxRecord>> GetAsync(InstanceId instance, EventId id, CancellationToken token) => fixture.InboxStore.GetAsync(instance, id, token);
         public Task<IReadOnlyList<InboxRecord>> ListDefinitionFanoutTargetsAsync(EventId id, CancellationToken token) => fixture.InboxStore.ListDefinitionFanoutTargetsAsync(id, token);
         public Task<InboxMatchSnapshot> GetMatchSnapshotAsync(InboxMatchRequest request, CancellationToken token) => fixture.InboxStore.GetMatchSnapshotAsync(request, token);
+        public Task<IReadOnlyList<InboxRecord>> ListEligibleAsync(WorkerCapabilities capabilities,
+            long after, int limit, DateTimeOffset? retryAt, CancellationToken token) =>
+            ((IWorkerInboxSelection)fixture.InboxStore).ListEligibleAsync(capabilities, after, limit, retryAt, token);
         public Task<IReadOnlyList<InboxRecord>> ListReceivedAsync(long after, int max, CancellationToken token) => fixture.InboxStore.ListReceivedAsync(after, max, token);
         public Task<IReadOnlyList<InboxRecord>> ListHandoffRetriesAsync(DateTimeOffset at, int max, CancellationToken token) => fixture.InboxStore.ListHandoffRetriesAsync(at, max, token);
         public Task MarkPoisonedAsync(EventId id, InboxRecordState state, string code, string? detail, CancellationToken token) => fixture.InboxStore.MarkPoisonedAsync(id, state, code, detail, token);

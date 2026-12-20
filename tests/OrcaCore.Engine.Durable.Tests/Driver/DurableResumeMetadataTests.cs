@@ -589,6 +589,86 @@ public sealed class DurableResumeMetadataTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ByteOnlyHandoff_PreservesTheOriginalDynamicReaderAcrossWorkerReplacement(bool expire)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var clock = new Clock(Matched);
+        using var store = new DurableTestStore(clock);
+        var recorder = new Recorder { Typed = true };
+        using var services = Services(recorder);
+        var definition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(_ => new State()).CompleteWithin(TimeSpan.FromMinutes(1)).Then<DynamicWait>().Then<Capture>().End().Build();
+
+        (DurableWorkflowRuntime Runtime, DurableCommandProcessor Processor) Host<T>(WorkflowEventContract<T> reader)
+        {
+            var contracts = new DurableContractBindings(store.ContractCatalog,
+                [new EventAdapterMapping(reader, false, typeof(T))]);
+            contracts.InstallReaders();
+            var registry = new DurableDefinitionRegistry(services) { Contracts = contracts, Partition = "default" };
+            var processor = new DurableCommandProcessor(store.Events) { Definitions = registry };
+            return (new DurableWorkflowRuntime(processor, registry, clock, projectionStore: store), processor);
+        }
+
+        var original = Host(Typed);
+        original.Runtime.RegisterDefinition(definition);
+        var start = await original.Runtime.StartOrGetAsync<string, State>("handoff", definition.DefinitionId,
+            definition.DefinitionVersion, "input", token);
+        var id = start.InstanceId;
+        await Until(() => Active(store, id), original.Runtime, id);
+        var checkpoint = (await store.LoadCheckpointAsync(id, token)).Value;
+        var activation = WorkerActivation.From(DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload))!;
+        activation.Readers.Should().ContainSingle();
+
+        // This callback understands the wire schema, without the original DTO or workflow code.
+        var renamed = WorkflowEventContract<OtherPayload>.Create(Typed.EventName, Typed.Version);
+        var old = Host(renamed);
+        var ingress = new DurableWorkflowEventIngressCore(old.Runtime, store, store.Inbox);
+        var inbound = WorkflowInboundEvent<OtherPayload>.Create(renamed, InputId, Correlation, CauseId,
+            Original, new WorkflowEventRoute.Direct(id), new OtherPayload { Value = "detached" });
+        (await ingress.AcceptAsync(inbound, token)).Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
+        (await store.GetByEventIdAsync(InputId, token)).Value.State.Should().Be(InboxRecordState.Applied);
+
+        old.Runtime.RegisterDefinition(definition);
+        old.Runtime.Capabilities!.CanExecute(activation).Should().BeFalse();
+        var request = new OutboxClaimRequest(1, clock.Now, TimeSpan.FromSeconds(30));
+        var oldPump = new DurableContinuationPump(store, old.Runtime, old.Processor);
+        for (var i = 0; i < 8; i++)
+        {
+            (await oldPump.PumpOnceAsync(request, token)).Should().Be(0);
+            (await old.Runtime.DriveAsync(id, DurableDriveMode.Required, token))
+                .Outcome.Should().Be(DurableSegmentOutcome.BudgetExhausted);
+        }
+        recorder.Seen.Should().BeEmpty();
+        var before = await Events(store, id);
+        before.OfType<WorkflowWaitMatchedEvent>().Should().ContainSingle();
+        before.OfType<WorkflowResumeConsumedEvent>().Should().BeEmpty();
+        before.OfType<WorkflowParkedEvent>().Should().BeEmpty();
+        before.OfType<WorkflowContinuationAttemptFailedEvent>().Should().BeEmpty();
+        if (expire)
+        {
+            clock.Now = Matched.AddMinutes(2);
+            await old.Runtime.DriveAsync(id, DurableDriveMode.RequiredShared, token);
+            (await store.GetAsync(id, token)).Value.Status.Should().Be(WorkflowInstanceStatus.TimedOut);
+            (await ingress.AcceptAsync(inbound, token)).Should().BeOfType<WorkflowEventAcceptanceResult.Duplicate>();
+            (await Events(store, id)).OfType<WorkflowTerminalEvent>().Should().ContainSingle()
+                .Which.Status.Should().Be(WorkflowInstanceStatus.TimedOut);
+            recorder.Seen.Should().BeEmpty();
+            return;
+        }
+        var current = Host(Typed);
+        current.Runtime.RegisterDefinition(definition);
+        current.Runtime.Capabilities!.CanExecute(activation).Should().BeTrue();
+        var pump = new DurableContinuationPump(store, current.Runtime, current.Processor);
+        for (var i = 0; i < 8 && recorder.Seen.Count == 0; i++)
+            await pump.PumpOnceAsync(request, token);
+        recorder.Seen.Should().ContainSingle().Which.EventId.Should().Be(InputId);
+        recorder.Value.Should().Be("detached");
+        (await Events(store, id)).OfType<WorkflowResumeConsumedEvent>().Should().ContainSingle();
+    }
+
+    [Theory]
     [InlineData("other-reader")]
     [InlineData("malformed")]
     [InlineData("missing")]

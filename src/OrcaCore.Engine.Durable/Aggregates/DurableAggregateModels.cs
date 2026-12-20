@@ -74,6 +74,7 @@ internal sealed record DurableAggregateSnapshot(
 
     internal string? StartInputSchemaDigest { get; init; }
     internal string? StartContractDigest { get; init; }
+    internal DateTimeOffset? StartWorkflowDeadline { get; init; }
     internal string? StartPlanFingerprint { get; init; }
 
     /// <summary>

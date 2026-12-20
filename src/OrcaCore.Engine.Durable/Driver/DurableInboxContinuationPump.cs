@@ -77,15 +77,25 @@ internal sealed class DurableInboxContinuationPump(
         int maxCount,
         CancellationToken cancellationToken)
     {
+        var capabilities = runtime.Capabilities;
+        Task<IReadOnlyList<InboxRecord>> ReadAsync(long after, int limit, DateTimeOffset? retryAt = null)
+        {
+            if (capabilities is null)
+                return retryAt is { } due
+                    ? inboxStore.ListHandoffRetriesAsync(due, limit, cancellationToken)
+                    : inboxStore.ListReceivedAsync(after, limit, cancellationToken);
+            if (inboxStore is not IWorkerInboxSelection selection)
+                throw new InvalidOperationException("The provider does not support eligible inbox selection.");
+            return selection.ListEligibleAsync(capabilities, after, limit, retryAt, cancellationToken);
+        }
+
         var cycle = Interlocked.Increment(ref pumpCount);
         var retryBudget = maxCount == 1
             ? (cycle % 2 == 0 ? 1 : 0)
             : Math.Max(1, maxCount / 2);
         var retryRecords = retryBudget == 0
             ? []
-            : await inboxStore
-                .ListHandoffRetriesAsync(timeProvider.GetUtcNow(), retryBudget, cancellationToken)
-                .ConfigureAwait(false);
+            : await ReadAsync(0, retryBudget, timeProvider.GetUtcNow()).ConfigureAwait(false);
         var forwardBudget = maxCount - retryRecords.Count;
         if (forwardBudget == 0)
         {
@@ -93,16 +103,12 @@ internal sealed class DurableInboxContinuationPump(
         }
 
         var cursor = Interlocked.Read(ref afterAcceptanceSequence);
-        var forwardRecords = await inboxStore
-            .ListReceivedAsync(cursor, maxCount, cancellationToken)
-            .ConfigureAwait(false);
+        var forwardRecords = await ReadAsync(cursor, maxCount).ConfigureAwait(false);
         if (forwardRecords.Count == 0 && cursor != 0)
         {
             cursor = 0;
             Interlocked.Exchange(ref afterAcceptanceSequence, 0);
-            forwardRecords = await inboxStore
-                .ListReceivedAsync(0, maxCount, cancellationToken)
-                .ConfigureAwait(false);
+            forwardRecords = await ReadAsync(0, maxCount).ConfigureAwait(false);
         }
 
         var retriedRecords = retryRecords
@@ -282,13 +288,8 @@ internal sealed class DurableInboxContinuationPump(
             throw new InboxHandoffAttemptException(match.PendingEvent, exception);
         }
 
-        if (result.Outcome == DurableCommandOutcome.Conflict)
-        {
-            throw new InboxHandoffAttemptException(
-                match.PendingEvent,
-                new InvalidOperationException("The inbox handoff lost its conditional commit race."));
-        }
-
+        // A busy owner, competing match or stale route revision is not a provider
+        // failure. Keep the original Received record immediately eligible for a peer.
         return result.Outcome == DurableCommandOutcome.Committed;
     }
 

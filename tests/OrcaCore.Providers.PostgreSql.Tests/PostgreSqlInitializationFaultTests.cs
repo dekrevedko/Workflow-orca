@@ -13,7 +13,7 @@ namespace OrcaCore.Providers.PostgreSql.Tests;
 [Trait(Traits.Container, "PostgreSql")]
 public sealed class PostgreSqlInitializationFaultTests
 {
-    private const string ReviewedDigest = "9dadabe57e3c5d64c3c2d77f6ca0987cf36791c59be80e1b8a18a3bd7c7971f3";
+    private const string ReviewedDigest = "7d66d7883a7bd8e3ba5739dc53e47f15c12d6f67c3b14bdd59437f8923bd3142";
     [Fact]
     public async Task AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork()
     {
@@ -182,7 +182,7 @@ public sealed class PostgreSqlInitializationFaultTests
         Assert.Equal(indexes, catalog["indexes"].Where(r => r.Contains("\"constraint\":false", StringComparison.Ordinal)).Select(ReadName).Order());
         var owners = catalog["sequences"].Select(r => JsonSerializer.Deserialize<JsonElement>(r)).Select(r =>
             r.GetProperty("name").GetString() + ":" + r.GetProperty("owner_table").GetString() + "." + r.GetProperty("owner_column").GetString() + ":" + r.GetProperty("ownership").GetString()).Order();
-        Assert.Equal(new[] { "dag_run_lease_requests_queue_sequence_seq:dag_run_lease_requests.queue_sequence:i", "dag_runs_creation_sequence_seq:dag_runs.creation_sequence:i", "orcacore_inbox_delivery_sequence:orcacore_inbox.acceptance_sequence:a" }, owners);
+        Assert.Equal(new[] { "dag_run_lease_requests_queue_sequence_seq:dag_run_lease_requests.queue_sequence:i", "dag_runs_creation_sequence_seq:dag_runs.creation_sequence:i", "orcacore_inbox_delivery_sequence:orcacore_inbox.acceptance_sequence:a", "orcacore_outbox_worker_turn_seq:orcacore_outbox.worker_turn:a" }, owners);
         static string ReadName(string value) { using var json = System.Text.Json.JsonDocument.Parse(value); return json.RootElement.GetProperty("name").GetString()!; }
     }
 

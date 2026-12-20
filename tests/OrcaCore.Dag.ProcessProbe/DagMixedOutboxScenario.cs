@@ -53,6 +53,7 @@ internal static class DagMixedOutboxScenario
             if (provider == "postgres") services.AddOrcaCorePostgreSqlDurableProvider(new(connection, schema));
             else services.AddOrcaCoreSqlServerDurableProvider(new(connection, schema));
             DecorateOutbox(services, restart);
+            services.AddOrcaCoreEventWriter(Published);
             services.AddSingleton<IWorkflowEventDispatcher>(dispatch);
             services.AddSingleton<IMessageDispatcher>(dispatch);
             services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
@@ -86,8 +87,10 @@ internal static class DagMixedOutboxScenario
 
             // The child start is still claimed in this outbox while the publisher's event,
             // the child's ordinary continuation and lifecycle records are all eligible.
-            var eligible = await outbox.Inner.ClaimAsync(new OutboxClaimRequest(100, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1))
+            var worker = await outbox.WorkerRequest.Task.WaitAsync(token);
+            var eligible = await outbox.Inner.ClaimAsync(worker with
             {
+                MaxCount = 100, ClaimedAt = DateTimeOffset.UtcNow, LeaseDuration = TimeSpan.FromMinutes(1),
                 KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue, OutboxKinds.WorkflowEvent, Lifecycle)
             }, token);
             var continuation = eligible.Should().ContainSingle(row => row.Kind == OutboxKinds.Continue &&
@@ -235,6 +238,7 @@ internal static class DagMixedOutboxScenario
         private readonly Dictionary<OutboxRecordId, TaskCompletionSource<Claim>> completed =
             restart?.Records().ToDictionary(id => id, _ => new TaskCompletionSource<Claim>(TaskCreationOptions.RunContinuationsAsynchronously)) ?? [];
         private readonly ConcurrentDictionary<OutboxRecordId, Claim> claims = new();
+        internal TaskCompletionSource<OutboxClaimRequest> WorkerRequest { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private OutboxWrite? seedStart;
         internal IWorkflowOutboxStore Inner => inner;
         internal TaskCompletionSource<OutboxWrite> UnacknowledgedStart { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -253,6 +257,8 @@ internal static class DagMixedOutboxScenario
             var childLane = request.KindSelector?.Include?.Contains(ChildStart) == true;
             if (restart is null)
             {
+                if (request.KindSelector?.Include?.Contains(OutboxKinds.Continue) == true)
+                    WorkerRequest.TrySetResult(request);
                 // Seed only DAG work. The cold process will run the other shipped pumps.
                 if (childLane && seedStart is not null) return [];
                 if (!childLane && request.KindSelector?.Include?.Contains(Ready) != true) return [];

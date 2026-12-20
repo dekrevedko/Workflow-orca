@@ -68,6 +68,7 @@ internal static class DagDiamondScenario
             services.AddSingleton(service => new DagDiamondEventProbe(
                 (IWorkflowEventStore)descriptor.ImplementationFactory!(service), service.GetRequiredService<IWorkflowInboxStore>()));
             services.AddSingleton<IWorkflowEventStore>(service => service.GetRequiredService<DagDiamondEventProbe>());
+            services.AddOrcaCoreEventReader(Release);
             services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
                 StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 3, StepThrottles = [] },

@@ -184,6 +184,22 @@ internal sealed partial class InMemoryWorkflowProvider :
             var managed = authorities.TryGetValue(batch.StreamId.InstanceId.Value, out var authority);
             if (managed ? !authority!.Allows(batch, ClaimNow()) : batch.Owner is not null)
                 return Task.FromResult(InstanceAuthority.Conflict());
+            // Unlike a disk store there is no pre-existing backlog on boot.
+            // Repair a missing activation once, when the stream enters the store.
+            if (batch.Activation is null && batch.OutboxRecords.Any(write => write.WorkerInstanceId.HasValue))
+            {
+                var persisted = batch.Checkpoint ?? checkpoints.GetValueOrDefault(batch.StreamId.InstanceId);
+                var start = (existingStream?.FirstOrDefault() ?? batch.Events.FirstOrDefault()) as WorkflowStartedEvent;
+                var activation = persisted is null
+                    ? start is null ? null : WorkerActivation.From(start)
+                    : RestoreActivation(persisted);
+                if (activation is not null) batch = batch with { Activation = activation };
+            }
+            if (authority is null && batch.Activation is not null)
+            {
+                var instance = batch.StreamId.InstanceId.Value;
+                authorities[instance] = authority = new InstanceAuthority { Instance = instance, Store = incarnation };
+            }
             authority?.Committed(batch);
             var stream = existingStream ?? GetStream(batch.StreamId);
             stream.AddRange(batch.Events);
@@ -192,12 +208,14 @@ internal sealed partial class InMemoryWorkflowProvider :
             ApplyInboxTargetPoisonOperations(batch.InboxTargetPoisonOperations);
             ApplyStartIdempotencyOperations(batch.StartIdempotencyOperations);
             MaterializePendingStarts(batch.StartIdempotencyOperations);
+            var workerTurn = batch.OutboxRecords.Count == 0 || outbox.Count == 0
+                ? 0L : outbox.Values.Max(r => r.WorkerTurn);
             foreach (var record in batch.OutboxRecords)
             {
                 outbox[record.OutboxRecordId] = new StoredOutboxRecord(
                     batch.StreamId.InstanceId,
                     CloneOutboxWrite(record) with { DispatchAttempt = 0 },
-                    OutboxRecordState.Pending);
+                    OutboxRecordState.Pending, WorkerTurn: checked(++workerTurn));
             }
 
             ApplyProjectionOperations(batch.ProjectionOperations);
@@ -929,17 +947,29 @@ internal sealed partial class InMemoryWorkflowProvider :
         lock (gate)
         {
             var now = ClaimNow();
+            request.Capabilities?.EnsureIncarnation(incarnation);
             var until = now.Add(request.LeaseDuration);
+            var busy = outbox.Values
+                .Where(row => row.Write.WorkerInstanceId.HasValue && row.State == OutboxRecordState.Claimed &&
+                              row.ClaimedUntil > now)
+                .Select(row => row.Write.WorkerInstanceId!.Value)
+                .ToHashSet();
             var claimed = outbox.Values
+                .Where(record => CanClaim(record.Write, request.Capabilities))
                 .Where(record => IsOutboxClaimable(record, now))
                 .Where(record => request.KindSelector is null || request.KindSelector.Matches(record.Write.Kind))
                 .Where(record => record.Write.Kind != "dag-run-ready-v1" || record.Write.RecipientHostId is null || record.Write.RecipientHostId == request.RecipientHostId)
+                // A repeatedly released or retryable row must yield to an
+                // eligible sibling, including with a one-row claim budget.
+                .OrderBy(record => request.Capabilities is null ? 0 : record.WorkerTurn)
+                .Where(record => record.Write.WorkerInstanceId is not { } id || busy.Add(id))
                 .Take(request.MaxCount)
                 .Select(record => CloneOutboxWrite(record.Write) with
                 {
                     DispatchAttempt = checked(record.Write.DispatchAttempt + 1)
                 })
                 .ToArray();
+            var turn = claimed.Length == 0 ? 0L : outbox.Values.Max(r => r.WorkerTurn);
             foreach (var record in claimed)
             {
                 var stored = outbox[record.OutboxRecordId];
@@ -947,6 +977,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 {
                     Write = stored.Write with { DispatchAttempt = record.DispatchAttempt },
                     State = OutboxRecordState.Claimed,
+                    WorkerTurn = checked(++turn),
                     ClaimedUntil = until
                 };
             }
@@ -1934,6 +1965,7 @@ internal sealed partial class InMemoryWorkflowProvider :
 
     private StoredOutboxRecord? CurrentClaim(OutboxRecordId id, int attempt)
     {
+        WorkerSettlement.Current?.EnsureIncarnation(incarnation);
         if (attempt <= 0 || !outbox.TryGetValue(id, out var record) ||
             record.State != OutboxRecordState.Claimed || record.Write.DispatchAttempt != attempt)
             return null;

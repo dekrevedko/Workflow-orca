@@ -66,10 +66,15 @@ internal sealed class SqlServerWorkflowStateEngine :
         this.timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    internal SqlServerWorkflowStateEngine(StateSnapshot snapshot, TimeProvider? timeProvider = null)
+    internal SqlServerWorkflowStateEngine(IReadOnlyList<StoredOutboxRecord> queue, TimeProvider? timeProvider)
         : this(timeProvider)
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
+        foreach (var record in queue) outbox.Add(record.Write.OutboxRecordId, record);
+    }
+
+    internal SqlServerWorkflowStateEngine(StateSnapshot snapshot, TimeProvider? timeProvider = null)
+        : this((snapshot ?? throw new ArgumentNullException(nameof(snapshot))).Outbox, timeProvider)
+    {
         foreach (var record in snapshot.Inbox)
         {
             inbox.Add(record.EventId, record);
@@ -96,11 +101,6 @@ internal sealed class SqlServerWorkflowStateEngine :
         foreach (var record in snapshot.StartIntents)
         {
             startIntents.Add(record.StartIdempotencyKey, record);
-        }
-
-        foreach (var record in snapshot.Outbox)
-        {
-            outbox.Add(record.Write.OutboxRecordId, record);
         }
 
         dispatched.AddRange(snapshot.Dispatched);
@@ -301,12 +301,14 @@ internal sealed class SqlServerWorkflowStateEngine :
             ApplyInboxTargetPoisonOperations(batch.InboxTargetPoisonOperations);
             ApplyStartIdempotencyOperations(batch.StartIdempotencyOperations);
             MaterializePendingStarts(batch.StartIdempotencyOperations);
+            var workerTurn = batch.OutboxRecords.Count == 0 || outbox.Count == 0
+                ? 0L : outbox.Values.Max(r => r.WorkerTurn);
             foreach (var record in batch.OutboxRecords)
             {
                 outbox[record.OutboxRecordId] = new StoredOutboxRecord(
                     batch.StreamId.InstanceId,
                     CloneOutboxWrite(record) with { DispatchAttempt = 0 },
-                    OutboxRecordState.Pending);
+                    OutboxRecordState.Pending, WorkerTurn: checked(++workerTurn));
             }
 
             ApplyProjectionOperations(batch.ProjectionOperations);
@@ -664,59 +666,108 @@ internal sealed class SqlServerWorkflowStateEngine :
         }
     }
 
+    // Transaction-local selection metadata. Never persist a worker decision.
+    internal Dictionary<Guid, (string Definition, bool Eligible)> Targets { get; } = [];
+    internal List<Guid> MissingActivations { get; } = [];
+
+    internal IEnumerable<Guid> PendingActivations() => outbox.Values
+        .Where(row => row.State is OutboxRecordState.Pending or OutboxRecordState.Retryable or OutboxRecordState.Claimed &&
+                      row.Write.WorkerInstanceId.HasValue)
+        .Select(row => row.Write.WorkerInstanceId!.Value).Distinct();
+
     /// <inheritdoc />
     public Task<IReadOnlyList<InboxRecord>> ListReceivedAsync(
         long afterAcceptanceSequence,
         int maxCount,
-        CancellationToken cancellationToken)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(afterAcceptanceSequence);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxCount);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (gate)
-        {
-            return Task.FromResult<IReadOnlyList<InboxRecord>>(
-                DeliveryRecords()
-                    .Where(record => record.State == InboxRecordState.Received &&
-                        record.AcceptanceSequence > afterAcceptanceSequence)
-                    .OrderBy(record => record.AcceptanceSequence)
-                    .ThenBy(record => record.EventId.Value, StringComparer.Ordinal)
-                    .Take(maxCount)
-                    .Select(CloneInboxRecord)
-                    .ToArray());
-        }
-    }
-
-    Task<IReadOnlyList<InboxRecord>> IWorkflowInboxStore.ListReceivedAsync(
-        long afterAcceptanceSequence,
-        int maxCount,
         CancellationToken cancellationToken) =>
-        ListReceivedAsync(afterAcceptanceSequence, maxCount, cancellationToken);
+        ListEligibleAsync(null, afterAcceptanceSequence, maxCount, null, cancellationToken);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<InboxRecord>> ListHandoffRetriesAsync(
         DateTimeOffset eligibleAt,
         int maxCount,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        ListEligibleAsync(null, 0, maxCount, eligibleAt, cancellationToken);
+
+    internal Task<IReadOnlyList<InboxRecord>> ListEligibleAsync(WorkerCapabilities? capabilities,
+        long after, int limit, DateTimeOffset? retryAt, CancellationToken token)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxCount);
-        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentOutOfRangeException.ThrowIfNegative(after);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        token.ThrowIfCancellationRequested();
 
         lock (gate)
         {
-            return Task.FromResult<IReadOnlyList<InboxRecord>>(
-                DeliveryRecords()
-                    .Where(record => record.State == InboxRecordState.Received &&
-                        record.HandoffFailureCount > 0 &&
-                        record.HandoffRetryNotBefore <= eligibleAt)
-                    .OrderBy(record => record.HandoffRetryNotBefore)
-                    .ThenBy(record => record.AcceptanceSequence)
-                    .ThenBy(record => record.EventId.Value, StringComparer.Ordinal)
-                    .Take(maxCount)
-                    .Select(CloneInboxRecord)
-                    .ToArray());
+            var eligible = DeliveryRecords().Where(record =>
+                record.State == InboxRecordState.Received &&
+                (capabilities is null || PendingStartKey(record) is not { } key || capabilities.Definitions.Contains(key)));
+            var ordered = retryAt is { } at
+                ? eligible.Where(record => record.HandoffFailureCount > 0 && record.HandoffRetryNotBefore <= at)
+                    .OrderBy(record => record.HandoffRetryNotBefore).ThenBy(record => record.AcceptanceSequence)
+                : eligible.Where(record => record.AcceptanceSequence > after).OrderBy(record => record.AcceptanceSequence);
+            return Task.FromResult<IReadOnlyList<InboxRecord>>(ordered
+                .ThenBy(record => record.EventId.Value, StringComparer.Ordinal)
+                .Take(limit).Select(CloneInboxRecord).ToArray());
         }
+    }
+
+    private static string? PendingStartKey(InboxRecord record) =>
+        record.InstanceId is null && record.Envelope?.Route is { Kind: InboxRouteKinds.StartOrDeliver,
+            DefinitionId: { } id, DefinitionVersion: { } version }
+            ? WorkerCapabilities.DefinitionKey(id.Value, version.Value)
+            : null;
+
+    internal IReadOnlyList<WorkerBacklog> Backlog(WorkerCapabilities capabilities, int limit)
+    {
+        lock (gate)
+        {
+            var pending = outbox.Values.Where(row => row.State is OutboxRecordState.Pending or OutboxRecordState.Retryable)
+                .Where(row => row.Write.WorkerInstanceId.HasValue || row.Write.WorkerWriterKey is not null)
+                .Select(row => new WorkerBacklog(row.Write.WorkerWriterKey is null ? "continue" : "publish",
+                    row.Write.WorkerWriterKey ?? Targets.GetValueOrDefault(row.Write.WorkerInstanceId!.Value).Definition ?? "missing",
+                    CanClaim(row, capabilities), 1, row.Write.WorkerEnqueuedAt));
+            var starts = from row in inbox.Values
+                         where row.State == InboxRecordState.Received
+                         let key = PendingStartKey(row)
+                         where key is not null
+                         select new WorkerBacklog("start", key, capabilities.Definitions.Contains(key), 1, row.AcceptedAt);
+            return pending.Concat(starts)
+                .GroupBy(row => (row.Lane, Key: limit == 0 ? string.Empty : row.Key, row.Eligible))
+                .Select(g => new WorkerBacklog(g.Key.Lane, g.Key.Key, g.Key.Eligible, g.LongCount(), g.Min(row => row.Oldest)))
+                .OrderBy(row => row.Oldest).ThenBy(row => row.Key, StringComparer.Ordinal)
+                .ThenBy(row => row.Lane, StringComparer.Ordinal).ThenBy(row => row.Eligible)
+                .Take(limit == 0 ? 6 : limit).ToArray();
+        }
+    }
+
+    // A missing live binding is never equivalent to a reader-free binding.
+    // Decode only the fixed durable envelope and never fall back from a
+    // damaged or unsupported checkpoint to an older, less restrictive start.
+    internal WorkerActivation? ReadActivation(Guid instance)
+    {
+        var id = InstanceId.Parse(instance.ToString());
+        try
+        {
+            if (checkpoints.TryGetValue(id, out var checkpoint))
+            {
+                if (checkpoint.ContentType != DurableExecutionEnvelopeV2.ContentType) return null;
+                var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+                if (envelope.EnvelopeVersion != DurableExecutionEnvelopeV2.CurrentVersion ||
+                    envelope.InstanceId?.Value != instance || envelope.PlanBinding?.DefinitionId is null ||
+                    envelope.PlanBinding.DefinitionVersion is null || string.IsNullOrEmpty(envelope.PlanBinding.PlanFingerprint) ||
+                    envelope.OwnedObligations is null || envelope.OwnedObligations.Any(o => o is null)) return null;
+                return WorkerActivation.From(envelope);
+            }
+            if (streams.TryGetValue(new WorkflowStreamId(id), out var events) &&
+                events.FirstOrDefault() is WorkflowStartedEvent start &&
+                start.InstanceId?.Value == instance && start.DefinitionId is not null && start.DefinitionVersion is not null)
+                return WorkerActivation.From(start);
+        }
+        catch (Exception error) when (error is System.Text.Json.JsonException or InvalidDataException or ArgumentException or FormatException)
+        {
+            // Leave the unbound record and wake intact for diagnosis.
+        }
+        return null;
     }
 
     /// <inheritdoc />
@@ -1038,22 +1089,34 @@ internal sealed class SqlServerWorkflowStateEngine :
         {
             var now = GetClaimTime();
             var until = now.Add(request.LeaseDuration);
+            var busy = outbox.Values
+                .Where(row => row.Write.WorkerInstanceId.HasValue && row.State == OutboxRecordState.Claimed &&
+                              row.ClaimedUntil > now)
+                .Select(row => row.Write.WorkerInstanceId!.Value)
+                .ToHashSet();
             var claimed = outbox.Values
                 .Where(record => IsOutboxClaimable(record, now))
                 .Where(record => request.KindSelector is null || request.KindSelector.Matches(record.Write.Kind))
                 .Where(record => record.Write.Kind != "dag-run-ready-v1" || record.Write.RecipientHostId is null || record.Write.RecipientHostId == request.RecipientHostId)
+                .Where(record => CanClaim(record, request.Capabilities))
+                // A repeatedly released or retryable row must yield to an
+                // eligible sibling, including with a one-row claim budget.
+                .OrderBy(record => request.Capabilities is null ? 0 : record.WorkerTurn)
+                .Where(record => record.Write.WorkerInstanceId is not { } id || busy.Add(id))
                 .Take(request.MaxCount)
                 .Select(record => CloneOutboxWrite(record.Write) with
                 {
                     DispatchAttempt = checked(record.Write.DispatchAttempt + 1)
                 })
                 .ToArray();
+            var turn = claimed.Length == 0 ? 0L : outbox.Values.Max(r => r.WorkerTurn);
             foreach (var record in claimed)
             {
                 outbox[record.OutboxRecordId] = outbox[record.OutboxRecordId] with
                 {
                     Write = record,
                     State = OutboxRecordState.Claimed,
+                    WorkerTurn = checked(++turn),
                     ClaimedUntil = until
                 };
             }
@@ -2022,6 +2085,15 @@ internal sealed class SqlServerWorkflowStateEngine :
         // Retire the expired lease permanently. A later clock rollback cannot restore it.
         outbox[id] = record with { ClaimedUntil = null };
         return null;
+    }
+
+    private bool CanClaim(StoredOutboxRecord row, WorkerCapabilities? capabilities)
+    {
+        if (row.Write.WorkerWriterKey is { } writer && capabilities?.Writers.Contains(writer) != true)
+            return false;
+        if (row.Write.WorkerInstanceId is not { } instance) return true;
+        return capabilities is not null && instance == row.InstanceId.Value &&
+            Targets.GetValueOrDefault(instance).Eligible;
     }
 
     private static bool IsOutboxClaimable(StoredOutboxRecord record, DateTimeOffset claimedAt)
