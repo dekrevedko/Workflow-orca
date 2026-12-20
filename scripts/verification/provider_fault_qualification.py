@@ -115,21 +115,29 @@ def validate_response_output(text, protocol, schedule, provider):
         require(data['terminalStatus'] == 'Completed' and data['finalFacts'].count('WorkflowWaitMatchedEvent') == 2 and
                 data['finalFacts'].count('WorkflowWaitRegisteredEvent') == 2, 'P02 wait or terminal progression mismatch')
         applied = data['appliedRecord']
-        require(applied['state'] == 1 and data['afterTerminalRecord'] == applied and applied['envelopeFingerprint'] == expected_fingerprint,
+        def same_record(left, right):
+            # JSON booleans and floating-point values must not alias integer record fields.
+            return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
+        require(applied['state'] == 1 and same_record(data['afterTerminalRecord'], applied) and applied['envelopeFingerprint'] == expected_fingerprint,
                 'P02 immutable inbox record changed')
-        require(applied['eventId'] == event_id and applied['instanceId'] == instance and applied['acceptanceSequence'] > 0,
+        require(applied['eventId'] == event_id and applied['instanceId'] == instance and
+                type(applied['acceptanceSequence']) is int and applied['acceptanceSequence'] > 0,
                 'P02 native inbox ownership mismatch')
         envelope = applied['envelope']; route = envelope['route']
         require(envelope['eventId'] == event_id and envelope['causationEventId'] == (changed_cause if schedule == 'Competitor' else original_cause) and
                 envelope['eventName'] == 'p02-two-waits' and envelope['eventContractVersion'] == 1 and
                 route['kind'] == 'direct' and route['instanceId'] == instance and envelope['payload'] is None and envelope['payloadContentType'] is None,
                 'P02 submitted inbox envelope mismatch')
+        require(all(type(applied[key]) is int for key in ('state', 'generation', 'revision', 'matchedWaitSequence')) and
+                applied['generation'] == 0 and applied['revision'] == 2 and
+                applied['matchedWaitId'] == data['firstWait'] and applied['matchedWaitSequence'] == 1,
+                'P02 applied delivery revision or wait binding mismatch')
         expected_outcome = {'NoCommit': 'Accepted', 'Committed': 'Duplicate', 'Competitor': 'Rejected'}[schedule]
         require(data['retryOutcome'] == expected_outcome, 'P02 public ingress classification mismatch')
         if schedule == 'NoCommit': require(data['beforeRecord'] is None and data['receivedBeforeRetry'] == 'Absent', 'P02 refused inbox already owned')
         else:
-            expected_applied = dict(data['beforeRecord'], state=1)
-            require(data['receivedBeforeRetry'] == 'Received' and data['beforeRecord']['state'] == 0 and expected_applied == applied,
+            expected_received = dict(applied, state=0, revision=1, matchedWaitId=None, matchedWaitSequence=None)
+            require(data['receivedBeforeRetry'] == 'Received' and same_record(data['beforeRecord'], expected_received),
                     'P02 Received-to-Applied identity changed')
     return data
 
@@ -161,6 +169,20 @@ def validate_positive_frames(before, after, domain, provider):
             require(set(before[component]) <= set(after[component]), 'Workflow canary modified: ' + component)
         for component in ['doc:workflow:inbox', 'doc:workflow:startIdempotency', 'doc:workflow:outbox', 'doc:workflow:summaries'] if sql else ['orcacore_inbox', 'orcacore_start_idempotency', 'orcacore_outbox', 'orcacore_instance_projections', 'orcacore_timers']:
             selected(after, component, id_field, instance)
+        if sql:
+            counter = 'doc:workflow:nextInboxAcceptanceSequence'
+            delivery = selected(after, 'doc:workflow:inbox', id_field, instance)
+            require(type(delivery['acceptanceSequence']) is int and
+                    rows(after, counter) == [rows(before, counter)[0] + 1] == [delivery['acceptanceSequence']],
+                    'Positive workflow inbox acceptance sequence mismatch')
+            for frame in (before, after):
+                document = selected(frame, 'orcacore_provider_state', 'state_key', 'workflow')
+                payload = json.loads(document['payload_json'])
+                def canonical(records): return sorted(json.dumps(row, sort_keys=True) for row in records)
+                require(type(payload['nextInboxAcceptanceSequence']) is int and
+                        [payload['nextInboxAcceptanceSequence']] == rows(frame, counter) and
+                        canonical(payload['inbox']) == canonical(rows(frame, 'doc:workflow:inbox')),
+                        'Positive workflow native inbox differs from logical slices')
     elif domain == 'dag':
         head = rows(after, 'dag_runs')
         require(len(head) == 1 and head[0]['version'] == 2, 'Positive DAG head mismatch')

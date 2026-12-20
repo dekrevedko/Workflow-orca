@@ -1,4 +1,5 @@
 """Coherent negative records for the P04 native artifact validator."""
+import base64
 import json
 import copy
 import datetime as dt
@@ -70,14 +71,15 @@ def challenge_restart(original, provider, reject):
         data = json.loads(lines[index].split('=', 1)[1]); alter(data)
         lines[index] = 'P04_RESULT=' + json.dumps(data); node.text = '\n'.join(lines)
     def case(name, alter, expected): reject(name, lambda tree: edit(tree, alter), expected)
-    if not sql:
-        def replace_registered_definition(data):
-            catalog = data['recovered']['terminal']['orcacore_definition_bindings']
-            row = json.loads(catalog[0])
-            row['fingerprint'] = '0' * 64
-            catalog[0] = json.dumps(row)
-        case('terminal registered definition drift', replace_registered_definition,
-             'P04 original registered definition changed during restart')
+    def replace_registered_definition(data):
+        catalog = data['recovered']['terminal']['orcacore_contract_bindings']
+        row = json.loads(catalog[0])
+        record = json.loads(row['canonical'])
+        record['plan'] = '0' * 64
+        row['canonical'] = json.dumps(record)
+        catalog[0] = json.dumps(row)
+    case('terminal registered definition drift', replace_registered_definition,
+         'P04 original registered definition changed during restart')
     def physical(frame):
         if not sql: return
         documents = [json.loads(row) for row in frame['orcacore_provider_state']]
@@ -88,6 +90,45 @@ def challenge_restart(original, provider, reject):
                 payload[key] = values if isinstance(old, list) else values[0]
             doc['payload_json'] = json.dumps(payload)
         frame['orcacore_provider_state'] = [json.dumps(row) for row in documents]
+    def change_contract(data, field):
+        frame = data['recovered']['terminal']
+        instance = data['recovered']['publicRecovery']['instance']
+        if field == 'checkpoint':
+            records = frame['doc:workflow:checkpoints' if sql else 'orcacore_checkpoints']
+        else:
+            records = frame['doc:workflow:streams' if sql else 'orcacore_events']
+        for index, raw in enumerate(records):
+            record = json.loads(raw)
+            if field == 'checkpoint':
+                if record['instanceId' if sql else 'instance_id'] != instance: continue
+                envelope = json.loads(base64.b64decode(record['payload']))
+                envelope['planBinding']['contractDigest'] = '0' * 64
+                record['payload'] = base64.b64encode(json.dumps(envelope).encode()).decode()
+            else:
+                if sql and record['instanceId'] != instance: continue
+                if not sql and (record['stream_id'] != instance or record['version'] != 1): continue
+                event = record['events'][0] if sql else record
+                origin = json.loads(event['payload'])
+                origin[field] = '0' * 64
+                event['payload'] = json.dumps(origin)
+            records[index] = json.dumps(record)
+            physical(frame)
+            return
+        raise RuntimeError('Missing original restart workload')
+    for field in ('inputSchemaDigest', 'contractDigest'):
+        case('terminal START changed ' + field, lambda d, key=field: change_contract(d, key), 'P04 native original intent mismatch')
+    case('terminal checkpoint contract changed', lambda d: change_contract(d, 'checkpoint'), 'P04 native terminal plan mismatch')
+    def extra_record(data, subscription):
+        frame = data['recovered']['terminal']
+        if sql and not subscription:
+            frame['doc:workflow:recovery'] = [json.dumps({'episodes': {'unexpected': {}}, 'receipts': {}, 'audit': []})]
+        else:
+            key = 'doc:workflow:subscriptions' if sql else ('orcacore_subscription_members' if subscription else 'orcacore_failure_episodes')
+            frame[key].append('{}')
+        physical(frame)
+    for subscription in (True, False):
+        case('extra terminal ' + ('subscription' if subscription else 'failure episode'),
+             lambda d, sub=subscription: extra_record(d, sub), 'P04 unexpected subscription or recovery record')
     case('restart schedule swapped', lambda d: d.update(schedule='WorkerLoss'), 'P04 schedule/client mode mismatch')
     case('outage probe uses undisclosed mode', lambda d: d['diagnosticMode'].update(pooling=True), 'P04 diagnostic login mode mismatch')
     case('same engine called restarted', lambda d: d['afterIdentity'].update(boot=d['originalIdentity']['boot']), 'P04 boot/same-store identity mismatch')

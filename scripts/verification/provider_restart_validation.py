@@ -10,16 +10,18 @@ import uuid
 INSPECT_FORMAT = '{"id":{{json .Id}},"image":{{json .Image}},"state":{{json .State}},"restartCount":{{json .RestartCount}},"mounts":{{json .Mounts}},"ports":{{json .NetworkSettings.Ports}},"bindings":{{json .HostConfig.PortBindings}},"networks":{{json .NetworkSettings.Networks}},"entrypoint":{{json (index .Config "Entrypoint")}},"command":{{json (index .Config "Cmd")}}}'
 
 PG_COMPONENTS = set('''dag_run_events dag_run_lease_requests dag_run_nodes dag_run_operations dag_run_subscriptions dag_runs
-orcacore_active_wait_projections orcacore_checkpoints orcacore_definition_bindings orcacore_events orcacore_history_projections orcacore_inbox
+orcacore_active_wait_projections orcacore_checkpoints orcacore_contract_bindings orcacore_events orcacore_history_projections orcacore_inbox
 orcacore_inbox_fanout_targets orcacore_inbox_routes orcacore_instance_projections orcacore_outbox orcacore_pending_start_intents
 orcacore_resource_audit orcacore_resource_expired_tickets orcacore_resource_governance_records orcacore_resource_governance_streams
 orcacore_resource_pools orcacore_resource_tickets orcacore_resource_waiters orcacore_schema_migrations orcacore_start_idempotency
+orcacore_subscription_members orcacore_failure_episodes orcacore_recovery_receipts orcacore_recovery_audit
 orcacore_stream_heads orcacore_timers orcacore_execution_store orcacore_instance_authority p04_store_identity'''.split())
 SQL_COMPONENTS = set('''dag_run_events dag_run_lease_requests dag_run_nodes dag_run_operations dag_run_subscriptions dag_runs
 doc:resource-governance:streams doc:workflow:checkpoints doc:workflow:definitionFanoutTargets doc:workflow:dispatched
 doc:workflow:history doc:workflow:inbox doc:workflow:inboxRouteRevisions doc:workflow:nextInboxAcceptanceSequence
 doc:workflow:outbox doc:workflow:projections doc:workflow:startIdempotency doc:workflow:startIntents doc:workflow:streams
-doc:workflow:summaries doc:workflow:timers orcacore_migrations orcacore_provider_state orcacore_execution_store orcacore_instance_authority p04_store_identity'''.split())
+doc:workflow:summaries doc:workflow:timers doc:workflow:subscriptions doc:workflow:recovery
+orcacore_contract_bindings orcacore_migrations orcacore_provider_state orcacore_execution_store orcacore_instance_authority p04_store_identity'''.split())
 
 SQL_ZERO_MESSAGES = {
     'outageErrors': 'A connection was successfully established with the server, but then an error occurred during the pre-login handshake. (provider: TCP Provider, error: 0 - Success)',
@@ -273,6 +275,13 @@ def validate_restart_output(text, provider, require):
     def rows(frame, key): return [json.loads(r) for r in frame[key]]
     canonical = lambda value: json.dumps(value, sort_keys=True, separators=(',', ':'))
     for frame in frames:
+        if sql:
+            empty = not rows(frame, 'doc:workflow:subscriptions') and rows(frame, 'doc:workflow:recovery') == [
+                {'episodes': {}, 'receipts': {}, 'audit': []}]
+        else:
+            empty = not any(frame[k] for k in ('orcacore_subscription_members', 'orcacore_failure_episodes',
+                                               'orcacore_recovery_receipts', 'orcacore_recovery_audit'))
+        require(empty, 'P04 unexpected subscription or recovery record')
         markers = rows(frame, 'p04_store_identity')
         require(len(markers) == 1 and uuid.UUID(markers[0]['marker']) == uuid.UUID(before_id['marker']), 'P04 retained native marker row missing')
         if sql:
@@ -320,11 +329,11 @@ def validate_restart_output(text, provider, require):
     # Bind actual native START and terminal records to original submitted identity and input.
     binding = seed['startIdempotencyOperations'][0]
     require(binding['instanceId'] == instance and binding['inputFingerprint'] == hashlib.sha256(b'41').hexdigest().upper(), 'P04 original start binding mismatch')
-    if not sql:
-        registered = dict(definition_id=binding['definitionId'], definition_version=binding['definitionVersion'],
-                          fingerprint=binding['definitionFingerprint'])
-        require(all(rows(frame, 'orcacore_definition_bindings') == [registered] for frame in frames),
-                'P04 original registered definition changed during restart')
+    from provider_initialization_validation import validate_workflow_catalog
+    catalog = rows(d['before'], 'orcacore_contract_bindings')
+    validate_workflow_catalog(catalog, binding, require, 'P04')
+    require(all(rows(frame, 'orcacore_contract_bindings') == catalog for frame in frames),
+            'P04 original registered definition changed during restart')
     def selected_work(frame, ident):
         if sql:
             streams = [r for r in rows(frame, 'doc:workflow:streams') if r['instanceId'] == ident]
@@ -344,15 +353,22 @@ def validate_restart_output(text, provider, require):
         require(types == expected_types and len(starts) == 1, 'P04 native start/terminal facts missing')
         origin = facts[0]
         require(origin['eventId'] == seed['events'][0]['eventId'] and origin['instanceId'] == instance and origin['inputPayload'] == base64.b64encode(b'41').decode() and
-                all(origin[k] == binding[k] for k in ['idempotencyKey', 'definitionId', 'definitionVersion', 'definitionFingerprint', 'inputFingerprint']), 'P04 native original intent mismatch')
+                all(origin[k] == binding[k] for k in ['idempotencyKey', 'definitionId', 'definitionVersion', 'definitionFingerprint',
+                                                           'inputFingerprint', 'inputSchemaDigest', 'contractDigest']), 'P04 native original intent mismatch')
         fields = {'idempotencyKey': 'idempotency_key', 'instanceId': 'instance_id', 'definitionId': 'definition_id', 'definitionVersion': 'definition_version',
-                  'definitionFingerprint': 'definition_fingerprint', 'inputFingerprint': 'input_fingerprint'}
+                  'definitionFingerprint': 'definition_fingerprint', 'inputFingerprint': 'input_fingerprint',
+                  'inputSchemaDigest': 'input_schema_digest', 'contractDigest': 'contract_digest'}
         require(starts[0] == (binding if sql else {native: binding[k] for k, native in fields.items()}), 'P04 native key owner mismatch')
         if not complete: require(not checkpoints, 'P04 unexpected START checkpoint')
         else:
             require(len(checkpoints) == 1 and checkpoints[0]['streamVersion' if sql else 'stream_version'] == 3 and checkpoints[0]['status'] == (4 if sql else 'Completed'), 'P04 native terminal checkpoint missing')
             envelope = json.loads(base64.b64decode(checkpoints[0]['payload']))
-            require(envelope['instanceId'] == instance and envelope['planBinding']['planFingerprint'] == binding['definitionFingerprint'] and base64.b64decode(envelope['output']['payload']) == b'42', 'P04 native terminal output mismatch')
+            plan = envelope['planBinding']
+            require(plan['planFingerprint'] == binding['definitionFingerprint'] and
+                    all(plan[k] == binding[k] for k in ('definitionId', 'definitionVersion', 'contractDigest')),
+                    'P04 native terminal plan mismatch')
+            require(envelope['instanceId'] == instance and base64.b64decode(envelope['output']['payload']) == b'42',
+                    'P04 native terminal output mismatch')
     types, facts, cp, starts = selected_work(d['before'], canary_id)
     require(types == ['WorkflowStartedEvent', 'WorkflowWaitRegisteredEvent', 'WorkflowTimerScheduledEvent'] and
             [f['eventId'] for f in facts] == [f['eventId'] for f in canary['events']] and len(cp) == len(starts) == 1 and

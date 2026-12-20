@@ -16,6 +16,20 @@ CATALOGS = {'PostgreSql': 'a01c662f1c88304180134ce30f7a4252710d36209df82e5b5a038
             'SqlServer': 'f2189770b94fb46b6ca8a30959d6b89b57b52a90ad50f94587bfe1c28dfd3961'}
 
 
+def validate_workflow_catalog(catalog, binding, require, case):
+    require(len(catalog) == 1, f'{case} workflow contract binding missing')
+    key = f"definition/{uuid.UUID(binding['definitionId']).hex}/{binding['definitionVersion']}".encode('utf-16-le')
+    record = json.loads(catalog[0]['canonical'])
+    require(base64.b64decode(catalog[0]['key_bytes']) == key and
+            base64.b64decode(catalog[0]['key_digest']) == hashlib.sha256(key).digest() and
+            record['plan'] == binding['definitionFingerprint'] and record['digest'] == binding['contractDigest'] ==
+            hashlib.sha256(json.dumps(record['manifest'], separators=(',', ':')).encode()).hexdigest(),
+            f'{case} workflow catalog identity mismatch')
+    inputs = [v['schema'] for v in record['manifest']['values'] if v['path'] == 'root/input']
+    require(len(inputs) == 1 and hashlib.sha256(json.dumps(inputs[0], separators=(',', ':')).encode()).hexdigest() ==
+            binding['inputSchemaDigest'], f'{case} catalog input schema mismatch')
+
+
 def validate_work_frame(frame, sql, origin, binding, completed, require):
     instance = origin['instanceId']
     def rows(key): return [json.loads(r) for r in frame[key]]
@@ -55,18 +69,7 @@ def validate_work_frame(frame, sql, origin, binding, completed, require):
                 authorities[0]['worker_execution'] == f"{key}/{binding['definitionFingerprint']}/{binding['contractDigest']}" and
                 json.loads(authorities[0]['worker_readers']) == [], 'P03 native worker activation mismatch')
         checkpoints = rows('orcacore_checkpoints')
-    catalog = rows('orcacore_contract_bindings')
-    require(len(catalog) == 1, 'P03 workflow contract binding missing')
-    key = f"definition/{uuid.UUID(binding['definitionId']).hex}/{binding['definitionVersion']}".encode('utf-16-le')
-    record = json.loads(catalog[0]['canonical'])
-    require(base64.b64decode(catalog[0]['key_bytes']) == key and
-            base64.b64decode(catalog[0]['key_digest']) == hashlib.sha256(key).digest() and
-            record['plan'] == binding['definitionFingerprint'] and record['digest'] == binding['contractDigest'] ==
-            hashlib.sha256(json.dumps(record['manifest'], separators=(',', ':')).encode()).hexdigest(),
-            'P03 workflow catalog identity mismatch')
-    inputs = [v['schema'] for v in record['manifest']['values'] if v['path'] == 'root/input']
-    require(len(inputs) == 1 and hashlib.sha256(json.dumps(inputs[0], separators=(',', ':')).encode()).hexdigest() ==
-            binding['inputSchemaDigest'], 'P03 catalog input schema mismatch')
+    validate_workflow_catalog(rows('orcacore_contract_bindings'), binding, require, 'P03')
     expected_types = ['WorkflowStartedEvent', 'WorkflowCompletedEvent', 'WorkflowTerminalEvent'] if completed else ['WorkflowStartedEvent']
     require(types == expected_types and len(starts) == 1 and all(starts[0][key] == origin[key] for key in
         ['instanceId', 'eventId', 'commandId', 'causationId', 'definitionId', 'definitionVersion', 'definitionFingerprint',

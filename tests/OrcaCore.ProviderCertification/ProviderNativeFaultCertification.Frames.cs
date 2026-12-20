@@ -49,6 +49,19 @@ public static class ProviderNativeFaultFrameAssertions
         foreach (var component in before.Keys)
         {
             if (sqlServer && component == "orcacore_provider_state") continue; // Exact raw document is checked on abort/replay; logical fields below on success.
+            if (sqlServer && domain == "workflow" && component == "doc:workflow:nextInboxAcceptanceSequence")
+            {
+                // The retry inserts one delivery. Its sequence must advance exactly once
+                // from the pre-abort watermark and identify that same new inbox row.
+                var previous = Assert.Single(Rows(before, component)).GetInt64();
+                var current = Assert.Single(Rows(after, component)).GetInt64();
+                Assert.Equal(previous + 1, current);
+                const string inbox = "doc:workflow:inbox";
+                var inserted = Assert.Single(after[inbox].Except(before[inbox], StringComparer.Ordinal));
+                Assert.Equal(current, JsonSerializer.Deserialize<JsonElement>(inserted)
+                    .GetProperty("acceptanceSequence").GetInt64());
+                continue;
+            }
             if (changes.TryGetValue(component, out var delta))
             {
                 Assert.True(after[component].Length == before[component].Length + delta, "Positive component count: " + component);
