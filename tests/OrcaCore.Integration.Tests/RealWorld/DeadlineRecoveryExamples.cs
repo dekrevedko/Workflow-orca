@@ -168,8 +168,8 @@ public sealed class DeadlineRecoveryExamples(JobDatabase database) : IClassFixtu
         var started = (await instance.GetSnapshotAsync(ct)).StartedAt;
         await Task.Delay(TimeSpan.FromSeconds(2), TimeProvider.System, ct);
         await Approve(first, instance.InstanceId, "rolling-1", 100, ct);
-        var next = await Observe(instance, s => s.ActiveWaits.Any(w => w.CorrelationId.Value == "rolling-2"), ct);
-        Assert.Contains(next.ActiveWaits, w => w.CorrelationId.Value == "rolling-2");
+        var next = await Observe(instance, s => s.ActiveWaits.Any(w => w.CorrelationId?.Value == "rolling-2"), ct);
+        Assert.Contains(next.ActiveWaits, w => w.CorrelationId?.Value == "rolling-2");
         await first.StopAsync(ct);
         using var second = BuildWorker();
         await second.StartAsync(ct);

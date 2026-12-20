@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Durable.Hosting;
+using OrcaCore.Hosting;
 
 namespace OrcaCore.Integration.Tests.RealWorld;
 
@@ -87,7 +88,7 @@ public sealed class OutboxRecoveryExamples(JobDatabase database) : IClassFixture
         var peer = new Mailer();
         var definition = Definition();
         await using var cluster = new RecoveryWorkers<string, string>(database, definition,
-            services => services.AddSingleton<IWorkflowEventDispatcher>(paused));
+            services => services.AddOrcaCoreEventWriter(Notice).AddSingleton<IWorkflowEventDispatcher>(paused));
         var first = await cluster.AddAsync(ct);
         var sentinel = await cluster.StartAsync(first, "sentinel", "sentinel", ct);
         instances.Add(sentinel.InstanceId.Value);
@@ -108,7 +109,7 @@ public sealed class OutboxRecoveryExamples(JobDatabase database) : IClassFixture
         await cluster.RemoveAsync(first);
         var stranded = await Count("Claimed", ct);
         await using var replacement = new RecoveryWorkers<string, string>(database, definition,
-            services => services.AddSingleton<IWorkflowEventDispatcher>(peer));
+            services => services.AddOrcaCoreEventWriter(Notice).AddSingleton<IWorkflowEventDispatcher>(peer));
         await replacement.AddAsync(ct);
         // The interrupted dispatch and its unentered siblings must be promptly available.
         await Task.Delay(TimeSpan.FromSeconds(3), TimeProvider.System, ct);
@@ -124,7 +125,7 @@ public sealed class OutboxRecoveryExamples(JobDatabase database) : IClassFixture
         var ct = budget.Token;
         var mailer = new Mailer { LoseFirstAcknowledgement = true };
         await using var cluster = new RecoveryWorkers<string, string>(database, Definition(),
-            services => services.AddSingleton<IWorkflowEventDispatcher>(mailer));
+            services => services.AddOrcaCoreEventWriter(Notice).AddSingleton<IWorkflowEventDispatcher>(mailer));
         var workers = new[] { await cluster.AddAsync(ct), await cluster.AddAsync(ct), await cluster.AddAsync(ct) };
         const int size = 18;
         var results = await Task.WhenAll(Enumerable.Range(0, size).Select(async i =>
@@ -150,7 +151,7 @@ public sealed class OutboxRecoveryExamples(JobDatabase database) : IClassFixture
         var ct = budget.Token;
         var mailer = new Mailer();
         await using var cluster = new RecoveryWorkers<string, string>(database, Definition(),
-            services => services.AddSingleton<IWorkflowEventDispatcher>(mailer));
+            services => services.AddOrcaCoreEventWriter(Notice).AddSingleton<IWorkflowEventDispatcher>(mailer));
         var first = await cluster.AddAsync(ct);
         var second = await cluster.AddAsync(ct);
         var invalid = await cluster.StartAsync(first, "invalid-mailbox", "invalid", ct);

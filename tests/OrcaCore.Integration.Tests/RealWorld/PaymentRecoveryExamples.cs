@@ -69,6 +69,7 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
         services.AddSingleton(journal);
         services.AddTransient<PostSettlement>();
         services.AddTransient<PostAdjustment>();
+        services.AddOrcaCoreEventReader(Payment);
         services.AddTransient<DynamicPaymentWait>();
     };
 
@@ -146,7 +147,7 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
         Assert.Equal(WorkflowInstanceStatus.Waiting, (await instance.GetSnapshotAsync(ct)).Status);
         Assert.Equal(2, (await instance.GetStateAsync<Settlement>(ct)).Period);
         await cluster.RemoveAsync(first);
-        var receiver = await cluster.AddAsync(ct, ingressOnly: true);
+        var receiver = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(Payment));
         await Deliver(receiver, Event(Payment, "dynamic-1", "dynamic-paid", 3150,
             new WorkflowEventRoute.Direct(instance.InstanceId)), ct);
         var replacement = await cluster.AddAsync(ct);
@@ -197,8 +198,8 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
         for (var i = 0; i < 24; ++i)
             accounts.Add(await cluster.StartAsync(first, $"offline-{i}", $"offline-{i}", ct));
         await cluster.RemoveAsync(first);
-        var receiver1 = await cluster.AddAsync(ct, ingressOnly: true);
-        var receiver2 = await cluster.AddAsync(ct, ingressOnly: true);
+        var receiver1 = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(Payment));
+        var receiver2 = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(Payment));
         var senders = new[] { receiver1, receiver2 };
         await Task.WhenAll(Enumerable.Range(0, accounts.Count).Reverse().Select(i =>
             Deliver(senders[i % 2], Event(Payment, $"offline-{i}", $"offline-payment-{i}", 1000 + i,
@@ -398,7 +399,7 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
         Assert.NotEmpty(snapshots);
         Assert.All(snapshots, wait =>
         {
-            Assert.Equal(contract.Version, wait.EventContract.Version);
+            Assert.Equal(contract, wait.EventContract);
             Assert.NotNull(wait.Deadline);
         });
         Assert.All(await Task.WhenAll(remote.Select(instance => instance.WaitForOutputAsync(ct).AsTask())), value =>
@@ -449,7 +450,7 @@ public sealed class PaymentRecoveryExamples(JobDatabase database) : IClassFixtur
         for (var i = 0; i < size; i++)
             invoices.Add(await cluster.StartAsync(first, $"import-{i}", $"import-{i}", ct));
         await cluster.RemoveAsync(first);
-        var receiver = await cluster.AddAsync(ct, ingressOnly: true);
+        var receiver = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(Payment));
         await Task.WhenAll(invoices.Select((invoice, i) =>
             Deliver(receiver, Event(Payment, $"import-{i}", $"import-receipt-{i}", 100,
                 new WorkflowEventRoute.Direct(invoice.InstanceId)), ct)));

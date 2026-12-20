@@ -32,6 +32,7 @@ public sealed class WorkerReplacementTests(JobDatabase database) : IClassFixture
         }
 
         var callback = database.Builder();
+        callback.Services.AddOrcaCoreEventReader(RealWorldExamples.Signed);
         callback.Services.AddOrcaCoreDurableEventIngress();
         using (var receiver = callback.Build())
         {

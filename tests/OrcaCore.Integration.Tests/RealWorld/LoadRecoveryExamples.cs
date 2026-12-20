@@ -265,7 +265,8 @@ public sealed class LoadRecoveryExamples(ScenarioDatabase database) : IClassFixt
         var workers = new WorkerGroup(await database.CreateAsync(token), workflows)
         {
             Pools = pools ?? [],
-            Services = services => services.AddSingleton(site).AddSingleton<IWorkflowEventDispatcher, Mailbox>()
+            Services = services => services.AddSingleton(site).AddOrcaCoreEventWriter(Decision)
+                .AddSingleton<IWorkflowEventDispatcher, Mailbox>()
                 .AddTransient<PostInvoice>().AddTransient<LiftContainer>().AddTransient<ReadSensor>()
                 .AddTransient<FileDocuments>().AddTransient<ReviewByHand>()
         };

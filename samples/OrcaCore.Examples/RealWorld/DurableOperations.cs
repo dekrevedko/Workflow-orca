@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Durable.Hosting;
+using OrcaCore.Hosting;
 
 namespace OrcaCore.Examples;
 
@@ -118,30 +119,31 @@ public static partial class RealWorldExamples
         }
     }
 
+    private static readonly WorkflowEventContract PeriodClosed = Signal("period-closed");
+
     private static Task<string> MeterRollover(CancellationToken token) => WithWorker(async (services, ct) =>
     {
-        var closed = Signal("period-closed");
         var billing = Workflow.Durable<Meter>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(serial => new Meter(serial, 1))
-            .Wait(closed, s => CorrelationId.Create($"{s.Value.Serial}-{s.Value.Period}"))
+            .Wait(PeriodClosed, s => CorrelationId.Create($"{s.Value.Serial}-{s.Value.Period}"))
             .Then<ClosePeriod>()
             .ContinueAsNew(s => s.Value)
             .Build();
         var workflow = Registry(services).Register(billing).GetHandleOrThrow();
         var instance = (await workflow.StartOrGetAsync("meter-9", StartIdempotencyKey.Create("meter-9"), ct)).GetHandleOrThrow();
-        var message = WorkflowInboundEvent.Create(closed, EventId.Create("close-1"), CorrelationId.Create("meter-9-1"),
+        var message = WorkflowInboundEvent.Create(PeriodClosed, EventId.Create("close-1"), CorrelationId.Create("meter-9-1"),
             null, DateTimeOffset.UtcNow, new WorkflowEventRoute.Direct(instance.InstanceId));
         var ingress = services.GetRequiredService<IWorkflowEventIngress>();
         Require(await ingress.AcceptAsync(message, ct) is WorkflowEventAcceptanceResult.Accepted, "Period close rejected.");
         while (true)
         {
             var snapshot = await instance.GetSnapshotAsync(ct);
-            if (snapshot.ActiveWaits.Any(w => w.CorrelationId.Value == "meter-9-2")) break;
+            if (snapshot.ActiveWaits.Any(w => w.CorrelationId?.Value == "meter-9-2")) break;
             Require(snapshot.CompletedAt is null, $"Unexpected meter status {snapshot.Status}. {snapshot.Failure?.Code} {snapshot.Failure?.Message}");
             await Task.Delay(25, ct);
         }
         var next = await instance.GetStateAsync<Meter>(ct);
         await instance.RequestCancellationAsync(ct);
         return $"{next.Serial} waiting for period {next.Period}";
-    }, token, services => services.AddTransient<ClosePeriod>());
+    }, token, services => services.AddOrcaCoreEventReader(PeriodClosed).AddTransient<ClosePeriod>());
 }
