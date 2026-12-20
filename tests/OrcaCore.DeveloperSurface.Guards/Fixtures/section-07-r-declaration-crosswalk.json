@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 682,
-    "physicalDeclarations": 2246,
-    "activeFiles": 526,
-    "activeDeclarations": 1558,
+    "physicalFiles": 711,
+    "physicalDeclarations": 2366,
+    "activeFiles": 555,
+    "activeDeclarations": 1678,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -286,6 +286,18 @@
       "ownerProject": "tests/OrcaCore.Core.Tests/OrcaCore.Core.Tests.csproj",
       "status": "active",
       "declarations": 13
+    },
+    {
+      "source": "tests/OrcaCore.Core.Tests/Compilation/SubscriptionContractTests.cs",
+      "ownerProject": "tests/OrcaCore.Core.Tests/OrcaCore.Core.Tests.csproj",
+      "status": "active",
+      "declarations": 9
+    },
+    {
+      "source": "tests/OrcaCore.Core.Tests/Compilation/WorkflowContractManifestTests.cs",
+      "ownerProject": "tests/OrcaCore.Core.Tests/OrcaCore.Core.Tests.csproj",
+      "status": "active",
+      "declarations": 8
     },
     {
       "source": "tests/OrcaCore.Core.Tests/Concurrency/InstanceDecisionTests.cs",
@@ -1074,6 +1086,12 @@
       "declarations": 0
     },
     {
+      "source": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.TypedEvents.cs",
+      "ownerProject": "tests/OrcaCore.DeveloperSurface.Guards/OrcaCore.DeveloperSurface.Guards.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
       "source": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.WorkflowValueFidelity.cs",
       "ownerProject": "tests/OrcaCore.DeveloperSurface.Guards/OrcaCore.DeveloperSurface.Guards.csproj",
       "status": "active",
@@ -1359,7 +1377,7 @@
       "source": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableContinuationFairnessTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableDeadlineExecutionTests.cs",
@@ -1419,7 +1437,7 @@
       "source": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableResumeMetadataTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
-      "declarations": 13
+      "declarations": 17
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableStepOutcomeConformanceTests.cs",
@@ -1444,6 +1462,12 @@
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "compile-excluded",
       "declarations": 47
+    },
+    {
+      "source": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableWorkerControlTests.cs",
+      "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
+      "status": "active",
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Driver/StepContextDurabilityTests.cs",
@@ -1528,6 +1552,12 @@
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "compile-excluded",
       "declarations": 2
+    },
+    {
+      "source": "tests/OrcaCore.Engine.Durable.Tests/Execution/DurableEventSchemaIdentityTests.cs",
+      "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
+      "status": "active",
+      "declarations": 5
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Execution/DurableInboxPreflightTests.cs",
@@ -1689,7 +1719,7 @@
       "source": "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableRecoveryTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
-      "declarations": 11
+      "declarations": 13
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/ResourceGovernance/DurableResourcePoolManagementTests.cs",
@@ -1815,7 +1845,7 @@
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Execution/ContinuationCommitTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
       "status": "active",
-      "declarations": 10
+      "declarations": 11
     },
     {
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Execution/CoreRuntimeScenarioTests.cs",
@@ -1899,7 +1929,7 @@
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Execution/StepContextPublicContractTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
       "status": "active",
-      "declarations": 6
+      "declarations": 8
     },
     {
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Execution/StepDeadlineElectionTests.Boundaries.cs",
@@ -1924,6 +1954,12 @@
       "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
       "status": "compile-excluded",
       "declarations": 41
+    },
+    {
+      "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Execution/SubscriptionRoutingTests.cs",
+      "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
+      "status": "active",
+      "declarations": 14
     },
     {
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Execution/WaitMatchingTests.cs",
@@ -2253,7 +2289,7 @@
       "source": "tests/OrcaCore.Hosting.Tests/DagChildRecoveryTests.cs",
       "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
       "status": "active",
-      "declarations": 10
+      "declarations": 11
     },
     {
       "source": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
@@ -2265,7 +2301,7 @@
       "source": "tests/OrcaCore.Hosting.Tests/DagFacadeBindingTests.cs",
       "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
       "status": "active",
-      "declarations": 11
+      "declarations": 12
     },
     {
       "source": "tests/OrcaCore.Hosting.Tests/DagFacadeTests.ChildOutcomes.cs",
@@ -2346,6 +2382,12 @@
       "declarations": 2
     },
     {
+      "source": "tests/OrcaCore.Hosting.Tests/DeadLetterBoundaryTests.cs",
+      "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "status": "active",
+      "declarations": 3
+    },
+    {
       "source": "tests/OrcaCore.Hosting.Tests/DurableDriverTelemetryAndOptionsTests.cs",
       "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
       "status": "compile-excluded",
@@ -2374,6 +2416,12 @@
       "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
       "status": "active",
       "declarations": 4
+    },
+    {
+      "source": "tests/OrcaCore.Hosting.Tests/ExternalPublicationRecoveryTests.cs",
+      "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
+      "status": "active",
+      "declarations": 7
     },
     {
       "source": "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.ScopedFixtures.cs",
@@ -2463,7 +2511,7 @@
       "source": "tests/OrcaCore.Hosting.Tests/SampleHostSmokeTests.cs",
       "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 2
     },
     {
       "source": "tests/OrcaCore.Hosting.Tests/WorkflowCatalogReadinessTests.cs",
@@ -2475,7 +2523,7 @@
       "source": "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs",
       "ownerProject": "tests/OrcaCore.Hosting.Tests/OrcaCore.Hosting.Tests.csproj",
       "status": "active",
-      "declarations": 14
+      "declarations": 17
     },
     {
       "source": "tests/OrcaCore.Hosting.Tests/WorkflowPayloadSerializationRegistrationTests.cs",
@@ -2508,6 +2556,12 @@
       "declarations": 5
     },
     {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/ContractMappingTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 3
+    },
+    {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/DeadlineDispatchTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
@@ -2523,7 +2577,7 @@
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/DefinitionContractTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
-      "declarations": 3
+      "declarations": 4
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/DefinitionOwnershipTests.cs",
@@ -2662,6 +2716,18 @@
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 5
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/SubscriptionRebusTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/TypedSubscriptionRecoveryTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 4
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/WaitOwnershipTests.cs",
@@ -2820,6 +2886,12 @@
       "declarations": 1
     },
     {
+      "source": "tests/OrcaCore.ProviderCertification/ContractCatalogCertification.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 3
+    },
+    {
       "source": "tests/OrcaCore.ProviderCertification/DagAuthoredOrderCertification.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
@@ -2956,6 +3028,18 @@
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
       "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.ProviderCertification/DeadLetterCertification.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 3
+    },
+    {
+      "source": "tests/OrcaCore.ProviderCertification/DeadLetterRetentionCertification.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 1
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/DefinitionFanoutInboxCertification.cs",
@@ -3132,6 +3216,12 @@
       "declarations": 5
     },
     {
+      "source": "tests/OrcaCore.ProviderCertification/InMemoryDagTypedSubscriptionTests.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
       "source": "tests/OrcaCore.ProviderCertification/InMemoryGovernanceLiveTests.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
@@ -3259,6 +3349,12 @@
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/PhysicalActivityProbe.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.ProviderCertification/PostgreSqlSubscriptionCertification.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
       "declarations": 0
@@ -3549,7 +3645,7 @@
       "source": "tests/OrcaCore.ProviderCertification/ScopedLeaseLoopTests.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 2
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/Section7GovernanceScenarioHost.cs",
@@ -3568,6 +3664,30 @@
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
       "declarations": 7
+    },
+    {
+      "source": "tests/OrcaCore.ProviderCertification/TypedSubscriptionCertification.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 3
+    },
+    {
+      "source": "tests/OrcaCore.ProviderCertification/WorkerSelectionPostgreSqlCertification.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.ProviderCertification/WorkerSelectionSqlServerCertification.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.ProviderCertification/WorkerSelectionTests.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 6
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/DurableResumeLegacyJsonTests.cs",
@@ -3595,6 +3715,12 @@
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlContinuationClaimTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "status": "active",
+      "declarations": 2
+    },
+    {
+      "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlContractCatalogTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
       "declarations": 2
@@ -3676,6 +3802,12 @@
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
       "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlDeadLetterTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "status": "active",
+      "declarations": 4
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlEnvelopeLimitTests.cs",
@@ -3816,7 +3948,25 @@
       "declarations": 4
     },
     {
+      "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlSubscriptionTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "status": "active",
+      "declarations": 3
+    },
+    {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlTimerSchedulerCertificationTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "status": "active",
+      "declarations": 3
+    },
+    {
+      "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlTypedSubscriptionTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlWorkerSelectionTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
       "declarations": 3
@@ -3844,6 +3994,12 @@
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
       "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerContractCatalogTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "active",
+      "declarations": 2
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerCreationTimeTests.cs",
@@ -3924,6 +4080,12 @@
       "declarations": 2
     },
     {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDeadLetterTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "active",
+      "declarations": 5
+    },
+    {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerGovernanceLiveTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
@@ -3993,7 +4155,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceGovernanceCertificationTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 6
+      "declarations": 7
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceManagementTests.cs",
@@ -4054,6 +4216,18 @@
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
       "declarations": 4
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerTypedSubscriptionTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "active",
+      "declarations": 2
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerWorkerSelectionTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "active",
+      "declarations": 5
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerWriteLifetimeTests.cs",

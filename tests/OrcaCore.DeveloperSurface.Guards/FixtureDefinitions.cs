@@ -95,6 +95,11 @@ internal static class OpenSpec24History
         ReadAmendments("dead-letter-canonical.json",
             "7c65538f95085afbc8db2d562ce505d4dbe94eab9fdf160cf9198878a6b3ed77"));
 
+    // Shared waits added a second timeout shape after the typed-event amendment.
+    private static readonly Lazy<Dictionary<string, Amendment>> SubscriptionTimeout = new(() =>
+        ReadAmendments("subscription-timeout-canonical.json",
+            "6c9303930227123c2c35dee939a8fd5185cce3aceb3389b185a583ea999a430d"));
+
     private static Dictionary<string, Amendment> ReadAmendments(string file, string hash)
     {
         var name = $"tests/OrcaCore.DeveloperSurface.Guards/Fixtures/{file}";
@@ -105,18 +110,19 @@ internal static class OpenSpec24History
 
     internal static void VerifyTypedEventAmendments()
     {
-        foreach (var path in TypedEvents.Value.Keys.Union(DeadLetters.Value.Keys))
+        foreach (var path in TypedEvents.Value.Keys.Union(DeadLetters.Value.Keys).Union(SubscriptionTimeout.Value.Keys))
             _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
     }
 
     internal static string BeforeTypedEvents(string path, string live) =>
-        Revert(TypedEvents.Value, path, Revert(DeadLetters.Value, path, live));
+        Revert(TypedEvents.Value, path, Revert(DeadLetters.Value, path, Revert(SubscriptionTimeout.Value, path, live)));
 
     internal static string BeforeOwnership(string path, string live) =>
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
-        DeadLetters.Value.ContainsKey(path) || TypedEvents.Value.ContainsKey(path) || Amendments.Value.ContainsKey(path);
+        SubscriptionTimeout.Value.ContainsKey(path) || DeadLetters.Value.ContainsKey(path) ||
+        TypedEvents.Value.ContainsKey(path) || Amendments.Value.ContainsKey(path);
 
     private static string Revert(Dictionary<string, Amendment> amendments, string path, string live)
     {

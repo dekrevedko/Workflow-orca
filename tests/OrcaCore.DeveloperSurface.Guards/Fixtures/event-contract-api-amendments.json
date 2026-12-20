@@ -1,0 +1,246 @@
+{
+  "OrcaCore.Durable.Hosting": {
+    "Current": "1e5adcd6ce1a9340dde3904ec20a81efcb0e31d04430a6bb631ddc220fc05572",
+    "Original": "bb0131990945eb9c9a66329b9a094680b8665fd3401113d031a81559b3fb07e5",
+    "Edits": [
+      {
+        "Line": 30,
+        "Remove": 4,
+        "Previous": []
+      },
+      {
+        "Line": 14,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 3,
+        "Remove": 2,
+        "Previous": []
+      }
+    ]
+  },
+  "OrcaCore.Provider.Abstractions": {
+    "Current": "cbb84c626282500b2e3b0cde81dcd4f325923f1376cf5cb54853730e03c6e69d",
+    "Original": "259140782cbfa2696d84fd1c9e0b584850f79aead689efaf99aef23c3f11b1cb",
+    "Edits": [
+      {
+        "Line": 890,
+        "Remove": 2,
+        "Previous": []
+      },
+      {
+        "Line": 872,
+        "Remove": 2,
+        "Previous": []
+      },
+      {
+        "Line": 798,
+        "Remove": 1,
+        "Previous": [
+          "  property [System.Private.CoreLib]System.String! Kind { get:public; init:public }"
+        ]
+      },
+      {
+        "Line": 793,
+        "Remove": 1,
+        "Previous": [
+          "  property [System.Private.CoreLib]System.Byte[]! Payload { get:public; init:public }"
+        ]
+      },
+      {
+        "Line": 679,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 418,
+        "Remove": 5,
+        "Previous": []
+      },
+      {
+        "Line": 397,
+        "Remove": 2,
+        "Previous": []
+      },
+      {
+        "Line": 237,
+        "Remove": 150,
+        "Previous": []
+      },
+      {
+        "Line": 61,
+        "Remove": 1,
+        "Previous": []
+      }
+    ]
+  },
+  "OrcaCore.Runtime.Protocol": {
+    "Current": "c95c078bfb3564604289d0f9c56ac3fa71668cd0293c010489331dd379cca8fb",
+    "Original": "064b26982d125ed580f2ae716e0ef47c5df08c5ac8b22c5b4003b88cf6fa09ef",
+    "Edits": [
+      {
+        "Line": 1098,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 1072,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 944,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 938,
+        "Remove": 2,
+        "Previous": []
+      },
+      {
+        "Line": 709,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 704,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 615,
+        "Remove": 30,
+        "Previous": []
+      },
+      {
+        "Line": 592,
+        "Remove": 4,
+        "Previous": []
+      },
+      {
+        "Line": 588,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 580,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 578,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 365,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 362,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 334,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 317,
+        "Remove": 1,
+        "Previous": []
+      }
+    ]
+  },
+  "OrcaCore": {
+    "Current": "47068afb981f01085c4ac1df6330b070d57e5524b20b17559fb1884409e1e6b2",
+    "Original": "3cdfaec06e161a9748f9600ac28df7d7c21cf397bef6cffb68155be17abd6a0d",
+    "Edits": [
+      {
+        "Line": 1776,
+        "Remove": 3,
+        "Previous": [
+          "  property [OrcaCore]OrcaCore.CorrelationId! CorrelationId { get:public }",
+          "  property [OrcaCore]OrcaCore.WorkflowEventContract! EventContract { get:public }"
+        ]
+      },
+      {
+        "Line": 1766,
+        "Remove": 5,
+        "Previous": []
+      },
+      {
+        "Line": 1489,
+        "Remove": 14,
+        "Previous": []
+      },
+      {
+        "Line": 891,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 823,
+        "Remove": 2,
+        "Previous": []
+      },
+      {
+        "Line": 816,
+        "Remove": 2,
+        "Previous": []
+      },
+      {
+        "Line": 797,
+        "Remove": 2,
+        "Previous": []
+      },
+      {
+        "Line": 676,
+        "Remove": 2,
+        "Previous": []
+      },
+      {
+        "Line": 671,
+        "Remove": 2,
+        "Previous": []
+      },
+      {
+        "Line": 648,
+        "Remove": 2,
+        "Previous": []
+      },
+      {
+        "Line": 348,
+        "Remove": 2,
+        "Previous": [
+          "  property [OrcaCore]OrcaCore.WorkflowEventContract! EventContract { get:public; init:public }"
+        ]
+      },
+      {
+        "Line": 345,
+        "Remove": 2,
+        "Previous": [
+          "  property [OrcaCore]OrcaCore.CorrelationId! CorrelationId { get:public; init:public }"
+        ]
+      },
+      {
+        "Line": 337,
+        "Remove": 1,
+        "Previous": [
+          "  method public Deconstruct(out [OrcaCore]OrcaCore.WaitId! WaitId, out [OrcaCore]OrcaCore.AuthoredLocation! AuthoredLocation, out [OrcaCore]OrcaCore.WorkflowEventContract! EventContract, out [OrcaCore]OrcaCore.CorrelationId! CorrelationId, out [System.Private.CoreLib]System.DateTimeOffset RegisteredAt, out [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] Deadline) -> [System.Private.CoreLib]System.Void"
+        ]
+      },
+      {
+        "Line": 335,
+        "Remove": 1,
+        "Previous": [
+          "  ctor public .ctor([OrcaCore]OrcaCore.WaitId! WaitId, [OrcaCore]OrcaCore.AuthoredLocation! AuthoredLocation, [OrcaCore]OrcaCore.WorkflowEventContract! EventContract, [OrcaCore]OrcaCore.CorrelationId! CorrelationId, [System.Private.CoreLib]System.DateTimeOffset RegisteredAt, [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] Deadline)"
+        ]
+      }
+    ]
+  }
+}

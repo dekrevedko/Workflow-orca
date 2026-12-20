@@ -23,7 +23,15 @@ public sealed class EphemeralFailureSettlementTransitionGuards
         typeof(WorkflowFailure).GetProperty("ExceptionType")!.SetMethod.Should().BeNull();
         typeof(WorkflowInstanceHandle).GetMethod("WaitForSettlementAsync")!.IsVirtual.Should().BeFalse();
         Git(root, ["diff", "--name-only", ContractVerdictCommit, "--",
-            "Directory.Build.props", "Directory.Packages.props", "global.json"]).Trim().Should().BeEmpty();
+            "Directory.Build.props", "global.json"]).Trim().Should().BeEmpty();
+        // The event transport example added one central package version.
+        const string packages = "Directory.Packages.props";
+        const string predecessor = "    <PackageVersion Include=\"SSH.NET\" Version=\"2026.0.0\" />\n";
+        const string transport = "    <PackageVersion Include=\"Rebus.RabbitMq\" Version=\"11.0.0\" />\n";
+        var original = Git(root, ["show", ContractVerdictCommit + ":" + packages]).ReplaceLineEndings("\n");
+        original.Split(predecessor, StringSplitOptions.None).Should().HaveCount(2);
+        File.ReadAllText(Path.Combine(root, packages)).ReplaceLineEndings("\n")
+            .Should().Be(original.Replace(predecessor, predecessor + transport, StringComparison.Ordinal));
         const string registryPath = "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/post-gate-amendment-path.json";
         var previous = JsonNode.Parse(Git(root, ["show", ContractVerdictCommit + ":" + registryPath]))!.AsObject();
         var current = JsonNode.Parse(File.ReadAllText(Path.Combine(root, registryPath)))!.AsObject();

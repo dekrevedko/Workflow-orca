@@ -63,7 +63,8 @@ public sealed class CodecMemberCorrectionGuards
             .Should().BeEquivalentTo(new[] { "windows-2025/jit", "windows-2025/trimmed", "windows-2025/aot",
                 "ubuntu-24.04/jit", "ubuntu-24.04/trimmed", "ubuntu-24.04/aot" });
         index.RootElement.GetProperty("totalCases").GetInt32().Should().Be(384);
-        var subsequentChanges = Git(root, "diff", "--name-only", HarnessCheckpoint, "--", ".")
+        // A relocation must retain the old path in the checkpoint evidence.
+        var subsequentChanges = Git(root, "diff", "--no-renames", "--name-only", HarnessCheckpoint, "--", ".")
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
         var checkpointHashes = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var cell in cells)

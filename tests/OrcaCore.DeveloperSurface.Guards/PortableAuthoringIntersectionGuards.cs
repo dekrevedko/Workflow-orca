@@ -22,10 +22,14 @@ public sealed class PortableAuthoringIntersectionGuards
             "ForEach`3(4)",
             "If`0(3)",
             "Parallel`1(1)",
+            "Subscribe`1(1) subscription",
+            "Subscribe`1(2) subscription",
             "Then`1(0)",
             "Wait`0(2)",
             "Wait`0(3)",
+            "Wait`1(1) subscription",
             "Wait`1(2)",
+            "Wait`1(2) subscription",
             "Wait`1(3)",
             "While`0(2)",
             "WithRetry`0(2)",
@@ -39,7 +43,9 @@ public sealed class PortableAuthoringIntersectionGuards
             "Then`1(0)",
             "Wait`0(2)",
             "Wait`0(3)",
+            "Wait`1(1) subscription",
             "Wait`1(2)",
+            "Wait`1(2) subscription",
             "Wait`1(3)",
             "WithRetry`0(2)",
             "WithStepTimeout`0(1)");
@@ -166,8 +172,35 @@ public sealed class PortableAuthoringIntersectionGuards
 
     private static string[] Members(Type type) =>
         type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .Select(method =>
-                $"{method.Name}`{method.GetGenericArguments().Length}({method.GetParameters().Length})")
+            .Select(method => Signature(type, method))
             .OrderBy(value => value, StringComparer.Ordinal)
             .ToArray();
+
+    private static string Signature(Type builder, MethodInfo method)
+    {
+        var parameters = method.GetParameters();
+        var arguments = method.GetGenericArguments();
+        var shape = $"{method.Name}`{arguments.Length}({parameters.Length})";
+        // Wait<T>(subscription, timeout) and Wait<T>(contract, correlation) have
+        // equal arity. Keep both in the intersection and pin the subscription types.
+        if (parameters.Length == 0 || !parameters[0].ParameterType.IsGenericType ||
+            parameters[0].ParameterType.GetGenericTypeDefinition() != typeof(WorkflowSubscription<>))
+            return shape;
+
+        method.Name.Should().BeOneOf("Subscribe", "Wait");
+        arguments.Should().ContainSingle();
+        method.ReturnType.Should().Be(builder);
+        parameters[0].ParameterType.Should().Be(typeof(WorkflowSubscription<>).MakeGenericType(arguments[0]));
+        parameters.Length.Should().BeOneOf(1, 2);
+        if (parameters.Length == 2)
+        {
+            var state = typeof(ReadOnlyStateSnapshot<>).MakeGenericType(builder.GetGenericArguments()[1]);
+            parameters[1].ParameterType.Should().Be(method.Name == "Wait" ? typeof(TimeSpan)
+                : typeof(Func<,>).MakeGenericType(state, typeof(CorrelationId)));
+        }
+        var nullability = new NullabilityInfoContext();
+        foreach (var parameter in parameters)
+            nullability.Create(parameter).ReadState.Should().Be(NullabilityState.NotNull);
+        return shape + " subscription";
+    }
 }

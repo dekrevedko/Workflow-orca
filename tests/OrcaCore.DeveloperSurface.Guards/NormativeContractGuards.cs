@@ -76,6 +76,7 @@ public sealed partial class NormativeContractInfrastructureGuards
             "OrcaCore.Engine.Ephemeral->OrcaCore.Engine.Ephemeral.Tests",
             "OrcaCore.Provider.Abstractions->OrcaCore.Durable.Hosting",
             "OrcaCore.Provider.Abstractions->OrcaCore.Engine.Durable",
+            "OrcaCore.Provider.Abstractions->OrcaCore.Engine.Durable.Tests",
             "OrcaCore.Provider.Abstractions->OrcaCore.Providers.InMemory",
             "OrcaCore.Provider.Abstractions->OrcaCore.Providers.PostgreSql",
             "OrcaCore.Provider.Abstractions->OrcaCore.Providers.SqlServer",
