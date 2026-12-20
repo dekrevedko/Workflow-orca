@@ -62,6 +62,8 @@ public static partial class ResourceSettlementCertification
         f.Clock.Advance(Timeout);
         await AwaitSignalAsync(f, f.TimeoutObserved.Task, running, "R05.TimeoutCancellation: the finite timer must actually cancel the first invocation");
         await QueueRivalAsync(f); await f.ObserveAsync("timeout-cancellation-with-real-queued-rival");
+        Assert.True(f.RetryProposals.IsEmpty,
+            "R05.ReturnBeforeRetryProposal: no retry proposal may reach storage while the first author is blocked");
         f.FirstReturn.TrySetResult();
         await AwaitSignalAsync(f, f.SecondEntered.Task, running, "R05.RetryReachesOrdinal2: policy ordinal2 must enter after first return");
         Assert.True(f.FirstAuthorTask.IsCompleted && f.MaximumLive == 1,

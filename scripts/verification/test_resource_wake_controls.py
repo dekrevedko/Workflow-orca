@@ -15,7 +15,7 @@ def replace_once(source, old, new):
 HANDLER = 'src/OrcaCore.Engine.Durable/Aggregates/DurableResourcePoolCommandHandler.cs'
 MATERIALIZER = 'src/OrcaCore.Engine.Durable/Execution/DurableCommitMaterializer.cs'
 INGRESS = 'src/OrcaCore.Engine.Durable/Facade/DurableWorkflowEventIngressCore.cs'
-EFFECTS = 'src/OrcaCore.Engine.Durable/Execution/DurableResourcePoolCommitEffects.cs'
+RECOVERY = 'src/OrcaCore.Engine.Durable/Execution/DurableScopedReservationRecovery.cs'
 
 def mutate(name, source):
     if name == 'QueuedResumeNotConsumed':
@@ -31,8 +31,10 @@ def mutate(name, source):
         return replace_once(source, 'InboxTargetPoisonOperations = CreatesTerminalState(decision.Events)',
             'InboxTargetPoisonOperations = CreatesTerminalState(decision.Events) && decision.Events.Count == 0')
     if name == 'PromotedTimeoutSettlementSuppressed':
-        return replace_once(source, '=> resourcePoolStore is IScopedReservationCloser',
-            '=> checkpoint.Status != global::OrcaCore.WorkflowInstanceStatus.TimedOut && resourcePoolStore is IScopedReservationCloser')
+        # The terminal commit and a fresh drive both settle a stopped reservation.
+        # Disable the shared timeout path so a second drive cannot repair the mutant.
+        return replace_once(source, 'if (pools is not IScopedReservationCloser closer || checkpoint.ContentType',
+            'if (checkpoint.Status == WorkflowInstanceStatus.TimedOut || pools is not IScopedReservationCloser closer || checkpoint.ContentType')
     raise ValueError(name)
 
 def protocol(case, oracle, message):
@@ -44,7 +46,7 @@ CASES = [
     ('MatchedContinueSuppressed', MATERIALIZER, protocol('MatchedWakeTransfersToFreshPump', 'AssertPendingAsync', 'R04.MatchPublishesContinue:')),
     ('DuplicateCorrelationDeliverySuppressed', INGRESS, protocol('RearmDuplicateTransfersNextEvent', 'RearmAsync', 'R04.DuplicateDrivesNextReceivedEvent:')),
     ('TerminalDirectCleanupSuppressed', MATERIALIZER, protocol('DeadlineWinsPreparedMatch', 'DeadlineFirstAsync', 'R04.TerminalInboxDisposition:')),
-    ('PromotedTimeoutSettlementSuppressed', EFFECTS, protocol('DeadlineWinsPreparedMatch', 'AssertTimedOutAsync', 'R04.DeadlineReleasesPromotedTickets:')),
+    ('PromotedTimeoutSettlementSuppressed', RECOVERY, protocol('DeadlineWinsPreparedMatch', 'AssertTimedOutAsync', 'R04.DeadlineReleasesPromotedTickets:')),
 ]
 
 def run(spec, where, negative=False):
@@ -77,7 +79,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     registry=ROOT/'verification/tla/resource-coverage/R04-runtime-inventory.json'
-    assert sha(registry.read_bytes()) == 'abd202b00e7942f6b13fa076cca5885fbc731f8901ae77166304f0580ed7a3a6'
+    assert sha(registry.read_bytes()) == '512eea75f8bde6f62323e1fb08118299593478b371c908fe4bbe7bf29817974e'
     for entry in (json.loads(registry.read_text(encoding='utf-8'))['sourceInputs'] + json.loads(registry.read_text(encoding='utf-8'))['bookkeepingInputs']):
         assert sha((ROOT/entry['path']).read_bytes()) == entry['sha256'], entry['path']
     originals={name:(ROOT/name).read_bytes() for name in {entry[1] for entry in CASES}}

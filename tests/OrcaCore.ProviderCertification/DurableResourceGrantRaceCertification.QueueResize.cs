@@ -62,15 +62,23 @@ public static partial class DurableResourceGrantRaceCertification
             AssertHeadEqual(previous, await Head());
             await Resize("Y", 2, "idle-Y");
             Assert.Equal(previous.Version + 1, (await Head()).Version);
-            Assert.True((await Tickets(b)).Length == 0 && (await Tickets(c)).Length == 0, "R02.LiveHeadBlocksDisjoint: live nonfit B must block C on idle Y");
+            Assert.Empty(await Tickets(b));
+            Assert.Empty(await Tickets(c));
             var remaining = (await pools.GetPoolAsync("X", ct)).Value.QueuedWaiters;
             Assert.Equal(new[] { wa.WaiterId, wb.WaiterId }, remaining.Select(w => w.WaiterId));
             Assert.Equal(wc.WaiterId, Assert.Single((await pools.GetPoolAsync("Y", ct)).Value.QueuedWaiters).WaiterId);
             await Snapshot("X", 1, 0, 0, 2, null); await Snapshot("Y", 2, 0, 0, 1, null);
+            // B and C fit now, but stopped A still owns the head until withdrawal.
+            await Resize("X", 2, "fit-behind-stopped");
+            Assert.True((await Tickets(b)).Length == 0 && (await Tickets(c)).Length == 0,
+                "R02.StoppedHeadBlocksFollowers: cancellation intent alone cannot release the head");
+            await Resize("X", 1, "restore-before-withdrawal");
             await new DurableCommandProcessor(events, pools).ProcessAsync(new CancelWorkflowCommand
             { InstanceId = a.HolderInstanceId, CommandId = CommandId.New(), RequestedAt = clock.GetUtcNow() }, ct);
             Assert.Equal(WorkflowInstanceStatus.Cancelled, (await events.LoadCheckpointAsync(a.HolderInstanceId, ct)).Value.Status);
             Assert.Empty((await pools.GetReleaseEvidenceAsync(a.ProtectionToken!, ct)).Value.ReleasedTickets);
+            Assert.True((await Tickets(b)).Length == 0 && (await Tickets(c)).Length == 0,
+                "R02.LiveHeadBlocksDisjoint: live nonfit B must block C on idle Y");
             Assert.Equal(wb.WaiterId, Assert.Single((await pools.GetPoolAsync("X", ct)).Value.QueuedWaiters).WaiterId);
             Assert.Equal(wc.WaiterId, Assert.Single((await pools.GetPoolAsync("Y", ct)).Value.QueuedWaiters).WaiterId);
             await Snapshot("X", 1, 0, 0, 1, null); await Snapshot("Y", 2, 0, 0, 1, null);

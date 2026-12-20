@@ -21,9 +21,9 @@ def mutate(name,s):
     if name=='BypassLiveHead':
         old='            if (!CanGrant(working, requirements))\n            {\n                break;\n            }'
         return replace_once(s,old,old.replace('break;','continue;'))
-    if name=='StopAtClosedHead':
-        old='            if (waiter.ProtectionToken is { } token && !admissions.Allows(token)) continue;'
-        return replace_once(s,old,old.replace('continue;','break;'))
+    if name=='BypassStoppedHead':
+        old='            if (waiter.ProtectionToken is { } token && !admissions.Allows(token)) break;'
+        return replace_once(s,old,old.replace('break;','continue;'))
     if name in ['IgnorePoolBinding','IgnoreCapacityBinding']:
         old='                if (string.Equals(recorded.PoolName, pool.Value, StringComparison.Ordinal) &&\n                    recorded.Capacity == capacity)'
         new='                if (recorded.Capacity == capacity)' if name=='IgnorePoolBinding' else '                if (string.Equals(recorded.PoolName, pool.Value, StringComparison.Ordinal))'
@@ -62,12 +62,12 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     inventory=json.loads((ROOT/'verification/tla/resource-coverage/R02-runtime-inventory.json').read_text())
-    assert sha((ROOT/'verification/tla/resource-coverage/R02-runtime-inventory.json').read_bytes())=='fc3041c91e7b78edbf5e5720f5baebdb79f92c5c621f39de3925aaa4907a7527'
+    assert sha((ROOT/'verification/tla/resource-coverage/R02-runtime-inventory.json').read_bytes())=='21072c455938c0e3730f4fc27b914ddbe058ad919de4f8e652b0a2709f164c58'
     for entry in inventory['sourceInputs']:assert sha((ROOT/entry['path']).read_bytes())==entry['sha256'],entry['path']
     cases=[('RevokeOnShrink','MixedPoolDebt','AssertOriginalQueueTickets','R02.ShrinkRetainsTickets:'),
         ('FalseFreeOnRestore','MixedPoolDebt','QueueResizeAsync','R02.DebtBlocksAdmission:'),
         ('BypassLiveHead','ClosedHeadPrefix','QueueResizeAsync','R02.LiveHeadBlocksDisjoint:'),
-        ('StopAtClosedHead','ClosedHeadPrefix','QueueResizeAsync','R02.SkipClosedHead:'),
+        ('BypassStoppedHead','ClosedHeadPrefix','QueueResizeAsync','R02.StoppedHeadBlocksFollowers:'),
         ('IgnorePoolBinding','HistoricalOperationBinding','QueueResizeAsync','R02.PoolBinding:'),
         ('IgnoreCapacityBinding','HistoricalOperationBinding','QueueResizeAsync','R02.CapacityBinding:'),
         ('CurrentReceiptOnReplay','HistoricalOperationBinding','QueueResizeAsync','R02.HistoricalReceipt:'),

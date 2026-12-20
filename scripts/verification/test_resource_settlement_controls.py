@@ -41,8 +41,12 @@ def mutate(name, source):
         return replace_once(source, 'row.LeasePhase == nameof(DurableLeaseObligationPhase.AmbiguousHeld)).ToArray())',
             'row.LeasePhase == nameof(DurableLeaseObligationPhase.AmbiguousHeld) && terminalFiberIds.Count == 0).ToArray())')
     if name == 'PreparedEntrySkipsNativeValidation':
-        return replace_once(source, 'rejectedEntry = await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,\n                                dispatchLease!, currentVersion, cancellationToken).ConfigureAwait(false);',
-            'rejectedEntry = context.Processor.Admissions.Count == 0 ? await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,\n                                dispatchLease!, currentVersion, cancellationToken).ConfigureAwait(false) : null;')
+        # The exact lease check and the provider's physical dispatch fence both
+        # reject a stale prepared invocation. Omit both for a leased entry.
+        source = replace_once(source, 'if (authorizeEntry is not null && !await DurableInstanceOwner.WithinAsync(',
+            'if (!insideLease && authorizeEntry is not null && !await DurableInstanceOwner.WithinAsync(')
+        return replace_once(source, 'if (owner is not null)\n                    {\n                        dispatch = await owner.BeginAsync(',
+            'if (!insideLease && owner is not null)\n                    {\n                        dispatch = await owner.BeginAsync(')
     if name == 'RetiredAdmissionAckUpserts':
         source = replace_once(source, 'if (owner.Installed(slot) && slot.Phase == Phase.Pending && version.Value > slot.ExpectedW)',
             'if (version.Value > slot.ExpectedW)')
@@ -55,7 +59,10 @@ def mutate(name, source):
         return replace_once(source, 'return lease is not null && lease.ScopeId == fiber.OwningScopeId?.Value &&\n            instruction.Path.AsSpan(0, bodyStart).SequenceEqual(lease.AuthoredPath.AsSpan());',
             'return lease is not null && lease.ScopeId == fiber.OwningScopeId?.Value;')
     if name == 'LeasedPhysicalReturnNotJoined':
-        return replace_once(source, '_ = await executionTask.ConfigureAwait(false);', 'ObserveLateAttempt(executionTask);')
+        # Choose the nonjoining timeout path for a retry. Skipping the final
+        # result read alone still waits for the task in Task.WhenAny.
+        return replace_once(source, 'if (!insideLease || (!retryPending && Volatile.Read(ref entryConfirmed)))',
+            'if (!insideLease || retryPending || Volatile.Read(ref entryConfirmed))')
     if name == 'TimeoutAmbiguityNotRetained':
         return replace_once(source, 'string.Equals(failed.Error.Code, "WF-STEP-TIMEOUT", StringComparison.Ordinal) &&',
             'string.Equals(failed.Error.Code, "WF-STEP-TIMEOUT", StringComparison.Ordinal) && failed.Error.Code.Length == 0 &&')
@@ -80,7 +87,7 @@ CASES = [
     ('TerminalCommitNotObserved', PIPELINE, protocol('TerminationRetiresReadyAdmission', 'DirectTerminalAsync', 'R05.TerminalCommitRetiresAdmission:')),
     ('RunnableScopeAcquireThrows', EXECUTOR, protocol('RunnableLosesToLiveRuntimeScope', 'RunnableScopeCollisionAsync', 'R05.RunnableScopeCollisionDefers:')),
     ('FailedOwnerNotQuarantined', UTILITIES, protocol('FailedOutcomeQuarantinesBeforeMerge', 'FailedBranchAsync', 'R05.ChildFailureOwnsQuarantine:')),
-    ('PreparedEntrySkipsNativeValidation', EXECUTOR, protocol('TerminalWinnerRejectsPreparedEntry', 'TerminalBeforeEntryAsync', 'R05.TerminalWinnerPreventsPreparedEntry:')),
+    ('PreparedEntrySkipsNativeValidation', HELPERS, protocol('TerminalWinnerRejectsPreparedEntry', 'TerminalBeforeEntryAsync', 'R05.TerminalWinnerPreventsPreparedEntry:')),
     ('RetiredAdmissionAckUpserts', WITNESSES, ('FullyQualifiedName~ResourceAdmissionWitnessTests&DisplayName~AckAfterTerminal',
         'OrcaCore.ProviderCertification.ResourceAdmissionWitnessTests.AdmissionAuthority_Lifecycle(schedule: AckAfterTerminal)', 'AdmissionAuthority_Lifecycle', 'R05.AckCannotResurrect:')),
     ('QuarantinePreservesEveryHolder', LIFECYCLE, protocol('MixedFailedOwnerTerminalCleanup', 'FailedBranchAsync', 'R05.QuarantineDoesNotPreserveUnrelatedHolder:')),
@@ -135,7 +142,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     registry=ROOT/'verification/tla/resource-coverage/R05-runtime-inventory.json'
-    assert sha(registry.read_bytes()) == '5a4d9e3f9a652d0e01c9634db85e9423e3a96bd524c5cc41ad13b26b72dd478e'
+    assert sha(registry.read_bytes()) == '2468ff72ef3ff587791709a415bcf1cced238006c89767e211c4238f095a2265'
     for entry in (json.loads(registry.read_text(encoding='utf-8'))['sourceInputs'] + json.loads(registry.read_text(encoding='utf-8'))['bookkeepingInputs']):
         assert sha((ROOT/entry['path']).read_bytes()) == entry['sha256'], entry['path']
     originals={name:(ROOT/name).read_bytes() for name in {entry[1] for entry in CASES}}
