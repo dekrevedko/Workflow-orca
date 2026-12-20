@@ -1,6 +1,11 @@
 """D06 exact native admission, lifecycle publication and shutdown controls."""
 from pathlib import Path
 import argparse, hashlib, json, subprocess, xml.etree.ElementTree as E
+import sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from ownership_inventory import current_expectation, SUCCESSOR_SHA256
+
 
 p = argparse.ArgumentParser()
 p.add_argument('--worktree', required=True)
@@ -29,7 +34,7 @@ if (registry['schemaVersion'] != 1 or len(registry['suites']) != 3 or
 suites = {s['id']: s for s in registry['suites']}
 expected = {}
 for ident, suite in suites.items():
-    fixture = json.loads((repo / suite['expectation']).read_text(encoding='utf-8-sig'))
+    fixture=current_expectation(suite['expectation'], repo)
     expected[ident] = set(fixture['names'])
     if (fixture['schemaVersion'] != 1 or len(expected[ident]) != counts[ident] or
             len(fixture['names']) != counts[ident] or fixture['expectedCount'] != counts[ident] or
@@ -113,7 +118,7 @@ memory = subset('Hosting', 'memory')[0]
 wire_names = subset('Durable', 'wire')[0]
 matrix = subset('Durable', 'matrix')[0]
 dispatch = subset('Durable', 'dispatch')[0]
-fence = 'return admissionToken.IsCancellationRequested ? Task.CompletedTask : pump.PumpOnceAsync(request, token);'
+fence = 'return admissionToken.IsCancellationRequested ? Task.CompletedTask : pump.PumpOnceAsync(request, token, admissionToken);'
 guard = 'if (admissionToken.IsCancellationRequested) return;'
 fallback = '                    if (outcome.Result == DispatchResult.PermanentFailure && outcome.FailureCode is null && record.Kind == DurableLifecycleOutbox.Kind)\n                        outcome = outcome with { FailureCode = DurableLifecycleOutbox.PermanentFailureCode, FailureDetail = outcome.FailureDetail ?? DurableLifecycleOutbox.PermanentFailureDetail };\n'
 cancel = '        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)\n        {\n            await MarkAllAsync(claims, OutboxRecordState.Retryable, CancellationToken.None)\n                .ConfigureAwait(false);\n            throw;\n        }\n        catch (Exception exception)'
@@ -174,5 +179,5 @@ for name, path, edits, selected, failed, marker, count in controls:
 records.append(run('positive-restored'))
 if git('status','--porcelain') or git('rev-parse','HEAD') != source:
     raise RuntimeError('Frozen source changed')
-(out/'qualification.json').write_text(json.dumps(dict(status='passed',sourceRevision=source,
+(out/'qualification.json').write_text(json.dumps(dict(status='passed',sourceRevision=source,successorSha256=SUCCESSOR_SHA256,
     controlCount=9,records=records),indent=2)+'\n',encoding='utf-8',newline='\n')

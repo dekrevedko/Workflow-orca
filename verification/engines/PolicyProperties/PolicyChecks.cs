@@ -117,7 +117,9 @@ internal static class PolicyChecks
         using var watchdog = new CancellationTokenSource(TimeSpan.FromSeconds(12));
         var token = watchdog.Token;
         var clock = new Clock(trial);
-        using var services = new ServiceCollection().AddSingleton(clock).AddSingleton(trial).AddTransient<Body>()
+        // Provider commit checks and the driver must observe the same deadline boundary.
+        using var services = new ServiceCollection().AddSingleton(clock).AddSingleton<TimeProvider>(clock)
+            .AddSingleton(trial).AddTransient<Body>()
             .AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
         var events = services.GetRequiredService<IWorkflowEventStore>();
         var projections = services.GetRequiredService<IWorkflowProjectionStore>();

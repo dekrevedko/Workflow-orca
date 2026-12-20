@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.ProviderCertification;
 using Dispatch = OrcaCore.Abstractions.Providers.OutboxRecordState;
 
 namespace CommitRecovery;
@@ -13,15 +14,17 @@ internal static class Takeover
 {
     private sealed record Request(string Provider, string Connection, Guid Id);
 
-    private static OutboxClaimRequest At(int millis) =>
-        new(2, DateTimeOffset.UnixEpoch.AddMilliseconds(millis), TimeSpan.FromSeconds(5))
+    // Hold the caller timestamp fixed. Only provider time can expire a lease.
+    private static readonly OutboxClaimRequest RequestLease =
+        new(2, DateTimeOffset.UnixEpoch, TimeSpan.FromSeconds(5))
         {
             KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue)
         };
 
     private static async Task ClaimFirstAsync(IWorkflowOutboxStore store, Guid id, CancellationToken token)
     {
-        var row = (await store.ClaimAsync(At(0), token)).Single();
+        CertificationClaimAdapter.SetProviderTime(store, DateTimeOffset.UnixEpoch);
+        var row = (await store.ClaimAsync(RequestLease, token)).Single();
         Verify(row, id, 1);
     }
 
@@ -87,18 +90,23 @@ internal static class Takeover
             var b = second.GetRequiredService<IWorkflowOutboxStore>();
             if (provider == null) await ClaimFirstAsync(a, id, token);
             else await KillOwnerAsync(new(provider, connection!, id), token);
-            if ((await b.ClaimAsync(At(4999), token)).Count != 0)
+            CertificationClaimAdapter.SetProviderTime(b, DateTimeOffset.UnixEpoch.AddMilliseconds(4999));
+            if ((await b.ClaimAsync(RequestLease, token)).Count != 0)
                 throw new InvalidDataException("Early takeover");
             // Two independent clients contend at the exact lease boundary.
-            var left = Task.Run(() => a.ClaimAsync(At(5000), token), token);
-            var right = Task.Run(() => b.ClaimAsync(At(5000), token), token);
+            var boundary = DateTimeOffset.UnixEpoch.AddSeconds(5);
+            CertificationClaimAdapter.SetProviderTime(a, boundary);
+            CertificationClaimAdapter.SetProviderTime(b, boundary);
+            var left = Task.Run(() => a.ClaimAsync(RequestLease, token), token);
+            var right = Task.Run(() => b.ClaimAsync(RequestLease, token), token);
             var claims = await Task.WhenAll(left, right);
             Verify(claims.SelectMany(rows => rows).Single(), id, 2);
             var owner = claims[0].Count == 1 ? a : b;
             var next = claims[0].Count == 1 ? b : a;
             if (!await owner.MarkAsync(record, 2, Dispatch.Retryable, token))
                 throw new InvalidDataException("Replacement retry rejected");
-            Verify((await next.ClaimAsync(At(5001), token)).Single(), id, 3);
+            CertificationClaimAdapter.SetProviderTime(next, boundary.AddMilliseconds(1));
+            Verify((await next.ClaimAsync(RequestLease, token)).Single(), id, 3);
             for (var old = 1; old <= 2; old++)
             {
                 if (await owner.ReleaseAsync(record, old, token) ||
@@ -111,9 +119,10 @@ internal static class Takeover
             bool applied = poison
                 ? await next.MarkPoisonedAsync(record, 3, "terminal", "retained", token)
                 : await next.MarkAsync(record, 3, Dispatch.Dispatched, token);
+            CertificationClaimAdapter.SetProviderTime(owner, DateTimeOffset.UnixEpoch.AddSeconds(20));
             if (!applied || await owner.ReleaseAsync(record, 3, token) ||
                 await owner.MarkPoisonedAsync(record, 3, "overwrite", null, token) ||
-                (await owner.ClaimAsync(At(20000), token)).Count != 0)
+                (await owner.ClaimAsync(RequestLease, token)).Count != 0)
                 throw new InvalidDataException("Terminal disposition changed");
             var snapshot = (await owner.GetDispatchSnapshotAsync(record, token)).Value;
             if (snapshot.State != (poison ? Dispatch.Poisoned : Dispatch.Dispatched) ||

@@ -68,8 +68,11 @@ run and requires unchanged evidence. Three negative controls per schedule
 alter a recorded conflict or duplicate closure, change a visit and omit
 a visit. Lean must reject all three.
 
-The probe forwards the event-store interface only. This exercise excludes
-host discovery, lease takeover, inbox, projections and start deduplication.
+The stream races and process cuts forward the event-store interface only.
+They exercise unmanaged streams at epoch zero. Both drivers may enter the
+same step in these version-conflict tests. Managed grant exclusion requires
+the [separate ownership checks](../../../openspec/changes/serialize-workflow-instance-execution/artifacts/writer-audit.md).
+This exercise excludes host discovery, lease takeover, inbox, projections and start deduplication.
 It covers process death with retained database storage. It does not qualify
 machine power loss, failover, arbitrary workflows or exactly-once external
 effects. Physical calls can repeat before their result commits. The proof
@@ -110,10 +113,15 @@ checks for early reclamation, then two clients compete at the exact boundary. Af
 retry and a third claim, both old generations must fail release, retry,
 dispatch and poison operations. Both successful dispatch and permanent poison
 are tested, including immutable detail. Memory abandons the first claim.
-These are provider calls with supplied timestamps, independent of host polling.
+The caller timestamp stays at the Unix epoch. The test sets provider time
+on isolated stores, including the child, in milliseconds from that epoch.
+The first claim starts at 0. Reclaim fails at 4,999 and races at 5,000.
+Retry is claimed at 5,001 and a terminal record still rejects reclaim at 20,000.
+The subsequent stream races use fresh stores and ordinary provider clocks.
 
 [Takeover.lean](../../lean/Orca/Takeover.lean) models claim generations and
 settlement. The [TLA+ model](../../tla/Takeover/Takeover.tla) adds one owner
 loss and at most three generations. Progress requires weak fairness of
-expiration, reclaim and finishing. Expiration enables replacement. An old
-attempt is fenced by a newer claim, not by time alone.
+expiration, reclaim and finishing. In the model, expiration enables replacement
+and a newer claim fences the old attempt. The implementation also rejects
+expired dispositions before replacement, covered by the [claim tests](../../../tests/OrcaCore.ProviderCertification/ClaimDispositionTests.cs).
