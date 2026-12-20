@@ -31,9 +31,9 @@ retry = 'EnteredRetry_ConsumesBeforeParkingAndKeepsOperationIdentity'
 tests = repo/'tests/OrcaCore.Engine.Durable.Tests/Driver/DurableResumeMetadataTests.cs'
 code = tests.read_text(encoding='utf-8-sig').splitlines()
 fixture = current_expectation('verification/tla/durable-coverage/probes/D01/expected-tests.json', repo)
-if fixture['schemaVersion']!=1 or fixture['expectedCount']!=51 or fixture['sourceTestPath']!='tests/OrcaCore.Engine.Durable.Tests/Driver/DurableResumeMetadataTests.cs': raise RuntimeError('Unknown reviewed test inventory.')
+if fixture['schemaVersion']!=1 or fixture['expectedCount']!=71 or fixture['sourceTestPath']!='tests/OrcaCore.Engine.Durable.Tests/Driver/DurableResumeMetadataTests.cs': raise RuntimeError('Unknown reviewed test inventory.')
 required_names = set(fixture['names'])
-if len(required_names) != len(fixture['names']) or len(required_names) != 51 or hashlib.sha256(tests.read_text(encoding='utf-8-sig').encode()).hexdigest() != fixture['sourceTestSha256']:
+if len(required_names) != len(fixture['names']) or len(required_names) != 71 or hashlib.sha256(tests.read_text(encoding='utf-8-sig').encode()).hexdigest() != fixture['sourceTestSha256']:
     raise RuntimeError('The reviewed exact test inventory/source differs.')
 def line(method_name, needle):
     starts = [n for n,value in enumerate(code) if 'public async Task '+method_name+'(' in value]
@@ -49,6 +49,9 @@ def expected_failure(control, name):
     policy='.'+retry+'(' in name
     values={k:v.strip('"') for k,v in re.findall(r'(\w+): ("[^"]*"|\w+)',name)}
     yes=lambda key:values.get(key)=='True'
+    # An unmigrated legacy binding must park before any resumed business dispatch.
+    if old and not yes('migrateManifest'):
+        return False
     return {
         'active-cause': modern and not yes('buffered') and yes('cause'),
         'buffered-occurrence': modern and yes('buffered'),
@@ -64,7 +67,7 @@ controls = [
  ('active-cause', base+'Aggregates/DurableWaitTimerCommandHandler.cs', '                OriginalCausationEventId = command.Envelope.CausationEventId,', '', method, '[D01.cause.pending]'),
  ('buffered-occurrence', base+'Aggregates/DurableWaitTimerCommandHandler.cs', 'OriginalOccurredAt = pendingEnvelope.OccurredAt.ToUniversalTime(),', 'OriginalOccurredAt = command.RequestedAt,', method, '[D01.occurrence.pending]'),
  ('checkpoint-reload-cause', base+'Execution/DurableCheckpointMapper.cs', '                    OriginalCausationEventId = pending.OriginalCausationEventId,', '', method, '[D01.cause.pending]'),
- ('old-five-argument-factory', base+'Driver/StepContextContracts.cs', 'new(eventId, eventContract, correlationId, occurredAt, payload, causationEventId, payloadTypeBinding, strictDurableBinding: true);', 'new(eventId, eventContract, correlationId, occurredAt, payload);', method, '[D01.cause.consumer]'),
+ ('old-five-argument-factory', base+'Driver/StepContextContracts.cs', 'new(eventId, eventContract, correlationId, occurredAt, payload, causationEventId, payloadTypeBinding,\n            strictDurableBinding: true, payloadSchemaDigest, subscriptionBindingDigest);', 'new(eventId, eventContract, correlationId, occurredAt, payload);', method, '[D01.cause.consumer]'),
  ('dynamic-strict-binding', base+'Driver/StepContextContracts.cs', 'strictDurableBinding: true', 'strictDurableBinding: false', method, '[D01.type.wrong]'),
  ('positive-retry-consumption', base+'Driver/DurableFiberDriverExecutor.cs', '                                            ConsumedResumeWaitIds = ConsumedWaitIds(consumedWaitId),', '', retry, '[D01.retry.pending-empty]'),
  ('pre-body-resume-handover', base+'Driver/DurableFiberDriverExecutor.cs', 'var admittedFiber = fiber with\n                            {', 'var admittedFiber = fiber with\n                            {\n                                ResumeFromWaitId = null,', method, '[D01.admission.resume-reference]'),
@@ -119,7 +122,7 @@ def run(name, selected, negative=False, target=None, assertion=None):
             if len(matching)!=1 or stack is None or message is None or matching[0]+'(' not in (stack.text or '') or not any(marker in (message.text or '') for marker in allowed[matching[0]]):
                 raise RuntimeError((name,'Unrelated failure instead of approved assertion',row.get('testName')))
             targeted.append(row.get('testName'))
-    elif result.returncode != 0 or failed or set(names)!=required_names: raise RuntimeError((name,'Exact51 positive names required.'))
+    elif result.returncode != 0 or failed or set(names)!=required_names: raise RuntimeError((name,'Exact 71 positive names required.'))
     record=dict(name=name,sourceRevision=source,command=command,nativeExit=result.returncode,total=len(rows),passed=len(passed),failed=len(failed),targetAssertionMarkers=allowed if negative else {},targetedFailingNames=targeted,executedNames=names,trxSha256=hashlib.sha256(trx.read_bytes()).hexdigest())
     (folder/'result.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
     return record
@@ -152,4 +155,4 @@ for name,path,before,after,target,assertion in controls:
 records.append(run('positive-restored','FullyQualifiedName~DurableResumeMetadataTests'))
 if git('status','--porcelain') or git('rev-parse','HEAD')!=source: raise RuntimeError('Control source changed.')
 (output/'qualification.json').write_text(json.dumps(dict(status='passed',sourceRevision=source,successorSha256=SUCCESSOR_SHA256,sourceTree=git('rev-parse','HEAD^{tree}'),controlCount=8,records=records),indent=2)+'\n',encoding='utf-8')
-print('All eight actual source controls and both exact51-case positives qualified.')
+print('All eight actual source controls and both exact 71-case positives qualified.')

@@ -54,14 +54,14 @@ try {
     # Keep the existing E07, D07 and RC2 checks above. Ownership adds rows only.
     $successorPath = Join-Path $repo 'verification/tla/ephemeral-coverage/ownership-name-successor.json'
     $record['ownershipProjectionSha256'] = Get-LfSha256 $successorPath
-    if ($record.ownershipProjectionSha256 -cne '96485a4a6432d34a5cda0a64c38defbd65509afc89225913b28dacb6747c4b68') {
+    if ($record.ownershipProjectionSha256 -cne 'a9e13f6e5e011011bc13387f8699628c9d53be72128d86f278ab163c0b5573d6') {
         throw 'Unreviewed ownership test-name projection.'
     }
     $successor = Get-Content $successorPath -Raw | ConvertFrom-Json
     if ($successor.schemaVersion -ne 1) { throw 'Unknown ownership test-name schema.' }
     foreach ($suite in @(
-        @{ name='core'; added=14; total=424 },
-        @{ name='ephemeral'; added=28; total=721 })) {
+        @{ name='core'; added=14; total=424; renamed=6; newCases=30; current=454 },
+        @{ name='ephemeral'; added=28; total=721; renamed=0; newCases=18; current=739 })) {
         $name = $suite.name
         $delta = $successor.$name
         $prior = [string[]]$required.$name.names
@@ -74,6 +74,25 @@ try {
         if ($unique.Count -ne $suite.total -or $current.Count -ne $suite.total -or
             $delta.count -ne $suite.total -or $digest -cne $delta.namesSha256) {
             throw "Missing, duplicate or unreviewed $name test identities."
+        }
+        # Record expansion changes the display names of six serialized event cases.
+        # Validate each predecessor before adding the contract and routing tests.
+        $contracts = $delta.contracts
+        if (@($contracts.replacements).Count -ne $suite.renamed -or @($contracts.additions).Count -ne $suite.newCases) {
+            throw "Wrong $name contract projection size."
+        }
+        foreach ($pair in $contracts.replacements) {
+            if (!$unique.Remove($pair.old) -or !$unique.Add($pair.new)) {
+                throw "Ambiguous $name contract case replacement."
+            }
+        }
+        foreach ($case in $contracts.additions) {
+            if (!$unique.Add($case)) { throw "Duplicate $name contract case." }
+        }
+        $current = [string[]]$unique
+        $digest = NameDigest $current
+        if ($unique.Count -ne $suite.current -or $contracts.count -ne $suite.current -or $digest -cne $contracts.namesSha256) {
+            throw "Missing, duplicate or unreviewed $name contract test identities."
         }
         $required.$name.names = $current
         $record[$name+'NamesSha256'] = $digest

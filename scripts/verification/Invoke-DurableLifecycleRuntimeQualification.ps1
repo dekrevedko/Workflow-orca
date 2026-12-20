@@ -6,7 +6,8 @@ $repo=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 if ((Get-Location).Path -cne $repo) { throw 'Run qualification from the repository root.' }
 $revision=Assert-EphemeralRepositoryClean $repo
 $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,$repo))
-$registry=Get-Content (Join-Path $repo 'verification/tla/durable-coverage/probes/D06/runtime-suites.json') -Raw | ConvertFrom-Json
+$registry=(& python (Join-Path $repo 'verification/tla/durable-coverage/probes/ownership_inventory.py') --suites D06) | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw 'Current suite inventory validation failed.' }
 $expectedSuites=@{Hosting=17;Durable=47;Bridge=2}
 if ($registry.schemaVersion -ne 1 -or @($registry.suites).Count -ne 3 -or @($registry.suites.id | Sort-Object -Unique).Count -ne 3) { throw 'Exact three-suite runtime registry required.' }
 foreach($suite in $registry.suites){if(!$expectedSuites.ContainsKey([string]$suite.id) -or $expectedSuites[$suite.id] -ne $suite.count){throw 'Unknown/changed required backend or case count'}}

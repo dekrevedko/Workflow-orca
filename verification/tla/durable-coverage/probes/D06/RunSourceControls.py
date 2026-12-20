@@ -4,7 +4,7 @@ import argparse, hashlib, json, subprocess, xml.etree.ElementTree as E
 import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from ownership_inventory import current_expectation, SUCCESSOR_SHA256
+from ownership_inventory import current_expectation, current_suites, SUCCESSOR_SHA256
 
 
 p = argparse.ArgumentParser()
@@ -22,7 +22,7 @@ if (repo == Path(__file__).resolve().parents[5] or out.exists() or
 source = git('rev-parse', 'HEAD')
 out.mkdir(parents=True)
 base = repo / 'verification/tla/durable-coverage/probes/D06'
-registry = json.loads((base / 'runtime-suites.json').read_text(encoding='utf-8-sig'))
+registry = current_suites('D06', repo)
 inputs = json.loads((base / 'runtime-inputs.json').read_text(encoding='utf-8-sig'))
 if hashlib.sha256((base / 'runtime-inputs.json').read_bytes().replace(b'\r\n', b'\n')).hexdigest() != '37f4c4931632b93360da50a0fa5973c35ee85c7bba3ce50f30f8bc9501cac779':
     raise RuntimeError('Exact reviewed contributing source inventory changed')

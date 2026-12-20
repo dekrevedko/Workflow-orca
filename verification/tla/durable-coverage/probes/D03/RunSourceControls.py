@@ -57,7 +57,7 @@ controls.append(('count-stale-marks',pump,old,new,names,oracle,1,False))
 names={n for n in expected if 'InMemoryProviderCertificationTests.ContinuationLease_ExpiredOwnerCannotDisposeReplacement' in n and 'afterDispatch: False' in n}
 # Mark, poison and release now share CurrentClaim. Remove just the attempt
 # comparison and retain the positive attempt, claimed state and expiry checks.
-controls.append(('unfenced-positive-attempt','src/OrcaCore.Providers.InMemory/InMemoryWorkflowProvider.cs',' || record.Write.DispatchAttempt != attempt)',')',names,markers(names,'[D03.mark.attempt]'),1,True))
+controls.append(('unfenced-positive-attempt','src/OrcaCore.Providers.InMemory/InMemoryWorkflowProvider.cs',' || record.Write.DispatchAttempt != attempt ||',' ||',names,markers(names,'[D03.mark.attempt]'),1,True))
 names=cases('ChangedTailTimer');controls.append(('inspect-any-suffix',pump,'suffix.All(fact =>','suffix.Any(fact =>',names,markers(names,'[D03.failure.position]'),1,False))
 names=cases('StaleSuccessResetSameCheckpoint');controls.append(('adopt-fresh-reset',pump,'loaded.NeedsPositionReload || failureCursor.ObservedThrough != aggregate.StreamVersion','loaded.NeedsPositionReload',names,markers(names,'[D03.reset.position]'),1,False))
 names=cases('SamePositionBookkeeping');controls.append(('never-reset',pump,'            // A successful old drive may clear only the failures it actually observed.','            if (failureCursor.ObservedThrough is not null) return false;\n            // A successful old drive may clear only the failures it actually observed.',names,markers(names,'[D03.reset.observed]'),1,False))

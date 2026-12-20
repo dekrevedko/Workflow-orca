@@ -6,8 +6,9 @@ $repo=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 if ((Get-Location).Path -cne $repo) { throw 'Run qualification from the repository root.' }
 $revision=Assert-EphemeralRepositoryClean $repo
 $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,$repo))
-$registry=Get-Content (Join-Path $repo 'verification/tla/durable-coverage/probes/D01/runtime-suites.json') -Raw | ConvertFrom-Json
-if ($registry.schemaVersion -ne 1 -or @($registry.suites).Count -ne 2 -or @($registry.suites.id | Sort-Object -Unique).Count -ne 2 -or 'D01' -cnotin $registry.suites.id -or 'LegacyProviderJSON' -cnotin $registry.suites.id) { throw 'Exact runtime suite registry required.' }
+$registry=(& python (Join-Path $repo 'verification/tla/durable-coverage/probes/ownership_inventory.py') --suites D01) | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw 'Current suite inventory validation failed.' }
+if ($registry.schemaVersion -ne 1 -or @($registry.suites).Count -ne 2 -or @($registry.suites.id | Sort-Object -Unique).Count -ne 2 -or ($registry.suites | Where-Object id -CEQ 'D01').count -ne 71 -or 'D01' -cnotin $registry.suites.id -or 'LegacyProviderJSON' -cnotin $registry.suites.id) { throw 'Exact runtime suite registry required.' }
 $commands=@();$results=@()
 foreach ($suite in $registry.suites) {
     $expectation=(& python (Join-Path $repo 'verification/tla/durable-coverage/probes/ownership_inventory.py') $suite.expectation) | ConvertFrom-Json

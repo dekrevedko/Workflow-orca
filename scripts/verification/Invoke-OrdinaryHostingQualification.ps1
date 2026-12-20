@@ -24,17 +24,17 @@ if($all.Count -ne 177 -or $nonDocker.Count -ne 167 -or $docker.Count -ne 10 -or 
 $union=[Collections.Generic.HashSet[string]]::new($nonDocker,[StringComparer]::Ordinal)
 $union.UnionWith($docker)
 if(!$union.SetEquals($all)){throw 'Ordinary routing leaves missing cases'}
-# D07's 177 ordinary identities and partition stay fixed. Change only the
-# reviewed source digests and explicitly route the four new process rows away.
+# Preserve the historical discovery above. Apply the reviewed non-Docker theory
+# expansion and new ordinary rows, keeping process-only cases excluded.
 $successorPath = Join-Path $repo 'verification/tla/durable-coverage/probes/D07/hosting-ownership-successor.json'
 $successorSha = Get-LfSha256 $successorPath
-if ($successorSha -cne 'd0d69c9d3a30f0c8c360aabe6aa4d4b54db080ee1b0cf4456ca0f4d0b0ba6bc6') {
+if ($successorSha -cne 'c5a7e6a908a76e66d318e8fc28bce9372d8557d5bdd753726ed26505ea838d27') {
     throw 'Unreviewed Hosting ownership projection.'
 }
 $successor = Get-Content $successorPath -Raw | ConvertFrom-Json
 if ($successor.schemaVersion -ne 1 -or $successor.predecessorSha256 -cne $predecessorSha -or
-    @($fixture.sourceInputs).Count -ne 65 -or @($successor.replacements).Count -ne 15 -or
-    @($successor.additions).Count -ne 5 -or @($successor.explicitAdditions).Count -ne 2) {
+    @($fixture.sourceInputs).Count -ne 65 -or @($successor.replacements).Count -ne 26 -or
+    @($successor.additions).Count -ne 10 -or @($successor.explicitAdditions).Count -ne 2) {
     throw 'Unknown Hosting source or explicit process inventory.'
 }
 $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -52,6 +52,22 @@ foreach($input in ($fixture.sourceInputs + $successor.additions)){
     $sha=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text))).ToLowerInvariant()
     if($sha -cne $input.sha256){throw "Unreviewed Hosting contributing source: $($input.path)"}
 }
+$expansion = $successor.ordinaryExpansion
+if (!$nonDocker.Remove($expansion.method) -or !$all.Remove($expansion.method) -or
+    @($expansion.cases).Count -ne 4 -or @($successor.ordinaryAdditions).Count -ne 18) {
+    throw 'Unknown ordinary Hosting case expansion.'
+}
+foreach ($row in $expansion.cases) {
+    if (!$row.StartsWith($expansion.method + '(', [StringComparison]::Ordinal)) {
+        throw "Unexpected Hosting theory case: $row"
+    }
+}
+foreach ($row in ($expansion.cases + $successor.ordinaryAdditions)) {
+    if (!$all.Add($row) -or !$nonDocker.Add($row)) { throw "Duplicate Hosting case: $row" }
+}
+if ($all.Count -ne 198 -or $nonDocker.Count -ne 188 -or $nonDocker.Overlaps($docker)) {
+    throw 'Unreviewed Hosting routing.'
+}
 $excludedRows = [Collections.Generic.HashSet[string]]::new([string[]]$fixture.excludedExplicitNames,[StringComparer]::Ordinal)
 $excludedMethods = [Collections.Generic.HashSet[string]]::new([string[]]$fixture.excludedExplicitMethods,[StringComparer]::Ordinal)
 foreach ($group in $successor.explicitAdditions) {
@@ -68,9 +84,9 @@ if ($excludedRows.Count -ne 64 -or $excludedMethods.Count -ne 25 -or $all.Overla
     throw 'Explicit Hosting cases must remain disjoint from the ordinary inventory.'
 }
 $filters=@($excludedMethods | ForEach-Object { 'FullyQualifiedName!='+$_ })
-if($Lane -ceq 'NonDocker'){$filters+=@('RequiresDocker!=true');$expected=[string[]]$fixture.nonDockerNames}
+if($Lane -ceq 'NonDocker'){$filters+=@('RequiresDocker!=true');$expected=[string[]]$nonDocker}
 elseif($Lane -ceq 'Docker'){$filters+=@('RequiresDocker=true');$expected=[string[]]$fixture.dockerNames}
-else{$expected=[string[]]$fixture.names}
+else{$expected=[string[]]$all}
 $project='tests/OrcaCore.Hosting.Tests'
 $commands=@()
 if(!$NoBuild){
