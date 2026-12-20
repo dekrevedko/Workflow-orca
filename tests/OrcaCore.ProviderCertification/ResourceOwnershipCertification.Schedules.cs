@@ -175,7 +175,9 @@ public static partial class ResourceOwnershipCertification
             if (schedule == Case.ReplacedSecondTicket)
             {
                 var before = await f.Governance.LoadLatestAsync(f.Partition, ct);
-                var rejected = await f.Ownership.ConfirmOwnershipAsync(f.Owner, f.Checkpoint.StreamVersion.Value, f.Original, ct);
+                // Isolate the replaced ticket. A missing execution grant would independently fence the confirmation append.
+                var rejected = await InstanceOwnerTests.UnderGrantAsync(f.Events, f.Instance, () =>
+                    f.Ownership.ConfirmOwnershipAsync(f.Owner, f.Checkpoint.StreamVersion.Value, f.Original, ct).AsTask(), ct);
                 Assert.True(rejected is null, "R03.SecondTicketConfirmationRejected: matching X cannot authorize a replaced Y");
                 AssertHead(before, await f.Governance.LoadLatestAsync(f.Partition, ct), "R03.NoReceiptForReplacement");
             }
