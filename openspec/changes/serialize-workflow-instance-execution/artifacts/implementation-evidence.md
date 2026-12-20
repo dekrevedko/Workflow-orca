@@ -1,5 +1,7 @@
 # Execution ownership implementation record
 
+This is the earlier implementation snapshot. See the [completion record](completion.md) for the seven follow-up tasks, current evidence and remaining rollout limits.
+
 ## Baseline and review boundary
 
 [PR #74](https://github.com/dekrevedko/Workflow-orca/pull/74) was still open during verification. The proposal used 4224315b. The implementation integrated 8c2cd992 via 271d53b0, then [065cf1f4](https://github.com/dekrevedko/Workflow-orca/commit/065cf1f4f0a59ade0851dccff13f4b2a289a7a42) via 08ca8e27. The latter merge changed qualification materials and retained the reviewed product contracts. All implementation is on a separate branch. No release or deployment is implied.
@@ -102,9 +104,9 @@ dotnet test tests/OrcaCore.Integration.Tests -c Release --no-build --logger trx 
 
 In the integration TRX count only passed UnitTestResult rows. Group the method names by the digits following `Issue` and compare them with the [case index](issue-coverage.md). A name match alone cannot establish that the original incident was reproduced. The deferred cases marked Explicit require their own opt-in runs.
 
-## What remains open
+## Open work at the earlier snapshot
 
-The [task list](../tasks.md) keeps implementation and qualification together. The following rows explain each open checkbox. The bounds in document 11 are initial targets.
+The [task list](../tasks.md) keeps implementation and qualification together. These rows preserve the work that was outstanding at this snapshot. The bounds in document 11 are initial targets.
 
 | Task | Implemented and exercised | Outstanding evidence or work |
 |---|---|---|

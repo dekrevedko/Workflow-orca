@@ -1,0 +1,294 @@
+{
+  "product": "1603a4e3cf7023b6ece0745f4943610f9cd9dd5a",
+  "sourceTree": "22b3ba4ff883776d0c47919e19b12d6cd1fd4ac5",
+  "nativePreflight": {
+    "jit": {
+      "source": "3d1b2f2207a84d90553bde0b1acbaa489e459aa5",
+      "passed": 84,
+      "hostQualified": false,
+      "reportSha256": "62d1c17579c6188cbed6db84093ce328bb4ca974dd4bc02eeb2c2b6a73c7e5d4"
+    },
+    "trimmed": {
+      "source": "3d1b2f2207a84d90553bde0b1acbaa489e459aa5",
+      "passed": 56,
+      "hostQualified": false,
+      "reportSha256": "f5871cdf004f0cb019bc87ffb7333963e9faed1f81e2e00ed0d76d0d59e0ed3b"
+    },
+    "aot": {
+      "source": "3d1b2f2207a84d90553bde0b1acbaa489e459aa5",
+      "passed": 56,
+      "hostQualified": false,
+      "reportSha256": "14cffd4a18d7e95f3bf24a822aff311cfa77cc66db10d47516a77844ba3debfc"
+    }
+  },
+  "protocols": {
+    "durable-continuation-lease": {
+      "results": {
+        "Current": "passed",
+        "Settlement": "passed",
+        "MissingAttemptCheck": "expected-counterexample"
+      },
+      "reportSha256": "2c5f18c4e8afabb07b2d0629af65efcd7d1858852f5b4389af5844e27d9b2809"
+    },
+    "durable-continuation-overlap": {
+      "results": {
+        "Safety": "passed",
+        "LawfulCommonRead": "expected-counterexample",
+        "SkipStreamCAS": "expected-counterexample"
+      },
+      "reportSha256": "87cfa70fcd8fd72311048ca8973a3123992e4147de4a650e22d8bbffa64da096"
+    },
+    "durable-stop-handoff": {
+      "results": {
+        "Safety": "passed",
+        "Progress": "passed",
+        "StoppedHandoffRecovery": "expected-counterexample",
+        "AllowStoppedAClaim": "expected-counterexample"
+      },
+      "reportSha256": "4884e48aa9e52ca0e9c61912da2f9ba4a391044f2e837f76845e481f648f21d2"
+    },
+    "ephemeral-resource-grant": {
+      "results": {
+        "Safety-Single": "passed",
+        "LeakPrivate": "expected-counterexample",
+        "Witness-PrequeueCancel": "expected-counterexample"
+      },
+      "reportSha256": "abfae61590f8e0eb12596fa4205be761c9d70da8da5c7053fe3af311c54cff01"
+    },
+    "ephemeral-retention": {
+      "results": {
+        "Safety-Combined": "passed",
+        "Witness-CombinedAgeFirst": "expected-counterexample",
+        "Mutation-IgnorePhysical": "expected-counterexample"
+      },
+      "reportSha256": "fb4544bd0b76ecf3b8e60fcb01a706ac0fb32b47f81a9c3f9b790f15729f3fbc"
+    },
+    "ephemeral-shutdown-quiescence": {
+      "results": {
+        "Safety-Callback": "passed",
+        "Witness-SuccessorLast": "expected-counterexample",
+        "GapHandoff": "expected-counterexample"
+      },
+      "reportSha256": "37bae4be20eab2071fc091486a168ec6a71709e6ac5c343157e0a8632c529f2d"
+    },
+    "wait-ownership": {
+      "results": {
+        "Mutant-MissingActiveGuard": "expected-counterexample",
+        "Mutant-ConsumeOnFailure": "expected-counterexample",
+        "Mutant-DualWinner": "expected-counterexample",
+        "Witness-event-first": "expected-counterexample",
+        "Witness-timer-first": "expected-counterexample",
+        "Witness-rollback": "expected-counterexample",
+        "HandoverSafety": "passed"
+      },
+      "reportSha256": "5d4fce8d2b08d3b9a0adaf85ce2fdbc4793bca75ddd046b2c2ea49f9a0730ca1"
+    }
+  },
+  "testRuns": {
+    "Core.Tests11": {
+      "Passed": 424,
+      "sha256": "ce8a23645f5debacfac2c910408aa1e4bd1794b6e3f4acc6530f4f6dbf61bcda"
+    },
+    "Engine.Durable.Tests11": {
+      "Passed": 346,
+      "sha256": "84a91ca6caec597784ebc8a0bddb07beaa36fba66f193ddfb1f18a1e9753cc55"
+    },
+    "Engine.Ephemeral.Tests11": {
+      "Passed": 721,
+      "sha256": "92739121e75202beed12117f3046dd259e8bb287ffc3af19b7376e86b4f70527"
+    },
+    "Acceptance.Tests11": {
+      "Passed": 44,
+      "sha256": "333f8676fe11fcd2e3f40cf230c2c13070a27936cd19074703dba45001ef6ee8"
+    },
+    "Integration.Tests7": {
+      "Passed": 141,
+      "sha256": "3dfb40ff2899690062d4ad0be45d00461555383097acfee80913db63266247f5"
+    },
+    "ProviderCertification11": {
+      "Passed": 361,
+      "NotExecuted": 2,
+      "sha256": "761b884476a9b2467f9c292e24f63666521f0f04b22afc550df80b401d8086b1",
+      "excluded": [
+        "MeasureConcurrentResizeBurst",
+        "ActualOldReaderAndWriter"
+      ]
+    },
+    "host8/runtime": {
+      "Passed": 177,
+      "sha256": "1e0ebe937a4bdc504b08cbafcfd020edfc4214f1704862774bae03b9a360fa1e"
+    },
+    "selected8": {
+      "Passed": 43,
+      "sha256": "a4e8b12f18e440d46055963ff8f951186612ba59d709f87c6cee8c27a94c5372"
+    },
+    "relocated8-PostgreSql": {
+      "Passed": 11,
+      "sha256": "42e3053a9e4ee4f73ace6c4cf62f73d76716eea80dc1c044e0a259e9d88142d2"
+    },
+    "relocated8-SqlServer": {
+      "Passed": 5,
+      "sha256": "dff22c5e23bea0960c4db318e3c808da165cc6090bbd6ad0bd9077eb24a935fc"
+    },
+    "captured8": {
+      "Passed": 4,
+      "sha256": "760e83d3967cbefe03736c9b4a1893ea900307479a4f107d6330fd4161ab7caa"
+    },
+    "sqlall5": {
+      "NotExecuted": 4,
+      "Passed": 430,
+      "sha256": "39e335a35600d62eb220089ea76fe0402eb82b30f1827cf2400466d1e345977f",
+      "excluded": [
+        "RunWorker",
+        "DatabaseWorker",
+        "MeasureConcurrentResizeBurst",
+        "DatabaseWorker"
+      ]
+    },
+    "sqlall7": {
+      "Passed": 431,
+      "NotExecuted": 4,
+      "sha256": "290d6f0d9de318e6366d51a1491fe8449476b419e35eff975b080d5909b052c7",
+      "excluded": [
+        "DatabaseWorker",
+        "RunWorker",
+        "DatabaseWorker",
+        "MeasureConcurrentResizeBurst"
+      ]
+    },
+    "pgall5": {
+      "Passed": 418,
+      "NotExecuted": 4,
+      "Failed": 6,
+      "sha256": "dc7efd0cd71d98742e626727ef32cfc5505b162622e92ea8c14e5443ded07587",
+      "excluded": [
+        "DatabaseWorker",
+        "MeasureConcurrentResizeBurst",
+        "DatabaseWorker",
+        "RunWorker"
+      ]
+    },
+    "pgRecovered11": {
+      "Passed": 9,
+      "sha256": "df3a05f336eea4afae47ae0c34d10041042106158a6ed157d5007f053ebc0a0b"
+    }
+  },
+  "explicit": {
+    "opt6-InMemory": {
+      "passed": 2,
+      "sha256": "3bd726cbc0ed21aee908092dc8877b465277151c83af6aee73e55654a5007735",
+      "tests": [
+        "ActualOldReaderAndWriter",
+        "MeasureConcurrentResizeBurst"
+      ]
+    },
+    "opt6-PostgreSql": {
+      "passed": 1,
+      "sha256": "6e30242ddaa93f6fbf4fa72a2ffb92ff0f6ebfd6eec9bb8dbe05aff8c1531b8f",
+      "tests": [
+        "MeasureConcurrentResizeBurst"
+      ]
+    },
+    "allControllers6": {
+      "passed": 58,
+      "sha256": "395c52f209257f062399528474d92b6e31fcf04531dc5cc35c7df25cc57acf9f",
+      "byClass": {
+        "DagChildRecoveryTests": 20,
+        "ProtectedStepLeaseRecoveryTests": 24,
+        "LeaseConfirmationRaceTests": 6,
+        "DurableStepOutcomeTests": 8
+      }
+    }
+  },
+  "runtime": {
+    "d9-Handoff": {
+      "passed": 48,
+      "source": "c32998abb9c76bb9bd5cd90a6c746c699ebdae9c",
+      "sha256": "30d4dc02c3512d9428c031e9888092d519855e1b61dbe3c46cc277d1ef1c7944"
+    },
+    "d9-Lifecycle": {
+      "passed": 66,
+      "source": "c32998abb9c76bb9bd5cd90a6c746c699ebdae9c",
+      "sha256": "c057045415aa5a305707e68a45ecadf5097c4cfc6a5298385c8d7f8f9df46982"
+    },
+    "d10-Replay": {
+      "passed": 33,
+      "source": "f138eac2b7e696c0300252c2bf9ff14bf35ac617",
+      "sha256": "04ccd7023ebf2dc1f235e51b1c53eef2bed446fd637d24d19cc7a2d977e7d023"
+    },
+    "d9-Process": {
+      "passed": 8,
+      "source": "c32998abb9c76bb9bd5cd90a6c746c699ebdae9c",
+      "sha256": "02bc307fa5fb247870000c2a2c0804568bbabd2884eddf7c84f318425b3f3952"
+    }
+  },
+  "providerProperties": {
+    "source": "c32998abb9c76bb9bd5cd90a6c746c699ebdae9c",
+    "runs": {
+      "database-append-alternate": {
+        "passed": 12,
+        "sha256": "95a0827187cf8b9d664589429493da62deb7a6b32461677c645ec6165d5c75c5"
+      },
+      "database-append": {
+        "passed": 12,
+        "sha256": "ee651d95dd2fb9fdb6d5f4f5013257c598ad96443cdf17eff73161a3ed8f7ebd"
+      },
+      "database-competition-alternate": {
+        "passed": 6,
+        "sha256": "1136d616d819605f5ff82374d4cc41d294caca13b7f99794a0be0095ea7ce863"
+      },
+      "database-competition": {
+        "passed": 6,
+        "sha256": "337123ac02b1e502fa8b8cae3a31682598cbd6a951cf582b357dc612640595a4"
+      },
+      "database-differential-alternate": {
+        "passed": 12,
+        "sha256": "b8eeb4b891cfde5466c0e84c7cc3e4f5c11a48578797de60702cf7e2894b3e69"
+      },
+      "database-differential": {
+        "passed": 12,
+        "sha256": "d6dff9383c20246f204f530b39842dcfb5f56a7f586eb297bf0d7118bd857adf"
+      }
+    }
+  },
+  "sqlAdditionalRegression": [
+    "OrcaCore.Providers.SqlServer.Tests.SqlServerResourceGovernanceCertificationTests.LosingCompareAndSwapDoesNotRewriteTheCommittedHistory"
+  ],
+  "postgresqlReconciliation": {
+    "passedAfterExactReruns": 424,
+    "originalFailedRerunSuccessfully": [
+      "OrcaCore.Providers.PostgreSql.Tests.DurableResumeLegacyJsonTests.CapturedOldRuntimeBytes_DecodeThroughTheProductionProviderMetadata(label: \"dynamic\", pending: False)",
+      "OrcaCore.Providers.PostgreSql.Tests.DurableResumeLegacyJsonTests.CapturedOldRuntimeBytes_DecodeThroughTheProductionProviderMetadata(label: \"dynamic\", pending: True)",
+      "OrcaCore.Providers.PostgreSql.Tests.DurableResumeLegacyJsonTests.CapturedOldRuntimeBytes_DecodeThroughTheProductionProviderMetadata(label: \"structural\", pending: False)",
+      "OrcaCore.Providers.PostgreSql.Tests.DurableResumeLegacyJsonTests.CapturedOldRuntimeBytes_DecodeThroughTheProductionProviderMetadata(label: \"structural\", pending: True)",
+      "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDagDiamondTests.DagFacade_CrashHandoffSurvivesProcessTermination(successfulOutputCommitted: False)",
+      "OrcaCore.Providers.PostgreSql.Tests.PostgreSqlDagDiamondTests.DagFacade_SeparatesResourceBudgetFromNodeAdmissionAcrossRestart"
+    ],
+    "reruns": [
+      "relocated8-PostgreSql",
+      "captured8",
+      "pgRecovered11"
+    ]
+  },
+  "build": {
+    "harnessRevision": "a4151325",
+    "logSha256": "707afd0c0c929dc8270e112e8295d8f1c37a9b26b502f92eb69a8ba4f8b08e24",
+    "warnings": 0,
+    "errors": 0
+  },
+  "testRevisions": {
+    "sqlall5": "c2ee4409 product, no credit beyond comparison",
+    "sqlall7": "1603a4e3 product, 1b0bc599 checkout",
+    "pgall5": "c2ee4409 product, same PostgreSQL product sources as 1603a4e3",
+    "host8/runtime": "3d1b2f22",
+    "relocated8-PostgreSql": "3d1b2f22 fixture edits, relocated output",
+    "relocated8-SqlServer": "3d1b2f22 fixture edits, relocated output",
+    "captured8": "3d1b2f22 fixture edits, relocated output",
+    "explicit": "1603a4e3 product",
+    "Integration.Tests7": "1603a4e3 product",
+    "protocols": "c32998ab",
+    "finalBuildAndUnitTests": "a4151325",
+    "pgRecovered11": "a4151325"
+  },
+  "suiteNote": "Suite selections overlap. Test counts measure observed results only. See completion.md for per-run scope and unqualified diagnostics."
+}
