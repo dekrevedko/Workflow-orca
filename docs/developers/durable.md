@@ -20,17 +20,26 @@ In a .NET Generic Host, register the provider first and call
 `AddOrcaCoreDurableEngine(DurableEngineHostOptions)`. Set structured execution
 limits and configure the resource-governance partition and any pools the
 definitions use. Register typed `IStep<TState>` implementations with DI and
-stage definitions with `AddWorkflow` before building the host. Register an
-`IWorkflowEventDispatcher` if a definition uses authored `Publish`. Start the
+stage definitions with `AddWorkflow` before building the host. For each
+authored `Publish`, register an `IWorkflowEventDispatcher` and declare the
+exact writer contract. The approval sample calls
+`services.AddOrcaCoreEventWriter(ApprovalCompleted)`. Start the
 host before serving application requests so the continuation, timer,
 reconciliation and outbox services can run. Stop the host to drain active
 work within its shutdown budget.
 [Host registration](../../samples/OrcaCore.SampleHost/Program.cs)
 
-A separate callback process can register the same durable store and
-`AddOrcaCoreDurableEventIngress()`, then resolve `IWorkflowEventIngress`. That
-role persists inbound events and hands off continuations to a worker. Engine
-hosts also expose the ingress port. Add `AddOrcaCoreDag(DagHostOptions)` to a
+A separate callback process registers the same durable store and declares
+the event contracts it can read. The [Kubernetes companion](../../samples/OrcaCore.KubernetesCompanion/Program.cs)
+calls `ingressServices.AddOrcaCoreEventReader(JobEvents.Terminal)` before
+`AddOrcaCoreDurableEventIngress()`, then resolves `IWorkflowEventIngress`. That
+role persists inbound events and hands off continuations to a worker. When
+a step creates a typed wait dynamically, declare its reader on replacement
+workers too. Those workers can resume the wait without running the step that
+created it. For payloadless signals, register
+`services.AddOrcaCoreEventReader(signalContract)` on the worker as well.
+A signal-only wait does not declare a reader automatically.
+Engine hosts also expose the ingress port. Add `AddOrcaCoreDag(DagHostOptions)` to a
 durable engine host when it should coordinate DAG runs.
 [Role registration source](../../src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs) ·
 [DAG example](../../samples/OrcaCore.Examples/DagExample.cs)

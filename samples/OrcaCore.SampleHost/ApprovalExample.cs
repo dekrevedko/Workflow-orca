@@ -32,6 +32,7 @@ internal static class ApprovalExample
 
     internal static void Configure(IServiceCollection services, OrcaCoreDurableEngineBuilder catalog)
     {
+        services.AddOrcaCoreEventWriter(ApprovalCompleted);
         catalog.AddWorkflow(Definition);
         services.AddTransient<PrepareApproval>();
         services.AddTransient<ApplyApproval>();

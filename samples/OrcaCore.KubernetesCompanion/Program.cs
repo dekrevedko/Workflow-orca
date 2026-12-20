@@ -72,6 +72,7 @@ if (args is ["--worker"] or ["--first"])
 
 var ingressServices = new ServiceCollection();
 ingressServices.AddOrcaCorePostgreSqlDurableProvider(new PostgreSqlDurableProviderOptions(connection, schema));
+ingressServices.AddOrcaCoreEventReader(JobEvents.Terminal);
 ingressServices.AddOrcaCoreDurableEventIngress();
 await using var callbacks = ingressServices.BuildServiceProvider();
 var ingress = callbacks.GetRequiredService<IWorkflowEventIngress>();
