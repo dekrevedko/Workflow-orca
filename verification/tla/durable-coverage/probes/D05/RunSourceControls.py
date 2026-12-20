@@ -1,6 +1,11 @@
 """D05 actual source controls: complete-tail, cause and provider-returned identity."""
 from pathlib import Path
 import argparse,hashlib,json,subprocess,xml.etree.ElementTree as E
+import sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from ownership_inventory import current_expectation, SUCCESSOR_SHA256
+
 p=argparse.ArgumentParser();p.add_argument('--worktree',required=True);p.add_argument('--output',required=True);a=p.parse_args()
 repo=Path(a.worktree).resolve();out=Path(a.output).resolve()
 def git(*args):return subprocess.check_output(['git','-C',str(repo),*args]).decode().strip()
@@ -10,9 +15,9 @@ registry=json.loads((repo/'verification/tla/durable-coverage/probes/D05/runtime-
 counts={'Durable':24,'PostgreSQL':4,'SQLServer':4,'Dispatcher':1}
 if registry['schemaVersion']!=1 or len(registry['suites'])!=4 or {s['id']:s['count'] for s in registry['suites']}!=counts:raise RuntimeError('Exact four suites required')
 suites={s['id']:s for s in registry['suites']};expected={}
-paths={'Durable':{'tests/OrcaCore.Engine.Durable.Tests/Events/DurablePublishTests.cs','tests/OrcaCore.Engine.Durable.Tests/Events/DurableCoherentLoadTests.cs'},'PostgreSQL':{'tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs','tests/OrcaCore.ProviderCertification/RuntimePositionCertification.cs','tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs'},'SQLServer':{'tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs','tests/OrcaCore.ProviderCertification/RuntimePositionCertification.cs','tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs'},'Dispatcher':{'tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs'}}
+paths={'Durable':{'tests/OrcaCore.Engine.Durable.Tests/Events/DurablePublishTests.cs','tests/OrcaCore.Engine.Durable.Tests/Events/DurableCoherentLoadTests.cs'},'PostgreSQL':{'tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs','tests/OrcaCore.ProviderCertification/RuntimePositionCertification.cs','tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs','tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs'},'SQLServer':{'tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs','tests/OrcaCore.ProviderCertification/RuntimePositionCertification.cs','tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs','tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs'},'Dispatcher':{'tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs'}}
 for name,suite in suites.items():
- fixture=json.loads((repo/suite['expectation']).read_text(encoding='utf-8-sig'));expected[name]=set(fixture['names'])
+ fixture=current_expectation(suite['expectation'], repo);expected[name]=set(fixture['names'])
  if fixture['schemaVersion']!=1 or len(expected[name])!=len(fixture['names']) or len(expected[name])!=counts[name] or fixture['expectedCount']!=counts[name] or len(fixture['sourceInputs'])!=len(paths[name]) or {v['path'] for v in fixture['sourceInputs']}!=paths[name]:raise RuntimeError('Wrong inventory/source set')
  for row in fixture['sourceInputs']:
   if hashlib.sha256((repo/row['path']).read_bytes().replace(b'\r\n',b'\n')).hexdigest()!=row['sha256']:raise RuntimeError(('Source differs',row['path']))
@@ -66,4 +71,4 @@ for name,path,before,after,selected,failed,marker,crash_only,count in controls:
  print(name+' reached exact assertions and adjacent passes.',flush=True)
 records.append(run('positive-restored'))
 if git('status','--porcelain') or git('rev-parse','HEAD')!=source:raise RuntimeError('Frozen source changed')
-(out/'qualification.json').write_text(json.dumps(dict(status='passed',sourceRevision=source,controlCount=4,records=records),indent=2)+'\n',encoding='utf-8',newline='\n')
+(out/'qualification.json').write_text(json.dumps(dict(status='passed',sourceRevision=source,successorSha256=SUCCESSOR_SHA256,controlCount=4,records=records),indent=2)+'\n',encoding='utf-8',newline='\n')
