@@ -1065,7 +1065,12 @@ public static class StructuredFanoutScenarioHost
             store,
             timeProvider,
             maxConcurrentExecutionPaths,
-            configureServices: configureServices,
+            configureServices: services =>
+            {
+                foreach (var name in new[] { "Fail-First", "Fail-Second", "Resume", "Branch-0", "Branch-1" })
+                    services.AddOrcaCoreEventReader(WorkflowEventContract.Create(EventName.Create(name), EventContractVersion.Initial));
+                configureServices?.Invoke(services);
+            },
             partition: partition);
 
     private static async Task<WorkflowProjectionSnapshot> SnapshotAsync(

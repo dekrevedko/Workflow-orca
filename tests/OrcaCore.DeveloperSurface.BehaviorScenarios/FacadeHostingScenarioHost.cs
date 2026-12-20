@@ -338,11 +338,14 @@ public static class FacadeHostingScenarioHost
     {
         var services = new ServiceCollection();
         services.AddOrcaCoreInMemoryDurableProvider();
+        var eventName = EventName.Create("route");
+        var payloadName = EventName.Create("route-payload");
+        services.AddOrcaCoreEventReader(WorkflowEventContract.Create(eventName, EventContractVersion.Initial));
+        services.AddOrcaCoreEventReader(WorkflowEventContract<FacadeEventPayload>.Create(payloadName, EventContractVersion.Initial));
         services.AddOrcaCoreDurableEngine(DurableOptions());
         using var provider = services.BuildServiceProvider();
         var registry = provider.GetRequiredService<IWorkflowDefinitionRegistry>();
         var ingress = provider.GetRequiredService<IWorkflowEventIngress>();
-        var eventName = EventName.Create("route");
 
         var first = await StartDurableWaitingAsync(registry, "instance-empty", eventName);
         var instancePayloadless = await context.ObserveAsync(_ => ingress.AcceptAsync(
@@ -358,11 +361,11 @@ public static class FacadeHostingScenarioHost
             result => result is WorkflowEventAcceptanceResult.Accepted,
             "Payloadless direct ingress did not acquire durable event ownership.");
 
-        var second = await StartDurableTypedWaitingAsync(registry, "correlation-payload", eventName);
+        var second = await StartDurableTypedWaitingAsync(registry, "correlation-payload", payloadName);
         var correlationPayload = await context.ObserveAsync(_ => ingress.AcceptAsync(
             WorkflowInboundEvent<FacadeEventPayload>.Create(
                 WorkflowEventContract<FacadeEventPayload>.Create(
-                    eventName,
+                    payloadName,
                     EventContractVersion.Initial),
                 EventId.Create("route-correlation-payload"),
                 second.Correlation,
@@ -524,7 +527,8 @@ public static class FacadeHostingScenarioHost
         {
             if (ingressProvider.GetService<IWorkflowEventIngress>() is null ||
                 ingressProvider.GetService<IWorkflowDefinitionRegistry>() is not null ||
-                ingressProvider.GetServices<IHostedService>().Any())
+                !ingressProvider.GetServices<IHostedService>().Select(service => service.GetType().Name)
+                    .SequenceEqual(["DurableCallbackReadiness"]))
             {
                 throw new InvalidOperationException(
                     "Callback-only ingress registered a definition registry or progression worker.");

@@ -2,6 +2,7 @@ using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.DeveloperSurface.BehaviorContracts;
+using OrcaCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace OrcaCore.DeveloperSurface.BehaviorScenarios;
@@ -546,7 +547,10 @@ public static class DeadlineRetryScenarioHost
             store,
             timeProvider,
             configureServices: services =>
-                services.AddTransient<ProbeStep>(_ => new ProbeStep(probe)));
+            {
+                services.AddOrcaCoreEventReader(WorkflowEventContract.Create(EventName.Create("Resume"), EventContractVersion.Initial));
+                services.AddTransient<ProbeStep>(_ => new ProbeStep(probe));
+            });
         runtime.Register(definition);
         return runtime;
     }

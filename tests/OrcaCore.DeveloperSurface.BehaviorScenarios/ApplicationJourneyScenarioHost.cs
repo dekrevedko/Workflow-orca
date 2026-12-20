@@ -17,9 +17,9 @@ public static class ApplicationJourneyScenarioHost
         var registry = provider.GetRequiredService<IWorkflowDefinitionRegistry>();
         var events = provider.GetRequiredService<ProcessLocalEventRouter>();
         var instancePayloadless = await StartWaitingAsync(registry, "instance-plain");
-        var instancePayload = await StartWaitingAsync(registry, "instance-payload");
+        var instancePayload = await StartWaitingAsync(registry, "instance-payload", typed: true);
         var correlationPayloadless = await StartWaitingAsync(registry, "correlation-plain");
-        var correlationPayload = await StartWaitingAsync(registry, "correlation-payload");
+        var correlationPayload = await StartWaitingAsync(registry, "correlation-payload", typed: true);
 
         var firstEventObservation = context.Observe(_ => WorkflowInboundEvent.Create(
             WorkflowEventContract.Create(
@@ -391,6 +391,7 @@ public static class ApplicationJourneyScenarioHost
         Phase0ScenarioContext context)
     {
         var eventName = EventName.Create("handoff");
+        var contract = WorkflowEventContract.Create(eventName, EventContractVersion.Initial);
         var correlation = CorrelationId.Create("handoff");
         var definitionId = DefinitionId.New();
         var executionCount = new HandoffExecutionCount();
@@ -399,11 +400,13 @@ public static class ApplicationJourneyScenarioHost
             executionCount);
         var definition = Workflow.Durable<JourneyState>(definitionId, DefinitionVersion.Initial)
             .Init<JourneyInput>(input => new JourneyState(input.Value))
-            .Wait(WorkflowEventContract.Create(eventName, EventContractVersion.Initial), _ => correlation)
+            .Wait(contract, _ => correlation)
             .Then<HandoffBarrierStep>()
             .End()
             .Build();
-        using var sharedProvider = new DurableScenarioProvider();
+        // Only one continuation claim per instance is eligible at a time. Let the
+        // outbox claim expire while the execution owner is still at the barrier.
+        using var sharedProvider = new DurableScenarioProvider { ContinuationClaimLease = TimeSpan.FromSeconds(1) };
         InstanceId instanceId;
 
         using (var originalOwner = DurableServices(
@@ -424,13 +427,12 @@ public static class ApplicationJourneyScenarioHost
             }
         }
 
-        using (var ingressOwner = DurableIngressServices(
-                   sharedProvider).BuildServiceProvider())
+        using (var ingressOwner = DurableIngressServices(sharedProvider, contract).BuildServiceProvider())
         {
             var ingress = ingressOwner.GetRequiredService<IWorkflowEventIngress>();
             var accepted = await context.ObserveAsync(_ => ingress.AcceptAsync(
                 WorkflowInboundEvent.Create(
-                    WorkflowEventContract.Create(eventName, EventContractVersion.Initial),
+                    contract,
                     EventId.Create("handoff-event"),
                     correlation,
                     causationEventId: null,
@@ -498,7 +500,7 @@ public static class ApplicationJourneyScenarioHost
                 await Task.WhenAll(firstHosted.Select(service => service.StartAsync(handoffCancellation)));
                 await context.WaitUntilBarrierReachedAsync("handoff", handoffCancellation);
 
-                // The first pump still holds its claim and cannot claim again until the step returns.
+                // The first pump cannot claim again until the step returns.
                 sharedProvider.AfterContinuationClaim = () => secondOwnerClaimed.TrySetResult();
                 await Task.WhenAll(secondHosted.Select(service => service.StartAsync(handoffCancellation)));
                 await secondOwnerClaimed.Task.WaitAsync(handoffCancellation);
@@ -566,9 +568,11 @@ public static class ApplicationJourneyScenarioHost
     }
 
     private static ServiceCollection DurableIngressServices(
-        DurableScenarioProvider provider)
+        DurableScenarioProvider provider,
+        WorkflowEventContract contract)
     {
         var services = DurableProviderServices(provider);
+        services.AddOrcaCoreEventReader(contract);
         services.AddOrcaCoreDurableEventIngress();
         services.AddSingleton<ProcessLocalEventRouter>();
         return services;
@@ -599,17 +603,18 @@ public static class ApplicationJourneyScenarioHost
 
     private static async Task<WaitingJourney> StartWaitingAsync(
         IWorkflowDefinitionRegistry registry,
-        string suffix)
+        string suffix,
+        bool typed = false)
     {
         var definitionId = DefinitionId.New();
         var eventName = EventName.Create($"route-{suffix}");
         var correlation = CorrelationId.Create($"route-{suffix}");
-        var definition = Workflow.Ephemeral<JourneyState>(definitionId, DefinitionVersion.Initial)
-            .Init<JourneyInput>(input => new JourneyState(input.Value))
-            .Wait(WorkflowEventContract.Create(eventName, EventContractVersion.Initial), _ => correlation)
-            .End()
-            .Build();
-        var handle = registry.Register(definition).GetHandleOrThrow();
+        var builder = Workflow.Ephemeral<JourneyState>(definitionId, DefinitionVersion.Initial)
+            .Init<JourneyInput>(input => new JourneyState(input.Value));
+        var waiting = typed
+            ? builder.Wait(WorkflowEventContract<JourneyPayload>.Create(eventName, EventContractVersion.Initial), _ => correlation)
+            : builder.Wait(WorkflowEventContract.Create(eventName, EventContractVersion.Initial), _ => correlation);
+        var handle = registry.Register(waiting.End().Build()).GetHandleOrThrow();
         var instance = (await handle.StartOrGetAsync(
             new JourneyInput(1),
             StartIdempotencyKey.Create($"route-{suffix}"))).GetHandleOrThrow();

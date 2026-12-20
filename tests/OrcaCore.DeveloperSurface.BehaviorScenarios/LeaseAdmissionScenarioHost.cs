@@ -921,6 +921,8 @@ public static class LeaseAdmissionScenarioHost
             resourcePools: pools,
             configureServices: services =>
             {
+                services.AddOrcaCoreEventReader(WorkflowEventContract.Create(
+                    EventName.Create("Resume-Forged-Ancestry"), EventContractVersion.Initial));
                 services.AddTransient<NoOpStep>();
                 services.AddSingleton(leaseProbe);
                 services.AddTransient<SiblingProbeStep>();

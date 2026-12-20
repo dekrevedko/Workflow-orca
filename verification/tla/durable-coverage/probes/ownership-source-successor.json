@@ -78,29 +78,41 @@
       "historical": "1f0f51b03283c9fec5aed51cc5f0aee5c0adb9c87880f63bfef2b23836dd2e21",
       "current": "8472b242b7f8b41b3b4d45576cc5dadf3a23597e5b2149e78f0bc9814a76735b"
     },
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/ApplicationJourneyScenarioHost.cs": {
+      "historical": "44319b62c1ca6d798aa86575f4d020b354654b9910a1a012f5dd4eb5fd9f817c",
+      "current": "20537ecfa05af0c3534b8f23a695a59adaff28bf834308abd84e0801e7195cf4"
+    },
     "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/DeadlineRetryScenarioHost.cs": {
       "historical": "3f87b54e3a56ec79ea2d5bc41fceb844f61836421eb3bc634ff657359c5610a4",
-      "current": "99a71bf8d5f1f45b8d9dfa24fbc5fbd6f2bab7ef4ef4162e28a62baa20025ada"
+      "current": "5c51f2e1daaeac9e26569d55dd041a0a5e60f98fbdd147e0d587cbd5a15d2810"
     },
     "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/DurableScenarioHarness.cs": {
       "historical": "02d4cd118f228e92a1f3b16bdbc274d56adc1afadfc9109cef1be5e1e76e011a",
-      "current": "9eee3be2216682bb398be29ab201763b3ac2a142e73a18a8d61d2f5d949ee4e1"
+      "current": "c877bb9b8f5e88d8c9ada071f5952736c0a68081fa4475a5460392c750d52133"
+    },
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/FacadeHostingScenarioHost.cs": {
+      "historical": "8c66bb8c03cdff14563af55f2227fdb6ee5f1591b66fb297a8d7aa32f1a621c5",
+      "current": "d67515469a425b908c423162d01557273107071ded0c551da76224e7f0088ef4"
     },
     "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/LeaseAdmissionScenarioHost.cs": {
       "historical": "53e585c8dbcda2ca5e7e265417968cda7b959cd0c2a8581f256932637ea48818",
-      "current": "9fba0df254ca886e7f9ea144e84d10b57d6e04bdbfe8b788c77af57ea9b1961f"
+      "current": "615c68366b8d886a92f686b2598bcdc707ba3f2d4660cdebf27e3b17262242c6"
     },
     "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/LeaseRecoveryScenarioHost.cs": {
       "historical": "a50cfc83cb2eaa52f7746dd189260debac613e3c62340db6e33ea1c82ed4eda3",
       "current": "38b96647fc983e5be24d270cb374a4d298eda16806b732b6c6e0fa23e1826be7"
     },
+    "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/StructuredFanoutScenarioHost.cs": {
+      "historical": "fcac78d48b206f62d3bad2891419f7275bb95b17a3e6cd877a46245c872376c0",
+      "current": "08d754e39ec6bf5c5015f631bf1c26b3bc90d3e266b20bcd3a19e91aa6352704"
+    },
     "tests/OrcaCore.DeveloperSurface.Guards/FixtureDefinitions.cs": {
       "historical": "e4f163b00397169a7e96b46ba9253301c72f4b07e455a486e5b33a37ae28f9f0",
-      "current": "8665b252cffba5d7a31f539ae7c205d56596e26a0ec8aad9138e21a3ee07595e"
+      "current": "22e0a9231ca10498bae04221d5fb86089d42395395f3634d7b0052c6dfdc9961"
     },
     "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json": {
       "historical": "88a5cede3deebd4e56f14aad03ee921997ead922164eff227505a23b0b1b2c5b",
-      "current": "942242e68cdb28d03659eebcfddb57f174dcec908980c961148edba33715c37e"
+      "current": "a496172568b5317b9e38c68cdd9e16a6bb1d3ecac1652c2e6c2b8d0a41fe85bd"
     },
     "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs": {
       "historical": "f38d928addf6b22dbe392da6ac44976b5da09656a197d56c8ff1413634d2726c",
