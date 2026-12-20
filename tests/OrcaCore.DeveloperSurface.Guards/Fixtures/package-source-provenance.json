@@ -55,7 +55,7 @@
     {
       "id": "OrcaCore.Providers.SqlServer",
       "project": "src/OrcaCore.Providers.SqlServer/OrcaCore.Providers.SqlServer.csproj",
-      "sourceSha256": "b08c4604b87df9d7b0cc80399c30e2dfe795e06aa1c92045cf8b684790cdde56"
+      "sourceSha256": "3109bd4b2db8c0fe41a54d8e90e39361dde426079dd1393ad638aeb085045a2c"
     },
     {
       "id": "OrcaCore.Runtime.Protocol",
