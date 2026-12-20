@@ -41,3 +41,31 @@ The candidate used `e04e9085` with the verification adapters and the test-only `
 * After the DAG fixture changed at `3d1b2f22`, the affected AppendProperties pair passed again with 500 intact histories and the expected missing version conflict at version 1. Both runs used InMemory. The pair does not exercise the DAG fixture.
 
 The two `results.json` files under `owner-process/d06/mutations` include archive paths, revision, runner hash and source hashes. Their SHA-256 values are `01a1cd3fe3fc316f2c9427c58852789d91d761534dee0f551617f7ff640d509a` for the full run and `54220fcf1565bcd44b7ae67cc3d5ebcfb488fc5a00fad29fdcb22c04634d2ac2` for the append repeat.
+
+## Independent review of strict post-commit shutdown
+
+**The drain trace reached stable zero.** The evidence points to a Coyote 1.7.11 scheduling limitation at `Task.WhenAny`. Strict post-commit shutdown remains unqualified. In an isolated archive of `c32998ab`, the reviewer recorded host lease identifiers, acquisition sites, releases and observer task states. Replaying the original three traces with strict control reproduced each failure.
+
+| Replay | State at the failed observation |
+|---|---|
+| `shutdown-polling` | The 100 polls ended before instance settlement. The stop worker, its instance work, lane reader and control enqueue still held host leases. |
+| `shutdown-committed` | The 100 polls ended after `FinalSettlement`. The stop worker and `StopInstanceAsync` still held host leases. Instance settlement can precede the final host release in `EphemeralInstanceLifetime.WorkLease.Dispose`. |
+| `shutdown-drain` | All 23 host leases returned. The stop worker finished, the ledger was done and no fault was recorded. The final pulse successfully completed the exact signal observed in `EphemeralHostLifetime.ObserveAsync` at line 200. Both that signal and the combined task reported `RanToCompletion` after replay. The interrupt was pending. The observer never reached the statement after the await. |
+
+The two polling budgets cannot establish a lost lease. The following test body used the existing strict probe runner with seed 17 and a 200-path bound. It calls no workflow code.
+
+```csharp
+RunStrictProbe("mini", 200, async () =>
+{
+    var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var never = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var stopped = Task.Run(() => { signal.TrySetResult(); });
+    var winner = await Task.WhenAny(signal.Task, never.Task).ConfigureAwait(false);
+    Specification.Assert(winner == signal.Task, "wrong winner");
+    await stopped;
+});
+```
+
+Coyote reported the same deadlock on path 2 and reproduced it from the two-decision trace. A control awaiting `signal.Task` directly passed 200/200 strict fair paths. The intact native post-commit test passed 100/100 runs. In a separate native experiment the reviewer held the worker before its final release until the observer had armed the combined wait. All 100 runs verified the wake and drained under the existing ten-second guards. These bounded results do not rule out unrelated shutdown races.
+
+The logs and rewritten diagnostic copies are under `owner-process/d06/drain-c329`. SHA-256 values are `936e46c4c4c713a6f92a5484d460db498aeb69727dc3b760750b5b2fece22b29` for `signal/shutdown-drain.out`, `825c163b15e5d0e098194de49f4bf26df48b5e0ce0ae65aae472607e15c03540` for `mini/mini-repeat.log` and `87f831c59a0a8c3c4fdc2dcc5a46551e413d5e194c490142cede150b0fb1c161` for `mini-native.log`.
