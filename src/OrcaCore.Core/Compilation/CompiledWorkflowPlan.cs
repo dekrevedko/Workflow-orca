@@ -127,6 +127,8 @@ internal sealed record CompiledWorkflowPlan
 
     public TimeSpan? WorkflowTimeout { get; }
 
+    internal IReadOnlyList<CompiledSubscription> Subscriptions => contracts?.Subscriptions ?? [];
+
     public CompiledInstruction GetInstruction(InstructionId instructionId)
     {
         return instructionsById.TryGetValue(instructionId, out var instruction)

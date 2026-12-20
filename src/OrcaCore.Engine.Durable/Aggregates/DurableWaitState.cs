@@ -67,11 +67,13 @@ internal sealed class DurableWaitState
         return pendingResumes.FirstOrDefault(pending => pending.WaitId.Equals(waitId));
     }
 
-    internal DurableActiveWait? FindActiveWait(DurableEventEnvelope envelope)
+    internal DurableActiveWait? FindActiveWait(DurableEventEnvelope envelope, string? subscription = null)
     {
         ArgumentNullException.ThrowIfNull(envelope);
 
-        return OrderForMatching(activeWaits.Where(wait => Matches(wait, envelope)))
+        return OrderForMatching(activeWaits.Where(wait => subscription is null
+            ? wait.Subscription is null && Matches(wait, envelope)
+            : wait.Subscription is { } interest && interest.Name == subscription && interest.Matches(envelope)))
             .FirstOrDefault();
     }
 
@@ -91,6 +93,7 @@ internal sealed class DurableWaitState
                     waitRegistered.BranchId,
                     waitRegistered.TimeoutTimerId)
                 {
+                    Subscription = waitRegistered.Subscription,
                     EventContractVersion = waitRegistered.EventContractVersion,
                     WaitSequence = waitRegistered.WaitSequence,
                     FiberId = waitRegistered.FiberId,
@@ -116,6 +119,7 @@ internal sealed class DurableWaitState
                 {
                     OriginalOccurredAt = waitMatched.OriginalOccurredAt,
                     OriginalCausationEventId = waitMatched.OriginalCausationEventId,
+                    SelectedMember = waitMatched.SelectedMember,
                     EventContractVersion = waitMatched.EventContractVersion ?? matchedWait?.EventContractVersion,
                     WaitSequence = waitMatched.WaitSequence != 0
                         ? waitMatched.WaitSequence
@@ -141,6 +145,7 @@ internal sealed class DurableWaitState
             {
                 WaitId = wait.WaitId,
                 EventName = wait.EventName,
+                Subscription = wait.Subscription,
                 EventContractVersion = wait.EventContractVersion,
                 CorrelationId = wait.CorrelationId,
                 RegisteredAt = wait.RegisteredAt,
@@ -166,6 +171,7 @@ internal sealed class DurableWaitState
                 wait.BranchId,
                 wait.TimeoutTimerId)
             {
+                Subscription = wait.Subscription,
                 EventContractVersion = wait.EventContractVersion,
                 WaitSequence = wait.WaitSequence,
                 FiberId = wait.FiberId,
@@ -189,6 +195,7 @@ internal sealed class DurableWaitState
             {
                 OriginalOccurredAt = pending.OriginalOccurredAt,
                 OriginalCausationEventId = pending.OriginalCausationEventId,
+                SelectedMember = pending.SelectedMember,
                 EventContractVersion = pending.EventContractVersion,
                 WaitSequence = pending.WaitSequence,
                 FiberId = pending.FiberId,

@@ -25,7 +25,8 @@ internal static partial class DefinitionCompiler
         Delegate? publishPayloadSelector = null,
         global::OrcaCore.ResourceLeaseRequest? staticLeaseRequest = null,
         Delegate? leaseRequestSelector = null,
-        Type? inputType = null)
+        Type? inputType = null,
+        CompiledSubscription? subscription = null)
     {
         var instruction = new CompiledInstruction(
             new InstructionId($"instruction:{path}:{kind}"),
@@ -41,6 +42,7 @@ internal static partial class DefinitionCompiler
             OutputSelector = outputSelector,
             FixedOutcomeName = fixedOutcomeName,
             EventContract = eventContract,
+            Subscription = subscription,
             WaitMode = waitMode,
             WaitTimeout = waitTimeout,
             PublishCorrelationSelector = publishCorrelationSelector,

@@ -65,7 +65,7 @@ public static class WorkerSelectionCertification
             Assert.Equal(1, claimed.DispatchAttempt);
             Assert.Equal(item.WorkerInstanceId, claimed.WorkerInstanceId);
             Assert.Equal(item.WorkerWriterKey, claimed.WorkerWriterKey);
-            await Task.Delay(TimeSpan.FromMilliseconds(50), token);
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, token);
             Assert.Empty(await other.ClaimAsync(Request(item.Kind, old), token));
             var reclaimed = Assert.Single(await other.ClaimAsync(Request(item.Kind, worker), token));
             Assert.Equal(item.OutboxRecordId, reclaimed.OutboxRecordId);

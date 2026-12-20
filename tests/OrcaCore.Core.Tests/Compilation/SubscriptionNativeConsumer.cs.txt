@@ -1,0 +1,109 @@
+// The public consumer compiles with no engine internals. INTERNAL_DELIVERY runs
+// inside the existing Ephemeral test assembly to inject the internal local route.
+using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.DependencyInjection;
+using OrcaCore;
+using OrcaCore.Hosting;
+#if INTERNAL_DELIVERY
+using OrcaCore.Engine.Ephemeral;
+#endif
+
+using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+var token = guard.Token;
+WorkflowJsonMetadata.Register<InvoiceMetadata>();
+var services = new ServiceCollection();
+services.AddOrcaCoreEphemeralEngine(new EphemeralEngineHostOptions
+{
+    StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },
+    TransientPools = []
+});
+await using var provider = services.BuildServiceProvider();
+var invoice = EventName.Create("invoice");
+var paid = WorkflowEventContract<Paid>.Create(EventName.Create("paid"), EventContractVersion.Initial);
+var cancelled = WorkflowEventContract<Cancelled>.Create(EventName.Create("cancelled"), EventContractVersion.Initial);
+var family = WorkflowSubscription<IChange>.For(invoice, paid).Or(cancelled);
+var missing = family.Or(WorkflowEventContract<Missing>.Create(EventName.Create("other"), EventContractVersion.Initial));
+var rejected = Workflow.Ephemeral<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(n => n)
+    .Subscribe(missing).Wait(missing).End().TryBuild();
+Check(rejected.Diagnostics.Single().Code == "SFE-TYPE-003", "missing metadata");
+var cause = EventId.Create("created");
+var key = CorrelationId.Create("invoice-9");
+var applied = 0;
+var following = 0;
+var expected = 0;
+var definition = Workflow.Ephemeral<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(n => n)
+    .Subscribe(family, _ => key).Wait(family)
+    .If(_ => true, b => b.Then(context =>
+    {
+        var resumed = context.ResumedEvent ?? throw new InvalidOperationException("Missing envelope.");
+        Check(cause.Equals(resumed.CausationEventId) && key.Equals(resumed.CorrelationId), "metadata");
+        var concrete = resumed.GetPayload(family);
+        Check(expected switch
+        {
+            1 => concrete is Paid { Amount: 91 } && resumed.GetPayload(paid).Amount == 91 &&
+                resumed.EventContract.Equals(paid),
+            2 => concrete is Cancelled { Reason: "voided" } && resumed.GetPayload(cancelled).Reason == "voided" &&
+                resumed.EventContract.Equals(cancelled),
+            _ => false
+        }, "concrete member");
+        try
+        {
+            _ = resumed.GetPayload(WorkflowSubscription<IChange>.For(invoice, paid));
+            throw new InvalidOperationException("Narrower member set was accepted.");
+        }
+        catch (ArgumentException) { }
+        applied++;
+        return ValueTask.CompletedTask;
+    }))
+    .Then(context =>
+    {
+        Check(context.ResumedEvent is null, "one-step lifetime");
+        following++;
+        return ValueTask.CompletedTask;
+    })
+    .End().Build();
+var registered = provider.GetRequiredService<IWorkflowDefinitionRegistry>().Register(definition).GetHandleOrThrow();
+for (expected = 1; expected <= 2; ++expected)
+{
+    var instance = (await registered.StartOrGetAsync(9, StartIdempotencyKey.Create($"key-{expected}"), token))
+        .GetHandleOrThrow();
+    var before = await instance.GetSnapshotAsync(token);
+    var wait = before.ActiveWaits.Single();
+    Check(wait.EventContract is null && key.Equals(wait.CorrelationId) && invoice.Equals(wait.SubscriptionName) &&
+        wait.SubscriptionContracts.SequenceEqual(new WorkflowEventContract[] { cancelled, paid }), "snapshot");
+    WorkflowInboundEvent evt = expected == 1
+        ? WorkflowInboundEvent<Paid>.Create(paid, EventId.Create("p1"), key, cause, DateTimeOffset.UnixEpoch,
+            new WorkflowEventRoute.Subscriptions(), new Paid(91))
+        : WorkflowInboundEvent<Cancelled>.Create(cancelled, EventId.Create("c2"), key, cause, DateTimeOffset.UnixEpoch,
+            new WorkflowEventRoute.Subscriptions(), new Cancelled("voided"));
+    Check(evt.Route is WorkflowEventRoute.Subscriptions { ReplyDefinitionId: null }, "route");
+#if INTERNAL_DELIVERY
+    var router = provider.GetRequiredService<EphemeralWorkflowEventRouter>();
+    Check((await router.RouteAsync(evt, token)).Status == EphemeralEventRouteStatus.Accepted, "local acceptance");
+    await instance.WaitForSettlementAsync(token);
+    var after = await instance.GetSnapshotAsync(token);
+    Check(after.Status == WorkflowInstanceStatus.Completed && after.ActiveWaits.Count == 0, "completion");
+    Check((await router.RouteAsync(evt, token)).Status == EphemeralEventRouteStatus.Duplicate, "duplicate");
+    Check(applied == expected && following == expected, "single consumption");
+#endif
+}
+var stopped = await provider.GetRequiredService<IEphemeralWorkflowHostLifetime>().StopAsync(Timeout.InfiniteTimeSpan, token);
+Check(stopped is EphemeralHostShutdownResult.Completed, "shutdown");
+Console.WriteLine($"PASS dynamic={RuntimeFeature.IsDynamicCodeSupported} parked=2 applied={applied} following={following}");
+
+static void Check(bool valid, string name)
+{
+    if (!valid) throw new InvalidOperationException(name);
+}
+
+internal interface IChange;
+internal sealed record Paid(int Amount) : IChange;
+internal sealed record Cancelled(string Reason) : IChange;
+internal sealed record Missing(int Value) : IChange;
+
+[JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
+[JsonSerializable(typeof(int))]
+[JsonSerializable(typeof(Paid))]
+[JsonSerializable(typeof(Cancelled))]
+internal partial class InvoiceMetadata : JsonSerializerContext;

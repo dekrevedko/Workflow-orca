@@ -211,7 +211,7 @@ public sealed class FacadeHostingInfrastructureGuards
         Required("OrcaCore.WorkflowWaitTimeoutException")
             .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .OrderBy(property => property.Name, StringComparer.Ordinal)
-            .Select(property => property.Name).Should().Equal("CorrelationId", "EventContract");
+            .Select(property => property.Name).Should().Equal("CorrelationId", "EventContract", "SubscriptionName");
         Required("OrcaCore.AmbiguousWaitRegistrationException")
             .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .OrderBy(property => property.Name, StringComparer.Ordinal)
@@ -243,8 +243,20 @@ public sealed class FacadeHostingInfrastructureGuards
             var builder = exported.Should().ContainSingle(type =>
                 type.Namespace == "OrcaCore" &&
                 type.Name.StartsWith($"{builderName}`", StringComparison.Ordinal)).Subject;
-            var waits = builder.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            var allWaits = builder.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
                 .Where(method => method.Name == "Wait").ToArray();
+            var shared = allWaits.Where(method => method.GetParameters()[0].ParameterType.IsGenericType &&
+                method.GetParameters()[0].ParameterType.GetGenericTypeDefinition() == typeof(WorkflowSubscription<>)).ToArray();
+            var supportsShared = builderName is "DurableWorkflowBuilder" or "EphemeralWorkflowBuilder" or
+                "DurableNestedBuilder" or "EphemeralNestedBuilder";
+            shared.Should().HaveCount(supportsShared ? 2 : 0);
+            if (supportsShared)
+            {
+                shared.Should().OnlyContain(m => m.ReturnType == builder && m.IsGenericMethodDefinition);
+                shared.Should().ContainSingle(m => m.GetParameters().Length == 1);
+                shared.Should().ContainSingle(m => m.GetParameters().Length == 2 && m.GetParameters()[1].ParameterType == typeof(TimeSpan));
+            }
+            var waits = allWaits.Except(shared).ToArray();
             waits.Should().HaveCount(4);
             waits.Should().OnlyContain(method => method.ReturnType == builder);
             waits.Count(method => !method.IsGenericMethodDefinition).Should().Be(2);
@@ -416,7 +428,7 @@ public sealed class FacadeHostingProductSurfaceGuards
     public void Reflection_EventRoutesAndAcceptanceResultsAreClosedToTheExactCases()
     {
         ExactNestedTypes("OrcaCore.WorkflowEventRoute",
-            "Direct", "Correlation", "DefinitionFanout", "StartOrDeliver`1");
+            "Direct", "Correlation", "DefinitionFanout", "Subscriptions", "StartOrDeliver`1");
         ExactNestedTypes("OrcaCore.WorkflowEventAcceptanceResult", "Accepted", "Duplicate", "Rejected");
         ExactNestedTypes("OrcaCore.WorkflowEventAcceptanceRejection",
             "EventConflict", "DirectInstanceNotFound", "DirectInstanceTerminal", "StartConflict",
@@ -474,8 +486,11 @@ public sealed class FacadeHostingProductSurfaceGuards
         new NullabilityInfoContext().Create(envelope.GetProperty("CausationEventId")!)
             .ReadState.Should().Be(NullabilityState.Nullable);
 
-        var getPayload = envelope.GetMethods(DeclaredPublicInstance)
-            .Should().ContainSingle(method => method.Name == "GetPayload").Subject;
+        var readers = envelope.GetMethods(DeclaredPublicInstance).Where(m => m.Name == "GetPayload").ToArray();
+        readers.Should().HaveCount(2);
+        var shared = readers.Single(m => m.GetParameters().Single().ParameterType.GetGenericTypeDefinition() == typeof(WorkflowSubscription<>));
+        shared.ReturnType.Should().Be(shared.GetGenericArguments().Single());
+        var getPayload = readers.Single(m => m != shared);
         getPayload.IsGenericMethodDefinition.Should().BeTrue();
         getPayload.GetGenericArguments().Should().ContainSingle();
         getPayload.GetParameters().Select(parameter => Canonical(parameter.ParameterType)).Should().Equal(
@@ -495,7 +510,7 @@ public sealed class FacadeHostingProductSurfaceGuards
         constructors[1].GetParameters().Select(parameter => Canonical(parameter.ParameterType)).Should()
             .Equal(original.Concat(["OrcaCore.EventId"]));
         constructors[2].GetParameters().Select(parameter => Canonical(parameter.ParameterType)).Should()
-            .Equal(original.Concat(["OrcaCore.EventId", "System.String", "System.Boolean"]));
+            .Equal(original.Concat(["OrcaCore.EventId", "System.String", "System.Boolean", "System.String", "System.String"]));
     }
 
     [Fact]
@@ -534,7 +549,8 @@ public sealed class FacadeHostingProductSurfaceGuards
         };
         foreach (var builder in waitBuilders)
             RequiredType($"OrcaCore.{builder}").GetMethods(DeclaredPublicInstance)
-                .Count(method => method.Name == "Wait").Should().Be(4, $"{builder} has four descriptor waits");
+                .Count(method => method.Name == "Wait").Should().Be(Array.IndexOf(waitBuilders, builder) < 4 ? 6 : 4,
+                    $"{builder} must preserve the four descriptor waits and only root and nested builders add subscription waits");
 
         var publishBuilders = waitBuilders.Where(builder => builder.StartsWith("Durable", StringComparison.Ordinal));
         foreach (var builder in publishBuilders)

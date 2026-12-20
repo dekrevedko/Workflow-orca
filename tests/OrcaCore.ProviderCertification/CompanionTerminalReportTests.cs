@@ -89,7 +89,7 @@ public static class CompanionTerminalReportCertification
         Assert.Equal(second.InstanceId, Assert.Single((await pools.GetPoolAsync(Pool.Value, ct)).Value.QueuedWaiters).HolderInstanceId);
         var eventId = EventId.Create("report");
         var message = WorkflowInboundEvent<Report>.Create(
-            Status, eventId, wait.CorrelationId, null, DateTimeOffset.UtcNow,
+            Status, eventId, Assert.IsType<CorrelationId>(wait.CorrelationId), null, DateTimeOffset.UtcNow,
             new WorkflowEventRoute.Direct(first.InstanceId),
             new Report(scenario == "stale-uid" ? "stale-job" : "job-1", observed.Operation, observed.Token, IsTerminal: scenario != "nonterminal"));
         var ingress = services.GetRequiredService<IWorkflowEventIngress>();

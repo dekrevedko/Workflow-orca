@@ -18,6 +18,9 @@ public abstract record WorkflowEventRoute
     /// <summary>Routes to a committed snapshot of current nonterminal definition instances.</summary>
     public sealed record DefinitionFanout(DefinitionId DefinitionId) : WorkflowEventRoute;
 
+    /// <summary>Routes to current shared subscribers and optionally one exclusive reply definition.</summary>
+    public sealed record Subscriptions(DefinitionId? ReplyDefinitionId = null) : WorkflowEventRoute;
+
     /// <summary>Routes to, or starts, one exact durable workflow definition.</summary>
     public sealed record StartOrDeliver<TInput>(
         DefinitionId DefinitionId,
@@ -157,6 +160,8 @@ public class WorkflowInboundEvent
                 break;
             case WorkflowEventRoute.DefinitionFanout fanout:
                 ArgumentNullException.ThrowIfNull(fanout.DefinitionId);
+                break;
+            case WorkflowEventRoute.Subscriptions:
                 break;
             case IWorkflowEventRouteNormalizer normalizer:
                 normalizer.Validate();

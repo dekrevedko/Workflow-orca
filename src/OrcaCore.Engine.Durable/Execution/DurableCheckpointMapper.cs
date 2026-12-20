@@ -44,6 +44,7 @@ internal static class DurableCheckpointMapper
                     wait.BranchId,
                     wait.TimeoutTimerId)
                 {
+                    Subscription = wait.Subscription,
                     EventContractVersion = wait.EventContractVersion,
                     WaitSequence = wait.WaitSequence,
                     FiberId = wait.FiberId,
@@ -67,6 +68,7 @@ internal static class DurableCheckpointMapper
                 {
                     OriginalOccurredAt = pending.OriginalOccurredAt,
                     OriginalCausationEventId = pending.OriginalCausationEventId,
+                    SelectedMember = pending.SelectedMember,
                     EventContractVersion = pending.EventContractVersion,
                     WaitSequence = pending.WaitSequence,
                     FiberId = pending.FiberId,

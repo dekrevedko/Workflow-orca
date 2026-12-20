@@ -89,7 +89,7 @@ public sealed class NormalReleaseHostedWakeTests
         if (promotion == "release")
         {
             Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(WorkflowInboundEvent<Report>.Create(
-                status, EventId.Create("first-report"), firstWait.CorrelationId, null, DateTimeOffset.UtcNow,
+                status, EventId.Create("first-report"), Assert.IsType<CorrelationId>(firstWait.CorrelationId), null, DateTimeOffset.UtcNow,
                 new WorkflowEventRoute.Direct(first.InstanceId), new Report("job-1", firstOperation, firstToken, true)), ct));
             for (var i = 0; i < 24 && (await first.GetOutputAsync(ct)) is not WorkflowOutputResult<State>.Available; i++) await runtime.DriveAsync(first.InstanceId, ct);
             Assert.IsType<WorkflowOutputResult<State>.Available>(await first.GetOutputAsync(ct));
@@ -130,7 +130,7 @@ public sealed class NormalReleaseHostedWakeTests
         var secondOperation = Assert.IsType<string>(observed.Operation);
         var secondToken = Assert.IsType<string>(observed.Token);
         Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(WorkflowInboundEvent<Report>.Create(
-            status, EventId.Create("second-report"), successorWait.CorrelationId, null, DateTimeOffset.UtcNow,
+            status, EventId.Create("second-report"), Assert.IsType<CorrelationId>(successorWait.CorrelationId), null, DateTimeOffset.UtcNow,
             new WorkflowEventRoute.Direct(second.InstanceId), new Report("job-1", secondOperation, secondToken, true)), ct));
         for (var i = 0; i < 24 && (await second.GetOutputAsync(ct)) is not WorkflowOutputResult<State>.Available; i++)
             await runtime.DriveAsync(second.InstanceId, ct);

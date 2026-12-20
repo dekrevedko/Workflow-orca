@@ -114,7 +114,7 @@ public sealed class PostgreSqlOwnershipTests
             var input = prefix[..(length - 1)] + suffix;
             var key = StartIdempotencyKey.Create(length == 2048 ? "short-" + suffix : input);
             var invoice = (await handle.StartOrGetAsync(input, key, ct)).GetHandleOrThrow();
-            Assert.Equal(input, Assert.Single((await invoice.GetSnapshotAsync(ct)).ActiveWaits).CorrelationId.Value);
+            Assert.Equal(input, Assert.Single((await invoice.GetSnapshotAsync(ct)).ActiveWaits).CorrelationId?.Value);
             payments.Add((input, key, invoice.InstanceId, EventId.Create(prefix + length + suffix)));
         }
         Assert.Equal(4, payments.Select(p => p.Owner).Distinct().Count());

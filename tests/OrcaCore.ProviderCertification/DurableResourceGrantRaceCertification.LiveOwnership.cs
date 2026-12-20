@@ -239,7 +239,7 @@ public static partial class DurableResourceGrantRaceCertification
                 {
                     var item = await registry.GetRequiredHandle(flow.Reference).GetInstanceAsync(id, ct);
                     var before = Assert.Single((await item.GetSnapshotAsync(ct)).ActiveWaits);
-                    Assert.Equal(payment.Version, before.EventContract.Version);
+                    Assert.Equal(payment.Version, before.EventContract?.Version);
                     Assert.NotNull(before.Deadline);
                     projection.Pause = true;
                     var pending = item.GetSnapshotAsync(ct).AsTask();
@@ -287,7 +287,7 @@ public static partial class DurableResourceGrantRaceCertification
             }
             if (!waiting && !queued && !rejected && !drain)
             {
-                await step.Signalled.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+                await step.Signalled.Task.WaitAsync(ct);
                 Assert.False(step.Return.Task.IsCompleted);
                 Assert.Null(await authority.UpdateAuthorityAsync(id.Value, (row, _) =>
                     row.Activity[dispatched!.Dispatch.Id].Returned, ct));

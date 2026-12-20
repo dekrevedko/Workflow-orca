@@ -26,14 +26,17 @@ internal sealed class WorkflowContractManifest
     internal string Digest { get; }
     internal IReadOnlyList<WorkflowValueBinding> Values { get; }
     internal IReadOnlyList<WorkflowEventBinding> Events { get; }
+    internal IReadOnlyList<CompiledSubscription> Subscriptions { get; }
 
     internal WorkflowContractManifest(
         WorkflowExecutionMode mode,
         IEnumerable<WorkflowValueBinding> values,
-        IEnumerable<WorkflowEventBinding> events)
+        IEnumerable<WorkflowEventBinding> events,
+        IEnumerable<CompiledSubscription>? subscriptions = null)
     {
         Values = Array.AsReadOnly(values.ToArray());
         Events = Array.AsReadOnly(events.ToArray());
+        Subscriptions = Array.AsReadOnly((subscriptions ?? []).ToArray());
         var bytes = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(bytes))
         {
@@ -64,6 +67,25 @@ internal sealed class WorkflowContractManifest
             }
             writer.WriteEndArray();
             writer.WriteStartArray("subscriptions");
+            foreach (var declaration in Subscriptions)
+            {
+                writer.WriteStartObject();
+                WriteText(writer, "name", declaration.Name.Value);
+                writer.WriteString("family", WorkflowWireSchema.Nominal(declaration.Family));
+                writer.WriteString("digest", declaration.BindingDigest);
+                writer.WriteBoolean("filtered", declaration.Selector is not null);
+                writer.WriteStartArray("members");
+                foreach (var member in declaration.Contracts)
+                {
+                    writer.WriteStartObject();
+                    WriteText(writer, "name", member.EventName.Value);
+                    writer.WriteNumber("version", member.Version.Value);
+                    WriteBinding(writer, member.BoundPayloadType);
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+            }
             writer.WriteEndArray();
             writer.WriteEndObject();
         }
@@ -106,6 +128,8 @@ internal sealed class WorkflowContractManifest
         if (FirstDifference(other.Canonical) is { } path) return path;
         for (var i = 0; i < Values.Count; i++)
             if (Values[i].Type != other.Values[i].Type) return Values[i].Path;
+        for (var i = 0; i < Subscriptions.Count; i++)
+            if (Subscriptions[i].Family != other.Subscriptions[i].Family) return $"subscriptions/{i}";
         for (var i = 0; i < Events.Count; i++)
             if (Events[i].PayloadType != other.Events[i].PayloadType) return Events[i].Path;
         return null;
@@ -123,13 +147,18 @@ internal sealed class WorkflowContractManifest
             foreach (var field in new[] { "format", "codec", "mode" })
                 if (!other.RootElement.TryGetProperty(field, out var value) ||
                     value.GetRawText() != own.RootElement.GetProperty(field).GetRawText()) return field;
-            foreach (var group in new[] { "values", "events" })
+            foreach (var group in new[] { "values", "events", "subscriptions" })
             {
                 var rows = own.RootElement.GetProperty(group);
                 if (!other.RootElement.TryGetProperty(group, out var old)) return group;
                 for (var index = 0; index < rows.GetArrayLength(); index++)
                     if (index >= old.GetArrayLength() || rows[index].GetRawText() != old[index].GetRawText())
-                        return group == "values" ? Values[index].Path : Events[index].Path;
+                        return group switch
+                        {
+                            "values" => Values[index].Path,
+                            "events" => Events[index].Path,
+                            _ => $"subscriptions/{index}"
+                        };
                 if (old.GetArrayLength() != rows.GetArrayLength()) return group;
             }
         }

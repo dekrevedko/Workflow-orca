@@ -65,6 +65,13 @@ create table if not exists orcacore_inbox (
     accepted_at timestamp with time zone not null default '1970-01-01 00:00:00+00',
     poison_code text null,
     poison_detail text null,
+    generation bigint not null default 0,
+    revision bigint not null default 1,
+    binding_digest text null,
+    matched_wait_id uuid null,
+    matched_wait_sequence bigint null,
+    first_failure_at timestamp with time zone null,
+    last_failure_at timestamp with time zone null,
     handoff_failure_count integer not null default 0,
     handoff_retry_not_before timestamp with time zone null
 );
@@ -105,17 +112,50 @@ create table if not exists orcacore_inbox_routes (
 create table if not exists orcacore_inbox_fanout_targets (
     event_id text not null,
     root_sequence bigint not null references orcacore_inbox(acceptance_sequence),
+    target_definition_id uuid not null,
+    subscription_name text null,
     instance_id uuid not null,
     state text not null,
     route_key text not null,
     acceptance_sequence bigint not null default nextval('orcacore_inbox_delivery_sequence'),
     poison_code text null,
     poison_detail text null,
+    generation bigint not null default 0,
+    revision bigint not null default 1,
+    binding_digest text null,
+    matched_wait_id uuid null,
+    matched_wait_sequence bigint null,
+    first_failure_at timestamp with time zone null,
+    last_failure_at timestamp with time zone null,
     handoff_failure_count integer not null default 0,
     handoff_retry_not_before timestamp with time zone null,
     primary key (root_sequence, instance_id),
     unique (acceptance_sequence)
 );
+
+-- Membership changes with Init and terminal append. Delivery rows keep the
+-- original binding after membership is retired, without duplicating payloads.
+create table if not exists orcacore_subscription_members (
+    instance_id uuid not null,
+    definition_id uuid not null,
+    subscription_name text not null,
+    correlation_filter text null,
+    binding_digest text not null,
+    route_key text not null,
+    event_name text not null,
+    event_version integer not null,
+    wire_digest text not null,
+    nominal text not null
+);
+
+create index if not exists ix_orcacore_subscription_member
+    on orcacore_subscription_members (hashtext(event_name), event_version, hashtext(wire_digest),
+                                      (coalesce(hashtext(correlation_filter), 0)));
+create index if not exists ix_orcacore_subscription_instance
+    on orcacore_subscription_members (instance_id);
+create index if not exists ix_orcacore_pending_fanout_instance
+    on orcacore_inbox_fanout_targets (instance_id)
+    where state = 'Received';
 
 create index if not exists ix_orcacore_fanout_event
     on orcacore_inbox_fanout_targets using hash (event_id);
@@ -233,7 +273,9 @@ create table if not exists orcacore_active_wait_projections (
     correlation_id text not null,
     registered_at timestamp with time zone not null,
     status text not null,
-    mode text not null
+    mode text not null,
+    subscription jsonb null,
+    wait_sequence bigint not null default 0
 );
 
 create index if not exists ix_orcacore_active_wait_lookup

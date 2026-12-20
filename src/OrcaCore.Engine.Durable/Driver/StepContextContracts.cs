@@ -31,7 +31,7 @@ internal static class StepContextContracts
         ReadOnlyMemory<byte> payload,
         EventId? causationEventId,
         string? payloadTypeBinding,
-        string? payloadSchemaDigest) =>
+        string? payloadSchemaDigest, string? subscriptionBindingDigest = null) =>
         new(eventId, eventContract, correlationId, occurredAt, payload, causationEventId, payloadTypeBinding,
-            strictDurableBinding: true, payloadSchemaDigest);
+            strictDurableBinding: true, payloadSchemaDigest, subscriptionBindingDigest);
 }

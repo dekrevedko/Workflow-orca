@@ -112,6 +112,40 @@ public sealed class EphemeralWorkflowBuilder<TInput, TState>
         return this;
     }
 
+    /// <summary>Declares shared interest in every correlation of this event family.</summary>
+    public EphemeralWorkflowBuilder<TInput, TState> Subscribe<T>(WorkflowSubscription<T> subscription)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        TypedAuthoringBoundary.Operations.Subscribe<TInput, TState>(implementation, subscription.Binding, null);
+        return this;
+    }
+
+    /// <summary>Declares shared interest for the correlation resolved once at initialization.</summary>
+    public EphemeralWorkflowBuilder<TInput, TState> Subscribe<T>(WorkflowSubscription<T> subscription,
+        Func<ReadOnlyStateSnapshot<TState>, CorrelationId> correlation)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        ArgumentNullException.ThrowIfNull(correlation);
+        TypedAuthoringBoundary.Operations.Subscribe<TInput, TState>(implementation, subscription.Binding, correlation);
+        return this;
+    }
+
+    /// <summary>Waits for one delivery to the declared shared subscription.</summary>
+    public EphemeralWorkflowBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        TypedAuthoringBoundary.Operations.WaitForSubscription<TInput, TState>(implementation, subscription.Binding, null);
+        return this;
+    }
+
+    /// <summary>Waits for one shared delivery until the positive timeout elapses.</summary>
+    public EphemeralWorkflowBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription, TimeSpan timeout)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        TypedAuthoringBoundary.Operations.WaitForSubscription<TInput, TState>(implementation, subscription.Binding, timeout);
+        return this;
+    }
+
     public EphemeralWorkflowBuilder<TInput, TState> Wait(
         WorkflowEventContract eventContract,
         Func<ReadOnlyStateSnapshot<TState>, CorrelationId> correlation)
@@ -228,6 +262,40 @@ public sealed class DurableWorkflowBuilder<TInput, TState>
         Action<DurableNestedBuilder<TInput, TState>> body)
     {
         TypedAuthoringBoundary.Operations.While<TInput, TState>(implementation, condition, nested => body(new(nested)));
+        return this;
+    }
+
+    /// <summary>Declares shared interest in every correlation of this event family.</summary>
+    public DurableWorkflowBuilder<TInput, TState> Subscribe<T>(WorkflowSubscription<T> subscription)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        TypedAuthoringBoundary.Operations.Subscribe<TInput, TState>(implementation, subscription.Binding, null);
+        return this;
+    }
+
+    /// <summary>Declares shared interest for the correlation resolved once at initialization.</summary>
+    public DurableWorkflowBuilder<TInput, TState> Subscribe<T>(WorkflowSubscription<T> subscription,
+        Func<ReadOnlyStateSnapshot<TState>, CorrelationId> correlation)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        ArgumentNullException.ThrowIfNull(correlation);
+        TypedAuthoringBoundary.Operations.Subscribe<TInput, TState>(implementation, subscription.Binding, correlation);
+        return this;
+    }
+
+    /// <summary>Waits for one delivery to the declared shared subscription.</summary>
+    public DurableWorkflowBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        TypedAuthoringBoundary.Operations.WaitForSubscription<TInput, TState>(implementation, subscription.Binding, null);
+        return this;
+    }
+
+    /// <summary>Waits for one shared delivery until the positive timeout elapses.</summary>
+    public DurableWorkflowBuilder<TInput, TState> Wait<T>(WorkflowSubscription<T> subscription, TimeSpan timeout)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        TypedAuthoringBoundary.Operations.WaitForSubscription<TInput, TState>(implementation, subscription.Binding, timeout);
         return this;
     }
 

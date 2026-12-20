@@ -31,6 +31,12 @@ public sealed record DurableCheckpointPayload
 /// </summary>
 public sealed record DurableExecutionEnvelopeV2
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DurableSubscription[]? Subscriptions { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ActivatingSubscriptions { get; init; }
+
     public const string ContentType = "application/vnd.orcacore.durable-envelope.v2+json";
 
     public const int CurrentVersion = 2;
@@ -305,6 +311,9 @@ public sealed record DurableFiberSchedulerState
 
 public sealed record DurableOwnedObligationState
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? SubscriptionBindingDigest { get; init; }
+
     /// <summary>Gets the versioned nominal awaited payload binding; absent on legacy obligations.</summary>
     public string? PayloadTypeBinding { get; init; }
 

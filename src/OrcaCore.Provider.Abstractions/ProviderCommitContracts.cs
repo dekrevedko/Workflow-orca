@@ -12,6 +12,7 @@ namespace OrcaCore.Abstractions.Providers;
 /// </summary>
 public sealed record ProviderCommitBatch
 {
+    [JsonIgnore] internal DurableSubscription[]? Subscriptions { get; init; }
     [JsonIgnore] internal WorkerActivation? Activation { get; init; }
     [JsonIgnore] internal WorkflowCatalogEntry? WaitContract { get; init; }
     [JsonIgnore] internal bool? OwnerCleanupPending { get; init; }
@@ -234,6 +235,9 @@ public sealed record CheckpointPendingResume(
     /// <summary>Gets the original accepted event's nullable causation identity.</summary>
     public EventId? OriginalCausationEventId { get; init; }
 
+    /// <summary>Exact concrete subscription member proven at the original match.</summary>
+    public DurableSubscriptionMember? SelectedMember { get; init; }
+
     /// <summary>Gets the matched application-owned event-contract version, when event-backed.</summary>
     public int? EventContractVersion { get; init; }
 
@@ -270,6 +274,9 @@ public sealed record CheckpointActiveWait(
     string? BranchId,
     TimerId? TimeoutTimerId = null)
 {
+    [JsonInclude]
+    internal DurableSubscription? Subscription { get; init; }
+
     /// <summary>Gets the positive application-owned event-contract version.</summary>
     public int EventContractVersion { get; init; } = 1;
 
@@ -285,6 +292,10 @@ public sealed record CheckpointActiveWait(
 /// </summary>
 public sealed record InboxWrite(EventId EventId, InboxRecordState State)
 {
+    [JsonIgnore] internal WaitId? MatchedWaitId { get; init; }
+    [JsonIgnore] internal long? MatchedWaitSequence { get; init; }
+    [JsonIgnore] internal long Generation { get; init; }
+
     /// <summary>
     /// Gets the deterministic normalized envelope fingerprint for an initial inbox write.
     /// State-only transitions preserve the fingerprint already stored for the target/event pair.

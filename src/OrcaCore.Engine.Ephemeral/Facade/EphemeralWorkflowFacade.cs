@@ -490,10 +490,12 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
         new(
             wait.WaitId,
             FailureProvenance.LocationFromCompilerPath(wait.AuthoredPath),
-            wait.EventContract,
+            wait.SubscriptionName is null ? wait.EventContract : null,
             wait.CorrelationId,
             wait.RegisteredAt,
-            wait.Deadline);
+            wait.Deadline,
+            wait.SubscriptionName,
+            wait.SubscriptionContracts);
 
     private static WorkflowFailure? MapFailure(LegacySnapshot snapshot)
     {
@@ -588,7 +590,8 @@ internal enum EphemeralEventRouteStatus
     Duplicate,
     NoActiveWait,
     InstanceTerminal,
-    EventConflict
+    EventConflict,
+    FanoutLimitExceeded
 }
 
 internal sealed record EphemeralEventRouteResult(

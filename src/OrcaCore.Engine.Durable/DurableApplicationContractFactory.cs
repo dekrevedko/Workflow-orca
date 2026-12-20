@@ -289,6 +289,9 @@ internal static class DurableContractAdapter
         IReadOnlyList<ResourcePoolName> missingPools) =>
         new ResourcePoolNotConfiguredException(missingPools);
 
+    internal static WorkflowWaitTimeoutException SubscriptionTimeout(EventName name, CorrelationId? correlationId) =>
+        new(name, correlationId);
+
     internal static WorkflowWaitTimeoutException WaitTimeout(
         WorkflowEventContract eventContract,
         CorrelationId correlationId) =>

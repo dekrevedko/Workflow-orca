@@ -15,6 +15,7 @@ namespace OrcaCore.Providers.InMemory;
 internal sealed partial class InMemoryWorkflowProvider :
     IWorkflowEventStore,
     IWorkflowInboxStore,
+    ISubscriptionInbox,
     IWorkflowStartIdempotencyStore,
     IWorkflowOutboxStore,
     IWorkflowProjectionStore,
@@ -29,6 +30,7 @@ internal sealed partial class InMemoryWorkflowProvider :
     private readonly Dictionary<EventId, InboxRecord> inbox = [];
     private readonly Dictionary<(EventId EventId, InstanceId InstanceId), InboxRecord> definitionFanoutTargets = [];
     private readonly Dictionary<InboxRouteKey, long> inboxRouteRevisions = [];
+    private readonly SubscriptionIndex subscriptions = new();
     private long nextInboxAcceptanceSequence;
     private readonly Dictionary<string, StartedWorkflowIdempotencyRecord> startIdempotency = new(StringComparer.Ordinal);
     private readonly Dictionary<string, InboxStartIntentRecord> startIntents = new(StringComparer.Ordinal);
@@ -132,7 +134,8 @@ internal sealed partial class InMemoryWorkflowProvider :
             {
                 if (!TryGetInboxOperationRecord(operation, out var existing))
                     return operation.ExpectedState.HasValue || string.IsNullOrWhiteSpace(operation.EnvelopeFingerprint);
-                return !WorkflowWriteSet.OwnsInboxRecord(batch.StreamId.InstanceId, operation, existing) ||
+                return operation.Generation != existing.Generation ||
+                    !WorkflowWriteSet.OwnsInboxRecord(batch.StreamId.InstanceId, operation, existing) ||
                     operation.ExpectedState is { } expected && existing.State != expected;
             });
             if (invalidInboxTransition is not null)
@@ -206,6 +209,7 @@ internal sealed partial class InMemoryWorkflowProvider :
             ApplyInboxOperations(batch.StreamId.InstanceId, batch.InboxOperations);
             AdvanceInboxRoutes(batch.InboxRouteMutations);
             ApplyInboxTargetPoisonOperations(batch.InboxTargetPoisonOperations);
+            subscriptions.Apply(batch, definitionFanoutTargets, inboxRouteRevisions, timeProvider.GetUtcNow());
             ApplyStartIdempotencyOperations(batch.StartIdempotencyOperations);
             MaterializePendingStarts(batch.StartIdempotencyOperations);
             var workerTurn = batch.OutboxRecords.Count == 0 || outbox.Count == 0
@@ -242,6 +246,8 @@ internal sealed partial class InMemoryWorkflowProvider :
     {
         ArgumentNullException.ThrowIfNull(acceptance);
         cancellationToken.ThrowIfCancellationRequested();
+        if (acceptance.Envelope.Route.Kind == InboxRouteKinds.Subscriptions)
+            return AcceptSubscriptionsAsync(acceptance, 1024, cancellationToken);
 
         lock (gate)
         {
@@ -253,7 +259,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                     StringComparison.Ordinal)
                     ? InboxAcceptanceCommitDisposition.Duplicate
                     : InboxAcceptanceCommitDisposition.Conflict;
-                return Task.FromResult(new InboxAcceptanceCommitResult(disposition, existing));
+                return Task.FromResult(new InboxAcceptanceCommitResult(disposition, CloneInboxRecord(existing)));
             }
 
             var route = CreateInboxRoute(acceptance.Envelope);
@@ -293,7 +299,7 @@ internal sealed partial class InMemoryWorkflowProvider :
             inboxRouteRevisions[route] = CurrentRouteRevision(route) + 1;
             return Task.FromResult(new InboxAcceptanceCommitResult(
                 InboxAcceptanceCommitDisposition.Accepted,
-                record));
+                CloneInboxRecord(record)));
         }
     }
 
@@ -315,69 +321,23 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         lock (gate)
         {
-            var acceptance = request.Acceptance;
-            if (inbox.TryGetValue(acceptance.Envelope.EventId, out var existing))
-            {
-                var disposition = string.Equals(
-                    existing.EnvelopeFingerprint,
-                    acceptance.EnvelopeFingerprint,
-                    StringComparison.Ordinal)
-                    ? InboxAcceptanceCommitDisposition.Duplicate
-                    : InboxAcceptanceCommitDisposition.Conflict;
-                return Task.FromResult(new InboxAcceptanceCommitResult(disposition, CloneInboxRecord(existing))
-                {
-                    DefinitionFanoutTargets = LoadDefinitionFanoutTargetIds(existing.EventId)
-                });
-            }
+            var targets = summaries.Values.Where(s => s.DefinitionId.Equals(request.DefinitionId) && !IsTerminal(s.Status));
+            return Task.FromResult(subscriptions.Accept(request.Acceptance, request.MaximumTargetCount, inbox,
+                definitionFanoutTargets, inboxRouteRevisions, ref nextInboxAcceptanceSequence, targets, checkpoints.ContainsKey));
+        }
+    }
 
-            var targetIds = summaries.Values
-                .Where(snapshot => snapshot.DefinitionId.Equals(request.DefinitionId) && !IsTerminal(snapshot.Status))
-                .Select(snapshot => snapshot.InstanceId)
-                .OrderBy(instanceId => instanceId.Value)
-                .ToArray();
-            if (targetIds.Length > request.MaximumTargetCount)
-            {
-                return Task.FromResult(new InboxAcceptanceCommitResult(
-                    InboxAcceptanceCommitDisposition.FanoutLimitExceeded,
-                    null));
-            }
-
-            var root = new InboxRecord(
-                null,
-                acceptance.Envelope.EventId,
-                acceptance.EnvelopeFingerprint,
-                InboxRecordState.Received)
-            {
-                Envelope = CloneEnvelope(acceptance.Envelope),
-                AcceptedAt = acceptance.AcceptedAt
-            };
-            inbox.Add(root.EventId, root);
-
-            foreach (var instanceId in targetIds)
-            {
-                var route = InboxRouteKey.DefinitionFanoutTarget(
-                    instanceId,
-                    request.DefinitionId,
-                    EventName.Create(acceptance.Envelope.EventName),
-                    new EventContractVersion(acceptance.Envelope.EventContractVersion),
-                    acceptance.Envelope.CorrelationId);
-                definitionFanoutTargets.Add(
-                    (root.EventId, instanceId),
-                    root with
-                    {
-                        InstanceId = instanceId,
-                        Route = route,
-                        AcceptanceSequence = ++nextInboxAcceptanceSequence
-                    });
-                inboxRouteRevisions[route] = CurrentRouteRevision(route) + 1;
-            }
-
-            return Task.FromResult(new InboxAcceptanceCommitResult(
-                InboxAcceptanceCommitDisposition.Accepted,
-                CloneInboxRecord(root))
-            {
-                DefinitionFanoutTargets = targetIds
-            });
+    public Task<InboxAcceptanceCommitResult> AcceptSubscriptionsAsync(
+        InboxAcceptance acceptance, int maximumTargetCount, CancellationToken token)
+    {
+        if (acceptance.Envelope.Route.Kind != InboxRouteKinds.Subscriptions)
+            throw new ArgumentException("Expected a subscription route.", nameof(acceptance));
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumTargetCount);
+        lock (gate)
+        {
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(subscriptions.Accept(acceptance, maximumTargetCount, inbox,
+                definitionFanoutTargets, inboxRouteRevisions, ref nextInboxAcceptanceSequence, null, checkpoints.ContainsKey));
         }
     }
 
@@ -488,7 +448,7 @@ internal sealed partial class InMemoryWorkflowProvider :
         lock (gate)
         {
             var events = streams.TryGetValue(streamId, out var stream)
-                ? stream.Skip((int)afterVersion.Value).ToArray()
+                ? stream.Skip((int)afterVersion.Value).Select(WorkflowWriteSet.DetachEvent).ToArray()
                 : [];
             return Task.FromResult<IReadOnlyList<DurableWorkflowEvent>>(events);
         }
@@ -512,7 +472,7 @@ internal sealed partial class InMemoryWorkflowProvider :
             }
 
             return Task.FromResult(inbox.TryGetValue(eventId, out var record) && record.InstanceId?.Equals(instanceId) == true
-                ? Option<InboxRecord>.Some(record)
+                ? Option<InboxRecord>.Some(CloneInboxRecord(record))
                 : Option<InboxRecord>.None);
         }
     }
@@ -546,7 +506,7 @@ internal sealed partial class InMemoryWorkflowProvider :
         lock (gate)
         {
             return Task.FromResult(inbox.TryGetValue(eventId, out var record)
-                ? Option<InboxRecord>.Some(record)
+                ? Option<InboxRecord>.Some(CloneInboxRecord(record))
                 : Option<InboxRecord>.None);
         }
     }
@@ -569,7 +529,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 .ThenBy(record => record.EventId.Value, StringComparer.Ordinal)
                 .FirstOrDefault();
             return Task.FromResult(new InboxMatchSnapshot(
-                pending,
+                pending is null ? null : CloneInboxRecord(pending),
                 request.Routes.Select(route => new InboxRouteRevision(route, CurrentRouteRevision(route))).ToArray()));
         }
     }
@@ -643,7 +603,9 @@ internal sealed partial class InMemoryWorkflowProvider :
 
         lock (gate)
         {
-            if (inbox.TryGetValue(eventId, out var record) && record.State == expectedState)
+            if (inbox.TryGetValue(eventId, out var record) && record.State == expectedState &&
+                !(record.Envelope?.Route.Kind is InboxRouteKinds.Subscriptions or InboxRouteKinds.DefinitionFanout &&
+                    record.Route is null))
             {
                 if (record.Envelope?.Route is
                         { Kind: InboxRouteKinds.StartOrDeliver, StartIdempotencyKey: { } startKey } &&
@@ -668,6 +630,9 @@ internal sealed partial class InMemoryWorkflowProvider :
                         inbox[pending.Key] = pending.Value with
                         {
                             State = InboxRecordState.Poisoned,
+                            Revision = pending.Value.Revision + 1,
+                            FirstFailureAt = pending.Value.FirstFailureAt ?? timeProvider.GetUtcNow(),
+                            LastFailureAt = timeProvider.GetUtcNow(),
                             PoisonCode = code,
                             PoisonDetail = detail
                         };
@@ -679,6 +644,9 @@ internal sealed partial class InMemoryWorkflowProvider :
                 inbox[eventId] = record with
                 {
                     State = InboxRecordState.Poisoned,
+                    Revision = record.Revision + 1,
+                    FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
+                    LastFailureAt = timeProvider.GetUtcNow(),
                     PoisonCode = code,
                     PoisonDetail = detail
                 };
@@ -736,6 +704,9 @@ internal sealed partial class InMemoryWorkflowProvider :
                 definitionFanoutTargets[key] = record with
                 {
                     State = InboxRecordState.Poisoned,
+                    Revision = record.Revision + 1,
+                    FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
+                    LastFailureAt = timeProvider.GetUtcNow(),
                     PoisonCode = code,
                     PoisonDetail = detail
                 };
@@ -764,6 +735,7 @@ internal sealed partial class InMemoryWorkflowProvider :
         lock (gate)
         {
             if (!inbox.TryGetValue(eventId, out var record) ||
+                record.Envelope?.Route.Kind is InboxRouteKinds.Subscriptions or InboxRouteKinds.DefinitionFanout && record.Route is null ||
                 record.State != expectedState ||
                 record.HandoffFailureCount != expectedFailureCount)
             {
@@ -776,6 +748,9 @@ internal sealed partial class InMemoryWorkflowProvider :
             {
                 State = poisoned ? InboxRecordState.Poisoned : record.State,
                 HandoffFailureCount = failureCount,
+                Revision = record.Revision + 1,
+                FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
+                LastFailureAt = timeProvider.GetUtcNow(),
                 HandoffRetryNotBefore = poisoned ? null : retryNotBefore,
                 PoisonCode = poisoned ? code : record.PoisonCode,
                 PoisonDetail = poisoned ? detail : record.PoisonDetail
@@ -850,6 +825,9 @@ internal sealed partial class InMemoryWorkflowProvider :
             {
                 State = poisoned ? InboxRecordState.Poisoned : record.State,
                 HandoffFailureCount = failureCount,
+                Revision = record.Revision + 1,
+                FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
+                LastFailureAt = timeProvider.GetUtcNow(),
                 HandoffRetryNotBefore = poisoned ? null : retryNotBefore,
                 PoisonCode = poisoned ? code : record.PoisonCode,
                 PoisonDetail = poisoned ? detail : record.PoisonDetail
@@ -1145,7 +1123,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 summaries.Values
                     .Where(snapshot => definitionId is null || snapshot.DefinitionId.Equals(definitionId))
                     .Where(snapshot => snapshot.ActiveWaits.Any(wait =>
-                        string.Equals(wait.EventName, eventName.Value, StringComparison.Ordinal) &&
+                        wait.Subscription is null && string.Equals(wait.EventName, eventName.Value, StringComparison.Ordinal) &&
                         wait.CorrelationId.Equals(correlationId)))
                     .Select(CloneSnapshot)
                     .ToArray());
@@ -1171,7 +1149,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 summaries.Values
                     .Where(snapshot => definitionId is null || snapshot.DefinitionId.Equals(definitionId))
                     .Where(snapshot => snapshot.ActiveWaits.Any(wait =>
-                        string.Equals(wait.EventName, eventName.Value, StringComparison.Ordinal) &&
+                        wait.Subscription is null && string.Equals(wait.EventName, eventName.Value, StringComparison.Ordinal) &&
                         wait.EventContractVersion == eventContractVersion.Value &&
                         wait.CorrelationId.Equals(correlationId)))
                     .Select(CloneSnapshot)
@@ -1509,6 +1487,9 @@ internal sealed partial class InMemoryWorkflowProvider :
                 {
                     definitionFanoutTargets[(operation.EventId, fanoutTarget)] = fanoutRecord with
                     {
+                        MatchedWaitId = fanoutRecord.MatchedWaitId ?? operation.MatchedWaitId,
+                        MatchedWaitSequence = fanoutRecord.MatchedWaitSequence ?? operation.MatchedWaitSequence,
+                        Revision = fanoutRecord.Revision + 1,
                         State = fanoutRecord.State == InboxRecordState.Applied
                             ? fanoutRecord.State
                             : operation.State
@@ -1522,6 +1503,9 @@ internal sealed partial class InMemoryWorkflowProvider :
             {
                 inbox[operation.EventId] = existing with
                 {
+                    MatchedWaitId = existing.MatchedWaitId ?? operation.MatchedWaitId,
+                    MatchedWaitSequence = existing.MatchedWaitSequence ?? operation.MatchedWaitSequence,
+                    Revision = existing.Revision + 1,
                     State = existing.State == InboxRecordState.Applied
                         ? existing.State
                         : operation.State,
@@ -1562,7 +1546,8 @@ internal sealed partial class InMemoryWorkflowProvider :
             return false;
         }
 
-        if (string.Equals(
+        if (record.Envelope?.Route.Kind == InboxRouteKinds.Subscriptions && record.Route is null ||
+            string.Equals(
                 record.Envelope?.Route.Kind,
                 InboxRouteKinds.DefinitionFanout,
                 StringComparison.Ordinal))
@@ -1599,6 +1584,9 @@ internal sealed partial class InMemoryWorkflowProvider :
                 inbox[record.EventId] = record with
                 {
                     State = InboxRecordState.Poisoned,
+                    Revision = record.Revision + 1,
+                    FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
+                    LastFailureAt = timeProvider.GetUtcNow(),
                     PoisonCode = operation.Code,
                     PoisonDetail = operation.Detail
                 };
@@ -1625,10 +1613,8 @@ internal sealed partial class InMemoryWorkflowProvider :
 
     private IEnumerable<InboxRecord> DeliveryRecords() =>
         inbox.Values
-            .Where(record => !string.Equals(
-                record.Envelope?.Route.Kind,
-                InboxRouteKinds.DefinitionFanout,
-                StringComparison.Ordinal))
+            .Where(record => record.Envelope?.Route.Kind != InboxRouteKinds.DefinitionFanout &&
+                !(record.Envelope?.Route.Kind == InboxRouteKinds.Subscriptions && record.Route is null))
             .Concat(definitionFanoutTargets.Values);
 
     private IReadOnlyList<InstanceId> LoadDefinitionFanoutTargetIds(EventId eventId) =>
@@ -1875,7 +1861,7 @@ internal sealed partial class InMemoryWorkflowProvider :
     private static WorkflowProjectionActiveWaitSnapshot CloneActiveWait(
         WorkflowProjectionActiveWaitSnapshot snapshot)
     {
-        return snapshot with { };
+        return snapshot with { Subscription = WorkflowWriteSet.Detach(snapshot.Subscription) };
     }
 
     private static OutboxWrite CloneOutboxWrite(OutboxWrite record)
@@ -1899,7 +1885,7 @@ internal sealed partial class InMemoryWorkflowProvider :
             CreatedAt = state.CreatedAt,
             UpdatedAt = state.UpdatedAt,
             ActiveTimers = state.ActiveTimers.Select(timer => timer with { }).ToArray(),
-            ActiveWaits = state.ActiveWaits.Select(wait => wait with { }).ToArray(),
+            ActiveWaits = state.ActiveWaits.Select(wait => wait with { Subscription = WorkflowWriteSet.Detach(wait.Subscription) }).ToArray(),
             ActiveResourceTickets = state.ActiveResourceTickets.Select(ticket => ticket with { }).ToArray(),
             PendingResumes = state.PendingResumes.Select(pending => pending with
             {

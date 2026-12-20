@@ -140,6 +140,8 @@ internal sealed record DurableActiveWait(
     string? BranchId = null,
     TimerId? TimeoutTimerId = null)
 {
+    internal DurableSubscription? Subscription { get; init; }
+
     public int EventContractVersion { get; init; } = 1;
 
     public FiberId? FiberId { get; init; }
@@ -164,6 +166,9 @@ internal sealed record DurablePendingResume(
 
     /// <summary>Gets the original accepted event's nullable causation identity.</summary>
     public EventId? OriginalCausationEventId { get; init; }
+
+    /// <summary>Exact concrete subscription member proven at the original match.</summary>
+    public DurableSubscriptionMember? SelectedMember { get; init; }
 
     public int? EventContractVersion { get; init; }
 
@@ -300,6 +305,8 @@ internal sealed record DurableWaitRegisteredCommand(
     WaitMode Mode = WaitMode.Resident,
     string? BranchId = null)
 {
+    internal DurableSubscription? Subscription { get; init; }
+
     public int EventContractVersion { get; init; } = 1;
 
     public FiberId? FiberId { get; init; }

@@ -86,7 +86,8 @@ internal static partial class DefinitionCompiler
             var output = authoring.RootNodes.OfType<SelectedEndAuthoringNode<TState>>().SingleOrDefault()?.OutputType;
             contracts = new WorkflowContractManifest(authoring.Mode,
                 [new("root/input", input), new("root/state", typeof(TState)), new("root/output", output), .. requiredTypes.Values],
-                requiredTypes.Events);
+                requiredTypes.Events,
+                authoring.RootNodes.OfType<SelectedSubscriptionAuthoringNode<TState>>().Select(n => n.Declaration));
         }
         return schemaIdentities;
     }
@@ -135,6 +136,18 @@ internal static partial class DefinitionCompiler
                     break;
                 case SelectedEndAuthoringNode<TState> end when end.OutputType is not null:
                     requiredTypes.Add((end.OutputType, $"{nodePath}/output"));
+                    break;
+                case SelectedSubscriptionAuthoringNode<TState> interest:
+                    foreach (var member in interest.Declaration.Contracts)
+                        if (member.BoundPayloadType is { } type)
+                            requiredTypes.Inbound.Add((type, $"{nodePath}/member"));
+                    break;
+                case SelectedSubscriptionWaitAuthoringNode<TState> shared:
+                    for (var i = 0; i < shared.Binding.Contracts.Count; i++)
+                    {
+                        var member = shared.Binding.Contracts[i];
+                        requiredTypes.Event(member, member.BoundPayloadType, $"{nodePath}/members/{i}", writer: false);
+                    }
                     break;
                 case SelectedWaitAuthoringNode<TState> wait:
                     requiredTypes.Event(wait.EventContract, wait.EventContract.BoundPayloadType, nodePath, writer: false);

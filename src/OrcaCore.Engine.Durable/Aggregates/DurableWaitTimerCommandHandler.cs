@@ -8,6 +8,10 @@ namespace OrcaCore.Engine.Durable.Aggregates;
 
 internal static class DurableWaitTimerCommandHandler
 {
+    private static DurableSubscriptionMember? SelectedMember(DurableSubscription? interest, DurableEventEnvelope input) =>
+        interest?.Members.Single(m => m.EventName == input.EventName &&
+            m.Version == input.EventContractVersion && m.WireDigest == input.PayloadSchemaDigest);
+
     internal static DurableDecision Handle(DurableWorkflowAggregate aggregate, DurableWaitRegisteredCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -46,6 +50,7 @@ internal static class DurableWaitTimerCommandHandler
             CausationId = DurableWorkflowAggregate.ToCausationId(command.CommandId),
             OccurredAt = command.RequestedAt,
             WaitId = command.WaitId,
+            Subscription = command.Subscription,
             EventName = command.EventName,
             EventContractVersion = command.EventContractVersion,
             CorrelationId = command.CorrelationId,
@@ -70,6 +75,7 @@ internal static class DurableWaitTimerCommandHandler
                 MatchedEventId = pendingEnvelope.EventId,
                 OriginalOccurredAt = pendingEnvelope.OccurredAt.ToUniversalTime(),
                 OriginalCausationEventId = pendingEnvelope.CausationEventId,
+                SelectedMember = SelectedMember(command.Subscription, pendingEnvelope),
                 EventName = pendingEnvelope.EventName,
                 EventContractVersion = pendingEnvelope.EventContractVersion,
                 CorrelationId = pendingEnvelope.CorrelationId,
@@ -118,6 +124,8 @@ internal static class DurableWaitTimerCommandHandler
                     new InboxWrite(pendingInbox.EventId, InboxRecordState.Applied)
                     {
                         ExpectedState = InboxRecordState.Received,
+                        MatchedWaitId = command.WaitId, MatchedWaitSequence = command.WaitSequence,
+                        Generation = pendingInbox.Generation,
                         TargetInstanceId = command.InstanceId
                     }
                 ],
@@ -317,7 +325,7 @@ internal static class DurableWaitTimerCommandHandler
         return new DurableDecision(events);
     }
 
-    internal static DurableDecision Handle(DurableWorkflowAggregate aggregate, DeliverEventCommand command)
+    internal static DurableDecision Handle(DurableWorkflowAggregate aggregate, DeliverEventCommand command, string? subscription = null)
     {
         ArgumentNullException.ThrowIfNull(command);
         if (aggregate.IsTerminal)
@@ -325,7 +333,7 @@ internal static class DurableWaitTimerCommandHandler
             return DurableDecision.Empty;
         }
 
-        var wait = aggregate.WaitState.FindActiveWait(command.Envelope);
+        var wait = aggregate.WaitState.FindActiveWait(command.Envelope, subscription);
         if (wait is null)
         {
             return DurableDecision.Empty;
@@ -344,6 +352,7 @@ internal static class DurableWaitTimerCommandHandler
                 MatchedEventId = command.Envelope.EventId,
                 OriginalOccurredAt = command.Envelope.OccurredAt.ToUniversalTime(),
                 OriginalCausationEventId = command.Envelope.CausationEventId,
+                SelectedMember = SelectedMember(wait.Subscription, command.Envelope),
                 EventName = command.Envelope.EventName,
                 EventContractVersion = command.Envelope.EventContractVersion,
                 CorrelationId = command.Envelope.CorrelationId,

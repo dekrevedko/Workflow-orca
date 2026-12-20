@@ -247,23 +247,28 @@ internal sealed class DurableInboxContinuationPump(
 
         var eventName = EventName.Create(envelope.EventName);
         var eventVersion = new EventContractVersion(envelope.EventContractVersion);
-        if (!target.ActiveWaits.Any(wait =>
-                string.Equals(wait.EventName, eventName.Value, StringComparison.Ordinal) &&
-                wait.EventContractVersion == eventVersion.Value &&
-                wait.CorrelationId.Equals(envelope.CorrelationId)))
+        var shared = record.Route is { Kind: InboxRouteKinds.SubscriptionTarget } key ? key.EventName.Value : null;
+        if (!target.ActiveWaits.Any(wait => shared is not null
+                ? wait.Subscription is { } subscription && subscription.Name == shared &&
+                    subscription.BindingDigest == record.BindingDigest && subscription.Matches(envelope)
+                : wait.Subscription is null && wait.EventName == eventName.Value &&
+                    wait.EventContractVersion == eventVersion.Value && wait.CorrelationId.Equals(envelope.CorrelationId)))
         {
             return false;
         }
 
         var match = await inboxStore.GetMatchSnapshotAsync(
-            new InboxMatchRequest(
+            shared is not null ? new InboxMatchRequest(target.InstanceId, target.DefinitionId, shared) : new InboxMatchRequest(
                 target.InstanceId,
                 target.DefinitionId,
                 eventName,
                 eventVersion,
                 envelope.CorrelationId),
             cancellationToken).ConfigureAwait(false);
-        if (match.PendingEvent?.Envelope is not { } pendingEnvelope)
+        if (match.PendingEvent?.Envelope is not { } pendingEnvelope ||
+            match.PendingEvent.HandoffRetryNotBefore > timeProvider.GetUtcNow() ||
+            shared is not null && (match.PendingEvent.BindingDigest != record.BindingDigest ||
+                match.PendingEvent.Route != record.Route))
         {
             return false;
         }
@@ -327,7 +332,8 @@ internal sealed class DurableInboxContinuationPump(
 
                 return target.Value;
             }
-            case InboxRouteKinds.Correlation when envelope.Route.DefinitionId is { } definitionId:
+            case InboxRouteKinds.Correlation or InboxRouteKinds.Subscriptions
+                when record.InstanceId is null && envelope.Route.DefinitionId is { } definitionId:
             {
                 var candidates = await projectionStore.FindActiveWaitsAsync(
                     definitionId,
@@ -348,7 +354,7 @@ internal sealed class DurableInboxContinuationPump(
                     cancellationToken).ConfigureAwait(false);
                 return null;
             }
-            case InboxRouteKinds.DefinitionFanout when record.InstanceId is { } fanoutTargetId:
+            case InboxRouteKinds.DefinitionFanout or InboxRouteKinds.Subscriptions when record.InstanceId is { } fanoutTargetId:
             {
                 var target = await projectionStore.GetAsync(fanoutTargetId, cancellationToken).ConfigureAwait(false);
                 if (!target.HasValue)

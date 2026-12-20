@@ -30,6 +30,7 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
     private readonly ResourceGovernanceCoordinator governance;
     private readonly EphemeralRetentionCoordinator retention;
     internal object VisibilityGate => retention.Gate;
+    internal EphemeralSubscriptionRouting Subscriptions { get; }
 
     internal InstanceId? FindCorrelationTarget(
         DefinitionId definitionId,
@@ -127,6 +128,7 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         this.serviceProvider = serviceProvider;
         HostLifetime = new EphemeralHostLifetime(timeProvider, new object(), StopOwnedWorkAsync);
         retention = new EphemeralRetentionCoordinator(timeProvider, options.TerminalRetention, HostLifetime);
+        Subscriptions = new(this, timeProvider);
         executionLane.HostLifetime = HostLifetime;
         governance = new ResourceGovernanceCoordinator(options);
         timerService = new EphemeralTimerService(timeProvider);
@@ -143,7 +145,7 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         return new InstanceExecutionLane(options.LaneWorkItemEnqueued);
     }
 
-    public void Dispose() { HostLifetime.Dispose(); retention.Dispose(); timerService.Dispose(); }
+    public void Dispose() { HostLifetime.Dispose(); retention.Dispose(); timerService.Dispose(); Subscriptions.Dispose(); }
 
     private async Task StopOwnedWorkAsync()
     {
@@ -432,10 +434,10 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                         {
                             instance = initializedInstance;
                             if (enforceUniqueWaits) initializedInstance.SetCorrelationIndex(routingIndex);
+                            initializedInstance.Subscriptions = Subscriptions;
                             initializedInstance.Lifetime.Initialize(
                                 () => RemoveReleasedInstance(initializedInstance), options.WorkCompletionPending, retention);
                             instanceRegistry.Save(initializedInstance);
-                            CommitSnapshot(initializedInstance.ToSnapshot());
                             if (HostLifetime.IsStopping) initializedInstance.SignalCancellation();
                         },
                         laneCancellationToken).ConfigureAwait(false);
@@ -556,10 +558,12 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
             snapshot.ActiveWaits.Select(wait => new global::OrcaCore.ActiveWaitSnapshot(
                 wait.WaitId,
                 FailureProvenance.LocationFromCompilerPath(wait.AuthoredPath),
-                wait.EventContract,
+                wait.SubscriptionName is null ? wait.EventContract : null,
                 wait.CorrelationId,
                 wait.RegisteredAt,
-                wait.Deadline)).ToArray());
+                wait.Deadline,
+                wait.SubscriptionName,
+                wait.SubscriptionContracts)).ToArray());
     }
 
     private static global::OrcaCore.WorkflowFailure? ToApplicationFailure(string? errorSummary)
@@ -714,6 +718,39 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         CancellationToken cancellationToken) =>
         (await DeliverEventAsync<TState>(instanceId, envelope, cancellationToken).ConfigureAwait(false)).Snapshot;
 
+    internal async Task WakeSubscriptionAsync(EphemeralSubscriptionRouting.Delivery delivery)
+    {
+        var instance = delivery.Target;
+        if (!instance.Lifetime.TryOwn(out var ownership)) return;
+        using (ownership)
+        {
+            try
+            {
+                await executionLane.RunAsync(instance.InstanceId, async _ =>
+                {
+                    if (instance.Lifetime.IsTerminal || instance.IsCancellationRequested) return;
+                    var now = timeProvider.GetUtcNow();
+                    if (instance.Lifetime.WorkflowDeadline is { } deadline && now >= deadline)
+                    {
+                        CommitSnapshot(instance.Timeout(deadline, now));
+                        return;
+                    }
+                    using var execution = instance.CreateLinkedExecutionToken(CancellationToken.None);
+                    if (await instance.MatchSubscriptionAsync(now, execution.Token).ConfigureAwait(false) is { } snapshot)
+                        CommitSnapshot(snapshot);
+                }, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (instance.Lifetime.IsTerminal || instance.IsCancellationRequested || HostLifetime.IsStopping)
+            {
+                // The terminal election drains the target independently of the sender.
+            }
+            catch (Exception)
+            {
+                Subscriptions.Resolve(delivery, consumed: false);
+            }
+        }
+    }
+
     internal async Task<(EphemeralWorkflowInstanceSnapshot Snapshot, EphemeralEventRouteStatus Status)> DeliverEventAsync<TState>(
         InstanceId instanceId,
         EventEnvelope envelope,
@@ -744,8 +781,8 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         using var eventOwnership = instance.Lifetime.Own();
 
         var matchedWait = ((IWorkflowInstance)instance).GetPublishedSnapshot().ActiveWaits.FirstOrDefault(wait =>
-            wait.EventContract.Equals(envelope.EventContract) &&
-            wait.CorrelationId.Equals(envelope.CorrelationId));
+            wait.SubscriptionName is null && wait.EventContract.Equals(envelope.EventContract) &&
+            envelope.CorrelationId.Equals(wait.CorrelationId));
 
         var (snapshot, status) = await executionLane.RunAsync(
                 instanceId,
@@ -759,16 +796,24 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                         if (admission.Classify(current) is { } rejected)
                             return (current, rejected);
                     }
-                    var now = timeProvider.GetUtcNow();
-                    if (instance.Lifetime.WorkflowDeadline is { } deadline && now >= deadline)
-                        return (CommitSnapshot(instance.Timeout(deadline, now)), EphemeralEventRouteStatus.InstanceTerminal);
+                    try
+                    {
+                        var now = timeProvider.GetUtcNow();
+                        if (instance.Lifetime.WorkflowDeadline is { } deadline && now >= deadline)
+                            return (CommitSnapshot(instance.Timeout(deadline, now)), EphemeralEventRouteStatus.InstanceTerminal);
 
-                    using var linkedCancellation = instance.CreateLinkedExecutionToken(laneCancellationToken);
-                    var committed = CommitSnapshot(await instance
-                        .RaiseEventAsync(envelope, now, linkedCancellation.Token)
-                        .ConfigureAwait(false));
-                    admission?.Commit();
-                    return (committed, EphemeralEventRouteStatus.Accepted);
+                        using var linkedCancellation = instance.CreateLinkedExecutionToken(laneCancellationToken);
+                        var committed = CommitSnapshot(await instance
+                            .RaiseEventAsync(envelope, now, linkedCancellation.Token)
+                            .ConfigureAwait(false));
+                        return (committed, EphemeralEventRouteStatus.Accepted);
+                    }
+                    finally
+                    {
+                        // Finish before a queued successor can classify the same ID. A
+                        // post-match cancellation cannot undo a committed consumption.
+                        admission?.Complete(instance.HasConsumedEvent(envelope.EventId));
+                    }
                 },
                 cancellationToken).ConfigureAwait(false);
         if (status != EphemeralEventRouteStatus.Accepted) return (snapshot, status);

@@ -89,7 +89,7 @@ internal static class OrcaCoreEphemeralDiagnostics
                     .SelectMany(snapshot => snapshot.ActiveWaits.Select(wait => new
                     {
                         snapshot.DefinitionId,
-                        wait.EventContract.EventName
+                        EventName = wait.SubscriptionName is null ? wait.EventContract.EventName.Value : "shared"
                     }))
                     .GroupBy(wait => new { wait.DefinitionId, wait.EventName })
                     .Select(group => new Measurement<long>(
@@ -102,7 +102,7 @@ internal static class OrcaCoreEphemeralDiagnostics
                             group.Key.DefinitionId.ToString()),
                         new KeyValuePair<string, object?>(
                             OrcaCoreDiagnostics.WaitEventNameKey,
-                            group.Key.EventName.Value)))
+                            group.Key.EventName)))
                     .ToArray()));
     }
 

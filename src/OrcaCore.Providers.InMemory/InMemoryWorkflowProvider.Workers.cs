@@ -96,11 +96,17 @@ internal sealed partial class InMemoryWorkflowProvider : IWorkerInboxSelection, 
                     var key = WorkerCapabilities.DefinitionKey(route.DefinitionId!.Value, route.DefinitionVersion!.Value);
                     return new WorkerBacklog("start", key, capabilities.Definitions.Contains(key), 1, row.AcceptedAt);
                 });
-            return Task.FromResult<IReadOnlyList<WorkerBacklog>>(rows.Concat(starts)
+            var subscribers = from row in definitionFanoutTargets.Values
+                              where row.State == InboxRecordState.Received && row.Route?.Kind == InboxRouteKinds.SubscriptionTarget
+                              let activation = authorities.GetValueOrDefault(row.InstanceId!.Value)?.Activation
+                              let name = activation?.Definition ?? "missing"
+                              let eligible = activation is not null && capabilities.CanExecute(activation)
+                              select new WorkerBacklog("subscription", name, eligible, 1, row.AcceptedAt);
+            return Task.FromResult<IReadOnlyList<WorkerBacklog>>(rows.Concat(starts).Concat(subscribers)
                 .GroupBy(r => (r.Lane, Key: limit == 0 ? "" : r.Key, r.Eligible))
                 .Select(g => new WorkerBacklog(g.Key.Lane, g.Key.Key, g.Key.Eligible, g.LongCount(), g.Min(r => r.Oldest)))
                 .OrderBy(r => r.Oldest).ThenBy(r => r.Key, StringComparer.Ordinal)
-                .Take(limit == 0 ? 6 : limit).ToArray());
+                .Take(limit == 0 ? 8 : limit).ToArray());
         }
     }
 }

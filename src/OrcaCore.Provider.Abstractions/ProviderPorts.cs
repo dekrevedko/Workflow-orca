@@ -214,6 +214,9 @@ public interface IWorkflowInboxStore
 /// <summary>Well-known durable inbox route discriminators.</summary>
 public static class InboxRouteKinds
 {
+    internal const string Subscriptions = "subscriptions";
+    internal const string SubscriptionTarget = "subscription-target";
+
     /// <summary>Routes an event to one exact workflow instance.</summary>
     public const string Direct = "direct";
 
@@ -275,6 +278,10 @@ public sealed record InboxRouteKey
         EventContractVersion eventContractVersion,
         CorrelationId correlationId) =>
         new(InboxRouteKinds.Correlation, null, definitionId, eventName, eventContractVersion, correlationId);
+
+    internal static InboxRouteKey SubscriptionTarget(InstanceId instanceId, DefinitionId definitionId, string name) =>
+        new(InboxRouteKinds.SubscriptionTarget, instanceId, definitionId, EventName.Create(name),
+            EventContractVersion.Initial, CorrelationId.Create(instanceId.Value.ToString("N")));
 
     public static InboxRouteKey DefinitionFanoutTarget(
         InstanceId instanceId,
@@ -385,6 +392,11 @@ public sealed record InboxMatchRequest(
     EventContractVersion EventContractVersion,
     CorrelationId CorrelationId)
 {
+    internal InboxMatchRequest(InstanceId instance, DefinitionId definition, string subscription)
+        : this(instance, definition, EventName.Create(subscription), EventContractVersion.Initial,
+            CorrelationId.Create(instance.Value.ToString("N"))) =>
+        Routes = [InboxRouteKey.SubscriptionTarget(instance, definition, subscription)];
+
     public IReadOnlyList<InboxRouteKey> Routes { get; } =
     [
         InboxRouteKey.Direct(InstanceId, EventName, EventContractVersion, CorrelationId),
@@ -415,6 +427,15 @@ public sealed record InboxRecord(
     string EnvelopeFingerprint,
     InboxRecordState State)
 {
+    // AcceptanceSequence is the store-wide, immutable delivery identity.
+    [JsonInclude] internal long Revision { get; init; } = 1;
+    [JsonInclude] internal long Generation { get; init; }
+    [JsonInclude] internal string? BindingDigest { get; init; }
+    [JsonInclude] internal WaitId? MatchedWaitId { get; init; }
+    [JsonInclude] internal long? MatchedWaitSequence { get; init; }
+    [JsonInclude] internal DateTimeOffset? FirstFailureAt { get; init; }
+    [JsonInclude] internal DateTimeOffset? LastFailureAt { get; init; }
+
     /// <summary>Gets the complete normalized envelope and route persisted at first acceptance.</summary>
     public DurableEventEnvelope? Envelope { get; init; }
 
@@ -784,4 +805,9 @@ public enum DispatchResult
     /// The dispatch failed permanently.
     /// </summary>
     PermanentFailure
+}
+
+internal interface ISubscriptionInbox
+{
+    Task<InboxAcceptanceCommitResult> AcceptSubscriptionsAsync(InboxAcceptance acceptance, int maximumTargetCount, CancellationToken token);
 }

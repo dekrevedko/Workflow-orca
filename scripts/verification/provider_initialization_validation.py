@@ -5,14 +5,14 @@ import json
 import re
 import uuid
 
-DIGESTS = {'PostgreSql': '7d66d7883a7bd8e3ba5739dc53e47f15c12d6f67c3b14bdd59437f8923bd3142',
+DIGESTS = {'PostgreSql': 'ca3846d88ffe6a7d4cb89c31f0fe5b3722201413cf528c4d9a2d5011c41883fa',
            'SqlServer': '2c2fc8802d74529069f04842901a42e3113b858bc94b3bebce238c5bb3934bde'}
 DIAGNOSTICS = {'PostgreSql': "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id.",
                'SqlServer': "Applied SQL Server migration '001_initial' has a different content digest."}
 # Independently reviewed native catalog semantics for the separately pinned 001 sources.
 # Generated SQL constraint names, namespace and unstable OIDs were normalized by the native
 # fixture; columns, constraints, ordered index membership and sequence ownership remain.
-CATALOGS = {'PostgreSql': '7b6d23709145b3f15efbba1f0b45956f95b3a6cd2b05d4afe7af7f3958b01281',
+CATALOGS = {'PostgreSql': 'db3272db3f2a983504e1e08c5e0601235606c301a75120985be43db8d9a4d960',
             'SqlServer': '50bf59212195a5ee9ac154d054e55e848fd4ef3b06f8920fc5b751aade43dff2'}
 
 
@@ -143,7 +143,7 @@ def validate_initialization_output(text, provider, name, require):
         schema, reference = data['schema'], data['reference']
         require(schema == reference and all(isinstance(v, list) for v in schema.values()), 'P03 native schema/reference mismatch')
         required = {'tables', 'columns', 'indexes', 'index_columns', 'identity', 'checks', 'foreign_keys'} if sql else {'tables', 'columns', 'constraints', 'indexes', 'sequences'}
-        require(set(schema) == required and len(schema['tables']) == (11 if sql else 30) and len(schema['columns']) > 40 and
+        require(set(schema) == required and len(schema['tables']) == (11 if sql else 31) and len(schema['columns']) > 40 and
                 len(schema['indexes']) >= (7 if sql else 28), 'P03 incomplete native schema')
         require(hashlib.sha256(json.dumps(schema, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == CATALOGS[provider],
                 'P03 reviewed native catalog differs')

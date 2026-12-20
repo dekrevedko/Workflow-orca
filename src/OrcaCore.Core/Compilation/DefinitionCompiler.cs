@@ -15,6 +15,7 @@ internal static partial class DefinitionCompiler
         var errors = new List<ValidationError>();
         ValidateOptions(authoring.CompilerOptions, errors);
         ValidateRootShape(authoring.RootNodes, errors);
+        ValidateSubscriptions(authoring.RootNodes, errors);
         ValidateSequence(authoring.RootNodes, "root", nested: false, errors);
         ValidateConfiguredLimits(authoring.RootNodes, authoring.CompilerOptions, errors);
         ValidateCapabilities(authoring.Mode, authoring.RootNodes, "root", errors);
@@ -383,7 +384,9 @@ internal static partial class DefinitionCompiler
     {
         var instructions = new List<CompiledInstruction>();
         var scopes = new List<CompiledScopePlan>();
-        LowerSequence(nodes, "root", instructions, scopes, schemaIdentities);
+        var declarations = nodes.OfType<SelectedSubscriptionAuthoringNode<TState>>()
+            .ToDictionary(n => n.Declaration.Name, n => n.Declaration);
+        LowerSequence(nodes, "root", instructions, scopes, schemaIdentities, declarations);
         WireSequence(nodes, "root", instructions, continuation: null);
 
         var allowed = new HashSet<CompiledInstructionKind>
@@ -425,6 +428,7 @@ internal static partial class DefinitionCompiler
         {
             var node = nodes[index];
             var nodePath = $"{path}/{index}";
+            if (node is SelectedSubscriptionAuthoringNode<TState>) continue;
             var instruction = FindInstruction(instructions, nodePath);
             switch (node)
             {
@@ -643,7 +647,8 @@ internal static partial class DefinitionCompiler
         string path,
         List<CompiledInstruction> instructions,
         List<CompiledScopePlan> scopes,
-        IReadOnlyDictionary<Type, string> schemaIdentities)
+        IReadOnlyDictionary<Type, string> schemaIdentities,
+        IReadOnlyDictionary<EventName, CompiledSubscription> declarations)
     {
         for (var index = 0; index < nodes.Count; index++)
         {
@@ -663,6 +668,12 @@ internal static partial class DefinitionCompiler
                         global::OrcaCore.Core.Execution.StructuredInvocationCache.Bind(step.StepFactory),
                         policy: CompilePolicy(step.Policies),
                         stepType: step.StepType);
+                    break;
+                case SelectedSubscriptionWaitAuthoringNode<TState> shared:
+                    var declaration = declarations[shared.Binding.Name];
+                    AddInstruction(instructions, CompiledInstructionKind.Wait, nodePath,
+                        eventContract: declaration.Contracts[0], waitMode: shared.Mode, waitTimeout: shared.Timeout,
+                        subscription: declaration);
                     break;
                 case SelectedWaitAuthoringNode<TState> wait:
                     AddInstruction(
@@ -714,13 +725,13 @@ internal static partial class DefinitionCompiler
                     break;
                 case SelectedIfAuthoringNode<TState> conditional:
                     AddInstruction(instructions, CompiledInstructionKind.If, nodePath, global::OrcaCore.Core.Execution.StructuredInvocationCache.Bind(conditional.Condition));
-                    LowerSequence(conditional.Then, $"{nodePath}/then", instructions, scopes, schemaIdentities);
-                    LowerSequence(conditional.Else, $"{nodePath}/else", instructions, scopes, schemaIdentities);
+                    LowerSequence(conditional.Then, $"{nodePath}/then", instructions, scopes, schemaIdentities, declarations);
+                    LowerSequence(conditional.Else, $"{nodePath}/else", instructions, scopes, schemaIdentities, declarations);
                     AddInstruction(instructions, CompiledInstructionKind.IfJoin, $"{nodePath}/join");
                     break;
                 case SelectedWhileAuthoringNode<TState> loop:
                     AddInstruction(instructions, CompiledInstructionKind.LoopCheck, nodePath, global::OrcaCore.Core.Execution.StructuredInvocationCache.Bind(loop.Condition));
-                    LowerSequence(loop.Body, $"{nodePath}/body", instructions, scopes, schemaIdentities);
+                    LowerSequence(loop.Body, $"{nodePath}/body", instructions, scopes, schemaIdentities, declarations);
                     AddInstruction(instructions, CompiledInstructionKind.LoopBack, $"{nodePath}/back");
                     AddInstruction(instructions, CompiledInstructionKind.LoopExit, $"{nodePath}/exit");
                     break;
@@ -731,7 +742,7 @@ internal static partial class DefinitionCompiler
                         nodePath,
                         staticLeaseRequest: lease.StaticRequest,
                         leaseRequestSelector: global::OrcaCore.Core.Execution.StructuredInvocationCache.Bind(lease.RequestSelector));
-                    LowerSequence(lease.Body, $"{nodePath}/lease", instructions, scopes, schemaIdentities);
+                    LowerSequence(lease.Body, $"{nodePath}/lease", instructions, scopes, schemaIdentities, declarations);
                     AddInstruction(
                         instructions,
                         CompiledInstructionKind.ReleaseResources,

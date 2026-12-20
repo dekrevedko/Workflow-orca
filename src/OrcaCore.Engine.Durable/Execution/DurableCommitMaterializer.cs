@@ -43,6 +43,7 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
         return new ProviderCommitBatch
         {
             Activation = activation,
+            Subscriptions = position is { ActivatingSubscriptions: true } ? position.Subscriptions : null,
             Owner = DurableInstanceOwner.For(instanceId)?.Grant,
             StreamId = new WorkflowStreamId(instanceId),
             ExpectedVersion = expectedVersion,
@@ -266,6 +267,9 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
                 new InboxWrite(delivery.EventId, InboxRecordState.Applied)
                 {
                     ExpectedState = InboxRecordState.Received,
+                    MatchedWaitId = decision.Events.OfType<WorkflowWaitMatchedEvent>().FirstOrDefault()?.WaitId,
+                    MatchedWaitSequence = decision.Events.OfType<WorkflowWaitMatchedEvent>().FirstOrDefault()?.WaitSequence,
+                    Generation = delivery.Match.PendingEvent?.Generation ?? 0,
                     TargetInstanceId = delivery.TargetInstanceId
                 },
                 .. decision.InboxOperations

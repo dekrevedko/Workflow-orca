@@ -248,7 +248,7 @@ public sealed class StepContextPublicContractTests
         var instance = await StartAsync(provider, definition, "foreach-interleaved-index");
         var waiting = await instance.GetSnapshotAsync(TestContext.Current.CancellationToken);
 
-        waiting.ActiveWaits.Select(wait => wait.CorrelationId.Value).Should().BeEquivalentTo(
+        waiting.ActiveWaits.Select(wait => wait.CorrelationId!.Value).Should().BeEquivalentTo(
             "item-0",
             "item-1",
             "item-2",

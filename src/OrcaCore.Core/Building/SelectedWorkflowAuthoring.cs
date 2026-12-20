@@ -60,6 +60,19 @@ internal sealed record SelectedStepAuthoringNode<TState>(
     internal override string Kind => "Step";
 }
 
+internal sealed record SelectedSubscriptionAuthoringNode<TState>(CompiledSubscription Declaration)
+    : SelectedAuthoringNode<TState>
+{
+    internal override string Kind => "Subscribe";
+}
+
+internal sealed record SelectedSubscriptionWaitAuthoringNode<TState>(
+    SubscriptionBinding Binding, WaitMode Mode, TimeSpan? Timeout)
+    : SelectedAuthoringNode<TState>
+{
+    internal override string Kind => "SubscriptionWait";
+}
+
 internal sealed record SelectedWaitAuthoringNode<TState>(
     global::OrcaCore.WorkflowEventContract EventContract,
     Func<TState, CorrelationId> CorrelationSelector,

@@ -11,6 +11,7 @@ namespace OrcaCore.Providers.SqlServer.Internal;
 internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore documents, TimeProvider timeProvider) :
     IWorkflowEventStore,
     IWorkflowInboxStore,
+    ISubscriptionInbox,
     IWorkflowStartIdempotencyStore,
     IWorkflowOutboxStore,
     IWorkflowProjectionStore,
@@ -51,6 +52,10 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         InboxAcceptance acceptance,
         CancellationToken cancellationToken) =>
         ExecuteAsync(engine => engine.AcceptAsync(acceptance, cancellationToken), cancellationToken);
+
+    public Task<InboxAcceptanceCommitResult> AcceptSubscriptionsAsync(
+        InboxAcceptance acceptance, int maximumTargetCount, CancellationToken token) =>
+        ExecuteAsync(engine => engine.AcceptSubscriptionsAsync(acceptance, maximumTargetCount, token), token);
 
     public Task<InboxAcceptanceCommitResult> AcceptDefinitionFanoutAsync(
         InboxDefinitionFanoutAcceptance acceptance,

@@ -5,7 +5,7 @@ namespace OrcaCore.Engine.Ephemeral;
 
 internal sealed record EphemeralDeliveryAdmission(
     Func<EphemeralWorkflowInstanceSnapshot, EphemeralEventRouteStatus?> Classify,
-    Action Commit);
+    Action<bool> Complete);
 
 // The Core definition carries TState across this existing friend boundary.
 // No Type-to-generic reconstruction or user service resolution occurs here.

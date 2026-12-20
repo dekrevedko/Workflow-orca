@@ -159,7 +159,7 @@ public static partial class PromotionRecoveryCertification
             {
                 if (Work.Failure.Task.IsCompletedSuccessfully) (await Work.Failure.Task).Throw();
                 var snapshot = await handle.GetSnapshotAsync(Token);
-                if (snapshot.ActiveWaits.Count == 1 && snapshot.ActiveWaits[0].CorrelationId.Equals(CorrelationId.Create(correlation))) return;
+                if (snapshot.ActiveWaits.Count == 1 && snapshot.ActiveWaits[0].CorrelationId?.Equals(CorrelationId.Create(correlation)) == true) return;
                 await root.Runtime.DriveAsync(instance, Token);
             }
             Assert.Fail("The workflow must park at its business wait.");
@@ -222,7 +222,7 @@ public static partial class PromotionRecoveryCertification
             var wait = Assert.Single((await handle.GetSnapshotAsync(Token)).ActiveWaits);
             Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(
                 await root.Services.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(WorkflowInboundEvent<string>.Create(
-                    Report, EventId.Create($"report-{wait.CorrelationId.Value}"), wait.CorrelationId, null, clock.Now,
+                    Report, EventId.Create($"report-{Assert.IsType<CorrelationId>(wait.CorrelationId).Value}"), wait.CorrelationId!, null, clock.Now,
                     new WorkflowEventRoute.Direct(instance), "finished"), Token));
             var inbox = root.Services.GetRequiredService<DurableInboxContinuationPump>();
             var applied = await inbox.PumpOnceAsync(100, Token);

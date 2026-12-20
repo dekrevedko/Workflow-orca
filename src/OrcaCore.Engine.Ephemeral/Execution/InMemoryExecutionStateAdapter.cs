@@ -26,6 +26,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
 {
     private StructuredEphemeralValueCodec codec = null!;
     private readonly Dictionary<FiberId, EventEnvelope> resumedEvents = [];
+    private readonly Dictionary<EventName, CorrelationId?> filters = [];
     private readonly Dictionary<FiberId, GovernanceLease> grantedStepLeases = [];
     private readonly Dictionary<FiberId, RuntimeWaitRecord> waitsByFiber = [];
     private readonly Dictionary<FiberId, RuntimeTimerRecord> timersByFiber = [];
@@ -57,6 +58,9 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         try
         {
             initialState = init.CreateInitialState<TState>(input);
+            // A single failed selector aborts Init before any routing key becomes visible.
+            foreach (var subscription in plan.Subscriptions)
+                filters.Add(subscription.Name, subscription.Resolve(initialState));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -76,6 +80,8 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
             options.MaxLifecycleEventsPerInstance);
         instance.Lifetime.WorkflowDeadline = plan.WorkflowTimeout is { } limit ? instance.CreatedAt.Add(limit) : null;
         onInitialized(instance);
+        instance.Subscriptions?.Activate(instance, definition.DefinitionId, plan.Subscriptions, filters);
+        onSnapshotCommitted(instance.ToSnapshot());
 
         activeInstance = instance;
         activePlan = plan;
@@ -201,7 +207,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
                     break;
                 case CompiledInstructionKind.Wait:
                 {
-                    if (instruction.Operation is null || instruction.EventContract is null)
+                    if ((instruction.Operation is null && instruction.Subscription is null) || instruction.EventContract is null)
                     {
                         throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.DefinitionException(
                             $"Compiled wait '{instruction.Path}' has no typed executable binding.");
@@ -209,8 +215,10 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
 
                     try
                     {
-                        var correlation = await EvaluateAsync(instance,
-                            copy => ResolveWaitCorrelation(plan, execution, fiber, copy, instruction)).ConfigureAwait(false);
+                        var correlation = instruction.Subscription is { } subscription
+                            ? filters[subscription.Name]
+                            : await EvaluateAsync(instance, copy =>
+                                ResolveWaitCorrelation(plan, execution, fiber, copy, instruction)).ConfigureAwait(false);
                         if (instance.Lifetime.IsTerminal) return;
                         activeExecution = await RegisterFiberWaitAsync(
                             plan,
@@ -965,6 +973,9 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         {
             try { instance.CommitWaitEvent(wait, envelope); }
             finally { if (wait.EventCommitted) irreversibleProgress++; }
+            // The interpreter is already on the stack for a buffered match. Let that
+            // loop take the next turn, even with a full queue of consecutive waits.
+            if (wait.MatchingDuringRegistration) return;
             await RunUntilBoundaryAsync(executionToken.Token).ConfigureAwait(false);
             if (instance.Status is WorkflowInstanceStatus.Terminated or WorkflowInstanceStatus.Cancelled)
                 throw new OperationCanceledException(instance.Lifetime.TerminalCancellation);

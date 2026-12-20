@@ -8,9 +8,21 @@ namespace OrcaCore.Abstractions.Providers;
 // waiting for a lock so validation and mutation cannot enumerate different rows.
 internal static class WorkflowWriteSet
 {
+    internal static DurableSubscription? Detach(DurableSubscription? interest) =>
+        interest is null ? null : interest with { Members = interest.Members.ToArray() };
+
+    internal static global::OrcaCore.Abstractions.Durable.WorkflowEvent DetachEvent(
+        global::OrcaCore.Abstractions.Durable.WorkflowEvent item) => item switch
+    {
+        WorkflowWaitMatchedEvent matched => matched with { Payload = matched.Payload?.ToArray() },
+        WorkflowWaitRegisteredEvent registered => registered with { Subscription = Detach(registered.Subscription) },
+        _ => item
+    };
+
     internal static ProviderCommitBatch Capture(ProviderCommitBatch source) => source with
     {
-        Events = source.Events.ToArray(),
+        Events = source.Events.Select(DetachEvent).ToArray(),
+        Subscriptions = source.Subscriptions?.Select(s => s with { Members = s.Members.ToArray() }).ToArray(),
         Activation = source.Activation is { } activation
             ? activation with { Readers = activation.Readers.ToArray() } : null,
         InboxOperations = source.InboxOperations.ToArray(),
@@ -28,8 +40,10 @@ internal static class WorkflowWriteSet
             {
                 ActiveResourceTickets = checkpoint.RuntimeState.ActiveResourceTickets.ToArray(),
                 ActiveTimers = checkpoint.RuntimeState.ActiveTimers.ToArray(),
-                ActiveWaits = checkpoint.RuntimeState.ActiveWaits.ToArray(),
-                PendingResumes = checkpoint.RuntimeState.PendingResumes.ToArray()
+                ActiveWaits = checkpoint.RuntimeState.ActiveWaits
+                    .Select(w => w with { Subscription = Detach(w.Subscription) }).ToArray(),
+                PendingResumes = checkpoint.RuntimeState.PendingResumes
+                    .Select(p => p with { Payload = p.Payload?.ToArray() }).ToArray()
             }
         }
     };
@@ -38,7 +52,8 @@ internal static class WorkflowWriteSet
     {
         ArgumentNullException.ThrowIfNull(operations);
         return operations.Select(item => item.InstanceSnapshot is { } summary
-            ? item with { InstanceSnapshot = summary with { ActiveWaits = summary.ActiveWaits.ToArray() } }
+            ? item with { InstanceSnapshot = summary with { ActiveWaits = summary.ActiveWaits
+                .Select(w => w with { Subscription = Detach(w.Subscription) }).ToArray() } }
             : item).ToArray();
     }
 

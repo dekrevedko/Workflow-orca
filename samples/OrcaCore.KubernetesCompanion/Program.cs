@@ -133,7 +133,7 @@ var rejectedReport = reportMode == "stale"
     ? new JobReport(original.Uid + "-stale", original.OperationId, original.ProtectionToken, true)
     : new JobReport(original.Uid, original.OperationId, original.ProtectionToken, false);
 var callback = WorkflowInboundEvent<JobReport>.Create(JobEvents.Terminal, EventId.Create($"{original.Uid}-{reportMode}"),
-    originalWait.CorrelationId, null, DateTimeOffset.UtcNow,
+    originalWait.CorrelationId ?? throw new InvalidOperationException("A job status wait requires a correlation ID."), null, DateTimeOffset.UtcNow,
     new WorkflowEventRoute.Correlation(definition.Reference.DefinitionId), rejectedReport);
 Require(await ingress.AcceptAsync(callback, token) is WorkflowEventAcceptanceResult.Accepted, "Report intake failed.");
 Require(await ingress.AcceptAsync(callback, token) is WorkflowEventAcceptanceResult.Duplicate, "Duplicate intake failed.");
@@ -179,7 +179,7 @@ Require(terminal.Condition == "Complete", "The successor Job failed.");
 var successfulReport = new JobReport(successor.Uid, successor.OperationId, successor.ProtectionToken, true);
 WorkflowInboundEvent<JobReport> Normalize(ObservedJobTerminal observation) =>
     WorkflowInboundEvent<JobReport>.Create(JobEvents.Terminal, EventId.Create($"{successor.Uid}-{observation.Condition}"),
-        nextWait.CorrelationId, null, observation.OccurredAt,
+        nextWait.CorrelationId ?? throw new InvalidOperationException("A job status wait requires a correlation ID."), null, observation.OccurredAt,
         new WorkflowEventRoute.Correlation(definition.Reference.DefinitionId), successfulReport);
 Require(await ingress.AcceptAsync(Normalize(terminal), token) is WorkflowEventAcceptanceResult.Accepted,
     "Terminal evidence from the Job watch was not accepted.");

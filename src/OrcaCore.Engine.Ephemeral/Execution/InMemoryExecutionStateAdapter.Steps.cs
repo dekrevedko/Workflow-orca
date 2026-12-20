@@ -15,7 +15,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         CompiledInstruction instruction,
         WorkflowInstance<TState> instance,
         WorkflowEventContract eventContract,
-        CorrelationId correlationId,
+        CorrelationId? correlationId,
         CancellationToken cancellationToken)
     {
         ContractMismatch? mismatch = null;
@@ -52,7 +52,8 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
                 deadline,
                 (matched, resumeToken) => ResumeFiberAsync(fiber.Id, runtimeWait!, matched, resumeToken),
                 fiber.Id,
-                fiber.OwningScopeId);
+                fiber.OwningScopeId,
+                instruction.Subscription);
         }
         catch (AmbiguousWaitRegistrationException exception) when (instance.Lifetime.IsAccepted)
         {
@@ -105,7 +106,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         RuntimeWaitRecord wait,
         CompiledInstruction instruction,
         WorkflowEventContract eventContract,
-        CorrelationId correlationId,
+        CorrelationId? correlationId,
         CancellationToken cancellationToken)
     {
         var execution = activeExecution ??
@@ -119,9 +120,10 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
             return;
         }
 
-        var exception = global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WaitTimeout(
-            eventContract,
-            correlationId);
+        var exception = wait.Subscription is { } subscription
+            ? global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WaitTimeout(subscription.Name, correlationId)
+            : global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.WaitTimeout(
+                eventContract, correlationId!);
         var failure = CreateFiberFailure(execution, fiber, instruction, exception);
         var failedExecution = fiber.OwningScopeId is { } owner
             ? execution.Scopes[owner].Kind == CompiledScopeKind.ForEach

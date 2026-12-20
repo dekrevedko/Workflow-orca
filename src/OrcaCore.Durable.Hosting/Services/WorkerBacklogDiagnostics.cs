@@ -38,7 +38,7 @@ internal sealed class WorkerBacklogDiagnostics(IWorkflowEventStore events, Durab
         try
         {
             var rows = await QueryAsync(0, token).ConfigureAwait(false);
-            foreach (var lane in new[] { "continue", "start", "publish" })
+            foreach (var lane in new[] { "continue", "start", "publish", "subscription" })
             foreach (var eligible in new[] { true, false })
             {
                 var items = rows.Where(x => x.Lane == lane && x.Eligible == eligible).ToArray();

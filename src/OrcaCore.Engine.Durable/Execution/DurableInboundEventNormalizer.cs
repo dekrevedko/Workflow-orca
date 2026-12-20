@@ -51,6 +51,11 @@ internal static class DurableInboundEventNormalizer
                 Kind = InboxRouteKinds.Correlation,
                 DefinitionId = correlation.DefinitionId
             },
+            WorkflowEventRoute.Subscriptions shared => new DurableEventRouteEnvelope
+            {
+                Kind = InboxRouteKinds.Subscriptions,
+                DefinitionId = shared.ReplyDefinitionId
+            },
             WorkflowEventRoute.DefinitionFanout fanout => new DurableEventRouteEnvelope
             {
                 Kind = InboxRouteKinds.DefinitionFanout,

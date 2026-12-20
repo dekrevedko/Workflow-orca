@@ -31,6 +31,7 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
 
     private static readonly string[] InstanceDataDeleteStatements =
     [
+        "delete from orcacore_subscription_members where instance_id = @instance_id;",
         "delete from orcacore_active_wait_projections where instance_id = @instance_id;",
         "delete from orcacore_history_projections where instance_id = @instance_id;",
         "delete from orcacore_instance_projections where instance_id = @instance_id;",
@@ -81,6 +82,7 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(TimeSpan.FromSeconds(10));
         cancellationToken = budget.Token;
+        await PostgreSqlWorkflowStore.LockMembershipChangeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var (row, _) = await authority.LockAsync(connection, transaction,
             request.InstanceId.Value, cancellationToken).ConfigureAwait(false);
         await LockMaintenanceTablesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
@@ -150,6 +152,7 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(TimeSpan.FromSeconds(10));
         cancellationToken = budget.Token;
+        await PostgreSqlWorkflowStore.LockMembershipChangeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var (row, _) = await authority.LockAsync(connection, transaction,
             request.InstanceId.Value, cancellationToken).ConfigureAwait(false);
         await LockMaintenanceTablesAsync(connection, transaction, cancellationToken).ConfigureAwait(false);

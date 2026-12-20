@@ -15,7 +15,7 @@ internal static class DurableWaitPayloadProof
     // Length-prefix all opaque components. This detects inconsistent persisted
     // coordinates without loading an assembly or invoking workflow code on ingress.
     internal static string Digest(InstanceId instance, string plan, string manifest, int format,
-        string profile, DurableOwnedObligationState owner, string next, string name, int version)
+        string profile, DurableOwnedObligationState owner, string next, string name, int version, DurableSubscription? subscription = null)
     {
         using var bytes = new MemoryStream();
         using var writer = new BinaryWriter(bytes, Encoding.Unicode, leaveOpen: true);
@@ -33,6 +33,18 @@ internal static class DurableWaitPayloadProof
         writer.Write(next);
         writer.Write(name);
         writer.Write(version);
+        if (subscription is not null)
+        {
+            writer.Write(subscription.Correlation ?? "");
+            writer.Write(subscription.Members.Length);
+            foreach (var member in subscription.Members)
+            {
+                writer.Write(member.EventName);
+                writer.Write(member.Version);
+                writer.Write(member.Nominal);
+                writer.Write(member.WireDigest);
+            }
+        }
         writer.Write(owner.PayloadTypeBinding ?? "");
         writer.Write(owner.PayloadSchemaDigest ?? "");
         writer.Write(owner.SelectedEventName ?? "");
@@ -90,11 +102,28 @@ internal static class DurableWaitPayloadProof
     {
         foreach (var owner in envelope.OwnedObligations)
         {
-            if (owner.SelectedSignalOnly is null ||
-                owner.Kind is not (DurableOwnedObligationKind.Wait or DurableOwnedObligationKind.PendingResume))
+            if (owner.Kind is not (DurableOwnedObligationKind.Wait or DurableOwnedObligationKind.PendingResume))
                 continue;
             var pending = aggregate.WaitState.PendingResumes.FirstOrDefault(p => p.WaitId.ToString() == owner.ObligationId);
             var active = aggregate.WaitState.ActiveWaits.FirstOrDefault(w => w.WaitId.ToString() == owner.ObligationId);
+            if (owner.SubscriptionBindingDigest is { } digest)
+            {
+                var captured = envelope.Subscriptions?.SingleOrDefault(s => s.BindingDigest == digest)
+                    ?? throw new InvalidOperationException("The original subscription binding is missing.");
+                if (pending is not null && (pending.SelectedMember is not { } selection ||
+                    !captured.Members.Contains(selection) || pending.EventName != selection.EventName ||
+                    pending.EventContractVersion != selection.Version ||
+                    captured.Correlation is not null && pending.CorrelationId?.Value != captured.Correlation ||
+                    pending.Payload is not { Length: > 0 } ||
+                    pending.PayloadContentType != JsonWorkflowPayloadSerializer.JsonContentType))
+                    throw new InvalidOperationException("The subscription resume contradicts its original member.");
+                if (active is not null && (active.Subscription is not { } interest ||
+                    interest.BindingDigest != digest || interest.Name != captured.Name ||
+                    interest.Correlation != captured.Correlation || !interest.Members.SequenceEqual(captured.Members)))
+                    throw new InvalidOperationException("The subscription wait contradicts its original binding.");
+                continue;
+            }
+            if (owner.SelectedSignalOnly is null) continue;
             if ((pending is not null || active is not null) &&
                 (owner.SelectedEventName != (pending?.EventName ?? active?.EventName) ||
                  owner.SelectedEventVersion != (pending?.EventContractVersion ?? active?.EventContractVersion)))
@@ -116,6 +145,14 @@ internal static class DurableWaitPayloadProof
             instruction.Path != owner.AuthoredPath || owner.PayloadTypeBinding is not { } nominal)
             return false;
 
+        if (instruction.Subscription is { } subscription)
+        {
+            var member = subscription.Contracts.SingleOrDefault(m => m.EventName.Value == name && m.Version.Value == version);
+            return member?.BoundPayloadType is { } type && subscription.BindingDigest == owner.SubscriptionBindingDigest &&
+                nominal == subscription.BindingDigest && contracts.TryGetReader(name, version, out var mapped) && mapped == type &&
+                (incoming is null || (incoming.PayloadSchemaDigest == WorkflowWireSchema.Digest(type) &&
+                    incoming.Payload is { Length: > 0 } && incoming.PayloadContentType == JsonWorkflowPayloadSerializer.JsonContentType));
+        }
         var signal = nominal == ResumedPayloadBinding.ForType(null);
         switch (instruction.Kind)
         {
@@ -197,6 +234,22 @@ internal static class DurableWaitPayloadProof
             return false;
 
         var plan = definitions.ResolvePlan(id, version);
+        if (owner.SubscriptionBindingDigest is { } subscriptionDigest)
+        {
+            var subscription = envelope.Subscriptions?.SingleOrDefault(s => s.BindingDigest == subscriptionDigest);
+            if (subscription is null || !subscription.Matches(incoming) ||
+                owner.PayloadTypeBinding != subscriptionDigest ||
+                owner.WaitProofDigest != Digest(aggregate.InstanceId, binding.PlanFingerprint, digest,
+                    binding.CompilerFormatVersion, binding.CompilerProfileId, owner, fiber.InstructionId,
+                    subscription.Name, 1, subscription) ||
+                matched.SelectedMember is not { } selected ||
+                selected.EventName != incoming.EventName || selected.Version != incoming.EventContractVersion ||
+                selected.WireDigest != incoming.PayloadSchemaDigest || !subscription.Members.Contains(selected)) return false;
+            if (plan is null)
+                return incoming.Payload is { Length: > 0 } &&
+                    incoming.PayloadContentType == JsonWorkflowPayloadSerializer.JsonContentType &&
+                    contracts.VerifyStored(id.Value, version.Value, binding.PlanFingerprint, digest);
+        }
         if (plan is null)
         {
             if (!contracts.VerifyStored(id.Value, version.Value, binding.PlanFingerprint, digest) ||

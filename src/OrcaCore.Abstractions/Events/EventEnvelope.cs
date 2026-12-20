@@ -11,6 +11,7 @@ public sealed class EventEnvelope
     private readonly string? payloadTypeBinding;
     private readonly bool strictDurableBinding;
     private readonly string? payloadSchemaDigest;
+    private readonly string? subscriptionBindingDigest;
 
     internal EventEnvelope(
         EventId eventId,
@@ -42,7 +43,8 @@ public sealed class EventEnvelope
         EventId? causationEventId,
         string? payloadTypeBinding,
         bool strictDurableBinding,
-        string? payloadSchemaDigest = null)
+        string? payloadSchemaDigest = null,
+        string? subscriptionBindingDigest = null)
     {
         EventId = eventId ?? throw new ArgumentNullException(nameof(eventId));
         EventContract = eventContract ?? throw new ArgumentNullException(nameof(eventContract));
@@ -58,6 +60,7 @@ public sealed class EventEnvelope
         this.payloadTypeBinding = payloadTypeBinding;
         this.strictDurableBinding = strictDurableBinding;
         this.payloadSchemaDigest = payloadSchemaDigest;
+        this.subscriptionBindingDigest = subscriptionBindingDigest;
         if (strictDurableBinding) ResumedPayloadBinding.Validate(payloadTypeBinding);
     }
 
@@ -94,12 +97,42 @@ public sealed class EventEnvelope
             throw new InvalidOperationException("The resumed event does not contain a payload.");
         }
 
-        if (strictDurableBinding && (!ResumedPayloadBinding.Allows(payloadTypeBinding, eventContract) ||
+        if ((strictDurableBinding || subscriptionBindingDigest is not null) && (!ResumedPayloadBinding.Allows(payloadTypeBinding, eventContract) ||
             payloadSchemaDigest != WorkflowWireSchema.Digest(typeof(TPayload))))
         {
             throw new ArgumentException("The requested payload type has no matching durable awaited binding.", nameof(eventContract));
         }
 
         return (TPayload)FixedWorkflowValueCodec.Deserialize(payload, typeof(TPayload))!;
+    }
+
+    /// <summary>Decodes the verified concrete member and projects it into its declared family.</summary>
+    public T GetPayload<T>(WorkflowSubscription<T> subscription)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        var binding = subscription.Binding;
+        var member = binding.Contracts.FirstOrDefault(c => c.Equals(EventContract));
+        if (subscriptionBindingDigest is null || member?.BoundPayloadType is not { } type ||
+            (EventContract.BoundPayloadType is { } selected && selected != type) ||
+            !ResumedPayloadBinding.Allows(payloadTypeBinding, member))
+            throw Mismatch();
+
+        try
+        {
+            if (binding.Digest != subscriptionBindingDigest || WorkflowWireSchema.Digest(type) != payloadSchemaDigest)
+                throw Mismatch();
+        }
+        catch (NotSupportedException error)
+        {
+            // A different declaration can include a type with no generated metadata on this host.
+            throw Mismatch(error);
+        }
+
+        if (payload.Length == 0) throw new InvalidOperationException("The resumed event does not contain a payload.");
+        return (T)FixedWorkflowValueCodec.Deserialize(payload, type)!;
+
+        static ArgumentException Mismatch(Exception? cause = null) =>
+            new("The requested subscription does not match the resumed event and its declared readers.",
+                nameof(subscription), cause);
     }
 }

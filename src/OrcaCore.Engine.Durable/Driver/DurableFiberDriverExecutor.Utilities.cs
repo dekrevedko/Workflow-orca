@@ -39,6 +39,22 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             throw new InvalidDataException("A selected resume has no exact event identity.");
         var eventName = EventName.Create(pending.EventName ?? "(unnamed)");
         var eventVersion = new EventContractVersion(pending.EventContractVersion ?? 1);
+        if (instruction?.Subscription is { } subscription)
+        {
+            if (obligation?.SubscriptionBindingDigest != subscription.BindingDigest)
+                throw new InvalidDataException("The pending subscription changed.");
+            authoredContract = subscription.Contracts.SingleOrDefault(m =>
+                m.EventName.Equals(eventName) && m.Version.Equals(eventVersion))
+                ?? throw new InvalidDataException("The pending event is outside the declared family.");
+            payloadTypeBinding = global::OrcaCore.Internal.ResumedPayloadBinding.For(authoredContract);
+            if (pending.SelectedMember is not { } selected ||
+                selected.EventName != eventName.Value || selected.Version != eventVersion.Value ||
+                selected.Nominal != payloadTypeBinding ||
+                selected.WireDigest != WorkflowWireSchema.Digest(authoredContract.BoundPayloadType) ||
+                pending.Payload is not { Length: > 0 } ||
+                pending.PayloadContentType != JsonWorkflowPayloadSerializer.JsonContentType)
+                throw new InvalidDataException("The retained member does not prove the selected subscription payload.");
+        }
         if (authoredContract is not null &&
             (!authoredContract.EventName.Equals(eventName) || !authoredContract.Version.Equals(eventVersion)))
         {
@@ -64,7 +80,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             pending.OriginalCausationEventId,
             global::OrcaCore.Internal.ResumedPayloadBinding.Resolve(payloadTypeBinding, authoredContract),
             obligation?.PayloadSchemaDigest ?? (authoredContract?.BoundPayloadType is { } type
-                ? WorkflowWireSchema.Digest(type) : null));
+                ? WorkflowWireSchema.Digest(type) : null), instruction?.Subscription?.BindingDigest);
     }
 
     private static FiberRecord ClearResume(FiberRecord fiber)

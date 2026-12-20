@@ -713,7 +713,9 @@ internal sealed class DurableCommandProcessor
         ArgumentNullException.ThrowIfNull(command);
         return RunInLaneAsync(
             command.InstanceId,
-            aggregate => aggregate.DecideDeliverEvent(command),
+            aggregate => aggregate.DecideDeliverEvent(command,
+                inboxMatch?.PendingEvent?.Route is { Kind: InboxRouteKinds.SubscriptionTarget } shared
+                    ? shared.EventName.Value : null),
             cancellationToken,
             new DurableInboxDelivery(
                 command.Envelope.EventId,

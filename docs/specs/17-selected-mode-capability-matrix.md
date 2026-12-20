@@ -601,8 +601,12 @@ public sealed class WorkflowWaitTimeoutException : OrcaCoreException
     internal WorkflowWaitTimeoutException(
         WorkflowEventContract eventContract,
         CorrelationId correlationId);
-    public WorkflowEventContract EventContract { get; }
-    public CorrelationId CorrelationId { get; }
+    internal WorkflowWaitTimeoutException(
+        EventName subscriptionName,
+        CorrelationId? correlationId);
+    public WorkflowEventContract? EventContract { get; }
+    public CorrelationId? CorrelationId { get; }
+    public EventName? SubscriptionName { get; }
 }
 
 public sealed class StepAttemptTimeoutException : OrcaCoreException
@@ -728,8 +732,12 @@ second call eagerly throws one `WorkflowDefinitionException` containing
 `SFE-AUTH-DEADLINE-001`; the first deadline remains selected and is the related authored location.
 The runtime serializes one winner among an event match, a wait timeout, and the workflow deadline.
 If a structural wait's event loses to its wait timeout, the current root/branch/item fails with
-`WorkflowWaitTimeoutException`; the event obligation is cancelled before progression. If the
-workflow deadline wins, neither the event nor wait timeout may progress the now-terminal instance.
+`WorkflowWaitTimeoutException`. The engine cancels the event obligation before progression.
+For an exclusive wait the exception carries its exact event contract and correlation, with
+a null subscription name. For a shared wait it carries the subscription name and resolved
+correlation filter, which is null for an unfiltered family. Its event contract is null because
+no member won the occurrence. If the workflow deadline wins, neither the event nor wait timeout
+may progress the now-terminal instance.
 In a `WhenAllOutcomes` scope that failure is data for the parent merge; v1 does not add a separate
 timeout callback builder.
 

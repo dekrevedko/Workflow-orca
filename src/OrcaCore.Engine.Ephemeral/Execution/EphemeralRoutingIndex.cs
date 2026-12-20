@@ -12,11 +12,12 @@ internal sealed class EphemeralRoutingIndex
 
     internal Action Reserve(DefinitionId definitionId, InstanceId instanceId, RuntimeWaitRecord wait)
     {
-        var key = (definitionId, wait.EventContract, wait.CorrelationId);
+        var correlationId = wait.CorrelationId ?? throw new InvalidOperationException("An exclusive wait must have a correlation.");
+        var key = (definitionId, wait.EventContract, correlationId);
         lock (routingGate)
         {
             if (uniqueWaits.TryGetValue(key, out var current) && !current.Owner.Equals(instanceId))
-                throw FacadeValueFactory.AmbiguousWait(definitionId, wait.EventContract, wait.CorrelationId);
+                throw FacadeValueFactory.AmbiguousWait(definitionId, wait.EventContract, correlationId);
 
             // A matched wait remains reserved until its continuation commits.
             // That continuation can register the next occurrence on the same instance.
@@ -78,10 +79,11 @@ internal sealed class EphemeralRoutingIndex
             }
 
             var activeKeys = snapshot.ActiveWaits
+                .Where(wait => wait.SubscriptionName is null)
                 .Select(wait => new WaitRoutingKey(
                     wait.EventContract.EventName.Value,
                     wait.EventContract.Version.Value,
-                    wait.CorrelationId))
+                    wait.CorrelationId!))
                 .Distinct()
                 .ToArray();
             if (activeKeys.Length == 0)

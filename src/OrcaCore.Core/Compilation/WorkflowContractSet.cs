@@ -58,7 +58,8 @@ internal sealed class WorkflowContractSet
         left is WorkflowContractManifest a && right is WorkflowContractManifest b &&
         a.Canonical == b.Canonical &&
         a.Values.Select(x => x.Type).SequenceEqual(b.Values.Select(x => x.Type)) &&
-        a.Events.Select(x => x.PayloadType).SequenceEqual(b.Events.Select(x => x.PayloadType));
+        a.Events.Select(x => x.PayloadType).SequenceEqual(b.Events.Select(x => x.PayloadType)) &&
+        a.Subscriptions.Select(x => x.Family).SequenceEqual(b.Subscriptions.Select(x => x.Family));
 
     internal static void ReportMismatch(WorkflowContractManifest existing, object requested)
     {

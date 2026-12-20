@@ -58,6 +58,7 @@ type public sealed class OrcaCore.Abstractions.Providers.CheckpointPendingResume
   method public virtual sealed Equals([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.CheckpointPendingResume? other) -> [System.Private.CoreLib]System.Boolean
   operator public static op_Equality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.CheckpointPendingResume? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.CheckpointPendingResume? right) -> [System.Private.CoreLib]System.Boolean
   operator public static op_Inequality([OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.CheckpointPendingResume? left, [OrcaCore.Provider.Abstractions]OrcaCore.Abstractions.Providers.CheckpointPendingResume? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableSubscriptionMember? SelectedMember { get:public; init:public }
   property [OrcaCore]OrcaCore.CorrelationId? CorrelationId { get:public; init:public }
   property [OrcaCore]OrcaCore.EventId! MatchedEventId { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
   property [OrcaCore]OrcaCore.EventId? OriginalCausationEventId { get:public; init:public }

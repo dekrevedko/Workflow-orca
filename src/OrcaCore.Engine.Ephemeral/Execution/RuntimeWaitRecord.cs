@@ -1,4 +1,5 @@
 using OrcaCore.Abstractions.Ids;
+using OrcaCore.Core.Compilation;
 using OrcaCore.Core.Definitions;
 
 namespace OrcaCore.Engine.Ephemeral.Execution;
@@ -7,7 +8,7 @@ internal sealed class RuntimeWaitRecord
 {
     internal RuntimeWaitRecord(
         WorkflowEventContract eventContract,
-        CorrelationId correlationId,
+        CorrelationId? correlationId,
         BranchId? branchId,
         DateTimeOffset registeredAt,
         string authoredPath,
@@ -15,7 +16,8 @@ internal sealed class RuntimeWaitRecord
         Func<EventEnvelope, CancellationToken, Task> resumeAsync,
         long waitSequence,
         FiberId? fiberId,
-        ScopeId? scopeId)
+        ScopeId? scopeId,
+        CompiledSubscription? subscription = null)
     {
         ArgumentNullException.ThrowIfNull(eventContract);
         ArgumentException.ThrowIfNullOrWhiteSpace(authoredPath);
@@ -24,6 +26,7 @@ internal sealed class RuntimeWaitRecord
         WaitId = WaitId.Parse(Guid.CreateVersion7().ToString());
         EventContract = eventContract;
         CorrelationId = correlationId;
+        Subscription = subscription;
         BranchId = branchId;
         RegisteredAt = registeredAt;
         AuthoredPath = authoredPath;
@@ -38,7 +41,13 @@ internal sealed class RuntimeWaitRecord
 
     internal WorkflowEventContract EventContract { get; }
 
-    internal CorrelationId CorrelationId { get; }
+    internal CorrelationId? CorrelationId { get; }
+
+    internal CompiledSubscription? Subscription { get; }
+
+    internal bool MatchingDuringRegistration { get; set; }
+
+    internal EphemeralSubscriptionRouting.Delivery? Delivery { get; set; }
 
     internal BranchId? BranchId { get; }
 
@@ -54,7 +63,8 @@ internal sealed class RuntimeWaitRecord
 
     internal ScopeId? ScopeId { get; }
 
-    internal string Status { get; private set; } = "Active";
+    private volatile string status = "Active";
+    internal string Status => status;
 
     internal string Mode { get; } = "Resident";
 
@@ -80,14 +90,14 @@ internal sealed class RuntimeWaitRecord
 
     internal bool Matches(EventEnvelope envelope)
     {
-        return Status == "Active" &&
+        return Subscription is null && Status == "Active" &&
             EventContract.Equals(envelope.EventContract) &&
-            CorrelationId.Equals(envelope.CorrelationId);
+            envelope.CorrelationId.Equals(CorrelationId);
     }
 
     internal void MarkMatched()
     {
-        Status = "Matched";
+        status = "Matched";
     }
 
     internal bool EventCommitted { get; private set; }
@@ -113,7 +123,7 @@ internal sealed class RuntimeWaitRecord
 
     internal void MarkActive()
     {
-        Status = "Active";
+        status = "Active";
     }
 
     internal EphemeralActiveWaitSnapshot ToSnapshot()
@@ -123,6 +133,8 @@ internal sealed class RuntimeWaitRecord
             WaitId = WaitId,
             EventContract = EventContract,
             CorrelationId = CorrelationId,
+            SubscriptionName = Subscription?.Name,
+            SubscriptionContracts = Subscription?.Contracts ?? [],
             RegisteredAt = RegisteredAt,
             AuthoredPath = AuthoredPath,
             Deadline = Deadline,

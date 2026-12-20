@@ -847,7 +847,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         return metadata.ContainsPublish;
     }
 
-    private static global::OrcaCore.ActiveWaitSnapshot? MapWait(
+    private global::OrcaCore.ActiveWaitSnapshot? MapWait(
         ProjectionActiveWaitSnapshot wait,
         CheckpointWrite checkpoint,
         DurableExecutionEnvelopeV2 envelope)
@@ -870,6 +870,17 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                 ?.FireAt
             : null;
 
+        if (checkpointWait?.Subscription is { } subscription)
+        {
+            var bound = runtime.ResolvePlan(envelope.PlanBinding.DefinitionId, envelope.PlanBinding.DefinitionVersion)?.Subscriptions
+                .SingleOrDefault(s => s.BindingDigest == subscription.BindingDigest);
+            var members = bound?.Contracts ?? subscription.Members.Select(m => WorkflowEventContract.Create(
+                EventName.Create(m.EventName), new EventContractVersion(m.Version))).ToArray();
+            return new global::OrcaCore.ActiveWaitSnapshot(wait.WaitId,
+                FailureProvenance.LocationFromCompilerPath(obligation.AuthoredPath), null,
+                subscription.Correlation is null ? null : CorrelationId.Create(subscription.Correlation),
+                wait.RegisteredAt, deadline, EventName.Create(subscription.Name), Array.AsReadOnly(members.ToArray()));
+        }
         return new global::OrcaCore.ActiveWaitSnapshot(
             wait.WaitId,
             FailureProvenance.LocationFromCompilerPath(obligation.AuthoredPath),
@@ -878,7 +889,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                 new EventContractVersion(checkpointWait?.EventContractVersion ?? wait.EventContractVersion)),
             wait.CorrelationId,
             wait.RegisteredAt,
-            deadline);
+            deadline, null, []);
     }
 
     private async ValueTask<WorkflowFailure?> ReadFailureAsync(

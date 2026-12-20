@@ -252,7 +252,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                     }
                     case CompiledInstructionKind.Wait:
                     {
-                        if (instruction.Operation is null ||
+                        if ((instruction.Operation is null && instruction.Subscription is null) ||
                             instruction.EventContract is null ||
                             instruction.WaitMode is not { } waitMode)
                         {
@@ -268,6 +268,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             state,
                             ownedObligations,
                             instruction.EventContract,
+                            instruction.Subscription is not null ? CorrelationId.Create(context.InstanceId.Value.ToString("N")) :
                             await SelectAsync(context, execution,
                                 () => ResolveWaitCorrelation(execution, fiber, state, instruction), cancellationToken)
                                 .ConfigureAwait(false),

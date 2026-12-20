@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Data;
 using Npgsql;
 using NpgsqlTypes;
@@ -23,6 +24,7 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource, Rel
         await using var transaction = await connection
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
             .ConfigureAwait(false);
+        await PostgreSqlWorkflowStore.LockMembershipChangeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         await authority.LockProjectionImportAsync(connection, transaction, captured, cancellationToken).ConfigureAwait(false);
         await ApplyProjectionOperationsAsync(connection, transaction, captured, cancellationToken)
             .ConfigureAwait(false);
@@ -132,7 +134,9 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource, Rel
                    active.correlation_id,
                    active.registered_at,
                    active.status,
-                   active.mode
+                   active.mode,
+                   active.subscription,
+                   active.wait_sequence
             from orcacore_instance_projections summary
             left join orcacore_active_wait_projections active on active.instance_id = summary.instance_id
             where (@instance_id is null or summary.instance_id = @instance_id)
@@ -141,6 +145,7 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource, Rel
                   select 1
                   from orcacore_active_wait_projections wait
                   where wait.instance_id = summary.instance_id
+                    and wait.subscription is null
                     and wait.event_name = @wait_event_name
                     and (@wait_event_contract_version is null or wait.event_contract_version = @wait_event_contract_version)
                     and wait.correlation_id = @wait_correlation_id))
@@ -196,7 +201,10 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource, Rel
                 CorrelationId = CorrelationId.Create(reader.GetString(19)),
                 RegisteredAt = reader.GetFieldValue<DateTimeOffset>(20),
                 Status = reader.GetString(21),
-                Mode = reader.GetString(22)
+                Mode = reader.GetString(22),
+                WaitSequence = reader.GetInt64(24),
+                Subscription = reader.IsDBNull(23) ? null : JsonSerializer.Deserialize(
+                    reader.GetString(23), PostgreSqlJsonSerializerContext.Default.DurableSubscription)
             });
         }
 
@@ -401,7 +409,9 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource, Rel
                 correlation_id,
                 registered_at,
                 status,
-                mode)
+                mode,
+                subscription,
+                wait_sequence)
             values (
                 @wait_id,
                 @instance_id,
@@ -410,14 +420,18 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource, Rel
                 @correlation_id,
                 @registered_at,
                 @status,
-                @mode)
+                @mode,
+                @subscription,
+                @wait_sequence)
             on conflict (wait_id) do update set
                 event_name = excluded.event_name,
                 event_contract_version = excluded.event_contract_version,
                 correlation_id = excluded.correlation_id,
                 registered_at = excluded.registered_at,
                 status = excluded.status,
-                mode = excluded.mode
+                mode = excluded.mode,
+                subscription = excluded.subscription,
+                wait_sequence = excluded.wait_sequence
             where orcacore_active_wait_projections.instance_id = excluded.instance_id;
             """,
             connection,
@@ -430,6 +444,10 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource, Rel
         command.Parameters.AddWithValue("registered_at", activeWait.RegisteredAt);
         command.Parameters.AddWithValue("status", activeWait.Status);
         command.Parameters.AddWithValue("mode", activeWait.Mode);
+        command.Parameters.AddWithValue("wait_sequence", activeWait.WaitSequence);
+        command.Parameters.Add("subscription", NpgsqlDbType.Jsonb).Value = activeWait.Subscription is null
+            ? DBNull.Value
+            : JsonSerializer.Serialize(activeWait.Subscription, PostgreSqlJsonSerializerContext.Default.DurableSubscription);
 
         if (await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
             throw new ProjectionWaitConflictException();

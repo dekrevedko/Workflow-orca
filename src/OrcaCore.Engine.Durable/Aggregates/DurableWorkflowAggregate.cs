@@ -304,8 +304,8 @@ internal sealed class DurableWorkflowAggregate
     internal DurableDecision DecideTimerFired(FireTimerCommand command) =>
         DurableWaitTimerCommandHandler.Handle(this, command);
 
-    internal DurableDecision DecideDeliverEvent(DeliverEventCommand command) =>
-        DurableWaitTimerCommandHandler.Handle(this, command);
+    internal DurableDecision DecideDeliverEvent(DeliverEventCommand command, string? subscription = null) =>
+        DurableWaitTimerCommandHandler.Handle(this, command, subscription);
 
     internal DurableDecision DecideComplete(DurableCompleteCommand command) =>
         DurableLifecycleCommandHandler.Handle(this, command);

@@ -10,6 +10,8 @@ internal sealed class EphemeralNestedBuilder<TInput, TState>
     internal EphemeralNestedBuilder(global::OrcaCore.Core.Building.EphemeralWorkflowBuilder<TState> builder) =>
         this.builder = builder;
 
+    internal global::OrcaCore.Core.Building.EphemeralWorkflowBuilder<TState> RuntimeBuilder => builder;
+
     public EphemeralNestedBuilder<TInput, TState> Then<TStep>() where TStep : IStep<TState>
     {
         builder.AddNamedStep<TStep>();
@@ -114,6 +116,8 @@ internal sealed class DurableNestedBuilder<TInput, TState>
 
     internal DurableNestedBuilder(global::OrcaCore.Core.Building.DurableWorkflowBuilder<TState> builder) =>
         this.builder = builder;
+
+    internal global::OrcaCore.Core.Building.DurableWorkflowBuilder<TState> RuntimeBuilder => builder;
 
     public DurableNestedBuilder<TInput, TState> Then<TStep>() where TStep : IStep<TState>
     {

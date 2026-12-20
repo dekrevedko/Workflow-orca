@@ -917,7 +917,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         TState state,
         IReadOnlyList<DurableOwnedObligationState> ownedObligations,
         DurableWorkflowOutputState? output = null,
-        SerializedPayload? completionState = null)
+        SerializedPayload? completionState = null,
+        DurableSubscription[]? activation = null)
     {
         execution = ReconcileAdmission(execution);
         var envelope = DurableFiberEnvelopeMapper.ToEnvelope(
@@ -925,7 +926,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             plan,
             completionState ?? context.Serializer.Serialize(state),
             ownedObligations,
-            output);
+            output) with
+        {
+            Subscriptions = activation ?? context.FiberEnvelope?.Subscriptions,
+            ActivatingSubscriptions = activation is not null
+        };
         var serialized = envelope.Serialize();
         if (serialized.Length > plan.CompilerOptions.MaxSerializedEnvelopeBytes)
         {
@@ -1215,9 +1220,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         var definitionId = context.Aggregate.DefinitionId ??
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
                 "A durable wait cannot be registered before its definition identity is available.");
+        var subscription = instruction.Subscription is not { } declaration ? null :
+            context.FiberEnvelope?.Subscriptions?.SingleOrDefault(s => s.Name == declaration.Name.Value &&
+                s.BindingDigest == declaration.BindingDigest)
+            ?? throw new InvalidDataException("The subscription is absent from the initialized workflow.");
         var inboxMatch = context.Processor.EventStore is IWorkflowInboxStore inboxStore
             ? await inboxStore.GetMatchSnapshotAsync(
-                new InboxMatchRequest(
+                subscription is not null ? new InboxMatchRequest(context.InstanceId, definitionId, subscription.Name) : new InboxMatchRequest(
                     context.InstanceId,
                     definitionId,
                     eventContract.EventName,
@@ -1225,7 +1234,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     correlationId),
                 cancellationToken).ConfigureAwait(false)
             : null;
-        var conflict = await CheckWaitRegistrationAsync(
+        if (inboxMatch?.PendingEvent?.HandoffRetryNotBefore > context.TimeProvider.GetUtcNow())
+            inboxMatch = inboxMatch with { PendingEvent = null };
+        var conflict = subscription is not null ? WaitAdmission.Available : await CheckWaitRegistrationAsync(
             context,
             inboxMatch?.PendingEvent,
             currentVersion,
@@ -1241,7 +1252,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             return new OwnedWaitRegistration(execution, currentVersion, false,
                 new DurableSegmentResult(DurableSegmentOutcome.Conflict, "The instance advanced while registering its wait."));
 
-        var schemaDigest = eventContract.BoundPayloadType is { } type ? WorkflowWireSchema.Digest(type) : null;
+        if (subscription is not null && inboxMatch?.PendingEvent is { } copy &&
+            (copy.BindingDigest != subscription.BindingDigest || copy.Envelope is null || !subscription.Matches(copy.Envelope)))
+            throw new InvalidDataException("The queued delivery differs from its subscription binding.");
+        var schemaDigest = subscription is null && eventContract.BoundPayloadType is { } type ? WorkflowWireSchema.Digest(type) : null;
         // Reject a mismatched declaration before publishing the wait or changing the
         // accepted inbox entry. A workflow failure would poison unrelated pending input.
         var contracts = context.Processor.Definitions?.Contracts?.Set;
@@ -1301,7 +1315,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         };
         RemoveConsumedObligation(ownedObligations, consumedWaitId);
         ContractMismatch? mismatch = null;
-        using var registration = contracts?.PrepareWait(eventContract, out mismatch);
+        using var registration = subscription is null ? contracts?.PrepareWait(eventContract, out mismatch) : null;
         if (mismatch is not null)
             throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(mismatch.Diagnostic);
         var waitSequence = AllocateRegistrationSequence(ref execution);
@@ -1313,7 +1327,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             ScopeId = fiber.OwningScopeId?.Value,
             InstructionId = instruction.Id.Value,
             AuthoredPath = instruction.Path,
-            PayloadTypeBinding = global::OrcaCore.Internal.ResumedPayloadBinding.For(eventContract),
+            SubscriptionBindingDigest = subscription?.BindingDigest,
+            PayloadTypeBinding = subscription?.BindingDigest ?? global::OrcaCore.Internal.ResumedPayloadBinding.For(eventContract),
             PayloadSchemaDigest = schemaDigest,
             SelectedEventName = instruction.Kind == CompiledInstructionKind.Step ? eventContract.EventName.Value : null,
             SelectedEventVersion = instruction.Kind == CompiledInstructionKind.Step ? eventContract.Version.Value : null,
@@ -1322,7 +1337,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         };
         var proof = DurableWaitPayloadProof.Digest(context.InstanceId, plan.Fingerprint, plan.Contracts.Digest,
             plan.FormatVersion, plan.CompilerProfileId, waitOwner, advanced.InstructionId.Value,
-            eventContract.EventName.Value, eventContract.Version.Value);
+            subscription?.Name ?? eventContract.EventName.Value, subscription is null ? eventContract.Version.Value : 1, subscription);
         // A control-only host cannot inspect the application plan. Capture the
         // structural proof while the exact lease and wait are both being committed.
         var lease = FindActiveScopedLease(fiber, ownedObligations);
@@ -1341,12 +1356,13 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 context.InstanceId,
                 now,
                 waitId,
-                eventContract.EventName.Value,
-                correlationId,
+                subscription?.Name ?? eventContract.EventName.Value,
+                subscription is null ? correlationId : CorrelationId.Create(waitId.ToString()),
                 mode,
                 fiber.OwningScopeId?.Value)
             {
-                EventContractVersion = eventContract.Version.Value,
+                Subscription = subscription,
+                EventContractVersion = subscription is null ? eventContract.Version.Value : 1,
                 WaitSequence = waitSequence,
                 FiberId = fiber.Id,
                 ScopeId = fiber.OwningScopeId,

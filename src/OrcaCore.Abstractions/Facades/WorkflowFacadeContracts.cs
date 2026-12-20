@@ -185,10 +185,26 @@ public abstract record WorkflowStartResult<TInstanceHandle>
 public sealed record ActiveWaitSnapshot(
     WaitId WaitId,
     AuthoredLocation AuthoredLocation,
-    WorkflowEventContract EventContract,
-    CorrelationId CorrelationId,
+    WorkflowEventContract? EventContract,
+    CorrelationId? CorrelationId,
     DateTimeOffset RegisteredAt,
-    DateTimeOffset? Deadline);
+    DateTimeOffset? Deadline,
+    EventName? SubscriptionName,
+    IReadOnlyList<WorkflowEventContract> SubscriptionContracts)
+{
+    private readonly IReadOnlyList<WorkflowEventContract> members = Freeze(SubscriptionContracts);
+
+    /// <summary>Gets every approved member in ordinal name and numeric version order.</summary>
+    public IReadOnlyList<WorkflowEventContract> SubscriptionContracts
+    {
+        get => members;
+        init => members = Freeze(value);
+    }
+
+    private static IReadOnlyList<WorkflowEventContract> Freeze(IReadOnlyList<WorkflowEventContract> source) =>
+        Array.AsReadOnly(source.OrderBy(c => c.EventName.Value, StringComparer.Ordinal)
+            .ThenBy(c => c.Version.Value).ToArray());
+}
 
 /// <summary>A detached application-only snapshot of one workflow instance.</summary>
 public sealed record WorkflowInstanceSnapshot(

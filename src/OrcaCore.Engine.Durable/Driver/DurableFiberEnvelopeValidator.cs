@@ -6,6 +6,15 @@ namespace OrcaCore.Engine.Durable.Driver;
 
 internal static class DurableFiberEnvelopeValidator
 {
+    private static bool Matches(DurableSubscription saved, CompiledSubscription declared) =>
+        saved.Name == declared.Name.Value && saved.BindingDigest == declared.BindingDigest &&
+        (saved.Correlation is null) == (declared.Selector is null) &&
+        saved.Members is not null && saved.Members.Length == declared.Contracts.Count &&
+        saved.Members.Zip(declared.Contracts).All(pair =>
+            pair.First.EventName == pair.Second.EventName.Value && pair.First.Version == pair.Second.Version.Value &&
+            pair.First.Nominal == global::OrcaCore.Internal.ResumedPayloadBinding.For(pair.Second) &&
+            pair.First.WireDigest == WorkflowWireSchema.Digest(pair.Second.BoundPayloadType));
+
     internal static DurableFiberEnvelopeValidation Validate(
         DurableExecutionEnvelopeV2 envelope,
         CompiledWorkflowPlan plan,
@@ -58,6 +67,11 @@ internal static class DurableFiberEnvelopeValidator
         {
             return Invalid("SFE-BIND-005", "Checkpoint contract does not match the registered role-labelled manifest.");
         }
+
+        var retained = envelope.Subscriptions ?? [];
+        if (retained.Length != plan.Subscriptions.Count ||
+            !retained.Zip(plan.Subscriptions).All(pair => Matches(pair.First, pair.Second)))
+            return Invalid("SFE-BIND-006", "Checkpoint subscriptions differ from the registered plan.");
 
         return new DurableFiberEnvelopeValidation(true, null, null);
     }

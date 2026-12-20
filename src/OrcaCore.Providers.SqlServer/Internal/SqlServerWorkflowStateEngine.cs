@@ -15,6 +15,7 @@ namespace OrcaCore.Providers.SqlServer.Internal;
 /// </summary>
 internal sealed class SqlServerWorkflowStateEngine :
     IWorkflowInboxStore,
+    ISubscriptionInbox,
     IWorkflowStartIdempotencyStore,
     IWorkflowOutboxStore,
     IWorkflowProjectionStore,
@@ -42,6 +43,7 @@ internal sealed class SqlServerWorkflowStateEngine :
     private readonly Dictionary<EventId, InboxRecord> inbox = [];
     private readonly Dictionary<(EventId EventId, InstanceId InstanceId), InboxRecord> definitionFanoutTargets = [];
     private readonly Dictionary<InboxRouteKey, long> inboxRouteRevisions = [];
+    private readonly SubscriptionIndex subscriptions = new();
     private long nextInboxAcceptanceSequence;
     private readonly Dictionary<string, StartedWorkflowIdempotencyRecord> startIdempotency = new(StringComparer.Ordinal);
     private readonly Dictionary<string, InboxStartIntentRecord> startIntents = new(StringComparer.Ordinal);
@@ -75,6 +77,7 @@ internal sealed class SqlServerWorkflowStateEngine :
     internal SqlServerWorkflowStateEngine(StateSnapshot snapshot, TimeProvider? timeProvider = null)
         : this((snapshot ?? throw new ArgumentNullException(nameof(snapshot))).Outbox, timeProvider)
     {
+        foreach (var entry in snapshot.Subscriptions) subscriptions.Add(entry);
         foreach (var record in snapshot.Inbox)
         {
             inbox.Add(record.EventId, record);
@@ -155,7 +158,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                         pair.Key.InstanceId,
                         pair.Value.Select(PersistedWorkflowEvent.Capture).ToArray()))
                     .ToArray(),
-                timers.Values.Select(timer => timer with { }).ToArray());
+                timers.Values.Select(timer => timer with { }).ToArray()) { Subscriptions = subscriptions.Capture() };
         }
     }
 
@@ -173,7 +176,10 @@ internal sealed class SqlServerWorkflowStateEngine :
         IReadOnlyList<WorkflowProjectionSnapshot> Summaries,
         IReadOnlyList<CheckpointWrite> Checkpoints,
         IReadOnlyList<WorkflowStreamState> Streams,
-        IReadOnlyList<StoredTimerSchedule> Timers);
+        IReadOnlyList<StoredTimerSchedule> Timers)
+    {
+        public SubscriptionRegistration[] Subscriptions { get; init; } = [];
+    }
 
     internal sealed record RouteRevisionState(InboxRouteKey Route, long Revision);
 
@@ -245,7 +251,8 @@ internal sealed class SqlServerWorkflowStateEngine :
             {
                 if (!TryGetInboxOperationRecord(operation, out var existing))
                     return operation.ExpectedState.HasValue || string.IsNullOrWhiteSpace(operation.EnvelopeFingerprint);
-                return !WorkflowWriteSet.OwnsInboxRecord(batch.StreamId.InstanceId, operation, existing) ||
+                return operation.Generation != existing.Generation ||
+                    !WorkflowWriteSet.OwnsInboxRecord(batch.StreamId.InstanceId, operation, existing) ||
                     operation.ExpectedState is { } expected && existing.State != expected;
             });
             if (invalidInboxTransition is not null)
@@ -299,6 +306,7 @@ internal sealed class SqlServerWorkflowStateEngine :
             ApplyInboxOperations(batch.StreamId.InstanceId, batch.InboxOperations);
             AdvanceInboxRoutes(batch.InboxRouteMutations);
             ApplyInboxTargetPoisonOperations(batch.InboxTargetPoisonOperations);
+            subscriptions.Apply(batch, definitionFanoutTargets, inboxRouteRevisions, timeProvider.GetUtcNow());
             ApplyStartIdempotencyOperations(batch.StartIdempotencyOperations);
             MaterializePendingStarts(batch.StartIdempotencyOperations);
             var workerTurn = batch.OutboxRecords.Count == 0 || outbox.Count == 0
@@ -334,6 +342,8 @@ internal sealed class SqlServerWorkflowStateEngine :
     {
         ArgumentNullException.ThrowIfNull(acceptance);
         cancellationToken.ThrowIfCancellationRequested();
+        if (acceptance.Envelope.Route.Kind == InboxRouteKinds.Subscriptions)
+            return AcceptSubscriptionsAsync(acceptance, 1024, cancellationToken);
 
         lock (gate)
         {
@@ -345,7 +355,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                     StringComparison.Ordinal)
                     ? InboxAcceptanceCommitDisposition.Duplicate
                     : InboxAcceptanceCommitDisposition.Conflict;
-                return Task.FromResult(new InboxAcceptanceCommitResult(disposition, existing));
+                return Task.FromResult(new InboxAcceptanceCommitResult(disposition, CloneInboxRecord(existing)));
             }
 
             var route = CreateInboxRoute(acceptance.Envelope);
@@ -385,7 +395,7 @@ internal sealed class SqlServerWorkflowStateEngine :
             inboxRouteRevisions[route] = CurrentRouteRevision(route) + 1;
             return Task.FromResult(new InboxAcceptanceCommitResult(
                 InboxAcceptanceCommitDisposition.Accepted,
-                record));
+                CloneInboxRecord(record)));
         }
     }
 
@@ -407,69 +417,23 @@ internal sealed class SqlServerWorkflowStateEngine :
 
         lock (gate)
         {
-            var acceptance = request.Acceptance;
-            if (inbox.TryGetValue(acceptance.Envelope.EventId, out var existing))
-            {
-                var disposition = string.Equals(
-                    existing.EnvelopeFingerprint,
-                    acceptance.EnvelopeFingerprint,
-                    StringComparison.Ordinal)
-                    ? InboxAcceptanceCommitDisposition.Duplicate
-                    : InboxAcceptanceCommitDisposition.Conflict;
-                return Task.FromResult(new InboxAcceptanceCommitResult(disposition, CloneInboxRecord(existing))
-                {
-                    DefinitionFanoutTargets = LoadDefinitionFanoutTargetIds(existing.EventId)
-                });
-            }
+            var targets = summaries.Values.Where(s => s.DefinitionId.Equals(request.DefinitionId) && !IsTerminal(s.Status));
+            return Task.FromResult(subscriptions.Accept(request.Acceptance, request.MaximumTargetCount, inbox,
+                definitionFanoutTargets, inboxRouteRevisions, ref nextInboxAcceptanceSequence, targets, checkpoints.ContainsKey));
+        }
+    }
 
-            var targetIds = summaries.Values
-                .Where(snapshot => snapshot.DefinitionId.Equals(request.DefinitionId) && !IsTerminal(snapshot.Status))
-                .Select(snapshot => snapshot.InstanceId)
-                .OrderBy(instanceId => instanceId.Value)
-                .ToArray();
-            if (targetIds.Length > request.MaximumTargetCount)
-            {
-                return Task.FromResult(new InboxAcceptanceCommitResult(
-                    InboxAcceptanceCommitDisposition.FanoutLimitExceeded,
-                    null));
-            }
-
-            var root = new InboxRecord(
-                null,
-                acceptance.Envelope.EventId,
-                acceptance.EnvelopeFingerprint,
-                InboxRecordState.Received)
-            {
-                Envelope = CloneEnvelope(acceptance.Envelope),
-                AcceptedAt = acceptance.AcceptedAt
-            };
-            inbox.Add(root.EventId, root);
-
-            foreach (var instanceId in targetIds)
-            {
-                var route = InboxRouteKey.DefinitionFanoutTarget(
-                    instanceId,
-                    request.DefinitionId,
-                    EventName.Create(acceptance.Envelope.EventName),
-                    new EventContractVersion(acceptance.Envelope.EventContractVersion),
-                    acceptance.Envelope.CorrelationId);
-                definitionFanoutTargets.Add(
-                    (root.EventId, instanceId),
-                    root with
-                    {
-                        InstanceId = instanceId,
-                        Route = route,
-                        AcceptanceSequence = ++nextInboxAcceptanceSequence
-                    });
-                inboxRouteRevisions[route] = CurrentRouteRevision(route) + 1;
-            }
-
-            return Task.FromResult(new InboxAcceptanceCommitResult(
-                InboxAcceptanceCommitDisposition.Accepted,
-                CloneInboxRecord(root))
-            {
-                DefinitionFanoutTargets = targetIds
-            });
+    public Task<InboxAcceptanceCommitResult> AcceptSubscriptionsAsync(
+        InboxAcceptance acceptance, int maximumTargetCount, CancellationToken token)
+    {
+        if (acceptance.Envelope.Route.Kind != InboxRouteKinds.Subscriptions)
+            throw new ArgumentException("Expected a subscription route.", nameof(acceptance));
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumTargetCount);
+        lock (gate)
+        {
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(subscriptions.Accept(acceptance, maximumTargetCount, inbox,
+                definitionFanoutTargets, inboxRouteRevisions, ref nextInboxAcceptanceSequence, null, checkpoints.ContainsKey));
         }
     }
 
@@ -604,7 +568,7 @@ internal sealed class SqlServerWorkflowStateEngine :
             }
 
             return Task.FromResult(inbox.TryGetValue(eventId, out var record) && record.InstanceId?.Equals(instanceId) == true
-                ? Option<InboxRecord>.Some(record)
+                ? Option<InboxRecord>.Some(CloneInboxRecord(record))
                 : Option<InboxRecord>.None);
         }
     }
@@ -638,7 +602,7 @@ internal sealed class SqlServerWorkflowStateEngine :
         lock (gate)
         {
             return Task.FromResult(inbox.TryGetValue(eventId, out var record)
-                ? Option<InboxRecord>.Some(record)
+                ? Option<InboxRecord>.Some(CloneInboxRecord(record))
                 : Option<InboxRecord>.None);
         }
     }
@@ -661,7 +625,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                 .ThenBy(record => record.EventId.Value, StringComparer.Ordinal)
                 .FirstOrDefault();
             return Task.FromResult(new InboxMatchSnapshot(
-                pending,
+                pending is null ? null : CloneInboxRecord(pending),
                 request.Routes.Select(route => new InboxRouteRevision(route, CurrentRouteRevision(route))).ToArray()));
         }
     }
@@ -673,7 +637,9 @@ internal sealed class SqlServerWorkflowStateEngine :
     internal IEnumerable<Guid> PendingActivations() => outbox.Values
         .Where(row => row.State is OutboxRecordState.Pending or OutboxRecordState.Retryable or OutboxRecordState.Claimed &&
                       row.Write.WorkerInstanceId.HasValue)
-        .Select(row => row.Write.WorkerInstanceId!.Value).Distinct();
+        .Select(row => row.Write.WorkerInstanceId!.Value)
+        .Concat(definitionFanoutTargets.Values.Where(row => row.State == InboxRecordState.Received &&
+            row.Route?.Kind == InboxRouteKinds.SubscriptionTarget).Select(row => row.InstanceId!.Value)).Distinct();
 
     /// <inheritdoc />
     public Task<IReadOnlyList<InboxRecord>> ListReceivedAsync(
@@ -731,12 +697,18 @@ internal sealed class SqlServerWorkflowStateEngine :
                          let key = PendingStartKey(row)
                          where key is not null
                          select new WorkerBacklog("start", key, capabilities.Definitions.Contains(key), 1, row.AcceptedAt);
-            return pending.Concat(starts)
+            var subscribers = from row in definitionFanoutTargets.Values
+                              where row.State == InboxRecordState.Received && row.Route?.Kind == InboxRouteKinds.SubscriptionTarget
+                              let target = Targets.GetValueOrDefault(row.InstanceId!.Value)
+                              let name = target.Definition ?? "missing"
+                              let eligible = target.Eligible
+                              select new WorkerBacklog("subscription", name, eligible, 1, row.AcceptedAt);
+            return pending.Concat(starts).Concat(subscribers)
                 .GroupBy(row => (row.Lane, Key: limit == 0 ? string.Empty : row.Key, row.Eligible))
                 .Select(g => new WorkerBacklog(g.Key.Lane, g.Key.Key, g.Key.Eligible, g.LongCount(), g.Min(row => row.Oldest)))
                 .OrderBy(row => row.Oldest).ThenBy(row => row.Key, StringComparer.Ordinal)
                 .ThenBy(row => row.Lane, StringComparer.Ordinal).ThenBy(row => row.Eligible)
-                .Take(limit == 0 ? 6 : limit).ToArray();
+                .Take(limit == 0 ? 8 : limit).ToArray();
         }
     }
 
@@ -784,7 +756,9 @@ internal sealed class SqlServerWorkflowStateEngine :
 
         lock (gate)
         {
-            if (inbox.TryGetValue(eventId, out var record) && record.State == expectedState)
+            if (inbox.TryGetValue(eventId, out var record) && record.State == expectedState &&
+                !(record.Envelope?.Route.Kind is InboxRouteKinds.Subscriptions or InboxRouteKinds.DefinitionFanout &&
+                    record.Route is null))
             {
                 if (record.Envelope?.Route is
                         { Kind: InboxRouteKinds.StartOrDeliver, StartIdempotencyKey: { } startKey } &&
@@ -809,6 +783,9 @@ internal sealed class SqlServerWorkflowStateEngine :
                         inbox[pending.Key] = pending.Value with
                         {
                             State = InboxRecordState.Poisoned,
+                            Revision = pending.Value.Revision + 1,
+                            FirstFailureAt = pending.Value.FirstFailureAt ?? timeProvider.GetUtcNow(),
+                            LastFailureAt = timeProvider.GetUtcNow(),
                             PoisonCode = code,
                             PoisonDetail = detail
                         };
@@ -820,6 +797,9 @@ internal sealed class SqlServerWorkflowStateEngine :
                 inbox[eventId] = record with
                 {
                     State = InboxRecordState.Poisoned,
+                    Revision = record.Revision + 1,
+                    FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
+                    LastFailureAt = timeProvider.GetUtcNow(),
                     PoisonCode = code,
                     PoisonDetail = detail
                 };
@@ -877,6 +857,9 @@ internal sealed class SqlServerWorkflowStateEngine :
                 definitionFanoutTargets[key] = record with
                 {
                     State = InboxRecordState.Poisoned,
+                    Revision = record.Revision + 1,
+                    FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
+                    LastFailureAt = timeProvider.GetUtcNow(),
                     PoisonCode = code,
                     PoisonDetail = detail
                 };
@@ -905,6 +888,7 @@ internal sealed class SqlServerWorkflowStateEngine :
         lock (gate)
         {
             if (!inbox.TryGetValue(eventId, out var record) ||
+                record.Envelope?.Route.Kind is InboxRouteKinds.Subscriptions or InboxRouteKinds.DefinitionFanout && record.Route is null ||
                 record.State != expectedState ||
                 record.HandoffFailureCount != expectedFailureCount)
             {
@@ -917,6 +901,9 @@ internal sealed class SqlServerWorkflowStateEngine :
             {
                 State = poisoned ? InboxRecordState.Poisoned : record.State,
                 HandoffFailureCount = failureCount,
+                Revision = record.Revision + 1,
+                FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
+                LastFailureAt = timeProvider.GetUtcNow(),
                 HandoffRetryNotBefore = poisoned ? null : retryNotBefore,
                 PoisonCode = poisoned ? code : record.PoisonCode,
                 PoisonDetail = poisoned ? detail : record.PoisonDetail
@@ -991,6 +978,9 @@ internal sealed class SqlServerWorkflowStateEngine :
             {
                 State = poisoned ? InboxRecordState.Poisoned : record.State,
                 HandoffFailureCount = failureCount,
+                Revision = record.Revision + 1,
+                FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
+                LastFailureAt = timeProvider.GetUtcNow(),
                 HandoffRetryNotBefore = poisoned ? null : retryNotBefore,
                 PoisonCode = poisoned ? code : record.PoisonCode,
                 PoisonDetail = poisoned ? detail : record.PoisonDetail
@@ -1281,7 +1271,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                 summaries.Values
                     .Where(snapshot => definitionId is null || snapshot.DefinitionId.Equals(definitionId))
                     .Where(snapshot => snapshot.ActiveWaits.Any(wait =>
-                        string.Equals(wait.EventName, eventName.Value, StringComparison.Ordinal) &&
+                        wait.Subscription is null && string.Equals(wait.EventName, eventName.Value, StringComparison.Ordinal) &&
                         wait.CorrelationId.Equals(correlationId)))
                     .Select(CloneSnapshot)
                     .ToArray());
@@ -1307,7 +1297,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                 summaries.Values
                     .Where(snapshot => definitionId is null || snapshot.DefinitionId.Equals(definitionId))
                     .Where(snapshot => snapshot.ActiveWaits.Any(wait =>
-                        string.Equals(wait.EventName, eventName.Value, StringComparison.Ordinal) &&
+                        wait.Subscription is null && string.Equals(wait.EventName, eventName.Value, StringComparison.Ordinal) &&
                         wait.EventContractVersion == eventContractVersion.Value &&
                         wait.CorrelationId.Equals(correlationId)))
                     .Select(CloneSnapshot)
@@ -1624,6 +1614,9 @@ internal sealed class SqlServerWorkflowStateEngine :
                 {
                     definitionFanoutTargets[(operation.EventId, fanoutTarget)] = fanoutRecord with
                     {
+                        MatchedWaitId = fanoutRecord.MatchedWaitId ?? operation.MatchedWaitId,
+                        MatchedWaitSequence = fanoutRecord.MatchedWaitSequence ?? operation.MatchedWaitSequence,
+                        Revision = fanoutRecord.Revision + 1,
                         State = fanoutRecord.State == InboxRecordState.Applied
                             ? fanoutRecord.State
                             : operation.State
@@ -1637,6 +1630,9 @@ internal sealed class SqlServerWorkflowStateEngine :
             {
                 inbox[operation.EventId] = existing with
                 {
+                    MatchedWaitId = existing.MatchedWaitId ?? operation.MatchedWaitId,
+                    MatchedWaitSequence = existing.MatchedWaitSequence ?? operation.MatchedWaitSequence,
+                    Revision = existing.Revision + 1,
                     State = existing.State == InboxRecordState.Applied
                         ? existing.State
                         : operation.State,
@@ -1677,7 +1673,8 @@ internal sealed class SqlServerWorkflowStateEngine :
             return false;
         }
 
-        if (string.Equals(
+        if (record.Envelope?.Route.Kind == InboxRouteKinds.Subscriptions && record.Route is null ||
+            string.Equals(
                 record.Envelope?.Route.Kind,
                 InboxRouteKinds.DefinitionFanout,
                 StringComparison.Ordinal))
@@ -1714,6 +1711,9 @@ internal sealed class SqlServerWorkflowStateEngine :
                 inbox[record.EventId] = record with
                 {
                     State = InboxRecordState.Poisoned,
+                    Revision = record.Revision + 1,
+                    FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
+                    LastFailureAt = timeProvider.GetUtcNow(),
                     PoisonCode = operation.Code,
                     PoisonDetail = operation.Detail
                 };
@@ -1740,10 +1740,8 @@ internal sealed class SqlServerWorkflowStateEngine :
 
     private IEnumerable<InboxRecord> DeliveryRecords() =>
         inbox.Values
-            .Where(record => !string.Equals(
-                record.Envelope?.Route.Kind,
-                InboxRouteKinds.DefinitionFanout,
-                StringComparison.Ordinal))
+            .Where(record => record.Envelope?.Route.Kind != InboxRouteKinds.DefinitionFanout &&
+                !(record.Envelope?.Route.Kind == InboxRouteKinds.Subscriptions && record.Route is null))
             .Concat(definitionFanoutTargets.Values);
 
     private IReadOnlyList<InstanceId> LoadDefinitionFanoutTargetIds(EventId eventId) =>
@@ -1990,7 +1988,7 @@ internal sealed class SqlServerWorkflowStateEngine :
     private static WorkflowProjectionActiveWaitSnapshot CloneActiveWait(
         WorkflowProjectionActiveWaitSnapshot snapshot)
     {
-        return snapshot with { };
+        return snapshot with { Subscription = WorkflowWriteSet.Detach(snapshot.Subscription) };
     }
 
     private static OutboxWrite CloneOutboxWrite(OutboxWrite record)
@@ -2014,7 +2012,7 @@ internal sealed class SqlServerWorkflowStateEngine :
             CreatedAt = state.CreatedAt,
             UpdatedAt = state.UpdatedAt,
             ActiveTimers = state.ActiveTimers.Select(timer => timer with { }).ToArray(),
-            ActiveWaits = state.ActiveWaits.Select(wait => wait with { }).ToArray(),
+            ActiveWaits = state.ActiveWaits.Select(wait => wait with { Subscription = WorkflowWriteSet.Detach(wait.Subscription) }).ToArray(),
             ActiveResourceTickets = state.ActiveResourceTickets.Select(ticket => ticket with { }).ToArray(),
             PendingResumes = state.PendingResumes.Select(pending => pending with
             {

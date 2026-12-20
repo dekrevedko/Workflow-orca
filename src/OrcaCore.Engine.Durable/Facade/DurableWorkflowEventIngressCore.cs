@@ -69,6 +69,8 @@ internal sealed class DurableWorkflowEventIngressCore(
                 direct.InstanceId, inboundEvent.EventContract, normalized, cancellationToken).ConfigureAwait(false),
             WorkflowEventRoute.Correlation correlation => await AcceptByCorrelationAsync(
                 correlation.DefinitionId, inboundEvent.EventContract, normalized, cancellationToken).ConfigureAwait(false),
+            WorkflowEventRoute.Subscriptions => await AcceptSubscriptionsAsync(
+                inboundEvent, normalized, cancellationToken).ConfigureAwait(false),
             WorkflowEventRoute.DefinitionFanout fanout => await AcceptDefinitionFanoutAsync(
                 fanout.DefinitionId,
                 inboundEvent.EventContract,
@@ -114,6 +116,21 @@ internal sealed class DurableWorkflowEventIngressCore(
         return ownership;
     }
 
+    private async ValueTask<WorkflowEventAcceptanceResult> AcceptSubscriptionsAsync(
+        WorkflowInboundEvent inbound, NormalizedDurableInboundEvent normalized, CancellationToken token)
+    {
+        var store = inboxStore as ISubscriptionInbox ??
+            throw new NotSupportedException("The provider does not support subscriptions.");
+        var commit = await store.AcceptSubscriptionsAsync(
+            new InboxAcceptance(normalized.Envelope, normalized.Fingerprint, runtime.UtcNow),
+            MaximumDefinitionFanoutTargets, token).ConfigureAwait(false);
+        var result = MapCommit(commit);
+        if (result is WorkflowEventAcceptanceResult.Accepted or WorkflowEventAcceptanceResult.Duplicate)
+            await TryDeliverOwnedAsync(() => TryDeliverPreviouslyAcceptedAsync(
+                inbound, normalized.Envelope, normalized.Envelope.CorrelationId, token)).ConfigureAwait(false);
+        return result;
+    }
+
     private async ValueTask<WorkflowEventAcceptanceResult> AcceptDefinitionFanoutAsync(
         DefinitionId definitionId,
         WorkflowEventContract eventContract,
@@ -132,11 +149,11 @@ internal sealed class DurableWorkflowEventIngressCore(
         var ownership = MapCommit(commit);
         if (ownership is WorkflowEventAcceptanceResult.Accepted or WorkflowEventAcceptanceResult.Duplicate)
         {
-            await TryDeliverOwnedAsync(() => TryDeliverFanoutTargetsAsync(
-                commit.DefinitionFanoutTargets,
+            await TryDeliverOwnedAsync(async () => await TryDeliverFanoutTargetsAsync(
+                await inboxStore.ListDefinitionFanoutTargetsAsync(normalized.Envelope.EventId, cancellationToken).ConfigureAwait(false),
                 eventContract,
                 normalized.Envelope.CorrelationId,
-                cancellationToken)).ConfigureAwait(false);
+                cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
         }
 
         return ownership;
@@ -161,6 +178,8 @@ internal sealed class DurableWorkflowEventIngressCore(
 
         if (matches.Count > 1)
         {
+            var prior = await inboxStore.GetByEventIdAsync(normalized.Envelope.EventId, cancellationToken).ConfigureAwait(false);
+            if (prior.HasValue) return ClassifyExisting(prior.Value, normalized.Fingerprint);
             throw DurableContractAdapter.AmbiguousWait(
                 definitionId, eventContract, normalized.Envelope.CorrelationId);
         }
@@ -176,17 +195,9 @@ internal sealed class DurableWorkflowEventIngressCore(
         CancellationToken cancellationToken)
     {
         var projected = await projectionStore.GetAsync(instanceId, cancellationToken).ConfigureAwait(false);
-        if (!projected.HasValue)
-        {
-            return new WorkflowEventAcceptanceResult.Rejected(
-                new WorkflowEventAcceptanceRejection.DirectInstanceNotFound());
-        }
-
-        if (IsTerminal(projected.Value.Status))
-        {
-            return new WorkflowEventAcceptanceResult.Rejected(
-                new WorkflowEventAcceptanceRejection.DirectInstanceTerminal());
-        }
+        if (!projected.HasValue || IsTerminal(projected.Value.Status))
+            // A previous owner can have accepted and finished during the projection read.
+            return await PersistAcceptanceAsync(normalized, cancellationToken).ConfigureAwait(false);
 
         return await AcceptAndTryDeliverAsync(
             projected.Value, eventContract, normalized, cancellationToken).ConfigureAwait(false);
@@ -206,7 +217,7 @@ internal sealed class DurableWorkflowEventIngressCore(
         }
 
         if (!snapshot.ActiveWaits.Any(wait =>
-                string.Equals(wait.EventName, eventContract.EventName.Value, StringComparison.Ordinal) &&
+                wait.Subscription is null && string.Equals(wait.EventName, eventContract.EventName.Value, StringComparison.Ordinal) &&
                 wait.EventContractVersion == eventContract.Version.Value &&
                 wait.CorrelationId.Equals(normalized.Envelope.CorrelationId)))
         {
@@ -241,9 +252,11 @@ internal sealed class DurableWorkflowEventIngressCore(
         WorkflowProjectionSnapshot snapshot,
         WorkflowEventContract eventContract,
         CorrelationId correlationId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DurableSubscription? subscription = null)
     {
         var match = await inboxStore.GetMatchSnapshotAsync(
+            subscription is not null ? new InboxMatchRequest(snapshot.InstanceId, snapshot.DefinitionId, subscription.Name) :
             new InboxMatchRequest(
                 snapshot.InstanceId,
                 snapshot.DefinitionId,
@@ -251,7 +264,10 @@ internal sealed class DurableWorkflowEventIngressCore(
                 eventContract.Version,
                 correlationId),
             cancellationToken).ConfigureAwait(false);
-        if (match.PendingEvent?.Envelope is not { } pendingEnvelope)
+        if (match.PendingEvent?.Envelope is not { } pendingEnvelope ||
+            match.PendingEvent.HandoffRetryNotBefore > runtime.UtcNow ||
+            subscription is not null && (match.PendingEvent.BindingDigest != subscription.BindingDigest ||
+                match.PendingEvent.Route?.Kind != InboxRouteKinds.SubscriptionTarget || !subscription.Matches(pendingEnvelope)))
         {
             return;
         }
@@ -300,16 +316,25 @@ internal sealed class DurableWorkflowEventIngressCore(
 
                 break;
             }
+            case WorkflowEventRoute.Subscriptions:
             case WorkflowEventRoute.DefinitionFanout:
             {
                 var targets = await inboxStore.ListDefinitionFanoutTargetsAsync(
                     inboundEvent.EventId,
                     cancellationToken).ConfigureAwait(false);
                 await TryDeliverFanoutTargetsAsync(
-                    targets.Select(record => record.InstanceId!).ToArray(),
+                    targets,
                     inboundEvent.EventContract,
                     correlationId,
                     cancellationToken).ConfigureAwait(false);
+                if (inboundEvent.Route is WorkflowEventRoute.Subscriptions { ReplyDefinitionId: { } reply })
+                {
+                    var matches = await projectionStore.FindActiveWaitsAsync(reply, inboundEvent.EventContract.EventName,
+                        inboundEvent.EventContract.Version, correlationId, cancellationToken).ConfigureAwait(false);
+                    if (matches.Count == 1)
+                        await TryDeliverPendingAsync(matches[0], inboundEvent.EventContract, correlationId, cancellationToken)
+                            .ConfigureAwait(false);
+                }
                 return;
             }
             default:
@@ -321,7 +346,7 @@ internal sealed class DurableWorkflowEventIngressCore(
         }
 
         if (target is not null && target.ActiveWaits.Any(wait =>
-                string.Equals(wait.EventName, inboundEvent.EventContract.EventName.Value, StringComparison.Ordinal) &&
+                wait.Subscription is null && string.Equals(wait.EventName, inboundEvent.EventContract.EventName.Value, StringComparison.Ordinal) &&
                 wait.EventContractVersion == inboundEvent.EventContract.Version.Value &&
                 wait.CorrelationId.Equals(correlationId)))
         {
@@ -334,19 +359,25 @@ internal sealed class DurableWorkflowEventIngressCore(
     }
 
     private async ValueTask TryDeliverFanoutTargetsAsync(
-        IReadOnlyList<InstanceId> targetIds,
+        IReadOnlyList<InboxRecord> targets,
         WorkflowEventContract eventContract,
         CorrelationId correlationId,
         CancellationToken cancellationToken)
     {
-        foreach (var targetId in targetIds)
+        foreach (var target in targets)
         {
+            if (target.State != InboxRecordState.Received || target.InstanceId is not { } targetId) continue;
             var projected = await projectionStore.GetAsync(targetId, cancellationToken).ConfigureAwait(false);
-            if (!projected.HasValue || IsTerminal(projected.Value.Status) ||
-                !projected.Value.ActiveWaits.Any(wait =>
-                    string.Equals(wait.EventName, eventContract.EventName.Value, StringComparison.Ordinal) &&
-                    wait.EventContractVersion == eventContract.Version.Value &&
-                    wait.CorrelationId.Equals(correlationId)))
+            if (!projected.HasValue || IsTerminal(projected.Value.Status)) continue;
+            var active = projected.Value.ActiveWaits.FirstOrDefault(wait => wait.Subscription is { } shared
+                ? target.Route?.Kind == InboxRouteKinds.SubscriptionTarget &&
+                  shared.BindingDigest == target.BindingDigest &&
+                  (shared.Correlation is null || shared.Correlation == correlationId.Value) &&
+                  shared.Members.Any(m => m.EventName == eventContract.EventName.Value && m.Version == eventContract.Version.Value)
+                : target.Route?.Kind == InboxRouteKinds.DefinitionFanoutTarget &&
+                  wait.EventName == eventContract.EventName.Value && wait.EventContractVersion == eventContract.Version.Value &&
+                  wait.CorrelationId.Equals(correlationId));
+            if (active is null)
             {
                 continue;
             }
@@ -355,7 +386,7 @@ internal sealed class DurableWorkflowEventIngressCore(
                 projected.Value,
                 eventContract,
                 correlationId,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken, active.Subscription).ConfigureAwait(false);
         }
     }
 

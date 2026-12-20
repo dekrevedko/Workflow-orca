@@ -40,6 +40,9 @@ internal interface IWorkflowInstance
 
     void SignalCancellation();
 
+    Task<EphemeralWorkflowInstanceSnapshot?> MatchSubscriptionAsync(DateTimeOffset now,
+        CancellationToken cancellationToken) => Task.FromResult<EphemeralWorkflowInstanceSnapshot?>(null);
+
     EphemeralWorkflowInstanceSnapshot ToSnapshot();
 
     EphemeralWorkflowInstanceSnapshot GetPublishedSnapshot();

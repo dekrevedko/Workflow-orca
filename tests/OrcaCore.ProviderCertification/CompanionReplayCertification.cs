@@ -133,7 +133,7 @@ public static class CompanionReplayCertification
         Assert.Equal(oldTicket, Assert.Single(release.ReleasedTickets));
         Assert.Equal(confirmation, release.ConfirmationId);
         await DriveUntilAsync(next, instance, async () => jobs.Created.Count == 2 &&
-            (await reopened.GetSnapshotAsync(token)).ActiveWaits.Any(wait => wait.CorrelationId.Equals(CorrelationId.Create(jobs.Created[1].Uid))),
+            (await reopened.GetSnapshotAsync(token)).ActiveWaits.Any(wait => wait.CorrelationId?.Equals(CorrelationId.Create(jobs.Created[1].Uid)) == true),
             token);
 
         Assert.Equal(3, jobs.Attempts.Count);

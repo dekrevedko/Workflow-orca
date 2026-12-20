@@ -72,6 +72,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
                     from orcacore_inbox
                     where state = @state and acceptance_sequence > @after {retry}
                       and route_kind is distinct from @fanout
+                      and (route_kind is distinct from 'subscriptions' or route_definition_id is not null)
                     {pending}
                     union all
                     select event_id, instance_id, handoff_retry_not_before, acceptance_sequence
@@ -241,6 +242,13 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
                 from orcacore_outbox
                 where state in ('Pending','Retryable') and worker_writer_key is not null
                 union all
+                select 'subscription', coalesce(a.worker_definition, 'missing'),
+                       coalesce(({CanExecuteSql}), false), r.accepted_at
+                from orcacore_inbox_fanout_targets t
+                join orcacore_inbox r on r.acceptance_sequence = t.root_sequence
+                left join orcacore_instance_authority a on a.instance_id = t.instance_id
+                where t.state = 'Received' and t.subscription_name is not null
+                union all
                 select 'continue', coalesce(a.worker_definition, 'missing'), coalesce(({CanExecuteSql}), false), o.enqueued_at
                 from orcacore_outbox o
                 left join orcacore_instance_authority a on a.instance_id = o.worker_instance_id
@@ -254,7 +262,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
         command.Parameters.AddWithValue("definitions", capabilities.Definitions.ToArray());
         command.Parameters.AddWithValue("writers", capabilities.Writers.ToArray());
         command.Parameters.AddWithValue("aggregate", limit == 0);
-        command.Parameters.AddWithValue("limit", limit == 0 ? 6 : limit);
+        command.Parameters.AddWithValue("limit", limit == 0 ? 8 : limit);
         var groups = new List<WorkerBacklog>();
         await using (var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false))
             while (await reader.ReadAsync(token).ConfigureAwait(false))

@@ -46,12 +46,22 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         }
 
         TState state = default!;
+        DurableSubscription[]? resolved = null;
         Exception? failure = null;
         try
         {
             state = await SelectAsync(context, execution,
                 () => (TState)CoreWorkflowValueCodec.Detach(instruction.CreateInitialState<TState>(input), typeof(TState))!,
                 cancellationToken).ConfigureAwait(false);
+            if (plan.Subscriptions.Count != 0)
+            {
+                resolved = await SelectAsync(context, execution, () => plan.Subscriptions.Select(s =>
+                    new DurableSubscription(s.Name.Value, s.Resolve(state)?.Value, s.BindingDigest,
+                        s.Contracts.Select(member => new DurableSubscriptionMember(
+                            member.EventName.Value, member.Version.Value, WorkflowWireSchema.Digest(member.BoundPayloadType),
+                            global::OrcaCore.Internal.ResumedPayloadBinding.For(member))).ToArray())).ToArray(),
+                    cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (Exception error) when (error is not (OutOfMemoryException or StackOverflowException or AccessViolationException
             or SelectorStopped or SelectorObservationFailed) && !cancellationToken.IsCancellationRequested)
@@ -67,7 +77,20 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         }
         if (failure is null)
         {
-            return new InitializationResult(MoveTo(execution, fiber, RequiredNext(instruction)), state, ownedObligations, null);
+            var initialized = MoveTo(execution, fiber, RequiredNext(instruction));
+            if (resolved is not null)
+            {
+                // Commit selector output before any authored work. A crash after
+                // this point reloads these keys, including across ContinueAsNew.
+                var committed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
+                    new DurableYieldCommand(CommandId.New(), context.InstanceId, now,
+                        $"{instruction.Path}:subscriptions", BuildEnvelope(context, initialized, state, ownedObligations,
+                            activation: resolved)) { ExpectedStreamVersion = currentVersion },
+                    cancellationToken)).ConfigureAwait(false);
+                return new InitializationResult(null, default!, ownedObligations,
+                    committed.Outcome == DurableCommandOutcome.Committed ? DurableSegmentResult.PolicyBoundary : Conflict(committed));
+            }
+            return new InitializationResult(initialized, state, ownedObligations, null);
         }
 
         var failed = await context.ObserveCommitAsync(context.Processor.ProcessAsync(

@@ -64,7 +64,7 @@ public sealed class EventEnvelopeContractTests
             typeof(ReadOnlyMemory<byte>), typeof(EventId));
         constructors[2].GetParameters().Select(parameter => parameter.ParameterType).Should().Equal(
             typeof(EventId), typeof(WorkflowEventContract), typeof(CorrelationId), typeof(DateTimeOffset),
-            typeof(ReadOnlyMemory<byte>), typeof(EventId), typeof(string), typeof(bool), typeof(string));
+            typeof(ReadOnlyMemory<byte>), typeof(EventId), typeof(string), typeof(bool), typeof(string), typeof(string));
         new NullabilityInfoContext().Create(constructors[1].GetParameters()[5]).ReadState.Should().Be(NullabilityState.Nullable);
 
         typeof(EventEnvelope).GetProperties(BindingFlags.Instance | BindingFlags.Public)
@@ -76,8 +76,9 @@ public sealed class EventEnvelopeContractTests
         typeof(EventEnvelope).GetProperty(nameof(EventEnvelope.CausationEventId))!.SetMethod.Should().BeNull();
         typeof(EventEnvelope).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
             .Where(method => !method.IsSpecialName)
-            .Should().ContainSingle(method =>
-                method.Name == nameof(EventEnvelope.GetPayload) && method.IsGenericMethodDefinition);
+            .Where(method => method.Name == nameof(EventEnvelope.GetPayload) && method.IsGenericMethodDefinition)
+            .Select(method => method.GetParameters().Single().ParameterType.GetGenericTypeDefinition())
+            .Should().BeEquivalentTo([typeof(WorkflowEventContract<>), typeof(WorkflowSubscription<>)]);
     }
 
     [Fact]
