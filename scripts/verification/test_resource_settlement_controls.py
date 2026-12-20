@@ -13,6 +13,7 @@ def replace_once(source, old, new):
     return source.replace(old, new)
 
 EXECUTOR = 'src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs'
+ADMISSION = 'src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Admission.cs'
 HELPERS = 'src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Helpers.cs'
 PIPELINE = 'src/OrcaCore.Engine.Durable/Execution/DurableCommitPipeline.cs'
 UTILITIES = 'src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Utilities.cs'
@@ -72,8 +73,13 @@ def mutate(name, source):
         return replace_once(source, 'dispatchLease!.LeasePhase == "AmbiguousHeld", out dispatchClaim);',
             '(dispatchLease!.LeasePhase == "AmbiguousHeld" || context.Processor.Admissions.Count == 0), out dispatchClaim);')
     if name == 'RecoveredOriginalDeadlineRenewed':
-        return replace_once(source, 'var expiredBeforeDispatch = fiber.TimeoutDeadline is { } originalDeadline &&',
-            'if (dispatchLease is not null) fiber = fiber with { TimeoutDeadline = context.TimeProvider.GetUtcNow().AddSeconds(30) };\n                    var expiredBeforeDispatch = fiber.TimeoutDeadline is { } originalDeadline &&')
+        # Renew only the recovered attempt at its ambiguity checkpoint. Altering
+        # the seed dispatch conflicts with the provider's admitted deadline.
+        commit = 'obligations[obligations.IndexOf(lease)] = lease with { LeasePhase = nameof(DurableLeaseObligationPhase.AmbiguousHeld) };'
+        return replace_once(source, commit,
+            'var renewed = fiber with { TimeoutDeadline = context.TimeProvider.GetUtcNow().AddSeconds(30) };\n'
+            '        execution = execution with { Fibers = new Dictionary<FiberId, FiberRecord>(execution.Fibers) { [fiber.Id] = renewed } };\n'
+            '        ' + commit)
     raise ValueError(name)
 
 def protocol(case, oracle, message):
@@ -97,7 +103,7 @@ CASES = [
     ('RecoveredHeldDispatchSkipsAmbiguity', EXECUTOR, ('FullyQualifiedName~PostgreSqlResourceSettlementProcessTests&DisplayName~False',
         'OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceSettlementProcessTests.ResourceSettlement_ProcessDeath(expired: False)', 'ControllerAsync',
         'R05.RecoveredEntryAmbiguous:', 'tests/OrcaCore.Providers.PostgreSql.Tests')),
-    ('RecoveredOriginalDeadlineRenewed', EXECUTOR, ('FullyQualifiedName~PostgreSqlResourceSettlementProcessTests&DisplayName~True',
+    ('RecoveredOriginalDeadlineRenewed', ADMISSION, ('FullyQualifiedName~PostgreSqlResourceSettlementProcessTests&DisplayName~True',
         'OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceSettlementProcessTests.ResourceSettlement_ProcessDeath(expired: True)', 'ControllerAsync',
         'R05.RecoveredOriginalDeadlineWins:', 'tests/OrcaCore.Providers.PostgreSql.Tests')),
 ]
@@ -142,7 +148,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     registry=ROOT/'verification/tla/resource-coverage/R05-runtime-inventory.json'
-    assert sha(registry.read_bytes()) == '2468ff72ef3ff587791709a415bcf1cced238006c89767e211c4238f095a2265'
+    assert sha(registry.read_bytes()) == 'aeebb20b2f4869e3a7071df651261b056901682a036d2534f74838c3c79bf767'
     for entry in (json.loads(registry.read_text(encoding='utf-8'))['sourceInputs'] + json.loads(registry.read_text(encoding='utf-8'))['bookkeepingInputs']):
         assert sha((ROOT/entry['path']).read_bytes()) == entry['sha256'], entry['path']
     originals={name:(ROOT/name).read_bytes() for name in {entry[1] for entry in CASES}}
