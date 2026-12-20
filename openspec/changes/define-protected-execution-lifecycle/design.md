@@ -1,6 +1,6 @@
 # Protected execution lifecycle
 
-**Contract candidate after design review · implementation remains gated**
+**Approved contract with [adoption record](artifacts/sync-openspec-provenance-2026-12-20.md)**
 
 ## Context
 
@@ -134,4 +134,4 @@ Drain the predecessor cohort, reconcile unresolved work, isolate old writers and
 
 ## Review boundary
 
-Decisions A–C are resolved for contract review. Task 1.4 owns adoption of the exact approved requirements. Task 1.5 separately gates implementation. No operator rollout, endurance campaign or issue closure follows from a document review.
+The maintainer approved decisions A–C and the exact contract at `22851599`. Implementation follows independent review of synchronization. No operator rollout, endurance campaign or issue closure follows from a document review.

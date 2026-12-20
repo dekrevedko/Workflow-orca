@@ -23,7 +23,7 @@ None. These obligations extend the existing durable execution model.
 
 ## Impact
 
-**Pending contract amendment.** The maintainer accepted the direction on [35274855](https://github.com/dekrevedko/Workflow-orca/commit/35274855bf0b553741b33aa2cc7d9dfd2e19a0fe) subject to corrections. This packet prepares the [design](design.md), [exact numbered amendments and authority inventory](artifacts/requirements-audit.md#proposed-numbered-amendments), three OpenSpec deltas and [verification plan](artifacts/verification.md). Contract adoption, synchronization and runtime implementation remain separate decisions.
+**Adopted contract amendment.** See the [synchronization record](artifacts/sync-openspec-provenance-2026-12-20.md). The maintainer accepted the direction on [35274855](https://github.com/dekrevedko/Workflow-orca/commit/35274855bf0b553741b33aa2cc7d9dfd2e19a0fe) subject to corrections. The reviewed packet includes the [design](design.md), [exact numbered amendments and authority inventory](artifacts/requirements-audit.md#proposed-numbered-amendments), three OpenSpec deltas and [verification plan](artifacts/verification.md). Runtime implementation follows independent review of adoption.
 
 **BREAKING for Durable deployments on adoption.** Require a new provider protocol and a drained cutover. An ordinary returned failure supplies no proof that an integration did nothing. Only an engine proof or a deployment-trusted, versioned integration can establish a clean failure. Unclassified failures can retain capacity even on the original worker. The integration contract belongs to trusted Durable hosting. No new public builder or step-result variant is proposed.
 

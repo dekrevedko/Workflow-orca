@@ -1,10 +1,10 @@
 ## 1. Design and contract review
 
-- [x] 1.1 The maintainer accepted the design direction subject to the three review corrections and authorized amendment preparation. Implementation remains blocked.
+- [x] 1.1 The maintainer accepted the design direction subject to the three review corrections and authorized amendment preparation. Authorization for implementation is recorded in task 1.5.
 - [x] 1.2 Record the [authority inventory](artifacts/requirements-audit.md#authority-inventory-for-the-amendment) and resolve [decisions A–C](design.md) on trusted evidence, blocked repair and incompatible writer protocols. Distinguish quarantine, dependent admission and rollover. Preserve all-terminal joins.
 - [x] 1.3 Prepare and independently review the [precise contract amendments](artifacts/requirements-audit.md#proposed-numbered-amendments) to CR-014a/018/019, DU-056/060, DR-014/015/038, MG-062–065, composition, provider, observability and acceptance requirements. Preserve predecessor records and distinguish existing obligations from new guarantees. See the [review dispositions](artifacts/verification.md#independent-amendment-review).
-- [ ] 1.4 After contract approval synchronize `durable-persistence-and-outbox` (1), `durable-runtime` (3) and `quality-and-verification` (1). Reconcile canonical and numbered documents, traceability and provenance through the reviewed amendment process. Revalidate the full corpus.
-- [ ] 1.5 Obtain separate authorization for implementation against that exact reviewed contract and evidence plan. Strict validation and the pending record do not authorize implementation.
+- [x] 1.4 [Synchronize after approval](artifacts/sync-openspec-provenance-2026-12-20.md) `durable-persistence-and-outbox` (1), `durable-runtime` (3) and `quality-and-verification` (1). Reconcile canonical and numbered documents, traceability and provenance through the reviewed amendment process. Revalidate the full corpus.
+- [x] 1.5 The maintainer authorized implementation of the reviewed contract and evidence plan after independent review of synchronization. Task 4.1 is reserved for RC.
 
 ## 2. Establish distinguishing tests after authorization
 

@@ -1,0 +1,134 @@
+{
+  "docs/specs/04-requirements-core-runtime.md": {
+    "Current": "3980f9f736441dcb1d22d51b04385d767f0fac25c46eb5c7d77df729028f3dfb",
+    "Original": "12ec0dc242a9326c910d613142df63f2d1a09c23f3883d44c38f036d0f7197f8",
+    "Edits": [
+      {
+        "Start": 40897,
+        "Length": 2602,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/06-requirements-durable-execution.md": {
+    "Current": "b45262709a16b56488be842ba40e1c23415f1891cf79684e2a7e433329206173",
+    "Original": "75ff63a768d6bcf8ac24ff2b5d32ea8a8c227493c6cb6e1329c5c5049b0d305b",
+    "Edits": [
+      {
+        "Start": 27796,
+        "Length": 1995,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/08-requirements-composition.md": {
+    "Current": "c034c1f2d5e2e7628c28231b376dae8ca475c47eb8d1af727c0581bd45a8fbf5",
+    "Original": "69cc2c0a11e5af3676a2e4cdd56d96ddf41bb37c280ac6e3acb429674508de68",
+    "Edits": [
+      {
+        "Start": 24183,
+        "Length": 2653,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/09-requirements-management-operations.md": {
+    "Current": "c30fc907c42e1bb20d988d465a437d8154c799ece7aebc20752287efb910afe8",
+    "Original": "82da590e260afd9e5e29df14fd87487f1b025cca79eed7a941aec88150395917",
+    "Edits": [
+      {
+        "Start": 58423,
+        "Length": 3258,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/10-provider-model-and-extensibility.md": {
+    "Current": "2b46ba3e50528a6b6973668cd1b3f4774c046ec269795c7eea774a184bdfbd27",
+    "Original": "de902c54f26a4e512909ab473f98a0ac2d7f7627510cfd0b998e3fe5e63bf87f",
+    "Edits": [
+      {
+        "Start": 39060,
+        "Length": 4013,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "042ad8f9e94291d8a813d05168e64d4259de169d7f0bb75331813e4941c8270a",
+    "Original": "7dca4b209600970391d3feb8915692a9e85ebcec984bece95a4fafded9b7cc06",
+    "Edits": [
+      {
+        "Start": 85660,
+        "Length": 3578,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/15-requirements-observability-otel.md": {
+    "Current": "51f5c74ba79f437be004be5f6675ebe8ef2d1fbd515d11d5037a98d9cbe0385a",
+    "Original": "733944357a66dfd17843a70f5a4e803ab901270458cdc502f3e54a2a456e3d59",
+    "Edits": [
+      {
+        "Start": 28623,
+        "Length": 918,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/16-requirements-durable-driver.md": {
+    "Current": "fa48590423322ada6507c37b9a2117f77f4976801176b61f11f9f9c4d6e6ddcf",
+    "Original": "195a2acb09b5bc35fa30ec8384ba92c55f1a3d8daba56f59cdcf78b2120d55c2",
+    "Edits": [
+      {
+        "Start": 70637,
+        "Length": 3807,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/17-selected-mode-capability-matrix.md": {
+    "Current": "e08eb2c8d5f41c5213d347320b213f164cd73d5d8979e8f0508fae3b29cad50f",
+    "Original": "7b2508c354f1944a21d2221d470161ad4bb24be111e7c988b100599d34b04a2f",
+    "Edits": [
+      {
+        "Start": 203148,
+        "Length": 1434,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Current": "85f8d70a7559a33b07acde079d40395aeb5583ad48099f32ff53a2e05ac79f64",
+    "Original": "dae7fed74a2d178eedc4a848bd3b1f89168f40b3f9dbc2f34f8a20402171b88e",
+    "Edits": [
+      {
+        "Start": 46457,
+        "Length": 6313,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-runtime/spec.md": {
+    "Current": "7c517dcb5c767f92472b44a3fbf317a227cf096ab9fb1f63b656c792531fe71d",
+    "Original": "bc1759abe6aec5981f7db980d03387d3a39019189fbec51dbc6867dce504e05f",
+    "Edits": [
+      {
+        "Start": 88387,
+        "Length": 11731,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/quality-and-verification/spec.md": {
+    "Current": "82ef729c2b305e59f283b1f13324a7efdb5ea10cd35ae1506737d1d37b024059",
+    "Original": "fd0b0cc7cc8a3469817502993c101816b566cff6ee6014b122bf452630287e1a",
+    "Edits": [
+      {
+        "Start": 84372,
+        "Length": 3643,
+        "Previous": ""
+      }
+    ]
+  }
+}
