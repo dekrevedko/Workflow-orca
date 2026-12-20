@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 711,
-    "physicalDeclarations": 2366,
-    "activeFiles": 555,
-    "activeDeclarations": 1678,
+    "physicalFiles": 727,
+    "physicalDeclarations": 2458,
+    "activeFiles": 571,
+    "activeDeclarations": 1770,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -2818,6 +2818,102 @@
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "compile-excluded",
       "declarations": 13
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/DagJourneyExamples.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 6
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/DeadlineRecoveryExamples.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 8
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/EnterpriseJobs.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 6
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/EventConversationExamples.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 8
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/InProcessExamples.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 6
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/JobDatabase.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/KnownContractGaps.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 20
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/LoadRecoveryExamples.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 5
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/OutboxRecoveryExamples.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 3
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/PaymentRecoveryExamples.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 11
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/RecoveryWorkers.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/ScenarioWorkers.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/SmallBusinessJobs.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 6
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/TransactionRecoveryExamples.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 9
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/WorkerReplacementTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/WorkflowExamplesTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/Stacks/ProviderStackIntegrationTests.cs",
