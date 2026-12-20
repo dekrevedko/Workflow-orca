@@ -5,6 +5,11 @@ one targeted assertion fails, adjacent cases pass, and exact source is restored.
 """
 from pathlib import Path
 import argparse, hashlib, json, os, re, subprocess, xml.etree.ElementTree as ET
+import sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from ownership_inventory import current_expectation, SUCCESSOR_SHA256
+
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--worktree', required=True)
@@ -25,7 +30,7 @@ legacy = 'ActualOldWriterBytes_ReplayMatchedTailOrMaterializedPendingWithoutInve
 retry = 'EnteredRetry_ConsumesBeforeParkingAndKeepsOperationIdentity'
 tests = repo/'tests/OrcaCore.Engine.Durable.Tests/Driver/DurableResumeMetadataTests.cs'
 code = tests.read_text(encoding='utf-8-sig').splitlines()
-fixture = json.loads((repo/'verification/tla/durable-coverage/probes/D01/expected-tests.json').read_text(encoding='utf-8-sig'))
+fixture = current_expectation('verification/tla/durable-coverage/probes/D01/expected-tests.json', repo)
 if fixture['schemaVersion']!=1 or fixture['expectedCount']!=51 or fixture['sourceTestPath']!='tests/OrcaCore.Engine.Durable.Tests/Driver/DurableResumeMetadataTests.cs': raise RuntimeError('Unknown reviewed test inventory.')
 required_names = set(fixture['names'])
 if len(required_names) != len(fixture['names']) or len(required_names) != 51 or hashlib.sha256(tests.read_text(encoding='utf-8-sig').encode()).hexdigest() != fixture['sourceTestSha256']:
@@ -146,5 +151,5 @@ for name,path,before,after,target,assertion in controls:
     print(name+' reached its intended assertion with adjacent passes.',flush=True)
 records.append(run('positive-restored','FullyQualifiedName~DurableResumeMetadataTests'))
 if git('status','--porcelain') or git('rev-parse','HEAD')!=source: raise RuntimeError('Control source changed.')
-(output/'qualification.json').write_text(json.dumps(dict(status='passed',sourceRevision=source,sourceTree=git('rev-parse','HEAD^{tree}'),controlCount=8,records=records),indent=2)+'\n',encoding='utf-8')
+(output/'qualification.json').write_text(json.dumps(dict(status='passed',sourceRevision=source,successorSha256=SUCCESSOR_SHA256,sourceTree=git('rev-parse','HEAD^{tree}'),controlCount=8,records=records),indent=2)+'\n',encoding='utf-8')
 print('All eight actual source controls and both exact51-case positives qualified.')

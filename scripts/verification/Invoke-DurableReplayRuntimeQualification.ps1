@@ -43,7 +43,7 @@ foreach ($suite in $registry.suites) {
     $commands+=[ordered]@{suite=$suite.id;stage='test';arguments=$arguments;nativeExit=$code}
     $summary=Assert-EphemeralTrx (Join-Path $directory 'runtime.trx') ([string[]]$expectation.names) $code
     if($summary.total -ne $suite.count -or $summary.extraPassed -ne 0){throw 'Exact suite count required; extra passing rows are not accepted'}
-    $results+=[ordered]@{id=$suite.id;passed=$summary.passed;expectation=$suite.expectation;successorSha256=$expectation.successorSha256;successorSha256=$expectation.successorSha256;expectationSha256=(Get-FileHash (Join-Path $repo $suite.expectation)).Hash.ToLowerInvariant();trxSha256=(Get-FileHash (Join-Path $directory 'runtime.trx')).Hash.ToLowerInvariant()}
+    $results+=[ordered]@{id=$suite.id;passed=$summary.passed;expectation=$suite.expectation;successorSha256=$expectation.successorSha256;expectationSha256=(Get-FileHash (Join-Path $repo $suite.expectation)).Hash.ToLowerInvariant();trxSha256=(Get-FileHash (Join-Path $directory 'runtime.trx')).Hash.ToLowerInvariant()}
     Write-Output "$($suite.id) passed its exact$($suite.count) names, with no skipped/empty credit."
 }
 if ((Assert-EphemeralRepositoryClean $repo) -cne $revision) { throw 'Frozen qualification source changed.' }
