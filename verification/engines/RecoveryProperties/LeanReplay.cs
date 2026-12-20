@@ -87,7 +87,8 @@ internal sealed class LeanReplay(Process process)
         var step = Array.IndexOf(codes, 8);
         await RejectAsync(2, 2, [.. codes[..step], .. codes[(step + 1)..]]);
         await RejectAsync(2, 2, [.. codes[..step], 8, .. codes[step..]]);
-        await RejectAsync(2, 2, [.. codes[..(step - 1)], 8, 7, .. codes[(step + 1)..]]);
+        await RejectAsync(2, 2, [.. codes[..(step - 1)], .. codes[step..]]);
+        await RejectAsync(2, 2, [.. codes[..(step - 1)], 8, codes[step - 1], .. codes[(step + 1)..]]);
         // A delayed writer still holds the version just before the business step.
         // Reusing the captured event must fail without changing the journal.
         var losing = new ProviderCommitBatch
