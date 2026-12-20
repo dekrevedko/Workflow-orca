@@ -162,7 +162,14 @@ internal sealed class SqlServerStateDocumentStore
         var projection = outboxOnly ? "json_query([payload_json], 'strict $.outbox')" : "[payload_json]";
         command.CommandText = $"select {projection} from {quotedSchema}.[{StateTable}]{lockHint} where [state_key] = @key;";
         command.Parameters.Add(new SqlParameter("@key", SqlDbType.NVarChar, StateKeyMaxLength) { Value = stateKey });
-        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+        // Stream large state documents once. Buffering the entire nvarchar(max) value in
+        // SqlClient can repeatedly process earlier packets while the workflow lock is held.
+        await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess |
+            CommandBehavior.SingleRow, cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ||
+            await reader.IsDBNullAsync(0, cancellationToken).ConfigureAwait(false)) return null;
+        using var text = reader.GetTextReader(0);
+        return await text.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
     }
 
     internal async Task SavePayloadAsync(

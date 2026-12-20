@@ -1,7 +1,8 @@
 using OrcaCore.Abstractions.Durable;
-using OrcaCore.Core.Internal;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
-namespace OrcaCore.Engine.Durable.Execution;
+namespace OrcaCore.Abstractions.Providers;
 
 internal static class DurableEventEnvelopeFingerprint
 {
@@ -43,7 +44,7 @@ internal static class DurableEventEnvelopeFingerprint
         }
         ArgumentNullException.ThrowIfNull(correlationId);
 
-        var normalized = CoreWorkflowValueCodec.Serialize(
+        var normalized = JsonSerializer.SerializeToUtf8Bytes(
             new NormalizedEnvelope(
                 eventName,
                 eventContractVersion,
@@ -55,11 +56,11 @@ internal static class DurableEventEnvelopeFingerprint
                 payloadContentType,
                 payload,
                 payloadSchemaDigest),
-            typeof(NormalizedEnvelope));
+            EnvelopeProofJson.Default.NormalizedEnvelope);
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(normalized));
     }
 
-    private sealed record NormalizedEnvelope(
+    internal sealed record NormalizedEnvelope(
         string EventName,
         int EventContractVersion,
         string? EventId,
@@ -86,7 +87,7 @@ internal static class DurableEventEnvelopeFingerprint
             route.WorkflowInputSchemaDigest);
     }
 
-    private sealed record NormalizedRoute(
+    internal sealed record NormalizedRoute(
         string Kind,
         Guid? InstanceId,
         Guid? DefinitionId,
@@ -96,3 +97,6 @@ internal static class DurableEventEnvelopeFingerprint
         byte[]? WorkflowInputPayload,
         string? WorkflowInputSchemaDigest);
 }
+
+[JsonSerializable(typeof(DurableEventEnvelopeFingerprint.NormalizedEnvelope))]
+internal sealed partial class EnvelopeProofJson : JsonSerializerContext;

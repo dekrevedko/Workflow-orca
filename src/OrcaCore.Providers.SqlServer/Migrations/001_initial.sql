@@ -10,7 +10,11 @@ begin
         constraint [pk_orcacore_provider_state] primary key ([state_key]),
         constraint [ck_orcacore_provider_state_revision] check ([state_revision] >= 0),
         constraint [ck_orcacore_provider_state_payload_format] check ([payload_format] = 2),
-        constraint [ck_orcacore_provider_state_payload_json] check (isjson([payload_json]) = 1)
+        constraint [ck_orcacore_provider_state_payload_json] check (isjson([payload_json]) = 1),
+        constraint [ck_orcacore_recovery_v1] check ([state_key] <> N'workflow' or
+            (json_query([payload_json], '$.recovery.episodes') is not null and
+             json_query([payload_json], '$.recovery.receipts') is not null and
+             json_query([payload_json], '$.recovery.audit') is not null))
     );
 end;
 

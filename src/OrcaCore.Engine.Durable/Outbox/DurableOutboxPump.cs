@@ -112,6 +112,13 @@ internal sealed class DurableOutboxPump(
                             .ConfigureAwait(false)
                         : new OutboxDispatchOutcome(
                             await dispatcher.DispatchAsync(record, cancellationToken).ConfigureAwait(false));
+                    if (outcome.ReleaseOnly)
+                    {
+                        // The send gate denied a stale or unsafe claim. It may already
+                        // have settled the row. Never turn a refusal into a failure.
+                        await SettleAsync(record, null).ConfigureAwait(false);
+                        continue;
+                    }
                     if (outcome.Result == DispatchResult.PermanentFailure && outcome.FailureCode is null && record.Kind == DurableLifecycleOutbox.Kind)
                         outcome = outcome with { FailureCode = DurableLifecycleOutbox.PermanentFailureCode, FailureDetail = outcome.FailureDetail ?? DurableLifecycleOutbox.PermanentFailureDetail };
                     var result = outcome.Result;
@@ -139,7 +146,7 @@ internal sealed class DurableOutboxPump(
                         record,
                         result,
                         dispatchStopwatch.Elapsed,
-                        null,
+                        workflowEventLane ? null : outcome.AdapterException,
                         cancellationToken)
                         .ConfigureAwait(false);
                     if (await SettleAsync(record, outcome).ConfigureAwait(false)) dispatched++;
@@ -153,16 +160,20 @@ internal sealed class DurableOutboxPump(
                     dispatchActivity?.SetTag(
                         OrcaCoreDiagnostics.OutboxResultKey,
                         OrcaCoreDiagnostics.RetryableDispatchResult);
-                    dispatchActivity?.SetStatus(ActivityStatusCode.Error, ex.Message);
-                    dispatchActivity?.AddException(ex);
+                    dispatchActivity?.SetStatus(ActivityStatusCode.Error, workflowEventLane ? ex.GetType().Name : ex.Message);
+                    if (!workflowEventLane) dispatchActivity?.AddException(ex);
                     await ObserveDispatchCompletedAsync(
                         record,
                         DispatchResult.RetryableFailure,
                         dispatchStopwatch.Elapsed,
-                        ex,
+                        workflowEventLane ? null : ex,
                         CancellationToken.None)
                         .ConfigureAwait(false);
-                    await SettleAsync(record, new OutboxDispatchOutcome(DispatchResult.RetryableFailure)).ConfigureAwait(false);
+                    // Only the adapter call itself can consume the external failure
+                    // budget. Cancellations and errors resolving a writer or entering
+                    // the send gate release that claim without recording a failure.
+                    await SettleAsync(record, workflowEventLane ? null :
+                        new OutboxDispatchOutcome(DispatchResult.RetryableFailure)).ConfigureAwait(false);
                 }
             }
         }

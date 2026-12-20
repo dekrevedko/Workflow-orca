@@ -346,16 +346,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 ConsumedResumeWaitIds = retire ? ConsumedWaitIds(consumedWaitId) : [],
                                 OutboxRecords =
                                 [
-                                    new OutboxWrite(
-                                        OutboxRecordId.New(),
-                                        OutboxKinds.WorkflowEvent,
-                                        DurableWorkflowOutboundEventCodec.Encode(outbound))
-                                    {
-                                        WorkerEnqueuedAt = now,
-                                        WorkerWriterKey = context.Processor.Definitions?.Contracts is null ? null :
-                                            WorkerCapabilities.WriterKey(outbound.EventName, outbound.EventContractVersion,
-                                                outbound.WireSchemaDigest!)
-                                    }
+                                    DurableWorkflowOutboundEventCodec.Publication(outbound, context.Processor.Definitions)
                                 ]
                             },
                             CancellationToken.None)).ConfigureAwait(false);

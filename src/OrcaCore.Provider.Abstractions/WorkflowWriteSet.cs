@@ -75,6 +75,9 @@ internal static class WorkflowWriteSet
     internal static bool TargetsOnlyStream(ProviderCommitBatch batch)
     {
         var id = batch.StreamId.InstanceId;
+        if (batch.InboxOperations.Count > 1 &&
+            batch.InboxOperations.Select(item => item.EventId).Distinct().Count() != batch.InboxOperations.Count)
+            return false;
         if (batch.WaitContract is { } contract)
         {
             contract.Validate();

@@ -685,13 +685,13 @@ public sealed class DurableRecoveryTests
 
         snapshot.Status.Should().Be(WorkflowInstanceStatus.Waiting,
             "parked version binding remains a nonterminal operational wait on the application surface");
-        poisoned.Value.State.Should().Be(InboxRecordState.Poisoned);
-        poisoned.Value.PoisonCode.Should().Be("definition-binding-unavailable");
+        poisoned.Value.State.Should().Be(InboxRecordState.Applied);
+        poisoned.Value.PoisonCode.Should().BeNull();
         events.OfType<WorkflowResumeConsumedEvent>().Should().BeEmpty();
     }
 
     [Fact]
-    public async Task VersionBindingInboxPoisonFailure_RemainsRetryableInsteadOfBeingDispatched()
+    public async Task VersionBindingParkReadFailure_RetriesContinuationWithoutReopeningAppliedInbox()
     {
         var clock = new Clock(DateTimeOffset.Parse("2026-08-06T13:00:00Z"));
         var store = new InMemoryWorkflowProvider();
@@ -736,7 +736,7 @@ public sealed class DurableRecoveryTests
             replacement.Processor,
             clock.TimeProvider,
             inboxStore: eventStore);
-        eventStore.FailNextPoisonWrite();
+        eventStore.FailReadAfterPark();
 
         _ = await pump.PumpOnceAsync(
             new OutboxClaimRequest(10, clock.Now, TimeSpan.FromMinutes(1)),
@@ -759,7 +759,7 @@ public sealed class DurableRecoveryTests
                 .Value.Should().Be(OutboxRecordState.Poisoned);
         }
         (await store.GetByEventIdAsync(inbound.EventId, TestContext.Current.CancellationToken))
-            .Value.PoisonCode.Should().Be("definition-binding-unavailable");
+            .Value.State.Should().Be(InboxRecordState.Applied);
     }
 
     [Fact]
@@ -1016,16 +1016,16 @@ public sealed class DurableRecoveryTests
             inner.PruneExpiredDagRunObserversAsync(maxCount, cancellationToken);
 
         private int failNextCommit;
-        private int failNextPoison;
+        private int failParkRead;
 
         internal void FailNextCommitBeforeApply(bool throwProviderFailure)
         {
             Interlocked.Exchange(ref failNextCommit, throwProviderFailure ? 2 : 1);
         }
 
-        internal void FailNextPoisonWrite()
+        internal void FailReadAfterPark()
         {
-            Interlocked.Exchange(ref failNextPoison, 1);
+            Interlocked.Exchange(ref failParkRead, 1);
         }
 
         public Task<Option<CheckpointWrite>> LoadCheckpointAsync(
@@ -1052,7 +1052,16 @@ public sealed class DurableRecoveryTests
             WorkflowStreamId streamId,
             StreamVersion afterVersion,
             CancellationToken cancellationToken) =>
-            inner.LoadTailAsync(streamId, afterVersion, cancellationToken);
+            ReadTailAsync(streamId, afterVersion, cancellationToken);
+
+        private async Task<IReadOnlyList<DurableWorkflowEvent>> ReadTailAsync(
+            WorkflowStreamId streamId, StreamVersion afterVersion, CancellationToken cancellationToken)
+        {
+            var tail = await inner.LoadTailAsync(streamId, afterVersion, cancellationToken);
+            if (tail.OfType<WorkflowParkedEvent>().Any() && Interlocked.Exchange(ref failParkRead, 0) == 1)
+                throw new InvalidOperationException("Injected failure while observing a committed park.");
+            return tail;
+        }
 
         public Task<Option<StartedWorkflowIdempotencyRecord>> GetStartedAsync(
             string idempotencyKey,
@@ -1099,9 +1108,7 @@ public sealed class DurableRecoveryTests
             string? detail,
             CancellationToken cancellationToken)
         {
-            return Interlocked.Exchange(ref failNextPoison, 0) == 1
-                ? Task.FromException(new InvalidOperationException("Injected inbox poison-write failure."))
-                : inner.MarkPoisonedAsync(eventId, expectedState, code, detail, cancellationToken);
+            return inner.MarkPoisonedAsync(eventId, expectedState, code, detail, cancellationToken);
         }
 
         public Task RecordHandoffFailureAsync(

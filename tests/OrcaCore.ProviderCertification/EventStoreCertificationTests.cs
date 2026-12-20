@@ -316,11 +316,11 @@ public abstract partial class EventStoreCertificationTests
             "definition-binding-unavailable",
             "The exact continuation binding is unavailable.",
             TestContext.Current.CancellationToken);
-        var poisoned = await fixture.InboxStore.GetByEventIdAsync(
+        var consumed = await fixture.InboxStore.GetByEventIdAsync(
             eventId,
             TestContext.Current.CancellationToken);
-        poisoned.Value.State.Should().Be(InboxRecordState.Poisoned);
-        poisoned.Value.PoisonCode.Should().Be("definition-binding-unavailable");
+        consumed.Value.State.Should().Be(InboxRecordState.Applied);
+        consumed.Value.PoisonCode.Should().BeNull();
     }
 
     [Fact]

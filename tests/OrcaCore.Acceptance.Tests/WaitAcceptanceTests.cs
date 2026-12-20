@@ -94,7 +94,7 @@ public sealed class WaitAcceptanceTests
     {
         var definition = global::OrcaCore.Workflow.Ephemeral<TestState>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(_ => new TestState())
-            .Wait(WorkflowEventContract.Create(EventName.Create("Approved"), EventContractVersion.Initial), _ => Correlation, TimeSpan.FromHours(1))
+            .Wait(WorkflowEventContract<string>.Create(EventName.Create("Approved"), EventContractVersion.Initial), _ => Correlation, TimeSpan.FromHours(1))
             .Then(context =>
             {
                 if (context.ResumedEvent is { } resumedEvent)

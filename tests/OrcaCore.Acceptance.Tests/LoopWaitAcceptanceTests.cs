@@ -19,7 +19,7 @@ public sealed class LoopWaitAcceptanceTests
                 snapshot => snapshot.Value.Iteration < 2,
                 body => body
                     .Wait(
-                        WorkflowEventContract.Create(EventName.Create("Tick"), EventContractVersion.Initial),
+                        WorkflowEventContract<string>.Create(EventName.Create("Tick"), EventContractVersion.Initial),
                         snapshot => IterationCorrelation(snapshot.Value.Iteration))
                     .Then(context =>
                     {

@@ -5,15 +5,15 @@ import json
 import re
 import uuid
 
-DIGESTS = {'PostgreSql': 'ca3846d88ffe6a7d4cb89c31f0fe5b3722201413cf528c4d9a2d5011c41883fa',
-           'SqlServer': '2c2fc8802d74529069f04842901a42e3113b858bc94b3bebce238c5bb3934bde'}
+DIGESTS = {'PostgreSql': '60079e48c19b57c0a979e08eaa777f3b0f3e7b3f203d8ccab9ab4eeb6a57878d',
+           'SqlServer': 'ca07b462d8e36ae6b85285b9b4409c5d908d29f635b016e03dc1629025ea78fd'}
 DIAGNOSTICS = {'PostgreSql': "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id.",
                'SqlServer': "Applied SQL Server migration '001_initial' has a different content digest."}
 # Independently reviewed native catalog semantics for the separately pinned 001 sources.
 # Generated SQL constraint names, namespace and unstable OIDs were normalized by the native
 # fixture; columns, constraints, ordered index membership and sequence ownership remain.
-CATALOGS = {'PostgreSql': 'db3272db3f2a983504e1e08c5e0601235606c301a75120985be43db8d9a4d960',
-            'SqlServer': '50bf59212195a5ee9ac154d054e55e848fd4ef3b06f8920fc5b751aade43dff2'}
+CATALOGS = {'PostgreSql': 'a01c662f1c88304180134ce30f7a4252710d36209df82e5b5a0387cd59e87563',
+            'SqlServer': 'f2189770b94fb46b6ca8a30959d6b89b57b52a90ad50f94587bfe1c28dfd3961'}
 
 
 def validate_work_frame(frame, sql, origin, binding, completed, require):
@@ -143,7 +143,7 @@ def validate_initialization_output(text, provider, name, require):
         schema, reference = data['schema'], data['reference']
         require(schema == reference and all(isinstance(v, list) for v in schema.values()), 'P03 native schema/reference mismatch')
         required = {'tables', 'columns', 'indexes', 'index_columns', 'identity', 'checks', 'foreign_keys'} if sql else {'tables', 'columns', 'constraints', 'indexes', 'sequences'}
-        require(set(schema) == required and len(schema['tables']) == (11 if sql else 31) and len(schema['columns']) > 40 and
+        require(set(schema) == required and len(schema['tables']) == (11 if sql else 34) and len(schema['columns']) > 40 and
                 len(schema['indexes']) >= (7 if sql else 28), 'P03 incomplete native schema')
         require(hashlib.sha256(json.dumps(schema, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == CATALOGS[provider],
                 'P03 reviewed native catalog differs')

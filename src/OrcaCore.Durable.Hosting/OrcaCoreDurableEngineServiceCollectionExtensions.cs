@@ -91,6 +91,9 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             {
                 Contracts = provider.GetRequiredService<DurableContractBindings>(),
                 Partition = copied.PartitionId.Value,
+                WorkflowEventFailureLimit = copied.WorkflowEventFailureLimit,
+                WorkflowEventDestination = WorkflowEventMessageDispatcher.DestinationOf(
+                    provider.GetService<IWorkflowEventDispatcher>()),
                 InstallCatalog = () => provider.GetRequiredService<DurableWorkflowDefinitionRegistry>()
                     .EnsureCatalogInstalled()
             });
@@ -455,6 +458,7 @@ internal sealed class OrcaCoreDurableWorkflowCatalogReadinessHostedService : IHo
     public async Task StartingAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        RecoveryRules.RequireProvider(catalog);
         await catalog.InitializeAsync(cancellationToken).ConfigureAwait(false);
         (registry as DurableWorkflowDefinitionRegistry)?.EnsureCatalogInstalled();
     }
@@ -485,8 +489,9 @@ internal sealed class DurableCallbackReadiness(IServiceProvider services) : IHos
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        await services.GetRequiredService<IWorkflowContractCatalog>().InitializeAsync(cancellationToken)
-            .ConfigureAwait(false);
+        var catalog = services.GetRequiredService<IWorkflowContractCatalog>();
+        RecoveryRules.RequireProvider(catalog);
+        await catalog.InitializeAsync(cancellationToken).ConfigureAwait(false);
         _ = services.GetRequiredService<IWorkflowEventIngress>();
     }
 

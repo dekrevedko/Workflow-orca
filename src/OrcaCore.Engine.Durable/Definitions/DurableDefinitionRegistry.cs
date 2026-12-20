@@ -16,12 +16,17 @@ internal sealed class DurableDefinitionRegistry
     private readonly ConcurrentDictionary<DurableDefinitionKey, RegisteredDefinition> definitions = [];
     internal DurableContractBindings? Contracts { get; init; }
     internal string? Partition { get; init; }
+    internal string? WorkflowEventDestination { get; init; }
+    internal int WorkflowEventFailureLimit { get; init; } = 5;
     internal global::OrcaCore.Abstractions.Providers.WorkerCapabilities? Capabilities
     {
         get
         {
             EnsureInstalled();
-            return Contracts?.Snapshot(Partition);
+            var snapshot = Contracts?.Snapshot(Partition);
+            return snapshot is null || WorkflowEventDestination is null
+                ? snapshot
+                : snapshot with { Destination = WorkflowEventDestination };
         }
     }
     private volatile Action? installCatalog;

@@ -43,6 +43,7 @@ internal sealed class DurableInboxContinuationPump(
 
             try
             {
+                using var original = new InboxFailureScope(record);
                 if (await TryApplyAsync(record, cancellationToken).ConfigureAwait(false))
                 {
                     applied++;
@@ -60,6 +61,8 @@ internal sealed class DurableInboxContinuationPump(
                 var failure = exception is InboxHandoffAttemptException { InnerException: { } inner }
                     ? inner
                     : exception;
+                var candidate = exception as InboxHandoffAttemptException;
+                using var handoff = new InboxFailureScope(failedRecord, candidate?.Target, candidate?.Wait);
                 await RecordFailureWithoutAbortingBatchAsync(failedRecord, failure, cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -248,11 +251,12 @@ internal sealed class DurableInboxContinuationPump(
         var eventName = EventName.Create(envelope.EventName);
         var eventVersion = new EventContractVersion(envelope.EventContractVersion);
         var shared = record.Route is { Kind: InboxRouteKinds.SubscriptionTarget } key ? key.EventName.Value : null;
-        if (!target.ActiveWaits.Any(wait => shared is not null
+        var candidate = target.ActiveWaits.FirstOrDefault(wait => shared is not null
                 ? wait.Subscription is { } subscription && subscription.Name == shared &&
                     subscription.BindingDigest == record.BindingDigest && subscription.Matches(envelope)
                 : wait.Subscription is null && wait.EventName == eventName.Value &&
-                    wait.EventContractVersion == eventVersion.Value && wait.CorrelationId.Equals(envelope.CorrelationId)))
+                    wait.EventContractVersion == eventVersion.Value && wait.CorrelationId.Equals(envelope.CorrelationId));
+        if (candidate is null)
         {
             return false;
         }
@@ -290,7 +294,7 @@ internal sealed class DurableInboxContinuationPump(
         }
         catch (Exception exception)
         {
-            throw new InboxHandoffAttemptException(match.PendingEvent, exception);
+            throw new InboxHandoffAttemptException(match.PendingEvent, target, candidate, exception);
         }
 
         // A busy owner, competing match or stale route revision is not a provider
@@ -305,8 +309,12 @@ internal sealed class DurableInboxContinuationPump(
     {
         switch (envelope.Route.Kind)
         {
-            case InboxRouteKinds.Direct when envelope.Route.InstanceId is { } instanceId:
+            case InboxRouteKinds.Direct:
+            case InboxRouteKinds.Correlation or InboxRouteKinds.Subscriptions
+                when record.Route?.Kind == InboxRouteKinds.Correlation && record.InstanceId is not null:
             {
+                var instanceId = record.InstanceId ?? envelope.Route.InstanceId!;
+
                 var target = await projectionStore.GetAsync(instanceId, cancellationToken).ConfigureAwait(false);
                 if (!target.HasValue)
                 {
@@ -418,9 +426,12 @@ internal sealed class DurableInboxContinuationPump(
             WorkflowInstanceStatus.TimedOut or WorkflowInstanceStatus.Cancelled or
             WorkflowInstanceStatus.Terminated;
 
-    private sealed class InboxHandoffAttemptException(InboxRecord record, Exception innerException)
+    private sealed class InboxHandoffAttemptException(InboxRecord record, WorkflowProjectionSnapshot target,
+        WorkflowProjectionActiveWaitSnapshot wait, Exception innerException)
         : Exception("The autonomous inbox handoff attempt failed.", innerException)
     {
         internal InboxRecord Record { get; } = record;
+        internal WorkflowProjectionSnapshot Target { get; } = target;
+        internal WorkflowProjectionActiveWaitSnapshot Wait { get; } = wait;
     }
 }

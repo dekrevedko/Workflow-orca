@@ -1,5 +1,7 @@
 # orcacore-public-api-v1
 assembly OrcaCore.Durable.Hosting
+type public interface OrcaCore.Durable.Hosting.IDestinationBoundWorkflowEventDispatcher interfaces [[OrcaCore.Durable.Hosting]OrcaCore.Durable.Hosting.IWorkflowEventDispatcher~]
+  property [System.Private.CoreLib]System.String! Destination { get:public abstract }
 type public interface OrcaCore.Durable.Hosting.IWorkflowEventDispatcher
   method public abstract DispatchAsync([OrcaCore]OrcaCore.WorkflowOutboundEvent! outboundEvent, [System.Private.CoreLib]System.Threading.CancellationToken cancellationToken = null) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask`1[[OrcaCore.Durable.Hosting]OrcaCore.WorkflowEventDispatchResult!] return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([0, 1])]
 type public interface OrcaCore.Durable.Hosting.IWorkflowEventIngress
@@ -9,6 +11,7 @@ type public sealed class OrcaCore.Hosting.DurableEngineHostOptions attributes [[
   ctor public .ctor()
   property [OrcaCore.Durable.Hosting]OrcaCore.Hosting.DurableResourcePoolOptions! ResourcePools { get:public; init:public }
   property [OrcaCore]OrcaCore.Hosting.StructuredExecutionHostOptions! StructuredExecution { get:public; init:public }
+  property [System.Private.CoreLib]System.Int32 WorkflowEventFailureLimit { get:public; init:public }
 type public sealed class OrcaCore.Hosting.DurableResourcePoolDefinition attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   method public static Create([OrcaCore]OrcaCore.ResourcePoolName! name, [System.Private.CoreLib]System.Int32 capacity, [System.Private.CoreLib]System.TimeSpan reviewAfter) -> [OrcaCore.Durable.Hosting]OrcaCore.Hosting.DurableResourcePoolDefinition!
   property [OrcaCore]OrcaCore.ResourcePoolName! Name { get:public }

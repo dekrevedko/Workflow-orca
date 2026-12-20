@@ -10,6 +10,7 @@ internal sealed record WorkerCapabilities(
     IReadOnlySet<string> Readers, IReadOnlySet<string> Writers)
 {
     internal string? Partition { get; init; }
+    internal string? Destination { get; init; }
 
     internal bool CanExecute(WorkerActivation activation) =>
         Executions.Contains(activation.Execution) && activation.Readers.All(Readers.Contains);

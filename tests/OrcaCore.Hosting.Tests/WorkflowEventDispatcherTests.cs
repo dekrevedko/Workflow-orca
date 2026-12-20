@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
@@ -478,7 +479,9 @@ public sealed class WorkflowEventDispatcherTests
     public async Task WriterOnlyWorkers_FilterBeforeClaimAndPreserveIdentityOnResend()
     {
         var token = TestContext.Current.CancellationToken;
-        using var shared = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        using var shared = new ServiceCollection().AddSingleton<TimeProvider>(clock)
+            .AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
         var store = shared.GetRequiredService<IWorkflowEventStore>();
         var name = EventName.Create("invoice-issued");
         var prior = WorkflowEventContract<int>.Create(name, EventContractVersion.Initial);
@@ -488,6 +491,7 @@ public sealed class WorkflowEventDispatcherTests
             var services = new ServiceCollection();
             services.AddOrcaCoreInMemoryDurableProvider();
             services.Replace(ServiceDescriptor.Singleton(store.GetType(), store));
+            services.AddSingleton<TimeProvider>(clock);
             if (dispatcher is not null) services.AddSingleton<IWorkflowEventDispatcher>(dispatcher);
             foreach (var mapping in writers) services.AddOrcaCoreEventWriter(mapping);
             services.AddOrcaCoreDurableEngine(HostOptions());
@@ -520,6 +524,9 @@ public sealed class WorkflowEventDispatcherTests
         using var sender = Worker(send, current);
         var compatible = WorkflowEventOutboxPump.ForHost(sender, send, TimeProvider.System);
         await compatible.PumpOnceAsync(request, token);
+        Assert.Equal(0, await compatible.PumpOnceAsync(request, token));
+        clock.Advance(TimeSpan.FromSeconds(1));
+        request = request with { ClaimedAt = clock.GetUtcNow() };
         await compatible.PumpOnceAsync(request, token);
         Assert.Equal(2, send.Events.Count);
         Assert.Equal(send.Events[0].EventId, send.Events[1].EventId);

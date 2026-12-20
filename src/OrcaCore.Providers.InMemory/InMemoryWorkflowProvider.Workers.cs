@@ -85,9 +85,10 @@ internal sealed partial class InMemoryWorkflowProvider : IWorkerInboxSelection, 
             capabilities.EnsureIncarnation(incarnation);
             var rows = outbox.Values.Where(r => r.State is OutboxRecordState.Pending or OutboxRecordState.Retryable)
                 .Select(r => r.Write).Where(w => w.WorkerInstanceId.HasValue || w.WorkerWriterKey is not null)
-                .Select(w => new WorkerBacklog(w.WorkerWriterKey is null ? "continue" : "publish",
+                .Select(w => new WorkerBacklog(w.WorkerWriterKey is null ? OutboxKinds.Continue : "publish",
                     w.WorkerWriterKey ?? authorities.GetValueOrDefault(w.WorkerInstanceId!.Value)?.Activation?.Definition ?? "missing",
-                    CanClaim(w, capabilities), 1, w.WorkerEnqueuedAt));
+                    CanClaim(w, capabilities) && (w.Destination is null || w.Destination == capabilities.Destination),
+                    1, w.WorkerEnqueuedAt));
             var starts = DeliveryRecords().Where(row => row.InstanceId is null && row.State == InboxRecordState.Received &&
                 row.Envelope?.Route.Kind == InboxRouteKinds.StartOrDeliver)
                 .Select(row =>

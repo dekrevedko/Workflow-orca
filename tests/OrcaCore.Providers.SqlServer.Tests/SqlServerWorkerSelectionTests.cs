@@ -75,7 +75,7 @@ public sealed class SqlServerWorkerSelectionTests(SqlServerContainerFixture data
         {
             // Populate through the provider state machine, then bulk-load this
             // synthetic population so setup costs one document write.
-            var engine = new SqlServerWorkflowStateEngine();
+            var engine = new SqlServerWorkflowStateEngine { ClaimTime = DateTimeOffset.UtcNow };
             using var rows = new DataTable();
             rows.Columns.Add("instance_id", typeof(Guid));
             rows.Columns.Add("recover_at", typeof(DateTimeOffset));

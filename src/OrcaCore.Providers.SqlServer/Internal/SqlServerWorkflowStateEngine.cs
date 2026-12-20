@@ -13,7 +13,7 @@ namespace OrcaCore.Providers.SqlServer.Internal;
 /// <summary>
 /// Applies the certified workflow-port transitions to one transactionally loaded SQL Server state document.
 /// </summary>
-internal sealed class SqlServerWorkflowStateEngine :
+internal sealed partial class SqlServerWorkflowStateEngine :
     IWorkflowInboxStore,
     ISubscriptionInbox,
     IWorkflowStartIdempotencyStore,
@@ -77,6 +77,7 @@ internal sealed class SqlServerWorkflowStateEngine :
     internal SqlServerWorkflowStateEngine(StateSnapshot snapshot, TimeProvider? timeProvider = null)
         : this((snapshot ?? throw new ArgumentNullException(nameof(snapshot))).Outbox, timeProvider)
     {
+        recovery = snapshot.Recovery;
         foreach (var entry in snapshot.Subscriptions) subscriptions.Add(entry);
         foreach (var record in snapshot.Inbox)
         {
@@ -158,7 +159,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                         pair.Key.InstanceId,
                         pair.Value.Select(PersistedWorkflowEvent.Capture).ToArray()))
                     .ToArray(),
-                timers.Values.Select(timer => timer with { }).ToArray()) { Subscriptions = subscriptions.Capture() };
+                timers.Values.Select(timer => timer with { }).ToArray()) { Subscriptions = subscriptions.Capture(), Recovery = recovery };
         }
     }
 
@@ -178,6 +179,9 @@ internal sealed class SqlServerWorkflowStateEngine :
         IReadOnlyList<WorkflowStreamState> Streams,
         IReadOnlyList<StoredTimerSchedule> Timers)
     {
+        // SQL verifies the recovery object on each save. Emit it before potentially large histories.
+        [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
+        public RecoveryLedger Recovery { get; init; } = new();
         public SubscriptionRegistration[] Subscriptions { get; init; } = [];
     }
 
@@ -251,7 +255,7 @@ internal sealed class SqlServerWorkflowStateEngine :
             {
                 if (!TryGetInboxOperationRecord(operation, out var existing))
                     return operation.ExpectedState.HasValue || string.IsNullOrWhiteSpace(operation.EnvelopeFingerprint);
-                return operation.Generation != existing.Generation ||
+                return !RecoveryRules.CanApply(existing, operation) ||
                     !WorkflowWriteSet.OwnsInboxRecord(batch.StreamId.InstanceId, operation, existing) ||
                     operation.ExpectedState is { } expected && existing.State != expected;
             });
@@ -305,8 +309,6 @@ internal sealed class SqlServerWorkflowStateEngine :
             stream.AddRange(batch.Events);
             ApplyInboxOperations(batch.StreamId.InstanceId, batch.InboxOperations);
             AdvanceInboxRoutes(batch.InboxRouteMutations);
-            ApplyInboxTargetPoisonOperations(batch.InboxTargetPoisonOperations);
-            subscriptions.Apply(batch, definitionFanoutTargets, inboxRouteRevisions, timeProvider.GetUtcNow());
             ApplyStartIdempotencyOperations(batch.StartIdempotencyOperations);
             MaterializePendingStarts(batch.StartIdempotencyOperations);
             var workerTurn = batch.OutboxRecords.Count == 0 || outbox.Count == 0
@@ -320,6 +322,7 @@ internal sealed class SqlServerWorkflowStateEngine :
             }
 
             ApplyProjectionOperations(batch.ProjectionOperations);
+            Recovery.Commit(batch, GetClaimTime());
             foreach (var timer in batch.TimerSchedules)
             {
                 timers[timer.TimerId] = new StoredTimerSchedule(timer, ClaimedUntil: null);
@@ -620,6 +623,7 @@ internal sealed class SqlServerWorkflowStateEngine :
             var routes = request.Routes.ToHashSet();
             var pending = DeliveryRecords()
                 .Where(record => record.State == InboxRecordState.Received &&
+                    (record.InstanceId is null || request.InstanceId.Equals(record.InstanceId)) &&
                     record.Route is not null && routes.Contains(record.Route))
                 .OrderBy(record => record.AcceptanceSequence)
                 .ThenBy(record => record.EventId.Value, StringComparer.Ordinal)
@@ -689,9 +693,10 @@ internal sealed class SqlServerWorkflowStateEngine :
         {
             var pending = outbox.Values.Where(row => row.State is OutboxRecordState.Pending or OutboxRecordState.Retryable)
                 .Where(row => row.Write.WorkerInstanceId.HasValue || row.Write.WorkerWriterKey is not null)
-                .Select(row => new WorkerBacklog(row.Write.WorkerWriterKey is null ? "continue" : "publish",
+                .Select(row => new WorkerBacklog(row.Write.WorkerWriterKey is null ? OutboxKinds.Continue : "publish",
                     row.Write.WorkerWriterKey ?? Targets.GetValueOrDefault(row.Write.WorkerInstanceId!.Value).Definition ?? "missing",
-                    CanClaim(row, capabilities), 1, row.Write.WorkerEnqueuedAt));
+                    CanClaim(row, capabilities) && (row.Write.Destination is null || row.Write.Destination == capabilities.Destination),
+                    1, row.Write.WorkerEnqueuedAt));
             var starts = from row in inbox.Values
                          where row.State == InboxRecordState.Received
                          let key = PendingStartKey(row)
@@ -757,6 +762,7 @@ internal sealed class SqlServerWorkflowStateEngine :
         lock (gate)
         {
             if (inbox.TryGetValue(eventId, out var record) && record.State == expectedState &&
+                record.State == InboxRecordState.Received && RecoveryRules.CanFail(record) &&
                 !(record.Envelope?.Route.Kind is InboxRouteKinds.Subscriptions or InboxRouteKinds.DefinitionFanout &&
                     record.Route is null))
             {
@@ -765,6 +771,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                     startIntents.TryGetValue(startKey, out var intent) &&
                     intent.State == InboxStartIntentState.Pending)
                 {
+                    Recovery.RejectStart(startKey, GetClaimTime());
                     startIntents[startKey] = intent with
                     {
                         State = InboxStartIntentState.Poisoned,
@@ -780,33 +787,13 @@ internal sealed class SqlServerWorkflowStateEngine :
                                          StringComparison.Ordinal))
                                  .ToArray())
                     {
-                        inbox[pending.Key] = pending.Value with
-                        {
-                            State = InboxRecordState.Poisoned,
-                            Revision = pending.Value.Revision + 1,
-                            FirstFailureAt = pending.Value.FirstFailureAt ?? timeProvider.GetUtcNow(),
-                            LastFailureAt = timeProvider.GetUtcNow(),
-                            PoisonCode = code,
-                            PoisonDetail = detail
-                        };
+                        inbox[pending.Key] = Recovery.Fail(pending.Value, code, detail, GetClaimTime(), unboundStart: true);
                     }
 
                     return Task.CompletedTask;
                 }
 
-                inbox[eventId] = record with
-                {
-                    State = InboxRecordState.Poisoned,
-                    Revision = record.Revision + 1,
-                    FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
-                    LastFailureAt = timeProvider.GetUtcNow(),
-                    PoisonCode = code,
-                    PoisonDetail = detail
-                };
-                if (record.Route is { } route)
-                {
-                    inboxRouteRevisions[route] = CurrentRouteRevision(route) + 1;
-                }
+                inbox[eventId] = Recovery.Fail(record, code, detail, GetClaimTime());
             }
         }
 
@@ -854,16 +841,7 @@ internal sealed class SqlServerWorkflowStateEngine :
             var key = (recordIdentity.EventId, recordIdentity.TargetInstanceId!);
             if (definitionFanoutTargets.TryGetValue(key, out var record) && record.State == expectedState)
             {
-                definitionFanoutTargets[key] = record with
-                {
-                    State = InboxRecordState.Poisoned,
-                    Revision = record.Revision + 1,
-                    FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
-                    LastFailureAt = timeProvider.GetUtcNow(),
-                    PoisonCode = code,
-                    PoisonDetail = detail
-                };
-                inboxRouteRevisions[record.Route!] = CurrentRouteRevision(record.Route!) + 1;
+                definitionFanoutTargets[key] = Recovery.Fail(record, code, detail, GetClaimTime());
             }
         }
 
@@ -895,23 +873,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                 return Task.CompletedTask;
             }
 
-            var failureCount = expectedFailureCount + 1;
-            var poisoned = failureCount >= maxFailureCount;
-            inbox[eventId] = record with
-            {
-                State = poisoned ? InboxRecordState.Poisoned : record.State,
-                HandoffFailureCount = failureCount,
-                Revision = record.Revision + 1,
-                FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
-                LastFailureAt = timeProvider.GetUtcNow(),
-                HandoffRetryNotBefore = poisoned ? null : retryNotBefore,
-                PoisonCode = poisoned ? code : record.PoisonCode,
-                PoisonDetail = poisoned ? detail : record.PoisonDetail
-            };
-            if (poisoned && record.Route is { } route)
-            {
-                inboxRouteRevisions[route] = CurrentRouteRevision(route) + 1;
-            }
+            inbox[eventId] = Recovery.Fail(record, code, detail, GetClaimTime(), maxFailureCount, retryNotBefore);
         }
 
         return Task.CompletedTask;
@@ -972,23 +934,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                 return Task.CompletedTask;
             }
 
-            var failureCount = expectedFailureCount + 1;
-            var poisoned = failureCount >= maxFailureCount;
-            definitionFanoutTargets[key] = record with
-            {
-                State = poisoned ? InboxRecordState.Poisoned : record.State,
-                HandoffFailureCount = failureCount,
-                Revision = record.Revision + 1,
-                FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
-                LastFailureAt = timeProvider.GetUtcNow(),
-                HandoffRetryNotBefore = poisoned ? null : retryNotBefore,
-                PoisonCode = poisoned ? code : record.PoisonCode,
-                PoisonDetail = poisoned ? detail : record.PoisonDetail
-            };
-            if (poisoned)
-            {
-                inboxRouteRevisions[record.Route!] = CurrentRouteRevision(record.Route!) + 1;
-            }
+            definitionFanoutTargets[key] = Recovery.Fail(record, code, detail, GetClaimTime(), maxFailureCount, retryNotBefore);
         }
 
         return Task.CompletedTask;
@@ -1084,8 +1030,11 @@ internal sealed class SqlServerWorkflowStateEngine :
                               row.ClaimedUntil > now)
                 .Select(row => row.Write.WorkerInstanceId!.Value)
                 .ToHashSet();
+            if (request.MaxCount > 0 && request.KindSelector?.Matches(OutboxKinds.WorkflowEvent) != false)
+                RefuseUnsafeRedrives(request, now);
             var claimed = outbox.Values
-                .Where(record => IsOutboxClaimable(record, now))
+                .Where(record => IsOutboxClaimable(record, now) &&
+                    RecoveryRules.CanClaim(record.Write, request.Capabilities, now))
                 .Where(record => request.KindSelector is null || request.KindSelector.Matches(record.Write.Kind))
                 .Where(record => record.Write.Kind != "dag-run-ready-v1" || record.Write.RecipientHostId is null || record.Write.RecipientHostId == request.RecipientHostId)
                 .Where(record => CanClaim(record, request.Capabilities))
@@ -1162,6 +1111,17 @@ internal sealed class SqlServerWorkflowStateEngine :
         {
             if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
+                if (record.Write.Kind == OutboxKinds.WorkflowEvent && record.Write.EventIdentity is not null &&
+                    (record.Write.EnteredAttempt != dispatchAttempt ||
+                     state is not (OutboxRecordState.Dispatched or OutboxRecordState.Retryable or OutboxRecordState.Poisoned)))
+                    return Task.FromResult(false);
+                if (record.Write.Kind == OutboxKinds.WorkflowEvent &&
+                    state is OutboxRecordState.Retryable or OutboxRecordState.Poisoned)
+                {
+                    ExternalFailure(record, state == OutboxRecordState.Poisoned, "dispatch-failed", null);
+                    return Task.FromResult(true);
+                }
+
                 outbox[outboxRecordId] = record with
                 {
                     State = state,
@@ -1189,6 +1149,20 @@ internal sealed class SqlServerWorkflowStateEngine :
         {
             if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
+                if (record.Write.Kind == OutboxKinds.WorkflowEvent)
+                {
+                    if (record.Write.EventIdentity is not null && record.Write.EnteredAttempt != dispatchAttempt)
+                    {
+                        // Deserialization failed before adapter entry, under the current worker grant.
+                        if (code != RecoveryRules.MaterializationFailed || WorkerSettlement.Current is null)
+                            return Task.FromResult(false);
+                        Refuse(record, code, GetClaimTime(), detail);
+                        return Task.FromResult(true);
+                    }
+                    ExternalFailure(record, true, code, detail);
+                    return Task.FromResult(true);
+                }
+
                 outbox[outboxRecordId] = record with
                 {
                     State = OutboxRecordState.Poisoned,
@@ -1473,6 +1447,9 @@ internal sealed class SqlServerWorkflowStateEngine :
                 return Task.FromResult(Rejected(WorkflowProviderMaintenanceBlocker.ActiveInstance));
             }
 
+            if (FindMaintenanceBlocker(request.InstanceId) is { } blocker)
+                return Task.FromResult(Rejected(blocker));
+
             summaries[request.InstanceId] = summaries[request.InstanceId] with
             {
                 ArchivedAt = request.RequestedAt
@@ -1572,6 +1549,8 @@ internal sealed class SqlServerWorkflowStateEngine :
 
         var states = outbox.Values
             .Where(record => record.InstanceId.Equals(instanceId))
+            .Where(record => record.State != OutboxRecordState.Poisoned || record.Write.Kind != OutboxKinds.WorkflowEvent ||
+                recovery.Protects(instanceId.Value))
             .Select(record => record.State)
             .ToHashSet();
         if (states.Contains(OutboxRecordState.Claimed))
@@ -1584,9 +1563,9 @@ internal sealed class SqlServerWorkflowStateEngine :
             return WorkflowProviderMaintenanceBlocker.PendingOutboxDispatch;
         }
 
-        return states.Contains(OutboxRecordState.Poisoned)
-            ? WorkflowProviderMaintenanceBlocker.PoisonedOutboxDispatch
-            : null;
+        if (states.Contains(OutboxRecordState.Poisoned))
+            return WorkflowProviderMaintenanceBlocker.PoisonedOutboxDispatch;
+        return recovery.Protects(instanceId.Value) ? WorkflowProviderMaintenanceBlocker.PendingInboxDelivery : null;
     }
 
     private static WorkflowProviderMaintenanceResult Rejected(WorkflowProviderMaintenanceBlocker blocker) =>
@@ -1654,7 +1633,8 @@ internal sealed class SqlServerWorkflowStateEngine :
                 operation.EnvelopeFingerprint,
                 operation.State)
             {
-                Envelope = CloneEnvelope(operation.Envelope)
+                Envelope = CloneEnvelope(operation.Envelope),
+                AcceptanceSequence = ++nextInboxAcceptanceSequence
             };
         }
     }
@@ -1695,29 +1675,6 @@ internal sealed class SqlServerWorkflowStateEngine :
         foreach (var mutation in mutations)
         {
             inboxRouteRevisions[mutation.Route] = mutation.ExpectedRevision + 1;
-        }
-    }
-
-    private void ApplyInboxTargetPoisonOperations(IEnumerable<InboxTargetPoisonWrite> operations)
-    {
-        foreach (var operation in operations)
-        {
-            foreach (var record in inbox.Values
-                         .Where(record => record.State == InboxRecordState.Received &&
-                             record.Route?.Kind == InboxRouteKinds.Direct &&
-                             record.Route.InstanceId?.Equals(operation.InstanceId) == true)
-                         .ToArray())
-            {
-                inbox[record.EventId] = record with
-                {
-                    State = InboxRecordState.Poisoned,
-                    Revision = record.Revision + 1,
-                    FirstFailureAt = record.FirstFailureAt ?? timeProvider.GetUtcNow(),
-                    LastFailureAt = timeProvider.GetUtcNow(),
-                    PoisonCode = operation.Code,
-                    PoisonDetail = operation.Detail
-                };
-            }
         }
     }
 
@@ -1909,6 +1866,7 @@ internal sealed class SqlServerWorkflowStateEngine :
                 inbox[pair.Key] = pair.Value with
                 {
                     InstanceId = operation.InstanceId,
+                    Revision = pair.Value.Revision + 1,
                     Route = route
                 };
                 inboxRouteRevisions[route] = CurrentRouteRevision(route) + 1;
@@ -2077,7 +2035,8 @@ internal sealed class SqlServerWorkflowStateEngine :
     private StoredOutboxRecord? CurrentClaim(OutboxRecordId id, int attempt)
     {
         if (attempt <= 0 || !outbox.TryGetValue(id, out var record) ||
-            record.State != OutboxRecordState.Claimed || record.Write.DispatchAttempt != attempt)
+            record.State != OutboxRecordState.Claimed || record.Write.DispatchAttempt != attempt ||
+            !RecoveryRules.CanSettle(record.Write))
             return null;
         if (record.ClaimedUntil > GetClaimTime()) return record;
         // Retire the expired lease permanently. A later clock rollback cannot restore it.

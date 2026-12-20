@@ -295,6 +295,7 @@ public sealed record InboxWrite(EventId EventId, InboxRecordState State)
     [JsonIgnore] internal WaitId? MatchedWaitId { get; init; }
     [JsonIgnore] internal long? MatchedWaitSequence { get; init; }
     [JsonIgnore] internal long Generation { get; init; }
+    [JsonIgnore] internal long? ExpectedDeliveryRevision { get; init; }
 
     /// <summary>
     /// Gets the deterministic normalized envelope fingerprint for an initial inbox write.
@@ -357,6 +358,21 @@ public enum InboxRecordState
 /// </summary>
 public sealed record OutboxWrite(OutboxRecordId OutboxRecordId, string Kind, byte[] Payload)
 {
+    [JsonInclude] internal string? Destination { get; init; }
+    [JsonInclude] internal int FailureLimit { get; init; } = 5;
+    [JsonInclude] internal int FailureCount { get; init; }
+    [JsonInclude] internal long Generation { get; init; }
+    [JsonInclude] internal bool MayHaveSent { get; init; }
+    [JsonInclude] internal int EnteredAttempt { get; init; }
+    [JsonInclude] internal DateTimeOffset? FirstFailureAt { get; init; }
+    [JsonInclude] internal DateTimeOffset? LastFailureAt { get; init; }
+    [JsonInclude] internal DateTimeOffset? RetryNotBefore { get; init; }
+    [JsonInclude] internal string? EventIdentity { get; init; }
+    [JsonInclude] internal int EventVersion { get; init; }
+    [JsonInclude] internal string? ContentDigest { get; init; }
+    [JsonInclude] internal int? ReconciledThroughAttempt { get; init; }
+    [JsonInclude] internal string? SafetyReference { get; init; }
+    [JsonInclude] internal DateTimeOffset? SafetyUntil { get; init; }
     [JsonInclude] internal string? WorkerWriterKey { get; init; }
     [JsonInclude] internal Guid? WorkerInstanceId { get; init; }
     [JsonInclude] internal DateTimeOffset? WorkerEnqueuedAt { get; init; }

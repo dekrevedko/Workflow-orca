@@ -97,19 +97,18 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
             return new WorkflowProviderMaintenanceResult(WorkflowProviderMaintenanceDisposition.NotFound);
         }
 
-        if (await IsActiveInstanceAsync(
+        if (await FindMaintenanceBlockerAsync(
                 connection,
                 transaction,
                 request.InstanceId,
-                cancellationToken).ConfigureAwait(false))
+                cancellationToken).ConfigureAwait(false) is { } blocker)
         {
             await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-            return Rejected(WorkflowProviderMaintenanceBlocker.ActiveInstance);
+            return Rejected(blocker);
         }
 
         var now = await authority.TimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         if (!row.CanMaintain(now)) return Rejected(WorkflowProviderMaintenanceBlocker.ActiveInstance);
-
         await authority.SaveAsync(connection, transaction, row, cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand(
             """
@@ -301,7 +300,10 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
                 union all
                 select 1
                 from orcacore_inbox_fanout_targets
-                where instance_id = @instance_id and state = @received);
+                where instance_id = @instance_id and state = @received
+                union all
+                select 1 from orcacore_failure_episodes
+                where target_id = @instance_id and status = 0);
             """,
             connection,
             transaction);
@@ -318,7 +320,13 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
         CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(
-            "select distinct state from orcacore_outbox where instance_id = @instance_id;",
+            """
+            select distinct state from orcacore_outbox o where instance_id = @instance_id
+              and (state <> 'Poisoned' or not exists (
+                  select 1 from orcacore_failure_episodes e
+                  where e.producer_id = @instance_id and e.publication_id=o.outbox_record_id
+                    and e.generation=o.recovery_generation and e.status=2))
+            """,
             connection,
             transaction);
         command.Parameters.AddWithValue("instance_id", instanceId.Value);

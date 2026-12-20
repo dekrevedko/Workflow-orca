@@ -71,6 +71,7 @@ public static class OrcaCoreSqlServerProviderServiceCollectionExtensions
         var providerPorts = new[]
         {
             typeof(IWorkflowContractCatalog),
+            typeof(IWorkflowDeadLetterStore),
             typeof(IWorkflowEventStore),
             typeof(IWorkflowInboxStore),
             typeof(IWorkflowStartIdempotencyStore),
@@ -110,6 +111,9 @@ public static class OrcaCoreSqlServerProviderServiceCollectionExtensions
             provider.GetRequiredService<SqlServerWorkflowStore>());
         services.TryAddSingleton<IWorkflowEventStore>(provider =>
             provider.GetRequiredService<SqlServerWorkflowStore>());
+        services.TryAddTransient<IWorkflowDeadLetterStore>(provider =>
+            new DeadLetterStore((IDeadLetterBackend)provider.GetRequiredService<IWorkflowContractCatalog>(),
+                provider.GetService<IDeadLetterAuthorization>()));
         services.TryAddSingleton<IWorkflowInboxStore>(provider =>
             provider.GetRequiredService<SqlServerWorkflowStore>());
         services.TryAddSingleton<IWorkflowStartIdempotencyStore>(provider =>

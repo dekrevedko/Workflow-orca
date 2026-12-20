@@ -77,6 +77,12 @@ internal sealed class SqlServerSchema(string connectionString, string schema)
                 cancellationToken).ConfigureAwait(false);
         }
 
+        await ExecuteAsync(connection, transaction, $"""
+            if not exists (select 1 from sys.check_constraints
+                where parent_object_id = object_id(N'{quotedSchema}.[orcacore_provider_state]')
+                and name = N'ck_orcacore_recovery_v1' and is_disabled = 0 and is_not_trusted = 0)
+                throw 51000, 'Missing or incompatible workflow recovery constraint.', 1;
+            """, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 

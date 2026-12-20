@@ -1,4 +1,4 @@
-namespace OrcaCore.Engine.Durable.Internal;
+namespace OrcaCore.Abstractions.Providers;
 
 internal static class DurableInboxPoisonCodes
 {

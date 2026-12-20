@@ -231,7 +231,11 @@ public sealed class FakeWorkflowEventStore :
                     operation.DefinitionId,
                     operation.DefinitionVersion,
                     operation.DefinitionFingerprint,
-                    operation.InputFingerprint);
+                    operation.InputFingerprint)
+                {
+                    InputSchemaDigest = operation.InputSchemaDigest,
+                    ContractDigest = operation.ContractDigest
+                };
             }
 
             foreach (var record in batch.OutboxRecords)
@@ -418,7 +422,7 @@ public sealed class FakeWorkflowEventStore :
         cancellationToken.ThrowIfCancellationRequested();
         lock (gate)
         {
-            if (inbox.TryGetValue(eventId, out var record) && record.State == expectedState)
+            if (expectedState == InboxRecordState.Received && inbox.TryGetValue(eventId, out var record) && record.State == expectedState)
             {
                 inbox[eventId] = record with
                 {

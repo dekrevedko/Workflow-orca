@@ -25,12 +25,12 @@
     {
       "id": "OrcaCore.Durable.Hosting",
       "project": "src/OrcaCore.Durable.Hosting/OrcaCore.Durable.Hosting.csproj",
-      "sourceSha256": "5d8cabbbab85fbfa1f5d630bb2b4f251001b0794f33b2689f0d9e5cb36efe5c5"
+      "sourceSha256": "3b5794c49513789072829d451ec25d44f69982e69cf31b47f4e668739c1c53c9"
     },
     {
       "id": "OrcaCore.Engine.Durable",
       "project": "src/OrcaCore.Engine.Durable/OrcaCore.Engine.Durable.csproj",
-      "sourceSha256": "c000c77386fad703702d8ce72bc231aabdb8f8f23a5263cb8e9b90148593fbd9"
+      "sourceSha256": "fb956e71322a0a5ebf554723d9d9c00fc7e612c1fbc0a720eb3cf28725c8274d"
     },
     {
       "id": "OrcaCore.Engine.Ephemeral",
@@ -40,22 +40,22 @@
     {
       "id": "OrcaCore.Provider.Abstractions",
       "project": "src/OrcaCore.Provider.Abstractions/OrcaCore.Provider.Abstractions.csproj",
-      "sourceSha256": "f6f76b2015b392c39e9906dd63081de45d1e0dd8b2fb50cc70610bf549b67173"
+      "sourceSha256": "dce57aa30f82baeb8156dba3b57ccf7a66754fff942c541018d7a9520ec75df6"
     },
     {
       "id": "OrcaCore.Providers.InMemory",
       "project": "src/OrcaCore.Providers.InMemory/OrcaCore.Providers.InMemory.csproj",
-      "sourceSha256": "6e384cc3a7738eb64d21494219556d376006dcec1c7ea1a7338d454c19c2b72c"
+      "sourceSha256": "5c3c8af8246a5717106da839bb74bc531e8fedca9a6561127202318301615541"
     },
     {
       "id": "OrcaCore.Providers.PostgreSql",
       "project": "src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj",
-      "sourceSha256": "a8e3461f171109ffb14701e14362d8410173e70dae931ed39dbe823dad2c3ec3"
+      "sourceSha256": "78704ec36b49f7b61deedfa3cc7684791a34e9657bb710efbc00bad337037163"
     },
     {
       "id": "OrcaCore.Providers.SqlServer",
       "project": "src/OrcaCore.Providers.SqlServer/OrcaCore.Providers.SqlServer.csproj",
-      "sourceSha256": "582070ef48c3df7bf1631596e0bbb91a0576568f14872957422db8390b816a22"
+      "sourceSha256": "b08c4604b87df9d7b0cc80399c30e2dfe795e06aa1c92045cf8b684790cdde56"
     },
     {
       "id": "OrcaCore.Runtime.Protocol",

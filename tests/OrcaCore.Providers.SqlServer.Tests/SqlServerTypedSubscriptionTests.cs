@@ -18,7 +18,7 @@ public sealed class SqlServerTypedSubscriptionTests(SqlServerContainerFixture da
     {
         var schema = SqlServerContainerFixture.CreateSchemaName();
         var documents = await database.CreateDocumentsAsync(schema);
-        var engine = new SqlServerWorkflowStateEngine();
+        var engine = new SqlServerWorkflowStateEngine { ClaimTime = DateTimeOffset.UtcNow };
         var token = TestContext.Current.CancellationToken;
         ServiceProvider Open() => new ServiceCollection()
             .AddOrcaCoreSqlServerDurableProvider(new(database.ConnectionString, schema)).BuildServiceProvider();

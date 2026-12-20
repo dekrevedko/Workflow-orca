@@ -107,6 +107,19 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource, Rel
         CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        return await LoadProjectionAsync(connection, null, instanceId, definitionId, eventName,
+            eventContractVersion, correlationId, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<WorkflowProjectionSnapshot?> ReadForRecoveryAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, InstanceId instanceId, CancellationToken token) =>
+        (await LoadProjectionAsync(connection, transaction, instanceId, null, null, null, null, token)
+            .ConfigureAwait(false)).SingleOrDefault();
+
+    private static async Task<IReadOnlyList<WorkflowProjectionSnapshot>> LoadProjectionAsync(
+        NpgsqlConnection connection, NpgsqlTransaction? transaction, InstanceId? instanceId, DefinitionId? definitionId,
+        EventName? eventName, EventContractVersion? eventContractVersion, CorrelationId? correlationId, CancellationToken cancellationToken)
+    {
         var snapshots = new List<WorkflowProjectionSnapshot>();
         // Read status and wait membership in one PostgreSQL statement snapshot.
         // The route predicate selects instances. The join returns all their waits.
@@ -151,7 +164,7 @@ internal sealed class PostgreSqlProjectionStore(NpgsqlDataSource dataSource, Rel
                     and wait.correlation_id = @wait_correlation_id))
             order by summary.instance_id, active.registered_at, active.wait_id;
             """,
-            connection);
+            connection, transaction);
         AddNullableParameter(command, "instance_id", NpgsqlDbType.Uuid, instanceId?.Value);
         AddNullableParameter(command, "definition_id", NpgsqlDbType.Uuid, definitionId?.Value);
         AddNullableParameter(command, "wait_event_name", NpgsqlDbType.Text, eventName?.Value);

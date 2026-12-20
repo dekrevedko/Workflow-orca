@@ -282,7 +282,7 @@ public static class StartOrDeliverInboxCertification
             "the incompatible concurrent loser must reject before taking event ownership");
     }
 
-    private static InboxStartOrDeliverAcceptance Acceptance(
+    internal static InboxStartOrDeliverAcceptance Acceptance(
         DurableEventEnvelope envelope,
         string envelopeFingerprint,
         string inputFingerprint) =>
@@ -295,7 +295,7 @@ public static class StartOrDeliverInboxCertification
             [.. envelope.Route.WorkflowInputPayload!],
             inputFingerprint);
 
-    private static DurableEventEnvelope Envelope(
+    internal static DurableEventEnvelope Envelope(
         EventId eventId,
         DefinitionId definitionId,
         DefinitionVersion definitionVersion,

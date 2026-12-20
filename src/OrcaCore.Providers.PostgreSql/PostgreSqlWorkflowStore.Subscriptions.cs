@@ -118,14 +118,14 @@ internal sealed partial class PostgreSqlWorkflowStore : ISubscriptionInbox
             """
             insert into orcacore_inbox (
                 instance_id, event_id, envelope_fingerprint, state, route_key, accepted_at,
-                event_name, event_contract_version, correlation_id, causation_event_id, occurred_at,
+                event_name, event_contract_version, correlation_id, causation_event_id, occurred_at, occurred_ticks,
                 route_kind, route_instance_id, route_definition_id, route_definition_version,
                 start_idempotency_key, workflow_input_content_type, workflow_input_payload,
                 workflow_input_schema_digest, payload_schema_digest,
                 payload_content_type, payload)
             values (
                 null, @event_id, @envelope_fingerprint, @state, @route_key, @accepted_at,
-                @event_name, @event_contract_version, @correlation_id, @causation_event_id, @occurred_at,
+                @event_name, @event_contract_version, @correlation_id, @causation_event_id, @occurred_at, @occurred_ticks,
                 @route_kind, @route_instance_id, @route_definition_id, @route_definition_version,
                 @start_idempotency_key, @workflow_input_content_type, @workflow_input_payload,
                 @workflow_input_schema_digest, @payload_schema_digest,
@@ -184,9 +184,9 @@ internal sealed partial class PostgreSqlWorkflowStore : ISubscriptionInbox
             select * from orcacore_subscription_members
             where hashtext(event_name) = hashtext(@event) and event_version = @version
               and hashtext(wire_digest) = hashtext(@digest)
-              and coalesce(hashtext(correlation_filter), 0) in (0, hashtext(@correlation))
+              and coalesce(hashtext(correlation_filter), 0) in (0, hashtext(@subscription_correlation))
               and event_name = @event and wire_digest = @digest
-              and (correlation_filter is null or correlation_filter = @correlation)
+              and (correlation_filter is null or correlation_filter = @subscription_correlation)
             """;
         var sql = fanout ? $"""
             select p.instance_id, p.definition_id, m.subscription_name, m.binding_digest, m.route_key
@@ -204,7 +204,7 @@ internal sealed partial class PostgreSqlWorkflowStore : ISubscriptionInbox
         select.Parameters.AddWithValue("event", input.EventName);
         select.Parameters.AddWithValue("version", input.EventContractVersion);
         select.Parameters.Add("digest", NpgsqlDbType.Text).Value = (object?)input.PayloadSchemaDigest ?? DBNull.Value;
-        select.Parameters.AddWithValue("correlation", input.CorrelationId.Value);
+        select.Parameters.AddWithValue("subscription_correlation", input.CorrelationId.Value);
         select.Parameters.AddWithValue("take", take);
         if (fanout) select.Parameters.AddWithValue("terminal", TerminalStatuses.Select(s => s.ToString()).ToArray());
         var result = new List<Recipient>();
@@ -231,10 +231,18 @@ internal sealed partial class PostgreSqlWorkflowStore : ISubscriptionInbox
         var instance = batch.StreamId.InstanceId;
         await using var command = new NpgsqlCommand(
             """
-            select distinct route_key from orcacore_inbox_fanout_targets
+            select route_key from orcacore_inbox_fanout_targets
             where instance_id = @instance and state = 'Received'
+              and (@membership or (generation > 0 and binding_digest is null))
+            union
+            select route_key from orcacore_inbox
+            where instance_id = @instance and state = 'Received' and route_key is not null
+              and (@terminal or generation > 0)
             """, connection, transaction);
         command.Parameters.AddWithValue("instance", instance.Value);
+        command.Parameters.AddWithValue("terminal", batch.InboxTargetPoisonOperations.Count > 0);
+        command.Parameters.AddWithValue("membership", batch.InboxTargetPoisonOperations.Count > 0 ||
+            batch.Subscriptions is { Length: > 0 });
         var keys = new List<string>();
         await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
         while (await reader.ReadAsync(token).ConfigureAwait(false))
@@ -254,11 +262,6 @@ internal sealed partial class PostgreSqlWorkflowStore : ISubscriptionInbox
             await using var retire = new NpgsqlCommand(
                 """
                 delete from orcacore_subscription_members where instance_id = @id;
-                update orcacore_inbox_fanout_targets
-                set state = 'Poisoned', poison_code = 'fanout-target-terminal', revision = revision + 1,
-                    first_failure_at = coalesce(first_failure_at, statement_timestamp()),
-                    last_failure_at = statement_timestamp()
-                where instance_id = @id and state = 'Received'
                 """, connection, transaction);
             retire.Parameters.AddWithValue("id", id.Value);
             await retire.ExecuteNonQueryAsync(token).ConfigureAwait(false);

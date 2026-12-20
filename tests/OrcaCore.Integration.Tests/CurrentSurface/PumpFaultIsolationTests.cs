@@ -78,6 +78,17 @@ public sealed class PumpFaultIsolationTests
         await sql.OpenAsync(ct);
         await using var inject = new NpgsqlCommand(timer ? FailTimer : FailMark, sql);
         await inject.ExecuteNonQueryAsync(ct);
+        // Stopping every seed pump leaves initial continue records. Their owners can
+        // legitimately force a timer retry independently of the injected fault.
+        // Keep the due batch locked until the normal continuation pump drains them.
+        await using var gate = timer ? await sql.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, ct) : null;
+        if (gate is not null)
+        {
+            await using var hold = new NpgsqlCommand(
+                "select count(*) from (select timer_id from orcacore_timers for update) t", sql, gate);
+            Assert.Equal(count, Convert.ToInt32(await hold.ExecuteScalarAsync(ct)));
+        }
+
         using var worker = Worker();
         await worker.StartAsync(ct);
         try
@@ -85,6 +96,15 @@ public sealed class PumpFaultIsolationTests
             var handle = worker.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
             budget.CancelAfter(TimeSpan.FromSeconds(25));
+            if (gate is not null)
+            {
+                await using var pending = new NpgsqlCommand("""
+                    select exists(select 1 from orcacore_outbox where kind = 'continue' and state <> 'Dispatched')
+                    """, sql, gate);
+                while (await pending.ExecuteScalarAsync(budget.Token) is true)
+                    await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, budget.Token);
+                await gate.CommitAsync(budget.Token);
+            }
             for (var n = 0; n < count; n++)
             {
                 var instance = await handle.GetInstanceAsync(ids[n], budget.Token);

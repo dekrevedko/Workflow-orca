@@ -19,11 +19,16 @@ internal sealed partial class SqlServerWorkflowStore
     {
         WorkflowCatalogKey? waitKey = null;
         InstanceAuthority? authority = null;
+        DateTimeOffset observed = default;
         var admitted = false;
         try
         {
             return await documents.ExecuteAsync(SqlServerStateDocumentStore.WorkflowStateKey, Restore,
-                engine => admitted ? engine.AppendAsync(batch, cancellationToken) : Task.FromResult(InstanceAuthority.Conflict()),
+                engine =>
+                {
+                    engine.ClaimTime = observed;
+                    return admitted ? engine.AppendAsync(batch, cancellationToken) : Task.FromResult(InstanceAuthority.Conflict());
+                },
                 Capture, cancellationToken,
                 async (connection, transaction) =>
                 {
@@ -37,6 +42,7 @@ internal sealed partial class SqlServerWorkflowStore
                     var (row, now) = await Authority.LockAsync(connection, transaction,
                         batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false);
                     authority = row;
+                    observed = now;
                     admitted = row.Allows(batch, now);
                 },
                 beforeLock: async (connection, transaction) =>

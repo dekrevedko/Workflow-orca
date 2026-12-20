@@ -270,6 +270,7 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
                     MatchedWaitId = decision.Events.OfType<WorkflowWaitMatchedEvent>().FirstOrDefault()?.WaitId,
                     MatchedWaitSequence = decision.Events.OfType<WorkflowWaitMatchedEvent>().FirstOrDefault()?.WaitSequence,
                     Generation = delivery.Match.PendingEvent?.Generation ?? 0,
+                    ExpectedDeliveryRevision = delivery.Match.PendingEvent?.Revision,
                     TargetInstanceId = delivery.TargetInstanceId
                 },
                 .. decision.InboxOperations

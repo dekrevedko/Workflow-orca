@@ -126,6 +126,7 @@ internal static class DurableWaitTimerCommandHandler
                         ExpectedState = InboxRecordState.Received,
                         MatchedWaitId = command.WaitId, MatchedWaitSequence = command.WaitSequence,
                         Generation = pendingInbox.Generation,
+                        ExpectedDeliveryRevision = pendingInbox.Revision,
                         TargetInstanceId = command.InstanceId
                     }
                 ],

@@ -358,17 +358,17 @@ internal sealed class DurableContinuationPump(
 
         if (result.Outcome == DurableSegmentOutcome.Parked)
         {
-            var inboxPoisoned = await TryMarkVersionBindingInboxPoisonAsync(
+            var versionPark = await TryReadVersionBindingParkAsync(
                     instanceId,
                     claims,
                     cancellationToken)
                 .ConfigureAwait(false);
-            if (inboxPoisoned is null)
+            if (versionPark is null)
             {
                 return 0;
             }
 
-            if (inboxPoisoned.Value)
+            if (versionPark.Value)
             {
                 await MarkAllAsync(claims, OutboxRecordState.Poisoned, cancellationToken)
                     .ConfigureAwait(false);
@@ -385,14 +385,14 @@ internal sealed class DurableContinuationPump(
         return await MarkAllAsync(claims, OutboxRecordState.Dispatched, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<bool?> TryMarkVersionBindingInboxPoisonAsync(
+    private async Task<bool?> TryReadVersionBindingParkAsync(
         InstanceId instanceId,
         IReadOnlyList<OutboxWrite> claims,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await MarkVersionBindingInboxPoisonAsync(instanceId, cancellationToken).ConfigureAwait(false);
+            return await IsVersionBindingParkAsync(instanceId, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -407,7 +407,7 @@ internal sealed class DurableContinuationPump(
         }
     }
 
-    private async Task<bool> MarkVersionBindingInboxPoisonAsync(
+    private async Task<bool> IsVersionBindingParkAsync(
         InstanceId instanceId,
         CancellationToken cancellationToken)
     {
@@ -422,18 +422,8 @@ internal sealed class DurableContinuationPump(
             return false;
         }
 
-        foreach (var eventId in aggregate.Snapshot.PendingResumes
-                     .Select(resume => resume.MatchedEventId)
-                     .Distinct())
-        {
-            await inboxStore.MarkPoisonedAsync(
-                new InboxRecordIdentity(eventId, instanceId),
-                InboxRecordState.Applied,
-                DurableInboxPoisonCodes.DefinitionBindingUnavailable,
-                aggregate.ErrorSummary,
-                cancellationToken).ConfigureAwait(false);
-        }
-
+        // The wait match consumed the original delivery. Drift parks the workflow and
+        // poisons only its continuation. It never makes the already applied event replayable.
         return true;
     }
 

@@ -71,6 +71,7 @@ public static class OrcaCorePostgreSqlProviderServiceCollectionExtensions
             typeof(IWorkflowContractCatalog),
             typeof(IWorkflowEventStore),
             typeof(IWorkflowInboxStore),
+            typeof(IWorkflowDeadLetterStore),
             typeof(IWorkflowStartIdempotencyStore),
             typeof(IWorkflowOutboxStore),
             typeof(IWorkflowProjectionStore),
@@ -113,6 +114,9 @@ public static class OrcaCorePostgreSqlProviderServiceCollectionExtensions
             provider.GetRequiredService<PostgreSqlWorkflowStore>());
         services.TryAddSingleton<IWorkflowEventStore>(provider =>
             provider.GetRequiredService<PostgreSqlWorkflowStore>());
+        services.TryAddTransient<IWorkflowDeadLetterStore>(provider =>
+            new DeadLetterStore((IDeadLetterBackend)provider.GetRequiredService<IWorkflowContractCatalog>(),
+                provider.GetService<IDeadLetterAuthorization>()));
         services.TryAddSingleton<IWorkflowInboxStore>(provider =>
             provider.GetRequiredService<PostgreSqlWorkflowStore>());
         services.TryAddSingleton<IWorkflowStartIdempotencyStore>(provider =>

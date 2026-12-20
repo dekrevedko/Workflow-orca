@@ -49,6 +49,8 @@ create table if not exists orcacore_inbox (
     correlation_id text null,
     causation_event_id text null,
     occurred_at timestamp with time zone null,
+    -- A timestamp stores microseconds. The envelope fingerprint covers 100 ns ticks.
+    occurred_ticks bigint null,
     route_kind text null,
     route_instance_id uuid null,
     route_definition_id uuid null,
@@ -226,10 +228,61 @@ create table if not exists orcacore_outbox (
     worker_writer_key text collate "C" null,
     worker_instance_id uuid null,
     dispatch_attempt integer not null default 0,
+    external_metadata text null,
+    recovery_generation bigint not null default 0,
+    bound_destination text collate "C" null,
+    retry_not_before timestamp with time zone null,
     claimed_until timestamp with time zone null,
     poison_code text null,
     poison_detail text null
 );
+
+-- One episode per generation and an independent command receipt per store.
+-- The indexed coordinates permit bounded reads before projecting protected data.
+create table if not exists orcacore_failure_episodes (
+    episode_id uuid primary key,
+    delivery_id text not null,
+    generation bigint not null,
+    revision bigint not null,
+    direction integer not null,
+    status integer not null,
+    target_id uuid null,
+    producer_id uuid null,
+    publication_id uuid null,
+    event_id text collate "C" not null,
+    event_version integer not null,
+    failed_at timestamp with time zone not null,
+    reason text collate "C" not null,
+    body text not null,
+    unique (delivery_id, generation)
+);
+create unique index if not exists ux_orcacore_open_episode
+    on orcacore_failure_episodes(delivery_id) where status = 0;
+create index if not exists ix_orcacore_episode_page
+    on orcacore_failure_episodes(failed_at, episode_id);
+create index if not exists ix_orcacore_episode_status
+    on orcacore_failure_episodes(status, direction, failed_at, episode_id);
+create index if not exists ix_orcacore_episode_target
+    on orcacore_failure_episodes(target_id, status, failed_at, episode_id);
+create index if not exists ix_orcacore_episode_producer
+    on orcacore_failure_episodes(producer_id, status);
+create index if not exists ix_orcacore_episode_event
+    on orcacore_failure_episodes using hash (event_id);
+create table if not exists orcacore_recovery_receipts (
+    request_id uuid primary key,
+    body text not null
+);
+create table if not exists orcacore_recovery_audit (
+    position bigserial primary key,
+    episode_id uuid null,
+    body text not null
+);
+create index if not exists ix_orcacore_recovery_audit
+    on orcacore_recovery_audit(episode_id, position);
+create index if not exists ix_orcacore_inbox_pinned
+    on orcacore_inbox(instance_id, state) where instance_id is not null;
+create index if not exists ix_orcacore_outbox_deferred
+    on orcacore_outbox(state, retry_not_before) where external_metadata is not null;
 
 create index if not exists ix_orcacore_outbox_state
     on orcacore_outbox (state);

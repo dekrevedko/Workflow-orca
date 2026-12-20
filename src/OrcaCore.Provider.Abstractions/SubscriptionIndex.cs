@@ -135,7 +135,7 @@ internal sealed class SubscriptionIndex
             {
                 copies[key] = row with
                 {
-                    State = InboxRecordState.Poisoned, PoisonCode = "fanout-target-terminal",
+                    State = InboxRecordState.Poisoned, PoisonCode = DurableInboxPoisonCodes.FanoutTargetTerminal,
                     FirstFailureAt = row.FirstFailureAt ?? now, LastFailureAt = now, Revision = row.Revision + 1
                 };
             }

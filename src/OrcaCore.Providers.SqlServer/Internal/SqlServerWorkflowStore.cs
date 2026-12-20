@@ -113,7 +113,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         string code,
         string? detail,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(
+        ExecuteInboxFailureAsync(
             engine => engine.MarkPoisonedAsync(eventId, expectedState, code, detail, cancellationToken),
             cancellationToken);
 
@@ -123,7 +123,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         string code,
         string? detail,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(
+        ExecuteInboxFailureAsync(
             engine => engine.MarkPoisonedAsync(recordIdentity, expectedState, code, detail, cancellationToken),
             cancellationToken);
 
@@ -136,7 +136,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         string code,
         string? detail,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(
+        ExecuteInboxFailureAsync(
             engine => engine.RecordHandoffFailureAsync(
                 eventId,
                 expectedState,
@@ -157,7 +157,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         string code,
         string? detail,
         CancellationToken cancellationToken) =>
-        ExecuteAsync(
+        ExecuteInboxFailureAsync(
             engine => engine.RecordHandoffFailureAsync(
                 recordIdentity,
                 expectedState,
@@ -193,11 +193,13 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
             if (deferred is { } id) await RepairAsync(id, worker, cancellationToken).ConfigureAwait(false);
         }
         List<Guid>? missing = null;
+        SqlServerWorkflowStateEngine? transactionState = null;
         var result = await ExecuteClaimAsync(engine =>
         {
+            transactionState = engine;
             missing = engine.MissingActivations;
             return engine.ClaimAsync(request, cancellationToken);
-        }, cancellationToken, request, static rows => rows.Count != 0).ConfigureAwait(false);
+        }, cancellationToken, request, rows => rows.Count != 0 || transactionState!.RecordedRefusal).ConfigureAwait(false);
         if (request.Capabilities is { } capabilities && missing is { Count: > 0 })
         {
             var next = ChooseRepair(missing);
@@ -302,7 +304,10 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
     {
         Func<Task<DateTimeOffset>> readClock = null!;
         Func<SqlServerWorkflowStateEngine, Task>? loadTargets = null;
-        var outboxOnly = request?.Capabilities is not null;
+        // External claims can close a redrive whose proof expired since scheduling.
+        // Such a claim must save its episode and audit even when it returns no rows.
+        var outboxOnly = request?.Capabilities is not null &&
+            request.KindSelector?.Matches(OutboxKinds.WorkflowEvent) == false;
         return documents.ExecuteAsync<SqlServerWorkflowStateEngine, TResult>(
             SqlServerStateDocumentStore.WorkflowStateKey, outboxOnly ? RestoreOutbox : Restore,
             async engine =>

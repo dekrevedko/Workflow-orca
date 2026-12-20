@@ -20,6 +20,7 @@ public sealed class PublicSurfaceBoundaryTests
                 "OrcaCore.WorkflowEventDispatchResult+RetryableFailure",
                 "OrcaCore.WorkflowEventDispatchResult+PermanentFailure",
                 "OrcaCore.Durable.Hosting.IWorkflowEventDispatcher",
+                "OrcaCore.Durable.Hosting.IDestinationBoundWorkflowEventDispatcher",
                 "OrcaCore.Durable.Hosting.IWorkflowEventIngress",
                 "OrcaCore.Hosting.DurableEngineHostOptions",
                 "OrcaCore.Hosting.DurableResourcePoolDefinition",

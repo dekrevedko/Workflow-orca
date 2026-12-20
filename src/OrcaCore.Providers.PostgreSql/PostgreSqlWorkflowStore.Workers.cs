@@ -51,12 +51,12 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
         // Separate the two predicates to allow a seek into the requested versions.
         // Once attached to an instance the delivery is an independently authorized byte-only match.
         var pending = capabilities is null ? "" : $"""
-                  and (route_kind is distinct from 'start-or-deliver' or instance_id is not null)
+                  and (route_kind is distinct from '{InboxRouteKinds.StartOrDeliver}' or instance_id is not null)
                 union all
                 select event_id, instance_id, handoff_retry_not_before, acceptance_sequence
                 from orcacore_inbox
                 where state = @state and acceptance_sequence > @after {retry}
-                  and route_kind = 'start-or-deliver' and instance_id is null
+                  and route_kind = '{InboxRouteKinds.StartOrDeliver}' and instance_id is null
                   and {RequestedDefinitionSql} = any(@definitions)
             """;
         var identities = new List<InboxRecordIdentity>();
@@ -236,9 +236,10 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
                 select 'start' as lane, {RequestedDefinitionSql} as identity_key,
                        {RequestedDefinitionSql} = any(@definitions) as eligible, accepted_at
                 from orcacore_inbox
-                where state = 'Received' and route_kind = 'start-or-deliver' and instance_id is null
+                where state = 'Received' and route_kind = '{InboxRouteKinds.StartOrDeliver}' and instance_id is null
                 union all
-                select 'publish', worker_writer_key, worker_writer_key = any(@writers), enqueued_at
+                select 'publish', worker_writer_key, worker_writer_key = any(@writers) and
+                       (bound_destination is null or coalesce(bound_destination = @destination, false)), enqueued_at
                 from orcacore_outbox
                 where state in ('Pending','Retryable') and worker_writer_key is not null
                 union all
@@ -249,7 +250,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
                 left join orcacore_instance_authority a on a.instance_id = t.instance_id
                 where t.state = 'Received' and t.subscription_name is not null
                 union all
-                select 'continue', coalesce(a.worker_definition, 'missing'), coalesce(({CanExecuteSql}), false), o.enqueued_at
+                select '{OutboxKinds.Continue}', coalesce(a.worker_definition, 'missing'), coalesce(({CanExecuteSql}), false), o.enqueued_at
                 from orcacore_outbox o
                 left join orcacore_instance_authority a on a.instance_id = o.worker_instance_id
                 where o.state in ('Pending','Retryable') and o.worker_instance_id is not null
@@ -261,6 +262,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
         AddExecutorParameters(command, capabilities);
         command.Parameters.AddWithValue("definitions", capabilities.Definitions.ToArray());
         command.Parameters.AddWithValue("writers", capabilities.Writers.ToArray());
+        Optional(command, "destination", NpgsqlTypes.NpgsqlDbType.Text, capabilities.Destination);
         command.Parameters.AddWithValue("aggregate", limit == 0);
         command.Parameters.AddWithValue("limit", limit == 0 ? 8 : limit);
         var groups = new List<WorkerBacklog>();
