@@ -11,13 +11,18 @@ internal sealed class RecoveryWorkers<TInput, TOutput> : IAsyncDisposable
     private readonly DurableWorkflowDefinition<TInput, TOutput> definition;
     private readonly Action<IServiceCollection>? configure;
     private readonly List<IHost> workers = [];
+    private readonly DurableResourcePoolOptions poolOptions;
 
     internal RecoveryWorkers(JobDatabase database, DurableWorkflowDefinition<TInput, TOutput> definition,
-        Action<IServiceCollection>? configure = null)
+        Action<IServiceCollection>? configure = null, DurableResourcePoolOptions? poolOptions = null)
     {
         this.database = database;
         this.definition = definition;
         this.configure = configure;
+        this.poolOptions = poolOptions ?? new DurableResourcePoolOptions
+        {
+            PartitionId = ResourceGovernancePartitionId.Create("recovery-examples"), Pools = []
+        };
     }
 
     internal async Task<IHost> AddAsync(CancellationToken token, Action<IServiceCollection>? configureIngress = null)
@@ -34,7 +39,7 @@ internal sealed class RecoveryWorkers<TInput, TOutput> : IAsyncDisposable
             builder.Services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
                 StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 4, StepThrottles = [] },
-                ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create("recovery-examples"), Pools = [] }
+                ResourcePools = poolOptions
             }).AddWorkflow(definition);
         }
 

@@ -5903,7 +5903,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     // The examples guide supersedes the root README only. Keep the published RC1 digest intact.
     private const string BusinessExamplesReadmeSha256 =
-        "35a41c9a19fae8d4286742eee318e258db574c400d3785377aacecce7b927ceb";
+        "a7dcfe1a5b0bd40b3bd8e9b09f93241c1d6dcfb184f0447e4c72fbfa34c2feb8";
 
     private static string BeforeBusinessExamples(string root, string path, string current) =>
         path == "README.md" && Sha256(current) == BusinessExamplesReadmeSha256

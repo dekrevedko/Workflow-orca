@@ -23,6 +23,41 @@ PostgreSQL for the v1 production storage target or experimental SQL Server for p
 > ships twelve installable packages. See the [release status](#current-status) and
 > [readiness guide](docs/production-readiness.md) before adoption.
 
+## A workflow in C#
+
+**When customs clears a container, release it to the warehouse.** The port can send its
+clearance before the carrier imports the manifest. Both use the container number, so
+the workflow can match the two messages in either order.
+
+```csharp
+var cleared = WorkflowEventContract.Create(
+    EventName.Create("customs-cleared"), EventContractVersion.Initial);
+
+var release = Workflow.Durable<string>(DefinitionId.New(), DefinitionVersion.Initial)
+    .Init<string>(container => container)
+    .Wait(cleared, shipment => CorrelationId.Create(shipment.Value))
+    .End(shipment => $"release {shipment.Value}")
+    .Build();
+```
+
+Run the [complete example](samples/OrcaCore.Examples/RealWorld/customs/README.md) from
+the repository root with .NET 10. It uses the durable engine with process-local storage.
+
+```sh
+dotnet run --project samples/OrcaCore.Examples -- --real-world customs
+```
+
+**Output**  `customs => release box-38`
+
+| What would you like to build? | Start with |
+| --- | --- |
+| Calculate an order total in memory | [Checkout](samples/OrcaCore.Examples/RealWorld/checkout/README.md) |
+| Wait for a signed delivery | [Proof of delivery](samples/OrcaCore.Examples/RealWorld/delivery-proof/README.md) |
+| Check stock and payment before shipping | [Fulfillment DAG](samples/OrcaCore.Examples/RealWorld/fulfillment/README.md) |
+| Book a cancelled appointment in PostgreSQL | [Clinic waitlist](samples/OrcaCore.Examples/PostgreSql/clinic-slot7/README.md) |
+
+[Browse all 36 business examples](docs/developers/real-world.md) · [Choose an engine](docs/developers/examples.md)
+
 ## Why OrcaCore
 
 OrcaCore is built for teams who want workflow execution to be a deliberate part of their
@@ -92,28 +127,6 @@ and [package evidence](docs/releases/1.0.0-rc.1/README.md). PostgreSQL 17 is the
 target. SQL Server remains experimental. Each deployment needs its own access and alert checks.
 
 [Run the checks](verification/engines/README.md) · [Build a durable worker](docs/developers/durable.md) · [Track release readiness](docs/v1-acceptance-checklist.md)
-
-## A workflow in C#
-
-This definition comes from the [runnable typed example](samples/OrcaCore.Examples/ExampleRunner.cs),
-which includes host registration, idempotent start, and awaiting the typed output:
-
-```csharp
-var definition = Workflow.Ephemeral<CounterState>(
-        DefinitionId.New(), DefinitionVersion.Initial)
-    .Init<CounterInput>(input => new CounterState(input.Value))
-    .Then(context =>
-    {
-        context.ReplaceState(context.State with { Value = context.State.Value + 1 });
-        return ValueTask.CompletedTask;
-    })
-    .End(
-        snapshot => new CounterOutput(snapshot.Value.Value),
-        WorkflowOutcomeName.Create("completed"))
-    .Build();
-```
-
-The sample starts with `41` and produces the typed result `42`.
 
 ## How it compares
 
@@ -205,7 +218,7 @@ dotnet run --project samples/OrcaCore.Examples/OrcaCore.Examples.csproj
 - [Documentation Index](docs/README.md)
 - [Active Implementation Index](docs/active-implementation-index.md)
 - [Samples](samples/README.md)
-- [24 workflow examples, enterprise and small-business PostgreSQL jobs, and worker replacement](docs/developers/real-world.md)
+- [24 console workflows and 12 PostgreSQL jobs](docs/developers/real-world.md)
 - [Production Readiness Notes](docs/production-readiness.md)
 - [Install packages and publish a prerelease](docs/packages.md)
 - [Durable Driver Requirements](docs/specs/16-requirements-durable-driver.md)

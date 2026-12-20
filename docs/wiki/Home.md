@@ -7,7 +7,7 @@ Choose a path by what your application needs to survive. The examples run from a
 | I want to… | Start here | Check your result |
 | --- | --- | --- |
 | Run a workflow inside an application | [First workflow](../developers/README.md) | Input `41` becomes `42` |
-| Retry a business transaction | [Enterprise and small-business jobs](../developers/real-world.md) | Competing starts and a later rerun leave one committed receipt per batch slice |
+| Book a clinic appointment | [Enterprise and small-business jobs](../developers/real-world.md) | One transaction fills the slot and updates the waiting list |
 | Coordinate parallel work | [Structured execution](../developers/examples.md#structured-execution) | The fan-out preserves input order and returns `[30, 10, 20]` |
 | Connect typed workflows in a graph | [Two-node DAG](../developers/examples.md#durable-dag) | The dependent node returns `42` |
 | Persist work across worker restarts | [Durable worker guide](../developers/durable.md) | First run the approval example, then configure a persistent provider |

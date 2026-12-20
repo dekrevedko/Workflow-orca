@@ -1,3 +1,4 @@
+using OrcaCore.Examples.PostgreSql;
 using OrcaCore.Examples;
 
 using var shutdown = new CancellationTokenSource();
@@ -7,7 +8,45 @@ Console.CancelKeyPress += (_, eventArgs) =>
     shutdown.Cancel();
 };
 
-if (args is ["--list"])
+if (args is ["--help"] or ["-h"])
+{
+    Console.WriteLine("""
+        OrcaCore examples
+
+        Start here      --real-world customs        Release freight after clearance
+                        --real-world checkout       Calculate an order total
+                        --real-world fulfillment    Join inventory and payment decisions
+
+        Explore         --list                      List in-process business workflows
+                        --real-world [name]         Run one workflow or the full catalogue
+                        --postgres [batch]          List jobs or run a job on a disposable database
+
+        Basics          no arguments                Run a typed workflow
+                        --structured                Run branches and batches
+                        --dag                       Connect two workflows
+        """);
+}
+else if (args is ["--postgres"])
+    Console.WriteLine(string.Join(Environment.NewLine, SqlJob.All.Select(job => job.Batch)));
+else if (args is ["--postgres", var batch])
+{
+    var job = SqlJob.All.SingleOrDefault(job => job.Batch == batch);
+    if (job is null)
+    {
+        Console.Error.WriteLine($"Unknown batch '{batch}'. Run --postgres to list the available jobs.");
+        Environment.ExitCode = 2;
+        return;
+    }
+    var database = Environment.GetEnvironmentVariable("ORCACORE_SAMPLE_POSTGRES");
+    if (string.IsNullOrWhiteSpace(database))
+    {
+        Console.Error.WriteLine("Set ORCACORE_SAMPLE_POSTGRES to a disposable PostgreSQL database. See samples/OrcaCore.Examples/README.md.");
+        Environment.ExitCode = 2;
+        return;
+    }
+    Console.WriteLine(await RunJob.RunAsync(job, database, shutdown.Token));
+}
+else if (args is ["--list"])
     Console.WriteLine(string.Join(Environment.NewLine, RealWorldExamples.Names));
 else if (args is ["--real-world"] or ["--real-world", _])
 {
@@ -22,4 +61,4 @@ else if (args is ["--structured"])
 else if (args.Length == 0)
     await ExampleRunner.RunAllAsync(shutdown.Token).ConfigureAwait(false);
 else
-    throw new ArgumentException("Usage: OrcaCore.Examples [--dag|--structured|--list|--real-world [name]]");
+    throw new ArgumentException("Usage: OrcaCore.Examples [--dag|--structured|--list|--postgres [batch]|--real-world [name]]");

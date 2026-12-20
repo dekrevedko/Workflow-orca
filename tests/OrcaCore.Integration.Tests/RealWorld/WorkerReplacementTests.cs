@@ -15,7 +15,7 @@ public sealed class WorkerReplacementTests(JobDatabase database) : IClassFixture
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         budget.CancelAfter(TimeSpan.FromMinutes(1));
         var ct = budget.Token;
-        var definition = RealWorldExamples.Delivery();
+        var definition = DeliveryProof.Delivery();
         var key = StartIdempotencyKey.Create("dispatch-17");
         InstanceId id;
         using (var first = database.Worker())
@@ -32,7 +32,7 @@ public sealed class WorkerReplacementTests(JobDatabase database) : IClassFixture
         }
 
         var callback = database.Builder();
-        callback.Services.AddOrcaCoreEventReader(RealWorldExamples.Signed);
+        callback.Services.AddOrcaCoreEventReader(DeliveryProof.Signed);
         callback.Services.AddOrcaCoreDurableEventIngress();
         using (var receiver = callback.Build())
         {
@@ -40,9 +40,9 @@ public sealed class WorkerReplacementTests(JobDatabase database) : IClassFixture
             try
             {
                 var ingress = receiver.Services.GetRequiredService<IWorkflowEventIngress>();
-                var proof = WorkflowInboundEvent<RealWorldExamples.Signature>.Create(
-                    RealWorldExamples.Signed, EventId.Create("signature-17"), CorrelationId.Create("box-17"), null,
-                    DateTimeOffset.UtcNow, new WorkflowEventRoute.Direct(id), new RealWorldExamples.Signature("Ali"));
+                var proof = WorkflowInboundEvent<DeliveryProof.Signature>.Create(
+                    DeliveryProof.Signed, EventId.Create("signature-17"), CorrelationId.Create("box-17"), null,
+                    DateTimeOffset.UtcNow, new WorkflowEventRoute.Direct(id), new DeliveryProof.Signature("Ali"));
                 Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(proof, ct));
                 Assert.IsType<WorkflowEventAcceptanceResult.Duplicate>(await ingress.AcceptAsync(proof, ct));
             }
@@ -55,7 +55,7 @@ public sealed class WorkerReplacementTests(JobDatabase database) : IClassFixture
         {
             var workflow = replacement.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference);
             var resumed = await workflow.GetInstanceAsync(id, ct);
-            Assert.Equal(new RealWorldExamples.Shipment("box-17", "Ali"), await resumed.WaitForOutputAsync(ct));
+            Assert.Equal(new DeliveryProof.Shipment("box-17", "Ali"), await resumed.WaitForOutputAsync(ct));
             var replay = await workflow.StartOrGetAsync("box-17", key, ct);
             Assert.Equal(id, replay.GetHandleOrThrow().InstanceId);
             Assert.Equal(WorkflowOutcomeName.Create("delivered"), (await resumed.GetSnapshotAsync(ct)).Outcome);

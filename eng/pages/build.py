@@ -18,6 +18,8 @@ base = "https://github.com/dekrevedko/Workflow-orca"
 pages = {
     "quickstart": ("First workflow", "docs/developers/README.md"),
     "examples": ("Examples", "docs/developers/examples.md"),
+    "workflows": ("Business workflows", "docs/developers/real-world.md"),
+    "postgres-jobs": ("Run a PostgreSQL job", "samples/OrcaCore.Examples/PostgreSql/README.md"),
     "durable": ("Durable workflows", "docs/developers/durable.md"),
     "troubleshooting": ("Troubleshooting", "docs/wiki/Troubleshooting.md"),
     "verification": ("Engine verification", "docs/releases/1.0.0-rc.1/verification.md"),
@@ -46,9 +48,16 @@ def write(path, text):
     (stage / path).write_text(text, encoding="utf-8", newline="\n")
 
 
-for name, (_, file) in pages.items():
+# Include the individual guides in search and link them from the business index.
+# Code links still point at the exact commit used to build the site.
+examples = root / "samples/OrcaCore.Examples"
+for group in ("Basics", "RealWorld", "PostgreSql"):
+    for readme in sorted((examples / group).glob("*/README.md")):
+        local[readme.relative_to(root).as_posix()] = f"example-{group.lower()}-{readme.parent.name}.md"
+
+for file, page in local.items():
     doc = root / file
-    write(f"guides/{name}.md", re.sub(r"\]\(([^)]+)\)", rewrite, doc.read_text(encoding="utf-8")))
+    write(f"guides/{page}", re.sub(r"\]\(([^)]+)\)", rewrite, doc.read_text(encoding="utf-8")))
 shutil.copy(root / "eng/pages/preview.md", guides)
 shutil.copy(root / "eng/pages/index.md", stage)
 shutil.copytree(root / "eng/pages/template", stage / "template")
@@ -102,7 +111,7 @@ provider and internal surfaces.
 subprocess.run([tool, "build", "docfx.json", "--warningsAsErrors"], cwd=stage, check=True)
 site = stage / "_site"
 for name in ["index.html", "api/index.html", "index.json", "public/main.css",
-             "guides/preview.html", *(f"guides/{page}.html" for page in pages)]:
+             "guides/preview.html", *(f"guides/{Path(page).stem}.html" for page in local.values())]:
     if not (site / name).is_file():
         raise RuntimeError(f"Missing {name}")
 if len(list((site / "api").glob("*.html"))) < 100:

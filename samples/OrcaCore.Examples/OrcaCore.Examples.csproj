@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Npgsql" />
   </ItemGroup>
 
   <ItemGroup>
@@ -14,6 +15,7 @@
     <ProjectReference Include="..\..\src\OrcaCore.Dag.Hosting\OrcaCore.Dag.Hosting.csproj" />
     <ProjectReference Include="..\..\src\OrcaCore.Durable.Hosting\OrcaCore.Durable.Hosting.csproj" />
     <ProjectReference Include="..\..\src\OrcaCore.Providers.InMemory\OrcaCore.Providers.InMemory.csproj" />
+    <ProjectReference Include="..\..\src\OrcaCore.Providers.PostgreSql\OrcaCore.Providers.PostgreSql.csproj" />
   </ItemGroup>
 
 </Project>
