@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Npgsql;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.TestSupport;
@@ -53,7 +54,18 @@ public sealed class PostgreSqlActivitySessionTests
         await using var other = await peer.TryEnterAsync(second, _ => { }, ct);
         Assert.NotNull(other);
         await owner.DisposeAsync();
-        await using var released = await peer.TryEnterAsync(first, _ => { }, ct);
-        Assert.NotNull(released);
+        // Closing the client can precede server-side release of its session locks.
+        // Only the post-disposal acquisition may wait. Live-owner exclusion above is immediate.
+        var releaseTimeout = TimeSpan.FromSeconds(3);
+        var pollInterval = TimeSpan.FromMilliseconds(10);
+        var elapsed = Stopwatch.StartNew();
+        while (true)
+        {
+            await using var released = await peer.TryEnterAsync(first, _ => { }, ct);
+            if (released is not null) break;
+            Assert.True(elapsed.Elapsed < releaseTimeout,
+                $"Peer could not acquire {first} within {releaseTimeout} of owner disposal.");
+            await Task.Delay(pollInterval, ct);
+        }
     }
 }
