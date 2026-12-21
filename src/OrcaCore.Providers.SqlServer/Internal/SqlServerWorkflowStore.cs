@@ -14,6 +14,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
     ISubscriptionInbox,
     IWorkflowStartIdempotencyStore,
     IWorkflowOutboxStore,
+    IGroupedContinuationClaims,
     IWorkflowProjectionStore,
     IWorkflowOperationalStore,
     IWorkflowProviderMaintenanceStore,
@@ -184,6 +185,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        request.Grouping?.Validate(request);
         // Never let a successful claim wait on an unrelated repair transaction.
         // Give one missing binding a turn even under sustained eligible traffic.
         if (request.Capabilities is { } worker && request.KindSelector?.Matches(OutboxKinds.Continue) != false)

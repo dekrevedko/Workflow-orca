@@ -640,8 +640,8 @@ internal sealed partial class SqlServerWorkflowStateEngine :
 
     internal IEnumerable<Guid> PendingActivations() => outbox.Values
         .Where(row => row.State is OutboxRecordState.Pending or OutboxRecordState.Retryable or OutboxRecordState.Claimed &&
-                      row.Write.WorkerInstanceId.HasValue)
-        .Select(row => row.Write.WorkerInstanceId!.Value)
+                      row.Write.Kind == OutboxKinds.Continue)
+        .Select(row => row.InstanceId.Value)
         .Concat(definitionFanoutTargets.Values.Where(row => row.State == InboxRecordState.Received &&
             row.Route?.Kind == InboxRouteKinds.SubscriptionTarget).Select(row => row.InstanceId!.Value)).Distinct();
 
@@ -692,9 +692,10 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         lock (gate)
         {
             var pending = outbox.Values.Where(row => row.State is OutboxRecordState.Pending or OutboxRecordState.Retryable)
-                .Where(row => row.Write.WorkerInstanceId.HasValue || row.Write.WorkerWriterKey is not null)
+                .Where(row => row.Write.Kind == OutboxKinds.Continue || row.Write.WorkerWriterKey is not null)
                 .Select(row => new WorkerBacklog(row.Write.WorkerWriterKey is null ? OutboxKinds.Continue : "publish",
-                    row.Write.WorkerWriterKey ?? Targets.GetValueOrDefault(row.Write.WorkerInstanceId!.Value).Definition ?? "missing",
+                    row.Write.WorkerInstanceId is { } id && id != row.InstanceId.Value ? "target-mismatch" :
+                        row.Write.WorkerWriterKey ?? Targets.GetValueOrDefault(row.InstanceId.Value).Definition ?? "missing",
                     CanClaim(row, capabilities) && (row.Write.Destination is null || row.Write.Destination == capabilities.Destination),
                     1, row.Write.WorkerEnqueuedAt));
             var starts = from row in inbox.Values
@@ -1025,40 +1026,52 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         {
             var now = GetClaimTime();
             var until = now.Add(request.LeaseDuration);
+            // Exclude by the persisted stream even for legacy or mismatched targets.
             var busy = outbox.Values
-                .Where(row => row.Write.WorkerInstanceId.HasValue && row.State == OutboxRecordState.Claimed &&
+                .Where(row => row.Write.Kind == OutboxKinds.Continue && row.State == OutboxRecordState.Claimed &&
                               row.ClaimedUntil > now)
-                .Select(row => row.Write.WorkerInstanceId!.Value)
+                .Select(row => row.InstanceId.Value)
                 .ToHashSet();
             if (request.MaxCount > 0 && request.KindSelector?.Matches(OutboxKinds.WorkflowEvent) != false)
                 RefuseUnsafeRedrives(request, now);
-            var claimed = outbox.Values
+            var eligible = outbox.Values
                 .Where(record => IsOutboxClaimable(record, now) &&
                     RecoveryRules.CanClaim(record.Write, request.Capabilities, now))
                 .Where(record => request.KindSelector is null || request.KindSelector.Matches(record.Write.Kind))
                 .Where(record => record.Write.Kind != "dag-run-ready-v1" || record.Write.RecipientHostId is null || record.Write.RecipientHostId == request.RecipientHostId)
-                .Where(record => CanClaim(record, request.Capabilities))
-                // A repeatedly released or retryable row must yield to an
-                // eligible sibling, including with a one-row claim budget.
-                .OrderBy(record => request.Capabilities is null ? 0 : record.WorkerTurn)
-                .Where(record => record.Write.WorkerInstanceId is not { } id || busy.Add(id))
-                .Take(request.MaxCount)
-                .Select(record => CloneOutboxWrite(record.Write) with
-                {
-                    DispatchAttempt = checked(record.Write.DispatchAttempt + 1)
-                })
-                .ToArray();
-            var turn = claimed.Length == 0 ? 0L : outbox.Values.Max(r => r.WorkerTurn);
-            foreach (var record in claimed)
+                .Where(record => CanClaim(record, request.Capabilities, now))
+                .Where(record => record.Write.Kind != OutboxKinds.Continue || !busy.Contains(record.InstanceId.Value))
+                // Rotate released or retryable rows behind existing eligible peers.
+                .OrderBy(record => request.Capabilities is null ? 0 : record.WorkerTurn);
+            var selected = request.Grouping is { } grouping
+                ? grouping.Select(eligible.ThenBy(row => row.Write.OutboxRecordId.Value),
+                    static row => row.InstanceId.Value, static row => row.Write, request.MaxCount)
+                : eligible.Where(row => request.Capabilities is null || row.Write.Kind != OutboxKinds.Continue ||
+                    busy.Add(row.InstanceId.Value)).Take(request.MaxCount).ToList();
+
+            // Stage the entire selection before mutating any attempt or turn.
+            var turn = selected.Count == 0 ? 0L : outbox.Values.Max(r => r.WorkerTurn);
+            var claimed = new OutboxWrite[selected.Count];
+            for (var index = 0; index < selected.Count; index++)
             {
-                outbox[record.OutboxRecordId] = outbox[record.OutboxRecordId] with
+                var row = selected[index];
+                var write = row.Write with { DispatchAttempt = checked(row.Write.DispatchAttempt + 1) };
+                selected[index] = row with
                 {
-                    Write = record,
+                    Write = write,
                     State = OutboxRecordState.Claimed,
                     WorkerTurn = checked(++turn),
                     ClaimedUntil = until
                 };
+                claimed[index] = CloneOutboxWrite(write) with
+                {
+                    ClaimedStreamId = write.Kind == OutboxKinds.Continue && request.Capabilities is not null
+                        ? row.InstanceId.Value : null
+                };
             }
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var row in selected)
+                outbox[row.Write.OutboxRecordId] = row;
 
             return Task.FromResult<IReadOnlyList<OutboxWrite>>(claimed);
         }
@@ -2044,13 +2057,17 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         return null;
     }
 
-    private bool CanClaim(StoredOutboxRecord row, WorkerCapabilities? capabilities)
+    private bool CanClaim(StoredOutboxRecord row, WorkerCapabilities? capabilities, DateTimeOffset? now = null)
     {
         if (row.Write.WorkerWriterKey is { } writer && capabilities?.Writers.Contains(writer) != true)
             return false;
-        if (row.Write.WorkerInstanceId is not { } instance) return true;
-        return capabilities is not null && instance == row.InstanceId.Value &&
-            Targets.GetValueOrDefault(instance).Eligible;
+        if (row.Write.Kind != OutboxKinds.Continue || capabilities is null)
+            return row.Write.WorkerInstanceId is null;
+        // An untagged wake needs the same execution and reader proof as a tagged one.
+        return (row.Write.WorkerInstanceId is null || row.Write.WorkerInstanceId == row.InstanceId.Value) &&
+            !(row.Write.RetryNotBefore > now) &&
+            (row.Write.Destination is null || row.Write.Destination == capabilities.Destination) &&
+            Targets.GetValueOrDefault(row.InstanceId.Value).Eligible;
     }
 
     private static bool IsOutboxClaimable(StoredOutboxRecord record, DateTimeOffset claimedAt)

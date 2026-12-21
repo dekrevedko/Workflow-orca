@@ -43,8 +43,7 @@ internal sealed partial class InMemoryWorkflowProvider : IDeadLetterBackend, IEx
     {
         foreach (var entry in outbox.Values.Where(row => row.Write.Generation > 0 &&
                      row.Write.Kind == OutboxKinds.WorkflowEvent && IsOutboxClaimable(row, now) &&
-                     RecoveryRules.CanClaim(row.Write, request.Capabilities, now) &&
-                     CanClaim(row.Write, request.Capabilities)).ToArray())
+                     CanClaim(row, request.Capabilities, now)).ToArray())
         {
             if (RecoveryRules.SendRefusal(entry.Write, request.Capabilities?.Destination, now) is { } reason)
                 Refuse(entry, reason, now);

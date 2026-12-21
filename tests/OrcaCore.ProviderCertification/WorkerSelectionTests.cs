@@ -9,6 +9,14 @@ namespace OrcaCore.ProviderCertification;
 public sealed class WorkerSelectionTests
 {
     [Fact]
+    [Trait("AC", "AC-684")]
+    public async Task GroupedContinuationClaimsShareTheStoreGate()
+    {
+        await using var provider = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+        await GroupedContinuationCertification.VerifyAsync(provider, provider, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     [Trait("AC", "AC-657")]
     public async Task WriterOnlyHost_ClaimsFirstEligibleAfterLongUnsupportedPrefix()
     {

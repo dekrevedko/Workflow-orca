@@ -22,6 +22,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
     IWorkflowInboxStore,
     IWorkflowStartIdempotencyStore,
     IWorkflowOutboxStore,
+    IGroupedContinuationClaims,
     IWorkflowProjectionStore,
     IWorkflowOperationalStore,
     IWorkflowProviderMaintenanceStore,
@@ -1326,6 +1327,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         ArgumentNullException.ThrowIfNull(request);
         ArgumentOutOfRangeException.ThrowIfNegative(request.MaxCount);
         ThrowIfInvalidLease(request.LeaseDuration);
+        request.Grouping?.Validate(request);
 
         await using var transaction = await connection
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
@@ -1360,8 +1362,17 @@ internal sealed partial class PostgreSqlWorkflowStore :
             { Exclude: not null } => " and kind <> all(@kinds)",
             _ => string.Empty
         };
+        var workerContinuations = continuationOnly && request.Capabilities is not null;
         var workerPredicate = request.Capabilities is null
             ? "and worker_instance_id is null and worker_writer_key is null"
+            : workerContinuations
+            ? $"""
+              and worker_writer_key is null
+              and (worker_instance_id is null or worker_instance_id = instance_id)
+              and instance_id in (
+                  select a.instance_id from orcacore_instance_authority a where {CanExecuteSql}
+              )
+              """
             : $"""
               and (worker_writer_key is null or worker_writer_key = any(@writers))
               and (worker_instance_id is null or worker_instance_id in (
@@ -1379,7 +1390,9 @@ internal sealed partial class PostgreSqlWorkflowStore :
         // a first turn before taking duplicates from a busy chain. Lock the base rows,
         // not the window query. Keep the live-claim exclusion and the record-count cap.
         var attemptOrder = request.Capabilities is null ? "" : "worker_turn, ";
-        var candidates = continuationOnly
+        var candidates = workerContinuations
+            ? WorkerContinuationCandidates(eligible)
+            : continuationOnly
             ? $"""
               select candidate.outbox_record_id
               from orcacore_outbox candidate
@@ -1422,10 +1435,17 @@ internal sealed partial class PostgreSqlWorkflowStore :
             where o.outbox_record_id = s.outbox_record_id
               and (o.state <> @claimed or o.claimed_until is null or o.claimed_until <= s.sampled_at)
             returning o.outbox_record_id, kind, payload, dispatch_attempt, dag_run_owner, recipient_host_id,
-                      dag_run_subscription_id, worker_instance_id, worker_writer_key, enqueued_at, external_metadata;
+                      dag_run_subscription_id, worker_instance_id, worker_writer_key, enqueued_at, external_metadata, o.instance_id;
             """,
             connection,
             transaction);
+        if (workerContinuations)
+        {
+            // An ordinary worker keeps its existing row allowance without an extra key cap.
+            command.Parameters.AddWithValue("heads", request.Grouping?.Workers ?? request.MaxCount);
+            command.Parameters.AddWithValue("extras", request.Grouping?.Extras ?? request.MaxCount);
+            command.Parameters.AddWithValue("per_instance", request.Grouping?.PerInstance ?? request.MaxCount);
+        }
         command.Parameters.Add("test_now", NpgsqlDbType.TimestampTz).Value = (object?)InstanceAuthorityClock.TestUtcNow?.Invoke() ?? DBNull.Value;
         command.Parameters.AddWithValue("claimed", OutboxRecordState.Claimed.ToString());
         command.Parameters.AddWithValue("pending", OutboxRecordState.Pending.ToString());
@@ -1461,7 +1481,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 DagRunSubscriptionId = reader.IsDBNull(6) ? null : reader.GetGuid(6),
                 WorkerInstanceId = reader.IsDBNull(7) ? null : reader.GetGuid(7),
                 WorkerWriterKey = reader.IsDBNull(8) ? null : reader.GetString(8),
-                WorkerEnqueuedAt = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9)
+                WorkerEnqueuedAt = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9),
+                ClaimedStreamId = workerContinuations ? reader.GetGuid(11) : null
             }, reader.IsDBNull(10) ? null : reader.GetString(10)));
         }
 
@@ -2797,7 +2818,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     worker_writer_key,
                     enqueued_at,
                     external_metadata,
-                    bound_destination)
+                    bound_destination,
+                    retry_not_before)
                 values (
                     @outbox_record_id,
                     @instance_id,
@@ -2811,7 +2833,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     @worker_writer_key,
                     @enqueued_at,
                     @external_metadata,
-                    @destination);
+                    @destination,
+                    @retry_not_before);
                 """,
                 connection,
                 transaction);
@@ -2824,7 +2847,10 @@ internal sealed partial class PostgreSqlWorkflowStore :
             if (external && record.FailureLimit <= 0)
                 throw new InvalidOperationException("External publications require a positive failure budget.");
             Optional(command, "external_metadata", NpgsqlDbType.Text, external ? Metadata(record) : null);
-            Optional(command, "destination", NpgsqlDbType.Text, external ? record.Destination : null);
+            var continuation = record.Kind == OutboxKinds.Continue;
+            Optional(command, "destination", NpgsqlDbType.Text, external || continuation ? record.Destination : null);
+            Optional(command, "retry_not_before", NpgsqlDbType.TimestampTz,
+                continuation ? record.RetryNotBefore?.ToUniversalTime() : null);
             command.Parameters.AddWithValue("kind", record.Kind);
             command.Parameters.AddWithValue("payload", record.Payload);
             command.Parameters.AddWithValue("state", OutboxRecordState.Pending.ToString());

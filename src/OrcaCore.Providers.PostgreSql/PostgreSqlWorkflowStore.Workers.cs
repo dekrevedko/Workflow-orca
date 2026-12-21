@@ -170,7 +170,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
                                         and e.version = 1 and e.event_type = 'WorkflowStartedEvent'
             where a.worker_execution is null and a.instance_id > @after
               and (a.recover_at is not null or exists (
-                  select 1 from orcacore_outbox o where o.worker_instance_id = a.instance_id
+                  select 1 from orcacore_outbox o where o.instance_id = a.instance_id and o.kind = 'continue'
                   and o.state in ('Pending','Claimed','Retryable')))
             order by a.instance_id limit @page for update of a skip locked
             """, connection, transaction);
@@ -255,10 +255,14 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
                 left join orcacore_instance_authority a on a.instance_id = t.instance_id
                 where t.state = 'Received' and t.subscription_name is not null
                 union all
-                select '{OutboxKinds.Continue}', coalesce(a.worker_definition, 'missing'), coalesce(({CanExecuteSql}), false), o.enqueued_at
+                select '{OutboxKinds.Continue}',
+                       case when o.worker_instance_id <> o.instance_id then 'target-mismatch'
+                            else coalesce(a.worker_definition, 'missing') end,
+                       (o.worker_instance_id is null or o.worker_instance_id = o.instance_id)
+                       and coalesce(({CanExecuteSql}), false), o.enqueued_at
                 from orcacore_outbox o
-                left join orcacore_instance_authority a on a.instance_id = o.worker_instance_id
-                where o.state in ('Pending','Retryable') and o.worker_instance_id is not null
+                left join orcacore_instance_authority a on a.instance_id = o.instance_id
+                where o.state in ('Pending','Retryable') and o.kind = '{OutboxKinds.Continue}'
             ) work
             group by lane, worker_key, eligible
             order by min(accepted_at) nulls first, worker_key, lane, eligible

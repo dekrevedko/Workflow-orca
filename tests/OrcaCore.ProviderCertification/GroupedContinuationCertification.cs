@@ -38,6 +38,7 @@ public static class GroupedContinuationCertification
                 await NewCase().LegacySingletonAsync(legacyFirst, ordinaryFirst: true);
             }
             await NewCase().FiltersBeforeRankingAsync();
+            await NewCase().AppendedConstraintsAsync(now, delta => now += delta);
         }
         finally
         {
@@ -124,6 +125,28 @@ public static class GroupedContinuationCertification
             var e = await SeedAsync(4);
             var f = await SeedAsync(4);
             AssertMembers(await store.ClaimAsync(Request(2, 2, 3, 3), token), e[0], f[0], e[1]);
+        }
+
+        internal async Task AppendedConstraintsAsync(DateTimeOffset now, Action<TimeSpan> advance)
+        {
+            var id = InstanceId.Parse(Guid.CreateVersion7().ToString());
+            var future = Wake(id.Value) with { RetryNotBefore = now.AddMinutes(1) };
+            var foreign = Wake(id.Value) with { Destination = "foreign" };
+            Assert.True((await events.AppendAsync(new ProviderCommitBatch
+            {
+                StreamId = new(id), ExpectedVersion = StreamVersion.Empty, Activation = Binding,
+                OutboxRecords = [future, foreign]
+            }, token)).IsSuccess);
+            var ready = await SeedAsync(1);
+            var request = Request(1, 1, 2, 2);
+            AssertMembers(await peer.ClaimAsync(request, token), ready);
+            Assert.Empty(await store.ClaimAsync(request with { Grouping = null }, token));
+            var routed = await peer.ClaimAsync(request with { Capabilities = Worker with { Destination = "foreign" } }, token);
+            AssertMembers(routed, foreign);
+            Assert.True(await peer.MarkAsync(foreign.OutboxRecordId, routed[0].DispatchAttempt,
+                OutboxRecordState.Dispatched, token));
+            advance(TimeSpan.FromMinutes(1));
+            AssertMembers(await store.ClaimAsync(request, token), future);
         }
 
         internal async Task FiltersBeforeRankingAsync()

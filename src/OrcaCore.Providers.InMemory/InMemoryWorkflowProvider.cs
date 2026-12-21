@@ -18,6 +18,7 @@ internal sealed partial class InMemoryWorkflowProvider :
     ISubscriptionInbox,
     IWorkflowStartIdempotencyStore,
     IWorkflowOutboxStore,
+    IGroupedContinuationClaims,
     IWorkflowProjectionStore,
     IWorkflowOperationalStore,
     IWorkflowProviderMaintenanceStore,
@@ -216,7 +217,7 @@ internal sealed partial class InMemoryWorkflowProvider :
             {
                 outbox[record.OutboxRecordId] = new StoredOutboxRecord(
                     batch.StreamId.InstanceId,
-                    CloneOutboxWrite(record) with { DispatchAttempt = 0 },
+                    CloneOutboxWrite(record) with { DispatchAttempt = 0, ClaimedStreamId = null },
                     OutboxRecordState.Pending, WorkerTurn: checked(++workerTurn));
             }
 
@@ -861,6 +862,7 @@ internal sealed partial class InMemoryWorkflowProvider :
         ArgumentNullException.ThrowIfNull(request);
         ArgumentOutOfRangeException.ThrowIfNegative(request.MaxCount);
         ThrowIfInvalidLease(request.LeaseDuration);
+        request.Grouping?.Validate(request);
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (gate)
@@ -868,42 +870,50 @@ internal sealed partial class InMemoryWorkflowProvider :
             var now = ClaimNow();
             request.Capabilities?.EnsureIncarnation(incarnation);
             var until = now.Add(request.LeaseDuration);
+            // Persisted stream coordinates are shared by legacy and tagged attempts.
+            // A different worker may still hold an incompatible member of this stream.
             var busy = outbox.Values
-                .Where(row => row.Write.WorkerInstanceId.HasValue && row.State == OutboxRecordState.Claimed &&
-                              row.ClaimedUntil > now)
-                .Select(row => row.Write.WorkerInstanceId!.Value)
-                .ToHashSet();
+                .Where(row => row.Write.Kind == OutboxKinds.Continue &&
+                    row.State == OutboxRecordState.Claimed && row.ClaimedUntil > now)
+                .Select(row => row.InstanceId.Value).ToHashSet();
             if (request.MaxCount > 0 && request.KindSelector?.Matches(OutboxKinds.WorkflowEvent) != false)
                 RefuseUnsafeRedrives(request, now);
-            var claimed = outbox.Values
-                .Where(record => CanClaim(record.Write, request.Capabilities))
-                .Where(record => IsOutboxClaimable(record, now) &&
-                    RecoveryRules.CanClaim(record.Write, request.Capabilities, now))
-                .Where(record => request.KindSelector is null || request.KindSelector.Matches(record.Write.Kind))
-                .Where(record => record.Write.Kind != "dag-run-ready-v1" || record.Write.RecipientHostId is null || record.Write.RecipientHostId == request.RecipientHostId)
-                // A repeatedly released or retryable row must yield to an
-                // eligible sibling, including with a one-row claim budget.
-                .OrderBy(record => request.Capabilities is null ? 0 : record.WorkerTurn)
-                .Where(record => record.Write.WorkerInstanceId is not { } id || busy.Add(id))
-                .Take(request.MaxCount)
-                .Select(record => CloneOutboxWrite(record.Write) with
-                {
-                    DispatchAttempt = checked(record.Write.DispatchAttempt + 1)
-                })
-                .ToArray();
-            var turn = claimed.Length == 0 ? 0L : outbox.Values.Max(r => r.WorkerTurn);
-            foreach (var record in claimed)
+            var eligible = outbox.Values
+                .Where(row => IsOutboxClaimable(row, now) && request.KindSelector?.Matches(row.Write.Kind) != false)
+                .Where(row => row.Write.Kind != "dag-run-ready-v1" || row.Write.RecipientHostId is null ||
+                              row.Write.RecipientHostId == request.RecipientHostId)
+                .Where(row => row.Write.Kind != OutboxKinds.Continue || !busy.Contains(row.InstanceId.Value))
+                .Where(row => CanClaim(row, request.Capabilities, now))
+                .OrderBy(row => request.Capabilities is null ? 0 : row.WorkerTurn);
+            var selected = request.Grouping is { } budget
+                ? budget.Select(eligible.ThenBy(row => row.Write.OutboxRecordId.Value), row => row.InstanceId.Value,
+                    row => row.Write, request.MaxCount)
+                : eligible.Where(row => request.Capabilities is null || row.Write.Kind != OutboxKinds.Continue ||
+                    busy.Add(row.InstanceId.Value)).Take(request.MaxCount).ToList();
+
+            // Stage every checked operation and every payload copy before the first mutation.
+            var turn = selected.Count == 0 ? 0L : outbox.Values.Max(r => r.WorkerTurn);
+            var claimed = new OutboxWrite[selected.Count];
+            for (int i = 0; i < selected.Count; i++)
             {
-                var stored = outbox[record.OutboxRecordId];
-                outbox[record.OutboxRecordId] = stored with
+                var stored = selected[i];
+                var attempt = checked(stored.Write.DispatchAttempt + 1);
+                claimed[i] = CloneOutboxWrite(stored.Write) with
                 {
-                    Write = stored.Write with { DispatchAttempt = record.DispatchAttempt },
+                    DispatchAttempt = attempt,
+                    ClaimedStreamId = stored.Write.Kind == OutboxKinds.Continue && request.Capabilities is not null
+                        ? stored.InstanceId.Value : null
+                };
+                selected[i] = stored with
+                {
+                    Write = stored.Write with { DispatchAttempt = attempt },
                     State = OutboxRecordState.Claimed,
                     WorkerTurn = checked(++turn),
                     ClaimedUntil = until
                 };
             }
-
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var row in selected) outbox[row.Write.OutboxRecordId] = row;
             return Task.FromResult<IReadOnlyList<OutboxWrite>>(claimed);
         }
     }

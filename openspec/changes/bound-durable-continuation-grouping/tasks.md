@@ -13,9 +13,9 @@ See the [joint adoption record](../configure-durable-host-policies/artifacts/syn
 
 ## 3. Provider parity
 
-- [ ] 3.1 Implement and certify atomic grouped selection in InMemory including checked staging and same-store contention.
-- [ ] 3.2 Implement and certify PostgreSQL grouped claims with the existing continuation gate, locked-head progress, ordinary worker interop and query plan evidence.
-- [ ] 3.3 Implement and certify SQL Server grouped claims inside the state document transaction, with capability filtering, independent repair and restart tests.
+- [x] 3.1 Implement and certify atomic grouped selection in InMemory including checked staging and same-store contention.
+- [x] 3.2 Implement and certify PostgreSQL grouped claims with the existing continuation gate, locked-head progress, ordinary worker interop and query plan evidence.
+- [x] 3.3 Implement and certify SQL Server grouped claims inside the state document transaction, with capability filtering, independent repair and restart tests.
 
 ## 4. Scheduler integration
 
