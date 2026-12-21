@@ -25,4 +25,4 @@ None.
 
 Based on [ca774fa7](https://github.com/dekrevedko/Workflow-orca/commit/ca774fa7a6c8600d2fe2f9890a0cef9812247066). Affects Durable hosting, the continuation pump, internal provider coordination, all three providers, certification, public API baselines, samples and operational guidance. No new public provider port, store migration, delivery format, broker or change to Ephemeral, DAG orchestration or external event semantics.
 
-This proposal prepares [numbered amendments](artifacts/contract.md). The [previous scheduling decision](../unify-durable-continuation-scheduling/design.md) remains in force until separate approval and synchronization. Proposal review authorizes no runtime edits.
+The [adopted amendments](artifacts/contract.md) refine the [previous scheduling decision](../unify-durable-continuation-scheduling/design.md) for explicitly negotiated claims. See the [joint synchronization record](../configure-durable-host-policies/artifacts/sync-openspec-provenance-2026-12-21.md). Runtime implementation and qualification are separate.

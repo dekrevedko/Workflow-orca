@@ -1,7 +1,9 @@
 ## 1. Contract adoption
 
-- [ ] 1.1 Obtain the maintainer's adoption decision on the independently reviewed [design](design.md), [numbered amendments](artifacts/contract.md), [configuration](artifacts/configuration.md) and [verification matrix](artifacts/verification.md). Record the approved defaults and compatibility policy separately from proposal review.
-- [ ] 1.2 After approval synchronize `developer-facing-surface` (1), `durable-persistence-and-outbox` (2) and `durable-runtime` (2), numbered requirements, matrix, source map and provenance together. Verify the preceding inventory, run strict validation and guards, and independently review and checkpoint that exact synchronization before source work.
+- [x] 1.1 Obtain the maintainer's adoption decision on the independently reviewed [design](design.md), [numbered amendments](artifacts/contract.md), [configuration](artifacts/configuration.md) and [verification matrix](artifacts/verification.md). Record the approved defaults and compatibility policy separately from proposal review.
+- [x] 1.2 After approval synchronize `developer-facing-surface` (1), `durable-persistence-and-outbox` (2) and `durable-runtime` (2), numbered requirements, matrix, source map and provenance together. Verify the preceding inventory, run strict validation and guards, and independently review and checkpoint that exact synchronization before source work.
+
+See the [joint adoption record](../configure-durable-host-policies/artifacts/sync-openspec-provenance-2026-12-21.md) for the separate decisions and the combined synchronization scope.
 
 ## 2. Configuration and common claims
 

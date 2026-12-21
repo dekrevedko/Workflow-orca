@@ -88,7 +88,8 @@ evaluation.
 Host-owned execution-path/DAG-node limits, optional root-`ForEach` concurrency, ephemeral-only
 transient pools and durable pools (MG-060…065), exact bounded retry policies (CR-006), and
 durable resident-activation caps (MG-051)
-are the sanctioned load-shaping tools. A residency cap is not an independent host-wide
+are the sanctioned load-shaping tools.
+Durable pump worker, batch and record limits and bounded segment admission under DR-051 and DR-085–088 are also sanctioned operational controls. They do not change MG-060–065 resource ceilings or establish general host-wide advancement admission. A residency cap is not an independent host-wide
 workflow-instance/advancement admission ceiling. Ephemeral `MaxRetainedInstances` (MG-054)
 bounds only eligible settled-terminal data; active/unsettled/pinned work, caller-held values,
 registered definitions and payload byte size can exceed that data-count budget. It never frees
@@ -237,11 +238,9 @@ unjoined child work is outside settlement. Root disposal still requires host joi
 Initial internal budgets for qualification are a 30 s execution and activity window,
 execution renewal by a responsive reader at intervals of at most 10 s, independent activity
 renewal within 10 s only by the observing supervisor under MG-010, missed-control polling within 1 s,
-control-only takeover eligible after 5 s without acknowledgement and expiry discovery
-every 5 s. A forced request may fence at the next serialized decision. Use at most 64
+control-only takeover eligible after 5 s without acknowledgement and independent expiry discovery scheduled every 5 s by default, configurable down to 1 ms in document 17 §17.4 subject to worker availability. A forced request may fence at the next serialized decision. Use at most 64
 decisions per turn or the existing smaller limit. Bound database lock waits to 5 s and
-transactions to 10 s, retrying transient conflicts outside the turn. Preserve existing
-public options. These are proposed implementation budgets, subject to measured tuning
+transactions to 10 s, retrying transient conflicts outside the turn. Preserve existing public options and enforce the separate operating-policy bounds in document 17 §17.4. All other owner timing, control, decision, transaction and lock bounds remain independent. These are proposed implementation budgets, subject to measured tuning
 and repeat review before qualification. They do not promise response time during outages.
 
 Use provider time after exclusion and local TimeProvider for ephemeral decisions and

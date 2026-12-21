@@ -332,3 +332,11 @@ Ephemeral instances SHALL remain process-local. Durable execution SHALL prefer a
 ### DU-086 DAG execution history and materialization
 
 For a retained DAG run, the complete committed typed stream through a trusted head SHALL determine the canonical execution snapshot and derived node fields. The provider SHALL retain creation and every subsequent version together for the supported replay lifetime. Preserve compact records, one current checkpoint and the existing atomic append. Ordinary reads SHALL continue to validate the current checkpoint. A verifier SHALL validate the pinned store and run identity, contiguous sequence, typed record coordinates, operation groups, receipt bindings, final closure and canonical digest using the append reducer. A missing or untrusted anchor, incomplete history or incompatible version SHALL preclude repair. Replay SHALL NOT execute business code or recreate independent operational facts. This does not alter workflow envelope recovery, application history APIs or permitted whole-run retention.
+
+### DU-087 Continuation grouping preserves delivery evidence
+
+Every runnable commit SHALL retain its own durable continuation obligation under DR-034. One bounded local visit MAY cover multiple eligible attempts for one trusted workflow instance. Each attempt SHALL retain its identity, lease, retry timing, original worker settlement context and conditional disposition. A grouped claim SHALL NOT authorize execution, alter the committed position, extend a segment, multiply the drive failure count, consume a successor or suppress control, takeover or protected cleanup. Preserve all existing owner, capability, stop, replay and protected-effect checks. Reconcile terminal state under the existing authority before acknowledging a conclusive no-op.
+
+### DU-088 Operating policy follows the worker
+
+The worker SHALL use its frozen local operating policy for new decisions. Host replacement SHALL preserve current execution authority, committed obligations, prior dispositions, active leases, recorded eligibility times, failure counts and external workflow publication limits. A setting change SHALL NOT be a workflow version, a compatibility signal, a source of execution authority or an excuse to replay a completed effect. Apply DR-087–089 and PR-086–087.

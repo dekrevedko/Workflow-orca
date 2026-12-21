@@ -83,16 +83,19 @@ Version those changes too.
 
 ## Size a worker and plan shutdown
 
-The RC2 public host options are `StructuredExecution` and `ResourcePools`.
-The path limit applies within an instance. Lowering it to two still allows
+The current worker accepts `StructuredExecution`, `ResourcePools` and
+`WorkflowEventFailureLimit`. A lower per-instance path limit still allows
 eight different instances to run in the same continuation pump.
 [Host policy tests](../../tests/OrcaCore.Integration.Tests/CurrentSurface/HostedPolicyTests.cs)
-exercise the running host. These fixed settings supersede the old override
-instructions for applications using the public surface in document 17.
-The [numbered specification edits](../releases/1.0.0-rc.2/claims/proposed-spec-reconciliation.patch)
-are proposed for separate review.
+exercise the current defaults.
 
-| Policy | v1 setting |
+The [adopted worker contract](../specs/17-selected-mode-capability-matrix.md#174-concurrency-and-resource-lifetimes)
+adds four continuation limits and `OperatingPolicy`. The current build still
+uses the fixed defaults below. Check the installed package before using the
+[proposed registration example](../../openspec/changes/configure-durable-host-policies/artifacts/configuration.md).
+The new settings and grouped provider reads require implementation.
+
+| Policy | Current default |
 | --- | --- |
 | Continuation pump | Up to 8 concurrent instances per pump across claims and recovery. Each read requests at most the free reservations. Poll every 1 s and scan expired ownership every 5 s. |
 | Timer sweep | Up to 100 records per claim, 1 s polling interval |

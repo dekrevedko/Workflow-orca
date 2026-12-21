@@ -153,6 +153,8 @@ with `orca.` prefix, e.g. `orca.instances.active`, `orca.commands.duration`.
 | `orca.resource_pool.over_capacity_debt` | ObservableGauge | `pool.name` | MG-064/065 |
 | `orca.resource_pool.reconciliation_due` | ObservableGauge | `pool.name` | MG-064 |
 
+Durable hosted inactivity observations follow MG-040 and MG-084. Include the applicable threshold in the corresponding stuck diagnostic without a new metric dimension.
+
 Observable gauges SHOULD be backed by the same host/operator projections used for fleet
 statistics, so dashboard numbers match operational answers (AC-312).
 

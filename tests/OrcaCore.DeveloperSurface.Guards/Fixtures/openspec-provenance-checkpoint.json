@@ -2,35 +2,10 @@
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
   "recordCount": 360,
-  "recordBytes": 94685,
-  "recordSha256": "e6b0026f785bbb4185c6bedc4077e6b6884057c550f2f8f50c167bfa2b9cea49",
-  "semanticApprovalEligible": false,
-  "pendingCanonicalOperations": [
-    {
-      "capability": "developer-facing-surface",
-      "count": 2,
-      "turnsGreenChange": "configure-durable-host-policies",
-      "turnsGreenTask": "1.2"
-    },
-    {
-      "capability": "durable-persistence-and-outbox",
-      "count": 3,
-      "turnsGreenChange": "configure-durable-host-policies",
-      "turnsGreenTask": "1.2"
-    },
-    {
-      "capability": "durable-runtime",
-      "count": 5,
-      "turnsGreenChange": "configure-durable-host-policies",
-      "turnsGreenTask": "1.2"
-    },
-    {
-      "capability": "management-and-querying",
-      "count": 1,
-      "turnsGreenChange": "configure-durable-host-policies",
-      "turnsGreenTask": "1.2"
-    }
-  ],
+  "recordBytes": 95345,
+  "recordSha256": "a1beee0cc131ada33735026abb0be0959799524bbcf028568a981ba86fefb86c",
+  "semanticApprovalEligible": true,
+  "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -270,8 +245,8 @@
   "capabilityDirectoryCount": 109,
   "capabilityDirectoryBytes": 8852,
   "capabilityDirectorySha256": "ee97dfa6f8c813238834fe1b8c9d9beb26d855e072d3be11452c1312a6e4fd6c",
-  "artifactPath": "openspec/changes/configure-durable-host-policies/artifacts/pending-openspec-provenance-2026-12-21.md",
-  "artifactNormalizedSha256": "6f3312b3bc71feb8c5a7b642cf1deb61b1af5513a4e46d3eab6e7d52a5b8e718",
+  "artifactPath": "openspec/changes/configure-durable-host-policies/artifacts/sync-openspec-provenance-2026-12-21.md",
+  "artifactNormalizedSha256": "becc29cf43761271c34bfa54cf983991ea62ec44aed8e54277422e48c1c239bf",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

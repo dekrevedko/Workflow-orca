@@ -1,7 +1,9 @@
 ## 1. Canonical adoption
 
-- [ ] 1.1 Obtain separate adoption decisions for this [contract](artifacts/contract.md) and the [grouping contract](../bound-durable-continuation-grouping/artifacts/contract.md). Agree the [operator table](artifacts/configuration.md), default correction, duplicate rejection and [verification plan](artifacts/verification.md).
-- [ ] 1.2 After approval synchronize the combined pending inventory for `developer-facing-surface` (2), `durable-persistence-and-outbox` (3), `durable-runtime` (5) and `management-and-querying` (1) with numbered sources, source map, matrix and provenance. This change owns six additions and [grouping task 1.2](../bound-durable-continuation-grouping/tasks.md) owns the other five. For separate adoption recompute the inventory and preserve all unapproved rows. Run strict validation and guards, independently review and checkpoint exact synchronization before implementation.
+- [x] 1.1 Obtain separate adoption decisions for this [contract](artifacts/contract.md) and the [grouping contract](../bound-durable-continuation-grouping/artifacts/contract.md). Agree the [operator table](artifacts/configuration.md), default correction, duplicate rejection and [verification plan](artifacts/verification.md).
+- [x] 1.2 After approval synchronize the combined pending inventory for `developer-facing-surface` (2), `durable-persistence-and-outbox` (3), `durable-runtime` (5) and `management-and-querying` (1) with numbered sources, source map, matrix and provenance. This change owns six additions and [grouping task 1.2](../bound-durable-continuation-grouping/tasks.md) owns the other five. For separate adoption recompute the inventory and preserve all unapproved rows. Run strict validation and guards, independently review and checkpoint exact synchronization before implementation.
+
+See the [joint adoption record](artifacts/sync-openspec-provenance-2026-12-21.md) for the separate decisions and the combined synchronization scope.
 
 ## 2. Registration and defaults
 

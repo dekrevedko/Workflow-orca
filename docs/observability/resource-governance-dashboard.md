@@ -29,7 +29,8 @@ advanced operator view and the source of the observable measurements, so dashboa
 inspection cannot disagree within one sweep interval. Queue gauges carry `state` and
 `orca.queue.lane`; instance gauges carry execution mode, definition, version, and status.
 Durable stuck series are evaluated from engine-authored last activity using the sweep's explicit
-observation time and the named five-minute host/operator inactivity threshold. Pending, running,
+observation time and the worker inactivity threshold. The current build uses five minutes.
+The [adopted settings](../specs/17-selected-mode-capability-matrix.md#174-concurrency-and-resource-lifetimes) retain that default and specify per-host overrides for a future build. Pending, running,
 and cancellation-requested instances may become stuck; an ordinary external wait is not inferred
 stuck from elapsed time alone. PostgreSQL obtains event growth and checkpoint lag from the compact
 instance-projection/checkpoint join rather than scanning the append-only event table on every host.

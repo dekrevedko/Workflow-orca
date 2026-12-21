@@ -40,6 +40,12 @@ admission, deadlines and controls before entering business work. A local lane
 serializes mutations on that host. A new owner can fence a stale writer across
 hosts. Losing authority does not prove an external operation stopped.
 
+The [adopted worker policy](specs/17-selected-mode-capability-matrix.md#174-concurrency-and-resource-lifetimes)
+preserves the current defaults and adds bounded grouping. Provider support
+and worker options need to ship before operators can enable it. For mixed
+versions, verify [claim compatibility](specs/10-provider-model-and-extensibility.md#pr-084-bounded-continuation-claims)
+before overlap. Existing delivery attempts retain their recorded expiries.
+
 A cold wait can release ownership. After a crash a compatible worker can
 consume the existing continuation or discover expired ownership. Keep the
 original operation identity when reconciling an interrupted attempt. For

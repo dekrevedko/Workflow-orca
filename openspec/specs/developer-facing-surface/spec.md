@@ -827,3 +827,39 @@ without provider/DI/runtime lookup, in every durable lifecycle state.
 #### Scenario: A durable consumer calls settlement
 - **WHEN** a durable handle receives a valid noncancelled settlement call
 - **THEN** NotSupportedException is returned without storage/provider or DI access; a pre-cancelled token instead produces local cancellation
+
+### Requirement: Durable hosts configure bounded continuation grouping through typed options
+`OrcaCore.Hosting.DurableEngineHostOptions` in `OrcaCore.Durable.Hosting` SHALL expose four optional public `int` properties with public get and init. `ContinuationWorkerConcurrency` (W) defaults to 8, `ContinuationMaxRecordsPerInstance` (K) to 3, `ContinuationExtraRecordLimit` (E) to 4 and `ContinuationMaxRecordsPerClaim` (B) to 8. W, K and B SHALL be positive, E SHALL be nonnegative and W + E SHALL fit in Int32. Registration SHALL validate immediately, freeze an owned snapshot, compare all four declared values in duplicate role checks and reject invalid or conflicting registration before mutating services. K equal to one or E equal to zero SHALL disable supplemental records. B SHALL cap each ordinary continuation read independently of the aggregate limit W + E. Settings SHALL be host-local with no persisted workflow, capability, partition or delivery identity change.
+
+#### Scenario: Defaults and equivalent duplicate registration
+- **WHEN** the same role is registered with omitted limits and then with explicit defaults and otherwise identical options
+- **THEN** the host SHALL use one frozen profile with eight workers, at most three records per grouped instance, four extras shared across the pump and at most eight records per read
+- **AND** changing any declared value on a repeated registration SHALL reject the conflict even when another limit masks its effect
+
+#### Scenario: Invalid input or arithmetic boundary
+- **WHEN** a required positive count is nonpositive, the extra limit is negative, or the aggregate exceeds Int32 capacity
+- **THEN** registration SHALL throw `ArgumentOutOfRangeException` naming the offending option before starting a service or changing the registration set
+- **AND** valid limit combinations SHALL be evaluated without overflow or proportional upfront allocation
+
+#### Scenario: Operators tune and disable grouping
+- **WHEN** an operator chooses a smaller read, different host limits or disables supplemental records
+- **THEN** each host SHALL enforce its own values after restart without a store migration or peer agreement
+- **AND** XML documentation, the operator guide and a compiling registration example SHALL describe scope, defaults, ranges, interaction, tuning signals, restart and fallback without exposing an internal service option or claiming configuration binder support
+
+### Requirement: Durable worker registration freezes one complete operating policy
+`OrcaCore.Hosting.DurableEngineHostOptions` in `OrcaCore.Durable.Hosting` SHALL expose a public get/init `DurableHostPolicyOptions OperatingPolicy` initialized to a new default instance. The new public sealed type in the same namespace and assembly SHALL expose the 18 public get/init properties, types, defaults and inclusive limits specified in document 17 section 17.4. `AddOrcaCoreDurableEngine` SHALL validate, own and freeze the full worker profile before any registration mutation. Existing options including `WorkflowEventFailureLimit` and the four separate grouping settings SHALL each have one declaration. The policy SHALL NOT introduce another public registration path, a binder, live mutation, or a new requirement on callback-only ingress.
+
+#### Scenario: Omission and an equivalent explicit policy
+- **WHEN** an otherwise identical worker is registered twice with omitted and explicit defaults
+- **THEN** one worker graph SHALL use one immutable profile and preserve existing collection value equality
+- **AND** caller mutation of source collections SHALL NOT change the running host
+
+#### Scenario: Conflict or invalid member
+- **WHEN** a profile contains a null policy, an out-of-range member, or a valid duplicate differs in any declared value including a masked limit or event failure limit
+- **THEN** registration SHALL throw `ArgumentNullException` naming `OperatingPolicy`, `ArgumentOutOfRangeException` naming the invalid property, or `InvalidOperationException` for the conflict respectively
+- **AND** the service collection and any accepted profile SHALL remain unchanged
+
+#### Scenario: Only the validated values reach workers
+- **WHEN** the host is built from the worker registration
+- **THEN** the internal hosted options, pump arguments and runtime budgets SHALL derive from the frozen profile and any inconsistent projection SHALL fail startup before work
+- **AND** XML documentation, an operator guide and a compiling public registration example SHALL document defaults, ranges, interactions, affected consumers, trade-offs, restart and rollback

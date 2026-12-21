@@ -259,3 +259,21 @@ friend, serializer hook, durable type capture or unjoined-process guarantee.
 | [DAG history and isolated repair](../openspec/changes/rebuild-dag-run-projections/artifacts/contract.md) | `durable-persistence-and-outbox` | DU-086 in 06, PR-083 in 10 and typed DAG planning in 17 | AC-679–681 in 12 |
 
 These additions preserve CR-040–044, CP-001 and the public declaration companion. The [synchronization inventory](../openspec/changes/unify-durable-continuation-scheduling/artifacts/sync-openspec-provenance-2026-12-21.md) distinguishes adoption from implementation and qualification.
+
+## Durable continuation grouping and host policy
+
+The [grouping](../openspec/changes/bound-durable-continuation-grouping/artifacts/contract.md) and [operating policy](../openspec/changes/configure-durable-host-policies/artifacts/contract.md) amendments share this [adoption record](../openspec/changes/configure-durable-host-policies/artifacts/sync-openspec-provenance-2026-12-21.md). Document 17 §17.4 owns the typed worker declarations. The authoring-only companion has no host configuration. The timing rules in 11 retain independent ownership bounds.
+
+| Requirement | Capability | Numbered sources | Acceptance |
+|---|---|---|---|
+| Durable hosts configure bounded continuation grouping through typed options | developer-facing-surface | PR-085, 17 §17.4, DR-051 | AC-682 |
+| Durable continuation visits bound workers and additional records separately | durable-runtime | DU-087, DR-084–085 | AC-683, AC-686 |
+| One continuation visit preserves each attempt and its durable outcome | durable-runtime | DU-087, DR-086 | AC-683, AC-685 |
+| Durable providers claim bounded groups of eligible continuations atomically | durable-persistence-and-outbox | DU-081, DU-087, PR-084 | AC-684–686 |
+| Grouped continuation selection is explicitly negotiated and isolated | durable-persistence-and-outbox | PR-084, DR-085–086 | AC-684–685 |
+| Durable worker registration freezes one complete operating policy | developer-facing-surface | PR-086, 17 §17.4 | AC-687 |
+| Durable hosts schedule discovery and stop from the frozen policy | durable-runtime | DU-088, DR-051, DR-087, 11 | AC-688 |
+| Durable segment admission uses the configured worker budget | durable-runtime | DR-051, DR-088, 11 | AC-689 |
+| Continuation policy changes preserve durable failure history | durable-runtime | DU-088, DR-036, DR-089 | AC-690 |
+| Hosted work claims carry lane-specific limits through every provider | durable-persistence-and-outbox | DU-088, PR-087 | AC-691 |
+| Durable operational sweeps use a host-owned inactivity threshold | management-and-querying | MG-040, MG-084, 15 | AC-692 |
