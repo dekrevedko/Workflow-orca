@@ -223,16 +223,10 @@ public sealed class ProtectedCompositionTests
         await host.StartAsync(ct);
         var handle = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
         var instance = (await handle.StartOrGetAsync(0, StartIdempotencyKey.Create("join"), ct)).GetHandleOrThrow();
-        var store = host.Services.GetRequiredService<IWorkflowEventStore>();
-        while (true)
-        {
-            var checkpoint = (await store.LoadCheckpointAsync(instance.InstanceId, ct)).Value;
-            var fibers = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload).Fibers;
-            if (fibers.Any(f => f.Blocked?.Reason == DurableFiberBlockedReason.Wait) &&
-                fibers.Any(f => f.Phase == (multiple ? DurableFiberPhase.Failed : DurableFiberPhase.Completed))) break;
-            Assert.Null((await instance.GetSnapshotAsync(ct)).CompletedAt);
-            await Task.Delay(TimeSpan.FromMilliseconds(15), TimeProvider.System, ct);
-        }
+        await AwaitCheckpoint(host, instance, envelope =>
+            envelope.Fibers.Any(f => f.Blocked?.Reason == DurableFiberBlockedReason.Wait) &&
+            envelope.Fibers.Any(f => f.Phase == (multiple ? DurableFiberPhase.Failed : DurableFiberPhase.Completed)),
+            "waiting branch and settled sibling", ct);
         Assert.Equal(2, Assert.Single(submit.Entries).Item);
         await Resume(host, instance, ct);
         if (inspect) Assert.Equal(2, await instance.WaitForOutputAsync(ct));
@@ -313,18 +307,33 @@ public sealed class ProtectedCompositionTests
         await host.StopAsync(ct);
     }
 
-    private static async Task<DurableExecutionEnvelopeV2> AwaitBlock(IHost host, WorkflowInstanceHandle<int> instance,
-        DurableFiberBlockedReason reason, CancellationToken ct)
+    private static Task<DurableExecutionEnvelopeV2> AwaitBlock(IHost host, WorkflowInstanceHandle<int> instance,
+        DurableFiberBlockedReason reason, CancellationToken ct) =>
+        AwaitCheckpoint(host, instance, envelope =>
+            envelope.Fibers.Any(f => f.FiberId == envelope.RootFiberId && f.Blocked?.Reason == reason),
+            reason.ToString(), ct);
+
+    private static async Task<DurableExecutionEnvelopeV2> AwaitCheckpoint(IHost host, WorkflowInstanceHandle<int> instance,
+        Func<DurableExecutionEnvelopeV2, bool> ready, string expected, CancellationToken ct)
     {
         var store = host.Services.GetRequiredService<IWorkflowEventStore>();
+        var seen = false;
         while (true)
         {
-            var checkpoint = (await store.LoadCheckpointAsync(instance.InstanceId, ct)).Value;
-            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
-            if (envelope.Fibers.Any(f => f.FiberId == envelope.RootFiberId && f.Blocked?.Reason == reason))
-                return envelope;
+            // A competing activation may still be writing the first checkpoint when start returns.
+            var checkpoint = await store.LoadCheckpointAsync(instance.InstanceId, ct);
+            if (checkpoint.HasValue)
+            {
+                seen = true;
+                var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload);
+                if (ready(envelope)) return envelope;
+            }
+            else
+            {
+                Assert.False(seen, "A previously observed checkpoint disappeared.");
+            }
             var snapshot = await instance.GetSnapshotAsync(ct);
-            Assert.True(snapshot.CompletedAt is null, $"Expected {reason}, observed {snapshot.Status} {snapshot.Failure?.Code}");
+            Assert.True(snapshot.CompletedAt is null, $"Expected {expected}, observed {snapshot.Status} {snapshot.Failure?.Code}");
             await Task.Delay(TimeSpan.FromMilliseconds(15), TimeProvider.System, ct);
         }
     }
