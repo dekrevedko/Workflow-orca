@@ -7,9 +7,9 @@ Adoption record and review scope are in the [synchronization inventory](../unify
 
 ## 2. Verification from history
 
-- [ ] 2.1 Capture representative valid and damaged v1 histories, receipt groups and surviving anchors. Prove the current read failure and distinguish missing evidence from a damaged projection.
-- [ ] 2.2 Implement a deterministic, side-effect-free fold using the existing codec and reducer. Cover multi-record operations, stale receipt replay, exact input and output presence, cancellation, integrity faults and terminal closure.
-- [ ] 2.3 Add consistent bounded reads, verified plan identity, diagnostics and dry-run comparison of checkpoint and node fields for each provider. Prove normal reads still use the current materialization.
+- [x] 2.1 Capture representative valid and damaged v1 histories, receipt groups and surviving anchors. Prove the current read failure and distinguish missing evidence from a damaged projection.
+- [x] 2.2 Implement a deterministic, side-effect-free fold using the existing codec and reducer. Cover multi-record operations, stale receipt replay, exact input and output presence, cancellation, integrity faults and terminal closure.
+- [x] 2.3 Add consistent bounded reads, verified plan identity, diagnostics and dry-run comparison of checkpoint and node fields for each provider. Prove normal reads still use the current materialization.
 
 ## 3. Offline recovery
 

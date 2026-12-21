@@ -22,7 +22,7 @@ internal interface IDagRunWorkflowTransaction
     Task<bool> PruneObserverAsync(DagRunObserverRow observer, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
-internal sealed class DagRunSqlStore(
+internal sealed partial class DagRunSqlStore(
     Func<DbConnection> createConnection,
     bool sqlServer,
     string tablePrefix,
@@ -535,6 +535,12 @@ internal sealed class DagRunSqlStore(
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    private static byte[] GraphPayload(DagRunSnapshotV1 snapshot) =>
+        JsonSerializer.SerializeToUtf8Bytes(snapshot.Graph, DagRunStoreJsonContext.Default.DagRunGraphV1);
+
+    private static byte[] RunInputPayload(DagRunSnapshotV1 snapshot) =>
+        JsonSerializer.SerializeToUtf8Bytes(snapshot.RunInput, DagRunStoreJsonContext.Default.DagRunValueV1);
+
     private async Task SaveStateAsync(DbConnection connection, DbTransaction transaction, DagRunStoredState state,
         long? beforeVersion, IReadOnlyDictionary<Guid, DagRunLeaseRow> knownRequests,
         IReadOnlySet<Guid> knownOperations,
@@ -559,10 +565,7 @@ internal sealed class DagRunSqlStore(
             ("definitionFingerprint", snapshot.Graph.Definition.Fingerprint),
             ("startKey", snapshot.StartKey.Value),
             ("keyDigest", DagRunStoreRules.Hash(Encoding.UTF8.GetBytes(snapshot.StartKey.Value))),
-            ("graphBytes",
-                JsonSerializer.SerializeToUtf8Bytes(snapshot.Graph, DagRunStoreJsonContext.Default.DagRunGraphV1)),
-            ("inputBytes",
-                JsonSerializer.SerializeToUtf8Bytes(snapshot.RunInput, DagRunStoreJsonContext.Default.DagRunValueV1)),
+            ("graphBytes", GraphPayload(snapshot)), ("inputBytes", RunInputPayload(snapshot)),
             ("createdAt", snapshot.CreatedAt)
         };
         if (beforeVersion is null)
@@ -710,15 +713,17 @@ internal sealed class DagRunSqlStore(
         }
     }
 
-    private async Task SaveNodeAsync(DbConnection connection, DbTransaction transaction, DagRunStoredState state,
-        int ordinal,
-        CancellationToken cancellationToken)
+    private const string NodeColumns =
+        "node_id,binding_payload,dependencies_payload,state,child_id,input_present,input_bytes,input_contract,input_codec,input_fingerprint," +
+        "output_present,output_bytes,output_contract,output_codec,output_fingerprint,failure_code,ready_at,started_at,completed_at";
+
+    private static (string Name, object? Value)[] NodeParameters(DagRunSnapshotV1 snapshot, int ordinal)
     {
-        var node = state.Snapshot.Nodes[ordinal];
-        var definition = state.Snapshot.Graph.Nodes[ordinal];
-        var args = new (string, object?)[]
+        var node = snapshot.Nodes[ordinal];
+        var definition = snapshot.Graph.Nodes[ordinal];
+        return new (string, object?)[]
         {
-            ("runId", state.Snapshot.RunId), ("ordinal", ordinal), ("nodeId", definition.NodeId),
+            ("runId", snapshot.RunId), ("ordinal", ordinal), ("nodeId", definition.NodeId),
             ("bindingBytes",
                 JsonSerializer.SerializeToUtf8Bytes(definition.Workflow,
                     DagRunStoreJsonContext.Default.DagRunBindingV1)),
@@ -735,9 +740,14 @@ internal sealed class DagRunSqlStore(
             ("failureCode", node.FailureCode), ("readyAt", node.ReadyAt), ("startedAt", node.StartedAt),
             ("completedAt", node.CompletedAt)
         };
-        var columns =
-            "node_id,binding_payload,dependencies_payload,state,child_id,input_present,input_bytes,input_contract,input_codec,input_fingerprint," +
-            "output_present,output_bytes,output_contract,output_codec,output_fingerprint,failure_code,ready_at,started_at,completed_at";
+    }
+
+    private async Task SaveNodeAsync(DbConnection connection, DbTransaction transaction, DagRunStoredState state,
+        int ordinal,
+        CancellationToken cancellationToken)
+    {
+        var args = NodeParameters(state.Snapshot, ordinal);
+        const string columns = NodeColumns;
         var values =
             "@nodeId,@bindingBytes,@dependenciesBytes,@state,@childId,@inputPresent,@inputBytes,@inputContract,@inputCodec,@inputFingerprint," +
             "@outputPresent,@outputBytes,@outputContract,@outputCodec,@outputFingerprint,@failureCode,@readyAt,@startedAt,@completedAt";

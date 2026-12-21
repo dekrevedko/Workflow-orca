@@ -130,6 +130,9 @@ public sealed class StateAndCodecGreenGuards
             // Closed DAG aggregate/checkpoint/receipt framing; never a business-value codec.
             ["OrcaCore.Provider.Abstractions/Dag/Internal/DagRunStoreRules.cs"] = 3,
             ["OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs"] = 7,
+            // Maintenance reuses the provider receipt contract for canonical byte equality.
+            ["OrcaCore.Provider.Abstractions/Dag/Internal/DagRunHistoryVerifier.cs"] = 1,
+            ["OrcaCore.Providers.InMemory/InMemoryWorkflowProvider.DagVerification.cs"] = 1,
             // Candidate Task 2.2 child signal/checkpoint framing, never mapped business values.
             ["OrcaCore.Engine.Durable/Dag/DurableDagWire.cs"] = 6,
             ["OrcaCore.Engine.Durable/Outbox/DurableWorkflowOutboundEventCodec.cs"] = 2,
