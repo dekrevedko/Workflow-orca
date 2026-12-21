@@ -27,4 +27,12 @@
     <ProjectReference Include="..\OrcaCore.DeveloperSurface.BehaviorContracts\OrcaCore.DeveloperSurface.BehaviorContracts.csproj" />
     <ProjectReference Include="..\OrcaCore.TestSupport\OrcaCore.TestSupport.csproj" />
   </ItemGroup>
+  <ItemGroup Label="DagHistoryVerification">
+    <Compile Include="..\..\src\OrcaCore.Runtime.Protocol\Durable\Dag\DagRunStateReducer.cs" Link="Internal\DagRunStateReducer.cs" />
+    <Compile Include="..\..\src\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunStoreRules.cs" Link="Internal\DagRunStoreRules.cs" />
+    <Compile Include="..\..\src\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunHistoryVerifier.cs" Link="Internal\DagRunHistoryVerifier.cs" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(DagMaintenance)' == 'true'">
+    <DefineConstants>$(DefineConstants);ORCACORE_DAG_MAINTENANCE</DefineConstants>
+  </PropertyGroup>
 </Project>

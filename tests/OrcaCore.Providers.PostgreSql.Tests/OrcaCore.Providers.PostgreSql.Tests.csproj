@@ -29,4 +29,11 @@
           Link="verification/tla/durable-coverage/fixtures/D01-legacy/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(DagMaintenance)' == 'true'">
+    <DefineConstants>$(DefineConstants);ORCACORE_POSTGRESQL_DAG_STORE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DagMaintenance)' == 'true'">
+    <Compile Include="..\DagRunSqlRepairTests.cs" Link="DagRunSqlRepairTests.cs" />
+    <Compile Include="..\DagRunSqlVerificationTests.cs" Link="DagRunSqlVerificationTests.cs" />
+  </ItemGroup>
 </Project>

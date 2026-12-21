@@ -7,17 +7,19 @@ Adoption record and review scope are in the [synchronization inventory](../unify
 
 ## 2. Verification from history
 
-- [ ] 2.1 Capture representative valid and damaged v1 histories, receipt groups and surviving anchors. Prove the current read failure and distinguish missing evidence from a damaged projection.
-- [ ] 2.2 Implement a deterministic, side-effect-free fold using the existing codec and reducer. Cover multi-record operations, stale receipt replay, exact input and output presence, cancellation, integrity faults and terminal closure.
-- [ ] 2.3 Add consistent bounded reads, verified plan identity, diagnostics and dry-run comparison of checkpoint and node fields for each provider. Prove normal reads still use the current materialization.
+- [x] 2.1 Capture representative valid and damaged v1 histories, receipt groups and surviving anchors. Prove the current read failure and distinguish missing evidence from a damaged projection.
+- [x] 2.2 Implement a deterministic, side-effect-free fold using the existing codec and reducer. Cover multi-record operations, stale receipt replay, exact input and output presence, cancellation, integrity faults and terminal closure.
+- [x] 2.3 Add consistent bounded reads, verified plan identity, diagnostics and dry-run comparison of checkpoint and node fields for each provider. Prove normal reads still use the current materialization.
 
 ## 3. Offline recovery
 
-- [ ] 3.1 Establish isolated maintenance access, backup verification and an exact write allowlist. Reject changed evidence or live owners before mutation.
-- [ ] 3.2 Implement atomic replacement and idempotent verification in the existing provider boundaries. Inject interruption, lost commit replies and child identity conflicts.
-- [ ] 3.3 Exercise restart, pending child-start and join duties, cancellation, history retention and stale fences across the supported provider tiers. Prove there are no replay-generated effects.
+- [x] 3.1 Establish isolated maintenance access, backup verification and an exact write allowlist. Reject changed evidence or live owners before mutation.
+- [x] 3.2 Implement atomic replacement and idempotent verification in the existing provider boundaries. Inject interruption, lost commit replies and child identity conflicts.
+- [x] 3.3 Exercise restart, pending child-start and join duties, cancellation, history retention and stale fences across the supported provider tiers. Prove there are no replay-generated effects.
 
 ## 4. Evidence and operations
 
-- [ ] 4.1 Measure read, fold, memory and lock costs for small, wide and long histories. Document refusal thresholds and normal-path regression results.
-- [ ] 4.2 Publish the operator procedure with dry-run, explicit apply, refusal handling and restoration drills. Review the implementation and evidence before integration.
+See the [operator guide](../../../docs/developers/dag-repair.md), [measurements](artifacts/measurements.md) and [SQL drills](artifacts/sql-drills.md).
+
+- [x] 4.1 Measure read, fold, memory and lock costs for small, wide and long histories. Document refusal thresholds and normal-path regression results.
+- [x] 4.2 Publish the operator procedure with dry-run, explicit apply, refusal handling and restoration drills. Review the implementation and evidence before integration.

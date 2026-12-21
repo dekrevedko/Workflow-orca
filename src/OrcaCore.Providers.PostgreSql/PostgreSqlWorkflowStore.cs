@@ -106,7 +106,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             .ConfigureAwait(false);
     }
 
-    private const string CheckpointColumns = """
+    internal const string CheckpointColumns = """
             select stream_version,
                    content_type,
                    payload,
@@ -155,7 +155,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         return Option<CheckpointWrite>.Some(ReadCheckpoint(reader, instanceId));
     }
 
-    private static CheckpointWrite ReadCheckpoint(NpgsqlDataReader reader, InstanceId instanceId) =>
+    internal static CheckpointWrite ReadCheckpoint(NpgsqlDataReader reader, InstanceId instanceId) =>
         new CheckpointWrite(
             instanceId,
             new StreamVersion(reader.GetInt64(0)),
