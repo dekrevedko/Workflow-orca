@@ -1,27 +1,33 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 354,
-  "recordBytes": 93391,
-  "recordSha256": "dafb72f66934196926dd60c1e3f2ef73e5cb5bf4068332c7f4a9bd8bd1d4e185",
+  "recordCount": 360,
+  "recordBytes": 94685,
+  "recordSha256": "e6b0026f785bbb4185c6bedc4077e6b6884057c550f2f8f50c167bfa2b9cea49",
   "semanticApprovalEligible": false,
   "pendingCanonicalOperations": [
     {
       "capability": "developer-facing-surface",
-      "count": 1,
-      "turnsGreenChange": "bound-durable-continuation-grouping",
+      "count": 2,
+      "turnsGreenChange": "configure-durable-host-policies",
       "turnsGreenTask": "1.2"
     },
     {
       "capability": "durable-persistence-and-outbox",
-      "count": 2,
-      "turnsGreenChange": "bound-durable-continuation-grouping",
+      "count": 3,
+      "turnsGreenChange": "configure-durable-host-policies",
       "turnsGreenTask": "1.2"
     },
     {
       "capability": "durable-runtime",
-      "count": 2,
-      "turnsGreenChange": "bound-durable-continuation-grouping",
+      "count": 5,
+      "turnsGreenChange": "configure-durable-host-policies",
+      "turnsGreenTask": "1.2"
+    },
+    {
+      "capability": "management-and-querying",
+      "count": 1,
+      "turnsGreenChange": "configure-durable-host-policies",
       "turnsGreenTask": "1.2"
     }
   ],
@@ -261,11 +267,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 105,
-  "capabilityDirectoryBytes": 8532,
-  "capabilityDirectorySha256": "2a49ecf2a8ba8acaf66797e1e7bc6e446f39438d55f978a51de03594ea57d473",
-  "artifactPath": "openspec/changes/bound-durable-continuation-grouping/artifacts/pending-openspec-provenance-2026-12-21.md",
-  "artifactNormalizedSha256": "d9b3323510befb70e3291f2aaaff93fc58d7a025e857069fe77ef65efd2a33fe",
+  "capabilityDirectoryCount": 109,
+  "capabilityDirectoryBytes": 8852,
+  "capabilityDirectorySha256": "ee97dfa6f8c813238834fe1b8c9d9beb26d855e072d3be11452c1312a6e4fd6c",
+  "artifactPath": "openspec/changes/configure-durable-host-policies/artifacts/pending-openspec-provenance-2026-12-21.md",
+  "artifactNormalizedSha256": "6f3312b3bc71feb8c5a7b642cf1deb61b1af5513a4e46d3eab6e7d52a5b8e718",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",
