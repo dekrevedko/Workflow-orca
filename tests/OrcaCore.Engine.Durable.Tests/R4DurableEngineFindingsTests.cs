@@ -6,6 +6,7 @@ using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Definitions;
+using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Engine.Durable.Outbox;
 using OrcaCore.Providers.InMemory;
@@ -56,7 +57,7 @@ public sealed class R4DurableEngineFindingsTests
     }
 
     [Fact]
-    public async Task R4_ResourcePoolAcquire_AppendFailureRollsBackGrantedTicket()
+    public async Task R4_ResourcePoolAcquire_RejectedAppendRecoversAndReleasesTheExactTicket()
     {
         var store = new RejectAcquireAppendStore();
         var pools = new InMemoryResourcePoolStore();
@@ -73,11 +74,49 @@ public sealed class R4DurableEngineFindingsTests
             "order-1",
             StartIdempotencyKey.Create("resource-acquire-append-conflict"),
             TestContext.Current.CancellationToken);
-        var pool = await pools.GetPoolAsync("db", TestContext.Current.CancellationToken);
-
         result.Should().BeOfType<WorkflowStartResult<WorkflowInstanceHandle>.Accepted>();
         store.AcquireAppendRejected.Should().BeTrue();
+
+        // The scoped reservation belongs to the committed occurrence. A rejected
+        // append cannot release it blindly. DR-083 may defer completion until the
+        // next turn, which must adopt this exact ticket and release it once.
+        var token = TestContext.Current.CancellationToken;
+        var id = result.GetHandleOrThrow().InstanceId;
+        var ticket = Assert.Single((await pools.GetPoolAsync("db", token)).Value.HeldTickets);
+        Assert.Equal(id, ticket.HolderInstanceId);
+        var pump = new DurableContinuationPump(store.Outbox, facade.Runtime, facade.Processor);
+        Assert.True(await pump.PumpOnceAsync(new OutboxClaimRequest(32, DateTimeOffset.UtcNow,
+            TimeSpan.FromMinutes(1)), token) > 0);
+        var tail = await store.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, token);
+        var acquired = Assert.Single(tail.OfType<WorkflowResourcePoolAcquiredEvent>());
+        Assert.Equal(ticket.TicketId, Assert.Single(acquired.Tickets).TicketId);
+        Assert.Single(tail.OfType<WorkflowResourcePoolReleasedEvent>());
+        Assert.Single(tail.OfType<WorkflowCompletedEvent>());
+        var pool = await pools.GetPoolAsync("db", token);
         pool.Value.HeldTickets.Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("AC", "AC-677")]
+    public async Task ConflictAfterAdmissionDeadline_RequiresAnotherTurn()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var store = new RejectAcquireAppendStore { DelayRejection = true };
+        using var pools = new InMemoryResourcePoolStore();
+        await pools.UpsertPoolAsync(Pool("db", 1), token);
+        var facade = CreateFacade(store, pools, NoOpStepServices.Instance, [ResourcePoolName.Create("db")],
+            new DurableDriverBudget(32, TimeSpan.FromSeconds(1)));
+        var handle = facade.Registry.Register(LeaseDefinition(DefinitionId.New())).GetHandleOrThrow();
+        var result = await handle.StartOrGetAsync("order-2", StartIdempotencyKey.Create("expired-conflict"), token);
+        var id = result.GetHandleOrThrow().InstanceId;
+        Assert.True(store.AcquireAppendRejected);
+        var stream = new WorkflowStreamId(id);
+        Assert.Empty((await store.LoadTailAsync(stream, StreamVersion.Empty, token)).OfType<WorkflowResourcePoolAcquiredEvent>());
+        var pump = new DurableContinuationPump(store.Outbox, facade.Runtime, facade.Processor);
+        Assert.True(await pump.PumpOnceAsync(new OutboxClaimRequest(32, DateTimeOffset.UtcNow,
+            TimeSpan.FromMinutes(1)), token) > 0);
+        Assert.Single((await store.LoadTailAsync(stream, StreamVersion.Empty, token)).OfType<WorkflowResourcePoolAcquiredEvent>());
+        Assert.Empty((await pools.GetPoolAsync("db", token)).Value.HeldTickets);
     }
 
     [Fact]
@@ -233,7 +272,8 @@ public sealed class R4DurableEngineFindingsTests
         TStore store,
         IResourcePoolStore? resourcePoolStore = null,
         IServiceProvider? stepServices = null,
-        IEnumerable<ResourcePoolName>? configuredResourcePools = null)
+        IEnumerable<ResourcePoolName>? configuredResourcePools = null,
+        DurableDriverBudget? budget = null)
         where TStore : IWorkflowEventStore,
             IWorkflowInboxStore,
             IWorkflowStartIdempotencyStore,
@@ -251,6 +291,7 @@ public sealed class R4DurableEngineFindingsTests
             processor,
             definitions,
             TimeProvider.System,
+            budget,
             projectionStore: store);
         return new FacadeServices(
             new DurableWorkflowDefinitionRegistry(
@@ -261,7 +302,7 @@ public sealed class R4DurableEngineFindingsTests
                 notifications,
                 TimeProvider.System,
                 configuredResourcePools),
-            new DurableWorkflowEventIngressCore(runtime, store, store));
+            new DurableWorkflowEventIngressCore(runtime, store, store), runtime, processor);
     }
 
     private static ResourcePoolDefinition Pool(string name, int capacity)
@@ -328,7 +369,9 @@ public sealed class R4DurableEngineFindingsTests
 
     private sealed record FacadeServices(
         DurableWorkflowDefinitionRegistry Registry,
-        DurableWorkflowEventIngressCore Events);
+        DurableWorkflowEventIngressCore Events,
+        DurableWorkflowRuntime Runtime,
+        DurableCommandProcessor Processor);
 
     private sealed record R4State(string Value);
 
@@ -404,6 +447,8 @@ public sealed class R4DurableEngineFindingsTests
 
         private readonly FakeWorkflowEventStore inner = new();
 
+        internal IWorkflowOutboxStore Outbox => inner;
+        internal bool DelayRejection { get; init; }
         internal bool AcquireAppendRejected { get; private set; }
 
         public Task<Option<CheckpointWrite>> LoadCheckpointAsync(
@@ -411,7 +456,7 @@ public sealed class R4DurableEngineFindingsTests
             CancellationToken cancellationToken) =>
             inner.LoadCheckpointAsync(instanceId, cancellationToken);
 
-        public Task<Result<AppendEventsResult>> AppendAsync(
+        public async Task<Result<AppendEventsResult>> AppendAsync(
             ProviderCommitBatch batch,
             CancellationToken cancellationToken)
         {
@@ -419,12 +464,12 @@ public sealed class R4DurableEngineFindingsTests
                 batch.Events.OfType<WorkflowResourcePoolAcquiredEvent>().Any())
             {
                 AcquireAppendRejected = true;
-                return Task.FromResult(EventStoreConflict.ExpectedVersionMismatch(
-                    batch.ExpectedVersion,
-                    batch.ExpectedVersion));
+                if (DelayRejection)
+                    await Task.Delay(TimeSpan.FromMilliseconds(1100), cancellationToken);
+                return EventStoreConflict.ExpectedVersionMismatch(batch.ExpectedVersion, batch.ExpectedVersion);
             }
 
-            return inner.AppendAsync(batch, cancellationToken);
+            return await inner.AppendAsync(batch, cancellationToken);
         }
 
         public Task<IReadOnlyList<OrcaCore.Abstractions.Durable.WorkflowEvent>> LoadTailAsync(

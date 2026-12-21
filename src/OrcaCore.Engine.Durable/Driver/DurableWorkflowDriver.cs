@@ -26,7 +26,6 @@ internal sealed class DurableWorkflowDriver(
     IDurableDriverObserver? observer = null,
     DurableResourceLeaseRecovery? recovery = null)
 {
-    private const int MaxConflictRetries = 5;
     private readonly DurableDriverBudget budget = budget ?? DurableDriverBudget.Default;
     private readonly DurableAggregateLoader aggregateLoader = new(processor.EventStore);
     private readonly IDurableDriverObserver observer = observer ?? NullDurableDriverObserver.Instance;
@@ -42,16 +41,27 @@ internal sealed class DurableWorkflowDriver(
         InstanceId instanceId,
         DurableDriveMode mode,
         CancellationToken cancellationToken) =>
-        DriveAsync(instanceId, mode, failureCursor: null, cancellationToken);
+        DriveVisitAsync(instanceId, mode, failureCursor: null, default, cancellationToken,
+            followAdmissions: mode == DurableDriveMode.Opportunistic);
 
-    internal async Task<DurableSegmentResult> DriveAsync(
+    internal async Task<DurableSegmentResult> DriveVisitAsync(
         InstanceId instanceId,
         DurableDriveMode mode,
         DurableDriveFailureCursor? failureCursor,
-        CancellationToken cancellationToken)
+        CancellationToken admissionToken,
+        CancellationToken cancellationToken,
+        bool followAdmissions = true)
     {
+        var visit = new DurableDriveVisit(mode, followAdmissions, admissionToken);
+        async Task<DurableSegmentResult> AdvanceAsync()
+        {
+            var outcome = await DriveOwnedAsync(instanceId, mode, visit, failureCursor ?? new(), admissionToken,
+                cancellationToken).ConfigureAwait(false);
+            return visit.StartRejection is { } rejection ? outcome with { StartRejection = rejection } : outcome;
+        }
+
         if (processor.Runtime.Authority is null)
-            return await DriveOwnedAsync(instanceId, mode, failureCursor, cancellationToken).ConfigureAwait(false);
+            return await AdvanceAsync().ConfigureAwait(false);
 
         await using var owner = await DurableInstanceOwner.TryTakeAsync(processor.Runtime,
             instanceId, InstanceControl.None, cancellationToken, driving: true).ConfigureAwait(false);
@@ -82,7 +92,7 @@ internal sealed class DurableWorkflowDriver(
                 if (stop.Outcome == DurableCommandOutcome.Conflict)
                     return new DurableSegmentResult(DurableSegmentOutcome.Conflict, stop.Message);
             }
-            return await DriveOwnedAsync(instanceId, mode, failureCursor, cancellationToken).ConfigureAwait(false);
+            return await AdvanceAsync().ConfigureAwait(false);
         }).ConfigureAwait(false);
         owner.Retry = result.Outcome == DurableSegmentOutcome.Conflict ||
             result.Outcome == DurableSegmentOutcome.BudgetExhausted && !result.CommittedProgress;
@@ -90,11 +100,9 @@ internal sealed class DurableWorkflowDriver(
     }
 
     private async Task<DurableSegmentResult> DriveOwnedAsync(InstanceId instanceId, DurableDriveMode mode,
-        DurableDriveFailureCursor? failureCursor, CancellationToken cancellationToken)
+        DurableDriveVisit visit, DurableDriveFailureCursor failureCursor, CancellationToken admissionToken,
+        CancellationToken cancellationToken)
     {
-        failureCursor ??= new DurableDriveFailureCursor();
-        var conflictRetries = 0;
-        OrcaCoreException? rejection = null;
         DurableLoadedExecutionState? previousUnreconciled = null;
         while (true)
         {
@@ -177,9 +185,10 @@ internal sealed class DurableWorkflowDriver(
                     previousUnreconciled = null; // A concurrent commit invalidated this parking attempt.
                 }
                 else previousUnreconciled = loaded;
-                if (conflictRetries++ < MaxConflictRetries) continue;
-                return new DurableSegmentResult(DurableSegmentOutcome.Conflict,
+                var conflict = new DurableSegmentResult(DurableSegmentOutcome.Conflict,
                     "Execution position changed while loading its checkpoint and tail.");
+                if (visit.TryContinue(conflict)) continue;
+                return conflict;
             }
             previousUnreconciled = null;
 
@@ -269,13 +278,13 @@ internal sealed class DurableWorkflowDriver(
                 processor,
                 serializer,
                 timeProvider,
-                mode switch
-                {
-                    DurableDriveMode.RequiredShared => budget.ForSharedTurn(),
-                    DurableDriveMode.ImmediateDispatch => budget.ForSharedTurn() with { MaxCommandsPerSegment = 1 },
-                    _ => budget
-                },
-                failureCursor) { Activation = activation };
+                visit.IsFollowUp || mode == DurableDriveMode.RequiredShared ? budget.ForSharedTurn() : budget,
+                failureCursor)
+            {
+                Activation = activation, SingleCommand = visit.IsFollowUp, AdmissionToken = admissionToken
+            };
+            if (admissionToken.IsCancellationRequested)
+                return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted, "Admission stopped.");
             var currentOwner = DurableInstanceOwner.For(instanceId);
             if (!context.CanEnter(currentOwner) && !context.CanSettle(currentOwner))
                 return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
@@ -303,28 +312,21 @@ internal sealed class DurableWorkflowDriver(
                     : new DurableSegmentResult(DurableSegmentOutcome.Conflict, parked.Message);
             }
             segmentElapsed.Stop();
+            // A committed policy boundary may also have used the last command or
+            // exceeded the configured duration. Leave its successor for a fresh visit.
+            var exhausted = context.CommittedCommands >= context.Budget.MaxCommandsPerSegment ||
+                segmentElapsed.Elapsed >= context.Budget.MaxSegmentDuration;
+            if (exhausted && result.Outcome is DurableSegmentOutcome.PolicyBoundary or DurableSegmentOutcome.Yielded
+                    or DurableSegmentOutcome.ContinuedAsNew)
+                result = result with { Outcome = DurableSegmentOutcome.BudgetExhausted, CommittedProgress = true };
+
             await ObserveSegmentAsync(aggregate, result, segmentElapsed.Elapsed, cancellationToken)
                 .ConfigureAwait(false);
-            switch (result.Outcome)
-            {
-                case DurableSegmentOutcome.Yielded:
-                    rejection ??= result.StartRejection;
-                    conflictRetries = 0;
-                    continue;
-                case DurableSegmentOutcome.PolicyBoundary or DurableSegmentOutcome.ContinuedAsNew
-                    when mode == DurableDriveMode.Opportunistic:
-                    conflictRetries = 0;
-                    continue;
-                case DurableSegmentOutcome.Conflict when conflictRetries < MaxConflictRetries:
-                    conflictRetries++;
-                    continue;
-                default:
-                    if (result.Outcome == DurableSegmentOutcome.Terminal) processor.Admissions.ObserveTerminal(instanceId);
-                    // BudgetExhausted returns to the caller (DR-051/DR-AC-017): progress is
-                    // committed, the last commit carried a fresh continuation record, and the
-                    // worker turn is released so other instances advance fairly.
-                    return rejection is null ? result : result with { StartRejection = rejection };
-            }
+            // A failed append supplies no successor. Return the conflict unchanged so
+            // the pump keeps the claim retryable, even when this segment ran long.
+            if (visit.TryContinue(result, exhausted)) continue;
+            if (result.Outcome == DurableSegmentOutcome.Terminal) processor.Admissions.ObserveTerminal(instanceId);
+            return result;
         }
     }
 

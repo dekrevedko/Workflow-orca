@@ -164,7 +164,7 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
     }
 
     internal async ValueTask<PhysicalDispatch?> BeginAsync(long generation, string operation, int attempt,
-        bool leased, DateTimeOffset? deadline, CancellationToken token)
+        bool leased, DateTimeOffset? deadline, CancellationToken token, CancellationToken admissionToken = default)
     {
         if (Retired) return null;
         var entry = new PhysicalDispatch(Guid.CreateVersion7(), grant, generation, operation, attempt, leased, deadline)
@@ -172,7 +172,7 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
             EvidenceCorrelation = leased ? Guid.CreateVersion7() : null
         };
         var allowed = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
-            (row, now) => row.Admit(entry, now), token).ConfigureAwait(false);
+            (row, now) => !admissionToken.IsCancellationRequested && row.Admit(entry, now), token).ConfigureAwait(false);
         return allowed ? entry : null;
     }
 

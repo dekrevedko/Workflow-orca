@@ -181,7 +181,8 @@ public sealed class DurableCoherentLoadTests(ITestOutputHelper output)
         replacement.RegisterDefinition(definition);
         var result = await replacement.DriveAsync(start.InstanceId, TestContext.Current.CancellationToken);
         Assert.Equal(DurableSegmentOutcome.Conflict, result.Outcome);
-        Assert.Equal(6, wrapped.CheckpointReads);
+        // DR-083 counts each reload against the same visit, including conflicts.
+        Assert.Equal(4, wrapped.CheckpointReads);
         Assert.Empty(wrapped.Batches);
         var pump = new DurableContinuationPump(store, replacement, second);
         Assert.Equal(0, await pump.PumpOnceAsync(new OutboxClaimRequest(100, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1)),

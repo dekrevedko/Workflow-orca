@@ -41,16 +41,32 @@ internal sealed class DurableAdmissionWitnesses
     }
     internal sealed class Claim(DurableAdmissionWitnesses owner, Slot slot) : IDisposable
     {
-        internal bool IsCurrent { get { lock (owner.sync) return owner.Installed(slot) && slot.Phase == Phase.Claimed; } }
+        internal bool IsCurrent { get { lock (owner.sync) return !returned && owner.Installed(slot) && slot.Phase == Phase.Claimed; } }
         internal bool AuthorizeEntry()
         {
             lock (owner.sync)
             {
-                if (!owner.Installed(slot) || slot.Phase != Phase.Claimed) return false;
+                if (returned || !owner.Installed(slot) || slot.Phase != Phase.Claimed) return false;
                 slot.Phase = Phase.Entered; return true;
             }
         }
-        public void Dispose() { lock (owner.sync) owner.Retire(slot); }
+        // Only an unconsumed local witness can return to Ready on a stopped
+        // preparation. A completed authorization can never be undone here.
+        private bool returned;
+        internal void ReturnBeforeEntry()
+        {
+            lock (owner.sync)
+                if (!returned && owner.Installed(slot) && slot.Phase == Phase.Claimed)
+                {
+                    returned = true;
+                    slot.Phase = Phase.Ready;
+                }
+        }
+        public void Dispose()
+        {
+            lock (owner.sync)
+                if (!returned) owner.Retire(slot);
+        }
     }
     internal Admission? Begin(Coordinate coordinate, StreamVersion expectedW)
     {

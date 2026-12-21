@@ -54,6 +54,44 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         return false;
     }
 
+    private async ValueTask<(DurableStepThrottleLease? Lease, DurableSegmentResult? Stopped)> WaitForThrottleAsync(
+        DurableDriverContext context, StructuredExecutionState execution, FiberRecord fiber,
+        CompiledInstruction instruction, CancellationToken cancellationToken)
+    {
+        var stepType = instruction.StepType ??
+            throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
+                $"Blocked step throttle '{instruction.Path}' has no exact step type.");
+        using var admissionCancellation = context.Processor.Runtime.TryEnterStep(
+            context.InstanceId, cancellationToken, waitingForCapacity: true);
+        if (admissionCancellation is null)
+            return (null, LocalAdmissionBusy());
+        // Closing host admission must unblock a capacity waiter. Never pass this
+        // linked token to an entered step, its return or its outcome commit.
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(
+            admissionCancellation.Token, context.AdmissionToken);
+        DurableStepThrottleLease? lease;
+        try
+        {
+            lease = ExecutionDeadline.Earliest(execution.WorkflowDeadline, fiber.TimeoutDeadline) is { } deadline
+                ? await stepThrottles.EnterBeforeDeadlineAsync(stepType, deadline, context.TimeProvider,
+                    wait.Token, () => DecisionTimeAsync(context, wait.Token)).ConfigureAwait(false)
+                : await stepThrottles.EnterAsync(stepType, wait.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (context.AdmissionToken.IsCancellationRequested &&
+                                                 !cancellationToken.IsCancellationRequested)
+        {
+            return (null, new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted, "Capacity admission stopped."));
+        }
+        catch (OperationCanceledException) when (admissionCancellation.OperatorCancellationRequested &&
+                                                 !cancellationToken.IsCancellationRequested)
+        {
+            // A capacity waiter owns no physical work. Re-read the control decision
+            // without turning admission cancellation into a failed continuation.
+            return (null, new DurableSegmentResult(DurableSegmentOutcome.Conflict, "Capacity wait stopped."));
+        }
+        return (lease, null);
+    }
+
     private async Task<NoRunnableResolution> ReadmitBlockedStepThrottleAsync(
         DurableDriverContext context,
         StructuredExecutionState execution,
@@ -66,33 +104,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         Dictionary<StepThrottleOwner, DurableStepThrottleLease> grantedStepThrottles,
         CancellationToken cancellationToken)
     {
-        var stepType = instruction.StepType ??
-            throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.DefinitionException(
-                $"Blocked step throttle '{instruction.Path}' has no exact step type.");
         var owner = new StepThrottleOwner(context.InstanceId, fiber.Id);
-        using var admissionCancellation = context.Processor.Runtime.TryEnterStep(
-            context.InstanceId, cancellationToken, waitingForCapacity: true);
-        if (admissionCancellation is null)
-            return new NoRunnableResolution(execution, state, currentVersion, commands, LocalAdmissionBusy());
-        DurableStepThrottleLease? lease;
-        try
-        {
-            lease = ExecutionDeadline.Earliest(execution.WorkflowDeadline, fiber.TimeoutDeadline) is { } deadline
-                ? await stepThrottles.EnterBeforeDeadlineAsync(stepType, deadline, context.TimeProvider,
-                    admissionCancellation.Token, () => DecisionTimeAsync(context, admissionCancellation.Token)).ConfigureAwait(false)
-                : await stepThrottles.EnterAsync(stepType, admissionCancellation.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (admissionCancellation.OperatorCancellationRequested &&
-                                                 !cancellationToken.IsCancellationRequested)
-        {
-            // A capacity waiter owns no physical work. Re-read the control decision
-            // without turning admission cancellation into a failed continuation.
-            return new NoRunnableResolution(execution, state, currentVersion, commands,
-                new DurableSegmentResult(DurableSegmentOutcome.Conflict, "Capacity wait stopped."));
-        }
+        var (lease, stopped) = await WaitForThrottleAsync(context, execution, fiber, instruction,
+            cancellationToken).ConfigureAwait(false);
+        if (stopped is not null)
+            return new NoRunnableResolution(execution, state, currentVersion, commands, stopped);
         var retained = false;
         try
         {
+            if (context.AdmissionToken.IsCancellationRequested)
+                return new(execution, state, currentVersion, commands,
+                    new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted, "Capacity admission stopped."));
             var resumed = FiberReducer.Resume(fiber);
             execution = execution with
             {

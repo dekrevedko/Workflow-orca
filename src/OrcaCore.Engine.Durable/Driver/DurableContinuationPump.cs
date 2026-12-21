@@ -175,8 +175,8 @@ internal sealed class DurableContinuationPump(
                 try
                 {
                     if (!stop.IsCancellationRequested)
-                        await runtime.DriveAsync(InstanceId.Parse(id.ToString()), DurableDriveMode.RequiredShared,
-                            drain).ConfigureAwait(false);
+                        await runtime.DriveVisitAsync(InstanceId.Parse(id.ToString()), DurableDriveMode.RequiredShared,
+                            new DurableDriveFailureCursor(), stop, drain).ConfigureAwait(false);
                 }
                 finally { workers.Release(); }
             }
@@ -242,7 +242,7 @@ internal sealed class DurableContinuationPump(
                             await Outbox.OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, group.Value).ConfigureAwait(false);
                             return;
                         }
-                        var advanced = await AdvanceAsync(group.Key, group.Value, mode, cancellationToken).ConfigureAwait(false);
+                        var advanced = await AdvanceAsync(group.Key, group.Value, mode, admissionToken, cancellationToken).ConfigureAwait(false);
                         Interlocked.Add(ref processed, advanced);
                     }
                     finally { workers.Release(); }
@@ -300,6 +300,7 @@ internal sealed class DurableContinuationPump(
         InstanceId instanceId,
         IReadOnlyList<OutboxWrite> claims,
         DurableDriveMode mode,
+        CancellationToken admissionToken,
         CancellationToken cancellationToken)
     {
         DurableSegmentResult result;
@@ -314,19 +315,8 @@ internal sealed class DurableContinuationPump(
             }
 
             result = await runtime
-                .DriveAsync(instanceId, mode, failureCursor, cancellationToken)
+                .DriveVisitAsync(instanceId, mode, failureCursor, admissionToken, cancellationToken)
                 .ConfigureAwait(false);
-
-            // An admission can be the final command of a segment. A different host
-            // cannot distinguish that live witness from a lost worker. Before settling
-            // our claims, allow one fresh, single-command segment on the admitting
-            // host. Never extend the exhausted segment or infer that work stopped.
-            if (result.ImmediateDispatchPending)
-            {
-                result = await runtime
-                    .DriveAsync(instanceId, DurableDriveMode.ImmediateDispatch, failureCursor, cancellationToken)
-                    .ConfigureAwait(false);
-            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

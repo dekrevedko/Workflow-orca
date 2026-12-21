@@ -7,9 +7,9 @@ Adoption record and review scope are in the [synchronization inventory](../unify
 
 ## 2. Bounded local execution
 
-- [ ] 2.1 Add failing deterministic tests for an ordinary admission, expired-owner recovery, zero-backoff retry and the competing workflow in #76. Capture physical entry, failure budget, deadline and winning commit.
-- [ ] 2.2 Implement the shared follow-up policy and route inline, claimed and recovered yields through it. Preserve caller completion behavior and fresh authority checks. Prove stop and takeover races.
-- [ ] 2.3 Add one-slot and contention tests for exhausted budgets, cold waits, stale claims and a hot key. Verify local cooperative branches and independent DAG children.
+- [x] 2.1 Add failing deterministic tests for an ordinary admission, expired-owner recovery, zero-backoff retry and the competing workflow in #76. Capture physical entry, failure budget, deadline and winning commit.
+- [x] 2.2 Implement the shared follow-up policy and route inline, claimed and recovered yields through it. Preserve caller completion behavior and fresh authority checks. Prove stop and takeover races.
+- [x] 2.3 Add one-slot and contention tests for exhausted budgets, cold waits, stale claims and a hot key. Verify local cooperative branches and independent DAG children.
 
 ## 3. Host scheduling and notifications
 

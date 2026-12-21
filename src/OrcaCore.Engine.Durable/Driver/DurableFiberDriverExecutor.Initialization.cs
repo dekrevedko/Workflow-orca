@@ -147,6 +147,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 continue;
             }
 
+            if (context.AdmissionToken.IsCancellationRequested || BudgetReached(context, commands, elapsed))
+                return new(execution, currentVersion, commands,
+                    new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted, CommittedProgress: commands > 0));
+
             var promoted = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                 DurableScopedReservationRecovery.CreateAdoptionCommand(owner, queuedLease,
                     BuildEnvelope(context, execution, state, ownedObligations), currentVersion, context.TimeProvider.GetUtcNow()),
@@ -165,6 +169,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
             currentVersion = promoted.StreamVersion;
             commands++;
+            if (BudgetReached(context, commands, elapsed))
+                return new(execution, currentVersion, commands,
+                    new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted, CommittedProgress: true));
             recoveredAggregate = await ReloadAggregateAsync(context, cancellationToken)
                 .ConfigureAwait(false);
             if (recoveredAggregate.StreamVersion != currentVersion)
@@ -215,6 +222,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     currentVersion).ConfigureAwait(false));
             activations.Add((lease, tickets, proof));
         }
+
+        if (context.AdmissionToken.IsCancellationRequested || BudgetReached(context, commands, elapsed))
+            return new(execution, currentVersion, commands,
+                new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted, CommittedProgress: commands > 0));
 
         var recovered = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableStepCompletedCommand(

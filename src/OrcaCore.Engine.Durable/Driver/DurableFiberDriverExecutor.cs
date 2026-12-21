@@ -156,7 +156,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                 }
             }
             execution = ReconcileAdmission(execution);
-            if (BudgetReached(context, commands, elapsed))
+            if (context.AdmissionToken.IsCancellationRequested || BudgetReached(context, commands, elapsed))
             {
                 return new DurableSegmentResult(
                     DurableSegmentOutcome.BudgetExhausted,
@@ -769,6 +769,19 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         if (!expiredBeforeDispatch &&
                             !ReserveStepThrottle(instruction, stepThrottleOwner, grantedStepThrottles))
                         {
+                            // The retry checkpoint already records an eligible, unentered
+                            // attempt. With no other runnable branch, wait on that durable
+                            // position instead of spending two follow-ups parking and waking.
+                            if (context.SingleCommand && fiber is { RetryAttempt: > 1, AttemptInFlight: false } &&
+                                execution.Scheduler.RunnableFiberIds.Count == 1)
+                            {
+                                var (lease, stopped) = await WaitForThrottleAsync(context, execution, fiber,
+                                    instruction, cancellationToken).ConfigureAwait(false);
+                                if (stopped is not null) return stopped;
+                                if (lease is not null) grantedStepThrottles.Add(stepThrottleOwner, lease);
+                                continue;
+                            }
+
                             var obligation = StepThrottleObligation(fiber, instruction);
                             var blockedFiber = FiberReducer.Block(
                                 fiber,
@@ -851,6 +864,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     AdmissionCoordinate(execution, fiber, instruction, admissionLease), currentVersion);
                                 if (prior == DurableAdmissionWitnesses.Observation.Busy) return LocalAdmissionBusy();
                             }
+                            if (context.AdmissionToken.IsCancellationRequested || BudgetReached(context, commands, elapsed))
+                                return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
+                                    CommittedProgress: commands > 0);
                             using var freshAdmission = admissionLease?.LeasePhase is "Held" or "ReviewMarked"
                                 ? context.Processor.Admissions.Begin(AdmissionCoordinate(execution, admittedFiber, instruction, admissionLease), currentVersion)
                                 : null;
@@ -874,8 +890,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
 
                             freshAdmission?.Acknowledge(admitted.StreamVersion);
                             immediateDispatchPending = freshAdmission is not null;
-                            if (instruction.Policy.Timeout is not null &&
-                                (!stepThrottles.IsConfigured(instruction.StepType) || BudgetReached(context, commands + 1, elapsed)))
+                            if (context.SingleCommand || (instruction.Policy.Timeout is not null &&
+                                (!stepThrottles.IsConfigured(instruction.StepType) || BudgetReached(context, commands + 1, elapsed))))
                             {
                                 return DurableSegmentResult.PolicyBoundary with { ImmediateDispatchPending = true };
                             }
@@ -931,7 +947,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             if (!ownedDispatchClaim.IsCurrent) return false;
                             rejectedEntry = await EnsureLeaseConfirmedAsync(context, execution, state, ownedObligations,
                                 dispatchLease!, currentVersion, cancellationToken).ConfigureAwait(false);
-                            return rejectedEntry is null && ownedDispatchClaim.AuthorizeEntry();
+                            return rejectedEntry is null && !context.AdmissionToken.IsCancellationRequested &&
+                                ownedDispatchClaim.AuthorizeEntry();
                         }
                         var executed = expiredBeforeDispatch ? TimedOutPolicyStep(context, execution, fiber,
                             new SerializedPayload(CoreWorkflowValueCodec.Format, CoreWorkflowValueCodec.Serialize(state, typeof(TState), out _)), instruction)
@@ -948,6 +965,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             AuthorizePreparedEntryAsync,
                             stepCancellation).ConfigureAwait(false);
                         stepCancellation.RequireActivity();
+                        if (executed.AdmissionRetired && context.AdmissionToken.IsCancellationRequested)
+                            ownedDispatchClaim?.ReturnBeforeEntry();
                         if (executed.AdmissionRetired)
                             return rejectedEntry ?? new DurableSegmentResult(DurableSegmentOutcome.Conflict, "Local physical-entry authority was retired.");
                         execution = executed.Execution;
@@ -1021,6 +1040,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
 
                                 currentVersion = completed.StreamVersion;
                                 commands++;
+                                if (context.SingleCommand) return DurableSegmentResult.PolicyBoundary;
                                 if (BudgetReached(context, commands, elapsed))
                                 {
                                     return new DurableSegmentResult(
@@ -1132,7 +1152,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                         commitCancellationToken)).ConfigureAwait(false);
                                     if (retryCommitted.Outcome == DurableCommandOutcome.Committed) retryAdmission?.Acknowledge(retryCommitted.StreamVersion);
                                     return retryCommitted.Outcome == DurableCommandOutcome.Committed
-                                        ? DurableSegmentResult.PolicyBoundary with { ImmediateDispatchPending = instruction.Policy.Timeout is not null }
+                                        ? DurableSegmentResult.PolicyBoundary with { RetryReady = true }
                                         : Conflict(retryCommitted);
                                 }
 
