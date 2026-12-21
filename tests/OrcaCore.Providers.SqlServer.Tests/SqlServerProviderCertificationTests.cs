@@ -74,6 +74,16 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
             typeof(SqlServerDurableProviderOptions));
     }
 
+    [Fact]
+    [Trait("AC", "AC-690")]
+    public Task ReplacementUsesTheRecordedDueTime()
+    {
+        var schema = SqlServerContainerFixture.CreateSchemaName();
+        return ContinuationPolicyCertification.VerifyAsync(() =>
+            new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(new(container.ConnectionString, schema)),
+            5, TestContext.Current.CancellationToken);
+    }
+
     [Theory]
     [ClassData<DurableContinuationCertification.Schedules>]
     public Task DurableContinuation_StaleOwner(DurableContinuationCertification.Schedule schedule) =>

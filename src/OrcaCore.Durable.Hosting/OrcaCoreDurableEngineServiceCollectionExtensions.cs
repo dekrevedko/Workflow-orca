@@ -117,7 +117,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             provider.GetRequiredService<DurableCommandProcessor>(),
             provider.GetRequiredService<DurableDefinitionRegistry>(),
             provider.GetRequiredService<TimeProvider>(),
-            DurableDriverBudget.Default,
+            new DurableDriverBudget(copied.OperatingPolicy.MaxCommandsPerSegment, copied.OperatingPolicy.MaxSegmentDuration),
             provider.GetRequiredService<IWorkflowProjectionStore>(),
             provider.GetService<IDurableDriverObserver>()));
         services.TryAddSingleton(provider =>
@@ -148,13 +148,16 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
         services.TryAddSingleton(provider => new DurableInboxContinuationPump(
             provider.GetRequiredService<IWorkflowInboxStore>(),
             provider.GetRequiredService<IWorkflowProjectionStore>(),
-            provider.GetRequiredService<DurableWorkflowRuntime>()));
+            provider.GetRequiredService<DurableWorkflowRuntime>(),
+            provider.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton<DurableContinuationWake>();
         services.TryAddSingleton(provider => new DurableContinuationPump(
             provider.GetRequiredService<IWorkflowOutboxStore>(),
             provider.GetRequiredService<DurableWorkflowRuntime>(),
             provider.GetRequiredService<DurableCommandProcessor>(),
             provider.GetRequiredService<TimeProvider>(),
+            maxDriveAttemptsBeforePark: copied.OperatingPolicy.ContinuationMaxDriveAttemptsBeforePark,
+            initialFailureBackoff: copied.OperatingPolicy.ContinuationInitialFailureBackoff,
             maxDegreeOfParallelism: copied.Grouping.ContinuationWorkerConcurrency,
             grouping: copied.Grouping,
             observer: provider.GetService<IDurableDriverObserver>(),

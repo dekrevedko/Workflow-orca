@@ -22,7 +22,8 @@ internal sealed class DurableStartService(DurableCommandProcessor commandProcess
 
     internal async Task<StartOrGetResult> StartOrGetAsync(
         StartOrGetRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CancellationToken admissionToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -38,7 +39,10 @@ internal sealed class DurableStartService(DurableCommandProcessor commandProcess
         var admitted = false;
         try
         {
-            await entry.Permit.WaitAsync(cancellationToken).ConfigureAwait(false);
+            // Before ProcessAsync there is no start commit to drain. In particular,
+            // waiting behind a same-key start must not reserve the shutdown window.
+            var readToken = admissionToken.CanBeCanceled ? admissionToken : cancellationToken;
+            await entry.Permit.WaitAsync(readToken).ConfigureAwait(false);
             admitted = true;
             if (startedInstances.TryGetValue(request.IdempotencyKey, out var existing))
             {
@@ -47,12 +51,13 @@ internal sealed class DurableStartService(DurableCommandProcessor commandProcess
                     : StartOrGetResult.StartedConflict(existing);
             }
 
-            var durableExisting = await TryGetDurableExistingAsync(request, cancellationToken).ConfigureAwait(false);
+            var durableExisting = await TryGetDurableExistingAsync(request, readToken).ConfigureAwait(false);
             if (durableExisting is not null)
             {
                 return durableExisting;
             }
 
+            admissionToken.ThrowIfCancellationRequested();
             var instanceId = InstanceId.Parse(Guid.CreateVersion7().ToString());
             var result = await commandProcessor
                 .ProcessAsync(

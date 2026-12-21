@@ -17,6 +17,7 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
     IGroupedContinuationClaims,
     IWorkflowProjectionStore,
     IWorkflowOperationalStore,
+    IHostedOperatorStatistics,
     IWorkflowProviderMaintenanceStore,
     IFencedTimerScheduler
 {
@@ -347,7 +348,11 @@ internal sealed partial class SqlServerWorkflowStore(SqlServerStateDocumentStore
     }
 
     public Task<WorkflowOperatorStatistics> GetOperatorStatisticsAsync(CancellationToken cancellationToken) =>
-        ReadDagAndWorkflowStatisticsAsync(cancellationToken);
+        ReadDagAndWorkflowStatisticsAsync(null, cancellationToken);
+
+    Task<WorkflowOperatorStatistics> IHostedOperatorStatistics.ObserveAsync(
+        WorkflowOperatorStatisticsRequest request, CancellationToken cancellationToken) =>
+        ReadDagAndWorkflowStatisticsAsync(request, cancellationToken);
 
     public Task<WorkflowProviderMaintenanceInspection> InspectForMaintenanceAsync(
         InstanceId instanceId,

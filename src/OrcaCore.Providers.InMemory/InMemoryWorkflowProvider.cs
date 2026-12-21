@@ -21,6 +21,7 @@ internal sealed partial class InMemoryWorkflowProvider :
     IGroupedContinuationClaims,
     IWorkflowProjectionStore,
     IWorkflowOperationalStore,
+    IHostedOperatorStatistics,
     IWorkflowProviderMaintenanceStore,
     IFencedTimerScheduler,
     IMessageDispatcher
@@ -1188,21 +1189,33 @@ internal sealed partial class InMemoryWorkflowProvider :
         lock (gate)
         {
             MarkStuckInstances(request);
+            var cutoff = request.ObservedAt.Subtract(request.StuckThreshold);
             foreach (var run in dagRuns.Values)
-                run.IsStuck = !global::OrcaCore.Abstractions.Durable.Dag.DagRunStateReducer.Terminal(run.Snapshot.State) &&
-                    run.Snapshot.UpdatedAt <= request.ObservedAt.Subtract(request.StuckThreshold) &&
-                    run.Snapshot.Nodes.Any(n => n.State == global::OrcaCore.Abstractions.Durable.Dag.DagNodeStateV1.Ready);
+                run.IsStuck = IsDagInactive(run, cutoff);
         }
 
         return Task.CompletedTask;
     }
 
-    public Task<WorkflowOperatorStatistics> GetOperatorStatisticsAsync(CancellationToken cancellationToken)
+    public Task<WorkflowOperatorStatistics> GetOperatorStatisticsAsync(CancellationToken cancellationToken) =>
+        ReadStatisticsAsync(null, cancellationToken);
+
+    Task<WorkflowOperatorStatistics> IHostedOperatorStatistics.ObserveAsync(
+        WorkflowOperatorStatisticsRequest request, CancellationToken cancellationToken) =>
+        ReadStatisticsAsync(request, cancellationToken);
+
+    private Task<WorkflowOperatorStatistics> ReadStatisticsAsync(
+        WorkflowOperatorStatisticsRequest? observation, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (gate)
         {
+            var cutoff = observation?.ObservedAt.Subtract(observation.StuckThreshold);
+            bool IsStuck(WorkflowProjectionSnapshot snapshot) => cutoff is { } instant
+                ? IHostedOperatorStatistics.IsInactive(snapshot, instant)
+                : snapshot.IsStuck;
+
             var groups = summaries.Values
                 .GroupBy(snapshot => new
                 {
@@ -1223,7 +1236,7 @@ internal sealed partial class InMemoryWorkflowProvider :
             var pressure = new WorkflowOperationalPressure
             {
                 ActiveInstanceCount = summaries.Values.LongCount(snapshot => IsActive(snapshot.InstanceId)),
-                StuckInstanceCount = summaries.Values.LongCount(snapshot => snapshot.IsStuck),
+                StuckInstanceCount = summaries.Values.LongCount(IsStuck),
                 ActiveWaitCount = summaries.Values.Sum(snapshot => (long)snapshot.ActiveWaits.Count),
                 StreamEventCount = streams.Values.Sum(stream => (long)stream.Count) + dagRuns.Values.Sum(r => r.Snapshot.StreamVersion.Value),
                 CheckpointCount = checkpoints.Count + dagRuns.Count,
@@ -1260,7 +1273,8 @@ internal sealed partial class InMemoryWorkflowProvider :
                 DagObserverClaimedCount = outbox.Values.LongCount(r => r.State == OutboxRecordState.Claimed && r.Write.Kind == "dag-run-ready-v1" && r.Write.RecipientHostId is not null),
                 DagObserverPoisonedCount = outbox.Values.LongCount(r => r.State == OutboxRecordState.Poisoned && r.Write.Kind == "dag-run-ready-v1" && r.Write.RecipientHostId is not null),
                 ActiveDagRunCount = dagRuns.Values.LongCount(r => !global::OrcaCore.Abstractions.Durable.Dag.DagRunStateReducer.Terminal(r.Snapshot.State)),
-                StuckDagRunCount = dagRuns.Values.LongCount(r => r.IsStuck),
+                StuckDagRunCount = dagRuns.Values.LongCount(run =>
+                    cutoff is { } instant ? IsDagInactive(run, instant) : run.IsStuck),
                 DagRunStreamEventCount = dagRuns.Values.Sum(r => r.Snapshot.StreamVersion.Value),
                 DagRunCheckpointCount = dagRuns.Count,
                 DagRunCheckpointLag = dagRuns.Values.Select(r => r.Snapshot.StreamVersion.Value - r.Checkpoint.StreamVersion.Value).DefaultIfEmpty().Max(),
@@ -1272,7 +1286,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 ProviderName = OrcaCoreDiagnostics.InMemoryProviderName,
                 Groups = groups,
                 StuckGroups = summaries.Values
-                    .Where(snapshot => snapshot.IsStuck)
+                    .Where(IsStuck)
                     .GroupBy(snapshot => snapshot.DefinitionId)
                     .OrderBy(group => group.Key.Value)
                     .Select(group => new WorkflowOperatorStuckGroup(group.Key, group.LongCount()))
@@ -1388,16 +1402,17 @@ internal sealed partial class InMemoryWorkflowProvider :
             !string.Equals(record.Write.Kind, OutboxKinds.Continue, StringComparison.Ordinal) &&
             record.Write.Kind is not ("dag-child-start-v1" or "dag-child-join-v1" or "dag-child-cancel-v1" or "dag-run-ready-v1") && record.State == state);
 
+    private static bool IsDagInactive(DagRunStoredState run, DateTimeOffset cutoff) =>
+        !global::OrcaCore.Abstractions.Durable.Dag.DagRunStateReducer.Terminal(run.Snapshot.State) &&
+        run.Snapshot.UpdatedAt <= cutoff &&
+        run.Snapshot.Nodes.Any(n => n.State == global::OrcaCore.Abstractions.Durable.Dag.DagNodeStateV1.Ready);
+
     private void MarkStuckInstances(WorkflowOperatorStatisticsRequest request)
     {
         var cutoff = request.ObservedAt.Subtract(request.StuckThreshold);
         foreach (var (instanceId, snapshot) in summaries.ToArray())
         {
-            if (snapshot.IsStuck ||
-                snapshot.Status is not (global::OrcaCore.WorkflowInstanceStatus.Pending or
-                    global::OrcaCore.WorkflowInstanceStatus.Running or
-                    global::OrcaCore.WorkflowInstanceStatus.CancellationRequested) ||
-                (snapshot.LastActiveAt ?? snapshot.UpdatedAt) > cutoff)
+            if (snapshot.IsStuck || !IHostedOperatorStatistics.IsInactive(snapshot, cutoff))
             {
                 continue;
             }

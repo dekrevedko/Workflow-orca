@@ -23,6 +23,7 @@ public sealed class PublicSurfaceBoundaryTests
                 "OrcaCore.Durable.Hosting.IDestinationBoundWorkflowEventDispatcher",
                 "OrcaCore.Durable.Hosting.IWorkflowEventIngress",
                 "OrcaCore.Hosting.DurableEngineHostOptions",
+                "OrcaCore.Hosting.DurableHostPolicyOptions",
                 "OrcaCore.Hosting.DurableResourcePoolDefinition",
                 "OrcaCore.Hosting.DurableResourcePoolOptions",
                 "OrcaCore.Hosting.OrcaCoreDurableEngineBuilder",

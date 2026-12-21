@@ -88,6 +88,15 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
             typeof(PostgreSqlDurableProviderOptions));
     }
 
+    [Fact]
+    [Trait("AC", "AC-690")]
+    public Task ReplacementUsesTheRecordedDueTime()
+    {
+        return ContinuationPolicyCertification.VerifyAsync(() =>
+            new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            5, TestContext.Current.CancellationToken);
+    }
+
     [Theory]
     [ClassData<DurableContinuationCertification.Schedules>]
     public async Task DurableContinuation_StaleOwner(DurableContinuationCertification.Schedule schedule)

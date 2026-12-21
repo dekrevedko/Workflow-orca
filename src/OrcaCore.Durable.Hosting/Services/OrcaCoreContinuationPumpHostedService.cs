@@ -57,7 +57,7 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
                 // to settle before disposal, leaving 1 s of the default 30 s host
                 // budget. A stalled provider cannot extend this shared deadline.
                 cleanupTimer = timeProvider.CreateTimer(_ => cleanupDeadline.Cancel(), null,
-                    value.ContinuationDrainTimeout + TimeSpan.FromSeconds(4), Timeout.InfiniteTimeSpan);
+                    value.ContinuationDrainTimeout + DurableWorkerPolicy.CleanupAllowance, Timeout.InfiniteTimeSpan);
                 drainTimer = timeProvider.CreateTimer(
                     _ => drainCallbacks = drainCancellation.CancelAsync(),
                     null,
@@ -66,7 +66,7 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
                 stopCallbacks = stop.CancelAsync();
             });
 
-            await pump.RunSchedulerAsync(value.ContinuationPumpBatchSize, TimeSpan.FromSeconds(5),
+            await pump.RunSchedulerAsync(value.ContinuationPumpBatchSize, value.ExpiredOwnerScanInterval,
                 value.ContinuationPumpInterval, value.ContinuationClaimLeaseDuration, wake,
                 () => SweepAsync(value, stoppingToken, drainToken),
                 action => failureBoundary.RunAsync(_ => action(), value.TransientFailureBackoff, stoppingToken),
@@ -109,7 +109,7 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
         if (promotionPump is not null)
             await promotionPump.DrainAsync(value.ContinuationPumpBatchSize, admissionToken, drainToken).ConfigureAwait(false);
 
-        await SweepInboxAsync(token => inboxPump.PumpOnceAsync(value.ContinuationPumpBatchSize, token),
+        await SweepInboxAsync(token => inboxPump.PumpOnceAsync(value.ContinuationPumpBatchSize, token, admissionToken),
             logger, drainToken, admissionToken).ConfigureAwait(false);
 
         if (backlog is not null && !admissionToken.IsCancellationRequested)
@@ -125,6 +125,7 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
             await pumpInbox(drainToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (drainToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) when (admissionToken.IsCancellationRequested) { }
         catch (Exception exception)
         {
             logger.LogWarning(exception,

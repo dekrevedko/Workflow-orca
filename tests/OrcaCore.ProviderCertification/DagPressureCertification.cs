@@ -153,6 +153,11 @@ public static partial class DagRunCertification
         Assert.Equal(4, stuck.Pressure.ActiveDagRunCount);
         Assert.Equal(4, stuck.Pressure.StuckDagRunCount);
         AssertGauges(stuck);
+        var scoped = Assert.IsAssignableFrom<IHostedOperatorStatistics>(operational);
+        var longThreshold = new WorkflowOperatorStatisticsRequest(staleObservation.ObservedAt, TimeSpan.FromDays(3650));
+        Assert.Equal(0, (await scoped.ObserveAsync(longThreshold, token)).Pressure.StuckDagRunCount);
+        Assert.Equal(4, (await scoped.ObserveAsync(staleObservation, token)).Pressure.StuckDagRunCount);
+        Assert.Equal(4, (await operational.GetOperatorStatisticsAsync(token)).Pressure.StuckDagRunCount);
 
         var progressing = await FacadeReadAsync(store, runIds.First(), token);
         Assert.Equal(DagNodeStateV1.Ready, progressing.Nodes[1].State);

@@ -192,7 +192,8 @@ internal sealed class DurableWorkflowDriver(
             }
             previousUnreconciled = null;
 
-            if (aggregate.ContinuationRetryNotBefore is { } notBefore && notBefore > timeProvider.GetUtcNow())
+            if (aggregate.ContinuationRetryNotBefore is { } notBefore &&
+                notBefore > await processor.ContinuationTimeAsync(timeProvider, cancellationToken).ConfigureAwait(false))
             {
                 // A competing host can record a failure after the pump's preliminary
                 // check. Keep its wake retryable until this loaded backoff expires.

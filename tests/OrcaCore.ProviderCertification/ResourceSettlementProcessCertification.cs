@@ -161,6 +161,7 @@ public static partial class ResourceSettlementProcessCertification
     private sealed class BoundaryPort(Parameters p, IWorkflowEventStore events, IWorkflowStartIdempotencyStore starts, string role)
         : OrcaCore.Hosting.Tests.DagEventStoreProbe, IWorkflowStartIdempotencyStore
     {
+        internal ProviderCommitBatch? LastCommit { get; private set; }
         public Task<OrcaCore.Abstractions.Primitives.Option<StartedWorkflowIdempotencyRecord>> GetStartedAsync(string key, CancellationToken ct) => starts.GetStartedAsync(key, ct);
         public override async Task<OrcaCore.Abstractions.Primitives.Result<AppendEventsResult>> AppendAsync(ProviderCommitBatch batch, CancellationToken ct)
         {
@@ -168,6 +169,7 @@ public static partial class ResourceSettlementProcessCertification
                 ? DurableExecutionEnvelopeV2.Deserialize(proposed.Payload).OwnedObligations.Where(row => row.LeasePhase == "Quarantined").ToArray() : [];
             var prior = quarantines.Length == 0 ? null : (await events.LoadCheckpointAsync(batch.Checkpoint!.InstanceId, ct)).Value;
             var result = await events.AppendAsync(batch, ct);
+            if (result.IsSuccess) LastCommit = batch;
             if (result.IsSuccess && batch.Checkpoint is { } checkpoint)
             {
                 // Check the persisted deadline before a second provider fence can reject

@@ -93,8 +93,12 @@ public static class DurableLifecycleOwnershipCertification
         var initial = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State { Value = 7 });
         var waiting = scenario == Scenario.TerminalCleanup ? initial.Wait(contract, _ => correlation, TimeSpan.FromSeconds(10)) : initial.Wait(contract, _ => correlation);
         var definition = waiting.Then<Body>().WithStepTimeout(TimeSpan.FromHours(1)).WithRetry(1).End(state => state.Value.Value).Build();
-        await using var a = new Actor(createProvider, clock, definition, scenario == Scenario.ClaimedDrainExpiry);
-        await using var b = new Actor(createProvider, clock, definition);
+        // The exact-attempt drain fixture needs one slot on both owners. A wider successor
+        // may legitimately claim the original alongside a newer same-instance signal and
+        // release the duplicate before dispatch, consuming an additional attempt.
+        var singleWorker = scenario == Scenario.ClaimedDrainExpiry;
+        await using var a = new Actor(createProvider, clock, definition, singleWorker);
+        await using var b = new Actor(createProvider, clock, definition, singleWorker);
         await a.InitializeAsync(token); await b.InitializeAsync(token);
         var first = a.Port.Inner; var other = b.Port.Inner;
         var registered = a.Facade.Register(definition).GetHandleOrThrow();
@@ -363,6 +367,7 @@ public static class DurableLifecycleOwnershipCertification
                 var reopened = await b.Facade.Register(definition).GetHandleOrThrow().GetInstanceAsync(id, token);
                 await b.Recorder.Entered.Task.WaitAsync(token);
                 await dispatched.Task.WaitAsync(token);
+                b.Outbox.BatchLimits.Should().NotBeEmpty().And.OnlyContain(limit => limit == 1);
                 (await CompleteOutput(reopened, clock, token)).Should().Be(99);
                 b.Recorder.Entries.Should().ContainSingle().Which.Should().Be(physical, "[D06.drain.identity] recovery reuses the admitted logical operation and ordinal");
                 var reclaimed = b.Outbox.Claims.Where(v => v.OutboxRecordId == original.OutboxRecordId).Should().ContainSingle().Which;

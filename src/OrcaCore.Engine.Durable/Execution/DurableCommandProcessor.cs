@@ -347,6 +347,27 @@ internal sealed partial class DurableCommandProcessor
             expectedVersion: command.ExpectedStreamVersion);
     }
 
+    internal ValueTask<DateTimeOffset> ContinuationTimeAsync(TimeProvider fallback, CancellationToken token) =>
+        runtime.Authority is { } authority
+            ? authority.UtcNowAsync(token)
+            : ValueTask.FromResult(fallback.GetUtcNow());
+
+    // Attribute only to the reloaded, guarded stream version. A worker can
+    // wait for an owner or the local command lane before making this decision.
+    internal Task<DurableCommandResult> RecordContinuationFailureAsync(
+        InstanceId instanceId, StreamVersion expected, StreamVersion? position, int attempts,
+        string error, TimeSpan? retryDelay, TimeProvider fallback, CancellationToken cancellationToken) =>
+        RunInLaneAsync(instanceId, async (aggregate, token) =>
+        {
+            var at = await ContinuationTimeAsync(fallback, token).ConfigureAwait(false);
+            return retryDelay is { } delay
+                ? aggregate.DecideContinuationAttemptFailed(new DurableContinuationAttemptFailedCommand(
+                    CommandId.New(), instanceId, at, error, position, at.Add(delay), expected))
+                : aggregate.DecidePark(new DurableParkCommand(CommandId.New(), instanceId, at,
+                    DurableParkReason.Poison, $"Continuation advancement failed {attempts} times; last: {error}",
+                    attempts, position) { ExpectedStreamVersion = expected });
+        }, cancellationToken, expectedVersion: expected);
+
     internal Task<DurableCommandResult> ProcessAsync(
         DurableContinuationAttemptFailedCommand command,
         CancellationToken cancellationToken)

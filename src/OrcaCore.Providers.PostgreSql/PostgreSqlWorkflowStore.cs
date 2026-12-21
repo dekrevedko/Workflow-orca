@@ -25,6 +25,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
     IGroupedContinuationClaims,
     IWorkflowProjectionStore,
     IWorkflowOperationalStore,
+    IHostedOperatorStatistics,
     IWorkflowProviderMaintenanceStore,
     IFencedTimerScheduler,
     IAsyncDisposable

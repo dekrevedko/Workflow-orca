@@ -137,3 +137,17 @@ public interface IWorkflowOperationalStore
     Task<WorkflowOperatorStatistics> GetOperatorStatisticsAsync(
         CancellationToken cancellationToken);
 }
+
+// Persisted detection flags belong to the operator view. A host observing a shared
+// store must count inactivity against its own cutoff within one consistent read.
+internal interface IHostedOperatorStatistics
+{
+    Task<WorkflowOperatorStatistics> ObserveAsync(
+        WorkflowOperatorStatisticsRequest request, CancellationToken cancellationToken);
+
+    internal static bool IsInactive(WorkflowProjectionSnapshot snapshot, DateTimeOffset cutoff) =>
+        snapshot.Status is (global::OrcaCore.WorkflowInstanceStatus.Pending or
+            global::OrcaCore.WorkflowInstanceStatus.Running or
+            global::OrcaCore.WorkflowInstanceStatus.CancellationRequested) &&
+        (snapshot.LastActiveAt ?? snapshot.UpdatedAt) <= cutoff;
+}

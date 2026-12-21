@@ -1347,12 +1347,21 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         return Task.CompletedTask;
     }
 
-    public Task<WorkflowOperatorStatistics> GetOperatorStatisticsAsync(CancellationToken cancellationToken)
+    public Task<WorkflowOperatorStatistics> GetOperatorStatisticsAsync(CancellationToken cancellationToken) =>
+        ReadStatisticsAsync(null, cancellationToken);
+
+    internal Task<WorkflowOperatorStatistics> ReadStatisticsAsync(
+        WorkflowOperatorStatisticsRequest? observation, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (gate)
         {
+            var cutoff = observation?.ObservedAt.Subtract(observation.StuckThreshold);
+            bool IsStuck(WorkflowProjectionSnapshot snapshot) => cutoff is { } instant
+                ? IHostedOperatorStatistics.IsInactive(snapshot, instant)
+                : snapshot.IsStuck;
+
             var groups = summaries.Values
                 .GroupBy(snapshot => new
                 {
@@ -1372,7 +1381,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
             var pressure = new WorkflowOperationalPressure
             {
                 ActiveInstanceCount = summaries.Values.LongCount(snapshot => IsActive(snapshot.InstanceId)),
-                StuckInstanceCount = summaries.Values.LongCount(snapshot => snapshot.IsStuck),
+                StuckInstanceCount = summaries.Values.LongCount(IsStuck),
                 ActiveWaitCount = summaries.Values.Sum(snapshot => (long)snapshot.ActiveWaits.Count),
                 StreamEventCount = streams.Values.Sum(stream => (long)stream.Count),
                 CheckpointCount = checkpoints.Count,
@@ -1414,7 +1423,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                 ProviderName = OrcaCoreDiagnostics.SqlServerProviderName,
                 Groups = groups,
                 StuckGroups = summaries.Values
-                    .Where(snapshot => snapshot.IsStuck)
+                    .Where(IsStuck)
                     .GroupBy(snapshot => snapshot.DefinitionId)
                     .OrderBy(group => group.Key.Value)
                     .Select(group => new WorkflowOperatorStuckGroup(group.Key, group.LongCount()))
@@ -1528,11 +1537,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         var cutoff = request.ObservedAt.Subtract(request.StuckThreshold);
         foreach (var (instanceId, snapshot) in summaries.ToArray())
         {
-            if (snapshot.IsStuck ||
-                snapshot.Status is not (global::OrcaCore.WorkflowInstanceStatus.Pending or
-                    global::OrcaCore.WorkflowInstanceStatus.Running or
-                    global::OrcaCore.WorkflowInstanceStatus.CancellationRequested) ||
-                (snapshot.LastActiveAt ?? snapshot.UpdatedAt) > cutoff)
+            if (snapshot.IsStuck || !IHostedOperatorStatistics.IsInactive(snapshot, cutoff))
             {
                 continue;
             }

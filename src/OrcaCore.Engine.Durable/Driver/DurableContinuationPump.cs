@@ -99,7 +99,8 @@ internal sealed partial class DurableContinuationPump(
             return null;
         }
 
-        if (signal.NotBefore is { } notBefore && notBefore > timeProvider.GetUtcNow())
+        if (signal.NotBefore is { } notBefore &&
+            notBefore > await processor.ContinuationTimeAsync(timeProvider, cancellationToken).ConfigureAwait(false))
         {
             await outboxStore.ReleaseAsync(record.OutboxRecordId, record.DispatchAttempt, cancellationToken).ConfigureAwait(false);
             return null;
@@ -121,7 +122,8 @@ internal sealed partial class DurableContinuationPump(
         try
         {
             var before = await aggregateLoader.LoadAsync(instanceId, cancellationToken).ConfigureAwait(false);
-            if (before.ContinuationRetryNotBefore is { } notBefore && notBefore > timeProvider.GetUtcNow())
+            if (before.ContinuationRetryNotBefore is { } notBefore &&
+                notBefore > await processor.ContinuationTimeAsync(timeProvider, cancellationToken).ConfigureAwait(false))
             {
                 await ReleaseAllAsync(claims, cancellationToken).ConfigureAwait(false);
                 return 0;
@@ -271,52 +273,19 @@ internal sealed partial class DurableContinuationPump(
             ? (StreamVersion?)checkpoint.Value.StreamVersion
             : null;
         var samePosition = aggregate.ContinuationFailurePositionStreamVersion == positionStreamVersion;
-        var attempts = samePosition ? aggregate.ContinuationFailureCount + 1 : 1;
-        var errorSummary = $"{exception.GetType().Name}: {exception.Message}";
-        if (attempts < maxDriveAttemptsBeforePark)
-        {
-            var failure = await processor
-                .ProcessAsync(
-                    new DurableContinuationAttemptFailedCommand(
-                        CommandId.New(),
-                        instanceId,
-                        timeProvider.GetUtcNow(),
-                        errorSummary,
-                        positionStreamVersion,
-                        timeProvider.GetUtcNow().Add(FailureBackoff(attempts)),
-                        aggregate.StreamVersion),
-                    CancellationToken.None)
-                .ConfigureAwait(false);
-            // Keep the claimed signal retryable even when the failure fact committed. A
-            // Waiting instance with a runnable sibling has no runnable checkpoint on this
-            // failure decision, so continuation materialization may emit no successor. The
-            // persisted ContinuationRetryNotBefore throttles this retained signal; when a
-            // successor was also emitted, the next pump groups both by instance and drives once.
-            await MarkAllAsync(claims, OutboxRecordState.Retryable, CancellationToken.None)
-                .ConfigureAwait(false);
-            return 0;
-        }
-
-        var parked = await processor
-            .ProcessAsync(
-                new DurableParkCommand(
-                    CommandId.New(),
-                    instanceId,
-                    timeProvider.GetUtcNow(),
-                    DurableParkReason.Poison,
-                    $"Continuation advancement failed {attempts} times; last: " +
-                    errorSummary,
-                    attempts,
-                    positionStreamVersion)
-                {
-                    ExpectedStreamVersion = aggregate.StreamVersion
-                },
-                CancellationToken.None)
-            .ConfigureAwait(false);
-        var parkedDisposition = parked.Outcome == DurableCommandOutcome.Conflict
+        var prior = samePosition ? aggregate.ContinuationFailureCount : 0;
+        var attempts = prior == int.MaxValue ? int.MaxValue : prior + 1;
+        var retry = attempts < maxDriveAttemptsBeforePark;
+        var decision = await processor.RecordContinuationFailureAsync(
+            instanceId, aggregate.StreamVersion, positionStreamVersion, attempts,
+            $"{exception.GetType().Name}: {exception.Message}", retry ? FailureBackoff(attempts) : null,
+            timeProvider, CancellationToken.None).ConfigureAwait(false);
+        // A waiting instance can have no successor checkpoint. Keep its original
+        // wake until a fresh owner can observe the recorded eligibility time.
+        var disposition = retry || decision.Outcome != DurableCommandOutcome.Committed
             ? OutboxRecordState.Retryable
             : OutboxRecordState.Poisoned;
-        await MarkAllAsync(claims, parkedDisposition, CancellationToken.None)
+        await MarkAllAsync(claims, disposition, CancellationToken.None)
             .ConfigureAwait(false);
         return 0;
     }

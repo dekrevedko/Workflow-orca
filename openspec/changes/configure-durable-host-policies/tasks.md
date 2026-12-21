@@ -13,11 +13,11 @@ See the [joint adoption record](artifacts/sync-openspec-provenance-2026-12-21.md
 
 ## 3. Effective behavior
 
-- [ ] 3.1 Add failing hosted tests and wire operational, ordinary, recovery, timer and outbox intervals, work limits, diagnostics and transient delays through real consumers. Verify rotation, maintenance and stop under a controlled clock.
-- [ ] 3.2 Add failing driver tests and supply normal and shared admission budgets for inline and resumed work. Check single-command follow-ups, exhaustion before first admission, progress with sufficient time, control, protected obligations and tighter bounds.
-- [ ] 3.3 Add failing tests and wire the continuation threshold and capped exponential retry schedule. Use authoritative provider time under exclusion for recorded dates and due checks. Cover opposite clock skew, mixed settings, replacement, grouped failure attribution and independent inbox and delivery evidence.
-- [ ] 3.4 Test and implement bounded drain and cleanup with an earlier host cutoff, unknown outcomes and conditional release. Verify default and custom timing under stop races.
-- [ ] 3.5 Independently review and checkpoint the effective behavior with the grouping scheduler and retry tests green.
+- [x] 3.1 Add failing hosted tests and wire operational, ordinary, recovery, timer and outbox intervals, work limits, diagnostics and transient delays through real consumers. Verify rotation, maintenance and stop under a controlled clock.
+- [x] 3.2 Add failing driver tests and supply normal and shared admission budgets for inline and resumed work. Check single-command follow-ups, exhaustion before first admission, progress with sufficient time, control, protected obligations and tighter bounds.
+- [x] 3.3 Add failing tests and wire the continuation threshold and capped exponential retry schedule. Use authoritative provider time under exclusion for recorded dates and due checks. Cover opposite clock skew, mixed settings, replacement, grouped failure attribution and independent inbox and delivery evidence.
+- [x] 3.4 Test and implement bounded drain and cleanup with an earlier host cutoff, unknown outcomes and conditional release. Verify default and custom timing under stop races.
+- [x] 3.5 Independently review and checkpoint the effective behavior with the grouping scheduler and retry tests green.
 
 ## 4. Provider evidence and guidance
 

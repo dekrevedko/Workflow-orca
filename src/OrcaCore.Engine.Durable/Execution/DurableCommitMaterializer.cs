@@ -237,6 +237,9 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
 
         if (status is not (WorkflowStatus.Running or WorkflowStatus.CancellationRequested)
             && !decision.Events.Any(IsUnblockingEvent)
+            // A scoped queue result still has one PendingCommit checkpoint to
+            // finalize. The subsequent Queued checkpoint emits no such wake.
+            && !(decision.HasScopedReservation && decision.Events.Any(e => e is WorkflowResourcePoolQueuedEvent))
             && !HasRunnableEnvelopeWork(decision.Checkpoint))
         {
             return [];

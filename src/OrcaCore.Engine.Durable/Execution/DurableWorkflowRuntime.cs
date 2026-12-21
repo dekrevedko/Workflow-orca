@@ -194,7 +194,8 @@ internal sealed class DurableWorkflowRuntime
         string definitionFingerprint,
         string inputFingerprint,
         SerializedPayload? serializedInput,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CancellationToken admissionToken = default)
     {
         var result = await startService
             .StartOrGetAsync(
@@ -206,9 +207,13 @@ internal sealed class DurableWorkflowRuntime
                     inputFingerprint,
                     serializedInput,
                     timeProvider.GetUtcNow()),
-                cancellationToken)
+                cancellationToken,
+                admissionToken)
             .ConfigureAwait(false);
-        if (result.ConflictingBinding is not null || result.ConflictingPendingIntent is not null)
+        // The committed start already has a durable continuation. A stopping
+        // inbox worker must leave it to a successor instead of entering a drive.
+        if (result.ConflictingBinding is not null || result.ConflictingPendingIntent is not null ||
+            admissionToken.IsCancellationRequested)
         {
             return result;
         }
@@ -225,14 +230,17 @@ internal sealed class DurableWorkflowRuntime
                 .ConfigureAwait(false);
         }
 
-        var segment = await driver.DriveAsync(instanceId, cancellationToken).ConfigureAwait(false);
+        if (admissionToken.IsCancellationRequested) return result;
+        var segment = await driver.DriveVisitAsync(instanceId, DurableDriveMode.Opportunistic,
+            failureCursor: null, admissionToken, cancellationToken).ConfigureAwait(false);
         if (result.Created && segment.StartRejection is { } rejection) throw rejection;
         return result;
     }
 
     internal async Task<PendingStartMaterializationResult> TryMaterializePendingStartAsync(
         DurableEventEnvelope envelope,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        CancellationToken admissionToken = default)
     {
         ArgumentNullException.ThrowIfNull(envelope);
         var route = envelope.Route;
@@ -277,7 +285,8 @@ internal sealed class DurableWorkflowRuntime
             {
                 SchemaDigest = route.WorkflowInputSchemaDigest
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            admissionToken).ConfigureAwait(false);
         if (result.ConflictingBinding is { } conflict)
         {
             return PendingStartMaterializationResult.Unresolvable(

@@ -750,16 +750,20 @@ public sealed class DurableRecoveryTests
             .Value.State.Should().Be(InboxRecordState.Applied);
 
         clock.Advance(TimeSpan.FromSeconds(1));
-        _ = await pump.PumpOnceAsync(
-            new OutboxClaimRequest(10, clock.Now, TimeSpan.FromMinutes(1)),
-            TestContext.Current.CancellationToken);
-        foreach (var record in claimed)
+        // This test port does not advertise grouping. PR-084 admits one head per
+        // instance per turn and releases siblings for subsequent discovery.
+        for (var turn = 1; turn <= claimed.Count; turn++)
         {
-            (await store.GetStateAsync(record.OutboxRecordId, TestContext.Current.CancellationToken))
-                .Value.Should().Be(OutboxRecordState.Poisoned);
+            _ = await pump.PumpOnceAsync(
+                new OutboxClaimRequest(10, clock.Now, TimeSpan.FromMinutes(1)),
+                TestContext.Current.CancellationToken);
+            var states = await Task.WhenAll(claimed.Select(record =>
+                store.GetStateAsync(record.OutboxRecordId, TestContext.Current.CancellationToken)));
+            states.Count(state => state.Value == OutboxRecordState.Poisoned).Should().Be(turn);
+            states.Count(state => state.Value == OutboxRecordState.Retryable).Should().Be(claimed.Count - turn);
+            (await store.GetByEventIdAsync(inbound.EventId, TestContext.Current.CancellationToken))
+                .Value.State.Should().Be(InboxRecordState.Applied);
         }
-        (await store.GetByEventIdAsync(inbound.EventId, TestContext.Current.CancellationToken))
-            .Value.State.Should().Be(InboxRecordState.Applied);
     }
 
     [Fact]

@@ -40,18 +40,22 @@ internal sealed partial class DagRunSqlStore(
 
     internal async Task<WorkflowOperationalPressure> ReadPressureAsync(DbConnection connection,
         DbTransaction transaction,
-        WorkflowOperationalPressure workflow, CancellationToken cancellationToken)
+        WorkflowOperationalPressure workflow, CancellationToken cancellationToken,
+        WorkflowOperatorStatisticsRequest? observation = null)
     {
         var now = clock.TestUtcNow?.Invoke() ??
                   await DatabaseTimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        var stuck = observation is null ? $"is_stuck={(sqlServer ? "1" : "true")}" : InactivePredicate;
         await using var command = Command(connection, transaction,
             $"select (select count(*) from {Table("dag_runs")} where state in ('Running','CancellationRequested','IntegrityFault'))," +
-            $"(select count(*) from {Table("dag_runs")} where is_stuck={(sqlServer ? "1" : "true")})," +
+            $"(select count(*) from {Table("dag_runs")} where {stuck})," +
             $"(select coalesce(sum(version),0) from {Table("dag_runs")})," +
             $"(select count(*) from {Table("dag_runs")})," +
             $"(select count(*) from {Table("dag_run_subscriptions")} where lease_expires_at>@expiresAt)," +
             $"(select count(*) from {Table("dag_run_subscriptions")} where lease_expires_at<=@expiresAt)",
-            ("expiresAt", now));
+            observation is null
+                ? [("expiresAt", now)]
+                : [("expiresAt", now), ("cutoff", observation.ObservedAt.Subtract(observation.StuckThreshold))]);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             throw new InvalidDataException("Missing DAG pressure projection.");
@@ -89,6 +93,10 @@ internal sealed partial class DagRunSqlStore(
         };
     }
 
+    private string InactivePredicate =>
+        "state in ('Running','CancellationRequested','IntegrityFault') and last_progress_at<=@cutoff " +
+        $"and exists (select 1 from {Table("dag_run_nodes")} n where n.run_id={Table("dag_runs")}.run_id and n.state='Ready')";
+
     internal async Task RefreshStuckAsync(WorkflowOperatorStatisticsRequest request,
         CancellationToken cancellationToken)
     {
@@ -99,9 +107,7 @@ internal sealed partial class DagRunSqlStore(
         // A PostgreSQL UPDATE creates a new row version even when the value
         // stays the same. Compare in the statement so both setting and clearing
         // a flag remain atomic with the original eligibility check.
-        var flag = "case when state in ('Running','CancellationRequested','IntegrityFault') " +
-            $"and last_progress_at<=@cutoff and exists (select 1 from {Table("dag_run_nodes")} n where n.run_id={Table("dag_runs")}.run_id and n.state='Ready') " +
-            $"then {(sqlServer ? "1" : "true")} else {(sqlServer ? "0" : "false")} end";
+        var flag = $"case when {InactivePredicate} then {(sqlServer ? "1" : "true")} else {(sqlServer ? "0" : "false")} end";
         var filter = sqlServer ? "" : $" where is_stuck <> ({flag})";
         await ExecuteAsync(connection, transaction,
             $"update {Table("dag_runs")} set is_stuck={flag}{filter}",

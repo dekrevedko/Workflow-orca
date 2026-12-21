@@ -155,9 +155,13 @@ public static partial class DurableResourceGrantRaceCertification
         var resume = schedule is RecoveryCase.ResumeReserved or RecoveryCase.ResumePromoted;
         if (resume)
         {
-            var runtime = CreateRuntime(replacement, NullDurableResourceLeaseCertificationGate.Instance);
+            ProviderCommitBatch? last = null;
+            var probe = new DagEventStoreProbe { Inner = store, AfterAppend = batch => last = batch };
+            var runtime = CreateRuntime(replacement, NullDurableResourceLeaseCertificationGate.Instance, events: probe);
             runtime.RegisterDefinition(definition);
-            (await runtime.DriveAsync(id, ct)).Outcome.Should().Be(DurableSegmentOutcome.Terminal);
+            var finished = await ProtectedLeaseVisits.DriveAsync(runtime, id,
+                replacement.GetRequiredService<IWorkflowOutboxStore>(), () => last, ct);
+            finished.Outcome.Should().Be(DurableSegmentOutcome.Terminal);
             var history = await store.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, ct);
             history.OfType<WorkflowResourcePoolAcquiredEvent>().Should().ContainSingle().Which.Tickets.Single().TicketId.Should().Be(reserved!.TicketId);
             history.OfType<WorkflowResourcePoolReleasedEvent>().Should().ContainSingle().Which.Tickets.Single().TicketId.Should().Be(reserved.TicketId);
