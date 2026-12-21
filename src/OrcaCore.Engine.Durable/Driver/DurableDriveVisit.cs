@@ -9,6 +9,7 @@ internal sealed class DurableDriveVisit(
     DurableDriveMode mode, bool followAdmissions, CancellationToken stop)
 {
     private const int MaxFollowUps = 3;
+    private const int MaxImmediateDispatches = 2;
     private int followUps;
     private int dispatches;
     private bool retryOffered;
@@ -24,7 +25,7 @@ internal sealed class DurableDriveVisit(
         switch (result.Outcome)
         {
             case DurableSegmentOutcome.PolicyBoundary when result.ImmediateDispatchPending:
-                if (!followAdmissions || dispatches >= 2) return false;
+                if (!followAdmissions || dispatches >= MaxImmediateDispatches) return false;
                 dispatches++;
                 break;
             case DurableSegmentOutcome.PolicyBoundary when result.RetryReady:

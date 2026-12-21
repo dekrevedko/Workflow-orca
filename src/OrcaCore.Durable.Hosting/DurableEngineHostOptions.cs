@@ -1,4 +1,5 @@
 using OrcaCore.Engine.Durable.Driver;
+using OrcaCore.Engine.Durable.Outbox;
 
 namespace OrcaCore.Hosting;
 
@@ -22,7 +23,11 @@ public sealed class DurableEngineHostOptions
     /// Gets the positive maximum count of retryable failures per delivery generation.
     /// Saved with each new external workflow publication. Existing publications retain their limit.
     /// </summary>
-    public int WorkflowEventFailureLimit { get; init; } = 5;
+    public int WorkflowEventFailureLimit { get; init; } = DurableWorkflowOutboundEventCodec.DefaultFailureLimit;
+
+    /// <summary>Gets the local operating policy. Omission uses the documented defaults.</summary>
+    /// <remarks>Registration validates and freezes all values. Restart this host to change them.</remarks>
+    public DurableHostPolicyOptions OperatingPolicy { get; init; } = new();
 
     /// <summary>Gets the worker limit shared by ordinary continuations and expired-owner recovery. Defaults to 8.</summary>
     /// <remarks>
@@ -66,6 +71,9 @@ public sealed class DurableEngineHostOptions
         var grouping = new ContinuationGroupingOptions(ContinuationWorkerConcurrency,
             ContinuationMaxRecordsPerInstance, ContinuationExtraRecordLimit, ContinuationMaxRecordsPerClaim);
         grouping.Validate();
+        ArgumentNullException.ThrowIfNull(OperatingPolicy);
+        var policy = OperatingPolicy.Values;
+        policy.Validate();
         ArgumentNullException.ThrowIfNull(StructuredExecution);
         ArgumentNullException.ThrowIfNull(ResourcePools);
         ArgumentNullException.ThrowIfNull(ResourcePools.PartitionId);
@@ -117,6 +125,7 @@ public sealed class DurableEngineHostOptions
             structured,
             WorkflowEventFailureLimit,
             grouping,
+            policy,
             ResourcePools.PartitionId,
             new Dictionary<string, DurableResourcePoolDefinition>(pools, StringComparer.Ordinal));
     }
@@ -126,5 +135,6 @@ internal sealed record ValidatedDurableEngineHostOptions(
     StructuredExecutionHostOptions StructuredExecution,
     int WorkflowEventFailureLimit,
     ContinuationGroupingOptions Grouping,
+    DurableWorkerPolicy OperatingPolicy,
     ResourceGovernancePartitionId PartitionId,
     IReadOnlyDictionary<string, DurableResourcePoolDefinition> ResourcePools);

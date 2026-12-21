@@ -34,7 +34,6 @@ internal sealed partial class PostgreSqlWorkflowStore :
     private const string CorrelationRouteStoragePrefix = "correlation|";
     private const string DefinitionFanoutTargetRouteStoragePrefix = "definition-fanout-target|";
     private const string DirectTargetStoragePrefix = "direct-target|";
-    private static readonly TimeSpan DefaultLeaseDuration = TimeSpan.FromMinutes(5);
     private static readonly global::OrcaCore.WorkflowInstanceStatus[] TerminalStatuses =
     [
         global::OrcaCore.WorkflowInstanceStatus.Completed,
@@ -1305,7 +1304,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         return await ClaimAsync(
             connection,
-            new OutboxClaimRequest(maxCount, default, DefaultLeaseDuration),
+            new OutboxClaimRequest(maxCount, default, OutboxClaimRequest.DirectLeaseDuration),
             cancellationToken)
             .ConfigureAwait(false);
     }

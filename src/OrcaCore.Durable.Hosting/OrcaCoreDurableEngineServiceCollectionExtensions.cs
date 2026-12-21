@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using OrcaCore.Abstractions.Diagnostics;
@@ -84,9 +85,21 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                 provider.GetRequiredService<ScopedReservationPromotionQueue>(), ResolveAuthority(provider)));
         services.Replace(ServiceDescriptor.Singleton<IResourcePoolStore>(provider =>
             provider.GetRequiredService<SerializedResourceGovernanceAggregate>()));
+        // Seed first, including before any pre-existing internal configure delegates.
+        // Startup validation must see conflicting overrides regardless of their order.
+        services.Insert(0, ServiceDescriptor.Singleton<IConfigureOptions<DurableHostedServiceOptions>>(
+            new ConfigureOptions<DurableHostedServiceOptions>(value =>
+            {
+                value.Policy = copied.OperatingPolicy;
+                value.Grouping = copied.Grouping;
+            })));
         services.AddOptions<DurableHostedServiceOptions>()
-            .Configure(value => value.Grouping = copied.Grouping)
-            .Validate(value => value.Grouping == copied.Grouping, "Continuation limits must match the registered worker.")
+            .Validate(value => value.Matches(copied), "Hosted settings must match the registered worker.");
+        // ValidateOnStart normally resolves IOptionsMonitor. Resolve the exact
+        // service input once, including any direct IOptions replacement.
+        services.AddOptions<WorkerStartup>()
+            .Validate<IOptions<DurableHostedServiceOptions>>((_, actual) => actual.Value.Matches(copied),
+                "Injected hosted settings must match the registered worker.")
             .ValidateOnStart();
         services.TryAddSingleton(provider =>
             new DurableDefinitionRegistry(copied.StructuredExecution, provider)
@@ -398,10 +411,13 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             $"OrcaCore durable role '{existing.Role}' is already registered; '{requestedRole}' cannot be combined with it.");
     }
 
+    private sealed class WorkerStartup;
+
     private static bool SameProfile(ValidatedDurableEngineHostOptions? left, ValidatedDurableEngineHostOptions? right)
     {
         if (left is null || right is null) return left is null && right is null;
-        return left.Grouping == right.Grouping &&
+        return left.WorkflowEventFailureLimit == right.WorkflowEventFailureLimit &&
+            left.Grouping == right.Grouping && left.OperatingPolicy == right.OperatingPolicy &&
             left.StructuredExecution.MaxConcurrentExecutionPathsPerInstance == right.StructuredExecution.MaxConcurrentExecutionPathsPerInstance &&
             string.Equals(left.PartitionId.Value, right.PartitionId.Value, StringComparison.Ordinal) &&
             left.StructuredExecution.StepThrottles.Count == right.StructuredExecution.StepThrottles.Count &&

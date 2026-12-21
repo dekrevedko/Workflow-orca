@@ -9,6 +9,7 @@ type public interface OrcaCore.Durable.Hosting.IWorkflowEventIngress
   method public abstract AcceptAsync<TPayload>([OrcaCore]OrcaCore.WorkflowInboundEvent`1[!!TPayload?]! inboundEvent, [System.Private.CoreLib]System.Threading.CancellationToken cancellationToken = null) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask`1[[OrcaCore]OrcaCore.WorkflowEventAcceptanceResult!] return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([0, 1])] where [TPayload : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
 type public sealed class OrcaCore.Hosting.DurableEngineHostOptions attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   ctor public .ctor()
+  property [OrcaCore.Durable.Hosting]OrcaCore.Hosting.DurableHostPolicyOptions! OperatingPolicy { get:public; init:public }
   property [OrcaCore.Durable.Hosting]OrcaCore.Hosting.DurableResourcePoolOptions! ResourcePools { get:public; init:public }
   property [OrcaCore]OrcaCore.Hosting.StructuredExecutionHostOptions! StructuredExecution { get:public; init:public }
   property [System.Private.CoreLib]System.Int32 ContinuationExtraRecordLimit { get:public; init:public }
@@ -16,6 +17,26 @@ type public sealed class OrcaCore.Hosting.DurableEngineHostOptions attributes [[
   property [System.Private.CoreLib]System.Int32 ContinuationMaxRecordsPerInstance { get:public; init:public }
   property [System.Private.CoreLib]System.Int32 ContinuationWorkerConcurrency { get:public; init:public }
   property [System.Private.CoreLib]System.Int32 WorkflowEventFailureLimit { get:public; init:public }
+type public sealed class OrcaCore.Hosting.DurableHostPolicyOptions attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor()
+  property [System.Private.CoreLib]System.Int32 ContinuationMaxDriveAttemptsBeforePark { get:public; init:public }
+  property [System.Private.CoreLib]System.Int32 ContinuationPumpBatchSize { get:public; init:public }
+  property [System.Private.CoreLib]System.Int32 MaxCommandsPerSegment { get:public; init:public }
+  property [System.Private.CoreLib]System.Int32 OutboxPumpBatchSize { get:public; init:public }
+  property [System.Private.CoreLib]System.Int32 TimerSweepBatchSize { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan ContinuationClaimLeaseDuration { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan ContinuationDrainTimeout { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan ContinuationInitialFailureBackoff { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan ContinuationPumpInterval { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan ExpiredOwnerScanInterval { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan MaxSegmentDuration { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan OperationalSweepInterval { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan OutboxClaimLeaseDuration { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan OutboxPumpInterval { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan StuckDetectionThreshold { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan TimerClaimLeaseDuration { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan TimerSweepInterval { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan TransientFailureBackoff { get:public; init:public }
 type public sealed class OrcaCore.Hosting.DurableResourcePoolDefinition attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   method public static Create([OrcaCore]OrcaCore.ResourcePoolName! name, [System.Private.CoreLib]System.Int32 capacity, [System.Private.CoreLib]System.TimeSpan reviewAfter) -> [OrcaCore.Durable.Hosting]OrcaCore.Hosting.DurableResourcePoolDefinition!
   property [OrcaCore]OrcaCore.ResourcePoolName! Name { get:public }

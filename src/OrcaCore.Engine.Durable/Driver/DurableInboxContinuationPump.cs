@@ -16,17 +16,18 @@ internal sealed class DurableInboxContinuationPump(
     IWorkflowProjectionStore projectionStore,
     DurableWorkflowRuntime runtime,
     TimeProvider? timeProvider = null,
-    int maxFailuresBeforePoison = DurableContinuationPump.DefaultMaxDriveAttemptsBeforePark,
+    int maxFailuresBeforePoison = DurableInboxContinuationPump.DefaultMaxFailuresBeforePoison,
     TimeSpan? initialFailureBackoff = null)
 {
+    internal const int DefaultMaxFailuresBeforePoison = 5;
+    internal static TimeSpan DefaultInitialFailureBackoff { get; } = TimeSpan.FromSeconds(1);
+
     private long afterAcceptanceSequence;
     private long pumpCount;
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
     private readonly TimeSpan initialFailureBackoff = ValidateFailureBackoff(
-        initialFailureBackoff ?? DurableContinuationPump.DefaultInitialFailureBackoff);
+        initialFailureBackoff ?? DefaultInitialFailureBackoff);
     private readonly int maxHandoffFailuresBeforePoison = ValidateFailureCount(maxFailuresBeforePoison);
-
-    private static TimeSpan MaximumFailureBackoff { get; } = TimeSpan.FromMinutes(1);
 
     internal async Task<int> PumpOnceAsync(int maxCount, CancellationToken cancellationToken)
     {
@@ -117,7 +118,7 @@ internal sealed class DurableInboxContinuationPump(
         var retriedRecords = retryRecords
             .Select(record => new InboxRecordIdentity(record.EventId, record.InstanceId))
             .ToHashSet();
-        var selectedForwardRecords = new List<InboxRecord>(forwardBudget);
+        var selectedForwardRecords = new List<InboxRecord>(Math.Min(forwardBudget, forwardRecords.Count));
         long? forwardCursor = null;
         foreach (var record in forwardRecords)
         {
@@ -156,7 +157,7 @@ internal sealed class DurableInboxContinuationPump(
                 InboxRecordState.Received,
                 record.HandoffFailureCount,
                 maxHandoffFailuresBeforePoison,
-                timeProvider.GetUtcNow().Add(FailureBackoff(attempt)),
+                timeProvider.GetUtcNow().Add(DurableFailureBackoff.ForAttempt(initialFailureBackoff, attempt)),
                 DurableInboxPoisonCodes.InboxContinuationFailed,
                 $"Autonomous inbox handoff failed {attempt} times; last: {errorSummary}",
                 cancellationToken).ConfigureAwait(false);
@@ -171,15 +172,6 @@ internal sealed class DurableInboxContinuationPump(
             // Received and continue the batch; a healthy provider records the durable retry on
             // the same call, while a broader provider outage is retried by the hosted cycle.
         }
-    }
-
-    private TimeSpan FailureBackoff(int attempt)
-    {
-        var multiplier = Math.Pow(2, Math.Max(0, attempt - 1));
-        var milliseconds = Math.Min(
-            MaximumFailureBackoff.TotalMilliseconds,
-            initialFailureBackoff.TotalMilliseconds * multiplier);
-        return TimeSpan.FromMilliseconds(milliseconds);
     }
 
     private static TimeSpan ValidateFailureBackoff(TimeSpan value)

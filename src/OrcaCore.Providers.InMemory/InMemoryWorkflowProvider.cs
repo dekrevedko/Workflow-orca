@@ -25,8 +25,6 @@ internal sealed partial class InMemoryWorkflowProvider :
     IFencedTimerScheduler,
     IMessageDispatcher
 {
-    private static readonly TimeSpan DefaultLeaseDuration = TimeSpan.FromMinutes(5);
-
     private readonly Lock gate = new();
     private readonly Dictionary<EventId, InboxRecord> inbox = [];
     private readonly Dictionary<(EventId EventId, InstanceId InstanceId), InboxRecord> definitionFanoutTargets = [];
@@ -850,7 +848,7 @@ internal sealed partial class InMemoryWorkflowProvider :
     public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(int maxCount, CancellationToken cancellationToken)
     {
         return ClaimAsync(
-            new OutboxClaimRequest(maxCount, default, DefaultLeaseDuration),
+            new OutboxClaimRequest(maxCount, default, OutboxClaimRequest.DirectLeaseDuration),
             cancellationToken);
     }
 

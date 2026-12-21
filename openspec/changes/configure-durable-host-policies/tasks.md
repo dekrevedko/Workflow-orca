@@ -7,9 +7,9 @@ See the [joint adoption record](artifacts/sync-openspec-provenance-2026-12-21.md
 
 ## 2. Registration and defaults
 
-- [ ] 2.1 After the grouping registration checkpoint, add failing external-consumer, registration and startup tests for the entire profile, masked conflicts, omitted values, mutation, ingress isolation and each validation boundary. Port useful retired options cases to the supported surface.
-- [ ] 2.2 Implement the typed policy, XML documentation, complete duplicate comparison and immutable projection. Consolidate named defaults and internal safety constants by meaning per the [inventory](artifacts/inventory.md). Update only approved API baselines.
-- [ ] 2.3 Verify public compilation, package ownership, existing default behavior and no alternate mutable worker configuration. Obtain independent review and checkpoint this exact phase.
+- [x] 2.1 After the grouping registration checkpoint, add failing external-consumer, registration and startup tests for the entire profile, masked conflicts, omitted values, mutation, ingress isolation and each validation boundary. Port useful retired options cases to the supported surface.
+- [x] 2.2 Implement the typed policy, XML documentation, complete duplicate comparison and immutable projection. Consolidate named defaults and internal safety constants by meaning per the [inventory](artifacts/inventory.md). Update only approved API baselines.
+- [x] 2.3 Verify public compilation, package ownership, existing default behavior and no alternate mutable worker configuration. Obtain independent review and checkpoint this exact phase.
 
 ## 3. Effective behavior
 

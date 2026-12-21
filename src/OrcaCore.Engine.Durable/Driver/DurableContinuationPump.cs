@@ -47,8 +47,6 @@ internal sealed partial class DurableContinuationPump(
     /// </summary>
     public static TimeSpan DefaultInitialFailureBackoff { get; } = TimeSpan.FromSeconds(1);
 
-    private static TimeSpan MaximumFailureBackoff { get; } = TimeSpan.FromMinutes(1);
-
     // Discovery and outbox claims are independent sources of work, but the
     // configured continuation concurrency is a single worker budget per pump.
     private readonly Capacity workers = new(maxDegreeOfParallelism);
@@ -371,14 +369,7 @@ internal sealed partial class DurableContinuationPump(
         }
     }
 
-    private TimeSpan FailureBackoff(int attempt)
-    {
-        var multiplier = Math.Pow(2, Math.Max(0, attempt - 1));
-        var milliseconds = Math.Min(
-            MaximumFailureBackoff.TotalMilliseconds,
-            initialFailureBackoff.TotalMilliseconds * multiplier);
-        return TimeSpan.FromMilliseconds(milliseconds);
-    }
+    private TimeSpan FailureBackoff(int attempt) => DurableFailureBackoff.ForAttempt(initialFailureBackoff, attempt);
 
     private static TimeSpan ValidateFailureBackoff(TimeSpan value)
     {

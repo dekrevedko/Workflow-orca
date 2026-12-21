@@ -23,8 +23,6 @@ internal sealed partial class SqlServerWorkflowStateEngine :
     IWorkflowProviderMaintenanceStore,
     IMessageDispatcher
 {
-    private static readonly TimeSpan DefaultLeaseDuration = TimeSpan.FromMinutes(5);
-
     internal bool ContainsWorkflow(Guid id) => streams.Any(stream => stream.Key.InstanceId.Value == id && stream.Value.Count != 0);
 
     internal bool AddDagOutbox(DagRunStoredState run) => DagRunStoreRules.ApplyDagOutbox(run, outbox);
@@ -1008,7 +1006,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
     public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(int maxCount, CancellationToken cancellationToken)
     {
         return ClaimAsync(
-            new OutboxClaimRequest(maxCount, default, DefaultLeaseDuration),
+            new OutboxClaimRequest(maxCount, default, OutboxClaimRequest.DirectLeaseDuration),
             cancellationToken);
     }
 
