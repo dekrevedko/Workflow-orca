@@ -29,6 +29,10 @@ public sealed class InMemoryDagTypedSubscriptionTests
 public static partial class DagRunCertification
 {
     public static async Task TypedSubscriptionChildAsync(Func<IServiceCollection> provider, CancellationToken caller)
+        => await ExerciseTypedSubscriptionChildAsync(provider, caller, null);
+
+    private static async Task ExerciseTypedSubscriptionChildAsync(Func<IServiceCollection> provider,
+        CancellationToken caller, Action<Guid>? repair)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(caller);
         deadline.CancelAfter(TimeSpan.FromSeconds(35));
@@ -47,7 +51,12 @@ public static partial class DagRunCertification
             })
             .Wait(family).Then<ReadDagSubscription>().End(state => state.Value).Build();
         var graph = global::OrcaCore.Dag.Dag.Define<int>(DefinitionId.New(), DefinitionVersion.Initial);
-        graph.Node(DagNodeId.Create("subscriber"), workflow.Reference).MapInput(value => value.RunInput);
+        var mapperCalls = 0;
+        graph.Node(DagNodeId.Create("subscriber"), workflow.Reference).MapInput(value =>
+        {
+            Interlocked.Increment(ref mapperCalls);
+            return value.RunInput;
+        });
         var plan = graph.Build();
         var read = new ReadDagSubscription(family, note);
         IHost Worker() => FacadeHost(provider().AddSingleton(read).AddOrcaCoreEventReader(credit)
@@ -85,6 +94,10 @@ public static partial class DagRunCertification
             finally { await StopFacadeHost(first); }
         }
 
+        repair?.Invoke(runId.Value);
+        Assert.Equal(1, mapperCalls);
+        Assert.Equal(1, selectorCalls);
+        Assert.Equal(0, read.Calls);
         using var next = Worker();
         var replacement = next.Services.GetRequiredService<IDagDefinitionRegistry>().Register(plan).GetHandleOrThrow();
         await next.StartAsync(token);
@@ -104,6 +117,7 @@ public static partial class DagRunCertification
             Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(message, token));
             Assert.Equal(DagRunStatus.Succeeded, (await run.WaitForTerminalAsync(token)).Status);
             Assert.IsType<WorkflowEventAcceptanceResult.Duplicate>(await ingress.AcceptAsync(message, token));
+            Assert.Equal(1, mapperCalls);
             Assert.Equal(1, selectorCalls);
             Assert.Equal(1, read.Calls);
             var events = next.Services.GetRequiredService<IWorkflowEventStore>();

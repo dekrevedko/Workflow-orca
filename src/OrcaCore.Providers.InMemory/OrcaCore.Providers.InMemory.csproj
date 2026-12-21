@@ -21,8 +21,11 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(DagMaintenance)' == 'true'">
     <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunHistoryVerifier.cs" Link="Internal\DagRunHistoryVerifier.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunRepairRules.cs" Link="Internal\DagRunRepairRules.cs" />
+    <Compile Include="..\OrcaCore.Engine.Durable\Execution\DurableCancellationIdentity.cs" Link="Internal\DurableCancellationIdentity.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(DagMaintenance)' != 'true'">
     <Compile Remove="InMemoryWorkflowProvider.DagVerification.cs" />
+    <Compile Remove="InMemoryWorkflowProvider.DagRepair.cs" />
   </ItemGroup>
 </Project>

@@ -16,7 +16,13 @@ internal static class DagRunSqlMaintenance
     private static async Task<int> Main(string[] args)
     {
         var connectionString = Environment.GetEnvironmentVariable("ORCACORE_DAG_CONNECTION_STRING");
-        if (args is not ["--dry-run", var schema, var store, var run, var version, var digest] ||
+        var backupConnection = Environment.GetEnvironmentVariable("ORCACORE_DAG_BACKUP_CONNECTION_STRING");
+        var diagnostic = args is ["--dry-run", _, _, _, _, _];
+        var prepare = args is ["--dry-run", _, _, _, _, _, "--protected-backup", _, "--quiesced", "--projection-only"];
+        var apply = args is ["--apply", _, _, _, _, _, "--protected-backup", _, "--quiesced", "--projection-only", "--plan", _];
+        if ((!diagnostic && !prepare && !apply) ||
+            !diagnostic && (string.IsNullOrWhiteSpace(backupConnection) || string.IsNullOrWhiteSpace(args[7])) ||
+            args is not [_, var schema, var store, var run, var version, var digest, ..] ||
             string.IsNullOrWhiteSpace(connectionString) || string.IsNullOrWhiteSpace(schema) ||
             !Guid.TryParseExact(store, "D", out var incarnation) || incarnation == Guid.Empty ||
             !Guid.TryParseExact(run, "D", out var runId) || runId == Guid.Empty ||
@@ -24,7 +30,9 @@ internal static class DagRunSqlMaintenance
             !DagRunStoreRules.LowerHash(digest))
         {
             Console.Error.WriteLine("Set ORCACORE_DAG_CONNECTION_STRING, then use " +
-                "--dry-run <schema> <incarnation> <run-id> <head-version> <checkpoint-sha256>");
+                "--dry-run <schema> <incarnation> <run-id> <head-version> <checkpoint-sha256>. " +
+                "For offline repair also set ORCACORE_DAG_BACKUP_CONNECTION_STRING and append " +
+                "--protected-backup <restored-schema> --quiesced --projection-only. Repeat with --apply and --plan <token>.");
             return 64;
         }
 
@@ -32,8 +40,17 @@ internal static class DagRunSqlMaintenance
         try
         {
             var provider = OpenStore(connectionString, schema);
-            report = await provider.VerifyAsync(incarnation, runId, head, digest, CancellationToken.None)
-                .ConfigureAwait(false);
+            if (diagnostic)
+                report = await provider.VerifyAsync(incarnation, runId, head, digest, CancellationToken.None)
+                    .ConfigureAwait(false);
+            else
+            {
+                var target = new DagSqlTarget(incarnation, runId, head, digest);
+                var backup = OpenStore(backupConnection!, args[7]);
+                report = prepare
+                    ? await provider.PrepareAsync(target, backup, true, CancellationToken.None).ConfigureAwait(false)
+                    : await provider.RepairAsync(target, backup, true, args[11], CancellationToken.None).ConfigureAwait(false);
+            }
         }
         catch (Exception exception) when (DagRunHistoryVerifier.Malformed(exception) ||
             exception is DbException or IOException or TimeoutException or OperationCanceledException or InvalidCastException)

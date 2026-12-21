@@ -23,6 +23,8 @@ public static partial class DagRunCertification
             var type = assembly.GetType("OrcaCore.Providers.InMemory.InMemoryWorkflowProvider", true)!;
             Assert.Null(type.GetMethod("VerifyDagHistory", Private));
             Assert.Null(type.GetMethod("CaptureDagVerificationImage", Private));
+            Assert.Null(type.GetMethod("ApplyDagRepair", Private));
+            Assert.Null(assembly.GetType("OrcaCore.Abstractions.Providers.Dag.Internal.DagRunRepairRules"));
             Assert.Null(assembly.GetType(typeof(DagRunHistoryVerifier).FullName!));
             Assert.Null(assembly.EntryPoint);
         }
@@ -115,7 +117,7 @@ public static partial class DagRunCertification
         }
 
         [Fact]
-        public async Task ContendedGateBoundsBothCaptureAndVerificationWithoutAPlan()
+        public async Task ContendedGateBoundsCaptureVerificationAndRepairWithoutAPlan()
         {
             var token = TestContext.Current.CancellationToken;
             await using var storage = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
@@ -143,6 +145,7 @@ public static partial class DagRunCertification
                 Assert.Equal(DagVerificationStatus.UnverifiableHistory, dry.Status);
                 Assert.Equal("verification-timeout", dry.Reason);
                 Assert.Null(dry.Plan);
+                Assert.Equal(dry, Apply(store, id, image, new string('a', 64)));
                 var failure = Assert.Throws<TargetInvocationException>(() => Capture(store, id));
                 Assert.Contains("verification-timeout", Assert.IsType<InvalidDataException>(failure.InnerException).Message);
             }
@@ -203,6 +206,11 @@ public static partial class DagRunCertification
         private static DagVerificationReport Inspect(IWorkflowEventStore store, Guid id, object? image)
         {
             var report = store.GetType().GetMethod("VerifyDagHistory", Private)!.Invoke(store, [id, image])!;
+            return Report(report);
+        }
+
+        private static DagVerificationReport Report(object report)
+        {
             return new(Get<Guid>(report, "RunId"), Enum.Parse<DagVerificationStatus>(Get<object>(report, "Status").ToString()!),
                 Get<string>(report, "Reason"), Get<long?>(report, "Version"), Get<string?>(report, "Plan"));
         }

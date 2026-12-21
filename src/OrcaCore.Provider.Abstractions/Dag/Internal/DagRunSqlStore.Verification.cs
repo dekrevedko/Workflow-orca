@@ -35,7 +35,8 @@ internal sealed partial class DagRunSqlStore
     }
 
     private async Task<DagVerificationReport> VerifyViewAsync(DbConnection connection, DbTransaction transaction,
-        Guid incarnation, Guid runId, long version, string digest, CancellationToken token)
+        Guid incarnation, Guid runId, long version, string digest, CancellationToken token,
+        RepairProjection? candidate = null)
     {
         await using (var identity = Command(connection, transaction,
             $"select incarnation,protocol,singleton from {Table("orcacore_execution_store")}"))
@@ -80,12 +81,17 @@ internal sealed partial class DagRunSqlStore
         evidence.Add(sqlServer ? "sqlserver-v1" : "postgresql-v1");
         evidence.Add(tablePrefix);
         evidence.Add(incarnation);
-        var anchors = await CompareHeadAsync(connection, transaction, fold, evidence, token).ConfigureAwait(false);
+        var anchors = await CompareHeadAsync(connection, transaction, fold, evidence, token, candidate).ConfigureAwait(false);
         if (!anchors.Matching)
             return new(runId, DagVerificationStatus.ConflictingEvidence, "run-metadata", version);
         var nodes = await CompareNodesAsync(connection, transaction, fold.Snapshot, counts.Nodes, evidence, token)
             .ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
+        if (candidate is not null)
+        {
+            candidate.Snapshot = fold.Snapshot;
+            candidate.Payload = fold.CheckpointBytes;
+        }
         return fold.Compare(evidence.Finish(), anchors.CheckpointMatches, nodes);
     }
 
@@ -169,19 +175,31 @@ internal sealed partial class DagRunSqlStore
         return fold.Complete(counts.Operations);
     }
 
+    private const string HeadColumns =
+        "run_id,version,checkpoint_sha256,creation_sequence,start_key_digest,start_key_text," +
+        "definition_id,definition_version,definition_fingerprint,state,created_at,updated_at,completed_at," +
+        "last_progress_at,graph_payload,input_payload,checkpoint_payload,last_operational_at,is_stuck," +
+        "owner_id,owner_fence,lease_request_id,lease_granted_at,lease_expires_at,lease_hard_deadline";
+
+    private const string ProjectionNodeColumns = "run_id,ordinal," + NodeColumns;
+
     private async Task<(bool Matching, bool CheckpointMatches)> CompareHeadAsync(DbConnection connection,
-        DbTransaction transaction, DagRunHistoryVerifier fold, ProjectionEvidence evidence, CancellationToken token)
+        DbTransaction transaction, DagRunHistoryVerifier fold, ProjectionEvidence evidence, CancellationToken token,
+        RepairProjection? candidate)
     {
         var snapshot = fold.Snapshot;
         await using var command = Command(connection, transaction,
-            "select run_id,version,checkpoint_sha256,creation_sequence,start_key_digest,start_key_text," +
-            "definition_id,definition_version,definition_fingerprint,state,created_at,updated_at,completed_at," +
-            "last_progress_at,graph_payload,input_payload,checkpoint_payload,last_operational_at,is_stuck," +
-            "owner_id,owner_fence,lease_request_id,lease_granted_at,lease_expires_at,lease_hard_deadline " +
-            $"from {Table("dag_runs")} where run_id=@runId", ("runId", snapshot.RunId));
+            $"select {HeadColumns} from {Table("dag_runs")} where run_id=@runId", ("runId", snapshot.RunId));
         await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
         if (!await reader.ReadAsync(token).ConfigureAwait(false)) return (false, false);
         var row = evidence.Read(reader);
+        if (candidate is not null)
+        {
+            using var header = new ProjectionEvidence();
+            for (var i = 0; i < row.Length; i++)
+                if (i != reader.GetOrdinal("checkpoint_payload")) header.Add(row[i]);
+            candidate.Header = header.Finish();
+        }
         var definition = snapshot.Graph.Definition;
         var matching = row[3] is long and > 0 &&
                        Equals(row[4], DagRunStoreRules.Hash(Encoding.UTF8.GetBytes(snapshot.StartKey.Value))) &&
@@ -204,7 +222,7 @@ internal sealed partial class DagRunSqlStore
         {
             var after = processed == 0 ? "" : "and ordinal>@after ";
             await using var command = Command(connection, transaction,
-                $"select {Limit(VerificationPageSize)}run_id,ordinal,{NodeColumns} from {Table("dag_run_nodes")} " +
+                $"select {Limit(VerificationPageSize)}{ProjectionNodeColumns} from {Table("dag_run_nodes")} " +
                 $"where run_id=@runId {after}order by ordinal{TailLimit(VerificationPageSize)}",
                 ("runId", snapshot.RunId), ("after", last));
             await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);

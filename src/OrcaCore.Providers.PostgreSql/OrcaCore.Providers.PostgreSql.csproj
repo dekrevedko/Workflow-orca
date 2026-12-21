@@ -33,6 +33,11 @@
   <ItemGroup Condition="'$(DagMaintenance)' == 'true'">
     <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunHistoryVerifier.cs" Link="Internal\DagRunHistoryVerifier.cs" />
     <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlStore.Verification.cs" Link="Internal\DagRunSqlStore.Verification.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunRepairRules.cs" Link="Internal\DagRunRepairRules.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlStore.Repair.cs" Link="Internal\DagRunSqlStore.Repair.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlStore.Inventory.cs" Link="Internal\DagRunSqlStore.Inventory.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlStore.Duties.cs" Link="Internal\DagRunSqlStore.Duties.cs" />
+    <Compile Include="..\OrcaCore.Engine.Durable\Execution\DurableCancellationIdentity.cs" Link="Internal\DurableCancellationIdentity.cs" />
     <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlMaintenance.cs" Link="Internal\DagRunSqlMaintenance.cs" />
   </ItemGroup>
 </Project>

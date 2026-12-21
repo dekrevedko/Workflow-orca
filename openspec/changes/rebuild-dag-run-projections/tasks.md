@@ -13,9 +13,9 @@ Adoption record and review scope are in the [synchronization inventory](../unify
 
 ## 3. Offline recovery
 
-- [ ] 3.1 Establish isolated maintenance access, backup verification and an exact write allowlist. Reject changed evidence or live owners before mutation.
-- [ ] 3.2 Implement atomic replacement and idempotent verification in the existing provider boundaries. Inject interruption, lost commit replies and child identity conflicts.
-- [ ] 3.3 Exercise restart, pending child-start and join duties, cancellation, history retention and stale fences across the supported provider tiers. Prove there are no replay-generated effects.
+- [x] 3.1 Establish isolated maintenance access, backup verification and an exact write allowlist. Reject changed evidence or live owners before mutation.
+- [x] 3.2 Implement atomic replacement and idempotent verification in the existing provider boundaries. Inject interruption, lost commit replies and child identity conflicts.
+- [x] 3.3 Exercise restart, pending child-start and join duties, cancellation, history retention and stale fences across the supported provider tiers. Prove there are no replay-generated effects.
 
 ## 4. Evidence and operations
 

@@ -14,7 +14,7 @@ using Testcontainers.PostgreSql;
 namespace OrcaCore.Providers.PostgreSql.Tests;
 
 [Trait(Traits.Container, "PostgreSql")]
-public sealed class DagRunSqlVerificationTests : IAsyncLifetime
+public sealed partial class DagRunSqlVerificationTests : IAsyncLifetime
 {
     private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:17-alpine").Build();
     private PostgreSqlWorkflowStore store = null!;
@@ -42,7 +42,7 @@ namespace OrcaCore.Providers.SqlServer.Tests;
 
 [Trait(Traits.Container, "SqlServer")]
 [Collection(SqlServerCollection.Name)]
-public sealed class DagRunSqlVerificationTests(SqlServerContainerFixture container) : IAsyncLifetime
+public sealed partial class DagRunSqlVerificationTests(SqlServerContainerFixture container) : IAsyncLifetime
 {
     private SqlServerWorkflowStore store = null!;
     private string ConnectionString => container.ConnectionString;

@@ -646,14 +646,14 @@ internal sealed partial class DagRunSqlStore(
                     if (count == chunk.Length) continue;
                     // Preserve the normal full upsert if an index row is missing.
                     foreach (var ordinal in chunk)
-                        await SaveNodeAsync(connection, transaction, state, ordinal, cancellationToken).ConfigureAwait(false);
+                        await SaveNodeAsync(connection, transaction, state.Snapshot, ordinal, cancellationToken).ConfigureAwait(false);
                 }
                 ordinals = ordinals.Except(ready);
             }
         }
 #endif
         foreach (var ordinal in ordinals)
-            await SaveNodeAsync(connection, transaction, state, ordinal, cancellationToken).ConfigureAwait(false);
+            await SaveNodeAsync(connection, transaction, state.Snapshot, ordinal, cancellationToken).ConfigureAwait(false);
         foreach (var row in state.Requests.Values.ToArray())
         {
             if (knownRequests.TryGetValue(row.RequestId, out var original) && original == row) continue;
@@ -742,11 +742,11 @@ internal sealed partial class DagRunSqlStore(
         };
     }
 
-    private async Task SaveNodeAsync(DbConnection connection, DbTransaction transaction, DagRunStoredState state,
+    private async Task SaveNodeAsync(DbConnection connection, DbTransaction transaction, DagRunSnapshotV1 snapshot,
         int ordinal,
         CancellationToken cancellationToken)
     {
-        var args = NodeParameters(state.Snapshot, ordinal);
+        var args = NodeParameters(snapshot, ordinal);
         const string columns = NodeColumns;
         var values =
             "@nodeId,@bindingBytes,@dependenciesBytes,@state,@childId,@inputPresent,@inputBytes,@inputContract,@inputCodec,@inputFingerprint," +
