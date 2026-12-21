@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using OrcaCore.Abstractions.Diagnostics;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Ids;
@@ -85,7 +84,10 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                 provider.GetRequiredService<ScopedReservationPromotionQueue>(), ResolveAuthority(provider)));
         services.Replace(ServiceDescriptor.Singleton<IResourcePoolStore>(provider =>
             provider.GetRequiredService<SerializedResourceGovernanceAggregate>()));
-        services.AddOptions<DurableHostedServiceOptions>();
+        services.AddOptions<DurableHostedServiceOptions>()
+            .Configure(value => value.Grouping = copied.Grouping)
+            .Validate(value => value.Grouping == copied.Grouping, "Continuation limits must match the registered worker.")
+            .ValidateOnStart();
         services.TryAddSingleton(provider =>
             new DurableDefinitionRegistry(copied.StructuredExecution, provider)
             {
@@ -140,7 +142,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             provider.GetRequiredService<DurableWorkflowRuntime>(),
             provider.GetRequiredService<DurableCommandProcessor>(),
             provider.GetRequiredService<TimeProvider>(),
-            maxDegreeOfParallelism: provider.GetRequiredService<IOptions<DurableHostedServiceOptions>>().Value.ContinuationWorkerConcurrency,
+            maxDegreeOfParallelism: copied.Grouping.ContinuationWorkerConcurrency,
             observer: provider.GetService<IDurableDriverObserver>(),
             inboxStore: provider.GetRequiredService<IWorkflowInboxStore>()));
         services.TryAddSingleton<IDurableResourcePoolManagement>(provider =>
@@ -398,7 +400,8 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
     private static bool SameProfile(ValidatedDurableEngineHostOptions? left, ValidatedDurableEngineHostOptions? right)
     {
         if (left is null || right is null) return left is null && right is null;
-        return left.StructuredExecution.MaxConcurrentExecutionPathsPerInstance == right.StructuredExecution.MaxConcurrentExecutionPathsPerInstance &&
+        return left.Grouping == right.Grouping &&
+            left.StructuredExecution.MaxConcurrentExecutionPathsPerInstance == right.StructuredExecution.MaxConcurrentExecutionPathsPerInstance &&
             string.Equals(left.PartitionId.Value, right.PartitionId.Value, StringComparison.Ordinal) &&
             left.StructuredExecution.StepThrottles.Count == right.StructuredExecution.StepThrottles.Count &&
             left.StructuredExecution.StepThrottles.All(throttle => right.StructuredExecution.StepThrottles.Any(candidate =>

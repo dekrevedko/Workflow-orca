@@ -476,10 +476,10 @@ public static class DurableLifecycleOwnershipCertification
             registrations.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
                 StructuredExecution = new StructuredExecutionHostOptions { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [StepExecutionThrottle.For<Body>(1)] },
+                ContinuationWorkerConcurrency = singleWorker ? 1 : 8,
                 ResourcePools = new DurableResourcePoolOptions { PartitionId = ResourceGovernancePartitionId.Create("d06"), Pools = [] }
             }).AddWorkflow(definition);
             registrations.Configure<DurableHostedServiceOptions>(v => { v.ContinuationDrainTimeout = TimeSpan.FromSeconds(5); v.ContinuationPumpInterval = TimeSpan.FromSeconds(1); });
-            if (singleWorker) registrations.Configure<DurableHostedServiceOptions>(v => v.ContinuationWorkerConcurrency = 1);
             services = registrations.BuildServiceProvider();
             Port = (Port)services.GetRequiredService<IWorkflowEventStore>(); Outbox = (OutboxPort)services.GetRequiredService<IWorkflowOutboxStore>();
             Facade = services.GetRequiredService<IWorkflowDefinitionRegistry>();

@@ -698,6 +698,7 @@ public sealed record OutboxClaimRequest(
     TimeSpan LeaseDuration)
 {
     internal WorkerCapabilities? Capabilities { get; init; }
+    [JsonIgnore] internal ContinuationClaimBudget? Grouping { get; init; }
     public Guid? RecipientHostId { get; init; }
 
     /// <summary>

@@ -141,7 +141,7 @@ public sealed class HostedPolicyTests
     }
 
     // Observe the provider requests from actual workers without reaching into internal options.
-    private static void Observe<T>(IServiceCollection services, Action<object?[]> observe) where T : class
+    internal static void Observe<T>(IServiceCollection services, Action<object?[]> observe) where T : class
     {
         var factory = services.Single(d => d.ServiceType == typeof(T)).ImplementationFactory!;
         services.AddSingleton<T>(provider =>

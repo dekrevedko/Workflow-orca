@@ -51,10 +51,8 @@ internal sealed class DurableHostedServiceOptions
     // for interrupted bodies to return and for the pump to release claims.
     public TimeSpan ContinuationDrainTimeout { get; set; } = TimeSpan.FromSeconds(25);
 
-    /// <summary>
-    /// Gets or sets the maximum number of instances advanced concurrently by one continuation pump.
-    /// </summary>
-    public int ContinuationWorkerConcurrency { get; set; } = DurableContinuationPump.DefaultMaxDegreeOfParallelism;
+    /// <summary>Gets the worker registration's immutable continuation limits.</summary>
+    internal ContinuationGroupingOptions Grouping { get; set; } = ContinuationGroupingOptions.Default;
 
     /// <summary>
     /// Gets or sets the durable consecutive failure threshold before an instance parks as poison.
@@ -148,10 +146,7 @@ internal sealed class DurableHostedServiceOptions
             throw new InvalidOperationException("Continuation drain timeout must be positive.");
         }
 
-        if (ContinuationWorkerConcurrency <= 0)
-        {
-            throw new InvalidOperationException("Continuation worker concurrency must be positive.");
-        }
+        Grouping.Validate();
 
         if (ContinuationMaxDriveAttemptsBeforePark <= 0)
         {

@@ -7,9 +7,9 @@ See the [joint adoption record](../configure-durable-host-policies/artifacts/syn
 
 ## 2. Configuration and common claims
 
-- [ ] 2.1 Add failing external-consumer and registration tests for defaults, validation, immutable copies, conflicting repeats, host isolation and effective running values. Preserve existing hosted policy, source and package guards.
-- [ ] 2.2 Implement the four typed properties, XML docs, validated copy, duplicate comparison and single configuration path. Update exactly the authorized API baseline and compile the documented sample.
-- [ ] 2.3 Add the internal opt-in contract and shared certification cases for distinct keys, extra rounds, all bounds, mixed resolution, malformed records, contention and expiry. Keep existing store calls compatible and assert the selected path.
+- [x] 2.1 Add failing external-consumer and registration tests for defaults, validation, immutable copies, conflicting repeats, host isolation and effective running values. Preserve existing hosted policy, source and package guards.
+- [x] 2.2 Implement the four typed properties, XML docs, validated copy, duplicate comparison and single configuration path. Update exactly the authorized API baseline and compile the documented sample.
+- [x] 2.3 Add the internal opt-in contract and shared certification cases for distinct keys, extra rounds, all bounds, mixed resolution, malformed records, contention and expiry. Keep existing store calls compatible and assert the selected path.
 
 ## 3. Provider parity
 

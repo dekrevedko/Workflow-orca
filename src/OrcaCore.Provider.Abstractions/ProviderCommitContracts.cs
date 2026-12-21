@@ -380,6 +380,8 @@ public sealed record OutboxWrite(OutboxRecordId OutboxRecordId, string Kind, byt
     [JsonInclude] internal DateTimeOffset? SafetyUntil { get; init; }
     [JsonInclude] internal string? WorkerWriterKey { get; init; }
     [JsonInclude] internal Guid? WorkerInstanceId { get; init; }
+    // Transient store coordinates for validating deliveries, never a new persisted target.
+    [JsonIgnore] internal Guid? ClaimedStreamId { get; init; }
     [JsonInclude] internal DateTimeOffset? WorkerEnqueuedAt { get; init; }
     public Guid? DagRunOwner { get; init; }
     public Guid? RecipientHostId { get; init; }
