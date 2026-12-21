@@ -251,34 +251,54 @@ show why fewer claims on one workload cannot predict every workload.
 
 ## Upgrade and roll back
 
-1. **Check storage and writer compatibility first.** For PostgreSQL and SQL
-   Server, assume mixed worker versions are unsafe until both claim orders
-   exclude live streams for retained rows and future writes. The tested
-   PostgreSQL readers excluded competing continuation claims in all six
-   combinations of reader order and record tagging. That check covers one
-   selector and two builds. On SQL Server the old reader could claim a sibling
-   while a newer worker held a live claim if either record lacked a worker
-   target. Two old readers reproduced this overlap too. Removing the new
-   workers alone cannot make rollback safe with untagged records.
-   Check existing rows and every writer before a rolling upgrade or
-   rollback. If matching targets cannot be guaranteed, **drain and fence older
-   workers and incompatible writers before switching**, or verify a migration
-   that preserves outstanding obligations. Disabling grouping cannot repair
-   missing identities. Follow the separate [PostgreSQL schema cutover](durable.md#cut-over-to-the-new-postgresql-schema) when applicable.
+1. **Use one OrcaCore build per store.** Multiple hosts can run that build.
+   Each host may serve different workflow definitions and contract versions.
+   Keep the versions and bindings needed by open instances, waits and deliveries
+   available to a compatible worker. Use matching engine, hosting and
+   provider packages on every host.
 2. **Change one setting at a time.** For a conservative single-record trial
    use W = 8, K = 1, E = 0, B = 8. Compare age, timer lag, claim rate, retry
    counts, shutdown duration and database costs against the same load. Keep
    external handlers idempotent. Existing claims keep their original expiry.
-3. **Drain before restart.** Application shutdown or pump stop closes admission
-   immediately. The earlier signal starts a single clock. The default drain
-   allows 25 seconds before cancellation and up to four more for conditional
-   cleanup. A 30-second outer timeout leaves one second for other host work.
-   Allow extra margin. Earlier host cutoffs can leave claims awaiting expiry.
-4. **Roll back settings** by restoring the prior typed values and restarting.
-   For binary rollback repeat the storage compatibility checks, drain the
-   workers and restore matching packages and configuration together. Keep
-   existing leases, retry dates and quarantines intact. A policy change needs
-   no schema migration, manual acknowledgement or replay of business events.
+3. **Roll back settings** by restoring the prior typed values and restarting
+   the same build. Existing leases, retry dates, quarantines and delivery
+   attempts keep their recorded values. A policy change needs no schema
+   migration, manual acknowledgement or replay of business events.
+
+### Switch worker builds
+
+Stop ingress and drain the old deployment. Application shutdown or pump stop
+closes admission. The first signal starts one clock. The default drain allows
+25 seconds before cancellation and up to four more for conditional cleanup.
+An earlier host cutoff can leave claims awaiting expiry. **Fence every old
+writer**, including callbacks, repair tools and background services. Confirm
+they cannot reconnect before enabling the replacement. Protocol checks alone
+cannot distinguish all builds.
+
+Preserve the original store and a verified backup. Reconcile pending effects,
+claims, resource tickets and recovery work. Check the provider and format
+requirements, including the [PostgreSQL schema cutover](durable.md#cut-over-to-the-new-postgresql-schema)
+and [protected work requirements](protected-execution.md). Never point the
+new deployment at unsupported storage. If the format must change, finish work
+on the original deployment or use a separately verified migration that retains
+all obligations. Starting with empty storage does not recover live workflows.
+
+**Before any rollback**, fence the replacement. Verify the predecessor's
+readers, writers and wrappers against the [store compatibility rules](../specs/10-provider-model-and-extensibility.md#pr-080-catalog-and-capability-transactions).
+Prove that a live continuation lease excludes competing claims for the same
+workflow across **both retained records and future writes**. If that proof
+is missing, keep the predecessor fenced.
+
+Only before new admissions may you reactivate that verified predecessor
+with its own isolated store. After admission, recover forward or restore a
+compatible backup in isolation and reconcile later effects before resuming
+work. Never run older binaries against the updated store.
+
+An older SQL Server reader claimed a sibling during another worker's live
+lease when either record lacked a target. The same overlap occurred with two
+old readers. The two tested PostgreSQL builds excluded those claims in six
+cases. Neither result qualifies a rolling upgrade. Turning off grouping or
+checking targets alone cannot establish writer safety.
 
 [Worker contract](../specs/17-selected-mode-capability-matrix.md#174-concurrency-and-resource-lifetimes) ·
 [Claim compatibility](../specs/10-provider-model-and-extensibility.md#pr-084-bounded-continuation-claims) ·

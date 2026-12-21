@@ -84,14 +84,13 @@ deadline can cut this short. A stalled provider can leave a claim for lease
 expiry. A late release can affect only the original dispatch attempt.
 Stopping a host does not request business cancellation.
 
-Before running different versions together or rolling back, verify
-[claim compatibility](specs/10-provider-model-and-extensibility.md#pr-084-bounded-continuation-claims)
-for all readers, writers and decorators. Older workers relying on a nullable
-target can claim the same stream twice when a retained row lacks the target.
-For PostgreSQL and SQL Server, drain and fence incompatible participants or
-verify a migration before switching. A one-record limit cannot make unsafe
-overlap safe. Follow the [upgrade and rollback steps](developers/durable-worker.md#upgrade-and-roll-back)
-and keep existing claim and event history intact.
+Use one engine build per store. Drain and fence existing workers and all
+other writers before switching builds. Different hosts on that build may
+serve different workflow versions. Keep the definitions, event decoders and
+binding proofs required by outstanding work. A one-record limit cannot
+prevent an older reader from claiming a sibling with a missing worker target.
+See [claim compatibility](specs/10-provider-model-and-extensibility.md#pr-084-bounded-continuation-claims)
+and the [cutover and recovery procedure](developers/durable-worker.md#switch-worker-builds).
 
 ### Upgrading hosts and providers for outbox claim fencing
 

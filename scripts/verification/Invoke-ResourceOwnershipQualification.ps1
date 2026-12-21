@@ -9,9 +9,9 @@ $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,
 $records=@()
 $runtimePath='verification/tla/resource-coverage/R03-runtime-inventory.json'
 $modelPath='verification/tla/resource-coverage/R03-model-inventory.json'
-if((Get-FileHash $runtimePath).Hash -ine 'c92db33cb9e8fcc9ef4c3b3833e1cc9fe831f2d56dba6ed8caf8f7fa38594eba' -or
+if((Get-FileHash $runtimePath).Hash -ine 'c2095826b4a5ed0062c63a31a1a9d9f2b5bfbdddc7333dcc3269ceb7da747042' -or
    (Get-FileHash $modelPath).Hash -ine 'a56045a56c00ef2b3f96e53564db2ff1aef0cab253f0ce335dba6535b81d3fca' -or
-   (Get-FileHash 'scripts/verification/test_resource_ownership_controls.py').Hash -ine 'bab6d0c60b22e5ce864b60c0bdd16386e071e4df4fdd3bea6b1855aeff3f1446'){
+   (Get-FileHash 'scripts/verification/test_resource_ownership_controls.py').Hash -ine '38b3becfdfad01ca554bc280b563a84558a236f29b8ebbde085ea9b49df936d7'){
     throw '[R03.ReviewedInputs] Reviewed runtime/model/control identity changed.'
 }
 $runtime=Get-Content $runtimePath -Raw|ConvertFrom-Json
@@ -22,13 +22,12 @@ foreach($provider in $runtime.providers){if(!$ids.Add([string]$provider.id) -or 
 if(!$ids.SetEquals([string[]]@('InMemory','PostgreSql','SqlServer'))){throw 'Wrong provider set.'}
 foreach($source in $runtime.sourceInputs){if((Get-FileHash $source.path).Hash -ine $source.sha256){throw "Reviewed source changed: $($source.path)"}}
 
-function Invoke-R03Tests($provider,[string[]]$names,[string]$filter,[string]$directory,[switch]$Explicit){
+function Invoke-R03Tests($provider,[string[]]$names,[string]$filter,[string]$directory){
     New-Item -ItemType Directory -Path $directory|Out-Null
     $build=Invoke-EphemeralNative 'dotnet' @('build',$provider.project,'-c','Release','-warnaserror','--nologo') $repo "$directory/build.log"
     if($build -ne 0){throw 'Native build failed.'}
     $arguments=@('test',$provider.project,'-c','Release','--no-build','--no-restore','--filter',$filter,
         '--logger','trx;LogFileName=runtime.trx','--results-directory',$directory)
-    if($Explicit){$arguments+=@('--','xUnit.Explicit=on')}
     $code=Invoke-EphemeralNative 'dotnet' $arguments $repo "$directory/runtime.log"
     $summary=Assert-EphemeralTrx "$directory/runtime.trx" $names $code
     if($summary.total -ne $names.Count -or $summary.extraPassed -ne 0){throw 'Missing/extra runtime rows.'}
@@ -108,23 +107,10 @@ if($Lane -ceq 'Models'){
         }
     }finally{$env:ORCA_R03_PROCESS_OUTPUT=$oldOutput}
 }else{
-    $oldSource=Join-Path $repo ('.codex-run/resource-old-source-'+[Guid]::NewGuid().ToString('N'))
-    $code=Invoke-EphemeralNative 'git' @('worktree','add','--detach',$oldSource,[string]$runtime.oldBinarySource) $repo "$output/old-worktree.log"
-    if($code -ne 0){throw 'Cannot create clean historical build.'}
-    if((& git -C $oldSource rev-parse HEAD).Trim() -cne $runtime.oldBinarySource -or
-       (& git -C $oldSource status --porcelain=v1 -z)){throw 'Historical build source is not exact and clean.'}
-    $code=Invoke-EphemeralNative 'dotnet' @('build',"$oldSource/src/OrcaCore.Durable.Hosting/OrcaCore.Durable.Hosting.csproj",'-c','Release','-warnaserror','--nologo') $repo "$output/old-build.log"
-    if($code -ne 0){throw 'Historical build failed.'}
-    $oldPath="$oldSource/src/OrcaCore.Durable.Hosting/bin/Release/net10.0/OrcaCore.Durable.Hosting.dll"
-    $oldPathEnvironment=$env:ORCA_R03_OLD_HOSTING_PATH
-    try{
-        $env:ORCA_R03_OLD_HOSTING_PATH=$oldPath
-        $compatProvider=[pscustomobject]@{id='ActualOldBinary';project='tests/OrcaCore.ProviderCertification'}
-        $records+=Invoke-R03Tests $compatProvider ([string[]]$runtime.compatibilityNames) 'FullyQualifiedName~ResourceOwnershipOldBinaryTests' (Join-Path $output 'compatibility') -Explicit
-    }finally{$env:ORCA_R03_OLD_HOSTING_PATH=$oldPathEnvironment}
-    if((& git -C $oldSource status --porcelain=v1 -z)){throw 'Historical build source drifted.'}
-    $records+=[ordered]@{id='HistoricalBuild';revision=$runtime.oldBinarySource;tree=(& git -C $oldSource rev-parse 'HEAD^{tree}').Trim();
-        hostingSha256=(Get-FileHash $oldPath).Hash;engineSha256=(Get-FileHash "$oldSource/src/OrcaCore.Durable.Hosting/bin/Release/net10.0/OrcaCore.Engine.Durable.dll").Hash}
+    # Exercise retained state on a current worker. The historical R03 writer run
+    # remains evidence of proof loss at its recorded source revision.
+    $provider=[pscustomobject]@{id='RetainedOwnership';project='tests/OrcaCore.ProviderCertification'}
+    $records+=Invoke-R03Tests $provider ([string[]]$runtime.compatibilityNames) 'FullyQualifiedName~ResourceOwnershipRecoveryTests' (Join-Path $output 'compatibility')
 }
 if((Assert-EphemeralRepositoryClean $repo) -cne $revision){throw 'Frozen source changed.'}
 [ordered]@{status='passed';sourceRevision=$revision;sourceTree=(& git rev-parse 'HEAD^{tree}').Trim();lane=$Lane;results=$records}|

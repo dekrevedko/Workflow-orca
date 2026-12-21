@@ -60,12 +60,14 @@ To request workflow cancellation, call `RequestCancellationAsync` on the
 instance handle.
 [Workflow facade](../../src/OrcaCore.Abstractions/Facades/WorkflowFacadeContracts.cs)
 
-Use the same store and schema when replacing a worker. Install the compatible
-definition version and fingerprint with its step types before starting the
-replacement. Committed state, execution position, and pending continuations
-let it resume. A worker without the requested version leaves the continuation
+When replacing a worker on the same engine build, use the same store and
+schema. Install the compatible definition version and fingerprint with its
+step types before starting the replacement. The replacement resumes from
+committed state, execution position and pending continuations. A worker
+without the requested version leaves the continuation
 available for a compatible peer. Keep old definitions registered while they
-still have live work.
+still have live work. For a different engine build, follow the
+[coordinated cutover](durable-worker.md#switch-worker-builds).
 
 PostgreSQL binds each workflow ID and version to the compiler's structural
 fingerprint in the shared schema. Starting a worker, requesting a staged handle,

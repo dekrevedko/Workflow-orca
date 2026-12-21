@@ -25,11 +25,8 @@ internal sealed partial class SerializedResourceGovernanceAggregate
             !envelope.Fibers.Any(f => f.FiberId == lease.FiberId && f.OwningScopeId == lease.ScopeId &&
                 f.Phase is not (DurableFiberPhase.Completed or DurableFiberPhase.Failed or DurableFiberPhase.Cancelled)) ||
             !SameRequirements(request.Requirements, lease.LeaseRequirements) ||
-            request.FiberId is { } fiber && fiber.Value != lease.FiberId ||
-            request.ScopeId is { } scope && scope.Value != lease.ScopeId) return null;
-        // Older internal callers omitted optional routing. Fill only absent values from W.
-        return new(request with { FiberId = new FiberId(lease.FiberId), ScopeId = lease.ScopeId is null ? null : new ScopeId(lease.ScopeId) },
-            Owner(envelope, lease), checkpoint.Value.StreamVersion.Value);
+            request.FiberId?.Value != lease.FiberId || request.ScopeId?.Value != lease.ScopeId) return null;
+        return new(Owner(envelope, lease), checkpoint.Value.StreamVersion.Value);
     }
 
     private static bool SameRequirements(IReadOnlyList<ResourcePoolRequirement> left, IReadOnlyList<ResourcePoolRequirement> right) =>
@@ -280,7 +277,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate
         if (state.ReservationProvenance.Concat(state.OwnershipConfirmations).Any(p => p.GovernanceVersion > version))
             throw new InvalidOperationException("Lease ownership proof names an uncommitted governance position.");
     }
-    private sealed record ScopedRequestRead(ResourcePoolAcquireRequest Request, DurableResourceLeaseOwner Owner, long Version);
+    private sealed record ScopedRequestRead(DurableResourceLeaseOwner Owner, long Version);
     private sealed record LeaseProofDocument(string InstanceId, int Generation, string ObligationId, string FiberOccurrence,
         string ScopeOccurrence, string HolderKey, string ProtectionToken, long WorkflowVersion, long GovernanceVersion,
         RequirementDocument[] Requirements, TicketDocument[] Tickets)

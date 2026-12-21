@@ -102,7 +102,22 @@ public static partial class ResourceOwnershipCertification
         Assert.Equal(ResourcePoolAcquireStatus.Granted, (await f.Pools.AcquireAsync(blocker, f.Ct)).Status);
         var handle = await Runtime().StartOrGetAsync<string, int>(f.Partition.Value + "-siblings", definition.DefinitionId, definition.DefinitionVersion, "start", f.Ct);
         var pending = (await f.Events.LoadCheckpointAsync(handle.InstanceId, f.Ct)).Value;
-        Assert.Equal(2, DurableExecutionEnvelopeV2.Deserialize(pending.Payload).OwnedObligations.Count(o => o.Kind == DurableOwnedObligationKind.Resource));
+        var siblings = DurableExecutionEnvelopeV2.Deserialize(pending.Payload).OwnedObligations
+            .Where(o => o.Kind == DurableOwnedObligationKind.Resource).ToArray();
+        Assert.Equal(2, siblings.Length);
+        var before = await f.Governance.LoadLatestAsync(f.Partition, f.Ct);
+        foreach (var lease in siblings)
+        {
+            Assert.NotNull(lease.ScopeId);
+            var missingScope = new ResourcePoolAcquireRequest(handle.InstanceId, lease.HolderKey!,
+                lease.LeaseRequirements, DateTimeOffset.UtcNow, null)
+            {
+                FiberId = new FiberId(lease.FiberId),
+                ProtectionToken = LeaseProtectionToken.Parse(lease.ProtectionToken!)
+            };
+            Assert.Equal(ResourcePoolAcquireStatus.Rejected, (await f.Pools.AcquireAsync(missingScope, f.Ct)).Status);
+            AssertHead(before, await f.Governance.LoadLatestAsync(f.Partition, f.Ct), "R03.MissingScopeReadOnly");
+        }
         Assert.Equal(2, (await f.Pools.GetPoolAsync("X", f.Ct)).Value.QueuedWaiters.Count);
         await f.Pools.ReleaseAsync(new(blocker.HolderInstanceId, blocker.HolderKey, DateTimeOffset.UtcNow), f.Ct);
         var gate = new Capture(DurableResourceLeaseCommitBarrier.GovernanceOwnershipConfirmed, f);

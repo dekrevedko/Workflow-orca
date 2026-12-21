@@ -85,6 +85,18 @@ public static partial class ResourceOwnershipCertification
         if (schedule is Case.WrongRequestUnits or Case.WrongRequestFiber or Case.WrongReplaySubset)
         {
             var before = await f.Governance.LoadLatestAsync(f.Partition, ct);
+            if (schedule == Case.WrongRequestFiber)
+            {
+                // A real token alone cannot authorize an incomplete new request.
+                Assert.NotNull(f.Request.FiberId);
+                Assert.Equal(ResourcePoolAcquireStatus.Rejected,
+                    (await f.Pools.AcquireAsync(f.Request with { FiberId = null }, ct)).Status);
+                AssertHead(before, await f.Governance.LoadLatestAsync(f.Partition, ct), "R03.MissingFiberReadOnly");
+                var wrongScope = f.Request.ScopeId is null ? new ScopeId("unexpected") : (ScopeId?)null;
+                Assert.Equal(ResourcePoolAcquireStatus.Rejected,
+                    (await f.Pools.AcquireAsync(f.Request with { ScopeId = wrongScope }, ct)).Status);
+                AssertHead(before, await f.Governance.LoadLatestAsync(f.Partition, ct), "R03.InvalidScopeReadOnly");
+            }
             var wrong = schedule switch
             {
                 Case.WrongRequestUnits => f.Request with { Requirements = [new("X", 1), new("Y", 1)] },
