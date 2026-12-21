@@ -81,6 +81,21 @@
       ],
       "count": 454,
       "namesSha256": "5f81d691cbd31dea48d4ae4c3fc8d77374206ef04b7319dfac1f07682ac64dde"
+    },
+    "protectedLifecycle": {
+      "predecessorSha256": "5f81d691cbd31dea48d4ae4c3fc8d77374206ef04b7319dfac1f07682ac64dde",
+      "replacements": [
+        {
+          "old": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowStartedEvent { EventId = 00000000-0000-0000-0000-000000000001, InstanceId = 00000000-0000-0000-0000-000000000001, CommandId = 00000000-0000-0000-0000-000000000001, CausationId = 00000000-0000-0000-0000-000000000001, OccurredAt = 7/3/2026 12:00:01 AM +00:00, ParentInstanceId = , RootInstanceId = , DefinitionId = 00000000-0000-0000-0000-000000000001, DefinitionVersion = 1, IdempotencyKey = start-key, DefinitionFingerprint = , InputFingerprint = , InputSchemaDigest = , ContractDigest = , WorkflowDeadline = , InputContentType = , InputPayload =  })",
+          "new": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.SerializeThenDeserialize_RoundTripsSupportedEvent(workflowEvent: WorkflowStartedEvent { EventId = 00000000-0000-0000-0000-000000000001, InstanceId = 00000000-0000-0000-0000-000000000001, CommandId = 00000000-0000-0000-0000-000000000001, CausationId = 00000000-0000-0000-0000-000000000001, OccurredAt = 7/3/2026 12:00:01 AM +00:00, ParentInstanceId = , RootInstanceId = , DefinitionId = 00000000-0000-0000-0000-000000000001, DefinitionVersion = 1, IdempotencyKey = start-key, DefinitionFingerprint = , InputFingerprint = , InputSchemaDigest = , ContractDigest = , ProtectedPolicyDigest = , WorkflowDeadline = , InputContentType = , InputPayload =  })"
+        },
+        {
+          "old": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowStartedEvent { EventId = 00000000-0000-0000-0000-000000000001, InstanceId = 00000000-0000-0000-0000-000000000001, CommandId = 00000000-0000-0000-0000-000000000001, CausationId = 00000000-0000-0000-0000-000000000001, OccurredAt = 7/3/2026 12:00:01 AM +00:00, ParentInstanceId = , RootInstanceId = , DefinitionId = 00000000-0000-0000-0000-000000000001, DefinitionVersion = 1, IdempotencyKey = start-key, DefinitionFingerprint = , InputFingerprint = , InputSchemaDigest = , ContractDigest = , WorkflowDeadline = , InputContentType = , InputPayload =  })",
+          "new": "OrcaCore.Core.Tests.Serialization.WorkflowEventCodecTests.ToEventType_UsesStableConcreteTypeName(workflowEvent: WorkflowStartedEvent { EventId = 00000000-0000-0000-0000-000000000001, InstanceId = 00000000-0000-0000-0000-000000000001, CommandId = 00000000-0000-0000-0000-000000000001, CausationId = 00000000-0000-0000-0000-000000000001, OccurredAt = 7/3/2026 12:00:01 AM +00:00, ParentInstanceId = , RootInstanceId = , DefinitionId = 00000000-0000-0000-0000-000000000001, DefinitionVersion = 1, IdempotencyKey = start-key, DefinitionFingerprint = , InputFingerprint = , InputSchemaDigest = , ContractDigest = , ProtectedPolicyDigest = , WorkflowDeadline = , InputContentType = , InputPayload =  })"
+        }
+      ],
+      "count": 454,
+      "namesSha256": "10a7dd0527856b5b39511ba43e64b8f4762da07ee31b17c02f830bc43a1e2b63"
     }
   },
   "ephemeral": {

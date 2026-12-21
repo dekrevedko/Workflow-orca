@@ -108,7 +108,7 @@ internal static class OpenSpec24History
 
     private static readonly Lazy<Dictionary<string, Amendment>> ProtectedLifecycle = new(() =>
         ReadAmendments("protected-lifecycle-canonical.json",
-            "5e7aa3c6e08bc5a17b0b9e7f36ba4c5fb3a8fbccf317fa9d18e3b013b706eeb0"));
+            "e60b8ac20c095e0a0ce31bec93768c4455cb7c9bea271d0558f1b09c629e3636"));
 
     private static Dictionary<string, Amendment> ReadAmendments(string file, string hash)
     {

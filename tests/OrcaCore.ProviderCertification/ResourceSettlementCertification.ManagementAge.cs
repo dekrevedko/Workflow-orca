@@ -95,18 +95,43 @@ public static partial class ResourceSettlementCertification
                 checkpoint = await f.CheckpointAsync();
                 if (oldPayload is not null)
                 {
-                    // The historical writer predates contract binding. Keep its native checkpoint
-                    // and management read above, then explicitly rebind before a current worker runs.
+                    // The historical writer predates contract and protected execution evidence.
+                    // Prove the unbound frame parks before restoring the exact saved evidence.
                     var old = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
                     Assert.Null(old.PlanBinding.ContractDigest);
+                    Assert.Null(old.PlanBinding.ProtectedPolicyDigest);
+                    var legacy = Assert.Single(old.OwnedObligations);
+                    Assert.Null(legacy.ProtectedEffects);
+                    Assert.Null(legacy.DependentFiberId);
+                    Assert.Null(legacy.DependentScopeId);
                     var registered = actor.Definitions.ResolveBinding(old.PlanBinding.DefinitionId, old.PlanBinding.DefinitionVersion);
                     Assert.NotNull(registered);
                     Assert.Equal(old.PlanBinding.PlanFingerprint, registered.Fingerprint);
                     Assert.Equal(raw["planBinding"]!["contractDigest"]!.GetValue<string>(), registered.ContractDigest);
                     var parked = await AssertUnboundCheckpointParkedAsync(f, services, events, checkpoint);
-                    var rebound = (old with { PlanBinding = old.PlanBinding with { ContractDigest = registered.ContractDigest } }).Serialize();
+                    var saved = DurableExecutionEnvelopeV2.Deserialize(payload);
+                    Assert.Equal(saved.PlanBinding.ProtectedPolicyDigest, registered.ProtectedPolicyDigest);
+                    var lease = Assert.Single(saved.OwnedObligations);
+                    Assert.Equal(lease.ProtectionToken, legacy.ProtectionToken);
+                    Assert.NotNull(lease.ProtectedEffects);
+                    Assert.Equal("Uncertain", Assert.Single(lease.ProtectedEffects.Observations).Verdict);
+                    Assert.Empty(lease.ProtectedEffects.PendingExternalWork);
+                    var rebound = (old with
+                    {
+                        PlanBinding = old.PlanBinding with
+                        {
+                            ContractDigest = registered.ContractDigest,
+                            ProtectedPolicyDigest = registered.ProtectedPolicyDigest
+                        },
+                        OwnedObligations = [legacy with
+                        {
+                            ProtectedEffects = lease.ProtectedEffects,
+                            DependentFiberId = lease.DependentFiberId,
+                            DependentScopeId = lease.DependentScopeId
+                        }]
+                    }).Serialize();
                     Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(raw, System.Text.Json.Nodes.JsonNode.Parse(rebound)),
-                        "R07.OnlyContractRebound: the rebound payload must equal the original without its quarantine timestamp");
+                        "R07.ExactRebound: the rebound payload must equal the original without its quarantine timestamp");
                     await ManagementPublishRawPayloadAsync(f, checkpoint, rebound, parked);
                     var restored = await ReadManagementAsync(f, reader, token, "R07-Q-rebound-before-parent", observedEvents: events);
                     Assert.Null(restored.QuarantinedAt);
@@ -162,16 +187,22 @@ public static partial class ResourceSettlementCertification
     {
         var historical = System.Text.Json.Nodes.JsonNode.Parse(expected)!;
         var binding = historical["planBinding"]!.AsObject();
-        Assert.Matches("^[0-9a-f]{64}$", binding["contractDigest"]!.GetValue<string>());
-        Assert.True(binding.Remove("contractDigest"));
-        foreach (var obligation in historical["ownedObligations"]!.AsArray())
+        foreach (var key in new[] { "contractDigest", "protectedPolicyDigest" })
         {
-            foreach (var key in new[] { "payloadSchemaDigest", "waitProofDigest" })
-            {
-                Assert.Null(obligation![key]);
-                Assert.True(obligation.AsObject().Remove(key));
-            }
+            Assert.Matches("^[0-9a-f]{64}$", binding[key]!.GetValue<string>());
+            Assert.True(binding.Remove(key));
         }
+        var lease = Assert.Single(historical["ownedObligations"]!.AsArray())!.AsObject();
+        foreach (var key in new[] { "payloadSchemaDigest", "waitProofDigest" })
+        {
+            Assert.Null(lease[key]);
+            Assert.True(lease.Remove(key));
+        }
+        Assert.Equal(lease["fiberId"]!.GetValue<string>(), lease["dependentFiberId"]!.GetValue<string>());
+        Assert.Equal(lease["scopeId"]!.GetValue<string>(), lease["dependentScopeId"]!.GetValue<string>());
+        Assert.True(lease.Remove("dependentFiberId"));
+        Assert.True(lease.Remove("dependentScopeId"));
+        Assert.True(lease.Remove("protectedEffects"));
         var worker = Environment.GetEnvironmentVariable("ORCA_R07_OLD_PROTOCOL_WORKER");
         if (string.IsNullOrWhiteSpace(worker))
         {

@@ -805,7 +805,22 @@ Durable admission SHALL assign a stable identifier to each independent delivery,
 
 ### Requirement: Protected retry classification survives a change of worker
 
-Every eligible worker SHALL classify admission and effects from the same committed occurrence, provider time and controls. A local acknowledgement MAY defer work. Its presence or absence alone SHALL NOT classify an effect, prove non-entry or allow release. Only a committed retry decision SHALL advance the ordinal. Recovery of the same attempt SHALL preserve its ordinal and deadline. Each protected path SHALL bind either engine evidence alone or an immutable trusted integration identity and version in the definition manifest. Declare whether successful completion can leave external work outstanding. Such a path SHALL require a trusted integration and validation inside the lease. A clean failure SHALL require a fenced proof excluding entry, a pure structural failure that could have caused no new effect, or a verified pre-effect rejection or full cleanup from that integration. Preserve all earlier uncertainty. Each decision SHALL retain the evidence identity and cover the exact occurrence, operation, ordinal and physical dispatch where present. An unclassified step failure SHALL retain uncertainty even on the original worker.
+Every eligible worker SHALL classify admission and effects from the same committed occurrence, provider time and controls. A local acknowledgement MAY defer work. Its presence or absence alone SHALL NOT classify an effect, prove non-entry or allow release. Only a committed retry decision SHALL advance the ordinal. Recovery of the same attempt SHALL preserve its ordinal and deadline.
+
+#### Scenario: Binding evidence for a protected path
+
+- **WHEN** a definition includes a protected path
+- **THEN** Each protected path SHALL bind either engine evidence alone or an immutable trusted integration identity and version in the definition manifest.
+- **AND** Declare whether successful completion can leave external work outstanding.
+- **AND** Such a path SHALL require a trusted integration and validation inside the lease.
+
+#### Scenario: Assessing failure and preserving uncertainty
+
+- **WHEN** an owner classifies a protected occurrence
+- **THEN** A clean failure SHALL require a fenced proof excluding entry, a pure structural failure that could have caused no new effect, or a verified pre-effect rejection or full cleanup from that integration.
+- **AND** Preserve all earlier uncertainty.
+- **AND** Each decision SHALL retain the evidence identity and cover the exact occurrence, operation, ordinal and physical dispatch where present.
+- **AND** An unclassified step failure SHALL retain uncertainty even on the original worker.
 
 #### Scenario: Clean retry migrates
 
@@ -857,7 +872,14 @@ Every eligible worker SHALL classify admission and effects from the same committ
 
 ### Requirement: Every protected exit follows its lexical obligation
 
-Every owner SHALL settle the committed lexical occurrence, including exits without a step ID. For definite exits the owner SHALL persist the intended outcome, verify exact release of the full original group and only then publish progression. For ambiguous exits it SHALL commit the exact quarantine transfer before progression or atomically with the dependent outcome. A pending release SHALL NOT count as a receipt. Confirming detached work SHALL require the existing trusted stop or effective end-to-end fence for every effect under that token. An elected ambiguity SHALL NOT be cleared by a later rollback observation. A lost governance acknowledgement alone SHALL NOT establish business ambiguity.
+Every owner SHALL settle the committed lexical occurrence, including exits without a step ID. For definite exits the owner SHALL persist the intended outcome, verify exact release of the full original group and only then publish progression. For ambiguous exits it SHALL commit the exact quarantine transfer before progression or atomically with the dependent outcome. A pending release SHALL NOT count as a receipt.
+
+#### Scenario: Reconciling effects and governance evidence
+
+- **WHEN** an owner evaluates the disposition of a protected occurrence
+- **THEN** Confirming detached work SHALL require the existing trusted stop or effective end-to-end fence for every effect under that token.
+- **AND** An elected ambiguity SHALL NOT be cleared by a later rollback observation.
+- **AND** A lost governance acknowledgement alone SHALL NOT establish business ambiguity.
 
 #### Scenario: A predicate fails before the first protected step
 
@@ -880,7 +902,20 @@ Every owner SHALL settle the committed lexical occurrence, including exits witho
 
 ### Requirement: Only settled protected outcomes may cross a composition seam
 
-On initial execution and takeover the owner SHALL reconcile every pending disposition required by the particular consumer. An unsettled outcome SHALL NOT enable branch or item return, successor item admission using that item's slot, a merge, parent instruction, subsequent acquisition, terminal projection or child terminal notice. Committed quarantine settles the exit for ordinary continuation, branch or item return, merge and terminal publication while reserving the exact units. It SHALL NOT authorize a dependent sequential, loop or post-join parent acquisition. Each such acquisition SHALL require exact release of all causally preceding leases on that path. Rollover SHALL reject any outstanding obligation in the generation. Scope-local settlement SHALL preserve eligible independent siblings and respect the workflow-wide control election.
+On initial execution and takeover the owner SHALL reconcile every pending disposition required by the particular consumer. An unsettled outcome SHALL NOT enable branch or item return, successor item admission using that item's slot, a merge, parent instruction, subsequent acquisition, terminal projection or child terminal notice.
+
+#### Scenario: Continuing after quarantine and acquiring dependent resources
+
+- **WHEN** an owner checks which consumers may proceed after disposition
+- **THEN** Committed quarantine settles the exit for ordinary continuation, branch or item return, merge and terminal publication while reserving the exact units.
+- **AND** It SHALL NOT authorize a dependent sequential, loop or post-join parent acquisition.
+- **AND** Each such acquisition SHALL require exact release of all causally preceding leases on that path.
+
+#### Scenario: Checking scope and generation boundaries
+
+- **WHEN** an owner evaluates workflow progress
+- **THEN** Rollover SHALL reject any outstanding obligation in the generation.
+- **AND** Scope-local settlement SHALL preserve eligible independent siblings and respect the workflow-wide control election.
 
 #### Scenario: A bounded item awaits release
 

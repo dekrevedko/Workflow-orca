@@ -44,7 +44,7 @@
     },
     {
       "path": "scripts/verification/prepare_resource_management_probes.py",
-      "sha256": "61b5b48c249158db8b4c91854d6acd240f294cc495300bbd22936e513d5f0ab6"
+      "sha256": "c47c14d16a51a4bf38ed2cebd1713228d5b58f432534405a954c4c6762eda87b"
     },
     {
       "path": "scripts/verification/test_resource_management_evidence.py",
@@ -324,7 +324,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.cs",
-      "sha256": "3aa15e15f733ed868f7ddd7486be3d2553281de469d2904b6e68b08beb166c29"
+      "sha256": "4d750db6ec3d3f859c809fe91a17a942e11365502b1be72b04b730b64dfab5fa"
     },
     {
       "path": "tests/OrcaCore.Engine.Durable.Tests/Aggregates/DurableResourcePoolStateTests.cs",
@@ -536,7 +536,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementAge.cs",
-      "sha256": "0fe1ff4baab1b1fed507431de86e904ee8aeb27a0be052ee47ee4c2e8c11a33d"
+      "sha256": "04b7ffe410460cc04a1d36b08f6e1f76a5d20302e4a299339b359bcf680ba2b2"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ManagementDetached.cs",

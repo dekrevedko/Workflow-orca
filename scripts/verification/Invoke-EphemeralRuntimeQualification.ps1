@@ -54,7 +54,7 @@ try {
     # Keep the existing E07, D07 and RC2 checks above. Ownership adds rows only.
     $successorPath = Join-Path $repo 'verification/tla/ephemeral-coverage/ownership-name-successor.json'
     $record['ownershipProjectionSha256'] = Get-LfSha256 $successorPath
-    if ($record.ownershipProjectionSha256 -cne 'a9e13f6e5e011011bc13387f8699628c9d53be72128d86f278ab163c0b5573d6') {
+    if ($record.ownershipProjectionSha256 -cne '89a7d279b6ce56405ebae8b7e62018f326b3ec36ea3b553fad2694fb2cdc56e7') {
         throw 'Unreviewed ownership test-name projection.'
     }
     $successor = Get-Content $successorPath -Raw | ConvertFrom-Json
@@ -93,6 +93,24 @@ try {
         $digest = NameDigest $current
         if ($unique.Count -ne $suite.current -or $contracts.count -ne $suite.current -or $digest -cne $contracts.namesSha256) {
             throw "Missing, duplicate or unreviewed $name contract test identities."
+        }
+        # The protected policy digest is part of the WorkflowStartedEvent record display.
+        # Keep the entire preceding inventory checked before replacing the two codec rows.
+        if ($name -ceq 'core') {
+            $lifecycle = $delta.protectedLifecycle
+            if ($digest -cne $lifecycle.predecessorSha256 -or @($lifecycle.replacements).Count -ne 2) {
+                throw 'Unrecognized protected lifecycle predecessor or codec cases.'
+            }
+            foreach ($pair in $lifecycle.replacements) {
+                if (!$unique.Remove($pair.old) -or !$unique.Add($pair.new)) {
+                    throw 'Ambiguous protected lifecycle codec case replacement.'
+                }
+            }
+            $current = [string[]]$unique
+            $digest = NameDigest $current
+            if ($current.Count -ne $suite.current -or $lifecycle.count -ne $suite.current -or $digest -cne $lifecycle.namesSha256) {
+                throw 'Missing, duplicate or unreviewed protected lifecycle codec identities.'
+            }
         }
         $required.$name.names = $current
         $record[$name+'NamesSha256'] = $digest

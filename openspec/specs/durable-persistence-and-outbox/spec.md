@@ -514,7 +514,16 @@ Poison SHALL release its pending capacity once and retain evidence, identity and
 
 ### Requirement: Protected disposition remains recoverable through separate commits
 
-The fenced retry or exit decision SHALL preserve evidence distinguishing eligibility, proven non-entry, possible physical entry, physical return and uncertain external effect. Each owner SHALL revalidate the evidence under current provider fencing and expected workflow version. Every pending action SHALL retain an independent durable wake through disposition and publication. Commit the decision, original grant, scoped result or workflow election, evidence and recovery obligation together. Store an immutable intent ID and purpose. Governance SHALL bind each receipt to that intent, purpose and complete original group under current authority and the existing lock order. Preserve distinct ordinary, compensation and confirmed-stop evidence. A private pending duty SHALL survive a final election and SHALL NOT permit business entry under an elected workflow stop. A new, incompatible provider protocol SHALL reject legacy writers before mutation.
+The fenced retry or exit decision SHALL preserve evidence distinguishing eligibility, proven non-entry, possible physical entry, physical return and uncertain external effect. Each owner SHALL revalidate the evidence under current provider fencing and expected workflow version. Every pending action SHALL retain an independent durable wake through disposition and publication. Commit the decision, original grant, scoped result or workflow election, evidence and recovery obligation together.
+
+#### Scenario: Preserving the disposition across owners and provider versions
+
+- **WHEN** a provider handles a protected operation
+- **THEN** Store an immutable intent ID and purpose.
+- **AND** Governance SHALL bind each receipt to that intent, purpose and complete original group under current authority and the existing lock order.
+- **AND** Preserve distinct ordinary, compensation and confirmed-stop evidence.
+- **AND** A private pending duty SHALL survive a final election and SHALL NOT permit business entry under an elected workflow stop.
+- **AND** A new, incompatible provider protocol SHALL reject legacy writers before mutation.
 
 #### Scenario: A worker adopts a pending obligation
 
