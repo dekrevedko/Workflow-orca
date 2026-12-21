@@ -59,16 +59,27 @@ public sealed class LeaseCancellationTests
         var pools = next.Services.GetRequiredService<IDurableResourcePoolManagement>();
         Assert.Equal(1, (await pools.GetAsync(pool, ct)).ReservedUnits);
         var recovered = await handle.GetInstanceAsync(one.InstanceId, ct);
-        Assert.Equal(WorkflowCancellationRequestStatus.Requested, await recovered.RequestCancellationAsync(ct));
-        Assert.Equal(WorkflowInstanceStatus.Cancelled, (await recovered.GetSnapshotAsync(ct)).Status);
-        Assert.Equal(0, (await pools.GetAsync(pool, ct)).ReservedUnits);
+        await CancelAndCheckReleaseAsync(recovered);
         var two = (await handle.StartOrGetAsync(2, StartIdempotencyKey.Create("two"), ct)).GetHandleOrThrow();
         while ((await two.GetSnapshotAsync(ct)).ActiveWaits.Count != 1)
             await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, ct);
         Assert.Equal(0, (await pools.GetAsync(pool, ct)).QueuedRequestCount);
-        Assert.Equal(WorkflowCancellationRequestStatus.Requested, await two.RequestCancellationAsync(ct));
-        Assert.Equal(0, (await pools.GetAsync(pool, ct)).ReservedUnits);
+        await CancelAndCheckReleaseAsync(two);
         await next.StopAsync(ct);
+
+        async Task CancelAndCheckReleaseAsync(WorkflowInstanceHandle<int> invoice)
+        {
+            Assert.Equal(WorkflowCancellationRequestStatus.Requested, await invoice.RequestCancellationAsync(ct));
+            // Another owner can finish the committed close intent. Check capacity
+            // as soon as we observe cancellation, with no separate grace period.
+            var terminal = await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(
+                async () => await invoice.WaitForOutputAsync(ct));
+            Assert.Equal(WorkflowInstanceStatus.Cancelled, terminal.Status);
+            Assert.Equal(0, (await pools.GetAsync(pool, ct)).ReservedUnits);
+            var snapshot = await invoice.GetSnapshotAsync(ct);
+            Assert.Equal(WorkflowInstanceStatus.Cancelled, snapshot.Status);
+            Assert.Empty(snapshot.ActiveWaits);
+        }
     }
 
     [Fact]
