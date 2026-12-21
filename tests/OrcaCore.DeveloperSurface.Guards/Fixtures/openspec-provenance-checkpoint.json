@@ -1,11 +1,30 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 349,
-  "recordBytes": 92235,
-  "recordSha256": "ac6288e2ab1e3b77816df5699d771416cee973578158f78741b39254e11f19ef",
-  "semanticApprovalEligible": true,
-  "pendingCanonicalOperations": [],
+  "recordCount": 354,
+  "recordBytes": 93391,
+  "recordSha256": "dafb72f66934196926dd60c1e3f2ef73e5cb5bf4068332c7f4a9bd8bd1d4e185",
+  "semanticApprovalEligible": false,
+  "pendingCanonicalOperations": [
+    {
+      "capability": "developer-facing-surface",
+      "count": 1,
+      "turnsGreenChange": "bound-durable-continuation-grouping",
+      "turnsGreenTask": "1.2"
+    },
+    {
+      "capability": "durable-persistence-and-outbox",
+      "count": 2,
+      "turnsGreenChange": "bound-durable-continuation-grouping",
+      "turnsGreenTask": "1.2"
+    },
+    {
+      "capability": "durable-runtime",
+      "count": 2,
+      "turnsGreenChange": "bound-durable-continuation-grouping",
+      "turnsGreenTask": "1.2"
+    }
+  ],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -242,11 +261,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 102,
-  "capabilityDirectoryBytes": 8280,
-  "capabilityDirectorySha256": "2a40a08341b6ce3d560e65f942e5b8d7ce13fd45a9163990e7a70f77428533d2",
-  "artifactPath": "openspec/changes/unify-durable-continuation-scheduling/artifacts/sync-openspec-provenance-2026-12-21.md",
-  "artifactNormalizedSha256": "cdcf51433b61ab9f34c2127c92bbd2ea21dd435ff332a376fcba9b3e4eb48233",
+  "capabilityDirectoryCount": 105,
+  "capabilityDirectoryBytes": 8532,
+  "capabilityDirectorySha256": "2a49ecf2a8ba8acaf66797e1e7bc6e446f39438d55f978a51de03594ea57d473",
+  "artifactPath": "openspec/changes/bound-durable-continuation-grouping/artifacts/pending-openspec-provenance-2026-12-21.md",
+  "artifactNormalizedSha256": "d9b3323510befb70e3291f2aaaff93fc58d7a025e857069fe77ef65efd2a33fe",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",
