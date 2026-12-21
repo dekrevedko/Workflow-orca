@@ -60,7 +60,8 @@ internal sealed partial class DurableCommandProcessor
         commitPipeline = new DurableCommitPipeline(
             eventStore,
             new DurableCommitMaterializer(() => Definitions?.Contracts is not null),
-            new DurableResourcePoolCommitEffects(resourcePoolStore), runtime.Admissions.ObserveTerminal);
+            new DurableResourcePoolCommitEffects(resourcePoolStore), runtime.Admissions.ObserveTerminal,
+            runtime.ContinuationWake);
         inboxStore = eventStore as IWorkflowInboxStore;
         startIdempotencyStore = eventStore as IWorkflowStartIdempotencyStore;
     }

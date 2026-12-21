@@ -13,9 +13,9 @@ Adoption record and review scope are in the [synchronization inventory](../unify
 
 ## 3. Host scheduling and notifications
 
-- [ ] 3.1 Introduce bounded reservations shared by ordinary claims and recovery. Test partly filled batches and blocked siblings before enabling continuous refill.
-- [ ] 3.2 Implement refill, cursor fairness, fault observation, backoff, conditional cleanup and bounded shutdown. Exercise cancellation and return processing at full capacity.
-- [ ] 3.3 Add the coalesced local wake after commit. Exercise disabled, dropped, duplicate, delayed, saturated and wrong-worker signals with an independent periodic fallback.
+- [x] 3.1 Introduce bounded reservations shared by ordinary claims and recovery. Test partly filled batches and blocked siblings before enabling continuous refill.
+- [x] 3.2 Implement refill, cursor fairness, fault observation, backoff, conditional cleanup and bounded shutdown. Exercise cancellation and return processing at full capacity.
+- [x] 3.3 Add the coalesced local wake after commit. Exercise disabled, dropped, duplicate, delayed, saturated and wrong-worker signals with an independent periodic fallback.
 
 ## 4. Evidence and operations
 

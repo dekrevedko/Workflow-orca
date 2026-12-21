@@ -281,7 +281,8 @@ internal sealed class DurableWorkflowDriver(
                 visit.IsFollowUp || mode == DurableDriveMode.RequiredShared ? budget.ForSharedTurn() : budget,
                 failureCursor)
             {
-                Activation = activation, SingleCommand = visit.IsFollowUp, AdmissionToken = admissionToken
+                Activation = activation, SingleCommand = visit.IsFollowUp, AdmissionToken = admissionToken,
+                InitialInline = mode == DurableDriveMode.Opportunistic && !visit.IsFollowUp && fiberEnvelope is null
             };
             if (admissionToken.IsCancellationRequested)
                 return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted, "Admission stopped.");

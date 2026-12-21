@@ -32,19 +32,11 @@ public sealed class WorkflowCatalogReadinessTests
     [Fact]
     public async Task InboxSweepFailure_DoesNotGateTheSharedContinuationLane()
     {
-        var continuationRan = false;
-
-        await OrcaCoreContinuationPumpHostedService.RunPumpsOnceAsync(
+        Func<Task> sweep = () => OrcaCoreContinuationPumpHostedService.SweepInboxAsync(
             _ => Task.FromException(new InvalidOperationException("Injected inbox sweep failure.")),
-            _ =>
-            {
-                continuationRan = true;
-                return Task.CompletedTask;
-            },
             NullLogger<OrcaCoreContinuationPumpHostedService>.Instance,
-            TestContext.Current.CancellationToken);
-
-        continuationRan.Should().BeTrue();
+            TestContext.Current.CancellationToken, default);
+        await sweep.Should().NotThrowAsync();
     }
 
     [Fact]

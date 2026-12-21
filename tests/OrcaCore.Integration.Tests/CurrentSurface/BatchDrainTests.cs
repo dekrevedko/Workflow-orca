@@ -110,8 +110,12 @@ public sealed class BatchDrainTests
             if (lane != "timer") await blocked.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
             using var ready = CancellationTokenSource.CreateLinkedTokenSource(ct);
             ready.CancelAfter(TimeSpan.FromSeconds(10));
-            while (await ClaimedAsync() < count)
+            // Eight reserved workers own the only leased imports. Remaining
+            // groups must stay available without waiting for host shutdown.
+            var expected = lane == "continue" ? 8 : count;
+            while (await ClaimedAsync() < expected)
                 await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, ready.Token);
+            if (lane == "continue") Assert.Equal(expected, await ClaimedAsync());
             await first.StopAsync(ct);
             if (lane == "timer")
             {

@@ -35,6 +35,7 @@ internal sealed record DurableDriverContext(
     DurableDriveFailureCursor? FailureCursor = null)
 {
     internal int CommittedCommands { get; private set; }
+    internal bool InitialInline { get; init; }
     internal bool SingleCommand { get; init; }
     internal CancellationToken AdmissionToken { get; init; }
     internal WorkerActivation? Activation { get; init; }

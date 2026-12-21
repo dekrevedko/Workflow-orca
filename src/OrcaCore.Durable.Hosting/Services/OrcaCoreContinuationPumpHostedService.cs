@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Hosting.ResourceLeases;
 
@@ -21,7 +20,8 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
     ILogger<OrcaCoreContinuationPumpHostedService> logger,
     ScopedReservationPromotionPump? promotionPump = null,
     IHostApplicationLifetime? lifetime = null,
-    WorkerBacklogDiagnostics? backlog = null) : BackgroundService
+    WorkerBacklogDiagnostics? backlog = null,
+    DurableContinuationWake? wake = null) : BackgroundService
 {
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken serviceStop)
@@ -38,59 +38,70 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
         // services are still stopping. Keep the provider alive for cleanup.
         using var trigger = CancellationTokenSource.CreateLinkedTokenSource(
             serviceStop, lifetime?.ApplicationStopping ?? CancellationToken.None);
-        using var stop = new CancellationTokenSource();
+        var stop = new CancellationTokenSource();
+        Task? stopCallbacks = null;
         var stoppingToken = stop.Token;
-        using var drainCancellation = new CancellationTokenSource();
+        var drainCancellation = new CancellationTokenSource();
+        Task drainCallbacks = Task.CompletedTask;
+        var drainToken = drainCancellation.Token;
+        using var cleanupDeadline = new CancellationTokenSource();
+        ITimer? cleanupTimer = null;
         ITimer? drainTimer = null;
-        Task recovery = Task.CompletedTask;
         try
         {
             // Arm before waking a suspended loop. Cancellation can otherwise run the
             // loop's finally inline and dispose the registration before it has fired.
             using var stopRegistration = trigger.Token.Register(() =>
             {
+                // The 25 s default cancels entered work. Allow conditional writes
+                // to settle before disposal, leaving 1 s of the default 30 s host
+                // budget. A stalled provider cannot extend this shared deadline.
+                cleanupTimer = timeProvider.CreateTimer(_ => cleanupDeadline.Cancel(), null,
+                    value.ContinuationDrainTimeout + TimeSpan.FromSeconds(4), Timeout.InfiniteTimeSpan);
                 drainTimer = timeProvider.CreateTimer(
-                    _ => drainCancellation.Cancel(),
+                    _ => drainCallbacks = drainCancellation.CancelAsync(),
                     null,
                     value.ContinuationDrainTimeout,
                     Timeout.InfiniteTimeSpan);
-                stop.Cancel();
+                stopCallbacks = stop.CancelAsync();
             });
 
-            recovery = pump.RecoverExpiredAsync(value.ContinuationPumpBatchSize, TimeSpan.FromSeconds(5),
-                error => logger.LogWarning(error, "Expired workflow activation recovery failed."),
-                stoppingToken, drainCancellation.Token);
-            await failureBoundary
-                .RunAsync(
-                    _ => RunOnceAsync(value, stoppingToken, drainCancellation.Token),
-                    value.TransientFailureBackoff,
-                    stoppingToken)
-                .ConfigureAwait(false);
-            using var timer = new PeriodicTimer(value.ContinuationPumpInterval, timeProvider);
-            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
-            {
-                await failureBoundary
-                    .RunAsync(
-                        _ => RunOnceAsync(value, stoppingToken, drainCancellation.Token),
-                        value.TransientFailureBackoff,
-                        stoppingToken)
-                    .ConfigureAwait(false);
-            }
+            await pump.RunSchedulerAsync(value.ContinuationPumpBatchSize, TimeSpan.FromSeconds(5),
+                value.ContinuationPumpInterval, value.ContinuationClaimLeaseDuration, wake,
+                () => SweepAsync(value, stoppingToken, drainToken),
+                action => failureBoundary.RunAsync(_ => action(), value.TransientFailureBackoff, stoppingToken),
+                error => logger.LogWarning(error, "Continuation cleanup failed during shutdown."),
+                stoppingToken, drainToken, cleanupDeadline.Token).ConfigureAwait(false);
         }
         finally
         {
-            await stop.CancelAsync().ConfigureAwait(false);
+            stopCallbacks ??= stop.CancelAsync();
             try
             {
-                await recovery.ConfigureAwait(false);
                 if (drainTimer is not null)
                     await pump.DrainPhysicalAsync(drainCancellation.Token).ConfigureAwait(false);
             }
-            finally { drainTimer?.Dispose(); }
+            finally
+            {
+                if (drainTimer is not null) await drainTimer.DisposeAsync().ConfigureAwait(false);
+                if (cleanupTimer is not null) await cleanupTimer.DisposeAsync().ConfigureAwait(false);
+                // CancelAsync publishes cancellation immediately. A user callback
+                // can block or throw, so retain its task and defer source disposal
+                // until it returns without tying up either timer or the host.
+                pump.RetainCleanup(FinishCancellationAsync(stop, stopCallbacks));
+                pump.RetainCleanup(FinishCancellationAsync(drainCancellation, drainCallbacks));
+            }
         }
     }
 
-    private async Task RunOnceAsync(
+    private async Task FinishCancellationAsync(CancellationTokenSource source, Task callbacks)
+    {
+        try { await callbacks.ConfigureAwait(false); }
+        catch (Exception error) { logger.LogWarning(error, "Continuation shutdown callback failed."); }
+        finally { source.Dispose(); }
+    }
+
+    private async Task SweepAsync(
         DurableHostedServiceOptions value,
         CancellationToken admissionToken,
         CancellationToken drainToken)
@@ -98,52 +109,26 @@ internal sealed class OrcaCoreContinuationPumpHostedService(
         if (promotionPump is not null)
             await promotionPump.DrainAsync(value.ContinuationPumpBatchSize, admissionToken, drainToken).ConfigureAwait(false);
 
-        await RunPumpsOnceAsync(
-            token => inboxPump.PumpOnceAsync(value.ContinuationPumpBatchSize, token),
-            token =>
-            {
-                var request = new OutboxClaimRequest(
-                    value.ContinuationPumpBatchSize,
-                    timeProvider.GetUtcNow(),
-                    value.ContinuationClaimLeaseDuration);
-                // Request preparation can call application-supplied time code. Admission
-                // linearizes after that preparation, directly before the provider claim.
-                return admissionToken.IsCancellationRequested ? Task.CompletedTask : pump.PumpOnceAsync(request, token, admissionToken);
-            },
-            logger,
-            drainToken,
-            admissionToken).ConfigureAwait(false);
+        await SweepInboxAsync(token => inboxPump.PumpOnceAsync(value.ContinuationPumpBatchSize, token),
+            logger, drainToken, admissionToken).ConfigureAwait(false);
 
         if (backlog is not null && !admissionToken.IsCancellationRequested)
             await backlog.ObserveAsync(admissionToken).ConfigureAwait(false);
     }
 
-    internal static async Task RunPumpsOnceAsync(
-        Func<CancellationToken, Task> pumpInbox,
-        Func<CancellationToken, Task> pumpContinuations,
-        ILogger logger,
-        CancellationToken cancellationToken,
-        CancellationToken admissionToken = default)
+    internal static async Task SweepInboxAsync(Func<CancellationToken, Task> pumpInbox, ILogger logger,
+        CancellationToken drainToken, CancellationToken admissionToken)
     {
         if (admissionToken.IsCancellationRequested) return;
         try
         {
-            await pumpInbox(cancellationToken).ConfigureAwait(false);
+            await pumpInbox(drainToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
+        catch (OperationCanceledException) when (drainToken.IsCancellationRequested) { throw; }
         catch (Exception exception)
         {
-            logger.LogWarning(
-                exception,
-                "The durable inbox handoff sweep failed; the shared continuation lane will still run.");
+            logger.LogWarning(exception,
+                "The durable inbox handoff sweep failed. Continuation discovery will still run.");
         }
-
-        // A completed inbox commit may create a new Continue after stop. Its durable
-        // ownership survives; only a host still admitting work may launch the next pump.
-        if (admissionToken.IsCancellationRequested) return;
-        await pumpContinuations(cancellationToken).ConfigureAwait(false);
     }
 }

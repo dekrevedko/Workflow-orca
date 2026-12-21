@@ -83,6 +83,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
             execution = ResumeDisposition(execution, FiberReducer.Resume(blocked));
         }
 
+        var commands = 0;
+        var elapsed = Stopwatch.StartNew();
         if (execution.WorkflowDeadline is { } workflowDeadline)
         {
             var now = await DecisionTimeAsync(context, cancellationToken).ConfigureAwait(false);
@@ -112,14 +114,19 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         ExpectedStreamVersion = currentVersion
                     },
                     cancellationToken)).ConfigureAwait(false);
-                return scheduled.Outcome == DurableCommandOutcome.Committed
-                    ? DurableSegmentResult.PolicyBoundary
-                    : Conflict(scheduled);
+                if (scheduled.Outcome != DurableCommandOutcome.Committed) return Conflict(scheduled);
+                if (!context.InitialInline) return DurableSegmentResult.PolicyBoundary;
+
+                // A new inline start has no earlier suspended position to recover.
+                // Charge deadline installation to the first segment, like any other
+                // timer command. Keep the same grant, elapsed budget and version fence.
+                currentVersion = scheduled.StreamVersion;
+                commands++;
+                if (BudgetReached(context, commands, elapsed))
+                    return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted, CommittedProgress: true);
             }
         }
 
-        var commands = 0;
-        var elapsed = Stopwatch.StartNew();
         var recovery = await RecoverSuspensionsAsync(
             context,
             execution,

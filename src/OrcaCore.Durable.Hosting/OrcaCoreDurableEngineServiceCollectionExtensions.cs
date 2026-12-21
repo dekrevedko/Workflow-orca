@@ -134,11 +134,13 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             provider.GetRequiredService<IWorkflowInboxStore>(),
             provider.GetRequiredService<IWorkflowProjectionStore>(),
             provider.GetRequiredService<DurableWorkflowRuntime>()));
+        services.TryAddSingleton<DurableContinuationWake>();
         services.TryAddSingleton(provider => new DurableContinuationPump(
             provider.GetRequiredService<IWorkflowOutboxStore>(),
             provider.GetRequiredService<DurableWorkflowRuntime>(),
             provider.GetRequiredService<DurableCommandProcessor>(),
             provider.GetRequiredService<TimeProvider>(),
+            maxDegreeOfParallelism: provider.GetRequiredService<IOptions<DurableHostedServiceOptions>>().Value.ContinuationWorkerConcurrency,
             observer: provider.GetService<IDurableDriverObserver>(),
             inboxStore: provider.GetRequiredService<IWorkflowInboxStore>()));
         services.TryAddSingleton<IDurableResourcePoolManagement>(provider =>
@@ -247,6 +249,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             provider.GetService<IResourcePoolStore>())
         {
             Partition = partition,
+            ContinuationWake = provider.GetService<DurableContinuationWake>(),
             // An event-store decorator must not silently disable distributed fencing.
             AuthorityPort = ResolveAuthority(provider)
         });

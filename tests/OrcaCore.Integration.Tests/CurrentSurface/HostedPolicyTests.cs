@@ -49,7 +49,9 @@ public sealed class HostedPolicyTests
             var batch = await continuation.Task.WaitAsync(ct);
             var due = await timer.Task.WaitAsync(ct);
             var statistics = await sweep.Task.WaitAsync(ct);
-            Assert.Equal(100, batch.MaxCount);
+            // AC-677 reserves capacity before a continuation claim. The default
+            // eight workers bound that read independently of the timer batch.
+            Assert.Equal(8, batch.MaxCount);
             Assert.Equal(TimeSpan.FromMinutes(5), batch.LeaseDuration);
             Assert.Equal(100, due.MaxCount);
             Assert.Equal(TimeSpan.FromMinutes(5), due.LeaseDuration);
@@ -79,7 +81,7 @@ public sealed class HostedPolicyTests
         builder.Services.AddOrcaCoreDurableEngine(options).AddWorkflow(flow);
         using var host = builder.Build();
         var handle = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
-        // Queue all nine resumptions before starting the worker, so one claim contains them all.
+        // Queue nine resumptions before startup so the ninth must wait for a free worker.
         var callback = new ServiceCollection();
         callback.AddSingleton(host.Services.GetRequiredService<IDurableProviderRole>());
         callback.AddSingleton(host.Services.GetRequiredService<IWorkflowEventStore>());

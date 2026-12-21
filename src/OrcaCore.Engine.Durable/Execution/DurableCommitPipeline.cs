@@ -12,7 +12,8 @@ internal sealed class DurableCommitPipeline(
     IWorkflowEventStore eventStore,
     DurableCommitMaterializer commitMaterializer,
     DurableResourcePoolCommitEffects resourcePoolCommitEffects,
-    Action<InstanceId>? onTerminalCommitted = null)
+    Action<InstanceId>? onTerminalCommitted = null,
+    Driver.DurableContinuationWake? wake = null)
 {
     internal async Task<DurableCommandResult> CommitAsync(
         InstanceId instanceId,
@@ -60,6 +61,13 @@ internal sealed class DurableCommitPipeline(
                 appendResult.Error.Message,
                 aggregate.StreamVersion);
         }
+
+        // Notify only after the provider committed an actual runnable obligation.
+        // A deferred timer, duplicate delivery or elected workflow timeout cannot wake
+        // a worker on the strength of the timer claim alone.
+        if (wake is not null && decision.Events.Any(row => row is WorkflowTimerFiredEvent) &&
+            batch.OutboxRecords.Any(row => row.Kind == OutboxKinds.Continue))
+            wake.Signal();
 
         if (decision.Events.Any(row => row is WorkflowCompletedEvent || row is WorkflowTerminalEvent))
             onTerminalCommitted?.Invoke(instanceId);
