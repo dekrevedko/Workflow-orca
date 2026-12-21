@@ -1,11 +1,24 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 344,
-  "recordBytes": 90880,
-  "recordSha256": "4418d14c67e72623ed38c9d0b20fb87c3bc295bb422cb9b1680f452ff32a9402",
-  "semanticApprovalEligible": true,
-  "pendingCanonicalOperations": [],
+  "recordCount": 349,
+  "recordBytes": 91935,
+  "recordSha256": "3e740f61a5e8e011ea8da612e4adf6c60523beee2cd0cd3a535e4f68453a87cc",
+  "semanticApprovalEligible": false,
+  "pendingCanonicalOperations": [
+    {
+      "capability": "durable-persistence-and-outbox",
+      "count": 2,
+      "turnsGreenChange": "rebuild-dag-run-projections",
+      "turnsGreenTask": "1.2"
+    },
+    {
+      "capability": "durable-runtime",
+      "count": 3,
+      "turnsGreenChange": "unify-durable-continuation-scheduling",
+      "turnsGreenTask": "1.2"
+    }
+  ],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -242,11 +255,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 100,
-  "capabilityDirectoryBytes": 8119,
-  "capabilityDirectorySha256": "5bf1c6660554377e0dda07a4529c63330e485d5143098d33521c05be62172d4e",
-  "artifactPath": "openspec/changes/define-protected-execution-lifecycle/artifacts/sync-scenarios-openspec-provenance-2026-12-20.md",
-  "artifactNormalizedSha256": "503b39d538ce87de7895ff8e5d08ffb23142e64873bd7007b534b67a6890c771",
+  "capabilityDirectoryCount": 102,
+  "capabilityDirectoryBytes": 8280,
+  "capabilityDirectorySha256": "2a40a08341b6ce3d560e65f942e5b8d7ce13fd45a9163990e7a70f77428533d2",
+  "artifactPath": "openspec/changes/unify-durable-continuation-scheduling/artifacts/pending-openspec-provenance-2026-12-21.md",
+  "artifactNormalizedSha256": "573827965beb5c5cbfb6be76ebcc333ac83a008537842a73eec3d58156f46a56",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",
