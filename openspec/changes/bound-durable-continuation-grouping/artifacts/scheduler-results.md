@@ -16,7 +16,22 @@ All 35 selected restart and settlement cases passed at e3cbc598, but 11 failed a
 
 [Interruption tests](../../../../tests/OrcaCore.ProviderCertification/GroupedRecoveryCertification.cs) seed four deliveries, lease three and interrupt the claimant before dispatch or after one successful settlement. PostgreSQL 17 and SQL Server 2022 each passed both cases with real process termination, separate connections and a replacement client. InMemory passed both with same-store replacement. Provider time was controlled. A still-live lease blocked both paths, expiry admitted an ordinary reader and then the grouped replacement, and old marks, poison, release and ownership could not overwrite new outcomes. The test isolates storage and authority. It makes no claim about a third-party transaction.
 
-A separate SQL Server probe built the actual preceding 3cd3902e source. Two tagged records excluded the other client. With one retained worker target missing the ordinary reader granted another client a simultaneous claim in either order. This combination fails PR-080 qualification. Before rolling forward or back, drain and fence incompatible readers and writers or verify a migration, including future writes. A smaller grouping limit does not fix the older reader. No migration is performed by these tests.
+### Mixed worker versions
+
+The old ordinary reader (`3cd3902e`) and new grouped reader (`9f06dbd4`) ran in separate processes against the same newly initialized database. Each provider assembly matched its isolated source build. Two continuation records shared a stream and activation. The first reader claimed a single record with a five-minute lease. The competing reader then tried to claim the sibling. Successful exclusion required an empty read during the live lease and exactly the sibling after settlement. Native database reads checked stream identity, target tags and live deadlines. Each order used two matching targets or cleared one target in storage after append.
+
+| Database | First reader | Both tagged | First target missing | Second target missing |
+| --- | --- | --- | --- | --- |
+| PostgreSQL 17.10 Alpine | Old | Excluded | Excluded | Excluded |
+| PostgreSQL 17.10 Alpine | New | Excluded | Excluded | Excluded |
+| SQL Server 2022 16.00.4255 | Old | Excluded | Excluded | Excluded |
+| SQL Server 2022 16.00.4255 | New | Excluded | **Overlap** | **Overlap** |
+
+In both overlaps the old SQL Server reader claimed a sibling during a live lease. Both IDs remained claimed on the same stream at the database clock. A separate old-only SQL Server control also reproduced overlap with either target missing. The decisive factor for the mixed pair was which version read second. These probes cover continuation-only selection. They establish neither duplicate execution nor the safety of broader selectors, arbitrary legacy data or an entire rolling deployment.
+
+**Cutover requires PR-080 proof for both existing and future records.** If writers cannot guarantee valid matching targets, drain and fence incompatible readers and writers before switching or use a separately verified migration that preserves outstanding obligations. Apply the same rule to binary rollback. A smaller read or zero extra records cannot fix the older reader. These probes performed no production migration.
+
+## Scheduler regressions
 
 Review exposed two more cases. A valid JSON envelope with an invalid or empty GUID threw during conversion and was retried. A pair of live owners with one wake each could repeatedly refill a one-row read without a clock tick. Both reproduced before the corrections. The pump now poisons malformed identifiers independently and cancels speculative refill when a visit completes. Successful settlement, recovery, polling and hints still provide independent opportunities to claim work.
 

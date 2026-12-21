@@ -21,6 +21,7 @@ pages = {
     "workflows": ("Business workflows", "docs/developers/real-world.md"),
     "postgres-jobs": ("Run a PostgreSQL job", "samples/OrcaCore.Examples/PostgreSql/README.md"),
     "durable": ("Durable workflows", "docs/developers/durable.md"),
+    "durable-worker": ("Durable worker settings", "docs/developers/durable-worker.md"),
     "troubleshooting": ("Troubleshooting", "docs/wiki/Troubleshooting.md"),
     "verification": ("Engine verification", "docs/releases/1.0.0-rc.1/verification.md"),
     "methods": ("Reading results", "docs/wiki/Verification.md"),

@@ -381,11 +381,20 @@ public static partial class PromotionRecoveryCertification
                 var write = ProviderNativeFaultFrameAssertions.Outbox(row, SqlServer);
                 AssertDispatched(row);
                 Assert.True(write.DispatchAttempt > 0);
-                var claim = Assert.Single(all.SelectMany(probe => probe.Claims), item => item.OutboxRecordId == write.OutboxRecordId);
-                Assert.Equal(write.Payload, claim.Payload);
-                Assert.Equal(write.DispatchAttempt, claim.DispatchAttempt);
-                Assert.Single(all.SelectMany(probe => probe.Marks), mark => mark.Id == write.OutboxRecordId &&
-                    mark.Attempt == write.DispatchAttempt && mark.State == OutboxRecordState.Dispatched && mark.Ok);
+                // The unadvertised probe takes the one-head fallback. Each surplus
+                // sibling must be released before it can return on a later visit.
+                var claims = all.SelectMany(probe => probe.Claims).Where(c => c.OutboxRecordId == write.OutboxRecordId)
+                    .OrderBy(c => c.DispatchAttempt).ToArray();
+                Assert.Equal(Enumerable.Range(1, write.DispatchAttempt), claims.Select(c => c.DispatchAttempt));
+                Assert.All(claims, claim => Assert.Equal(write.Payload, claim.Payload));
+                var releases = all.SelectMany(probe => probe.Releases).Where(r => r.Id == write.OutboxRecordId)
+                    .OrderBy(r => r.Attempt).ToArray();
+                Assert.Equal(Enumerable.Range(1, write.DispatchAttempt - 1), releases.Select(r => r.Attempt));
+                Assert.All(releases, release => Assert.True(release.Ok));
+                var final = Assert.Single(all.SelectMany(probe => probe.Marks), mark => mark.Id == write.OutboxRecordId);
+                Assert.Equal(write.DispatchAttempt, final.Attempt);
+                Assert.Equal(OutboxRecordState.Dispatched, final.State);
+                Assert.True(final.Ok);
             }
             return selected.Select(row => row.GetRawText()).ToArray();
         }

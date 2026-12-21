@@ -21,8 +21,10 @@ See the [joint adoption record](artifacts/sync-openspec-provenance-2026-12-21.md
 
 ## 4. Provider evidence and guidance
 
-- [ ] 4.1 Exercise distinct limits and expiry on InMemory with same-store competing workers. Verify all outbox lanes, timers, legacy defaults, stale settlement and host isolation.
-- [ ] 4.2 Run equivalent PostgreSQL tests through real hosted roles with restart, clock precision and provider selection evidence. Correct only attributable discrepancies.
-- [ ] 4.3 Repeat on SQL Server with independent clients, restart, expiry and attempt fencing. Verify no format migration or tier change.
-- [ ] 4.4 Publish and compile the public example. Update reference, tuning, upgrade and rollback guidance. Verify the inventory against the implementation, run the evidence matrix and record limits separately from RC qualification.
-- [ ] 4.5 Obtain independent verification of the final implementation and documentation, check the exact tree and provenance, and checkpoint before any separately authorized publication.
+- [x] 4.1 Exercise distinct limits and expiry on InMemory with same-store competing workers. Verify all outbox lanes, timers, legacy defaults, stale settlement and host isolation.
+- [x] 4.2 Run equivalent PostgreSQL tests through real hosted roles with restart, clock precision and provider selection evidence. Correct only attributable discrepancies.
+- [x] 4.3 Repeat on SQL Server with independent clients, restart, expiry and attempt fencing. Verify no format migration or tier change.
+- [x] 4.4 Publish and compile the public example. Update reference, tuning, upgrade and rollback guidance. Verify the inventory against the implementation, run the evidence matrix and record limits separately from RC qualification.
+- [x] 4.5 Obtain independent verification of the final implementation and documentation, check the exact tree and provenance, and checkpoint before any separately authorized publication.
+
+See the [joint implementation and verification record](artifacts/results.md) for executed cases and limits.

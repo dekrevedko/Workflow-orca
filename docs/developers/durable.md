@@ -83,42 +83,30 @@ Version those changes too.
 
 ## Size a worker and plan shutdown
 
-The current worker accepts `StructuredExecution`, `ResourcePools` and
-`WorkflowEventFailureLimit`. A lower per-instance path limit still allows
-eight different instances to run in the same continuation pump.
-[Host policy tests](../../tests/OrcaCore.Integration.Tests/CurrentSurface/HostedPolicyTests.cs)
-exercise the current defaults.
-
-The [adopted worker contract](../specs/17-selected-mode-capability-matrix.md#174-concurrency-and-resource-lifetimes)
-adds four continuation limits and `OperatingPolicy`. The current build still
-uses the fixed defaults below. Check the installed package before using the
-[proposed registration example](../../openspec/changes/configure-durable-host-policies/artifacts/configuration.md).
-The new settings and grouped provider reads require implementation.
-
-| Policy | Current default |
-| --- | --- |
-| Continuation pump | Up to 8 concurrent instances per pump across claims and recovery. Each read requests at most the free reservations. Poll every 1 s and scan expired ownership every 5 s. |
-| Timer sweep | Up to 100 records per claim, 1 s polling interval |
-| Continuation and timer claim leases | 5 min each. After worker loss, a claim can remain unavailable until its lease expires. |
-| Continuation drain | Stop admission immediately on application shutdown or pump stop. Cancel entered work after 25 s and allow up to 4 s more for cleanup. Shorter host deadlines can require lease recovery. |
-| Repeated drive failure (DR-036) | Park at 5 failures, with exponential retry backoff starting at 1 s and capped at 1 min |
-| Ordinary segment | `MaxCommandsPerSegment = 64` and `MaxSegmentDuration = 30s` |
-| Shared segment under contention | At most 32 commands and 1 s |
-| Local follow-ups | At most 3 extra single-command segments per visit, including at most 2 dispatch opportunities and 1 immediate retry admission. A hard yield ends the visit. |
-| Stuck detection | Sweep every minute after five minutes of inactivity. This signals an operational condition and does not shorten execution deadlines. |
+Set the four continuation limits on `DurableEngineHostOptions`. Use its
+`OperatingPolicy` property to customize polling, batches, claim leases,
+recovery, retries, segment limits, diagnostics and shutdown. The
+[worker settings guide](durable-worker.md) covers typed registration,
+defaults, valid ranges and [rollout and rollback](durable-worker.md#upgrade-and-roll-back).
 
 A Durable owner executes an instance locally. A compatible worker on another host
 can recover it from shared storage. A timer commit can wake the local pump sooner.
-Hints carry no work and an incompatible worker still cannot claim the instance.
-When one group settles, another eligible instance can use its slot immediately.
-Busy hosts can make more small database reads. Monitor claim requests per
-completion alongside oldest pending work and entry delay.
-[Scheduling and replacement](../durable-driver-lane-host.md) ·
-[Measured trade-offs](../../openspec/changes/unify-durable-continuation-scheduling/artifacts/results.md)
+When one visit settles, another eligible instance can use its slot immediately.
+
+| Decision | Default behavior |
+| --- | --- |
+| How many instances can advance together? | Up to eight per continuation pump across ordinary and recovery work, independent of per-instance path limits and inline execution. |
+| How many reminders can one visit handle? | Up to three for one workflow instance, with four extra records shared across the pump. Each ordinary read returns at most eight. |
+| When can a replacement retry? | Each new continuation claim has a five-minute lease. Provider time governs lease expiry and recorded retry dates. Recovery scans run every five seconds. |
+| How long can shutdown take? | Admission closes immediately. The worker signals cancellation after 25 seconds and allows up to four more for conditional cleanup. An earlier host deadline wins. |
 
 Keep the database and dispatcher available through shutdown. Allow additional
 time if external calls take longer to acknowledge cancellation. Forced process
 termination can leave claims unavailable until their leases expire.
+
+[Host policy tests](../../tests/OrcaCore.Integration.Tests/CurrentSurface/HostedPolicyTests.cs) ·
+[Scheduling and replacement](../durable-driver-lane-host.md) ·
+[Worker diagnostics](durable-worker.md#diagnose-delays)
 
 ## Choose a wait route
 

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
@@ -37,6 +38,8 @@ public static class HostedLanePolicyCertification
         var builder = Host.CreateEmptyApplicationBuilder(null);
         var services = builder.Services;
         register(services);
+        var failures = new CycleFailures();
+        services.AddSingleton<ILoggerProvider>(failures);
         services.AddSingleton<TimeProvider>(clock);
         services.AddSingleton<IMessageDispatcher>(new Sink());
         services.AddSingleton<IWorkflowEventDispatcher>(new Sink());
@@ -76,14 +79,30 @@ public static class HostedLanePolicyCertification
         {
             while (probe.Requests.Count < 5 || timer.Requests.IsEmpty ||
                    clock.Periods.Count(x => x == policy.OutboxPumpInterval) < 4 ||
+                   !clock.Periods.Contains(policy.ContinuationPumpInterval) ||
                    !clock.Periods.Contains(policy.TimerSweepInterval) || !clock.Periods.Contains(policy.OperationalSweepInterval))
+            {
+                // Fake time cannot complete a cycle backoff. Surface the original
+                // service exception instead of waiting for the real-time watchdog.
+                if (failures.First is { } error)
+                    throw new InvalidOperationException("A hosted lane failed during discovery.", error);
                 await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, token);
+            }
+        }
+        catch (OperationCanceledException error) when (timeout.IsCancellationRequested &&
+                                                        !TestContext.Current.CancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException(
+                $"Hosted discovery observed {probe.Requests.Count} outbox reads, {timer.Requests.Count} timer reads " +
+                $"and these periods in milliseconds [{string.Join(", ", clock.Periods.Select(p => p.TotalMilliseconds))}].",
+                failures.First ?? error);
         }
         finally
         {
             await host.StopAsync(CancellationToken.None);
         }
 
+        Assert.Null(failures.First);
         Assert.Contains(policy.TimerSweepInterval, clock.Periods);
         Assert.Contains(policy.ContinuationPumpInterval, clock.Periods);
         var due = Assert.Single(timer.Requests);
@@ -207,6 +226,23 @@ public static class HostedLanePolicyCertification
             (row, time) => row.Take(Guid.NewGuid(), "policy", time, InstanceControl.None, driving: true), token));
         Assert.True(fresh.Epoch > grant.Epoch);
         Assert.False(await authority.UpdateAuthorityAsync(stream, (row, time) => row.Release(grant, time, false), token));
+    }
+
+    private sealed class CycleFailures : ILoggerProvider, ILogger
+    {
+        private Exception? first;
+        internal Exception? First => Volatile.Read(ref first);
+        public ILogger CreateLogger(string categoryName) => this;
+        public void Dispose() { }
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel level) => level >= LogLevel.Warning;
+
+        public void Log<TState>(LogLevel level, Microsoft.Extensions.Logging.EventId id, TState state,
+            Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(level) && exception is not null)
+                Interlocked.CompareExchange(ref first, exception, null);
+        }
     }
 
     private sealed class Clock : FakeTimeProvider

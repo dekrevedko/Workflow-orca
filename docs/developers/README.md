@@ -60,5 +60,7 @@ package and keep OrcaCore package versions aligned.
 For ephemeral host lifetime, shutdown, and retention, see the
 [ephemeral engine guide](../ephemeral-engine-developer-guide.md). For durable
 workers, callbacks, and broker delivery, see [durable workflows](durable.md).
+For continuation grouping, claim leases, retries and shutdown budgets, see
+[Configure a Durable worker](durable-worker.md).
 These guides describe the current checkout. The
 [normative source map](../normative-source-map.md) identifies the requirements.

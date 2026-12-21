@@ -8,9 +8,10 @@ govern ownership and recovery.
 
 ## Advancement model
 
-- A segment runs from the persisted position to suspension, terminal state or
-  its budget. The [ordinary limit](../src/OrcaCore.Engine.Durable/Driver/DurableDriverModels.cs) is 64 commands or 30 seconds. Under contention
-  the smaller shared segment allows 32 commands or one second.
+- A segment advances from the persisted position to suspension, terminal state
+  or a budget boundary. The [ordinary defaults](../src/OrcaCore.Engine.Durable/Driver/DurableDriverModels.cs)
+  are 64 commands and 30 seconds. Required shared segments use at most 32
+  commands and one second. Smaller configured limits still apply.
 - Inline execution, delivery and expired-owner recovery share a
   [visit limit](../src/OrcaCore.Engine.Durable/Driver/DurableDriveVisit.cs).
   Up to three extra single-command segments can keep work local. At most two
@@ -19,18 +20,23 @@ govern ownership and recovery.
   the visit even if a newly admitted operation still needs dispatch.
 - Every runnable commit preserves a durable recovery path (DR-034). The local
   wake coalesces timer commits that wrote a runnable continuation. A duplicate
-  or dropped wake cannot settle a delivery. Ordinary scans run every second,
-  and expired-owner discovery runs on a separate five-second clock.
-- The continuation pump reserves up to eight workers across both sources.
-  One ordinary read can claim at most the free permits. Multiple deliveries for
-  one key share a worker and retain their individual attempt IDs. A returning
-  slot can refill while other bodies remain busy. A continuous supply of local
-  hints cannot turn off the recovery scan. Independent host pumps have separate
-  budgets. The external dispatcher excludes internal continuations.
+  or dropped wake cannot settle a delivery. The default ordinary scan runs
+  every second. Expired-owner discovery has an independent five-second tick.
+- By default the continuation pump reserves up to eight workers across both
+  sources. An ordinary read returns at most eight rows. The store selects
+  eligible instances before adding extra rows for those instances. Up to
+  three deliveries for one workflow share a visit and retain their individual
+  attempt IDs. Four extra permits shared across the pump allow up to twelve
+  records locally. Stores without grouping support use one worker reservation
+  per possible row and the pump releases duplicate reminders before dispatch.
+  A returning slot can refill while other bodies remain busy. Local hints
+  cannot disable recovery scans. Independent pumps have separate budgets.
 - Repeated engine drive failures back off before parking for operator review
-  (DR-036). An application policy retry instead advances the ordinal and uses
-  the new admission deadline. Recovery of a possibly entered operation requires
-  the existing redispatch policy and preserves its ordinal and deadline.
+  (DR-036). One failed group counts once. Provider time governs durable retry
+  dates and replacement workers honor the recorded date. An application policy
+  retry advances the ordinal and uses the new admission deadline. Recovery of
+  a possibly entered operation requires the existing redispatch policy and
+  preserves its ordinal and deadline.
 
 ## Multi-host contention and handover
 
@@ -40,11 +46,10 @@ admission, deadlines and controls before entering business work. A local lane
 serializes mutations on that host. A new owner can fence a stale writer across
 hosts. Losing authority does not prove an external operation stopped.
 
-The [adopted worker policy](specs/17-selected-mode-capability-matrix.md#174-concurrency-and-resource-lifetimes)
-preserves the current defaults and adds bounded grouping. Provider support
-and worker options need to ship before operators can enable it. For mixed
-versions, verify [claim compatibility](specs/10-provider-model-and-extensibility.md#pr-084-bounded-continuation-claims)
-before overlap. Existing delivery attempts retain their recorded expiries.
+The [worker settings guide](developers/durable-worker.md) shows how to set
+grouping limits and operating policy per host. A changed claim lease affects
+new attempts. Existing attempts retain their recorded expiries. Lowering the
+scan interval cannot remove an active lease or override execution authority.
 
 A cold wait can release ownership. After a crash a compatible worker can
 consume the existing continuation or discover expired ownership. Keep the
@@ -70,21 +75,23 @@ must support `ICheckpointGuardedResourceGovernanceStore` for scoped admission an
 
 ## Shutdown
 
-Admission stops when application shutdown or pump stop begins, whichever comes
-first. Entered work has up to 25 seconds to commit. The pump then signals
-cancellation and allows conditional cleanup through second 29 within the
-default 30-second host shutdown window. Slow callbacks and late results are
-observed separately. A stalled provider can leave a claim for lease expiry.
-A late release can affect only the original dispatch attempt. Stopping a host
-does not request business cancellation.
+The first application shutdown or pump stop closes admission immediately,
+including new inbox starts. By default the pump signals cancellation of entered
+work at 25 seconds and allows conditional cleanup through second 29.
+Set `OperatingPolicy.ContinuationDrainTimeout` for the drain period and
+allow an additional four seconds plus host overhead. An earlier outer
+deadline can cut this short. A stalled provider can leave a claim for lease
+expiry. A late release can affect only the original dispatch attempt.
+Stopping a host does not request business cancellation.
 
-For a scheduling-only upgrade from the previous fenced build, deploy one
-eligible worker first. Watch claim calls, oldest queue age, worker occupancy,
-timer delay and retry ordinals. To roll back, stop new admission, let the
-worker drain and resume the previous compatible binary on the same store.
-Do not reset claims or replay business events. Mixed-version evidence and
-limits are in the [source comparison](../openspec/changes/unify-durable-continuation-scheduling/artifacts/results.md).
-The procedure below still applies to older writers without claim fencing.
+Before running different versions together or rolling back, verify
+[claim compatibility](specs/10-provider-model-and-extensibility.md#pr-084-bounded-continuation-claims)
+for all readers, writers and decorators. Older workers relying on a nullable
+target can claim the same stream twice when a retained row lacks the target.
+For PostgreSQL and SQL Server, drain and fence incompatible participants or
+verify a migration before switching. A one-record limit cannot make unsafe
+overlap safe. Follow the [upgrade and rollback steps](developers/durable-worker.md#upgrade-and-roll-back)
+and keep existing claim and event history intact.
 
 ### Upgrading hosts and providers for outbox claim fencing
 

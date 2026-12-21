@@ -25,5 +25,7 @@ See the [joint adoption record](../configure-durable-host-policies/artifacts/syn
 
 ## 5. Qualification and operations
 
-- [ ] 5.1 Publish the reviewed [operator guidance](artifacts/configuration.md), typed example, settings reference, rollback and diagnostic instructions in the repository's developer documentation. Run sample and documentation checks.
-- [ ] 5.2 Run the provider, hosted and performance [verification matrix](artifacts/verification.md), recording actual selected paths, workload comparisons, failure evidence and qualification limits. Obtain independent implementation review before integration. Keep release qualification separate.
+- [x] 5.1 Publish the reviewed [operator guidance](artifacts/configuration.md), typed example, settings reference, rollback and diagnostic instructions in the repository's developer documentation. Run sample and documentation checks.
+- [x] 5.2 Run the provider, hosted and performance [verification matrix](artifacts/verification.md), recording actual selected paths, workload comparisons, failure evidence and qualification limits. Obtain independent implementation review before integration. Keep release qualification separate.
+
+See the [joint implementation and verification record](../configure-durable-host-policies/artifacts/results.md) for executed cases and limits.

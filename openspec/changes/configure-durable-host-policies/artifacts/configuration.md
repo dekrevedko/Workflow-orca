@@ -1,8 +1,8 @@
-# Proposed Durable operator reference
+# Durable operator reference
 
-This is candidate text for document 17 §17.4 and the public host guide. It is not part of the shipped API. All values are per registered worker host and fixed until restart. Existing valid callers can omit the policy.
+The implementation at `9f06dbd4` supports these settings. For a new installation follow the [worker guide](../../../../docs/developers/durable-worker.md) and check the installed package version. All values are per registered worker host and fixed until restart. Existing valid callers can omit the policy.
 
-## Proposed declarations
+## Registration surface
 
 Add both members below to the existing `DurableEngineHostOptions` declaration in the matrix. `WorkflowEventFailureLimit` already exists in code. Keep the [four grouping declarations](../../bound-durable-continuation-grouping/artifacts/contract.md) on the outer type. Add `DurableHostPolicyOptions` in namespace `OrcaCore.Hosting`, assembly and package `OrcaCore.Durable.Hosting`. Initializers specify observable defaults. Reference shared internal definitions in implementation.
 
