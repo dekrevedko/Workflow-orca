@@ -19,5 +19,7 @@ Adoption record and review scope are in the [synchronization inventory](../unify
 
 ## 4. Evidence and operations
 
-- [ ] 4.1 Run the provider and multi-host matrix in the verification plan, including mixed versions and rollback. Preserve separate #77 results.
-- [ ] 4.2 Compare the unchanged invoice workload and timing distribution against the same baseline. Document scheduling, operating limits and the remaining exact-package and RC evidence. Review the implementation before integration.
+See the [source comparison and review findings](artifacts/results.md) and [captured measurements](artifacts/observations.json).
+
+- [x] 4.1 Run the provider and multi-host matrix in the verification plan, including mixed versions and rollback. Preserve separate #77 results.
+- [x] 4.2 Compare the unchanged invoice workload and timing distribution against the same baseline. Document scheduling, operating limits and the remaining exact-package and RC evidence. Review the implementation before integration.
