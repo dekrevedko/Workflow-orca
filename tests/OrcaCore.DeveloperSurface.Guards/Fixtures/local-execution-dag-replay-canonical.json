@@ -1,0 +1,95 @@
+{
+  "docs/normative-source-map.md": {
+    "Current": "3faa430a20716e0a8d907a48a2c8475085a4a18aac9b5d56c92827af34d098cd",
+    "Original": "8da96fc79e8af85cf6739634cc8a888639bda9edffb5c4634a1fe18d6a0811ce",
+    "Edits": [
+      {
+        "Start": 16399,
+        "Length": 869,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/06-requirements-durable-execution.md": {
+    "Current": "6d4f030597ba2f97a56566087a01b281f55b0a6ada1574337deab6f7a1135248",
+    "Original": "b45262709a16b56488be842ba40e1c23415f1891cf79684e2a7e433329206173",
+    "Edits": [
+      {
+        "Start": 29791,
+        "Length": 1686,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/10-provider-model-and-extensibility.md": {
+    "Current": "4581c2791a671b1221b97c4469a836953a6c2e2932d1867099427674b79dcd07",
+    "Original": "2b46ba3e50528a6b6973668cd1b3f4774c046ec269795c7eea774a184bdfbd27",
+    "Edits": [
+      {
+        "Start": 43073,
+        "Length": 1660,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "3e537c6750bcaf33efa5cf24cf9b856fa4f06296088de7d91fddcecd5652fb03",
+    "Original": "042ad8f9e94291d8a813d05168e64d4259de169d7f0bb75331813e4941c8270a",
+    "Edits": [
+      {
+        "Start": 89238,
+        "Length": 2196,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/16-requirements-durable-driver.md": {
+    "Current": "34e7ec2547b05b60be05c24d66dbb01c82f58711d33be26d6f56c0428abdb00e",
+    "Original": "fa48590423322ada6507c37b9a2117f77f4976801176b61f11f9f9c4d6e6ddcf",
+    "Edits": [
+      {
+        "Start": 74444,
+        "Length": 2153,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/17-selected-mode-capability-matrix.md": {
+    "Current": "f6a2281abfbf3be2f20b8eaac0e1d9ea4e6e49382c451dd6553c3d0f9cf3b863",
+    "Original": "e08eb2c8d5f41c5213d347320b213f164cd73d5d8979e8f0508fae3b29cad50f",
+    "Edits": [
+      {
+        "Start": 198835,
+        "Length": 345,
+        "Previous": ""
+      },
+      {
+        "Start": 96265,
+        "Length": 325,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Current": "d96b7bef8c874f3a673b7f73884d3e404485b46955f8c285336538e6f2d26074",
+    "Original": "2d17a999f73a6b9f178c088ea13d15f487d03a8864645bef0350800e4841949a",
+    "Edits": [
+      {
+        "Start": 52953,
+        "Length": 4554,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-runtime/spec.md": {
+    "Current": "67bd375f136327bf302927c4eeeffff6f24d3618d4041057d4fe084af80cf4e4",
+    "Original": "0836ba99d82d50fa17280753f1190113380d6ddc4e7896270e6e949ec35c39c6",
+    "Edits": [
+      {
+        "Start": 100885,
+        "Length": 6500,
+        "Previous": ""
+      }
+    ]
+  }
+}

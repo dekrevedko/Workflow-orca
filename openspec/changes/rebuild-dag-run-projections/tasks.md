@@ -1,7 +1,9 @@
 ## 1. Contract adoption
 
-- [ ] 1.1 Review the [proposed text](artifacts/contract.md), [design](design.md) and [verification plan](artifacts/verification.md) against live history, retention and provider requirements. Record an explicit adoption decision separately from proposal review.
-- [ ] 1.2 After approval synchronize `durable-persistence-and-outbox` (2), the numbered amendments, matrix, traceability and provenance. Recompute the remaining inventory including the scheduling proposal if still pending. Obtain independent review of the exact synchronization before source work.
+- [x] 1.1 Review the [proposed text](artifacts/contract.md), [design](design.md) and [verification plan](artifacts/verification.md) against live history, retention and provider requirements. Record an explicit adoption decision separately from proposal review.
+- [x] 1.2 After approval synchronize `durable-persistence-and-outbox` (2), the numbered amendments, matrix, traceability and provenance. Recompute the remaining inventory including the scheduling proposal if still pending. Obtain independent review of the exact synchronization before source work.
+
+Adoption record and review scope are in the [synchronization inventory](../unify-durable-continuation-scheduling/artifacts/sync-openspec-provenance-2026-12-21.md). Implementation and qualification are separate.
 
 ## 2. Verification from history
 

@@ -1,7 +1,9 @@
 ## 1. Contract adoption
 
-- [ ] 1.1 Review the [proposed text](artifacts/contract.md), [design](design.md) and [verification plan](artifacts/verification.md) against the current numbered and canonical requirements. Record the decision on adoption separately from proposal review.
-- [ ] 1.2 After approval synchronize `durable-runtime` (3), the numbered amendments, matrix, traceability and provenance. Recompute the remaining inventory including the DAG proposal if still pending. Obtain independent review of the exact synchronization before source work.
+- [x] 1.1 Review the [proposed text](artifacts/contract.md), [design](design.md) and [verification plan](artifacts/verification.md) against the current numbered and canonical requirements. Record the decision on adoption separately from proposal review.
+- [x] 1.2 After approval synchronize `durable-runtime` (3), the numbered amendments, matrix, traceability and provenance. Recompute the remaining inventory including the DAG proposal if still pending. Obtain independent review of the exact synchronization before source work.
+
+Adoption record and review scope are in the [synchronization inventory](../unify-durable-continuation-scheduling/artifacts/sync-openspec-provenance-2026-12-21.md). Implementation and qualification are separate.
 
 ## 2. Bounded local execution
 

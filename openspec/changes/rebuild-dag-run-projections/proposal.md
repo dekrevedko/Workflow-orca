@@ -22,4 +22,4 @@ None.
 
 Based on [e3cbc598](https://github.com/dekrevedko/Workflow-orca/commit/e3cbc5980d5c5ed810179cfc6893f2f5dd58e233). Targets the existing DAG codec, reducer, private provider stores, certification and maintenance guidance. Preserve typed streams, the public API, accepted provider tiers and one current checkpoint. No replay of business delegates, distributed transaction, public repair endpoint, mandatory new service or event sourcing of ordinary workflow state.
 
-The [proposed amendments](artifacts/contract.md) and [verification plan](artifacts/verification.md) are pending review and adoption. This change can ship independently of [continuation scheduling](../unify-durable-continuation-scheduling/proposal.md).
+The [proposed amendments](artifacts/contract.md) and [verification plan](artifacts/verification.md) were adopted in the [synchronized contract](../unify-durable-continuation-scheduling/artifacts/sync-openspec-provenance-2026-12-21.md). Implementation remains separate. This change can ship independently of [continuation scheduling](../unify-durable-continuation-scheduling/proposal.md).

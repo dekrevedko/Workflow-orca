@@ -250,3 +250,12 @@ members implementation pending. Every active numbered/matrix/declaration and
 canonical/delta reverse occurrence is classified in the adjacent task-2.1 ledger;
 historical approved artifacts remain unchanged. This adds no destructive command,
 friend, serializer hook, durable type capture or unjoined-process guarantee.
+
+## Local execution and DAG recovery
+
+| Adopted changes | Capability | Requirements | Acceptance |
+|---|---|---|---|
+| [Local continuation decisions, fair admission and advisory wake-ups](../openspec/changes/unify-durable-continuation-scheduling/artifacts/contract.md) | `durable-runtime` | DU-085 in 06, DR-083–084 in 16 and ownership in 17 | AC-676–678 in 12 |
+| [DAG history and isolated repair](../openspec/changes/rebuild-dag-run-projections/artifacts/contract.md) | `durable-persistence-and-outbox` | DU-086 in 06, PR-083 in 10 and typed DAG planning in 17 | AC-679–681 in 12 |
+
+These additions preserve CR-040–044, CP-001 and the public declaration companion. The [synchronization inventory](../openspec/changes/unify-durable-continuation-scheduling/artifacts/sync-openspec-provenance-2026-12-21.md) distinguishes adoption from implementation and qualification.

@@ -110,6 +110,16 @@ internal static class OpenSpec24History
         ReadAmendments("protected-lifecycle-canonical.json",
             "e60b8ac20c095e0a0ce31bec93768c4455cb7c9bea271d0558f1b09c629e3636"));
 
+    private static readonly Lazy<Dictionary<string, Amendment>> LocalExecutionAndDagReplay = new(() =>
+        ReadAmendments("local-execution-dag-replay-canonical.json",
+            "f302dde2e714f8b797aa7a6755c702915b95b3088572f6778adda8b12bb9b819"));
+
+    internal static void VerifyLocalExecutionAndDagReplay()
+    {
+        foreach (var path in LocalExecutionAndDagReplay.Value.Keys)
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
+    }
+
     private static Dictionary<string, Amendment> ReadAmendments(string file, string hash)
     {
         var name = $"tests/OrcaCore.DeveloperSurface.Guards/Fixtures/{file}";
@@ -133,7 +143,8 @@ internal static class OpenSpec24History
 
     internal static string BeforeTypedEvents(string path, string live)
     {
-        var reviewed = Revert(ProtectedLifecycle.Value, path, live);
+        var reviewed = Revert(LocalExecutionAndDagReplay.Value, path, live);
+        reviewed = Revert(ProtectedLifecycle.Value, path, reviewed);
         reviewed = Revert(StrictScenarios.Value, path, reviewed);
         reviewed = Revert(SubscriptionTimeout.Value, path, reviewed);
         reviewed = Revert(DeadLetters.Value, path, reviewed);
@@ -144,7 +155,8 @@ internal static class OpenSpec24History
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
-        ProtectedLifecycle.Value.ContainsKey(path) || StrictScenarios.Value.ContainsKey(path) ||
+        LocalExecutionAndDagReplay.Value.ContainsKey(path) || ProtectedLifecycle.Value.ContainsKey(path) ||
+        StrictScenarios.Value.ContainsKey(path) ||
         SubscriptionTimeout.Value.ContainsKey(path) ||
         DeadLetters.Value.ContainsKey(path) ||
         TypedEvents.Value.ContainsKey(path) || Amendments.Value.ContainsKey(path);

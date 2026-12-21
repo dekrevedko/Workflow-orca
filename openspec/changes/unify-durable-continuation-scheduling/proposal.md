@@ -23,4 +23,4 @@ None.
 
 Based on [e3cbc598](https://github.com/dekrevedko/Workflow-orca/commit/e3cbc5980d5c5ed810179cfc6893f2f5dd58e233). Affects the Durable driver, Durable hosting, test fixtures and operational guidance. Preserves existing providers, application APIs, store formats and placement rules. No cluster membership, external broker, private worker queue per workflow, new author setting or change to protected-effect evidence.
 
-The [proposed amendments](artifacts/contract.md) and [verification plan](artifacts/verification.md) are pending review and adoption. The [DAG replay proposal](../rebuild-dag-run-projections/proposal.md) can ship independently. Keep [#77](https://github.com/dekrevedko/Workflow-orca/issues/77) separate.
+The [proposed amendments](artifacts/contract.md) and [verification plan](artifacts/verification.md) were adopted in the [synchronized contract](../unify-durable-continuation-scheduling/artifacts/sync-openspec-provenance-2026-12-21.md). Implementation remains separate. The [DAG replay proposal](../rebuild-dag-run-projections/proposal.md) can ship independently. Keep [#77](https://github.com/dekrevedko/Workflow-orca/issues/77) separate.

@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "573827965beb5c5cbfb6be76ebcc333ac83a008537842a73eec3d58156f46a56";
+        "cdcf51433b61ab9f34c2127c92bbd2ea21dd435ff332a376fcba9b3e4eb48233";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -380,9 +380,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "87dc6bdefffc2db7f3962ccb0db3e84e4383389aecf3bb8db7593e8b30c86b5a";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 77;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 78;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "883bbb47e4349e8b3ccae3c8d559c0fa3d39a6a12c6632c523fdc56c3bd3f7c1";
+        "81437b08dc2a6753e6aefc4873fd597f6b27b853bb7f75008a1a897994265271";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -540,6 +540,8 @@ public sealed partial class OpenSpecCorpusGuards
                 "0e4c39f1a8f84f5ba6f4e0df527481d31a5ca7fd3a2b0f648d272924816e9087"),
             ("openspec/changes/define-protected-execution-lifecycle/artifacts/sync-scenarios-openspec-provenance-2026-12-20.md",
                 "503b39d538ce87de7895ff8e5d08ffb23142e64873bd7007b534b67a6890c771"),
+            ("openspec/changes/unify-durable-continuation-scheduling/artifacts/pending-openspec-provenance-2026-12-21.md",
+                "573827965beb5c5cbfb6be76ebcc333ac83a008537842a73eec3d58156f46a56"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -1565,6 +1567,7 @@ public sealed partial class OpenSpecCorpusGuards
     {
         var root = FixtureDefinitions.RepositoryRoot();
         OpenSpec24History.VerifyMigration();
+        OpenSpec24History.VerifyLocalExecutionAndDagReplay();
         OpenSpec24History.VerifyProtectedLifecycleAmendments();
         ValidateR07ReplayOwnerSynchronization(root);
         Sha256(NormalizeLineEndings(File.ReadAllText(RequireNonEmptyFile(root,
@@ -5218,7 +5221,8 @@ public sealed partial class OpenSpecCorpusGuards
         var fidelity = ReadFidelityContract(root);
         var previous = PriorValueFidelityCanonical(root, beforeObservation, fidelity);
         var rows = activeDeltaRequirements
-            .Select(requirement => requirement.Change is "serialize-workflow-instance-execution" or "define-protected-execution-lifecycle" ||
+            .Select(requirement => requirement.Change is "serialize-workflow-instance-execution" or "define-protected-execution-lifecycle" or
+                                   "unify-durable-continuation-scheduling" or "rebuild-dag-run-projections" ||
                                    IsTypedEventChange(requirement.Change)
                 ? ClassifyLiveAmendment(root, requirement)
                 : requirement.Change is DagObserverChange or DurableStateQueryChange

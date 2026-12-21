@@ -2,23 +2,10 @@
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
   "recordCount": 349,
-  "recordBytes": 91935,
-  "recordSha256": "3e740f61a5e8e011ea8da612e4adf6c60523beee2cd0cd3a535e4f68453a87cc",
-  "semanticApprovalEligible": false,
-  "pendingCanonicalOperations": [
-    {
-      "capability": "durable-persistence-and-outbox",
-      "count": 2,
-      "turnsGreenChange": "rebuild-dag-run-projections",
-      "turnsGreenTask": "1.2"
-    },
-    {
-      "capability": "durable-runtime",
-      "count": 3,
-      "turnsGreenChange": "unify-durable-continuation-scheduling",
-      "turnsGreenTask": "1.2"
-    }
-  ],
+  "recordBytes": 92235,
+  "recordSha256": "ac6288e2ab1e3b77816df5699d771416cee973578158f78741b39254e11f19ef",
+  "semanticApprovalEligible": true,
+  "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -258,8 +245,8 @@
   "capabilityDirectoryCount": 102,
   "capabilityDirectoryBytes": 8280,
   "capabilityDirectorySha256": "2a40a08341b6ce3d560e65f942e5b8d7ce13fd45a9163990e7a70f77428533d2",
-  "artifactPath": "openspec/changes/unify-durable-continuation-scheduling/artifacts/pending-openspec-provenance-2026-12-21.md",
-  "artifactNormalizedSha256": "573827965beb5c5cbfb6be76ebcc333ac83a008537842a73eec3d58156f46a56",
+  "artifactPath": "openspec/changes/unify-durable-continuation-scheduling/artifacts/sync-openspec-provenance-2026-12-21.md",
+  "artifactNormalizedSha256": "cdcf51433b61ab9f34c2127c92bbd2ea21dd435ff332a376fcba9b3e4eb48233",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

@@ -1764,6 +1764,10 @@ Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-dura
 
 <!-- dag-run-contract-proposal:end -->
 
+#### Verified DAG projection recovery
+
+DU-086 and PR-083 apply only to the existing typed DAG execution projection. The current public contracts, provider tiers, child workflow protocol, terminal observation rules, lease purposes and owner limits remain unchanged. Fenced advancement remains mandatory after reconstruction.
+
 ## 17.3 Shared compiler, fingerprint, and diagnostic contract
 
 The shared compiler uses a positive allowlist for the selected mode and produces one immutable
@@ -3542,6 +3546,8 @@ declaration and package topology are unchanged. Internal grant, receipt and clai
 never reach authored code. Legacy advanced unfenced timer operations fail explicitly on
 the new schema (document 10). This is a behavioral compatibility break for consumers
 using those ports. Use fenced hosting after draining the old deployment.
+
+Execution locality follows DU-085 and DR-083–084. The unit of Durable placement is the instance. Separate DAG children MAY run simultaneously on different eligible hosts. Local Parallel and ForEach SHALL retain cooperative scheduling and existing ordering. No new application message kind, configuration or host-affinity promise is introduced.
 
 ## Versioned contract, capability and typed subscription amendment
 
