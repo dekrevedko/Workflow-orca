@@ -28,7 +28,8 @@ internal sealed partial class DurableContinuationPump(
     int maxDegreeOfParallelism = DurableContinuationPump.DefaultMaxDegreeOfParallelism,
     TimeSpan? initialFailureBackoff = null,
     IDurableDriverObserver? observer = null,
-    IWorkflowInboxStore? inboxStore = null)
+    IWorkflowInboxStore? inboxStore = null,
+    ContinuationGroupingOptions? grouping = null)
 {
     /// <summary>
     /// Default bounded drive attempts before a failing instance parks as poison (DR-036).
@@ -50,7 +51,19 @@ internal sealed partial class DurableContinuationPump(
 
     // Discovery and outbox claims are independent sources of work, but the
     // configured continuation concurrency is a single worker budget per pump.
-    private readonly SemaphoreSlim workers = new(maxDegreeOfParallelism, maxDegreeOfParallelism);
+    private readonly Capacity workers = new(maxDegreeOfParallelism);
+    private readonly Capacity extras = new((grouping ?? ContinuationGroupingOptions.Default).ContinuationExtraRecordLimit);
+    private readonly ContinuationGroupingOptions limits = ResolveLimits(grouping, maxDegreeOfParallelism);
+
+    private static ContinuationGroupingOptions ResolveLimits(ContinuationGroupingOptions? options, int concurrency)
+    {
+        var resolved = options ?? ContinuationGroupingOptions.Default with { ContinuationWorkerConcurrency = concurrency };
+        resolved.Validate();
+        if (resolved.ContinuationWorkerConcurrency != concurrency)
+            throw new ArgumentException("The pump and the continuation profile must agree on worker capacity.", nameof(options));
+        return resolved;
+    }
+
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
     private readonly DurableAggregateLoader aggregateLoader = new(processor.EventStore);
     private readonly IDurableDriverObserver observer = observer ?? NullDurableDriverObserver.Instance;
@@ -71,11 +84,15 @@ internal sealed partial class DurableContinuationPump(
         DurableContinuationSignal signal;
         try
         {
+            if (record.Payload is null) throw new JsonException("Missing continuation payload.");
             signal = DurableContinuationSignal.Deserialize(record.Payload);
-            if (signal.InstanceId is null || (record.WorkerInstanceId is { } expected && signal.InstanceId.Value != expected))
+            if (signal.InstanceId is null || signal.InstanceId.Value == Guid.Empty ||
+                ((record.ClaimedStreamId ?? record.WorkerInstanceId) is { } expected && signal.InstanceId.Value != expected))
                 throw new JsonException("The continuation target differs from its lease.");
         }
-        catch (JsonException)
+        // The instance converter uses InstanceId.Parse. Guid text and the
+        // all-zero identity fail before the strongly typed signal is returned.
+        catch (Exception error) when (error is JsonException or FormatException or ArgumentException)
         {
             // An unreadable signal can never advance anything; retrying it would loop.
             await outboxStore

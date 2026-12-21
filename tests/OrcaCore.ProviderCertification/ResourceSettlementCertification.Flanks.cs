@@ -23,7 +23,8 @@ public static partial class ResourceSettlementCertification
     }
     private static async Task CleanRetryAsync(Fixture f)
     {
-        var first = f.Actor(); var running = StartOwnerAsync(f, first);
+        var first = f.Actor();
+        var running = StartOwnerAsync(f, first, toCompletion: f.Schedule != Case.CleanDelayedRetry);
         if (f.Schedule == Case.CleanDelayedRetry)
         {
             await running;
@@ -38,7 +39,10 @@ public static partial class ResourceSettlementCertification
             Assert.Equal(DurableCommandOutcome.Committed, (await first.Processor.ProcessAsync(new FireTimerCommand
             { CommandId = CommandId.New(), InstanceId = f.Owner, TimerId = timer.TimerId, RequestedAt = f.Clock.Now }, f.Ct)).Outcome);
             Assert.Single((await f.HistoryAsync()).OfType<WorkflowTimerFiredEvent>());
-            var next = f.Actor(first.CommandRuntime); running = next.Runtime.DriveAsync(f.Owner, f.Ct); f.Tasks.Add(running);
+            var next = f.Actor(first.CommandRuntime);
+            // The shared command runtime still records successful appends on the original port.
+            running = CompleteOwnerAsync(f, first, next.Runtime.DriveAsync(f.Owner, f.Ct));
+            f.Tasks.Add(running);
         }
         await AwaitSignalAsync(f, f.SecondEntered.Task, running, "R05.CleanRetryReachesOrdinal2: a definite ordinary failure admits the successful next ordinal");
         Assert.NotNull(f.FirstAuthorTask); Assert.True(f.FirstAuthorTask.IsCompleted); Assert.Equal(1, f.MaximumLive);
@@ -55,7 +59,7 @@ public static partial class ResourceSettlementCertification
     }
     private static async Task SharedDuplicateAsync(Fixture f)
     {
-        var first = f.Actor(); var running = StartOwnerAsync(f, first);
+        var first = f.Actor(); var running = StartOwnerAsync(f, first, toCompletion: true);
         await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R05.DuplicateOriginalEnters");
         var w = await f.VersionAsync(); var g = (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version;
         var duplicate = f.Actor(first.CommandRuntime); var result = await duplicate.Runtime.DriveAsync(f.Owner, DurableDriveMode.Required, f.Ct);
@@ -63,7 +67,8 @@ public static partial class ResourceSettlementCertification
             "R05.ActiveLocalOwnerDefersDuplicate: a same-runtime drive cannot quarantine or redispatch the live physical owner");
         Assert.Equal(w, await f.VersionAsync()); Assert.Equal(g, (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version);
         Assert.Equal(1, f.OwnerCalls); Assert.NotNull(f.FirstAuthorTask); Assert.False(f.FirstAuthorTask.IsCompleted);
-        f.FirstReturn.TrySetResult(); await running; await AssertCleanReleaseAsync(f, first);
+        f.FirstReturn.TrySetResult(); await running;
+        await AssertCleanReleaseAsync(f, first);
     }
     private static async Task PrepareRequiredAdmissionAsync(Fixture f, Actor actor, string suffix = "-A")
     {

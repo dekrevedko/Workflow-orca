@@ -6,6 +6,7 @@ using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Aggregates;
+using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 using OrcaCore.Hosting.ResourceLeases;
@@ -15,11 +16,25 @@ namespace OrcaCore.ProviderCertification;
 
 public static partial class ResourceSettlementCertification
 {
-    private static Task StartOwnerAsync(Fixture f, Actor actor)
+    private static Task StartOwnerAsync(Fixture f, Actor actor, bool toCompletion = false)
     {
-        var run = actor.Runtime.StartOrGetAsync<string, State>(f.Partition.Value + "-A", f.OwnerDefinition.DefinitionId, f.OwnerDefinition.DefinitionVersion, "owner", f.Ct);
+        Task run = actor.Runtime.StartOrGetAsync<string, State>(f.Partition.Value + "-A", f.OwnerDefinition.DefinitionId, f.OwnerDefinition.DefinitionVersion, "owner", f.Ct);
+        if (toCompletion) run = CompleteOwnerAsync(f, actor, run);
         f.Tasks.Add(run); return run;
     }
+
+    private static async Task CompleteOwnerAsync(Fixture f, Actor actor, Task visit)
+    {
+        // A slow physical return can consume the visit before the next retry
+        // enters. Monitor the whole sequence of evidenced visits at each barrier.
+        await visit;
+        if ((await f.CheckpointAsync()).Status == WorkflowInstanceStatus.Completed) return;
+        var result = await ProtectedLeaseVisits.DriveAsync(actor.Runtime, f.Owner, f.OutboxStore,
+            () => actor.Cuts.Last().Batch, f.Ct, afterYield: true);
+        Assert.Equal(DurableSegmentOutcome.Terminal, result.Outcome);
+        Assert.Equal(WorkflowInstanceStatus.Completed, (await f.CheckpointAsync()).Status);
+    }
+
     private static async Task AwaitSignalAsync(Fixture f, Task signal, Task running, string oracle)
     {
         if (await Task.WhenAny(signal, running).WaitAsync(f.Ct) == running && !signal.IsCompleted)
@@ -54,7 +69,7 @@ public static partial class ResourceSettlementCertification
     }
     private static async Task RetryAsync(Fixture f)
     {
-        var actor = f.Actor(); var running = StartOwnerAsync(f, actor);
+        var actor = f.Actor(); var running = StartOwnerAsync(f, actor, toCompletion: true);
         await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R05.FirstPhysicalEntry: actual first leased author task must enter");
         Assert.NotNull(f.FirstAuthorTask); Assert.False(f.FirstAuthorTask.IsCompleted);
         Assert.Equal(f.Clock.Now + Timeout, f.Deadline1);
@@ -117,7 +132,7 @@ public static partial class ResourceSettlementCertification
                 Assert.Equal("independent-eligible-terminal", ticket.HolderKey); Assert.Equal(0, (await f.Pools.GetPoolAsync("Z", f.Ct)).Value.AvailableCapacity);
                 TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "independent-eligible-holder-before-admission-cas", tickets = f.EligibleTerminalTickets }));
             };
-        var running = StartOwnerAsync(f, actor);
+        var running = StartOwnerAsync(f, actor, toCompletion: true);
         await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R05.ChildPhysicalEntry: the protected child must actually run");
         f.Clock.Advance(Timeout); await AwaitSignalAsync(f, f.TimeoutObserved.Task, running, "R05.ChildTimeout: timeout cancellation must occur");
         await QueueRivalAsync(f); f.FirstReturn.TrySetResult();

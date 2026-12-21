@@ -67,9 +67,15 @@ public static class DurableContinuationCertification
                 Appends.Enqueue((batch, result));
                 return result;
             };
+            // The stale-owner schedules need every sibling leased through the first
+            // settlement. Use the worker protocol and require actual negotiation.
+            var definitions = new DurableDefinitionRegistry(Services)
+            {
+                Contracts = new DurableContractBindings((IWorkflowContractCatalog)fixture.EventStore, [])
+            };
             Processor = new DurableCommandProcessor(new DurableCommandRuntime(Port)
-                { AuthorityPort = (IInstanceAuthorityStore)fixture.EventStore });
-            Runtime = new DurableWorkflowRuntime(Processor, new DurableDefinitionRegistry(Services), clock,
+                { AuthorityPort = (IInstanceAuthorityStore)fixture.EventStore }) { Definitions = definitions };
+            Runtime = new DurableWorkflowRuntime(Processor, definitions, clock,
                 new DurableDriverBudget(budget, TimeSpan.FromSeconds(30)), projectionStore: fixture.ProjectionStore);
             Runtime.RegisterDefinition(definition);
             Outbox = new OutboxProbe(fixture.OutboxStore);
@@ -89,7 +95,7 @@ public static class DurableContinuationCertification
         public void Dispose() => Services.Dispose();
     }
     private sealed record Mark(OutboxRecordId Id, int Attempt, OutboxRecordState State, bool Applied);
-    private sealed class OutboxProbe(IWorkflowOutboxStore inner) : IWorkflowOutboxStore
+    private sealed class OutboxProbe(IWorkflowOutboxStore inner) : IWorkflowOutboxStore, IGroupedContinuationClaims
     {
         internal ConcurrentQueue<OutboxWrite> Claims { get; } = new();
         internal ConcurrentQueue<Mark> Marks { get; } = new();
@@ -98,6 +104,8 @@ public static class DurableContinuationCertification
             ClaimAsync(new OutboxClaimRequest(max, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1)), token);
         public async Task<IReadOnlyList<OutboxWrite>> ClaimAsync(OutboxClaimRequest request, CancellationToken token)
         {
+            Assert.IsAssignableFrom<IGroupedContinuationClaims>(inner);
+            Assert.NotNull(request.Grouping);
             var claimed = await inner.ClaimAsync(request, token);
             foreach (var row in claimed) Claims.Enqueue(row);
             return claimed;
@@ -350,6 +358,11 @@ public static class DurableContinuationCertification
                             failures.Should().HaveCount(bookkeeping ? 2 : 1);
                             failures.Last().PositionStreamVersion.Should().Be(failedCheckpoint.StreamVersion);
                             failures.Last().ErrorSummary.Should().Be("IOException: D03 delayed P1 provider failure");
+                            var failureBatch = Assert.Single(a.Appends, append => append.Result.IsSuccess &&
+                                append.Batch.Events.Any(row => row.EventId.Equals(failures.Last().EventId))).Batch;
+                            var retry = Assert.Single(failureBatch.OutboxRecords, row => row.Kind == OutboxKinds.Continue);
+                            Assert.Equal(failures.Last().NextEligibleAt, DurableContinuationSignal.Deserialize(retry.Payload).NotBefore);
+                            Assert.Equal(failures.Last().NextEligibleAt, retry.RetryNotBefore);
                         }
                     }
                     if (bookkeeping)

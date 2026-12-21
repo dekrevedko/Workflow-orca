@@ -58,10 +58,19 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
             .End().Build();
         var steps = new Services();
         var admissions = new List<CheckpointWrite>();
+        ProviderCommitBatch? latest = null;
         DurableWorkflowRuntime Runtime(RecordingGate? gate = null)
         {
             var observed = new DagEventStoreProbe { Inner = workflows, AfterAppend = batch =>
             {
+                latest = batch;
+                if (batch.Checkpoint?.LastStepPath == "root/1:settlement")
+                {
+                    // The only fiber is blocked, but the protected disposition is runnable.
+                    Assert.Equal(WorkflowInstanceStatus.Waiting, batch.Checkpoint.Status);
+                    var signal = Assert.Single(batch.OutboxRecords, row => row.Kind == OutboxKinds.Continue);
+                    Assert.Equal(batch.StreamId.InstanceId, DurableContinuationSignal.Deserialize(signal.Payload).InstanceId);
+                }
                 if (batch.Checkpoint?.LastStepPath?.EndsWith(":attempt-admission", StringComparison.Ordinal) == true)
                     admissions.Add(batch.Checkpoint);
             }};
@@ -123,7 +132,10 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
 
         await AssertLiveTicketsAsync(actual);
         var beforeDrive = (await governance.LoadLatestAsync(partition, token)).Version;
-        Assert.Equal(DurableSegmentOutcome.Terminal, (await Runtime().DriveAsync(owner, token)).Outcome);
+        latest = null;
+        var completedVisit = await ProtectedLeaseVisits.DriveAsync(Runtime(), owner,
+            host.GetRequiredService<IWorkflowOutboxStore>(), () => latest, token);
+        Assert.Equal(DurableSegmentOutcome.Terminal, completedVisit.Outcome);
         var final = (await workflows.LoadCheckpointAsync(owner, token)).Value;
         var afterDrive = (await governance.LoadLatestAsync(partition, token)).Version;
         Assert.Equal(DurableSegmentOutcome.Terminal, (await Runtime().DriveAsync(owner, token)).Outcome);

@@ -143,6 +143,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             provider.GetRequiredService<DurableCommandProcessor>(),
             provider.GetRequiredService<TimeProvider>(),
             maxDegreeOfParallelism: copied.Grouping.ContinuationWorkerConcurrency,
+            grouping: copied.Grouping,
             observer: provider.GetService<IDurableDriverObserver>(),
             inboxStore: provider.GetRequiredService<IWorkflowInboxStore>()));
         services.TryAddSingleton<IDurableResourcePoolManagement>(provider =>

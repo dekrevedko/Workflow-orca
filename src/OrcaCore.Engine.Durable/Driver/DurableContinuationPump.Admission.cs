@@ -7,18 +7,36 @@ namespace OrcaCore.Engine.Durable.Driver;
 
 internal sealed partial class DurableContinuationPump
 {
-    // One reader owns each active set. The semaphore also covers concurrent
-    // one-shot callers and the recovery-only certification loop on this pump.
-    private sealed record Visit(Task<int> Completion, bool Recovery = false);
-
-    private int Reserve(int requested)
+    // Both pools are shared with concurrent one-shot callers. Acquisition is
+    // non-blocking even for a configured capacity near int.MaxValue.
+    private sealed class Capacity(int capacity)
     {
-        var reserved = 0;
-        while (reserved < requested && workers.Wait(0)) reserved++;
-        return reserved;
+        private readonly int maximum = capacity;
+        private int remaining = capacity;
+        internal int Available => Volatile.Read(ref remaining);
+
+        internal int Reserve(int requested)
+        {
+            while (requested > 0)
+            {
+                var free = Available;
+                if (free == 0) return 0;
+                var count = Math.Min(free, requested);
+                if (Interlocked.CompareExchange(ref remaining, free - count, free) == free) return count;
+            }
+            return 0;
+        }
+
+        internal void Release(int count = 1)
+        {
+            if (count != 0 && (uint)Interlocked.Add(ref remaining, count) > (uint)maximum)
+                throw new InvalidOperationException("Continuation capacity returned twice.");
+        }
     }
 
-    internal int AvailableWorkers => workers.CurrentCount;
+    private sealed record Visit(Task<int> Completion, bool Recovery = false);
+    internal int AvailableWorkers => workers.Available;
+    internal int AvailableExtras => extras.Available;
 
     public async Task<int> PumpOnceAsync(OutboxClaimRequest request, CancellationToken cancellationToken,
         CancellationToken admissionToken = default)
@@ -50,34 +68,82 @@ internal sealed partial class DurableContinuationPump
         if (errors.Count > 1) throw new AggregateException("Unable to process all continuations.", errors);
     }
 
-    private async Task StartClaimsAsync(OutboxClaimRequest request, Dictionary<Guid, Visit> active,
+    private static bool ValidReply(IReadOnlyList<OutboxWrite> rows, OutboxClaimRequest request)
+    {
+        if (rows.Count > request.MaxCount) return false;
+        HashSet<OutboxRecordId> ids = [];
+        Dictionary<Guid, int> keys = [];
+        foreach (var row in rows)
+        {
+            if (row is null || row.Kind != OutboxKinds.Continue || row.DispatchAttempt <= 0 ||
+                row.OutboxRecordId.Value == Guid.Empty || !ids.Add(row.OutboxRecordId) ||
+                row.WorkerInstanceId == Guid.Empty || row.ClaimedStreamId == Guid.Empty ||
+                row.WorkerWriterKey is not null ||
+                (row.WorkerInstanceId is { } target && row.ClaimedStreamId is { } stream && stream != target))
+                return false;
+            if (request.Grouping is not { } budget)
+            {
+                if (request.Capabilities is not null && row.WorkerInstanceId is null && row.ClaimedStreamId is null)
+                    return false;
+                continue;
+            }
+            if (row.ClaimedStreamId is not { } key) return false;
+            // Zero denotes a legacy singleton, which cannot participate in any group.
+            if (!keys.TryAdd(key, row.WorkerInstanceId is null ? 0 : 1))
+            {
+                if (row.WorkerInstanceId is null || keys[key] == 0 || keys[key] >= budget.PerInstance) return false;
+                keys[key]++;
+            }
+        }
+        return request.Grouping is not { } group ||
+            (keys.Count <= group.Workers && rows.Count - keys.Count <= group.Extras);
+    }
+
+    private async Task<bool> StartClaimsAsync(OutboxClaimRequest request, Dictionary<Guid, Visit> active,
         CancellationToken stop, CancellationToken drain)
     {
         drain.ThrowIfCancellationRequested();
-        if (stop.IsCancellationRequested) return;
-        var reserved = Reserve(Math.Min(request.MaxCount, maxDegreeOfParallelism - active.Count));
-        if (reserved == 0) return;
+        if (stop.IsCancellationRequested) return false;
+        var limit = Math.Min(request.MaxCount, limits.ContinuationMaxRecordsPerClaim);
+        var reserved = workers.Reserve(Math.Min(limit, maxDegreeOfParallelism - active.Count));
+        if (reserved == 0) return false;
+        var additional = 0;
         try
         {
             var grant = runtime.Capabilities;
             using var settlement = new WorkerSettlement(grant);
-            if (stop.IsCancellationRequested) return;
-            var records = await outboxStore.ClaimAsync(request with
+            if (stop.IsCancellationRequested) return false;
+            ContinuationClaimBudget? budget = null;
+            if (grant is not null && outboxStore is IGroupedContinuationClaims)
             {
-                MaxCount = reserved,
+                var k = limits.ContinuationMaxRecordsPerInstance;
+                additional = extras.Reserve((int)Math.Min(limit - 1, (long)reserved * (k - 1)));
+                budget = new(reserved, additional, k);
+            }
+            // additional is already bounded by r * (K - 1) and W + E fits in an int.
+            var read = request with
+            {
+                MaxCount = Math.Min(limit, reserved + additional),
                 KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue),
-                Capabilities = grant
-            }, drain).ConfigureAwait(false);
-            if (records.Count == 0) return;
+                Capabilities = grant,
+                Grouping = budget
+            };
+            var records = await outboxStore.ClaimAsync(read, drain).ConfigureAwait(false)
+                ?? throw new InvalidDataException("Continuation provider returned no result.");
+            if (records.Count == 0) return false;
+            if (!ValidReply(records, read))
+            {
+                var fault = new InvalidDataException("Continuation provider returned an invalid claim batch.");
+                var known = records.Where(r => r is not null && r.DispatchAttempt > 0)
+                    .DistinctBy(r => (r.OutboxRecordId, r.DispatchAttempt));
+                try { await OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, known).ConfigureAwait(false); }
+                catch (Exception cleanup) { throw new AggregateException(fault, cleanup); }
+                throw fault;
+            }
 
             var groups = new Dictionary<InstanceId, List<OutboxWrite>>();
             List<Exception> errors = [];
-            if (records.Count > reserved)
-            {
-                await OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, records).ConfigureAwait(false);
-                throw new InvalidDataException("Continuation provider exceeded the reserved claim count.");
-            }
-
+            var duplicate = false;
             foreach (var record in records)
             {
                 try
@@ -89,32 +155,63 @@ internal sealed partial class DurableContinuationPump
                         if (id is null) continue;
                         if (!active.ContainsKey(id.Value))
                         {
-                            if (!groups.TryGetValue(id, out var group)) groups.Add(id, group = []);
-                            group.Add(record);
-                            continue;
+                            if (!groups.TryGetValue(id, out var group))
+                            {
+                                groups.Add(id, [record]);
+                                continue;
+                            }
+                            if (budget is not null)
+                            {
+                                group.Add(record);
+                                continue;
+                            }
+                            duplicate = true;
                         }
                     }
                 }
                 catch (Exception error) { errors.Add(error); }
-                // The older delivery may still be in flight. Release only this attempt.
-                try { await OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, [record]).ConfigureAwait(false); }
-                catch (Exception failure) { errors.Add(failure); }
+                await ReleaseAsync([record]).ConfigureAwait(false);
             }
 
+            var refill = groups.Count > 0 && (groups.Count == reserved || duplicate);
+            var heldExtras = groups.Values.Sum(group => group.Count - 1);
+            workers.Release(reserved - groups.Count);
+            extras.Release(additional - heldExtras);
+            reserved = groups.Count;
+            additional = heldExtras;
             var mode = groups.Count + active.Count > 1 ? DurableDriveMode.RequiredShared : DurableDriveMode.Required;
             foreach (var (id, deliveries) in groups)
             {
-                // Task.Run prevents a synchronous user prefix from blocking admission.
-                // It captures the original WorkerSettlement, including its incarnation.
-                active.Add(id.Value, new(Task.Run(() => RunClaimAsync(id, deliveries, mode, stop, drain),
-                    CancellationToken.None)));
-                reserved--;
+                if (!stop.IsCancellationRequested && !drain.IsCancellationRequested)
+                {
+                    try
+                    {
+                        // Task.Run captures the worker's settlement context and keeps
+                        // synchronous step prefixes off the scheduling thread.
+                        var task = Task.Run(() => RunClaimAsync(id, deliveries, mode, stop, drain), CancellationToken.None);
+                        reserved--;
+                        additional -= deliveries.Count - 1;
+                        active.Add(id.Value, new(task));
+                        continue;
+                    }
+                    catch (TaskSchedulerException error) { errors.Add(error); }
+                }
+                await ReleaseAsync(deliveries).ConfigureAwait(false);
             }
             ThrowFailures(errors);
+            drain.ThrowIfCancellationRequested();
+            return refill;
+
+            async Task ReleaseAsync(List<OutboxWrite> rows)
+            {
+                try { await OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, rows).ConfigureAwait(false); }
+                catch (Exception failure) { errors.Add(failure); }
+            }
         }
         finally
         {
-            if (reserved != 0) workers.Release(reserved);
+            extras.Release(additional);
+            workers.Release(reserved);
         }
     }
 
@@ -123,7 +220,7 @@ internal sealed partial class DurableContinuationPump
     {
         try
         {
-            if (!stop.IsCancellationRequested)
+            if (!stop.IsCancellationRequested && !drain.IsCancellationRequested)
             {
                 try { return await AdvanceAsync(id, claims, mode, stop, drain).ConfigureAwait(false); }
                 catch (Exception error)
@@ -136,14 +233,18 @@ internal sealed partial class DurableContinuationPump
             await OutboxClaimCleanup.ReleaseOutstandingAsync(outboxStore, claims).ConfigureAwait(false);
             return 0;
         }
-        finally { workers.Release(); }
+        finally
+        {
+            extras.Release(claims.Count - 1);
+            workers.Release();
+        }
     }
 
     private async Task<Guid?> StartRecoveryAsync(int limit, Guid? cursor, Dictionary<Guid, Visit> active,
         CancellationToken stop, CancellationToken drain)
     {
         if (processor.Runtime.Authority is not { } authority || stop.IsCancellationRequested) return cursor;
-        var reserved = Reserve(Math.Min(limit, maxDegreeOfParallelism - active.Count));
+        var reserved = workers.Reserve(Math.Min(limit, maxDegreeOfParallelism - active.Count));
         if (reserved == 0) return cursor;
         try
         {

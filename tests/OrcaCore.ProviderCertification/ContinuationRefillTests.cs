@@ -261,7 +261,8 @@ internal sealed class ContinuationHost : IAsyncDisposable
     internal readonly IWorkflowOutboxStore Outbox;
     internal CancellationToken Token => guard.Token;
 
-    internal ContinuationHost(int slots, IHostApplicationLifetime? lifetime = null)
+    internal ContinuationHost(int slots, IHostApplicationLifetime? lifetime = null,
+        ContinuationGroupingOptions? grouping = null, bool advertise = false)
     {
         guard.CancelAfter(TimeSpan.FromSeconds(20));
         definition = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
@@ -276,10 +277,12 @@ internal sealed class ContinuationHost : IAsyncDisposable
             StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [] },
             ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create("drain"), Pools = [] }
         }).AddWorkflow(definition);
-        registrations.AddSingleton(sp => new ClaimProbe(sp.GetRequiredService<IWorkflowOutboxStore>()));
+        registrations.AddSingleton<ClaimProbe>(sp => advertise
+            ? new GroupedProbe(sp.GetRequiredService<IWorkflowOutboxStore>())
+            : new ClaimProbe(sp.GetRequiredService<IWorkflowOutboxStore>()));
         registrations.AddSingleton(sp => new DurableContinuationPump(
             sp.GetRequiredService<ClaimProbe>(), sp.GetRequiredService<DurableWorkflowRuntime>(),
-            sp.GetRequiredService<DurableCommandProcessor>(), Clock, maxDegreeOfParallelism: slots));
+            sp.GetRequiredService<DurableCommandProcessor>(), Clock, maxDegreeOfParallelism: slots, grouping: grouping));
         registrations.AddSingleton(sp => new DurableInboxContinuationPump(
             new SweepProbe(sp.GetRequiredService<IWorkflowInboxStore>(), sweeps.Writer),
             sp.GetRequiredService<IWorkflowProjectionStore>(), sp.GetRequiredService<DurableWorkflowRuntime>(), Clock));
@@ -407,9 +410,19 @@ internal sealed class ContinuationHost : IAsyncDisposable
         internal readonly TaskCompletionSource<bool> Applied = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    internal sealed class ClaimProbe(IWorkflowOutboxStore inner) : IWorkflowOutboxStore
+    private sealed class GroupedProbe(IWorkflowOutboxStore inner) : ClaimProbe(inner), IGroupedContinuationClaims;
+
+    internal class ClaimProbe(IWorkflowOutboxStore inner) : IWorkflowOutboxStore
     {
         internal readonly ConcurrentQueue<int> Limits = new();
+        internal readonly ConcurrentQueue<OutboxClaimRequest> Requests = new();
+        internal readonly ConcurrentQueue<(OutboxRecordId Id, int Attempt)> Releases = new();
+        internal Func<CancellationToken, Task>? BeforeRead;
+        internal Task? AllowSettlement;
+        internal Func<OutboxClaimRequest, OutboxClaimRequest>? Select;
+        internal Func<IReadOnlyList<OutboxWrite>, IReadOnlyList<OutboxWrite>>? Reply;
+        internal OutboxRecordId? FailMark;
+        internal OutboxRecordId? FailRelease;
         internal readonly ConcurrentQueue<OutboxWrite> Deliveries = new();
         internal readonly ConcurrentDictionary<OutboxRecordId, int> Active = new();
         internal readonly TaskCompletionSource Acquired = Signal();
@@ -420,7 +433,9 @@ internal sealed class ContinuationHost : IAsyncDisposable
         {
             Limits.Enqueue(request.MaxCount);
             if (FailFirst && Limits.Count == 1) throw new IOException("Injected claim read failure.");
-            var rows = await inner.ClaimAsync(request, token);
+            Requests.Enqueue(request);
+            if (BeforeRead is not null) await BeforeRead(token);
+            var rows = await inner.ClaimAsync(Select?.Invoke(request) ?? request, token);
             foreach (var row in rows)
             {
                 Deliveries.Enqueue(row);
@@ -431,15 +446,18 @@ internal sealed class ContinuationHost : IAsyncDisposable
                 Acquired.TrySetResult();
                 if (Gate is { } gate) await gate.ReturnClaim.Task;
             }
-            return rows;
+            return Reply?.Invoke(rows) ?? rows;
         }
         public Task<Option<OutboxRecordState>> GetStateAsync(OutboxRecordId id, CancellationToken token) => inner.GetStateAsync(id, token);
         public Task<bool> MarkPoisonedAsync(OutboxRecordId id, int attempt, string code, string? detail, CancellationToken token) =>
             SettleAsync(id, attempt, inner.MarkPoisonedAsync(id, attempt, code, detail, token));
         public Task<bool> MarkAsync(OutboxRecordId id, int attempt, OutboxRecordState state, CancellationToken token) =>
-            SettleAsync(id, attempt, inner.MarkAsync(id, attempt, state, token));
+            id == FailMark ? throw new IOException("Mark interrupted.") :
+                SettleAsync(id, attempt, inner.MarkAsync(id, attempt, state, token));
         public async Task<bool> ReleaseAsync(OutboxRecordId id, int attempt, CancellationToken token)
         {
+            Releases.Enqueue((id, attempt));
+            if (id == FailRelease) throw new IOException("Release interrupted.");
             if (Gate is { } gate)
             {
                 gate.Releasing.TrySetResult();
@@ -452,6 +470,7 @@ internal sealed class ContinuationHost : IAsyncDisposable
         private async Task<bool> SettleAsync(OutboxRecordId id, int attempt, Task<bool> apply)
         {
             var applied = await apply;
+            if (AllowSettlement is { } barrier) await barrier;
             if (applied) Active.TryRemove(new KeyValuePair<OutboxRecordId, int>(id, attempt));
             return applied;
         }

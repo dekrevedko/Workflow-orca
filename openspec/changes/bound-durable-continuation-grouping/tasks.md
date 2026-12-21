@@ -19,9 +19,9 @@ See the [joint adoption record](../configure-durable-host-policies/artifacts/syn
 
 ## 4. Scheduler integration
 
-- [ ] 4.1 Write deterministic admission and settlement regressions including overlapping callers, seven blockers, released extras, a duplicate fallback and a single-row read with a blocked sibling, partial failure and an invalid store response. Demonstrate the pre-change gap.
-- [ ] 4.2 Implement reservations, negotiation, bounded grouping, handoff and independent settlement. Verify single-worker source rotation, no busy spin, control service, drain, cancellation, deadline, takeover and protected cleanup.
-- [ ] 4.3 Verify PR-080 rollout prerequisites, tagged, untagged and mismatched same-stream contention in both orders, rejection of incompatible overlap, mixed compatible workers, loss of a claim reply, partial settlement and recovery on each relational provider. Run corresponding process-local tests on InMemory and retain #76, #77 and #126 coverage.
+- [x] 4.1 Write deterministic admission and settlement regressions including overlapping callers, seven blockers, released extras, a duplicate fallback and a single-row read with a blocked sibling, partial failure and an invalid store response. Demonstrate the pre-change gap.
+- [x] 4.2 Implement reservations, negotiation, bounded grouping, handoff and independent settlement. Verify single-worker source rotation, no busy spin, control service, drain, cancellation, deadline, takeover and protected cleanup.
+- [x] 4.3 Verify PR-080 rollout prerequisites, tagged, untagged and mismatched same-stream contention in both orders, rejection of incompatible overlap, mixed compatible workers, loss of a claim reply, partial settlement and recovery on each relational provider. Run corresponding process-local tests on InMemory and retain #76, #77 and #126 coverage.
 
 ## 5. Qualification and operations
 
